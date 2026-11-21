@@ -3952,8 +3952,8 @@ fn study_layered_dump() {
 
 /// Study (ignored; run by hand on a built index): what the statistical width's samples cost the approximate k-NN. Per
 /// visible set and psi, the means over the queries of the rows sampled, the clusters on the index path and those whose
-/// levels took a statistical width, the rows touched, and recall@k against the prep's order. The index's cached
-/// constants (`measured_constants`, timed when not cached). DIAG_DIR, DIAG_PREP, DIAG_SETS (none,random-1,...),
+/// levels took a statistical width, the rows touched, and recall@k against the prep's order, under the constants cached
+/// in the index directory (`COMPUTE_CACHE`). DIAG_DIR, DIAG_PREP, DIAG_SETS (none,random-1,...),
 /// DIAG_PSIS, DIAG_K.
 #[test]
 #[ignore]
@@ -3965,7 +3965,10 @@ fn study_sampled_width() {
     let psis: Vec<f64> = std::env::var("DIAG_PSIS").unwrap_or("4,5,6".into()).split(',').map(|s| s.parse().unwrap()).collect();
     let kk: usize = std::env::var("DIAG_K").ok().map_or(10, |s| s.parse().unwrap());
     let (_, ix) = open(&dir, &OpenOptions::default(), &mut |_| {}).unwrap();
-    let ad = adaptive::Adaptive::new(&ix, adaptive::measured_constants(&ix, &dir, &mut |s| eprintln!("{s}")).unwrap()).unwrap();
+    // the constants the index directory holds, whatever build timed them, so that the reads are the timed runs'
+    let kv = std::fs::read_to_string(format!("{dir}/{}", adaptive::COMPUTE_CACHE)).unwrap();
+    let m = adaptive::Measured::from_kv(kv.split_once('\n').unwrap().1).unwrap();
+    let ad = adaptive::Adaptive::new(&ix, m).unwrap();
     let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
     let (qs, d) = qn.rows_f32("queries").unwrap();
     let nq = qs.len() / d;
