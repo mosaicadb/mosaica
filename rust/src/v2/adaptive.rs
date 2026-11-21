@@ -518,6 +518,14 @@ pub struct AdaptiveInfo {
     pub batched: usize,
 }
 
+/// Switches for the studies of the k-NN estimates (`e2e::study_region_probe`), off in every other test: the moments
+/// pooled over every cluster read directly, not only those read while fewer than k items are held; and per cluster a
+/// centre (n values each, a NaN first value where the stored centre stands) whose score replaces mu_c in the keys.
+#[cfg(test)]
+pub(crate) static STUDY_POOL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[cfg(test)]
+pub(crate) static STUDY_CENTRES: std::sync::RwLock<Option<Vec<f32>>> = std::sync::RwLock::new(None);
+
 /// A cluster's key in a max-heap, the lower cluster first among equal keys.
 #[derive(PartialEq)]
 struct Key(f64, Reverse<usize>);
@@ -717,7 +725,22 @@ impl Adaptive {
             return (out(scan_knn(ix, &pr.q16, &pr.q32, pr.qn, kk, vis), st), info);
         }
         let tc = tick();
-        let qm = self.centres.centre_scores(ix, &pr.q32);
+        #[allow(unused_mut)]
+        let mut qm = self.centres.centre_scores(ix, &pr.q32);
+        #[cfg(test)]
+        let pool = STUDY_POOL.load(std::sync::atomic::Ordering::Relaxed);
+        #[cfg(not(test))]
+        let pool = false;
+        #[cfg(test)]
+        if let Some(cen) = STUDY_CENTRES.read().unwrap().as_ref() {
+            let n = ix.n();
+            for ci in 0..k {
+                let c = &cen[ci * n..(ci + 1) * n];
+                if !c[0].is_nan() {
+                    qm[ci] = c.iter().zip(&pr.q32).map(|(&a, &b)| a as f64 * b as f64).sum();
+                }
+            }
+        }
         st.cyc[P_PLAN] += tick() - tc;
         let ts = tick();
         let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
@@ -752,7 +775,7 @@ impl Adaptive {
             // window filled from the stream, the stop again
             let kth = rd.kth();
             // the moments are taken only while fewer than k items are held
-            if kth > f64::NEG_INFINITY {
+            if kth > f64::NEG_INFINITY && !pool {
                 rd.track_sums(false);
             }
             if !window.is_empty() && kth > stop_key(&window, delta, rho) {
@@ -841,12 +864,16 @@ impl Adaptive {
             rd.st.cyc[P_CHOICE] += tick() - tch;
             // a cluster read directly while fewer than k items are held (the batch scored first, the small clusters'
             // reads among it) is scored in full, and alone: its rows' moments
-            let fill = kth == f64::NEG_INFINITY && path == KnnPath::Direct && rd.kth() == f64::NEG_INFINITY;
+            let fill = path == KnnPath::Direct && ((kth == f64::NEG_INFINITY && rd.kth() == f64::NEG_INFINITY) || (pool && rd.kth() > f64::NEG_INFINITY));
             if fill {
                 rd.take_sums();
             }
             rd.visit(ci, path);
             if fill {
+                // the pooled study scores each cluster alone (in the fill a read is never left in the batch)
+                if pool {
+                    rd.kth();
+                }
                 let to = tick();
                 let ((a, b), n, mu) = (rd.take_sums(), nv as f64, qm[ci]);
                 zn += n;

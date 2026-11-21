@@ -4029,3 +4029,565 @@ fn study_layered_group_timing() {
         eprintln!("{name:<20} median {:.0} mean {:.0} recall {:.4}{sp}", v[v.len() / 2], v.iter().sum::<f64>() / v.len() as f64, recall[a]);
     }
 }
+
+/// One rule of `study_region_order`: the centre and width of a cluster's key, the multiplier of the width in the
+/// order, which rows feed the estimates delta and rho, and whether the stop takes them.
+#[derive(Clone, Copy)]
+struct RegionRule {
+    name: &'static str,
+    /// 0 mu_c (the stored centre); 1 the visible rows' mean score; 2 and 3 the mean of at most 16 and 64 of them
+    cen: u8,
+    /// 0 sigma_c(q); 1 sigma_c(q) times the visible rows' RMS radius over the cluster's; 2 the visible rows' own
+    /// spread along q (an oracle)
+    wid: u8,
+    /// 0 z(1, v); 1 the fixed 3; 2 delta + 3 rho
+    lam: u8,
+    /// 0 no estimates; 1 from the clusters read while fewer than k items are held; 2 from every cluster read; 3 from
+    /// those of 1 and the later ones a direct read is sure for (it costs no more than the index path's fixed work); 4
+    /// as 2, the stream taking the new multiplier only when the rows behind it have doubled; 5 as 2 from the second
+    /// cluster on (0 and 1 before), rho the spread predicted for a cluster not yet read: the rows' spread within their
+    /// clusters, plus the spread of the clusters' shifts about delta times (m + 1) / (m - 1) for the m clusters read;
+    /// 6 as 2 from the second cluster on
+    mom: u8,
+    /// the stop at centre + (delta + psi rho) width (else centre + psi width)
+    shift: bool,
+}
+
+/// Study (ignored; run by hand on a built index): why the self-correcting k-NN order loses under a region set, and
+/// what a per-cluster visible centre buys, in rows. A replay of the probe (the stream by centre + lambda rad s, a
+/// window of 8, the read of the window's largest order key, the stop on the window's largest stop key, clusters of at
+/// most 16 visible rows read as they leave the stream) with every cluster read whole, over the prep's visible sets
+/// (none, random-1, random-25, region-1, region-25) and, per query, each cluster's bottom 25%, bottom 1% and top 25%
+/// by score. Truth is brute force over the stored vectors, k 10. Per visible set and rule it prints the rows and
+/// clusters to recall 0.9, 0.95, 0.98 and 0.99 twice: by the order alone (the same number of clusters read for every
+/// query, a query reading nothing more once it holds its true ten), and with the rule's stop (psi swept, mean rows at
+/// the mean recall, interpolated). It then runs the library's own k-NN at psi 3, 4 and 5 beside the replay of its
+/// rule. DIAG_DIR (a fit; built when it holds no index), DIAG_PREP, DIAG_NQ (100), DIAG_OUT (a directory for
+/// clusters.tsv, the first 48 clusters by mu + 3 sigma of each query and set with their visible rows' moments, and
+/// queries.tsv, the estimates each query learns).
+#[test]
+#[ignore]
+fn study_region_order() {
+    use rayon::prelude::*;
+    use std::io::Write;
+    let dir = std::env::var("DIAG_DIR").unwrap();
+    let prep = std::env::var("DIAG_PREP").unwrap();
+    let nq_max: usize = std::env::var("DIAG_NQ").ok().and_then(|x| x.parse().ok()).unwrap_or(100);
+    let out_dir = std::env::var("DIAG_OUT").ok();
+    let (_, ix) = open(&dir, &OpenOptions::default(), &mut |_| {}).or_else(|_| rebuild(&dir, &BuildOptions::default(), &mut |_| {})).unwrap();
+    let costs = fixed_costs();
+    let ad = adaptive::Adaptive::new(&ix, costs).unwrap();
+    let (n, nr, k) = (ix.n(), ix.nrows, ix.k());
+    let kk = 10usize;
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qs, d) = qn.rows_f32("queries").unwrap();
+    let nq = (qs.len() / d).min(nq_max);
+    let queries: Vec<Vec<f32>> = (0..nq).map(|i| { let mut v = vec![0f32; n]; v[..d].copy_from_slice(&qs[i * d..(i + 1) * d]); v }).collect();
+    let xs: Vec<f32> = (0..nr).into_par_iter().flat_map_iter(|r| ix.full_row_f16(r).iter().map(|&h| crate::util::f16_to_f32(h)).collect::<Vec<f32>>()).collect();
+    let row = |r: usize| &xs[r * n..(r + 1) * n];
+    let dot = |a: &[f32], b: &[f32]| -> f32 {
+        let mut acc = [0f32; 16];
+        let (ca, cb) = (a.chunks_exact(16), b.chunks_exact(16));
+        let tail: f32 = ca.remainder().iter().zip(cb.remainder()).map(|(x, y)| x * y).sum();
+        for (x, y) in ca.zip(cb) {
+            for j in 0..16 {
+                acc[j] += x[j] * y[j];
+            }
+        }
+        acc.iter().sum::<f32>() + tail
+    };
+    let size: Vec<usize> = ix.cl.iter().map(|c| c.r1 - c.r0).collect();
+    let hash = |r: usize| -> u64 { (r as u64 ^ 0x51).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(17).wrapping_mul(0xBF58_476D_1CE4_E5B9) };
+    // per cluster, the squared RMS radius of the rows `keep` holds about their own mean (0 with none)
+    let radius2 = |keep: &(dyn Fn(usize) -> bool + Sync)| -> Vec<f64> {
+        (0..k).into_par_iter().map(|c| {
+            let (mut m, mut ss, mut cnt) = (vec![0f64; n], 0f64, 0f64);
+            for r in (ix.cl[c].r0..ix.cl[c].r1).filter(|&r| keep(r)) {
+                for (a, &b) in m.iter_mut().zip(row(r)) {
+                    *a += b as f64;
+                    ss += b as f64 * b as f64;
+                }
+                cnt += 1.0;
+            }
+            if cnt == 0.0 { 0.0 } else { (ss / cnt - m.iter().map(|a| a * a).sum::<f64>() / (cnt * cnt)).max(0.0) }
+        }).collect()
+    };
+    let rad2_all = radius2(&|_| true);
+    let ratio = |v: &[f64]| -> Vec<f64> { v.iter().zip(&rad2_all).map(|(a, b)| if *b > 0.0 { (a / b).sqrt() } else { 1.0 }).collect() };
+
+    // the visible sets, the same for every query: the prep's; a region set at 60% made as the suites make theirs (rows
+    // nearest 300 centres, here random rows, whole centres in a random order, the last one filled in row order); and
+    // the top and the bottom quarter of all rows along the mean query
+    let mut fixed_names: Vec<&str> = vec!["none", "random-1", "random-25", "region-1", "region-25"];
+    let mut fixed_keep: Vec<Vec<bool>> = fixed_names.iter().map(|&f| {
+        if f == "none" {
+            return vec![true; nr];
+        }
+        let mut v = vec![false; nr];
+        for e in crate::util::read_npy(&format!("{prep}/vis_{f}.npy")).i32s() {
+            v[ix.row_of_ent(e as u32)] = true;
+        }
+        v
+    }).collect();
+    {
+        let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(7);
+        let cent: Vec<usize> = (0..300).map(|_| rng.gen_range(0..nr)).collect();
+        let cn: Vec<f32> = cent.iter().map(|&c| dot(row(c), row(c))).collect();
+        let near: Vec<usize> = (0..nr).into_par_iter().map(|r| {
+            let x = row(r);
+            (0..cent.len()).min_by(|&a, &b| (cn[a] - 2.0 * dot(x, row(cent[a]))).total_cmp(&(cn[b] - 2.0 * dot(x, row(cent[b]))))).unwrap()
+        }).collect();
+        let mut cperm: Vec<usize> = (0..cent.len()).collect();
+        rand::seq::SliceRandom::shuffle(&mut cperm[..], &mut rng);
+        let mut pos = vec![0usize; cent.len()];
+        for (i, &c) in cperm.iter().enumerate() {
+            pos[c] = i;
+        }
+        let mut by_region: Vec<usize> = (0..nr).collect();
+        by_region.sort_by_key(|&r| (pos[near[r]], r));
+        let mut v = vec![false; nr];
+        for &r in &by_region[..(0.6 * nr as f64) as usize] {
+            v[r] = true;
+        }
+        fixed_names.push("region-60");
+        fixed_keep.push(v);
+        let mut mq = vec![0f32; n];
+        for q in &queries {
+            for (a, b) in mq.iter_mut().zip(&prep2(&ix, q).q32) {
+                *a += b;
+            }
+        }
+        let along: Vec<f32> = (0..nr).into_par_iter().map(|r| dot(&mq, row(r))).collect();
+        let mut sorted = along.clone();
+        sorted.sort_by(|a, b| a.total_cmp(b));
+        let (lo, hi) = (sorted[nr / 4], sorted[nr - nr / 4]);
+        fixed_names.push("meanq-top-25");
+        fixed_keep.push(along.iter().map(|&x| x >= hi).collect());
+        fixed_names.push("meanq-bottom-25");
+        fixed_keep.push(along.iter().map(|&x| x < lo).collect());
+    }
+    let fixed_bm: Vec<Option<RoaringBitmap>> = fixed_names.iter().zip(&fixed_keep).map(|(&f, kp)| (f != "none").then(|| (0..nr).filter(|&r| kp[r]).map(|r| ix.row_ent[r]).collect())).collect();
+    let fixed_rr: Vec<Vec<f64>> = fixed_keep.iter().map(|kp| ratio(&radius2(&|r| kp[r]))).collect();
+    let in_cluster = [("bottom-25", 0.25, false), ("bottom-1", 0.01, false), ("top-25", 0.25, true)];
+    let fnames: Vec<&str> = fixed_names.iter().copied().chain(in_cluster.iter().map(|x| x.0)).collect();
+
+    let r = |name, cen, wid, lam, mom, shift| RegionRule { name, cen, wid, lam, mom, shift };
+    let rules = [
+        r("mu+z(1,v)sigma [f528836]", 0, 0, 0, 0, false),
+        r("mu+3sigma", 0, 0, 1, 0, false),
+        r("SC frozen [d999606]", 0, 0, 2, 1, true),
+        r("SC frozen order, plain stop", 0, 0, 2, 1, false),
+        r("mu+3sigma order, SC stop", 0, 0, 1, 1, true),
+        r("SC running", 0, 0, 2, 2, true),
+        r("VC: muv+3sigma", 1, 0, 1, 0, false),
+        r("VC+radius", 1, 1, 1, 0, false),
+        r("VC + SC frozen", 1, 0, 2, 1, true),
+        r("VC + SC running", 1, 0, 2, 2, true),
+        r("SC running, stream at doublings", 0, 0, 2, 4, true),
+        r("VC + SC running, doublings", 1, 0, 2, 4, true),
+        r("SC predictive", 0, 0, 2, 5, true),
+        r("SC running from 2 clusters", 0, 0, 2, 6, true),
+        r("VC + SC predictive", 1, 0, 2, 5, true),
+        r("SC, moments of sure direct reads", 0, 0, 2, 3, true),
+        r("VC + SC, sure direct reads", 1, 0, 2, 3, true),
+        r("VC16: 16-row centre", 2, 0, 1, 0, false),
+        r("VC64: 64-row centre", 3, 0, 1, 0, false),
+        r("VC64 + SC frozen", 3, 0, 2, 1, true),
+        r("VC64 + SC running", 3, 0, 2, 2, true),
+        r("visible moments (oracle)", 1, 2, 1, 0, false),
+    ];
+    let psis = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 7.0, 8.0, 10.0, 12.0, 16.0, 24.0];
+    let dump_first = 48usize;
+
+    // per query and visible set: per rule, the order's reads (visible rows, true hits) to the last hit, per psi the
+    // (hits, rows, clusters) at the stop, and the estimates at the end; the oracle order's reads; the dump's lines
+    struct PerSet {
+        seqs: Vec<Vec<(u32, u32)>>,
+        stops: Vec<Vec<(u32, u32, u32)>>,
+        est: Vec<(f64, f64, usize)>,
+        oracle: Vec<(u32, u32)>,
+        cl_lines: Vec<String>,
+        top: Vec<u32>,
+    }
+    let per: Vec<Vec<PerSet>> = (0..nq).into_par_iter().map(|qi| {
+        let q = &queries[qi];
+        let pr = prep2(&ix, q);
+        let s: Vec<f32> = (0..nr).map(|r| dot(&pr.q32, row(r))).collect();
+        let mu = ad.keys(&ix, q, 0.0);
+        let sig: Vec<f64> = ad.keys(&ix, q, 1.0).iter().zip(&mu).map(|(a, b)| (a - b).max(1e-12)).collect();
+        let st_all = ad.z_keys(&ix, q, None, false);
+        let rads: Vec<f64> = (0..k).map(|c| {
+            let m = size[c] as f64;
+            (st_all[c] - mu[c]) / inv_norm(m / (m + 1.0)).max(1e-9)
+        }).collect();
+        let by_score: Vec<Vec<(f32, u32)>> = (0..k).map(|c| {
+            let mut v: Vec<(f32, u32)> = (ix.cl[c].r0..ix.cl[c].r1).map(|r| (s[r], r as u32)).collect();
+            v.sort_by(|a, b| b.0.total_cmp(&a.0));
+            v
+        }).collect();
+        (0..fnames.len()).map(|fi| {
+            let keep_own: Vec<bool>;
+            let (keep, rr): (&[bool], Vec<f64>) = if fi < fixed_names.len() {
+                (&fixed_keep[fi], fixed_rr[fi].clone())
+            } else {
+                let (_, p, top) = in_cluster[fi - fixed_names.len()];
+                let mut kp = vec![false; nr];
+                for c in 0..k {
+                    let m = ((p * size[c] as f64).ceil() as usize).min(size[c]);
+                    let v = &by_score[c];
+                    for &(_, r) in if top { &v[..m] } else { &v[v.len() - m..] } {
+                        kp[r as usize] = true;
+                    }
+                }
+                keep_own = kp;
+                (&keep_own, ratio(&radius2(&|r| keep_own[r])))
+            };
+            // the visible rows of each cluster, best first, and their moments along q
+            let lists: Vec<Vec<(f32, u32)>> = by_score.iter().map(|v| v.iter().filter(|x| keep[x.1 as usize]).copied().collect()).collect();
+            let nv: Vec<usize> = lists.iter().map(|v| v.len()).collect();
+            let s1: Vec<f64> = lists.iter().map(|v| v.iter().map(|x| x.0 as f64).sum()).collect();
+            let s2: Vec<f64> = lists.iter().map(|v| v.iter().map(|x| x.0 as f64 * x.0 as f64).sum()).collect();
+            let muv: Vec<f64> = (0..k).map(|c| if nv[c] > 0 { s1[c] / nv[c] as f64 } else { mu[c] }).collect();
+            let sdv: Vec<f64> = (0..k).map(|c| if nv[c] > 1 { (s2[c] / nv[c] as f64 - muv[c] * muv[c]).max(0.0).sqrt() } else { 0.0 }).collect();
+            // the mean score of the 16 and the 64 visible rows of least hash
+            let sampled: Vec<[f64; 2]> = lists.iter().map(|v| {
+                let mut h: Vec<(u64, f32)> = v.iter().map(|x| (hash(x.1 as usize), x.0)).collect();
+                h.sort_unstable_by_key(|x| x.0);
+                [16usize, 64].map(|m| { let t = m.min(h.len()); if t == 0 { 0.0 } else { h[..t].iter().map(|x| x.1 as f64).sum::<f64>() / t as f64 } })
+            }).collect();
+            let live: Vec<usize> = (0..k).filter(|&c| nv[c] > 0).collect();
+            let total: usize = nv.iter().sum();
+            let mut all: Vec<(f32, u32)> = lists.iter().flat_map(|v| v.iter().take(kk).copied()).collect();
+            all.sort_by(|a, b| b.0.total_cmp(&a.0));
+            all.truncate(kk);
+            let tk = all.last().map_or(f32::INFINITY, |x| x.0);
+            let hits: Vec<usize> = lists.iter().map(|v| v.partition_point(|x| x.0 >= tk)).collect();
+            let top: Vec<u32> = all.iter().map(|x| ix.row_ent[x.1 as usize]).collect();
+            let zv = |c: usize| inv_norm(nv[c] as f64 / (nv[c] as f64 + 1.0));
+
+            let sim = |rule: &RegionRule, psi: f64| -> (Vec<(u32, u32)>, f64, f64, usize) {
+                let cen = |c: usize| match rule.cen { 0 => mu[c], 1 => muv[c], 2 => sampled[c][0], _ => sampled[c][1] };
+                let wid = |c: usize| match rule.wid { 0 => sig[c], 1 => (sig[c] * rr[c]).max(1e-12), _ => sdv[c].max(1e-12) };
+                let swid = |c: usize| match rule.wid { 0 => rads[c], 1 => rads[c] * rr[c], _ => sdv[c] };
+                let mult = |c: usize, lam: f64| if rule.lam == 0 { zv(c) } else { lam };
+                let (mut delta, mut rho, mut lam, mut slam, mut keyed) = (0.0f64, 1.0f64, 3.0f64, 3.0f64, 0.0f64);
+                let stop = |c: usize, w: f64, delta: f64, rho: f64| cen(c) + if rule.shift { delta + psi * rho } else { psi } * w;
+                let mut stream = live.clone();
+                let mut window: Vec<usize> = Vec::with_capacity(8);
+                let mut best: Vec<f32> = Vec::with_capacity(kk + 1);
+                let mut reads: Vec<(u32, u32)> = Vec::new();
+                let (mut zn, mut zs, mut zss, mut fills, mut found) = (0f64, 0f64, 0f64, 0usize, 0usize);
+                // the clusters pooled, and the sum over them of rows times squared shift
+                let (mut zm, mut zb) = (0f64, 0f64);
+                let read = |c: usize, best: &mut Vec<f32>, reads: &mut Vec<(u32, u32)>, found: &mut usize| {
+                    for &(x, _) in &lists[c] {
+                        if best.len() == kk && x <= best[kk - 1] {
+                            break;
+                        }
+                        let i = best.partition_point(|&b| b >= x);
+                        best.insert(i, x);
+                        best.truncate(kk);
+                    }
+                    reads.push((nv[c] as u32, hits[c] as u32));
+                    *found += hits[c];
+                };
+                let kth_of = |best: &Vec<f32>| if best.len() == kk { best[kk - 1] as f64 } else { f64::NEG_INFINITY };
+                loop {
+                    if psi.is_infinite() && found >= kk.min(total) {
+                        break;
+                    }
+                    let kth = kth_of(&best);
+                    let wstop = |w: &[usize], delta: f64, rho: f64| w.iter().map(|&c| stop(c, wid(c), delta, rho)).fold(f64::NEG_INFINITY, f64::max);
+                    if !window.is_empty() && kth > wstop(&window, delta, rho) {
+                        break;
+                    }
+                    while window.len() < 8 && !stream.is_empty() {
+                        let key = |c: usize| cen(c) + mult(c, slam) * swid(c);
+                        let i = (0..stream.len()).max_by(|&a, &b| key(stream[a]).total_cmp(&key(stream[b])).then(stream[b].cmp(&stream[a]))).unwrap();
+                        let c = stream.swap_remove(i);
+                        if nv[c] <= 16 {
+                            if kth <= stop(c, swid(c), delta, rho) {
+                                read(c, &mut best, &mut reads, &mut found);
+                            }
+                            continue;
+                        }
+                        window.push(c);
+                    }
+                    if window.is_empty() || kth > wstop(&window, delta, rho) {
+                        break;
+                    }
+                    let key = |c: usize| cen(c) + mult(c, lam) * wid(c);
+                    let i = (0..window.len()).max_by(|&a, &b| key(window[a]).total_cmp(&key(window[b])).then(window[b].cmp(&window[a]))).unwrap();
+                    let c = window.swap_remove(i);
+                    let fill = kth_of(&best) == f64::NEG_INFINITY;
+                    read(c, &mut best, &mut reads, &mut found);
+                    if rule.mom == 2 || rule.mom >= 4 || (rule.mom > 0 && fill) || (rule.mom == 3 && costs.direct(nv[c], size[c]) <= costs.cut_us + costs.cl_us) {
+                        fills += fill as usize;
+                        let (m, w, cnt) = (cen(c), wid(c), nv[c] as f64);
+                        zn += cnt;
+                        zs += (s1[c] - cnt * m) / w;
+                        zss += (s2[c] - 2.0 * m * s1[c] + cnt * m * m) / (w * w);
+                        let dc = (s1[c] - cnt * m) / (w * cnt);
+                        zm += 1.0;
+                        zb += cnt * dc * dc;
+                        if zn >= 2.0 && (rule.mom < 5 || zm >= 2.0) {
+                            delta = zs / zn;
+                            rho = (zss / zn - delta * delta).max(0.0).sqrt();
+                            if rule.mom == 5 {
+                                let between = (zb / zn - delta * delta).max(0.0);
+                                rho = (rho * rho + between * ((zm + 1.0) / (zm - 1.0) - 1.0)).sqrt();
+                            }
+                            if rule.lam == 2 {
+                                lam = delta + 3.0 * rho;
+                                if rule.mom != 4 || zn >= 2.0 * keyed {
+                                    (slam, keyed) = (lam, zn);
+                                }
+                            }
+                        }
+                    }
+                }
+                (reads, delta, rho, fills)
+            };
+            let mut seqs = Vec::new();
+            let mut stops = Vec::new();
+            let mut est = Vec::new();
+            for rule in &rules {
+                let (mut o, ..) = sim(rule, f64::INFINITY);
+                // the order's reads end at its last hit
+                let last = o.iter().rposition(|x| x.1 > 0).map_or(0, |i| i + 1);
+                o.truncate(last);
+                seqs.push(o);
+                let mut e = (0.0, 1.0, 0);
+                stops.push(psis.iter().map(|&psi| {
+                    let (o, a, b, f) = sim(rule, psi);
+                    e = (a, b, f);
+                    (o.iter().map(|x| x.1).sum::<u32>(), o.iter().map(|x| x.0).sum::<u32>(), o.len() as u32)
+                }).collect());
+                est.push(e);
+            }
+            // the oracle order: the clusters holding the true ten, most hits per visible row first
+            let mut oc: Vec<usize> = live.iter().copied().filter(|&c| hits[c] > 0).collect();
+            oc.sort_by(|&a, &b| (hits[b] as f64 / nv[b] as f64).total_cmp(&(hits[a] as f64 / nv[a] as f64)).then(a.cmp(&b)));
+            let oracle = oc.iter().map(|&c| (nv[c] as u32, hits[c] as u32)).collect();
+            let mut first: Vec<usize> = live.iter().copied().filter(|&c| nv[c] > 16).collect();
+            first.sort_by(|&a, &b| (mu[b] + 3.0 * sig[b]).total_cmp(&(mu[a] + 3.0 * sig[a])).then(a.cmp(&b)));
+            let cl_lines = first.iter().take(dump_first).enumerate().map(|(rank, &c)| {
+                format!("{}\t{qi}\t{rank}\t{c}\t{}\t{}\t{:.6}\t{:.6}\t{:.6}\t{:.6}\t{:.4}\t{:.6}\t{:.6}\t{}\t{:.6}", fnames[fi], size[c], nv[c], mu[c], sig[c], muv[c], sdv[c], rr[c], sampled[c][0], sampled[c][1], hits[c], tk)
+            }).collect();
+            PerSet { seqs, stops, est, oracle, cl_lines, top }
+        }).collect()
+    }).collect();
+
+    if let Some(od) = &out_dir {
+        std::fs::create_dir_all(od).unwrap();
+        let mut f = std::io::BufWriter::new(std::fs::File::create(format!("{od}/clusters.tsv")).unwrap());
+        writeln!(f, "set\tq\trank\tcluster\tsize\tnv\tmu\tsigma\tmuv\tsdv\trr\tmuv16\tmuv64\thits\ttk").unwrap();
+        for p in per.iter().flatten().flat_map(|x| &x.cl_lines) {
+            writeln!(f, "{p}").unwrap();
+        }
+        let mut f = std::io::BufWriter::new(std::fs::File::create(format!("{od}/queries.tsv")).unwrap());
+        writeln!(f, "set\tq\trule\tdelta\trho\tfill_clusters").unwrap();
+        for (qi, p) in per.iter().enumerate() {
+            for (fi, x) in p.iter().enumerate() {
+                for (ri, e) in x.est.iter().enumerate().filter(|(ri, _)| rules[*ri].mom > 0) {
+                    writeln!(f, "{}\t{qi}\t{}\t{:.4}\t{:.4}\t{}", fnames[fi], rules[ri].name, e.0, e.1, e.2).unwrap();
+                }
+            }
+        }
+    }
+
+    let targets = [0.9, 0.95, 0.98, 0.99];
+    // rows and clusters to each recall with the same number of clusters read for every query, interpolated
+    let by_order = |seqs: Vec<&Vec<(u32, u32)>>| -> Vec<String> {
+        let maxm = seqs.iter().map(|o| o.len()).max().unwrap_or(0);
+        let (mut prev, mut cells, mut ti) = ((0.0, 0.0), Vec::new(), 0);
+        for mm in 1..=maxm {
+            let (mut rows, mut rec) = (0.0, 0.0);
+            for o in &seqs {
+                let take = mm.min(o.len());
+                rows += o[..take].iter().map(|x| x.0 as f64).sum::<f64>();
+                rec += if take < mm { 1.0 } else { o[..take].iter().map(|x| x.1 as f64).sum::<f64>() / kk as f64 };
+            }
+            let (rows, rec) = (rows / seqs.len() as f64, rec / seqs.len() as f64);
+            while ti < targets.len() && rec >= targets[ti] - 1e-12 {
+                let f = if rec == prev.1 { 1.0 } else { (targets[ti] - prev.1) / (rec - prev.1) };
+                cells.push(format!("{:.0}/{:.1}", prev.0 + (rows - prev.0) * f, (mm - 1) as f64 + f));
+                ti += 1;
+            }
+            prev = (rows, rec);
+        }
+        cells
+    };
+    for (fi, fname) in fnames.iter().enumerate() {
+        eprintln!("== {dir} {fname}: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 ({nq} queries, k {kk})");
+        eprintln!("  order alone:");
+        eprintln!("    {:<34} {}", "oracle (hits per row)", by_order(per.iter().map(|p| &p[fi].oracle).collect()).join("  "));
+        for (ri, rule) in rules.iter().enumerate() {
+            eprintln!("    {:<34} {}", rule.name, by_order(per.iter().map(|p| &p[fi].seqs[ri]).collect()).join("  "));
+        }
+        eprintln!("  with the stop (psi swept):");
+        for (ri, rule) in rules.iter().enumerate() {
+            let curve: Vec<(f64, f64, f64)> = (0..psis.len()).map(|pi| {
+                let m = |f: &dyn Fn(&(u32, u32, u32)) -> f64| per.iter().map(|p| f(&p[fi].stops[ri][pi])).sum::<f64>() / nq as f64;
+                (m(&|x| x.0 as f64 / kk as f64), m(&|x| x.1 as f64), m(&|x| x.2 as f64))
+            }).collect();
+            let cells: Vec<String> = targets.iter().map(|&t| {
+                match (1..curve.len()).find(|&i| curve[i].0 >= t) {
+                    Some(i) if curve[i - 1].0 < t => {
+                        let f = (t - curve[i - 1].0) / (curve[i].0 - curve[i - 1].0);
+                        format!("{:.0}/{:.1}@{:.2}", curve[i - 1].1 + f * (curve[i].1 - curve[i - 1].1), curve[i - 1].2 + f * (curve[i].2 - curve[i - 1].2), psis[i - 1] + f * (psis[i] - psis[i - 1]))
+                    }
+                    Some(_) => format!("<{:.0}/{:.1}@0", curve[0].1, curve[0].2),
+                    None => "-".into(),
+                }
+            }).collect();
+            let mut dl: Vec<f64> = per.iter().map(|p| p[fi].est[ri].0).collect();
+            let mut rh: Vec<f64> = per.iter().map(|p| p[fi].est[ri].1).collect();
+            dl.sort_by(|a, b| a.total_cmp(b));
+            rh.sort_by(|a, b| a.total_cmp(b));
+            let est = if rule.mom > 0 { format!("  | delta p10/50/90 {:.2}/{:.2}/{:.2} rho {:.2}/{:.2}/{:.2}", dl[nq / 10], dl[nq / 2], dl[nq * 9 / 10], rh[nq / 10], rh[nq / 2], rh[nq * 9 / 10]) } else { String::new() };
+            let d = psis.iter().position(|&x| x == adaptive::PSI).unwrap();
+            eprintln!("    {:<34} {}  | at psi {}: recall {:.3} rows {:.0} clusters {:.1}{est}", rule.name, cells.join("  "), adaptive::PSI, curve[d].0, curve[d].1, curve[d].2);
+        }
+    }
+    // the library's k-NN beside the replay of its rule, on the prep's sets
+    let lib = rules.iter().position(|x| x.name.starts_with("SC frozen [")).unwrap();
+    for (fi, fname) in fixed_names.iter().enumerate() {
+        let vis = fixed_bm[fi].as_ref().map(|b| Vis2::new(&ix, b));
+        for psi in [3.0, 4.0, 5.0] {
+            let pi = psis.iter().position(|&x| x == psi).unwrap();
+            let res: Vec<(f64, f64, f64, f64, f64)> = (0..nq).into_par_iter().map(|qi| {
+                let (out, info) = ad.knn(&ix, &queries[qi], kk, vis.as_ref(), psi, Plan::default());
+                let got: std::collections::HashSet<u32> = out.ents.iter().map(|e| e.1).collect();
+                let top = &per[qi][fi].top;
+                let rows: usize = info.read.iter().map(|&c| vis.as_ref().map_or(size[c as usize], |v| v.cl_cnt[c as usize] as usize)).sum();
+                (top.iter().filter(|e| got.contains(e)).count() as f64 / top.len().max(1) as f64, (info.read.len() + info.batched) as f64, rows as f64, info.delta, info.rho)
+            }).collect();
+            let mean = |f: &dyn Fn(&(f64, f64, f64, f64, f64)) -> f64| res.iter().map(f).sum::<f64>() / nq as f64;
+            let rep = |f: &dyn Fn(&(u32, u32, u32)) -> f64| per.iter().map(|p| f(&p[fi].stops[lib][pi])).sum::<f64>() / nq as f64;
+            let dd = res.iter().zip(&per).map(|(x, p)| (x.3 - p[fi].est[lib].0).abs()).fold(0.0, f64::max);
+            eprintln!("check {fname} psi {psi}: library recall {:.3} clusters {:.1} rows (windowed clusters) {:.0} delta {:.2} rho {:.2} | replay recall {:.3} clusters {:.1} rows {:.0} | largest delta difference {dd:.3}",
+                mean(&|x| x.0), mean(&|x| x.1), mean(&|x| x.2), mean(&|x| x.3), mean(&|x| x.4), rep(&|x| x.0 as f64 / kk as f64), rep(&|x| x.2 as f64), rep(&|x| x.1 as f64));
+        }
+    }
+}
+
+/// Study (ignored; run by hand on a built index): the library's k-NN with the study switches of `adaptive`, through
+/// the real reads, `fixed_costs` pricing them: as built; with the estimates pooled over every cluster read directly;
+/// with each cut cluster's centre score taken from its visible rows' mean; and with both. Under the prep's sets and,
+/// per query, each cluster's bottom quarter by score, psi swept: rows touched and clusters read (batched ones included)
+/// to recall 0.9, 0.95, 0.98 and 0.99 of the true ten (mean rows at the mean recall, interpolated), and both at the
+/// default psi. DIAG_DIR, DIAG_PREP, DIAG_NQ (100).
+#[test]
+#[ignore]
+fn study_region_probe() {
+    use rayon::prelude::*;
+    use std::sync::atomic::Ordering;
+    let dir = std::env::var("DIAG_DIR").unwrap();
+    let prep = std::env::var("DIAG_PREP").unwrap();
+    let nq_max: usize = std::env::var("DIAG_NQ").ok().and_then(|x| x.parse().ok()).unwrap_or(100);
+    let (_, ix) = open(&dir, &OpenOptions::default(), &mut |_| {}).or_else(|_| rebuild(&dir, &BuildOptions::default(), &mut |_| {})).unwrap();
+    let ad = adaptive::Adaptive::new(&ix, fixed_costs()).unwrap();
+    let (n, nr, k) = (ix.n(), ix.nrows, ix.k());
+    let kk = 10usize;
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qs, d) = qn.rows_f32("queries").unwrap();
+    let nq = (qs.len() / d).min(nq_max);
+    let queries: Vec<Vec<f32>> = (0..nq).map(|i| { let mut v = vec![0f32; n]; v[..d].copy_from_slice(&qs[i * d..(i + 1) * d]); v }).collect();
+    let xs: Vec<f32> = (0..nr).into_par_iter().flat_map_iter(|r| ix.full_row_f16(r).iter().map(|&h| crate::util::f16_to_f32(h)).collect::<Vec<f32>>()).collect();
+    let row = |r: usize| &xs[r * n..(r + 1) * n];
+    let scores: Vec<Vec<f32>> = queries.par_iter().map(|q| {
+        let pr = prep2(&ix, q);
+        (0..nr).map(|r| row(r).chunks(16).zip(pr.q32.chunks(16)).map(|(a, b)| a.iter().zip(b).map(|(x, y)| x * y).sum::<f32>()).sum()).collect()
+    }).collect();
+    // the visible rows' mean per cut cluster (a NaN first where every row or none is visible: the stored centre stands)
+    let centres = |keep: &(dyn Fn(usize) -> bool + Sync)| -> Vec<f32> {
+        (0..k).into_par_iter().flat_map_iter(|c| {
+            let (mut m, mut cnt) = (vec![0f64; n], 0usize);
+            for r in (ix.cl[c].r0..ix.cl[c].r1).filter(|&r| keep(r)) {
+                for (a, &b) in m.iter_mut().zip(row(r)) {
+                    *a += b as f64;
+                }
+                cnt += 1;
+            }
+            let whole = cnt == 0 || cnt == ix.cl[c].r1 - ix.cl[c].r0;
+            m.into_iter().enumerate().map(move |(j, a)| if whole && j == 0 { f32::NAN } else { (a / cnt.max(1) as f64) as f32 })
+        }).collect()
+    };
+    let top_of = |qi: usize, bm: Option<&RoaringBitmap>| -> Vec<u32> {
+        let mut v: Vec<usize> = (0..nr).filter(|&r| bm.map_or(true, |b| b.contains(ix.row_ent[r]))).collect();
+        v.sort_by(|&a, &b| scores[qi][b].total_cmp(&scores[qi][a]));
+        v.iter().take(kk).map(|&r| ix.row_ent[r]).collect()
+    };
+    let psis = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 7.0, 8.0, 10.0, 12.0, 16.0, 24.0];
+    let targets = [0.9, 0.95, 0.98, 0.99];
+    let variants = [("as built [d999606]", false, false), ("pooled", true, false), ("visible centres", false, true), ("visible centres, pooled", true, true)];
+    // one query at every psi: (recall, clusters, rows touched, delta, rho)
+    let run = |qi: usize, vis: Option<&Vis2>, top: &[u32]| -> Vec<[f64; 5]> {
+        psis.iter().map(|&psi| {
+            let (out, info) = ad.knn(&ix, &queries[qi], kk, vis, psi, Plan::default());
+            let got: std::collections::HashSet<u32> = out.ents.iter().map(|e| e.1).collect();
+            [top.iter().filter(|e| got.contains(e)).count() as f64 / top.len().max(1) as f64, (info.read.len() + info.batched) as f64, out.st.touched as f64, info.delta, info.rho]
+        }).collect()
+    };
+    let report = |set: &str, name: &str, res: &[Vec<[f64; 5]>]| {
+        let curve: Vec<[f64; 5]> = (0..psis.len()).map(|pi| std::array::from_fn(|j| res.iter().map(|x| x[pi][j]).sum::<f64>() / res.len() as f64)).collect();
+        let cells: Vec<String> = targets.iter().map(|&t| match (1..curve.len()).find(|&i| curve[i][0] >= t) {
+            Some(i) if curve[i - 1][0] < t => {
+                let f = (t - curve[i - 1][0]) / (curve[i][0] - curve[i - 1][0]);
+                format!("{:.0}/{:.1}@{:.2}", curve[i - 1][2] + f * (curve[i][2] - curve[i - 1][2]), curve[i - 1][1] + f * (curve[i][1] - curve[i - 1][1]), psis[i - 1] + f * (psis[i] - psis[i - 1]))
+            }
+            Some(_) => format!("<{:.0}/{:.1}@0", curve[0][2], curve[0][1]),
+            None => "-".into(),
+        }).collect();
+        let dflt = psis.iter().position(|&x| x == adaptive::PSI).unwrap();
+        let mut dl: Vec<f64> = res.iter().map(|x| x[dflt][3]).collect();
+        let mut rh: Vec<f64> = res.iter().map(|x| x[dflt][4]).collect();
+        dl.sort_by(|a, b| a.total_cmp(b));
+        rh.sort_by(|a, b| a.total_cmp(b));
+        let m = res.len();
+        eprintln!("probe {set:<10} {name:<26} {}  | at psi {}: recall {:.3} rows {:.0} clusters {:.1} | delta p10/50/90 {:.2}/{:.2}/{:.2} rho {:.2}/{:.2}/{:.2}",
+            cells.join("  "), adaptive::PSI, curve[dflt][0], curve[dflt][2], curve[dflt][1], dl[m / 10], dl[m / 2], dl[m * 9 / 10], rh[m / 10], rh[m / 2], rh[m * 9 / 10]);
+    };
+    for set in ["none", "random-1", "random-25", "region-1", "region-25"] {
+        let bm: Option<RoaringBitmap> = (set != "none").then(|| crate::util::read_npy(&format!("{prep}/vis_{set}.npy")).i32s().into_iter().map(|x| x as u32).collect());
+        let vis = bm.as_ref().map(|b| Vis2::new(&ix, b));
+        let cen = vis.as_ref().map(|v| centres(&|r| v.has(r)));
+        let tops: Vec<Vec<u32>> = (0..nq).into_par_iter().map(|qi| top_of(qi, bm.as_ref())).collect();
+        for (name, pool, vc) in variants {
+            if vc && cen.is_none() {
+                continue;
+            }
+            adaptive::STUDY_POOL.store(pool, Ordering::Relaxed);
+            *adaptive::STUDY_CENTRES.write().unwrap() = if vc { cen.clone() } else { None };
+            let res: Vec<Vec<[f64; 5]>> = (0..nq).into_par_iter().map(|qi| run(qi, vis.as_ref(), &tops[qi])).collect();
+            report(set, name, &res);
+        }
+    }
+    // the bottom quarter of each cluster by the query's own scores: a visible set, and so centres, per query
+    let mut res: Vec<Vec<Vec<[f64; 5]>>> = vec![Vec::new(); variants.len()];
+    for qi in 0..nq {
+        let mut b = RoaringBitmap::new();
+        for c in 0..k {
+            let (r0, r1) = (ix.cl[c].r0, ix.cl[c].r1);
+            let mut rows: Vec<usize> = (r0..r1).collect();
+            rows.sort_by(|&x, &y| scores[qi][x].total_cmp(&scores[qi][y]));
+            for &r in &rows[..((r1 - r0) + 3) / 4] {
+                b.insert(ix.row_ent[r]);
+            }
+        }
+        let vis = Vis2::new(&ix, &b);
+        let cen = centres(&|r| vis.has(r));
+        let top = top_of(qi, Some(&b));
+        for (vi, (_, pool, vc)) in variants.iter().enumerate() {
+            adaptive::STUDY_POOL.store(*pool, Ordering::Relaxed);
+            *adaptive::STUDY_CENTRES.write().unwrap() = vc.then(|| cen.clone());
+            res[vi].push(run(qi, Some(&vis), &top));
+        }
+    }
+    for (vi, (name, ..)) in variants.iter().enumerate() {
+        report("bottom-25", name, &res[vi]);
+    }
+    adaptive::STUDY_POOL.store(false, Ordering::Relaxed);
+    *adaptive::STUDY_CENTRES.write().unwrap() = None;
+}
