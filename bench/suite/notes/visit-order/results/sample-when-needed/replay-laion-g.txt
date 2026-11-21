@@ -1,0 +1,37 @@
+## laion-g: 100 test queries, first 20 clusters; groups 8; training 400 corpus rows, 400 real queries
+costs (us): row past the deterministic levels 0.064, stored vector 0.06, sampled cluster 27.0; randomised-level bytes per row past them (derived, psi 4): 119
+rule                       | kept 0.90: psi, past det, stored, sampled, cost us | kept 0.95: psi, past det, stored, sampled, cost us
+certified                  |  1.49    43909      11      0    2811 |  1.77    43909      12      0    2811
+derived                    |  4.89      890      19      0      58 |  5.46     1733      23      0     112
+sampled 128                |  1.81     1208      11   2559     618 |  2.24     1902      13   2559     662
+sampled 64                 |  2.02     1734      12   1279     382 |  2.92     3861      14   1279     518
+A data index ratio         |  3.84      793      16      0      52 |  4.32     1631      19      0     106
+A data index shift         |  3.81      806      16      0      53 |  4.26     1574      19      0     102
+A data group ratio         |  3.95      845      17      0      55 |  4.37     1569      19      0     102
+A data group shift         |  3.95      879      17      0      57 |  4.37     1628      19      0     105
+A data cluster ratio       |  3.96      849      17      0      55 |  4.40     1567      19      0     101
+A data cluster shift       |  3.95      868      17      0      57 |  4.38     1573      19      0     102
+A real index ratio         |  4.77      827      19      0      54 |  5.36     1661      22      0     108
+A real index shift         |  4.77      829      19      0      54 |  5.35     1648      22      0     107
+A real group ratio         |  4.86      874      19      0      57 |  5.37     1591      22      0     103
+A real group shift         |  4.85      866      19      0      57 |  5.37     1595      22      0     103
+A real cluster ratio       |  4.84      826      19      0      54 |  5.33     1459      22      0      95
+A real cluster shift       |  4.83      817      19      0      53 |  5.31     1430      22      0      93
+B K=1                      |  4.69     1588      19    128     130 |  5.34     2476      22    128     187
+B K=2                      |  4.51     2220      18    256     197 |  5.24     3284      22    256     265
+B K=4                      |  4.07     2885      17    512     294 |  4.95     4361      21    512     388
+B K=8                      |  2.90     2207      14   1024     358 |  4.18     4951      18   1024     534
+B held                     |  1.81     1077      11   2057     503 |  2.24     1635      13   1894     505
+C data flags               |  2.63     2292      13   2150     601 |  3.68     5170      17   2150     786
+Z derived                  |  1.91     1266      11      0      82 |  2.31     2018      13      0     130
+Z data cluster             |  1.53     2680      11      0     172 |  1.85     3719      12      0     239
+Z real cluster             |  1.84     1131      11      0      73 |  2.16     1621      13      0     105
+kept by psi, derived / sampled 128 / Z derived: 0.5: 0.002/0.266/0.244  1: 0.016/0.596/0.561  1.5: 0.062/0.838/0.806  2: 0.131/0.938/0.922  2.5: 0.251/0.963/0.967  3: 0.398/0.973/0.988  3.5: 0.567/0.980/0.996  4: 0.725/0.985/1.000  4.5: 0.849/0.989/1.000  5: 0.914/0.991/1.000  5.5: 0.953/0.997/1.000  6: 0.981/0.998/1.000  7: 1.000/1.000/1.000  8: 1.000/1.000/1.000  10: 1.000/1.000/1.000  13: 1.000/1.000/1.000
+(A) rms z = actual error over derived width, per level
+  level 0: index: corpus rows 1.284, real 1.033; groups p10/50/90 corpus 1.14 / 1.28 / 1.33, real 0.94 / 1.00 / 1.08
+    clusters (>= 3 training pairs: corpus 489, real 487, both 478 of 500): p10/50/90 corpus 1.09 / 1.26 / 1.48, real 0.92 / 1.02 / 1.17; corpus over real, per cluster 1.11 / 1.22 / 1.41
+    test pairs: rms z p10/50/90 0.84 / 0.98 / 1.19; median |log(stored / test pair)|: corpus index 0.269, corpus group 0.244, corpus cluster 0.209, real index 0.096, real group 0.092, real cluster 0.074
+  level 1: index: corpus rows 1.241, real 1.007; groups p10/50/90 corpus 1.12 / 1.23 / 1.28, real 0.94 / 1.00 / 1.03
+    clusters (>= 3 training pairs: corpus 489, real 487, both 478 of 500): p10/50/90 corpus 1.08 / 1.22 / 1.41, real 0.92 / 1.00 / 1.10; corpus over real, per cluster 1.10 / 1.21 / 1.39
+    test pairs: rms z p10/50/90 0.86 / 0.97 / 1.14; median |log(stored / test pair)|: corpus index 0.248, corpus group 0.231, corpus cluster 0.195, real index 0.077, real group 0.073, real cluster 0.062
+(C) clusters flagged: 433 of 497 with corpus-row pairs (500 in all); test cluster visits flagged and sampled 1680 of 2000; test visits with >= 3 corpus pairs 1986 of 2000

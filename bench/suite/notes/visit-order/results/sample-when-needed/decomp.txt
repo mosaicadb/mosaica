@@ -1,0 +1,135 @@
+## inat: 100 queries, 164 clusters, 296 (query, cluster) pairs
+  level 0: actual over predicted, p10 / median / p90
+    (i) derived, midpoint error    1.06 / 1.29 / 1.83
+    midpoint error over D.u        0.77 / 0.91 / 1.01
+    (i) derived rho h              1.12 / 1.44 / 2.31
+    (i') group diagonal            0.92 / 1.15 / 1.70
+    (ii) cluster diagonal          1.02 / 1.15 / 1.73
+    (iii) + mean error             1.01 / 1.15 / 1.73
+    (iv) r = 1                     1.02 / 1.12 / 1.45
+    (iv) r = 2                     1.01 / 1.11 / 1.33
+    (iv) r = 4                     1.02 / 1.10 / 1.24
+    (iv) r = 8                     1.02 / 1.08 / 1.16
+    (iv) r = 16                    1.02 / 1.06 / 1.11
+    (v) 16 order directions        0.97 / 1.04 / 1.13
+  level 1: actual over predicted, p10 / median / p90
+    (i) derived, midpoint error    1.03 / 1.26 / 1.75
+    midpoint error over D.u        0.74 / 0.91 / 0.99
+    (i) derived rho h              1.10 / 1.43 / 2.23
+    (i') group diagonal            0.89 / 1.11 / 1.62
+    (ii) cluster diagonal          1.00 / 1.12 / 1.61
+    (iii) + mean error             1.00 / 1.11 / 1.61
+    (iv) r = 1                     1.01 / 1.10 / 1.43
+    (iv) r = 2                     1.01 / 1.09 / 1.33
+    (iv) r = 4                     1.02 / 1.09 / 1.25
+    (iv) r = 8                     1.02 / 1.08 / 1.17
+    (iv) r = 16                    1.02 / 1.06 / 1.12
+    (v) 16 order directions        0.97 / 1.04 / 1.14
+## inat-g: 100 queries, 164 clusters, 296 (query, cluster) pairs
+  level 0: actual over predicted, p10 / median / p90
+    (i) derived, midpoint error    1.58 / 2.04 / 3.06
+    midpoint error over D.u        0.74 / 0.91 / 1.04
+    (i) derived rho h              1.58 / 2.24 / 3.86
+    (i') group diagonal            1.14 / 1.52 / 3.01
+    (ii) cluster diagonal          1.16 / 1.47 / 2.62
+    (iii) + mean error             1.16 / 1.47 / 2.62
+    (iv) r = 1                     1.11 / 1.30 / 1.86
+    (iv) r = 2                     1.09 / 1.24 / 1.55
+    (iv) r = 4                     1.06 / 1.17 / 1.35
+    (iv) r = 8                     1.03 / 1.12 / 1.22
+    (iv) r = 16                    1.02 / 1.07 / 1.13
+    (v) 16 order directions        1.00 / 1.06 / 1.14
+  level 1: actual over predicted, p10 / median / p90
+    (i) derived, midpoint error    1.52 / 2.00 / 3.08
+    midpoint error over D.u        0.75 / 0.91 / 1.05
+    (i) derived rho h              1.58 / 2.20 / 3.77
+    (i') group diagonal            1.12 / 1.46 / 3.10
+    (ii) cluster diagonal          1.11 / 1.39 / 2.74
+    (iii) + mean error             1.11 / 1.38 / 2.73
+    (iv) r = 1                     1.10 / 1.27 / 1.79
+    (iv) r = 2                     1.08 / 1.22 / 1.58
+    (iv) r = 4                     1.06 / 1.16 / 1.35
+    (iv) r = 8                     1.03 / 1.11 / 1.22
+    (iv) r = 16                    1.02 / 1.07 / 1.14
+    (v) 16 order directions        1.00 / 1.06 / 1.14
+## yahoo: 100 queries, 207 clusters, 347 (query, cluster) pairs
+  level 0: actual over predicted, p10 / median / p90
+    (i) derived, midpoint error    0.95 / 1.03 / 1.16
+    midpoint error over D.u        0.89 / 0.96 / 1.00
+    (i) derived rho h              0.97 / 1.07 / 1.27
+    (i') group diagonal            0.98 / 1.06 / 1.18
+    (ii) cluster diagonal          0.99 / 1.05 / 1.16
+    (iii) + mean error             0.99 / 1.05 / 1.16
+    (iv) r = 1                     0.99 / 1.05 / 1.13
+    (iv) r = 2                     1.00 / 1.05 / 1.13
+    (iv) r = 4                     1.00 / 1.05 / 1.11
+    (iv) r = 8                     1.01 / 1.05 / 1.10
+    (iv) r = 16                    1.02 / 1.05 / 1.09
+    (v) 16 order directions        0.99 / 1.04 / 1.09
+  level 1: actual over predicted, p10 / median / p90
+    (i) derived, midpoint error    0.94 / 1.02 / 1.13
+    midpoint error over D.u        0.89 / 0.96 / 1.00
+    (i) derived rho h              0.97 / 1.06 / 1.23
+    (i') group diagonal            0.97 / 1.04 / 1.15
+    (ii) cluster diagonal          0.99 / 1.04 / 1.12
+    (iii) + mean error             0.99 / 1.04 / 1.12
+    (iv) r = 1                     0.99 / 1.04 / 1.11
+    (iv) r = 2                     1.00 / 1.04 / 1.11
+    (iv) r = 4                     1.00 / 1.04 / 1.09
+    (iv) r = 8                     1.01 / 1.05 / 1.09
+    (iv) r = 16                    1.02 / 1.05 / 1.08
+    (v) 16 order directions        1.00 / 1.04 / 1.08
+## laion: 100 queries, 246 clusters, 396 (query, cluster) pairs
+  level 0: actual over predicted, p10 / median / p90
+    (i) derived, midpoint error    0.83 / 0.94 / 1.07
+    midpoint error over D.u        0.96 / 0.99 / 1.00
+    (i) derived rho h              0.84 / 0.95 / 1.09
+    (i') group diagonal            0.94 / 1.08 / 1.28
+    (ii) cluster diagonal          0.98 / 1.06 / 1.20
+    (iii) + mean error             0.98 / 1.06 / 1.20
+    (iv) r = 1                     0.99 / 1.06 / 1.17
+    (iv) r = 2                     0.99 / 1.05 / 1.14
+    (iv) r = 4                     0.99 / 1.04 / 1.12
+    (iv) r = 8                     1.00 / 1.04 / 1.10
+    (iv) r = 16                    1.01 / 1.04 / 1.09
+    (v) 16 order directions        1.00 / 1.06 / 1.13
+  level 1: actual over predicted, p10 / median / p90
+    (i) derived, midpoint error    0.84 / 0.93 / 1.04
+    midpoint error over D.u        0.97 / 0.99 / 1.00
+    (i) derived rho h              0.85 / 0.94 / 1.05
+    (i') group diagonal            0.92 / 1.05 / 1.25
+    (ii) cluster diagonal          0.99 / 1.04 / 1.14
+    (iii) + mean error             0.98 / 1.04 / 1.14
+    (iv) r = 1                     0.98 / 1.04 / 1.13
+    (iv) r = 2                     0.99 / 1.04 / 1.12
+    (iv) r = 4                     0.99 / 1.04 / 1.11
+    (iv) r = 8                     1.00 / 1.04 / 1.10
+    (iv) r = 16                    1.01 / 1.05 / 1.09
+    (v) 16 order directions        0.99 / 1.04 / 1.11
+## laion-g: 100 queries, 246 clusters, 397 (query, cluster) pairs
+  level 0: actual over predicted, p10 / median / p90
+    (i) derived, midpoint error    0.89 / 1.04 / 1.29
+    midpoint error over D.u        0.95 / 0.99 / 1.01
+    (i) derived rho h              0.90 / 1.06 / 1.33
+    (i') group diagonal            0.99 / 1.16 / 1.43
+    (ii) cluster diagonal          1.02 / 1.14 / 1.38
+    (iii) + mean error             1.01 / 1.14 / 1.38
+    (iv) r = 1                     1.01 / 1.12 / 1.28
+    (iv) r = 2                     1.01 / 1.10 / 1.22
+    (iv) r = 4                     1.01 / 1.08 / 1.18
+    (iv) r = 8                     1.01 / 1.06 / 1.14
+    (iv) r = 16                    1.01 / 1.05 / 1.10
+    (v) 16 order directions        1.01 / 1.07 / 1.15
+  level 1: actual over predicted, p10 / median / p90
+    (i) derived, midpoint error    0.89 / 1.02 / 1.21
+    midpoint error over D.u        0.96 / 0.99 / 1.01
+    (i) derived rho h              0.90 / 1.03 / 1.23
+    (i') group diagonal            0.94 / 1.11 / 1.37
+    (ii) cluster diagonal          1.00 / 1.11 / 1.30
+    (iii) + mean error             1.00 / 1.11 / 1.30
+    (iv) r = 1                     1.00 / 1.09 / 1.25
+    (iv) r = 2                     1.01 / 1.08 / 1.19
+    (iv) r = 4                     1.01 / 1.06 / 1.17
+    (iv) r = 8                     1.01 / 1.05 / 1.13
+    (iv) r = 16                    1.01 / 1.05 / 1.10
+    (v) 16 order directions        1.00 / 1.07 / 1.14

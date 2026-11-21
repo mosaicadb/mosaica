@@ -1,0 +1,28 @@
+Per-unit costs for replay.py's cost estimate, in us, from ../rand-sample/phases-split.txt (means over 100 queries x 3,
+unfiltered; 98cf71c is ef8ae58 with the sample timed apart). The estimate is variable cost only: c_past x rows past the
+deterministic levels + c_full x stored vectors read + c_samp x rows sampled / 128. The work every rule shares (the
+clusters read, their deterministic levels, the setup) is left out, so the figures compare rules and are not query times.
+
+c_past, a row past the deterministic levels: the difference in RUNCL (the clusters' runs) between ef8ae58's two level
+psis at the same stop psi, over the difference in rows past the deterministic levels (the other counts barely move).
+  LAION  psi 6: (3152 - 2343) / (20512 - 7815) = 0.064;  psi 5: (1248 - 1134) / (7367 - 5671) = 0.067   -> 0.064
+  yahoo  psi 6: (585 - 501) / (3598 - 2697) = 0.093;     psi 5: (304 - 290) / (2639 - 2506) = 0.105     -> 0.095
+
+c_full, a stored vector read: FULL over the stored vectors read.
+  LAION  192 / 2991, 112 / 2048, 226 / 3627, 123 / 2275 = 0.054 to 0.064                                -> 0.06
+  yahoo  38 / 1029, 32 / 1018, 45 / 1029, 34 / 1018 = 0.031 to 0.044                                    -> 0.04
+
+c_samp, one cluster's 128-row sample: SAMPLE, less the rotations (ROTLATE) and tables (TABLES) it took over from the
+run (the run still needs them when fewer clusters are sampled), plus the extra cap thresholds (LVSETUP), over the
+sampled clusters (rows sampled / 128).
+  LAION  psi 6 lp3: (2375 - 230 - 168 + 129) / 74.1 = 28.4;  psi 5 lp3: (800 - 108 - 51 + 59) / 27.5 = 25.5   -> 27
+  yahoo  psi 6 lp3: (356 - 33 - 6 + 26) / 14.0 = 24.4;       psi 5 lp3: (122 - 16 - 5 + 12) / 5.5 = 20.6      -> 23
+
+iNaturalist (2,048 dimensions) has no phase profile (this study times nothing), so its costs are LAION's scaled:
+  c_full by the stored vector's bytes (4,096 against 1,024): 0.06 x 4 = 0.24;
+  c_past by the randomised-level bytes a row past the deterministic levels reads, iNaturalist over LAION, from the
+  replay (derived width, psi 4; printed in each dataset's output);
+  c_samp by the bytes to the first randomised level coding every block (iNaturalist level 4, 160 B; LAION level 3,
+  96 B): 27 x 160 / 96 = 45. Its per-cluster tables grow with the dimension too (4 times LAION's), so 45 is a low
+  figure; at 4 x 27 = 108 sampling would look worse still. Read iNaturalist's costs as a rough guide and its counts as
+  the result.
