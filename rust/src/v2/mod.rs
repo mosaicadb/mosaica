@@ -749,6 +749,21 @@ fn quant_basis(v: &[f32], n: usize) -> (Vec<i8>, Vec<f64>, Vec<f64>, Vec<f64>, f
 }
 
 impl GroupPlan2 {
+    /// The first randomised level (counted from the first) at which every block is coded: a block is coded at a level
+    /// once some level up to it has a positive rate for it. None when no level of the index codes them all.
+    pub fn first_full_rand(&self) -> Option<usize> {
+        let mut coded = [false; J];
+        for (lr, r) in self.rates.iter().enumerate() {
+            for j in 0..J {
+                coded[j] |= r[j] > 0.0 || self.nb[j] == 0;
+            }
+            if coded.iter().all(|&c| c) {
+                return Some(lr);
+            }
+        }
+        None
+    }
+
     fn new(p: &Params, prof: &[f64], g: usize, dt_: &DetTab, et: &mut ExpTab, tof: &dyn Fn(f64) -> f64, design_c: Option<&[f64]>) -> GroupPlan2 {
         let m = &p.meta;
         let n = m.n;

@@ -943,6 +943,9 @@ pub fn exact_ge2(ix: &Index2, pr: &Prep2, row: usize, t: f64, st: &mut Stats) ->
 pub enum Mode2 {
     Thr,
     Interval(usize),
+    /// every level up to this one gives each candidate's estimate and spread (0 at a deterministic level) to out.iv as
+    /// (row, estimate, spread, level), level by level in row order; nothing decided
+    Estimates(usize),
     /// decide at every level up to this one but keep every candidate (timing of the decision kernel)
     Sweep(usize),
 }
@@ -1313,7 +1316,8 @@ unsafe fn check_det(ix: &Index2, ci: usize, pr: &Prep2, cq: &CQ2, l: usize, t: f
 }
 
 /// Run the index path for candidates `cands` (local item indices, ascending) of one cluster. Decisions in Thr mode;
-/// in Interval(L) mode every candidate's interval at level L goes to out.iv.
+/// in Interval(L) mode every candidate's interval at level L goes to out.iv; in Estimates(L) mode its estimate and
+/// spread at every level up to L.
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut CQ2, cands: &[u32], t: f64, mode: Mode2, verify: bool, sv: &mut State, st: &mut Stats, out: &mut RunOut) {
     let ti = tick();
@@ -1389,7 +1393,9 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
             };
         }
     }
-    let intm = cq.int.is_some() && !matches!(mode, Mode2::Interval(_));
+    let interval = matches!(mode, Mode2::Interval(_) | Mode2::Estimates(_));
+    let estimates = matches!(mode, Mode2::Estimates(_));
+    let intm = cq.int.is_some() && !interval;
     if intm {
         // Tout is shared by the deterministic levels, so the fixed term takes their largest factor; a larger factor
         // only lowers Tout. An item taken in must carry its interval (out.iv), which the integer levels do not give,
@@ -1406,10 +1412,9 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
     // in once the lower bound reaches t - tol, out once the upper bound is below t
     let tin = if cq.tol > 0.0 && mode == Mode2::Thr { crate::query::next_up_if_below((t - cq.tol) as f32, t - cq.tol) } else { tout };
     let stop = match mode {
-        Mode2::Interval(l) | Mode2::Sweep(l) => l,
+        Mode2::Interval(l) | Mode2::Estimates(l) | Mode2::Sweep(l) => l,
         Mode2::Thr => usize::MAX,
     };
-    let interval = matches!(mode, Mode2::Interval(_));
     let sweep = matches!(mode, Mode2::Sweep(_));
     let one6 = _mm512_set1_ps(1.0 + 1e-6);
     let u16x = _mm512_set1_ps((16.0 * U) as f32);
@@ -1818,8 +1823,18 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                         }
                     }
                 }
-                if interval && l == stop {
+                if estimates {
                     if let Some(iv) = out.iv.as_deref_mut() {
+                        let (es, sds) = (arr(est), arr(sd));
+                        for i in 0..16 {
+                            if hm >> i & 1 == 1 {
+                                iv.push(((c.r0 + sv.idx[o + i] as usize) as u32, es[i], sds[i], l as u8));
+                            }
+                        }
+                    }
+                }
+                if interval && l == stop {
+                    if let (false, Some(iv)) = (estimates, out.iv.as_deref_mut()) {
                         let (lbs, ubs) = (arr(lb), arr(ub));
                         for i in 0..16 {
                             if hm >> i & 1 == 1 {
@@ -3774,19 +3789,32 @@ pub struct KnnReader<'a> {
     z: (f64, f64, f64),
     /// psi of the statistical width (`with_width`)
     width: Option<f64>,
-    /// the rows scored as samples, and the clusters whose deterministic levels took a statistical width
+    /// the rows sampled, and the clusters whose deterministic levels took a statistical width
     pub sampled: usize,
     pub capped: usize,
+    /// whether a sample's read set up the query's first rotations, and the runs that reached a randomised level
+    pub rot_by_sample: bool,
+    pub rand_runs: usize,
+    /// when given, each sample read at a randomised level adds, per deterministic level, [level, tau from the
+    /// randomised estimates, tau from the same rows' scores, mean v_R, mean (a_R - score)^2] (the scores read for this
+    /// only)
+    pub check: Option<Vec<[f64; 5]>>,
     /// sample as `with_width` does, but read every level at its certified width
     #[cfg(test)]
     pub(crate) certified: bool,
+    /// the sample sizes at a randomised level (0: none) and from stored vectors, in place of the constants
+    #[cfg(test)]
+    pub(crate) sizes: Option<(usize, usize)>,
     pub st: Stats,
 }
 
-/// The rows sampled from a cluster for its statistical width: a sample size (the spread of 64 values is known to
-/// within about 9%), not a fitted constant; a cluster of fewer than twice as many visible rows takes the certified
-/// widths.
+/// The rows sampled from a cluster for its statistical width when they are scored from their stored vectors: a sample
+/// size (the spread of 64 values is known to within about 9%), not a fitted constant; a cluster of fewer than twice as
+/// many visible rows takes the certified widths.
 pub const WIDTH_SAMPLE: usize = 64;
+/// The rows sampled when they are read at a randomised level: a sample size chosen for the noise the randomised
+/// estimate adds (its variance is 0.1 to 0.8 of the error's being measured), not a tuned constant.
+pub const WIDTH_SAMPLE_RAND: usize = 128;
 
 impl<'a> KnnReader<'a> {
     pub fn new(ix: &'a Index2, pr: &'a Prep2, vis: Option<&'a Vis2>, kk: usize, plan: Plan, st: Stats) -> KnnReader<'a> {
@@ -3808,8 +3836,13 @@ impl<'a> KnnReader<'a> {
             width: None,
             sampled: 0,
             capped: 0,
+            rot_by_sample: false,
+            rand_runs: 0,
+            check: None,
             #[cfg(test)]
             certified: false,
+            #[cfg(test)]
+            sizes: None,
             st,
         }
     }
@@ -3953,13 +3986,14 @@ impl<'a> KnnReader<'a> {
                 let mut cq = open_cluster(ix, ci, gq, pr, qm, self.plan, self.plan.int_det);
                 self.st.cyc[P_CLSETUP] += tick() - tq;
                 if let (Some(psi), Some((mu, sigma))) = (self.width, order) {
-                    if nv >= 2 * WIDTH_SAMPLE {
-                        t = self.sample(ci, nv, gq, &mut cq, &mut cands, psi, mu, sigma);
-                    }
+                    t = self.sample(ci, nv, gq, &mut cq, &mut cands, psi, mu, sigma);
                 }
                 if !cands.is_empty() {
+                    let ndl = ix.meta.ndl();
+                    let past = self.st.enter[ndl];
                     let mut out = RunOut { rows_in: &mut self.rows_in, pend: &mut self.pend, iv: None };
                     unsafe { run_cluster(ix, ci, pr, gq, &mut cq, &cands, t, Mode2::Thr, false, &mut self.sv, &mut self.st, &mut out) };
+                    self.rand_runs += (self.st.enter[ndl] > past) as usize;
                 }
                 self.sv.recycle(&mut cq);
             } else {
@@ -3972,19 +4006,28 @@ impl<'a> KnnReader<'a> {
         self.st.cyc[P_FULL] += tick() - tf;
     }
 
-    /// Cluster ci's statistical widths: `WIDTH_SAMPLE` of its `nv` visible rows, spread evenly over them in row order,
-    /// scored from their stored vectors into the k best and taken out of `cands` and the rows pending; then, at each
-    /// deterministic level l, from e = score - a_l over the sample (a_l the row's estimate, the midpoint of its
-    /// interval as the float levels compute it), with tau_l the spread of e and m_l the mean of e - tau_l (score - mu)
-    /// / sigma, the cap (`CQ2::cap`) W_l = m_l + (zeta + psi sqrt(f_l)) tau_l, zeta = max((t - mu) / sigma, 0) and
-    /// f_l = clamp(1 - tau_l^2 / sigma^2, 0, 1), mu and sigma the cluster's centre score and spread along the query, t
-    /// the running k-th best after the sample. A level whose tau_l is 0, or a cluster whose sigma is, keeps its
-    /// certified widths. Returns t.
+    /// Cluster ci's statistical widths, from a sample of its `nv` visible rows spread evenly over them in row order.
+    /// Where the group codes every block at some randomised level R (`GroupPlan2::first_full_rand`), `WIDTH_SAMPLE_RAND`
+    /// rows are read there: each row's reference is its estimate a_R at R, unbiased for its score with variance v_R
+    /// (the kernel's spread, squared), and the rows stay among the candidates. Else `WIDTH_SAMPLE` rows are scored from
+    /// their stored vectors into the k best (reference: the score, v = 0) and taken out of `cands` and the rows
+    /// pending. At each deterministic level l, with d = reference - a_l (a_l the row's estimate there), tau_l^2 =
+    /// mean(d^2) - mean(v) - mean(d)^2 (at least 0), and m_l the mean of d - tau_l (reference - mu) / sigma, the cap
+    /// (`CQ2::cap`) W_l = m_l + (zeta + psi sqrt(f_l)) tau_l, zeta = max((t - mu) / sigma, 0) and f_l = clamp(1 -
+    /// tau_l^2 / sigma^2, 0, 1), mu and sigma the cluster's centre score and spread along the query, t the running k-th
+    /// best after the sample. A cluster of fewer than twice the sample's visible rows keeps its certified widths, as
+    /// does a level whose tau_l is 0, or a cluster whose sigma is. Returns t.
     #[allow(clippy::too_many_arguments)]
     fn sample(&mut self, ci: usize, nv: usize, gq: &GQ2, cq: &mut CQ2, cands: &mut Vec<u32>, psi: f64, mu: f64, sigma: f64) -> f64 {
         let (ix, pr) = (self.ix, self.pr);
         let c = &ix.cl[ci];
-        let s = WIDTH_SAMPLE;
+        let ndl = ix.meta.ndl();
+        let (s_rand, s_exact) = self.sizes();
+        let rand = ix.groups[c.g].first_full_rand().filter(|_| s_rand > 0);
+        let s = if rand.is_some() { s_rand } else { s_exact };
+        if nv < 2 * s {
+            return self.top.kth();
+        }
         let pick = |i: usize| i * (nv - 1) / (s - 1);
         let rows: Vec<u32> = match self.vis {
             None => (0..s).map(|i| (c.r0 + pick(i)) as u32).collect(),
@@ -3993,26 +4036,28 @@ impl<'a> KnnReader<'a> {
                 (0..s).map(|i| v[pick(i)]).collect()
             }
         };
-        // ascending lists both: keep what the sample does not hold
-        let without = |v: &mut Vec<u32>, off: u32| {
-            let mut j = 0;
-            v.retain(|&x| {
-                let r = x + off;
-                while j < rows.len() && rows[j] < r {
-                    j += 1;
-                }
-                j == rows.len() || rows[j] != r
-            });
-        };
-        let before = cands.len() + self.pend.len();
-        without(cands, c.r0 as u32);
-        without(&mut self.pend, 0);
-        self.st.touched += (s - (before - cands.len() - self.pend.len())) as u64;
-        let mut score = Vec::with_capacity(s);
-        let tf = tick();
-        self.top.score_each(ix, pr, &rows, &mut self.st, |x| score.push(x));
-        self.st.cyc[P_FULL] += tick() - tf;
         self.sampled += s;
+        let mut score = Vec::with_capacity(s);
+        if rand.is_none() {
+            // ascending lists both: keep what the sample does not hold
+            let without = |v: &mut Vec<u32>, off: u32| {
+                let mut j = 0;
+                v.retain(|&x| {
+                    let r = x + off;
+                    while j < rows.len() && rows[j] < r {
+                        j += 1;
+                    }
+                    j == rows.len() || rows[j] != r
+                });
+            };
+            let before = cands.len() + self.pend.len();
+            without(cands, c.r0 as u32);
+            without(&mut self.pend, 0);
+            self.st.touched += (s - (before - cands.len() - self.pend.len())) as u64;
+            let tf = tick();
+            self.top.score_each(ix, pr, &rows, &mut self.st, |x| score.push(x));
+            self.st.cyc[P_FULL] += tick() - tf;
+        }
         let t = self.top.kth();
         #[cfg(test)]
         if self.certified {
@@ -4021,46 +4066,86 @@ impl<'a> KnnReader<'a> {
         if sigma.is_nan() || sigma <= 0.0 {
             return t;
         }
-        // the sample's intervals on the float levels, whose estimates every row's interval is centred on
+        // one run gives every level's estimates, on the float levels (whose estimates the intervals are centred on)
+        let stop = rand.map_or(ndl - 1, |r| ndl + r);
         let mut fq = cq.int.is_some().then(|| open_cluster(ix, ci, gq, pr, pr.qm(ix, ci), self.plan, false));
         let local: Vec<u32> = rows.iter().map(|&r| r - c.r0 as u32).collect();
         let mut st = Stats::new(ix.meta.nl());
-        let (mut rin, mut pend, mut iv) = (Vec::new(), Vec::new(), Vec::with_capacity(s));
-        let zeta = ((t - mu) / sigma).max(0.0);
-        let smean = score.iter().sum::<f64>() / s as f64;
-        let mut cap = [f32::INFINITY; NDL_MAX];
-        for (l, w) in cap.iter_mut().enumerate().take(ix.meta.ndl()) {
-            iv.clear();
+        let (mut rin, mut pend, mut iv) = (Vec::new(), Vec::new(), Vec::with_capacity(s * (stop + 1)));
+        let rotated = |pr: &Prep2| pr.gq.iter().any(|g| g.get().is_some_and(|g| g.rot.get().is_some()));
+        let rot0 = rotated(pr);
+        {
             let mut o = RunOut { rows_in: &mut rin, pend: &mut pend, iv: Some(&mut iv) };
             let sq = fq.as_mut().unwrap_or(&mut *cq);
-            unsafe { run_cluster(ix, ci, pr, gq, sq, &local, f64::NAN, Mode2::Interval(l), false, &mut self.sv, &mut st, &mut o) };
-            debug_assert!(iv.len() == s && iv.iter().zip(&rows).all(|(x, &r)| x.0 == r));
+            unsafe { run_cluster(ix, ci, pr, gq, sq, &local, f64::NAN, Mode2::Estimates(stop), false, &mut self.sv, &mut st, &mut o) };
+        }
+        self.rot_by_sample |= !rot0 && rotated(pr);
+        assert_eq!(iv.len(), s * (stop + 1), "an estimate for every sampled row at every level");
+        let at = |l: usize| &iv[l * s..(l + 1) * s];
+        debug_assert!((0..=stop).all(|l| at(l).iter().zip(&rows).all(|(x, &r)| x.0 == r && x.3 as usize == l)));
+        // each row's reference and its variance
+        let (refs, var): (Vec<f64>, Vec<f64>) = match rand {
+            Some(_) => at(stop).iter().map(|x| (x.1 as f64, x.2 as f64 * x.2 as f64)).unzip(),
+            None => (score, vec![0.0; s]),
+        };
+        let n = s as f64;
+        let (rmean, vmean) = (refs.iter().sum::<f64>() / n, var.iter().sum::<f64>() / n);
+        let zeta = ((t - mu) / sigma).max(0.0);
+        let mut cap = [f32::INFINITY; NDL_MAX];
+        let mut taus = [0f64; NDL_MAX];
+        for (l, w) in cap.iter_mut().enumerate().take(ndl) {
             let (mut m1, mut m2) = (0f64, 0f64);
-            for (x, &sc) in iv.iter().zip(&score) {
-                let e = sc - (x.1 as f64 + x.2 as f64) / 2.0;
-                m1 += e;
-                m2 += e * e;
+            for (x, &r) in at(l).iter().zip(&refs) {
+                let d = r - x.1 as f64;
+                m1 += d;
+                m2 += d * d;
             }
-            let em = m1 / s as f64;
-            let tau = (m2 / s as f64 - em * em).max(0.0).sqrt();
+            let md = m1 / n;
+            let tau = (m2 / n - vmean - md * md).max(0.0).sqrt();
+            taus[l] = tau;
             if tau > 0.0 {
                 let f = (1.0 - tau * tau / (sigma * sigma)).clamp(0.0, 1.0);
                 // the sample's mean error beyond what its rows' heights over the cluster's mean account for
-                let me = em - tau * (smean - mu) / sigma;
+                let me = md - tau * (rmean - mu) / sigma;
                 let x = me + (zeta + psi * f.sqrt()) * tau;
                 *w = crate::query::next_up_if_below(x as f32, x);
             }
         }
+        if let (Some(chk), Some(_)) = (self.check.as_mut(), rand) {
+            let exact: Vec<f64> = rows.iter().map(|&r| unsafe { crate::kernel::dot_f16(&pr.q32, ix.full_row_f16(r as usize)) } as f64).collect();
+            let e2 = refs.iter().zip(&exact).map(|(a, b)| (a - b) * (a - b)).sum::<f64>() / n;
+            for (l, &tau) in taus.iter().enumerate().take(ndl) {
+                let d: Vec<f64> = at(l).iter().zip(&exact).map(|(x, &e)| e - x.1 as f64).collect();
+                let md = d.iter().sum::<f64>() / n;
+                let te = (d.iter().map(|x| x * x).sum::<f64>() / n - md * md).max(0.0).sqrt();
+                chk.push([l as f64, tau, te, vmean, e2]);
+            }
+        }
         if let Some(f) = fq.as_mut() {
+            // the randomised levels' tables are the same on either path: the run takes them
+            for l in ndl..ix.meta.nl() {
+                if cq.luts[l].is_none() {
+                    cq.luts[l] = f.luts[l].take();
+                }
+            }
             self.sv.recycle(f);
         }
         self.capped += cap.iter().any(|w| w.is_finite()) as usize;
         cq.cap = cap;
-        // the sample's runs count in time only: the level counters stay the index path's
+        // the sample's run counts in time only: the level counters stay the index path's
         for (a, b) in self.st.cyc.iter_mut().zip(&st.cyc) {
             *a += b;
         }
         t
+    }
+
+    /// The sample sizes, at a randomised level and from stored vectors.
+    fn sizes(&self) -> (usize, usize) {
+        #[cfg(test)]
+        if let Some(x) = self.sizes {
+            return x;
+        }
+        (WIDTH_SAMPLE_RAND, WIDTH_SAMPLE)
     }
 
     /// The running k-th best score (-inf until k are held), with the batched rows scored first.

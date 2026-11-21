@@ -1983,6 +1983,16 @@ fn fixed_costs() -> adaptive::Measured {
     adaptive::Measured { dir_us: 1.2, row_us: [0.047, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.014, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.3 }
 }
 
+/// synth4k built with two randomised levels, the second of which codes every block (the default build's one codes
+/// two of four), with the fixture's queries.
+fn rand_fixture() -> &'static Index2 {
+    static F: OnceLock<Index2> = OnceLock::new();
+    F.get_or_init(|| {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+        build(dir, &BuildOptions { rlv: Some(vec![48, 64]), ..BuildOptions::default() }, &mut |_| {}).unwrap().1
+    })
+}
+
 /// The approximate queries on `ix` with the constants timed on it, with `fixed_costs`, and with constants under which
 /// the index path and its groups are cheap (synth4k's small clusters are otherwise read directly).
 fn adaptives(ix: &Index2) -> Vec<(&'static str, adaptive::Adaptive)> {
@@ -2070,72 +2080,147 @@ fn approximate_knn_answers_visible_items_and_exact_ones_when_asked() {
     assert!(paths.contains_key(&("probe", "probe")) && indexed > 0, "{paths:?}, {indexed} index-path reads");
 }
 
-/// A cluster read on the index path at a statistical width scores its sample (every row once, with its own score) and
-/// sends on from each deterministic level no row the certified width would drop: against the same read with the
-/// sample scored but every level certified, as many rows or fewer enter each level and its stored vectors, and the
-/// items it finds above t are among those the certified read finds. Over synth4k's clusters of at least twice the
-/// sample's rows, at a high t and at each cluster's median score, on the integer and the float levels, the width
-/// takes effect, and at a large psi it would exceed the certified width but for the cap.
+/// A cluster read on the index path at a statistical width reads its sample, at a randomised level (the rows stay
+/// candidates) or from stored vectors (each scored once, with its own score), and sends on from each deterministic
+/// level no row the certified width would drop: against the same read with the same sample but every level certified,
+/// as many rows or fewer enter each level and its stored vectors, and the items it finds above t are among those the
+/// certified read finds. Over synth4k's clusters of at least twice the sample's rows (64 rows either way, its clusters
+/// being small), at a high t and at each cluster's median score, on the integer and the float levels, the width takes
+/// effect, and at a large psi it would exceed the certified width but for the cap: from stored vectors on the default
+/// build (no randomised level codes every block), at a randomised level on `rand_fixture`.
 #[test]
 fn the_statistical_width_drops_only_what_the_certified_width_keeps() {
     let f = fixture();
-    let ix = &f.ix;
-    let (nl, ndl, s) = (ix.meta.nl(), ix.meta.ndl(), WIDTH_SAMPLE);
-    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
-    let big: Vec<usize> = (0..ix.k()).filter(|&c| ix.cl[c].r1 - ix.cl[c].r0 >= 2 * s).collect();
-    assert!(big.len() >= 4, "{} clusters of at least {} rows", big.len(), 2 * s);
+    let s = 64;
     let e = 64.0 * 2f64.powi(-24);
-    let (mut sampled, mut capped, mut fewer) = (0, 0, 0);
-    for (qi, q) in f.queries.iter().enumerate() {
-        let pr = prep2(ix, q);
-        let (mu, mu1) = (ad.keys(ix, q, 0.0), ad.keys(ix, q, 1.0));
-        let t10 = truth(ix, q, None)[9].0;
-        for &ci in &big {
-            let c = &ix.cl[ci];
-            let mut sc: Vec<f64> = (c.r0..c.r1).map(|r| exact_value2(ix, &pr, r)).collect();
-            sc.sort_by(f64::total_cmp);
-            for t in [t10, sc[sc.len() / 2]] {
-                for plan in [Plan::default(), Plan { int_det: false, gtab: false, repack: false, ..Plan::default() }] {
-                    for psi in [0.5, 2.0, adaptive::PSI, 50.0] {
-                        let what = format!("query {qi}, cluster {ci}, t {t}, int {}, psi {psi}", plan.int_det);
-                        let read = |certified: bool| {
-                            let mut rd = KnnReader::new(ix, &pr, None, ix.nrows, plan, crate::kernel::Stats::new(nl)).with_width(psi);
-                            rd.certified = certified;
-                            rd.prime(t);
-                            rd.visit_sampled(ci, mu[ci], mu1[ci] - mu[ci]);
-                            let (sampled, cap) = (rd.sampled, rd.capped);
-                            let (ents, st) = rd.finish();
-                            let found: Vec<(f64, u32)> = ents.into_iter().filter(|x| x.1 != u32::MAX).collect();
-                            (found, st, sampled, cap)
-                        };
-                        let (fa, sa, na, ca) = read(false);
-                        let (fb, sb, nb, _) = read(true);
-                        // a cluster whose key range drops every row is not sampled
-                        assert!(na == nb && (na == s || (na == 0 && sa.enter[0] == 0)), "{what}: {na} and {nb} rows sampled");
-                        assert!(sa.full_reads >= na as u64, "{what}: {} stored vectors read", sa.full_reads);
-                        assert_eq!(sa.enter[0], sb.enter[0], "{what}: rows on the index path");
-                        for l in 1..=nl {
-                            assert!(sa.enter[l] <= sb.enter[l], "{what}: {} rows enter level {l} at the statistical width, {} at the certified", sa.enter[l], sb.enter[l]);
+    for (ix, randomised) in [(&f.ix, false), (rand_fixture(), true)] {
+        let (nl, ndl) = (ix.meta.nl(), ix.meta.ndl());
+        assert_eq!(ix.groups.iter().all(|gp| gp.first_full_rand().is_some()), randomised);
+        let sizes = (s, s);
+        let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+        let big: Vec<usize> = (0..ix.k()).filter(|&c| ix.cl[c].r1 - ix.cl[c].r0 >= 2 * s).collect();
+        assert!(big.len() >= 4, "{} clusters of at least {} rows", big.len(), 2 * s);
+        let (mut sampled, mut capped, mut fewer) = (0, 0, 0);
+        for (qi, q) in f.queries.iter().enumerate() {
+            let pr = prep2(ix, q);
+            let (mu, mu1) = (ad.keys(ix, q, 0.0), ad.keys(ix, q, 1.0));
+            // thresholds between two rows' scores, so that no row's product rounds to either side of t
+            let tr = truth(ix, q, None);
+            let t10 = (tr[9].0 + tr[10].0) / 2.0;
+            for &ci in &big {
+                let c = &ix.cl[ci];
+                let rand = randomised;
+                let mut sc: Vec<f64> = (c.r0..c.r1).map(|r| exact_value2(ix, &pr, r)).collect();
+                sc.sort_by(f64::total_cmp);
+                for t in [t10, (sc[sc.len() / 2] + sc[sc.len() / 2 + 1]) / 2.0] {
+                    for plan in [Plan::default(), Plan { int_det: false, gtab: false, repack: false, ..Plan::default() }] {
+                        for psi in [0.5, 2.0, adaptive::PSI, 50.0] {
+                            let what = format!("query {qi}, cluster {ci}, t {t}, int {}, psi {psi}, randomised {rand}", plan.int_det);
+                            let read = |certified: bool| {
+                                let mut rd = KnnReader::new(ix, &pr, None, ix.nrows, plan, crate::kernel::Stats::new(nl)).with_width(psi);
+                                (rd.certified, rd.sizes) = (certified, Some(sizes));
+                                rd.prime(t);
+                                rd.visit_sampled(ci, mu[ci], mu1[ci] - mu[ci]);
+                                let (sampled, cap) = (rd.sampled, rd.capped);
+                                let (ents, st) = rd.finish();
+                                let found: Vec<(f64, u32)> = ents.into_iter().filter(|x| x.1 != u32::MAX).collect();
+                                (found, st, sampled, cap)
+                            };
+                            let (fa, sa, na, ca) = read(false);
+                            let (fb, sb, nb, _) = read(true);
+                            // a cluster whose key range drops every row is not sampled
+                            assert!(na == nb && (na == s || (na == 0 && sa.enter[0] == 0)), "{what}: {na} and {nb} rows sampled");
+                            assert!(rand || sa.full_reads >= na as u64, "{what}: {} stored vectors read", sa.full_reads);
+                            assert_eq!(sa.enter[0], sb.enter[0], "{what}: rows on the index path");
+                            for l in 1..=nl {
+                                assert!(sa.enter[l] <= sb.enter[l], "{what}: {} rows enter level {l} at the statistical width, {} at the certified", sa.enter[l], sb.enter[l]);
+                            }
+                            assert!(sa.full_reads <= sb.full_reads, "{what}: {} stored vectors read, {} certified", sa.full_reads, sb.full_reads);
+                            let mut ids: Vec<u32> = fa.iter().map(|x| x.1).collect();
+                            ids.sort_unstable();
+                            ids.dedup();
+                            assert_eq!(ids.len(), fa.len(), "{what}: an item twice");
+                            for &(v, ent) in &fa {
+                                assert!(v > t && (v - exact_value2(ix, &pr, ix.row_of_ent(ent))).abs() <= e, "{what}: entity {ent} scored {v}");
+                                assert!(fb.iter().any(|x| x.1 == ent), "{what}: entity {ent} not found by the certified read");
+                            }
+                            sampled += (na > 0) as usize;
+                            capped += ca;
+                            fewer += (sa.enter[ndl] < sb.enter[ndl]) as usize;
                         }
-                        assert!(sa.full_reads <= sb.full_reads, "{what}: {} stored vectors read, {} certified", sa.full_reads, sb.full_reads);
-                        let mut ids: Vec<u32> = fa.iter().map(|x| x.1).collect();
-                        ids.sort_unstable();
-                        ids.dedup();
-                        assert_eq!(ids.len(), fa.len(), "{what}: an item twice");
-                        for &(v, ent) in &fa {
-                            assert!(v > t && (v - exact_value2(ix, &pr, ix.row_of_ent(ent))).abs() <= e, "{what}: entity {ent} scored {v}");
-                            assert!(fb.iter().any(|x| x.1 == ent), "{what}: entity {ent} not found by the certified read");
-                        }
-                        sampled += (na > 0) as usize;
-                        capped += ca;
-                        fewer += (sa.enter[ndl] < sb.enter[ndl]) as usize;
                     }
                 }
             }
         }
+        assert!(sampled > 0 && capped > 0 && fewer > 0, "randomised {randomised}: {sampled} reads sampled, {capped} capped, {fewer} dropping more rows than the certified width");
+        eprintln!("randomised {randomised}: {sampled} reads sampled, {capped} capped, {fewer} dropping more rows than the certified width");
     }
-    assert!(sampled > 0 && capped > 0 && fewer > 0, "{sampled} reads sampled, {capped} capped, {fewer} dropping more rows than the certified width");
-    eprintln!("{sampled} reads sampled, {capped} capped, {fewer} dropping more rows than the certified width");
+}
+
+/// The spread of a level's error estimated from a sample's randomised estimates (their own variance taken out) comes
+/// within the sampling noise of the one from the same rows' scores: over `rand_fixture`'s clusters of at least 128 rows
+/// and the fixture's queries, the two agree to within a factor of 2 in the median and each pair within 6 standard errors of the
+/// spread squared (a sanity check, not a tolerance).
+#[test]
+fn the_randomised_sample_estimates_the_spread_of_the_error() {
+    let f = fixture();
+    let ix = rand_fixture();
+    let (nl, s) = (ix.meta.nl(), 64);
+    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let big: Vec<usize> = (0..ix.k()).filter(|&c| ix.cl[c].r1 - ix.cl[c].r0 >= 2 * s && ix.groups[ix.cl[c].g].first_full_rand().is_some()).collect();
+    let mut recs = Vec::new();
+    for q in &f.queries {
+        let pr = prep2(ix, q);
+        let (mu, mu1) = (ad.keys(ix, q, 0.0), ad.keys(ix, q, 1.0));
+        for &ci in &big {
+            let c = &ix.cl[ci];
+            let mut sc: Vec<f64> = (c.r0..c.r1).map(|r| exact_value2(ix, &pr, r)).collect();
+            sc.sort_by(f64::total_cmp);
+            let mut rd = KnnReader::new(ix, &pr, None, ix.nrows, Plan::default(), crate::kernel::Stats::new(nl)).with_width(4.0);
+            (rd.sizes, rd.check) = (Some((s, s)), Some(Vec::new()));
+            rd.prime(sc[sc.len() / 2]);
+            rd.visit_sampled(ci, mu[ci], mu1[ci] - mu[ci]);
+            recs.extend(rd.check.unwrap());
+        }
+    }
+    assert!(recs.len() >= 20, "{} samples checked", recs.len());
+    let mut ratio: Vec<f64> = recs.iter().map(|r| r[1] / r[2]).collect();
+    ratio.sort_by(f64::total_cmp);
+    let med = ratio[ratio.len() / 2];
+    let (v, e2): (f64, f64) = (recs.iter().map(|r| r[3]).sum(), recs.iter().map(|r| r[4]).sum());
+    eprintln!("{} samples: tau randomised over exact, median {med:.3}, 10% {:.3}, 90% {:.3}; mean v_R over mean (a_R - s)^2 {:.3}", recs.len(), ratio[ratio.len() / 10], ratio[ratio.len() * 9 / 10], v / e2);
+    assert!(med > 0.5 && med < 2.0, "median ratio {med}");
+    for r in &recs {
+        let (tr, te, vm) = (r[1], r[2], r[3]);
+        let se = ((2.0 * (te * te + vm).powi(2)) / s as f64).sqrt();
+        assert!((tr * tr - te * te).abs() <= 6.0 * se, "level {}: tau {tr} from the randomised estimates, {te} from the scores, mean v_R {vm}", r[0]);
+    }
+}
+
+/// The approximate k-NN on an index whose randomised levels code every block: k visible items, each once with its own
+/// score, with clusters sampled at a randomised level on the way.
+#[test]
+fn approximate_knn_samples_at_a_randomised_level() {
+    let f = fixture();
+    let ix = rand_fixture();
+    let e = 64.0 * 2f64.powi(-24);
+    let ad = adaptive::Adaptive::new(ix, cheap_index(fixed_costs())).unwrap();
+    let mut sampled = 0;
+    for q in &f.queries {
+        let pr = prep2(ix, q);
+        for kk in [1, 10, 100] {
+            for psi in [1.0, 2.0, adaptive::PSI, 8.0] {
+                let (out, info) = ad.knn(ix, q, kk, None, psi, probe_plan());
+                sampled += info.sampled;
+                let mut ids: Vec<u32> = out.ents.iter().map(|x| x.1).collect();
+                ids.sort_unstable();
+                ids.dedup();
+                assert_eq!((ids.len(), out.ents.len()), (kk, kk), "k {kk}, psi {psi}");
+                assert!(out.ents.iter().all(|&(s, ent)| (s - exact_value2(ix, &pr, ix.row_of_ent(ent))).abs() <= e), "k {kk}, psi {psi}: a score not the item's");
+            }
+        }
+    }
+    eprintln!("{sampled} rows sampled");
 }
 
 /// The levels' psi apart from the stop's: unset or equal to psi it is k-NN at psi; any value returns k visible items,
@@ -3976,7 +4061,9 @@ fn study_layered_dump() {
 /// Study (ignored; run by hand on a built index): what the statistical width's samples cost the approximate k-NN. Per
 /// visible set and psi, the means over the queries of the rows sampled, the clusters on the index path and those whose
 /// levels took a statistical width, the rows touched, past the deterministic levels and read from stored vectors, and
-/// recall@k against the prep's order, under the constants cached in the index directory (`COMPUTE_CACHE`). DIAG_DIR, DIAG_PREP, DIAG_SETS (none,random-1,...),
+/// recall@k against the prep's order, and the shares of queries whose first rotations a sample set up and of those with
+/// no index-path run reaching a randomised level, under the constants cached in the index directory (`COMPUTE_CACHE`).
+/// DIAG_LEVEL_PSI, the levels' psi (psi when unset). DIAG_DIR, DIAG_PREP, DIAG_SETS (none,random-1,...),
 /// DIAG_PSIS, DIAG_K.
 #[test]
 #[ignore]
@@ -3998,6 +4085,7 @@ fn study_sampled_width() {
     let qsp: Vec<Vec<f32>> = (0..nq).map(|i| { let mut v = vec![0f32; ix.n()]; v[..d].copy_from_slice(&qs[i * d..(i + 1) * d]); v }).collect();
     // DIAG_FLOAT=1: the float deterministic levels in place of the integer ones
     let float = std::env::var("DIAG_FLOAT").is_ok_and(|v| v == "1");
+    let level_psi: Option<f64> = std::env::var("DIAG_LEVEL_PSI").ok().map(|s| s.parse().unwrap());
     let plan = if float { Plan { int_det: false, ..Plan::default() } } else { Plan::default() };
     let ndl = ix.meta.ndl();
     println!("{dir}: {nq} queries, k {kk}, {} deterministic levels; per query: rows sampled, clusters on the index path, of which capped, rows touched, rows past the deterministic levels, stored vectors read, recall", if float { "float" } else { "integer" });
@@ -4007,15 +4095,67 @@ fn study_sampled_width() {
         let on = crate::util::read_npy(&if set == "none" { format!("{prep}/order.npy") } else { format!("{prep}/order_{set}.npy") });
         let (ow, ord) = (on.shape[1], on.i32s());
         for &psi in &psis {
-            let per: Vec<[f64; 7]> = (0..nq).into_par_iter().map(|qi| {
-                let (out, info) = ad.knn(&ix, &qsp[qi], kk, vis.as_ref(), psi, plan);
+            let per: Vec<[f64; 9]> = (0..nq).into_par_iter().map(|qi| {
+                let (out, info) = ad.knn_levels(&ix, &qsp[qi], kk, vis.as_ref(), psi, level_psi, plan);
                 let want: std::collections::HashSet<u32> = ord[qi * ow..qi * ow + kk].iter().map(|&x| x as u32).collect();
                 let hit = out.ents.iter().filter(|x| want.contains(&x.1)).count();
-                [info.sampled as f64, info.index as f64, info.capped as f64, out.st.touched as f64, out.st.enter[ndl] as f64, out.st.full_reads as f64, hit as f64 / kk as f64]
+                let alone = info.rot_by_sample && info.rand_runs == 0;
+                [info.sampled as f64, info.index as f64, info.capped as f64, out.st.touched as f64, out.st.enter[ndl] as f64, out.st.full_reads as f64, hit as f64 / kk as f64, info.rot_by_sample as u8 as f64, alone as u8 as f64]
             }).collect();
-            let m: Vec<f64> = (0..7).map(|j| per.iter().map(|x| x[j]).sum::<f64>() / nq as f64).collect();
-            println!("{set:<10} psi {psi:<4} sampled {:7.1} index {:6.2} capped {:6.2} touched {:8.0} past the deterministic levels {:8.0} stored vectors {:7.0} recall {:.4}", m[0], m[1], m[2], m[3], m[4], m[5], m[6]);
+            let m: Vec<f64> = (0..9).map(|j| per.iter().map(|x| x[j]).sum::<f64>() / nq as f64).collect();
+            println!("{set:<10} psi {psi:<4} sampled {:7.1} index {:6.2} capped {:6.2} touched {:8.0} past the deterministic levels {:8.0} stored vectors {:7.0} recall {:.4}; queries rotated first by a sample {:.2}, with no run reaching a randomised level {:.2}", m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]);
         }
+    }
+}
+
+/// Study (ignored; run by hand on a built index): the randomised-level sample against the same rows' scores. Per query,
+/// the 20 clusters of largest centre score with at least 2 `WIDTH_SAMPLE_RAND` rows, each read on the index path at
+/// the query's true k-th best with its sample checked (`KnnReader::check`): per deterministic level, the median and
+/// 10% / 90% of tau from the randomised estimates over tau from the scores, and the means of v_R over (a_R - s)^2 and
+/// over tau^2 from the scores. DIAG_DIR, DIAG_PREP.
+#[test]
+#[ignore]
+fn study_sample_check() {
+    use rayon::prelude::*;
+    let dir = std::env::var("DIAG_DIR").unwrap();
+    let prep = std::env::var("DIAG_PREP").unwrap();
+    let (_, ix) = open(&dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+    let ad = adaptive::Adaptive::new(&ix, fixed_costs()).unwrap();
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qs, d) = qn.rows_f32("queries").unwrap();
+    let nq = qs.len() / d;
+    let on = crate::util::read_npy(&format!("{prep}/order.npy"));
+    let (ow, ord) = (on.shape[1], on.i32s());
+    let (nl, ndl) = (ix.meta.nl(), ix.meta.ndl());
+    let recs: Vec<[f64; 5]> = (0..nq).into_par_iter().flat_map(|qi| {
+        let mut q = vec![0f32; ix.n()];
+        q[..d].copy_from_slice(&qs[qi * d..(qi + 1) * d]);
+        let pr = prep2(&ix, &q);
+        let (mu, mu1) = (ad.keys(&ix, &q, 0.0), ad.keys(&ix, &q, 1.0));
+        let t = exact_value2(&ix, &pr, ix.row_of_ent(ord[qi * ow + 9] as u32));
+        let mut cl: Vec<usize> = (0..ix.k()).filter(|&c| ix.cl[c].r1 - ix.cl[c].r0 >= 2 * WIDTH_SAMPLE_RAND).collect();
+        cl.sort_by(|&a, &b| mu[b].total_cmp(&mu[a]));
+        let mut out = Vec::new();
+        for &ci in cl.iter().take(20) {
+            let mut rd = KnnReader::new(&ix, &pr, None, 10, Plan::default(), crate::kernel::Stats::new(nl)).with_width(4.0);
+            rd.check = Some(Vec::new());
+            rd.prime(t);
+            rd.visit_sampled(ci, mu[ci], mu1[ci] - mu[ci]);
+            out.extend(rd.check.unwrap());
+        }
+        out
+    }).collect();
+    println!("{dir}: {} clusters checked", recs.len() / ndl.max(1));
+    for l in 0..ndl {
+        let r: Vec<&[f64; 5]> = recs.iter().filter(|x| x[0] as usize == l && x[2] > 0.0).collect();
+        if r.is_empty() {
+            continue;
+        }
+        let mut ratio: Vec<f64> = r.iter().map(|x| x[1] / x[2]).collect();
+        ratio.sort_by(f64::total_cmp);
+        let m = |f: &dyn Fn(&[f64; 5]) -> f64| r.iter().map(|x| f(x)).sum::<f64>();
+        println!("level {l}: tau randomised / exact median {:.3}, 10% {:.3}, 90% {:.3}; mean v_R / mean (a_R - s)^2 {:.3}; mean v_R / mean tau^2 {:.3}",
+                 ratio[ratio.len() / 2], ratio[ratio.len() / 10], ratio[ratio.len() * 9 / 10], m(&|x| x[3]) / m(&|x| x[4]), m(&|x| x[3]) / m(&|x| x[2] * x[2]));
     }
 }
 
@@ -4251,3 +4391,4 @@ fn study_layered_group_timing() {
         eprintln!("{name:<20} median {:.0} mean {:.0} recall {:.4}{sp}", v[v.len() / 2], v.iter().sum::<f64>() / v.len() as f64, recall[a]);
     }
 }
+

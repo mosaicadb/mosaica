@@ -36,17 +36,20 @@
 //!   running k-th best leaves; a new group's setup is bought once the savings its clusters read directly would have
 //!   had reach its cost (set up when that cluster is read). There is no race: with direct reads batched, the worst a
 //!   probe does on a sparse visible set is reading the visible rows cluster by cluster, about a scan.
-//!   A cluster on the index path, once k items are held, has its deterministic levels read at a statistical width:
-//!   `WIDTH_SAMPLE` of its visible rows, spread evenly over them, are scored from their stored vectors (they join the
-//!   k best and leave the index path's run), and at each such level l the errors e = s - a_l of their estimates give
-//!   W_l = m_l + (zeta + psi sqrt(f_l)) tau_l, tau_l the spread of e, m_l the mean of e - tau_l (s - mu_c) / sigma_c,
+//!   A cluster on the index path, once k items are held, has its deterministic levels read at a statistical width
+//!   from a sample of its visible rows, spread evenly over them (`KnnReader::sample`): read at the group's first
+//!   randomised level that codes every block, whose estimate a_R is unbiased for a row's score with a variance v_R
+//!   the kernel gives (`WIDTH_SAMPLE_RAND` rows, which stay among the candidates), or else scored from their stored
+//!   vectors (`WIDTH_SAMPLE` rows, which join the k best and leave the run). At each deterministic level l the
+//!   differences d = a_R - a_l (the score in place of a_R from stored vectors) give tau_l^2 = mean(d^2) - mean(v_R) -
+//!   mean(d)^2 and W_l = m_l + (zeta + psi sqrt(f_l)) tau_l, m_l the mean of d - tau_l (a_R - mu_c) / sigma_c,
 //!   zeta = max((t - mu_c) / sigma_c, 0) and f_l = clamp(1 - tau_l^2 / sigma_c^2, 0, 1), t the running k-th best and
 //!   sigma_c the cluster's spread as the order has it. A row goes on from level l when its estimate plus the lesser
 //!   of its certified upper half-width and W_l reaches t, so the width never exceeds the certified one: zeta allows
 //!   for an estimate's regression towards the cluster's mean, m_l for the sample's error beyond it, psi sqrt(f_l) for
-//!   the rest. A cluster of fewer than 2 `WIDTH_SAMPLE` visible rows, or whose sample or spread has no spread, keeps
-//!   the certified widths. A randomised level is read at psi / c of its half-width, c its certified constant: psi
-//!   spreads of the row's error.
+//!   the rest. A cluster of fewer than twice the sample's visible rows, or whose sample or spread has no spread,
+//!   keeps the certified widths. A randomised level is read at psi / c of its half-width, c its certified constant:
+//!   psi spreads of the row's error.
 //! - a threshold query at t reads the clusters whose u reaches t, after the support table has dropped those wholly
 //!   below t and taken in those wholly above it without a read; each is read exactly as the exact query reads it. The
 //!   decision comes first from the bounds sqrt(low_c) |q| <= sigma_c <= sqrt(top_c) |q| (low_c the cluster's least
@@ -512,8 +515,9 @@ pub fn measured_constants(ix: &Index2, dir: &str, log: &mut dyn FnMut(String)) -
 /// probe read, in order; `priced`: the clusters given a sigma, in order; k-NN's `lam_read` and `lam_priced`: the order's
 /// lambda when each read was chosen and the stream's when each priced cluster left it, `rekeys`: the stream's re-keyings,
 /// `delta` and `rho`: the estimates at the end, `batched`: the clusters of at most r visible rows read straight into the
-/// direct batch (not in `read`), `sampled`: the rows scored as samples for the statistical widths, `capped`: the
-/// clusters whose deterministic levels took one. Costs are modelled (`Measured`): `cost`
+/// direct batch (not in `read`), `sampled`: the rows sampled for the statistical widths, `capped`: the clusters whose
+/// deterministic levels took one, `rot_by_sample`: whether a sample's read set up the query's first rotations,
+/// `rand_runs`: the index-path reads that reached a randomised level. Costs are modelled (`Measured`): `cost`
 /// what the query paid in all; k-NN's `direct_cost`, `index_cost` (its groups' setups included) and `sigma_cost`;
 /// a threshold query's `scan_cost` (every visible cluster read directly).
 #[derive(Clone, Debug, Default)]
@@ -538,6 +542,8 @@ pub struct AdaptiveInfo {
     pub batched: usize,
     pub sampled: usize,
     pub capped: usize,
+    pub rot_by_sample: bool,
+    pub rand_runs: usize,
 }
 
 /// A cluster's key in a max-heap, the lower cluster first among equal keys.
@@ -906,7 +912,7 @@ impl Adaptive {
             }
         }
         (info.delta, info.rho) = (delta, rho);
-        (info.sampled, info.capped) = (rd.sampled, rd.capped);
+        (info.sampled, info.capped, info.rot_by_sample, info.rand_runs) = (rd.sampled, rd.capped, rd.rot_by_sample, rd.rand_runs);
         rd.st.cyc[P_SPREAD] += sig;
         rd.st.cyc[P_ORDER] -= sig.min(rd.st.cyc[P_ORDER]);
         rd.st.cyc[C_SPREADS] += (info.spreads * self.st.r) as u64;
