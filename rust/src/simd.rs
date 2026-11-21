@@ -57,6 +57,7 @@ mod emu {
     ps2!(_mm512_mul_ps, _mm256_mul_ps);
     ps2!(_mm512_div_ps, _mm256_div_ps);
     ps2!(_mm512_max_ps, _mm256_max_ps);
+    ps2!(_mm512_min_ps, _mm256_min_ps);
     si2!(_mm512_add_epi32, _mm256_add_epi32);
     si2!(_mm512_min_epi32, _mm256_min_epi32);
     si2!(_mm512_max_epi32, _mm256_max_epi32);

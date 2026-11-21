@@ -512,10 +512,10 @@ pub fn ip(k: usize, f: usize) -> usize {
 
 /// Per-item thresholds for slots 0..n (rounded up to 4; s and mr are read that far) from s and mr:
 /// kin = (cin - alr mr) / s and kout = (cout - alr mr) / s, divided by sigma and rounded outward with a slack covering
-/// the f64 evaluation (`mag` bounds |t| + |fixed| + |qm|).
+/// the f64 evaluation (`mag` bounds |t| + |fixed| + |qm|). Without `IN`, kout alone (cin is not read).
 #[cfg(not(target_feature = "avx512f"))]
 #[target_feature(enable = "avx2,fma")]
-pub unsafe fn int_thresholds(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f64, alr: f64, mag: f64, sigma: f64, ist: &mut [i16]) {
+pub unsafe fn int_thresholds<const IN: bool>(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f64, alr: f64, mag: f64, sigma: f64, ist: &mut [i16]) {
     let eps = 2f64.powi(-46);
     let (vcin, vcout, valr, vmag) = (_mm256_set1_pd(cin), _mm256_set1_pd(cout), _mm256_set1_pd(alr), _mm256_set1_pd(mag));
     let (vinv, veps, vse) = (_mm256_set1_pd(1.0 / sigma), _mm256_set1_pd(eps), _mm256_set1_pd(eps / sigma));
@@ -533,11 +533,12 @@ pub unsafe fn int_thresholds(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f6
         let r = _mm256_div_pd(_mm256_set1_pd(1.0), _mm256_cvtps_pd(_mm_loadu_ps(s.as_ptr().add(k))));
         let a = _mm256_mul_pd(valr, _mm256_cvtps_pd(_mm_loadu_ps(mr.as_ptr().add(k))));
         let slack = _mm256_mul_pd(_mm256_mul_pd(_mm256_add_pd(vmag, abs(a)), r), vse);
-        let yi = _mm256_mul_pd(_mm256_mul_pd(_mm256_sub_pd(vcin, a), r), vinv);
+        if IN {
+            let yi = _mm256_mul_pd(_mm256_mul_pd(_mm256_sub_pd(vcin, a), r), vinv);
+            put(_mm256_ceil_pd(_mm256_add_pd(_mm256_add_pd(yi, slack), _mm256_mul_pd(abs(yi), veps))), k, 2, ist);
+        }
         let yo = _mm256_mul_pd(_mm256_mul_pd(_mm256_sub_pd(vcout, a), r), vinv);
-        let ti = _mm256_ceil_pd(_mm256_add_pd(_mm256_add_pd(yi, slack), _mm256_mul_pd(abs(yi), veps)));
         let to = _mm256_floor_pd(_mm256_sub_pd(_mm256_sub_pd(yo, slack), _mm256_mul_pd(abs(yo), veps)));
-        put(ti, k, 2, ist);
         put(to, k, 4, ist);
     }
 }
@@ -546,7 +547,7 @@ pub unsafe fn int_thresholds(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f6
 /// operations on each slot.
 #[cfg(target_feature = "avx512f")]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
-pub unsafe fn int_thresholds(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f64, alr: f64, mag: f64, sigma: f64, ist: &mut [i16]) {
+pub unsafe fn int_thresholds<const IN: bool>(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f64, alr: f64, mag: f64, sigma: f64, ist: &mut [i16]) {
     let eps = 2f64.powi(-46);
     let (vcin, vcout, valr, vmag) = (_mm512_set1_pd(cin), _mm512_set1_pd(cout), _mm512_set1_pd(alr), _mm512_set1_pd(mag));
     let (vinv, veps, vse) = (_mm512_set1_pd(1.0 / sigma), _mm512_set1_pd(eps), _mm512_set1_pd(eps / sigma));
@@ -561,11 +562,12 @@ pub unsafe fn int_thresholds(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f6
         let r = _mm512_div_pd(_mm512_set1_pd(1.0), _mm512_cvtps_pd(_mm256_loadu_ps(s.as_ptr().add(k))));
         let a = _mm512_mul_pd(valr, _mm512_cvtps_pd(_mm256_loadu_ps(mr.as_ptr().add(k))));
         let slack = _mm512_mul_pd(_mm512_mul_pd(_mm512_add_pd(vmag, _mm512_abs_pd(a)), r), vse);
-        let yi = _mm512_mul_pd(_mm512_mul_pd(_mm512_sub_pd(vcin, a), r), vinv);
+        if IN {
+            let yi = _mm512_mul_pd(_mm512_mul_pd(_mm512_sub_pd(vcin, a), r), vinv);
+            put(_mm512_roundscale_pd::<{ _MM_FROUND_TO_POS_INF | _MM_FROUND_NO_EXC }>(_mm512_add_pd(_mm512_add_pd(yi, slack), _mm512_mul_pd(_mm512_abs_pd(yi), veps))), k, 2, ist);
+        }
         let yo = _mm512_mul_pd(_mm512_mul_pd(_mm512_sub_pd(vcout, a), r), vinv);
-        let ti = _mm512_roundscale_pd::<{ _MM_FROUND_TO_POS_INF | _MM_FROUND_NO_EXC }>(_mm512_add_pd(_mm512_add_pd(yi, slack), _mm512_mul_pd(_mm512_abs_pd(yi), veps)));
         let to = _mm512_roundscale_pd::<{ _MM_FROUND_TO_NEG_INF | _MM_FROUND_NO_EXC }>(_mm512_sub_pd(_mm512_sub_pd(yo, slack), _mm512_mul_pd(_mm512_abs_pd(yo), veps)));
-        put(ti, k, 2, ist);
         put(to, k, 4, ist);
     }
 }
@@ -588,6 +590,15 @@ unsafe fn ld32(p: &[u8; 32]) -> __m256i {
     _mm256_loadu_si256(p.as_ptr() as *const _)
 }
 
+/// The lanes of 16 slots where Theta + R < T (all ones), each as a high word and a low byte.
+#[cfg(not(target_feature = "avx512f"))]
+#[inline(always)]
+unsafe fn below2w(hs: __m256i, ls: __m256i, th: __m256i, tl: __m256i, r: (__m256i, __m256i)) -> __m256i {
+    let d = _mm256_adds_epi16(_mm256_subs_epi16(hs, th), r.0);
+    let g = _mm256_sub_epi16(_mm256_add_epi16(ls, r.1), tl);
+    _mm256_cmpgt_epi16(_mm256_setzero_si256(), _mm256_adds_epi16(d, _mm256_srai_epi16::<8>(g)))
+}
+
 /// The two-word compares for 16 slots: in lanes where Theta - Rin >= Tin, out lanes where Theta + Rout < Tout (all ones).
 #[cfg(not(target_feature = "avx512f"))]
 #[inline(always)]
@@ -595,10 +606,7 @@ pub unsafe fn cmp2w(hs: __m256i, ls: __m256i, t: [__m256i; 4], rin: (__m256i, __
     let d = _mm256_subs_epi16(_mm256_subs_epi16(hs, t[0]), rin.0);
     let g = _mm256_sub_epi16(_mm256_sub_epi16(ls, t[1]), rin.1);
     let vin = _mm256_adds_epi16(d, _mm256_srai_epi16::<8>(g));
-    let d = _mm256_adds_epi16(_mm256_subs_epi16(hs, t[2]), rout.0);
-    let g = _mm256_sub_epi16(_mm256_add_epi16(ls, rout.1), t[3]);
-    let vout = _mm256_adds_epi16(d, _mm256_srai_epi16::<8>(g));
-    (_mm256_cmpgt_epi16(vin, _mm256_set1_epi16(-1)), _mm256_cmpgt_epi16(_mm256_setzero_si256(), vout))
+    (_mm256_cmpgt_epi16(vin, _mm256_set1_epi16(-1)), below2w(hs, ls, t[2], t[3], rout))
 }
 
 /// 32-bit item-order mask from 16-bit lane masks of items 0..15 and 16..31.
@@ -608,12 +616,30 @@ unsafe fn mask32(a: __m256i, b: __m256i) -> u32 {
     _mm256_movemask_epi8(_mm256_permute4x64_epi64::<0xd8>(_mm256_packs_epi16(a, b))) as u32
 }
 
+/// A level's second out threshold on the integer path: out also where Theta + r < T, T each slot's Tout rows of
+/// the block at `t` (laid out as the state, `ip`) and r one margin for every slot (`ICap::r`); `NONE` when the level has
+/// none (int_level's CAP false).
+#[derive(Clone, Copy)]
+pub struct ICap {
+    pub t: *const i16,
+    pub r: i64,
+}
+
+impl ICap {
+    pub const NONE: ICap = ICap { t: std::ptr::null(), r: 0 };
+    /// The margin r rounded up (`rtab`'s rounding), when it is within the range a margin may take.
+    pub fn margin(x: f64) -> Option<i64> {
+        let r = (x + (x.abs() + 1.0) * 1e-12).ceil();
+        (r >= ROUT_MIN as f64 && r < RSENT as f64).then_some(r as i64)
+    }
+}
+
 /// One deterministic level of one block of 32 slots on the integer path: adds the level's sums to Hs and Ls of the
 /// block's state (`ist`, its six rows) and, when `decide`, returns the (in, out) masks from its thresholds and the
-/// margins by the norm code in the scalar row sp.
+/// margins by the norm code in the scalar row sp; with `CAP`, out also where `cap` puts a slot out.
 #[cfg(not(target_feature = "avx512f"))]
 #[target_feature(enable = "avx2,fma")]
-pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RTab, ist: *mut i16, decide: bool) -> (u32, u32) {
+pub unsafe fn int_level<const CAP: bool>(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RTab, ist: *mut i16, decide: bool, cap: ICap) -> (u32, u32) {
     let (hs, ls) = (ist, ist.add(32));
     let mut acc = [[_mm256_setzero_si256(); 2]; 2];
     for pl in &lut.parts {
@@ -643,9 +669,24 @@ pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RT
     let roh = look16(ld32(&rt.outh[0]), ld32(&rt.outh[1]), idx);
     let rol = look16(ld32(&rt.outl), z, idx);
     let ldt = |k: usize, h: usize| _mm256_loadu_si256(ist.add(64 + 32 * k + 16 * h) as *const _);
-    let (i0, o0) = cmp2w(hv[0], lv[0], [ldt(0, 0), ldt(1, 0), ldt(2, 0), ldt(3, 0)], (rih.0, ril.0), (roh.0, rol.0));
-    let (i1, o1) = cmp2w(hv[1], lv[1], [ldt(0, 1), ldt(1, 1), ldt(2, 1), ldt(3, 1)], (rih.1, ril.1), (roh.1, rol.1));
+    let (i0, mut o0) = cmp2w(hv[0], lv[0], [ldt(0, 0), ldt(1, 0), ldt(2, 0), ldt(3, 0)], (rih.0, ril.0), (roh.0, rol.0));
+    let (i1, mut o1) = cmp2w(hv[1], lv[1], [ldt(0, 1), ldt(1, 1), ldt(2, 1), ldt(3, 1)], (rih.1, ril.1), (roh.1, rol.1));
+    if CAP {
+        let r = (_mm256_set1_epi16((cap.r >> 8) as i16), _mm256_set1_epi16((cap.r & 255) as i16));
+        let ldc = |f: usize, h: usize| _mm256_loadu_si256(cap.t.add(32 * f + 16 * h) as *const _);
+        o0 = _mm256_or_si256(o0, below2w(hv[0], lv[0], ldc(4, 0), ldc(5, 0), r));
+        o1 = _mm256_or_si256(o1, below2w(hv[1], lv[1], ldc(4, 1), ldc(5, 1), r));
+    }
     (mask32(i0, i1), mask32(o0, o1))
+}
+
+/// The slots of 32 where Theta + R < T, each as a high word and a low byte.
+#[cfg(target_feature = "avx512f")]
+#[inline(always)]
+unsafe fn below2w(hs: __m512i, ls: __m512i, th: __m512i, tl: __m512i, r: (__m512i, __m512i)) -> u32 {
+    let d = _mm512_adds_epi16(_mm512_subs_epi16(hs, th), r.0);
+    let g = _mm512_sub_epi16(_mm512_add_epi16(ls, r.1), tl);
+    _mm512_cmplt_epi16_mask(_mm512_adds_epi16(d, _mm512_srai_epi16::<8>(g)), _mm512_setzero_si512())
 }
 
 /// The two-word compares for 32 slots: the slots where Theta - Rin >= Tin, and where Theta + Rout < Tout.
@@ -655,17 +696,14 @@ pub unsafe fn cmp2w(hs: __m512i, ls: __m512i, t: [__m512i; 4], rin: (__m512i, __
     let d = _mm512_subs_epi16(_mm512_subs_epi16(hs, t[0]), rin.0);
     let g = _mm512_sub_epi16(_mm512_sub_epi16(ls, t[1]), rin.1);
     let vin = _mm512_adds_epi16(d, _mm512_srai_epi16::<8>(g));
-    let d = _mm512_adds_epi16(_mm512_subs_epi16(hs, t[2]), rout.0);
-    let g = _mm512_sub_epi16(_mm512_add_epi16(ls, rout.1), t[3]);
-    let vout = _mm512_adds_epi16(d, _mm512_srai_epi16::<8>(g));
-    (_mm512_cmpgt_epi16_mask(vin, _mm512_set1_epi16(-1)), _mm512_cmplt_epi16_mask(vout, _mm512_setzero_si512()))
+    (_mm512_cmpgt_epi16_mask(vin, _mm512_set1_epi16(-1)), below2w(hs, ls, t[2], t[3], rout))
 }
 
 /// int_level with the block's 32 slots in one register: the four byte lanes of a group (one unit each) accumulate
 /// apart over every part and are summed once, as 16-bit sums modulo 2^16 like the parts' sums they add up to.
 #[cfg(target_feature = "avx512f")]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
-pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RTab, ist: *mut i16, decide: bool) -> (u32, u32) {
+pub unsafe fn int_level<const CAP: bool>(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RTab, ist: *mut i16, decide: bool, cap: ICap) -> (u32, u32) {
     let m0f = _mm512_set1_epi8(0x0f);
     let z = _mm512_setzero_si512();
     // per table: even and odd bytes of the low-nibble items (0..15), then of the high-nibble items (16..31)
@@ -699,7 +737,13 @@ pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RT
     let idx = _mm512_cvtepu8_epi16(_mm256_set_m128i(_mm_and_si128(_mm_srli_epi16::<4>(r), m), _mm_and_si128(r, m)));
     let lk = |t: &[i16; 32]| _mm512_permutexvar_epi16(idx, _mm512_loadu_si512(t.as_ptr() as *const _));
     let ldt = |f: usize| _mm512_loadu_si512(ist.add(32 * f) as *const _);
-    cmp2w(hv, lv, [ldt(2), ldt(3), ldt(4), ldt(5)], (lk(&rt.w[0]), lk(&rt.w[1])), (lk(&rt.w[2]), lk(&rt.w[3])))
+    let (inm, outm) = cmp2w(hv, lv, [ldt(2), ldt(3), ldt(4), ldt(5)], (lk(&rt.w[0]), lk(&rt.w[1])), (lk(&rt.w[2]), lk(&rt.w[3])));
+    if CAP {
+        let r = (_mm512_set1_epi16((cap.r >> 8) as i16), _mm512_set1_epi16((cap.r & 255) as i16));
+        let ldc = |f: usize| _mm512_loadu_si512(cap.t.add(32 * f) as *const _);
+        return (inm, outm | below2w(hv, lv, ldc(4), ldc(5), r));
+    }
+    (inm, outm)
 }
 
 /// The 32 word sums in item order from a table's accumulators (even and odd bytes of items 0..15, of items 16..31,
@@ -1183,7 +1227,8 @@ mod tests {
     }
 
     /// int_level against i64 arithmetic: the sums added to Hs and Ls over two parts, and the decisions from the clamped
-    /// thresholds and the margins by norm code (the escape code's is the sentinel).
+    /// thresholds and the margins by norm code (the escape code's is the sentinel); with a cap, out also where Theta
+    /// plus the cap's margin is below the slot's cap threshold.
     #[test]
     fn int_level_matches_scalar() {
         let mut x = 0x2545F4914F6CDD1Du64;
@@ -1214,7 +1259,10 @@ mod tests {
             }
             let rt = rtab(&rin, &rout);
             let mut ist = vec![0i16; 32 * IROWS];
+            let mut icap = vec![0i16; 32 * IROWS];
+            let rcap = ROUT_MIN + rnd((RSENT - ROUT_MIN) as u64) as i64;
             let mut want = [(0i64, 0i64, false, false); 32];
+            let mut want_cap = [false; 32];
             for i in 0..32 {
                 let (h, l) = (rnd(3000) as i64, rnd(11000) as i64);
                 let tin = (TMIN + rnd((TMAX - TMIN + 1) as u64) as i64).clamp(TMIN, TMAX);
@@ -1231,11 +1279,22 @@ mod tests {
                 let din = ri && theta - up(rin[code].unwrap()) as i64 >= tin;
                 let dout = ro && theta + (up(rout[code].unwrap()) as i64) < tout;
                 want[i] = (hs, ls, din, dout);
+                let tcap = (TMIN + rnd((TMAX - TMIN + 1) as u64) as i64).clamp(TMIN, TMAX);
+                (icap[ip(i, 4)], icap[ip(i, 5)]) = ((tcap >> 8) as i16, (tcap & 255) as i16);
+                want_cap[i] = dout || theta + rcap < tcap;
             }
-            let (inm, outm) = unsafe { int_level(codes.as_ptr(), &lut, sp.as_ptr(), &rt, ist.as_mut_ptr(), true) };
+            let ist0 = ist.clone();
+            let (inm, outm) = unsafe { int_level::<false>(codes.as_ptr(), &lut, sp.as_ptr(), &rt, ist.as_mut_ptr(), true, ICap::NONE) };
             for i in 0..32 {
                 let got = (ist[ip(i, 0)] as i64, ist[ip(i, 1)] as i64, inm >> i & 1 == 1, outm >> i & 1 == 1);
                 assert_eq!(got, want[i], "item {i}");
+            }
+            let mut ist = ist0;
+            let cap = ICap { t: icap.as_ptr(), r: rcap };
+            let (inc, outc) = unsafe { int_level::<true>(codes.as_ptr(), &lut, sp.as_ptr(), &rt, ist.as_mut_ptr(), true, cap) };
+            assert_eq!(inc, inm);
+            for (i, &w) in want_cap.iter().enumerate() {
+                assert_eq!(outc >> i & 1 == 1, w, "item {i} with the cap");
             }
         }
     }
@@ -1258,7 +1317,7 @@ mod tests {
             let mag = cin.abs() + cout.abs() + 1.0;
             let sigma = 10f64.powf(-6.0 * rnd() - 1.0);
             let mut ist = vec![0i16; (n + 32) / 32 * 32 * IROWS];
-            unsafe { int_thresholds(&s, &mr, n, cin, cout, alr, mag, sigma, &mut ist) };
+            unsafe { int_thresholds::<true>(&s, &mr, n, cin, cout, alr, mag, sigma, &mut ist) };
             let eps = 2f64.powi(-46);
             for k in 0..n {
                 let r = 1.0 / s[k] as f64;
@@ -1290,7 +1349,7 @@ mod tests {
         let reps = (200_000 / nb).max(3);
         for _ in 0..reps {
             for b in 0..nb {
-                let (i, o) = unsafe { int_level(codes.as_ptr().add(b * groups * 64), &lut, sp.as_ptr().add(b * 16), &rt, ist.as_mut_ptr().add(b % 64 * 32 * IROWS), true) };
+                let (i, o) = unsafe { int_level::<false>(codes.as_ptr().add(b * groups * 64), &lut, sp.as_ptr().add(b * 16), &rt, ist.as_mut_ptr().add(b % 64 * 32 * IROWS), true, ICap::NONE) };
                 x = x.wrapping_add(i ^ o);
             }
         }

@@ -36,6 +36,17 @@
 //!   running k-th best leaves; a new group's setup is bought once the savings its clusters read directly would have
 //!   had reach its cost (set up when that cluster is read). There is no race: with direct reads batched, the worst a
 //!   probe does on a sparse visible set is reading the visible rows cluster by cluster, about a scan.
+//!   A cluster on the index path, once k items are held, has its deterministic levels read at a statistical width:
+//!   `WIDTH_SAMPLE` of its visible rows, spread evenly over them, are scored from their stored vectors (they join the
+//!   k best and leave the index path's run), and at each such level l the errors e = s - a_l of their estimates give
+//!   W_l = m_l + (zeta + psi sqrt(f_l)) tau_l, tau_l the spread of e, m_l the mean of e - tau_l (s - mu_c) / sigma_c,
+//!   zeta = max((t - mu_c) / sigma_c, 0) and f_l = clamp(1 - tau_l^2 / sigma_c^2, 0, 1), t the running k-th best and
+//!   sigma_c the cluster's spread as the order has it. A row goes on from level l when its estimate plus the lesser
+//!   of its certified upper half-width and W_l reaches t, so the width never exceeds the certified one: zeta allows
+//!   for an estimate's regression towards the cluster's mean, m_l for the sample's error beyond it, psi sqrt(f_l) for
+//!   the rest. A cluster of fewer than 2 `WIDTH_SAMPLE` visible rows, or whose sample or spread has no spread, keeps
+//!   the certified widths. A randomised level is read at psi / c of its half-width, c its certified constant: psi
+//!   spreads of the row's error.
 //! - a threshold query at t reads the clusters whose u reaches t, after the support table has dropped those wholly
 //!   below t and taken in those wholly above it without a read; each is read exactly as the exact query reads it. The
 //!   decision comes first from the bounds sqrt(low_c) |q| <= sigma_c <= sqrt(top_c) |q| (low_c the cluster's least
@@ -501,7 +512,8 @@ pub fn measured_constants(ix: &Index2, dir: &str, log: &mut dyn FnMut(String)) -
 /// probe read, in order; `priced`: the clusters given a sigma, in order; k-NN's `lam_read` and `lam_priced`: the order's
 /// lambda when each read was chosen and the stream's when each priced cluster left it, `rekeys`: the stream's re-keyings,
 /// `delta` and `rho`: the estimates at the end, `batched`: the clusters of at most r visible rows read straight into the
-/// direct batch (not in `read`). Costs are modelled (`Measured`): `cost`
+/// direct batch (not in `read`), `sampled`: the rows scored as samples for the statistical widths, `capped`: the
+/// clusters whose deterministic levels took one. Costs are modelled (`Measured`): `cost`
 /// what the query paid in all; k-NN's `direct_cost`, `index_cost` (its groups' setups included) and `sigma_cost`;
 /// a threshold query's `scan_cost` (every visible cluster read directly).
 #[derive(Clone, Debug, Default)]
@@ -524,6 +536,8 @@ pub struct AdaptiveInfo {
     pub delta: f64,
     pub rho: f64,
     pub batched: usize,
+    pub sampled: usize,
+    pub capped: usize,
 }
 
 /// A cluster's key in a max-heap, the lower cluster first among equal keys.
@@ -555,11 +569,11 @@ pub struct Adaptive {
     low: Vec<f64>,
     /// the pooled within-cluster covariance, whose share of its trace along the query scales the stream's radii
     pooled: super::order::Pooled,
-    /// per level, the spread of a row's error as a share of its certified half-width, the median over the groups: a
-    /// deterministic level's `GroupPlan2::rho`, a randomised level's 1 / c (its half-width is c times the spread of the
-    /// row's error, c the certified constant `GroupPlan2::csgl`); k-NN at psi reads each level at psi rho of its
-    /// half-width (at most the certified width), psi spreads of the row's error at every level and dimension
-    rho: Vec<f64>,
+    /// per randomised level, 1 / c, the median over the groups (a level's half-width is c times the spread of the row's
+    /// error, c the certified constant `GroupPlan2::csgl`); k-NN at psi reads the level at psi / c of its half-width (at
+    /// most the certified width), psi spreads of the row's error
+    inv_c: Vec<f64>,
+    ndl: usize,
 }
 
 /// Per cluster, the path a threshold query reads it on and its cost, as k-NN prices it: the index path at the rows
@@ -617,20 +631,19 @@ impl Adaptive {
         let sizes: Vec<usize> = ix.cl.iter().map(|c| c.r1 - c.r0).collect();
         let pooled = super::order::Pooled::new(&st, &sizes, ix.n());
         let (nl, ndl) = (ix.meta.nl(), ix.meta.ndl());
-        let rho: Vec<f64> = (0..nl).map(|l| {
-            let mut r: Vec<f64> = ix.groups.iter().filter(|gp| gp.cal.is_some())
-                .map(|gp| if l < ndl { gp.rho[l] as f64 } else { 1.0 / gp.csgl[l - ndl] as f64 })
-                .collect();
+        let inv_c: Vec<f64> = (ndl..nl).map(|l| {
+            let mut r: Vec<f64> = ix.groups.iter().filter(|gp| gp.cal.is_some()).map(|gp| 1.0 / gp.csgl[l - ndl] as f64).collect();
             r.sort_by(f64::total_cmp);
             r.get(r.len() / 2).copied().unwrap_or(1.0)
         }).collect();
-        Ok(Adaptive { m, centres: Approx::centres(ix), st, rest, top, low, pooled, rho })
+        Ok(Adaptive { m, centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c, ndl })
     }
 
-    /// Each level's factor on its half-width for a query at psi (`Prep2::dial`): min(1, psi rho_l); 1 (certified) at
-    /// psi infinite.
+    /// Each level's factor on its half-width for a query at psi (`Prep2::dial`): 1 at a deterministic level (k-NN
+    /// caps it at the statistical width cluster by cluster, `KnnReader::with_width`), min(1, psi / c) at a randomised
+    /// one; 1 (certified) at psi infinite.
     pub fn dial(&self, psi: f64) -> Vec<f32> {
-        self.rho.iter().map(|&r| if psi.is_finite() { (psi * r).min(1.0) as f32 } else { 1.0 }).collect()
+        (0..self.ndl).map(|_| 1.0).chain(self.inv_c.iter().map(|&r| if psi.is_finite() { (psi * r).min(1.0) as f32 } else { 1.0 })).collect()
     }
 
     /// sigma_c(q) of cluster ci from its stored directions (`p` scratch of r values), the query's f32 values and |q|^2.
@@ -773,7 +786,7 @@ impl Adaptive {
         // given its clusters read directly are summed (`lost`), and the cluster whose saving takes the sum to the
         // setup's cost sets it up (at most twice the best purchase)
         let mut lost = vec![0f64; ix.groups.len()];
-        let mut rd = KnnReader::new(ix, &pr, vis, kk, plan, st);
+        let mut rd = KnnReader::new(ix, &pr, vis, kk, plan, st).with_width(psi);
         loop {
             let ts = tick();
             // the running k-th best (the batched direct rows scored first; their time is the reads'), the moments of
@@ -882,10 +895,11 @@ impl Adaptive {
             if path == KnnPath::Direct {
                 rd.visit_z(ci, qm[ci], sg);
             } else {
-                rd.visit(ci, path);
+                rd.visit_sampled(ci, qm[ci], sg);
             }
         }
         (info.delta, info.rho) = (delta, rho);
+        (info.sampled, info.capped) = (rd.sampled, rd.capped);
         rd.st.cyc[P_SPREAD] += sig;
         rd.st.cyc[P_ORDER] -= sig.min(rd.st.cyc[P_ORDER]);
         rd.st.cyc[C_SPREADS] += (info.spreads * self.st.r) as u64;
