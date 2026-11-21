@@ -1,0 +1,22 @@
+
+running 1 test
+test v2::e2e::study_sampled_width ... /home/joe/code/vexact-data/sampled/idx/landmark-dino-768-cosine-7ac09e9: 100 queries, k 10; per query: rows sampled, clusters on the index path, of which capped, rows touched, recall
+none       psi 4    sampled   277.8 index   5.02 capped   4.34 touched    14276 recall 0.9450
+none       psi 5    sampled   891.5 index  14.61 capped  13.93 touched    38892 recall 0.9850
+none       psi 6    sampled  1836.8 index  29.38 capped  28.70 touched    75541 recall 0.9960
+random-1   psi 4    sampled     0.0 index   0.00 capped   0.00 touched      716 recall 0.9780
+random-1   psi 5    sampled     0.0 index   0.00 capped   0.00 touched     1225 recall 0.9920
+random-1   psi 6    sampled     0.0 index   0.00 capped   0.00 touched     1837 recall 0.9960
+random-25  psi 4    sampled    11.5 index   0.18 capped   0.18 touched     6673 recall 0.9750
+random-25  psi 5    sampled    44.2 index   0.69 capped   0.69 touched    14682 recall 0.9930
+random-25  psi 6    sampled    69.8 index   1.09 capped   1.09 touched    25106 recall 1.0000
+region-1   psi 4    sampled    12.8 index   0.20 capped   0.20 touched     1952 recall 0.8970
+region-1   psi 5    sampled    24.3 index   0.38 capped   0.38 touched     3453 recall 0.9860
+region-1   psi 6    sampled    28.2 index   0.44 capped   0.44 touched     4563 recall 0.9950
+region-25  psi 4    sampled   105.6 index   1.78 capped   1.65 touched     8172 recall 0.9470
+region-25  psi 5    sampled   295.7 index   4.75 capped   4.62 touched    17845 recall 0.9810
+region-25  psi 6    sampled   574.7 index   9.11 capped   8.98 touched    31541 recall 0.9950
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 118 filtered out; finished in 1.28s
+

@@ -1,0 +1,22 @@
+
+running 1 test
+test v2::e2e::study_sampled_width ... /home/joe/code/vexact-data/sampled/idx/sift-128-euclidean-7ac09e9: 100 queries, k 10; per query: rows sampled, clusters on the index path, of which capped, rows touched, recall
+none       psi 4    sampled     1.3 index   0.02 capped   0.02 touched    88293 recall 0.9890
+none       psi 5    sampled    63.4 index   0.99 capped   0.99 touched   214169 recall 0.9950
+none       psi 6    sampled   726.4 index  11.59 capped  11.35 touched   310211 recall 0.9950
+random-1   psi 4    sampled     0.0 index   0.00 capped   0.00 touched     2004 recall 0.9990
+random-1   psi 5    sampled     0.0 index   0.00 capped   0.00 touched     3179 recall 0.9990
+random-1   psi 6    sampled     0.0 index   0.00 capped   0.00 touched     4022 recall 0.9990
+random-25  psi 4    sampled     0.0 index   0.00 capped   0.00 touched    29221 recall 0.9930
+random-25  psi 5    sampled     0.6 index   0.01 capped   0.01 touched    61460 recall 0.9980
+random-25  psi 6    sampled   104.3 index   2.19 capped   1.63 touched    87304 recall 0.9980
+region-1   psi 4    sampled     0.0 index   0.00 capped   0.00 touched     3076 recall 0.8690
+region-1   psi 5    sampled     0.0 index   0.00 capped   0.00 touched     5026 recall 0.9850
+region-1   psi 6    sampled     0.0 index   0.00 capped   0.00 touched     5735 recall 0.9950
+region-25  psi 4    sampled     0.0 index   0.00 capped   0.00 touched    32704 recall 0.9910
+region-25  psi 5    sampled     9.6 index   0.16 capped   0.15 touched    66120 recall 0.9940
+region-25  psi 6    sampled   108.8 index   2.05 capped   1.70 touched    90177 recall 0.9940
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 118 filtered out; finished in 0.92s
+

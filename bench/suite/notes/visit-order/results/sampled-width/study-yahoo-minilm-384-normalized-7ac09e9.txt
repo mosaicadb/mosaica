@@ -1,0 +1,22 @@
+
+running 1 test
+test v2::e2e::study_sampled_width ... /home/joe/code/vexact-data/sampled/idx/yahoo-minilm-384-normalized-7ac09e9: 100 queries, k 10; per query: rows sampled, clusters on the index path, of which capped, rows touched, recall
+none       psi 4    sampled    91.5 index   2.43 capped   1.43 touched     5175 recall 0.7810
+none       psi 5    sampled   350.7 index   6.48 capped   5.48 touched    13389 recall 0.9010
+none       psi 6    sampled   896.6 index  15.01 capped  14.01 touched    30360 recall 0.9690
+random-1   psi 4    sampled     0.0 index   0.00 capped   0.00 touched      683 recall 0.9510
+random-1   psi 5    sampled     0.0 index   0.00 capped   0.00 touched     1411 recall 0.9820
+random-1   psi 6    sampled     0.0 index   0.00 capped   0.00 touched     2555 recall 0.9930
+random-25  psi 4    sampled     0.0 index   0.00 capped   0.00 touched     3791 recall 0.8950
+random-25  psi 5    sampled     0.0 index   0.00 capped   0.00 touched     9286 recall 0.9700
+random-25  psi 6    sampled     0.0 index   0.00 capped   0.00 touched    18284 recall 0.9850
+region-1   psi 4    sampled     0.0 index   0.00 capped   0.00 touched     3179 recall 0.9270
+region-1   psi 5    sampled     0.0 index   0.00 capped   0.00 touched     5018 recall 0.9860
+region-1   psi 6    sampled     0.0 index   0.00 capped   0.00 touched     5966 recall 0.9990
+region-25  psi 4    sampled   103.7 index   1.74 capped   1.62 touched     4858 recall 0.7910
+region-25  psi 5    sampled   240.0 index   3.87 capped   3.75 touched    11267 recall 0.9330
+region-25  psi 6    sampled   469.1 index   7.45 capped   7.33 touched    22081 recall 0.9680
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 118 filtered out; finished in 0.76s
+
