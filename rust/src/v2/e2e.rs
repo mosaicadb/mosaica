@@ -2138,6 +2138,29 @@ fn the_statistical_width_drops_only_what_the_certified_width_keeps() {
     eprintln!("{sampled} reads sampled, {capped} capped, {fewer} dropping more rows than the certified width");
 }
 
+/// The levels' psi apart from the stop's: unset or equal to psi it is k-NN at psi; any value returns k visible items,
+/// each with its own score, and at psi infinite the exact query.
+#[test]
+fn the_levels_psi_is_psi_unless_set() {
+    let f = fixture();
+    let ix = &f.ix;
+    let e = 64.0 * 2f64.powi(-24);
+    let ad = adaptive::Adaptive::new(ix, cheap_index(fixed_costs())).unwrap();
+    for q in &f.queries {
+        let pr = prep2(ix, q);
+        for psi in [2.0, adaptive::PSI] {
+            let base = ad.knn(ix, q, 10, None, psi, probe_plan()).0.ents;
+            assert_eq!(ad.knn_levels(ix, q, 10, None, psi, Some(psi), probe_plan()).0.ents, base);
+            for lp in [0.0, 1.0, 50.0] {
+                let got = ad.knn_levels(ix, q, 10, None, psi, Some(lp), probe_plan()).0.ents;
+                assert_eq!(got.len(), 10);
+                assert!(got.iter().all(|&(s, ent)| (s - exact_value2(ix, &pr, ix.row_of_ent(ent))).abs() <= e));
+            }
+        }
+        assert_eq!(ad.knn_levels(ix, q, 10, None, f64::INFINITY, Some(1.0), probe_plan()).0.ents, knn2(ix, q, 10, None, probe_plan()).ents);
+    }
+}
+
 /// The approximate threshold query returns a subset of the exact answer (each row once), the exact answer when psi
 /// is infinite (reading every cluster the support table leaves open, computing no sigma) and on a hand-over; its reads
 /// take the clusters the support table puts wholly above t without reading them. Under each model some query probes
