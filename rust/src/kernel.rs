@@ -25,6 +25,7 @@ pub struct Stats {
     pub imp_fail: u64,    // of which the f64 certificate does not imply the decision
     pub cert_viol: u64,   // lanes whose exact score lies outside the f64 certificate
     pub cyc: [u64; 32], // time-stamp-counter cycles by phase (v2 breakdown), then counts (v2::q::C_*)
+    pub sample_cyc: u64, // time-stamp-counter cycles of approximate k-NN's samples for its widths, all of their work
     pub lcyc: Vec<u64>, // time-stamp-counter cycles of each level's blocks, tables not included
     pub errs: Vec<(u8, f32)>, // (level, |true - estimate| / half-width), when v2::q::ERRS is set
 }
@@ -66,6 +67,7 @@ impl Stats {
         for k in 0..self.cyc.len() {
             self.cyc[k] += o.cyc[k];
         }
+        self.sample_cyc += o.sample_cyc;
         for (a, b) in self.lcyc.iter_mut().zip(&o.lcyc) {
             *a += b;
         }

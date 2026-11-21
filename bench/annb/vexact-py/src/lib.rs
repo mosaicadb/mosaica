@@ -240,8 +240,9 @@ impl Index {
     /// Where one approximate query spends its time, as `profile`: the cycles of each phase (`Stats::cyc`; `P_PLAN` the
     /// centre scores, `P_SPREAD` the spreads, `P_ORDER` the order (keys, heap, stop), `P_CHOICE` the path choice, the
     /// anchor search and the race's accounting (a threshold query's support verdicts and pricing), `P_QUERY` the whole
-    /// call; the counts C_SPREADS (directions projected), C_DIRECT, C_INDEX, C_GROUPS, C_VISITED) and the time stamp
-    /// counter's cycles per second. With `t`, the threshold query at t. `level_psi` as for `knn_approx` (k-NN only).
+    /// call; the counts C_SPREADS (directions projected), C_DIRECT, C_INDEX, C_GROUPS, C_VISITED), then k-NN's samples
+    /// for its widths (`Stats::sample_cyc`, in none of the phases), and the time stamp counter's cycles per second.
+    /// With `t`, the threshold query at t. `level_psi` as for `knn_approx` (k-NN only).
     #[pyo3(signature = (q, k=10, psi=PSI, t=None, level_psi=None))]
     fn profile_approx(&self, py: Python<'_>, q: PyReadonlyArray1<'_, f32>, k: usize, psi: f64, t: Option<f64>, level_psi: Option<f64>) -> PyResult<(Vec<u64>, f64)> {
         let q = q.as_slice()?;
@@ -261,7 +262,9 @@ impl Index {
             let c1 = unsafe { core::arch::x86_64::_rdtsc() };
             vexact::v2::q::PROF.store(false, Relaxed);
             st.cyc[vexact::v2::q::P_QUERY] = c1 - c0;
-            (st.cyc.to_vec(), (c1 - c0) as f64 / tm.elapsed().as_secs_f64())
+            let mut cyc = st.cyc.to_vec();
+            cyc.push(st.sample_cyc);
+            (cyc, (c1 - c0) as f64 / tm.elapsed().as_secs_f64())
         })))
     }
 

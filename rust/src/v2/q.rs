@@ -3986,7 +3986,9 @@ impl<'a> KnnReader<'a> {
                 let mut cq = open_cluster(ix, ci, gq, pr, qm, self.plan, self.plan.int_det);
                 self.st.cyc[P_CLSETUP] += tick() - tq;
                 if let (Some(psi), Some((mu, sigma))) = (self.width, order) {
+                    let ts = tick();
                     t = self.sample(ci, nv, gq, &mut cq, &mut cands, psi, mu, sigma);
+                    self.st.sample_cyc += tick() - ts;
                 }
                 if !cands.is_empty() {
                     let ndl = ix.meta.ndl();
@@ -4054,9 +4056,7 @@ impl<'a> KnnReader<'a> {
             without(cands, c.r0 as u32);
             without(&mut self.pend, 0);
             self.st.touched += (s - (before - cands.len() - self.pend.len())) as u64;
-            let tf = tick();
             self.top.score_each(ix, pr, &rows, &mut self.st, |x| score.push(x));
-            self.st.cyc[P_FULL] += tick() - tf;
         }
         let t = self.top.kth();
         #[cfg(test)]
@@ -4132,10 +4132,8 @@ impl<'a> KnnReader<'a> {
         }
         self.capped += cap.iter().any(|w| w.is_finite()) as usize;
         cq.cap = cap;
-        // the sample's run counts in time only: the level counters stay the index path's
-        for (a, b) in self.st.cyc.iter_mut().zip(&st.cyc) {
-            *a += b;
-        }
+        // the sample's run counts only in the sample's time (`Stats::sample_cyc`), not in the phases or the level counters
+        let _ = st;
         t
     }
 
