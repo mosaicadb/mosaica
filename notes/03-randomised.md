@@ -2,15 +2,15 @@
 
 A randomised level codes the error that the deterministic prefix leaves, after a Haar rotation drawn from the build's
 seed ω. Because the rotation is random, the direction of each block's coding error is uniform on a sphere, and the
-failure probability of an interval built on that error is known exactly. This chapter gives that law (section 3.2),
-the tails it implies (3.3), what a probability over ω does and does not promise (3.4), the guarantees for k-nearest-
+failure probability of an interval built on that error is known exactly. This chapter gives that law (section 3.2), the
+tails it implies (3.3), what a probability over ω does and does not promise (3.4), the guarantees for k-nearest-
 neighbour (k-NN) queries (3.5) and for threshold sets (3.6), and the confidence constants that turn a guarantee into a
 half-width (3.7). Sections 3.8 to 3.10 give the measured effect of the constants, the constants the index uses, and the
-prior work the chapter builds on. Four lettered sections were added later: §3.2a says what a rounded copy of the
-rotation on the query side costs, §3.4 ends with what the law needs of the rotation and what the seed's width means,
-§3.6a corrects R9 on the union over N items, and §3.7a gives a lower bound for the confidence constant in one block.
-Chapter 1 treats the deterministic certificates in front of these levels, and chapter 5 the approximate mode that
-reuses their intervals.
+prior work the chapter builds on. Later additions are four lettered sections and the end of §3.4: §3.2a says what a
+rounded copy of the rotation on the query side costs, §3.4 ends with what the law needs of the rotation and what the
+seed's width means, §3.6a corrects R9 on the union over N items, §3.6b states the per-match guarantee and what it and
+the tolerance buy, and §3.7a gives a lower bound for the confidence constant in one block. Chapter 1 treats the
+deterministic certificates in front of these levels, and chapter 5 the approximate mode that reuses their intervals.
 
 ## Local symbols
 
@@ -66,6 +66,7 @@ Chapter 0's symbols hold. This chapter adds the following.
 | 𝓔₁ (Proposition 3.48) | the one-sided event {−U ≤ ζ} (the track writes E₁, which here is block 1's error) |
 | R̃_j, ρ_R,j, η_R,j, dk_j (§3.2a) | a rounded copy of the rotation R_j held for queries; a bound on ‖R̃_j − R_j‖₂; a bound on the relative error of the computed product; the relative rounding of the decoded κ_j (`dk` in the kernel) |
 | D_ℓ | the number of items still undecided after level ℓ (chapter 1's D_ℓ, a level's weights, does not appear here) |
+| ε_item, ε_ex, ε_in | the budget per match: each match is excluded with probability at most ε_item (§3.6, §3.6b); the whole-answer budgets of the exclude side (Theorem 3.14) and of the certify-in side (§3.6b). The owner's decision of 21 November 2026 (`program/STATE.md`) writes δ for ε_item |
 | K (Proposition 3.17 and its rule) | the factor 2/(1 − 2δ(c)); in the certificate method, K is a grid resolution; chapter 0's cluster count K does not appear here |
 | M, M_j | the number of subspaces in a union (after Theorem 3.5) and the caps of Theorem 3.15; in §3.4's last part, §3.6a and §3.7a, M is the number of messages or codewords of a block (and of a density ratio in Theorem 3.26); chapter 0's metric M does not appear here |
 | G | the event of Theorem 3.14, and the surge referee's gap in S(t + G) ⊆ R ⊆ S(t − G) (§3.6); chapter 0's group count G does not appear here |
@@ -1053,6 +1054,133 @@ So for the index: for one block coded with a random code and decided by the plai
 than a few ε of the seeds. Neither says that the index's constant is forced as built, because its levels have up to four
 blocks, use a scalar code and intersect intervals.
 
+## 3.6b A per-match guarantee, the tolerance, and what they buy
+
+Added on 21 November 2026 by the PI, from a discussion with the owner after the first pass; the owner's decision on the
+threshold query's parameters that follows from it is in `program/STATE.md`. Section 3.6 states a per-item guarantee in
+one line. This section states it as a recall guarantee for every query, gives its constants, says why no width computed
+from statistics over rows or queries can enter chapter 0's guarantee at the deterministic levels, and estimates what the
+per-match constant and the tolerance d buy, alone and together. In this section d is always the tolerance; a block's
+degrees of freedom are written d_j. Chapter 5 §5.11a compares the result with the approximate threshold query. The
+per-neighbour form of the guarantee for k-NN is published (PQR-Search, §3.10).
+
+**Proposition 3.51 (the per-match guarantee).** Fix the corpus, the visible set, q and t independently of ω. At each
+randomised level ℓ let the exclusion test use a constant of at least that level's confidence constant for a one-sided
+per-event budget δ_ℓ, with Σ_ℓ δ_ℓ ≤ ε_item, and let the certify-in side use any constant. Then every match
+x ∈ S(t) is excluded with probability at most ε_item over ω, so E_ω[|S(t) \ R|] ≤ ε_item·|S(t)|, and when S(t) is not
+empty the query's expected recall E_ω[|R ∩ S(t)|/|S(t)|] is at least 1 − ε_item. The constant depends on the block
+sizes, L and ε_item, and not on N, on |S(t)| or on any other item. By Markov's inequality, the probability of losing at
+least a given number of matches is at most ε_item·|S(t)| divided by that number.
+
+*Proof.* A match is lost only through an upper bound that falls below t ≤ s(x) at some randomised level, since the
+deterministic levels' bounds hold for every ω; this is the one-sided event of Theorem 3.13, of probability at most δ_ℓ
+at level ℓ by Lemma 3.1 and the definition of the level's constant. The union over the item's levels gives ε_item.
+Summing over the matches gives the expectation, and dividing by |S(t)| the recall. Markov's inequality gives the last
+statement. ∎
+
+[proved, unrefereed: the second pass's per-item statement (§3.6, "Expected errors"; `reports/surge/bounds2.txt`),
+written out by the PI; no referee.] Four consequences follow, each from the statement [proved, unrefereed].
+
+- *Precision is a separate budget.* Theorem 3.13's union splits by side, so the certify-in side may keep the
+  whole-answer constant: then nothing below t − d is returned except with probability ε_in, whatever ε_item is.
+- *Masking commutes.* Each decision depends on one item's data and on constants that depend on no other item, so a
+  result masked per viewer equals the result computed over the visible set for every ω, as with the all-items constant
+  (§3.6, "Filters").
+- *Adaptive clients are not covered.* At d = 0 the correct answer S(t) is still unique, but Pr_ω[R ≠ S(t)] may be as
+  large as ε_item·|S(t)|, so Theorem 3.6 gives only n_q·ε_item·|S(t)| for a client that adapts, and nothing about its
+  expected recall. With d > 0 the answer is in addition not unique (§3.4). A lost match is lost on every run of that
+  query until the item is re-encoded, as in §3.5.
+- *Only the expectation is promised.* Near-duplicates fail together (correlation 0.92 at residual cosine 0.999,
+  `pairdep.py`, §3.5), so the misses of one query can come in clumps; Markov's tail above is the most the statement
+  gives.
+
+**The constants** [computed, by the PI: the one-sided tail of one coordinate of a uniform unit vector in ℝ^(d_j),
+δ_ℓ = ε_item/4 for L = 4 levels, by the Beta law of Editor's query 2; the d_j = 767 row recomputed by the auditor]:
+
+| ε_item | 10⁻⁹ | 10⁻⁶ | 10⁻⁴ | 10⁻³ | 10⁻² |
+|---|---|---|---|---|---|
+| d_j = 95 | 5.67 | 4.74 | 3.91 | 3.40 | 2.77 |
+| d_j = 287 | 6.03 | 4.93 | 4.01 | 3.45 | 2.80 |
+| d_j = 767 | 6.15 | 4.99 | 4.04 | 3.47 | 2.80 |
+| normal tail | 6.22 | 5.03 | 4.06 | 3.48 | 2.81 |
+
+The rows at d_j = 95 and 287 are single blocks, the first and the largest of the layout of §3.1. A level that codes all
+four blocks should be expected near the d_j = 767 row, because §3.7 finds the four-block worst case within 0.0006 of
+the tail of one coordinate of a sphere in Σ_j(d_j + 2) − 2 dimensions (8.7659 against 8.7653 in 767 dimensions); taking
+the d_j = 287 row for it would make the constant too small. The 10⁻⁹ entry of that row is §3.6's single-item constant
+6.15. The whole-answer exclusion constant they replace is 8.69 at n = 768 with four levels (8.72 with five, Theorem
+3.13's T1 row). PQR-Search's expected-recall mode, at a per-neighbour budget of 0.1 over two test stages, needs 1.65
+error spreads (§3.10), the normal tail at 0.05.
+
+**Why no data-statistical width can enter the whole-answer guarantee at the deterministic levels** [proved,
+unrefereed: a direct consequence of Theorem 2.11, written by the PI; restricted after the auditor's report]. Let a
+level's bytes be a fixed function of the item (a deterministic level, the encoder a fixed map, as Theorem 2.11
+requires), and let a rule decide item x at that level from x's bytes, the query and shared summaries that do not change
+when x is replaced, and not from ω; a width ψ·σ̂ set from statistics over other rows or over queries is such a rule. If
+it excludes x while some x′ in x's pre-image 𝓕_ℓ(x) has q·x′ ≥ t, then on the corpus with x′ in place of x the answer
+is wrong for every ω. *Proof.* Theorem 2.11's replacement leaves x's bytes, the summaries and so the decision
+unchanged, and the decision does not depend on ω. ∎ At a randomised level the bytes depend on ω, so the argument holds
+one seed at a time, and a width narrower than the certified one can enter chapter 0's guarantee there, through ω, which
+is what Proposition 3.51 and the randomised levels do; Theorem 3.8 rules out randomness drawn at query time. The
+approximate k-NN reads its randomised levels at a factor min(1, ψ·(median over groups of 1/c)) on the whole upper
+half-width, deterministic terms included (`rust/src/v2/adaptive.rs` and `q.rs`, branch research/sampled-width at
+`5dd425a9b`), which is approximately Proposition 3.51's width at constant ψ; its statistical widths at the deterministic
+levels and its cluster stop are the parts that the argument excludes. Proposition 5.9 is the same exclusion for a
+cluster stop, in the language of a data model.
+
+**How exact reads and bytes scale with d** [measured: 150k BioCLIP-2 rows, 100 held-out item queries,
+`threshold/REPORT.md` and `threshold/logs/flat.log`; the flat code uses 8.72 on both sides, the local stream an exact
+Chernoff bound over its four blocks at the same budget]. Section 3.6 gives the window: an item is undecided at level ℓ
+when its estimate lies in [t − c_ex·sd_ℓ, t − d + c_in·sd_ℓ), of width (c_in + c_ex)·sd_ℓ − d. Once d ≥ c_in·sd_ℓ every
+estimate in the window lies below t, so the exact reads it leaves are of rows whose estimate is below t [proved,
+unrefereed: algebra on §3.6's window]; on the flat code they were all non-matches at d = 0.005 (below) [measured]. Exact
+reads per true match after the last level, at d = 0 / 0.002 / 0.005 / 0.01:
+
+| Answer share | 0.01% | 0.1% | 1% | 10% | 30% |
+|---|---|---|---|---|---|
+| flat code | 0.432 / 0.115 / 0.009 / 0 | 0.266 / 0.075 / 0.010 / 0 | 0.176 / 0.061 / 0.011 / 0 | 0.098 / 0.043 / 0.010 / 0 | 0.061 / 0.034 / 0.008 / 0 |
+| local-basis stream | 0.125 / 0 / 0 / 0 | 0.064 / 0 / 0 / 0 | 0.033 / 0 / 0 / 0 | 0.016 / 0 / 0 / 0 | 0.011 / 0 / 0 / 0 |
+| local stream, code bytes per item at d = 0 / 0.01 | 10.2 / 10.2 | 15.3 / 15.0 | 29.7 / 27.7 | 70.6 / 61.5 | 109.4 / 96.3 |
+
+On the flat code every exact read left at d = 0.005 is a non-match (`flat.log`, the match column 0.000 at every share),
+as the window's algebra says. The flat code's run differs from §3.6's table (6 levels against 4, 100 held-out queries
+against 40 corpus items), so its figures differ from §3.6's by up to a quarter at d = 0 and 0.002, and the small counts
+at d = 0.005 by up to 2.3 times. Counting the exact reads' bytes, d = 0.01 saves 0.2, 2.6, 8.3, 15.9 and 16.0% of the
+local stream's bytes at the five shares [measured: arithmetic by the PI on the table], and on the 1M index of chapter
+4 §4.1 the dataset read falls by 8 to 15% at d = 0.01 and 11 to 33% at d = 0.05 [measured]. The bytes resist because d
+is worth d/(2·sd_ℓ) units of constant at level ℓ (§3.6): everything at the last level, little at the shallow ones,
+where the bytes are spent on rows far below t ("per-match exact reads concentrate at t, the code bytes in the bulk",
+`threshold/REPORT.md`).
+
+**The two together** [model: the PI's estimate]. ε_item raises the window's lower end and d lowers its upper end, so
+at each level the window narrows by (c_ex − c_ex′)·sd_ℓ + d, and the two effects add while that sum stays below the
+window's width. With c_ex′ = 3.47 (ε_item = 10⁻³, d_j = 767) against 8.72, and the certify-in side kept at 8.72, the
+window loses 30% at every randomised level where the density is flat across it, and exact reads, linear in c_in + c_ex
+(§3.6), fall by 30%; the measured single-item row of §3.6 (6.15 on both sides, 0.112 against 0.157 reads per match at
+1%) is that law's 0.71 [measured]. For the local stream, whose constant is a Chernoff bound and not 8.72, the 30% is
+taken as it is. Applied to the local stream's counts after each randomised level (`threshold/REPORT.md`, undecided per
+match after 48 to 384 code bytes, which decide the reads at 96 to 576 B), with the entrants of the first randomised
+level unchanged, the share of total bytes saved is:
+
+| Answer share | 0.01% | 0.1% | 1% | 10% | 30% |
+|---|---|---|---|---|---|
+| d = 0.005 alone [measured] | 0.2% | 1.9% | 5.7% | 11.1% | 11.2% |
+| ε_item = 10⁻³ alone [model] | 1.3% | 3.5% | 8.2% | 14.1% | 16.3% |
+| both [model] | 1.5% | 5.4% | 13.9% | 25.2% | 27.4% |
+
+The row for ε_item alone leaves out the 30% fall in exact reads, worth 0.06 to 1.4 points; leaving it out is
+conservative and avoids counting twice in the last row, where d = 0.005 has already removed the exact reads. The last
+row is the sum of the two above it. The flat-density assumption probably understates the effect at small answers,
+where the rows below t are denser than those above: on the flat code, T3's smaller exclusion constant (7.95 against
+T1's 8.69 for an answer of 10⁵ at N = 10⁹) left 20% fewer undecided after the 1-bit level at 0.01%
+(`reports/surge/bounds2.txt`) [measured]. ε_item does not reach the bytes spent before the first randomised level, and d
+reaches them only slightly; they are 91, 80, 59, 36 and 29% of the local stream's code bytes at the five shares
+[measured: arithmetic by the PI on the table]. The per-match constant reaches them only by moving the hand-over to
+randomised levels, which moves as c²: at c = 4 chapter 4 §4.9.2 puts it at 8 B or less with built curves, against 32 to
+40 B at c = 8 [model]. The decode of the randomised scalars, about half of the bounds' time at item 50% (§4.9.4), would
+grow with it. A count of c_ex and d together on the local stream, and of where the randomised levels should start for a
+range of ε_item, are owed (`program/STATE.md`).
+
 ## 3.7 The constants for block rotations
 
 With several blocks the error at a level is Σ_j a_j U_j with unknown scales, and the constant must hold for every
@@ -1838,16 +1966,31 @@ them by name (`reports/surge2/literature.txt`).
   candidates in one batch, correct distance comparisons for the K nearest objects rather than all N suffice, with
   log(DK/δ′) in place of log(DN/δ′) in its cost bound; objects that pass get exact distances; the constant c₀ is
   unspecified and ε₀ = 2.1 is set empirically. [cited, unchecked] (read through a summariser).
-- Loh and Lee, "Per-Query Recall Guarantees for Approximate Nearest Neighbor Search in Dynamic Vector Databases"
-  (PQR-Search, arXiv:2611.07579, 5 November 2026, v2), a concurrent preprint. Its Theorem 2 bounds Pr[result not exact] by
-  a sum over unvisited true neighbours and stages, at most k·β with β = δ/k, and says a sum over all n vectors would need
-  δ/n, as range queries do. Its Eq. 5 is the exact Beta law, G_D(−s) = ½·Pr[Beta(½, (D − 2)/2) > s²/(D − 1)], with
+- - Loh and Lee, "Per-Query Recall Guarantees for Approximate Nearest Neighbor Search in Dynamic Vector Databases"
+  (PQR-Search, arXiv:2611.07579, 5 November 2026, v2), a concurrent preprint. Its Theorem 2 bounds Pr[result not exact]
+  by a sum over unvisited true neighbours and stages, at most k·β with β = δ/k, and says a sum over all n vectors would
+  need δ/n, as range queries do. Its Eq. 5 is the exact Beta law, G_D(−s) = ½·Pr[Beta(½, (D − 2)/2) > s²/(D − 1)], with
   quantiles in place of a constant, and its Lemma 1 the error identity. It also has a slack factor below 1 that is the
-  decision form of the self-normalised width, a threshold that shrinks during the search (Theorem 5, the argument of
-  t̂ ≤ s_k), a bitmap-filter corollary (Corollary 2) and an exact mode. It credits the k-neighbour union to ADSampling.
-  [cited] (read from a crude text extraction of the PDF; tables not read).
-- RaBitQ (arXiv:2405.12497), Appendix B.3, states the exact density of the error coordinate, proportional to
-  (1 − x²)^((D−3)/2), and its independence of the code, but its Theorem 3.2 uses 2·exp(−c₀ε₀²) with c₀ unspecified, and it
+  decision form of the self-normalised width, a threshold that shrinks during the search (Theorem 5, the argument of t̂
+  ≤ s_k), a bitmap-filter corollary (Corollary 2) and an exact mode. It credits the k-neighbour union to ADSampling.
+  [cited] (read from a crude text extraction of the PDF; tables not read). *21 November 2026*, from the extended version
+  (an ICDE 2027 submission), whose §1, §2.2, §3.2 around Theorem 4, §6.6 and Appendix C.3 the PI read in text extracted
+  from the PDF (`program/library/range-search.md`). Every guarantee is per fixed query, over its random transformation,
+  with the seed kept from whoever issues queries. Besides the exact mode it has a (τ, δ)-recall mode, Pr[Recall(q) < τ]
+  ≤ δ, from a per-neighbour budget δ(m + 1)/k and Markov's inequality (Theorem 3), and an expected-recall mode,
+  E[Recall(q)] ≥ τ for every query, from a per-neighbour budget 1 − τ (Theorem 4), which at τ = 0.9 and two test stages
+  needs 1.65 error spreads against 3.08 to 3.26. Its Corollary 3 states the per-neighbour form: every true neighbour is
+  missed with probability at most the budget. For range queries it states only the whole-answer form: "The same
+  reasoning applies to range queries", with its budget δ/n (δ/N in our symbols; its n is the number of vectors and its δ
+  a whole-query probability) making the probability of missing even one vector within the radius at most its δ (§3.2).
+  Its §6.6 runs that form on the Big-ANN'21 SSNPP range ground truth at 1M and 10M with a miss budget of 0.01: no copy
+  missed in 50,000 trials, 20 times FAISS's flat range search at 10M on one thread, where HNSW missed copies for 16.7%
+  of the 10M queries that have copies, and IVF tuned to an average recall of 0.99 missed copies for 5.7% of the queries
+  (the paper does not name the base) [cited]. Proposition 3.51 is its per-neighbour form carried to threshold sets, and
+  the exclude side of Theorem 3.13 is its range remark; neither is new. Its remark has no certify-in side and no split
+  of the budget by side.
+- - RaBitQ (arXiv:2405.12497), Appendix B.3, states the exact density of the error coordinate, proportional to (1 −
+  x²)^((D−3)/2), and its independence of the code, but its Theorem 3.2 uses 2·exp(−c₀ε₀²) with c₀ unspecified, and it
   sets ε₀ = 1.9 empirically. [cited, unchecked] (summariser).
 
 The literature check did not find the centre correction with a stored per-item scalar (Theorem 3.11 (i)), or the
@@ -1856,7 +1999,10 @@ self-normalised width it found the decision form only, in PQR-Search's slack fac
 line, ADSampling, DDC, MRQ, SAQ and PQR-Search, in about eight minutes of reading, and is not a proof of novelty. The
 threshold results came a day later: the second pass reports that the one-sided count of Theorem 3.13, the count-based
 unions of Theorems 3.14–3.16 and the inequality of Proposition 3.17 are not in the literature notes, which never searched
-for them (`reports/surge/bounds2.txt`, "Related work").
+for them (`reports/surge/bounds2.txt`, "Related work"). A search for range-query prior art on 21 November 2026
+(`program/library/range-search.md`) found the whole-answer and per-neighbour forms in PQR-Search, as above, and no
+count-based union, attainment of the union over N (Theorem 3.33) or tolerance on the precision side only; it was a
+search of hours, not a proof of novelty.
 
 ## Open
 
@@ -1892,6 +2038,9 @@ for them (`reports/surge/bounds2.txt`, "Related work").
   kernel's 10⁻⁶ only while ‖x_j‖ is within about ten times ‖Δ_j‖. It belongs to chapter 1's deterministic terms.
 - **A drawn seed.** As built the seed is a public constant (§3.4), so no probability over ω exists outside the model.
   Whether to draw it from the system's entropy at build is a design question, not a mathematical one.
+- **Proposition 3.51 for a referee**, and its constants for the four-block layout (§3.6b).
+- **The per-match constant on the built stream** (§3.6b). A count of c_ex and d together on the local stream, in place
+  of the window model, and where the randomised levels should start for a range of ε_item.
 - **T5's rule** [conjecture]. A lower-tail bound for the undecided count D_ℓ under one shared rotation that beats Markov.
 - **T4's gaps**. A seed-free bracket on tan φ at 6 bits, and the proof for Theorem 3.11's width.
 - **A tighter certify-in constant**. The referee's route (`reports/surge/referee.txt` section 4): with V_a the fixed set

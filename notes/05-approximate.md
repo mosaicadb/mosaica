@@ -1,23 +1,24 @@
 # 5. Approximate k-NN: the cluster order, the stop, statistical widths, hierarchies, visible sets
 
-An approximate query decides every row it returns exactly: a returned row is visible and carries its exact score.
-Only recall and cost are therefore at stake, and this chapter is about how to spend reads on the rows most likely to be
-in the answer. It gives the theory of the cluster visit order (§5.2 to §5.6), what the replays measured (§5.7), the
-order and stop the library runs (§5.8), the stop on expected misses that was dropped and the stop against a fixed
-cluster count (§5.8a), the statistical width at the levels (§5.9) and the measured width that replaces it (§5.9a), the
-hierarchy results (§5.10), among them the tree read as a random energy model and its leaf floors (§5.10.1a),
-approximate threshold queries (§5.11), behaviour under visible sets (§5.12) and what was tried and rejected (§5.13).
-Chapter 4 §4.7 gives the measured scaling law of this read in N and cluster size.
+An approximate query decides every row it returns exactly: a returned row is visible and carries its exact score. Only
+recall and cost are therefore at stake, and this chapter is about how to spend reads on the rows most likely to be in
+the answer. It gives the theory of the cluster visit order (§5.2 to §5.6), what the replays measured (§5.7), the order
+and stop the library runs (§5.8), the stop on expected misses that was dropped and the stop against a fixed cluster
+count (§5.8a), the statistical width at the levels (§5.9) and the measured width that replaces it (§5.9a), the hierarchy
+results (§5.10), among them the tree read as a random energy model and its leaf floors (§5.10.1a), approximate threshold
+queries (§5.11) and what the k-NN results give them (§5.11a), behaviour under visible sets (§5.12) and what was tried
+and rejected (§5.13). Chapter 4 §4.7 gives the measured scaling law of this read in N and cluster size.
 
 Most results in this chapter have not been refereed. The proofs of §5.1 to §5.12, outside §5.8a, §5.9a and §5.10.1a,
-come from four notes written by single authors, and no referee report covers them, so a proved result there is at
-most [proved, unrefereed]. Sections 5.8a, 5.9a and 5.10.1a come from the approximate track of the theory program
-(`program/approximate/CLAIMS.md`), which has two referee reports: `program/approximate/referee/referee-1.md` on A1 to
-A3 and `referee-2.md` on A4. The track revised A1 to A3 after the first report and nobody re-read the revision;
-nothing was revised after the second, and its verdicts are applied here. Each tag in those sections therefore says
-which text a referee read. The references of the four notes were collected by an agent or written from memory and
-were not each checked against the paper (`visit-order/README.md`; `hierarchy/theory.md`, References), so every result
-cited from them is [cited, unchecked]; §5.10.1a cites one paper whose statement was read.
+come from four notes written by single authors, and no referee report covers them, so a proved result there is at most
+[proved, unrefereed]. Section 5.11a is the PI's, added after the first pass, and no referee has read it. Sections 5.8a,
+5.9a and 5.10.1a come from the approximate track of the theory program (`program/approximate/CLAIMS.md`), which has two
+referee reports: `program/approximate/referee/referee-1.md` on A1 to A3 and `referee-2.md` on A4. The track revised A1
+to A3 after the first report and nobody re-read the revision; nothing was revised after the second, and its verdicts are
+applied here. Each tag in those sections therefore says which text a referee read. The references of the four notes were
+collected by an agent or written from memory and were not each checked against the paper (`visit-order/README.md`;
+`hierarchy/theory.md`, References), so every result cited from them is [cited, unchecked]; §5.10.1a cites one paper
+whose statement was read.
 
 Source paths below are relative to `/home/joe/code/vexact-visitorder/bench/suite/notes/visit-order/` unless they
 start with `reports/` or `bench/`, which are relative to `/home/joe/code/vexact-theory/`, with `program/`, which is
@@ -1448,6 +1449,82 @@ only for the undecided. On a visible set where the exact query scans first it is
 visible it had cost 1.04 to 1.29 times the exact query's time to recall 0.9 and 0.95. Unfiltered, its time to recall
 0.9 / 0.95 / 0.99 as a share of the exact query's is 0.25 / 0.32 / 0.54 on glove at answers of 1 in 10,000, 0.38 / 0.51
 / 0.78 on LAION and 0.20 / 0.30 / 0.51 on yahoo at 1% [measured] (`PLAN.md`, Progress, "The gap curve dropped").
+
+## 5.11a What the k-NN results give the approximate threshold query
+
+Added on 21 November 2026 by the PI, from a discussion with the owner after the first pass. Nothing here is measured on
+a threshold query; each statement is a model, or a result of this chapter read at a fixed threshold, and says which.
+
+**As built.** On the visit-order session's latest branch (research/sampled-width at `5dd425a9b`,
+`rust/src/v2/adaptive.rs`, module comment and `threshold`), the approximate threshold query applies ψ to the choice of
+clusters only: it reads the clusters whose μ_c + ψσ_c reaches t, and reads each "exactly as the exact query reads it",
+at certified widths at every level. It uses no pooled shift δ_q or scale ρ_q. The k-NN path, by contrast, takes rule
+(5.8) at the deterministic levels and reads the randomised levels at a factor min(1, ψ·(median over groups of 1/c)) on
+the whole upper half-width, about ψ spreads of each row's error (chapter 3 §3.6b).
+
+**The level widths carry over** [model]. Rule (5.8) and the width W of §5.9a.1 are statements about one row at a fixed
+threshold: a row with s ≥ t is kept exactly when e ≤ Y + (s − t) (§5.9a.2). They therefore apply with t in place of t̂,
+and Lemma 5.31 holds unchanged under filters. Two things are better than for k-NN. The height ζ_c(t) is right from the
+first cluster read, where in k-NN the first cluster, read before k rows are held, was 80% of yahoo's rows past the
+levels at ψ = 5 (§5.9a.8). And there is no running threshold to be noisy. Two things limit the gain.
+
+- A statistical width only excludes rows. A match is still taken in by its certified lower bound, so the width removes
+  work on non-matches only. Under a score tail of constant hazard χ near t, a band of width b below t holds about
+  |S(t)|·(e^(χb) − 1) rows and the band of width b above holds |S(t)|·(1 − e^(−χb)). Where χb is small, at the fine
+  levels, the two bands hold about as many rows each, and narrowing the lower side alone saves at most about half;
+  where χb is large, at the coarse levels, the lower band dominates and the gain can approach k-NN's. (b is local to
+  this paragraph.) For k-NN the
+  band above holds at most k rows, which is why the whole of its gain fell on non-matches.
+- The sampled width's fixed cost per cluster, about 2,000 of 5,852 µs a query on LAION at ψ = 6 (§5.9a.8), grows with
+  the clusters read, and a large answer reads many. The build-time ratio and the width W read no sample and suit a
+  threshold query better.
+
+**The dial** [proved, unrefereed, as a reading of Theorem 5.20]. Theorem 5.20's (S1) and (S2) hold for threshold
+queries, as its statement says, so one price across clusters and levels, equal risk per row declined, is the optimum,
+where for k-NN it is a model (§5.9a.8). The fitted offset ψ0 = max(0, ψ − 1.5) does not carry over [model]: it was
+fitted to the height of the threshold in the neighbours' home clusters (median 2.8 to 3.6 spreads), and a threshold's
+heights move with the answer's size. The owner's decision of 21 November 2026 (`program/STATE.md`, option (b)) ties
+the randomised levels' width to ψ at finite ψ, as k-NN does, and leaves it to the caller only at ψ = ∞.
+
+**The floors.** Theorem 5.34 is the threshold case: its targets are the leaves above a fixed T, and the static rule
+"read the leaves whose parent's value exceeds θ_r" attains it [proved, unrefereed]. Theorem 5.35's floor for the k best
+lies 1.05 to 3.1 times above B_leaf(0.9), because τ_k does not concentrate [computed], and is not attained, because no
+algorithm knows τ_k [proved, unrefereed]. In model T a
+threshold query therefore gains nothing from adapting to the scores it sees, as §5.11 says, and in every cell of
+Theorem 5.35's table it reads fewer leaves than the floor for the k best at the same expected answer size [computed].
+
+**The stop on expected misses** does not become usable. The expected answer size Λ(t) is known before reading, but the
+stop still needs the within-cluster tail, and §5.8a's A2.2 applies unchanged: a stop fed by the pooled sample that is
+valid for every shape needs about a tenth as many pooled rows as rows left unread for one expected miss [proved,
+unrefereed, for a one-shot decision; the sequential form a sketch, as in §5.8a].
+
+**Filters** [model]. With no pooled shift the plan cannot correct a visible set that sits off its clusters' centres:
+under in-cluster bottom sets it reads clusters whose visible rows cannot reach t, which costs reads, and under top sets
+it skips clusters whose visible rows can, which costs recall. Per-cluster visible centres (§5.8, open) make each
+cluster's shift exact once a session, which suits a plan made before reading.
+
+**Against the per-match guarantee of chapter 3.** Proposition 3.51 gives every query an expected recall of at least 1 −
+ε_item over ω, for every corpus and every query chosen independently of ω, and rests only on the rotation (Theorem 3.26)
+[proved, unrefereed]. The approximate query's recall is an average over queries and rests on the data's statistics, and
+no query is protected: by Proposition 5.9 two corpora with the same statistics can put every match in either of two
+clusters [proved, unrefereed]. The k-NN replays measured the spread: 18% of queries fell below a predicted recall of 0.9
+(§5.7), and PQR-Search reports that indexes tuned to an average recall of 0.99 left 5.0 to 19.2% of in-distribution
+queries and 51.4 to 99.6% of out-of-distribution queries below 0.99 at k = 100 [cited] (§3.10). The misses differ in
+kind: under Proposition 3.51 a match is lost only if its error exceeds the constant plus its margin above t, so the
+misses lie near t and are nearly uncorrelated across rows with unrelated residuals (§3.5) [proved, unrefereed; the
+correlation measured], while a skipped cluster loses all its matches at once, at any margin [model]. So do the costs:
+the per-match constant reads every cluster and every deterministic level that the exact query reads, and saves 1 to 16%
+of bytes alone and 1.5 to 27% with d = 0.005 by §3.6b's model [model], while the approximate query skips clusters and
+reached recall 0.9 in 0.20 to 0.38 of the exact query's time (§5.11) [measured]. The two compose: the k-NN reader's
+width at the randomised levels is approximately Proposition 3.51's width at constant ψ (§3.6b), and the parts that make
+the approximate query's promise statistical are the cluster choice and the widths at the deterministic levels.
+
+**Prior work** (`program/library/range-search.md`). Approximate range search on graph indices is heuristic (Manohar, Kim
+and Blelloch, arXiv:2502.13245: beam, doubling and greedy searches and an early stop for empty answers, against FAISS's
+IVF range search; 67 to 99% of their queries have empty answers, by their Table 2) [cited]. Conformal methods bound the
+false-negative rate on average over a query distribution (ConANN, PVLDB 2025) [cited, unchecked]. PQR-Search states
+per-query guarantees over a random transformation for range queries in the whole-answer form only (§3.10) [cited]. No
+published range method that the search found orders clusters by a spread at the true threshold, as §5.11's order does.
 
 ## 5.12 Visible sets
 

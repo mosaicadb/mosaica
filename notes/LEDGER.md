@@ -235,6 +235,14 @@ chapter cites them; paths are those of the chapter.
 | 3.be | With one codeword the union over N is not attained (π₂ of order δ) (the track's Claim E) | [proved, unrefereed] | 3.6a | `CLAIMS.md` C2; `referee-lower-bounds.md` §6 |
 | 3.bf | The excess Pr[F_2 \| F_1] − p̄ of a small random code depends on d and δ, not on M/N alone | [model] | 3.6a | `ref_sim_c.py` part D |
 | 3.bg | 3.33 does not cover the factor N·L over levels, other rules, several blocks or the built code (G3); k-NN not at all | [sketch: gap named] | 3.6a | `CLAIMS.md` C2; `referee-lower-bounds.md` §6 |
+| 3.51 | The per-match guarantee: each match is excluded with probability at most ε_item over ω, so every query's expected recall is at least 1 − ε_item; the constant depends on no other item and not on N; Markov's tail on the misses | [proved, unrefereed] | 3.6b | `reports/surge/bounds2.txt` "Expected errors", written out by the PI |
+| 3.ca | Consequences of 3.51: precision keeps a separate budget; masking per viewer commutes; the answer is not unique, so 3.6 does not apply; only the expectation is promised (near-duplicates fail together) | [proved, unrefereed] | 3.6b | the PI, from 3.13, §3.6 "Filters", §3.4 and §3.5 |
+| 3.cb | Per-match constants for ε_item = 10⁻⁹ to 10⁻² at d_j = 95, 287 and 767 and the normal tail, L = 4 (3.47 at 10⁻³ and d_j = 767, against the whole-answer 8.69 at four levels); a level coding all four blocks should be taken near d_j = 767 | [computed] | 3.6b | the PI and the auditor (`scipy.stats.beta`) |
+| 3.cc | At a deterministic level (bytes a fixed function of the item), a rule deciding from the item's bytes, the query and summaries unchanged by replacing it, not from ω, that excludes a row whose pre-image reaches t is wrong for every ω on some corpus | [proved, unrefereed] | 3.6b | the PI, from Theorem 2.11; restricted after the audit |
+| 3.cd | Once d ≥ c_in·sd_ℓ every estimate in the undecided window lies below t | [proved, unrefereed] | 3.6b | the PI, algebra on §3.6's window |
+| 3.ce | Exact reads per match against d on the flat code and the local stream at five shares; the local stream has none from d = 0.002, the flat code none at 0.01; its reads left at 0.005 are all non-matches; code bytes fall 0–13% at d = 0.01; T3's smaller exclusion constant left 20% fewer undecided after the flat code's 1-bit level at 0.01% | [measured] | 3.6b | `threshold/REPORT.md`; `threshold/logs/flat.log`; `reports/surge/bounds2.txt` |
+| 3.cf | d = 0.01 saves 0.2–16% of the local stream's bytes; bytes spent before the first randomised level are 91–29% of its code bytes (arithmetic on measured counts) | [measured] | 3.6b | the PI, from `threshold/REPORT.md` |
+| 3.cg | ε_item = 10⁻³ cuts each randomised level's window by 30% and exact reads by 30%; alone an estimated 1.3–16% of bytes saved, with d = 0.005 1.5–27% | [model] | 3.6b | the PI, the window model on `threshold/REPORT.md` |
 | 3.ab | Chernoff with exact Λ over shares gives 9.086 (implementation unrefereed) | [computed] | 3.7 | `rust/REPORT_BOUNDS.md` Part 2 |
 | 3.18 | R1: T(a; x) non-decreasing in every a_j | [proved, refereed] | 3.7 | `bounds3/REPORT.txt` R1; referee item 5 |
 | 3.19 | R2: any h ≥ H_δ(ā) from rounded-up scales is valid | [proved, refereed] | 3.7 | R2; referee item 3 |
@@ -291,7 +299,7 @@ chapter cites them; paths are those of the chapter.
 | 3.aj | The stored scale was 2.45% too large; refit of the tan φ table | [measured] | 3.8 | `scale_check.py`; `rust/REPORT_CONST.md` step 4 |
 | 3.ak | Native index steps 1–4; 0 wrong; largest error 5.47 sd | [measured] | 3.8 | `rust/results/const/`; `rust/REPORT_CONST.md` |
 | 3.al | N from the index's size is sound under the referee's condition | [proved, refereed] | 3.9 | `bounds3/referee/REFEREE.txt` item 2 |
-| 3.am | PQR-Search | [cited] | 3.10 | `reports/surge2/literature.txt` |
+| 3.am | PQR-Search; from 21 November its (τ, δ)-recall, expected-recall and per-neighbour modes (Theorems 3 and 4, Corollary 3), its range remark (its δ/n, the exclude side only) and its SSNPP range experiment (§6.6) | [cited] | 3.10 | `reports/surge2/literature.txt`; `program/library/range-search.md` |
 | 3.an | ADSampling; RaBitQ | [cited, unchecked] | 3.10 | `reports/surge2/literature.txt` |
 | 4.a | Baseline share read at 1M by threshold and d | [measured] | 4.1 | `FINDINGS.md` §1 |
 | 4.1 | Entropy bound: N·h₂(p) − h₂(ε) − εN bits (= 2.13) | [proved, unrefereed] | 4.1 | `agent3b/REPORT.md` §1 |
@@ -503,6 +511,15 @@ chapter cites them; paths are those of the chapter.
 | 5.28 | The plan on calibrated shares maximises expected recall at its cost; replay [measured], synthetic [model] | [proved, unrefereed] | 5.10.6 | `hierarchy/policy.md`; `hierarchy/theory/policy_check2.py` |
 | 5.v | Approximate threshold queries: three simplifications | [proved, unrefereed] | 5.11 | `hierarchy/theory.md` §6.1 |
 | 5.w | Threshold orders, sub-clusters, the library's threshold query timings; the share fix checked in simulation only | [measured] | 5.11 | `hierarchy/theory.md` §6.2; `hierarchy/policy.md` §11.3; `PLAN.md` |
+| 5.dd | Rule (5.8) and the width W apply at a fixed threshold, the height right from the first cluster read; Lemma 5.31 unchanged | [model] | 5.11a | the PI |
+| 5.de | A statistical width removes work on non-matches only; under a constant-hazard tail the bands of width b hold about \|S(t)\|(e^(χb) − 1) rows below t and \|S(t)\|(1 − e^(−χb)) above, so at the fine levels the gain is at most about half | [model] | 5.11a | the PI |
+| 5.df | The sampled width's fixed cost per cluster grows with the clusters read; the build-time ratio or W suit threshold queries | [model] | 5.11a | the PI, from §5.9a.8 |
+| 5.dg | One price across clusters and levels is the optimum for threshold queries ((S1) and (S2) of 5.20 hold); k-NN's fitted offset 1.5 does not carry over [model] | [proved, unrefereed] | 5.11a | the PI, a reading of Theorem 5.20 |
+| 5.dh | Theorem 5.34 is the threshold case and the static rule attains it; 5.35's floor is not attained (no algorithm knows τ_k) and lies above B_leaf because τ_k does not concentrate; in every cell of 5.35's table a threshold query reads fewer leaves than that floor [computed] | [proved, unrefereed] | 5.11a | the PI, from 5.34 and 5.35 |
+| 5.di | The stop on expected misses stays unusable for threshold queries: by A2.2 a stop valid for every shape needs about a tenth as many pooled rows as unread rows per expected miss (one-shot decision; the sequential form a sketch) | [proved, unrefereed] | 5.11a | the PI, from §5.8a |
+| 5.dj | With no pooled shift, in-cluster bottom sets cost the threshold query reads and top sets recall; per-cluster visible centres fix both | [model] | 5.11a | the PI |
+| 5.dk | Indexes tuned to an average recall of 0.99 left 5.0–19.2% of in-distribution and 51.4–99.6% of out-of-distribution queries below 0.99 at k = 100 | [cited] | 5.11a | PQR-Search (arXiv:2611.07579) §1, §2.1 |
+| 5.dl | Approximate range search on graph indices is heuristic, 67–99% of its benchmark queries empty (Manohar, Kim and Blelloch); conformal control is over the query distribution (ConANN, [cited, unchecked]); no range method found orders clusters by a spread at the true threshold | [cited] | 5.11a | `program/library/range-search.md` |
 | 5.x | Random visible sets thin each cluster with the same table | [model] | 5.12 | `hierarchy/policy.md` §4.1 |
 | 5.y | Random visible set as a subsample; correlated sets read 35–48% | [measured] | 5.12 | `hierarchy/layered.md` §0; `hierarchy/theory.md` §7.1 |
 | 5.z | Shares cancel common miscalibration (by 5.27); drift measured | [proved, unrefereed] | 5.12 | `hierarchy/policy.md` §11.3 |
@@ -584,26 +601,26 @@ chapter cites them; paths are those of the chapter.
 | Tag | Rows |
 |---|---|
 | [proved, refereed] | 66 |
-| [proved, unrefereed] | 121 |
+| [proved, unrefereed] | 128 |
 | [sketch: gap named] | 17 |
 | [conjecture] | 16 |
 | [refuted] | 32 |
-| [measured] | 139 |
-| [computed] | 49 |
-| [model] | 101 |
-| [cited] | 8 |
+| [measured] | 141 |
+| [computed] | 50 |
+| [model] | 106 |
+| [cited] | 10 |
 | [cited, unchecked] | 15 |
-| total | 564 |
+| total | 581 |
 
 | Chapter | Rows |
 |---|---|
 | 1 | 90 |
 | 2 | 59 |
-| 3 | 130 |
+| 3 | 138 |
 | 4 | 83 |
-| 5 | 142 |
+| 5 | 151 |
 | 7 | 60 |
-| total | 564 |
+| total | 581 |
 
 Rows are claims as the chapters group them, so a measured row often holds several figures, and a row's secondary tags
 (a [conjecture] inside a [measured] row, for example) are not counted. Six results and one measurement appear in two

@@ -161,6 +161,11 @@ place that closes it, so that the list keeps its numbering of subjects.
   adaptive inserts are not covered by Theorem 3.6. Chapter 3 §3.4 (query 10).
 - **The time gain** of the one-sided budget and of the index's own N at 1M needs a quiet machine. Chapter 3 §3.8 and
   Open.
+- **The per-match guarantee** (Proposition 3.51, [proved, unrefereed]): a referee, and its constants for the
+  four-block layout. Chapter 3 §3.6b and Open.
+- **The per-match constant and d on the built stream.** The savings of §3.6b are a window model on counts taken at one
+  constant; a count of both together on the local stream is owed, and so is where the randomised levels should start
+  for a range of ε_item (the hand-over moves as c², chapter 4 §4.9.2). Chapter 3 §3.6b and Open.
 
 ### Cost laws
 
@@ -235,6 +240,11 @@ place that closes it, so that the list keeps its numbering of subjects.
 - **The leaf floors of the tree model** (Proposition 5.33, Theorems 5.34 and 5.35) were revised after referee 1 and are
   [proved, unrefereed] until a referee reads the revision. Chapter 5 §5.10.1a (query 24).
 - **Sub-centres as coded rows** ([conjecture]): the code's error is as large as the spread it must rank. Chapter 5 Open.
+- **The approximate threshold query's level widths** ([model]). Rule (5.8) or the width W at a fixed threshold, the
+  tie of the randomised levels' width to ψ that the owner chose, and a dial fitted or derived for threshold heights,
+  since k-NN's offset of 1.5 does not carry over; none is built or measured on a threshold query. Chapter 5 §5.11a.
+- **The approximate threshold query under filters** ([model]). It has no pooled shift, so in-cluster bottom and top
+  sets cost it reads or recall; per-cluster visible centres would fix both. Chapter 5 §5.11a.
 
 ### Ruled out
 
@@ -455,6 +465,7 @@ result.
 | Floors: the extensions and the transport claims | a referee's report (`floors/referee/referee-extensions.md`); not in the chapters |
 | Confidence: G1, G2, G3, the factor L, the union for other rules and for several blocks, k-NN | open (§6.1) |
 | Level width: a derivation of the slope; filters that select on the coded part of a row; the plain rule at equal rows | open (§6.1) |
+| A referee for Proposition 3.51, the per-match guarantee, and for the other unrefereed statements added after the pass (§3.6b: the exclusion at the deterministic levels and the window's algebra; §5.11a: the readings of Theorems 5.20, 5.34 and 5.35 and of A2.2) | [proved, unrefereed] |
 
 **Needs the machine or a binary.**
 
@@ -464,6 +475,8 @@ result.
 | The first randomised level: one wider block at the same 24 B, two blocks, and the `--design-exact` layout with phases recorded | to measure the cost of a scalar read rather than infer it (chapter 4 §4.9) |
 | A fit at text share 0.2 against the shipped mixed fit (floors B4d) | the text share of the single fit |
 | The 24-scale encoder | low priority: about one point of the last level's width, at an encode loop four times longer (chapter 7 §7.2) |
+| The exclusion constant and d together on the local stream (`threshold/lb_run.py`), then the start of the randomised levels for a range of ε_item | to replace §3.6b's window model with counts |
+| The threshold benchmarks of `program/library/range-search.md`: Manohar et al.'s unit-norm sets (OpenAI-arXiv, MSTuring, DEEP at 1M) for ψ, and SSN++ at 10M against PQR-Search's §6.6 for the per-match and whole-answer modes | comparisons with published range results |
 
 **Decisions that are the owner's.** How to proceed on the build defects, the key clamp and the root in the cut first;
 whether the seed is drawn at build and stored, where as built it is a public constant; a basis per query family, or a
@@ -503,3 +516,11 @@ here until the track that depends on it has read the source itself.
 - **Smaller corrections.** Bruch, Krishnan and Nardini's multiplier 3 is a Cantelli bound at the 0.9 quantile, not a
   Gaussian tail. For the matroid form of Weitzman's rule, Singla (2018) has the theorem and Kleinberg, Waggoner and Weyl
   a footnote. Only E8's normalised second moment is exact; the Barnes–Wall and Leech values are numerical.
+- **Range (threshold) queries** (`program/library/range-search.md`, added after the pass). PQR-Search
+  (arXiv:2611.07579) states per-query guarantees over a random transformation in exact, (τ, δ)-recall, expected-recall
+  and per-neighbour forms for k-NN (its proofs not read), and states range queries in the whole-answer form with its
+  budget δ/n (δ/N in these notes' symbols); chapter 3
+  §3.10 and §3.6b, where Proposition 3.51 is its per-neighbour form for threshold sets [cited]. Approximate range search
+  on graph indices (Manohar, Kim and Blelloch, arXiv:2502.13245) and conformal control of the false-negative rate
+  (ConANN) carry no per-query guarantee; chapter 5 §5.11a. Arya and Mount's approximate range searching (Computational
+  Geometry 2000) is chapter 0's tolerance d with the band on both sides of the boundary [cited, unchecked].

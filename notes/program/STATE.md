@@ -21,6 +21,9 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
 | 5, §5.9a.8 | The levels' dial against the stop's: the shape and the criterion stand; the derived formula is not to be built | [model], [measured]; one statement [refuted] |
 | 5, §5.10.1a | The tree as a random energy model; two leaf floors | revised after a referee, not re-read |
 | 7 | Eight things tried and ruled out | carried from the tracks |
+| 3, §3.6b | After the pass: the per-match guarantee (Proposition 3.51), its constants, why no data-statistical width enters the whole-answer guarantee, how exact reads and bytes scale with d, and the two together | 3.51 [proved, unrefereed]; the savings [measured] for d, [model] for the combination |
+| 5, §5.11a | After the pass: what the k-NN results give the approximate threshold query, and how it compares with Proposition 3.51 | [model], with readings of Theorems 5.20, 5.34 and 5.35 [proved, unrefereed] |
+| 6 §6.4, `lit/REPORT.md` item 11, `DESIGN.md` §8 | After the pass: range-query prior art and benchmarks (`library/range-search.md`) | [cited], [cited, unchecked] |
 
 ## Owed
 
@@ -33,6 +36,10 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
   for several blocks, k-NN.
 - Level width: a derivation of the slope; filters that select on the coded part of a row; the plain rule at equal
   rows.
+- Threshold parameters (the owner's decision of 21 November below): a referee for the per-match guarantee, now
+  Proposition 3.51 in chapter 3, §3.6b (the decision's δ is the chapter's ε_item); the tie of δ to ψ fitted for
+  threshold queries, whose heights move with the answer size, so k-NN's offset of 1.5 does not carry over; the level
+  widths of chapter 5 carried to the approximate threshold query, which today reads every level at certified widths.
 
 ## Needs the machine or a binary
 
@@ -41,6 +48,10 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
 - The first randomised level: one wider block at the same 24 B, two blocks, and the `--design-exact` layout with
   phases recorded, so that the cost of a scalar read is measured and not inferred (chapter 4, §4.9).
 - Deferred: the data-only fit against the fits at query weight 0.2 and 0.5, on both query sets (floors B4d).
+- The exclude constant and d together, counted on the local-basis stream (`threshold/lb_run.py`, five answer shares),
+  in place of the PI's estimate from the window model (δ = 10⁻³ alone saves 1 to 16% of bytes, with d = 0.005 1.5 to
+  27%). Then where the randomised levels should start for a range of δ: at a constant of about 4 the model of
+  chapter 4, §4.9.2 puts it at 8 B or less, against 32 to 40 B at 8.
 - The 24-scale encoder. Low priority: about one point of the last level's width, an encode loop four times longer,
   and the stored κ grid under a wider range of scales unchecked.
 
@@ -73,6 +84,18 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
   stored ratio and needs no query set (`LOG-2026-11-21.md`, "The query-dependent width W, replayed"). The owner's
   decision (21 November): finish and time the stored ratio first, then decide whether to build the free form of the
   rule. Untested: filters, and the randomised levels' dial.
+- - The threshold query's parameters (21 November, option (b) of the PI's three). The query takes ψ, δ, d and ε. ψ
+  chooses the clusters read and is ∞ for the exact query. δ is the probability over the seed that one match is lost at
+  the randomised levels; at ψ = ∞ it is the caller's, and it defaults to the whole-answer rate, so that the default is
+  today's exact query. At finite ψ, δ is tied to ψ, as the approximate k-NN reads its randomised levels at about ψ
+  spreads (chapter 3 §3.6b), because one price across clusters and levels is the optimum for a threshold query (Theorems
+  5.4 and 5.20). d and ε act on precision in every mode: nothing below t − d is returned, except with probability ε. The
+  reasons against the other two options: four free knobs let a caller set δ at finite ψ, where it promises nothing about
+  the clusters not read; two separate modes either keep certified widths in the approximate one, giving up its
+  randomised-level savings, or are (b) with a different interface. The per-match constant is independent of N (3.47 at δ
+  = 10⁻³, n = 768, four levels, chapter 3 §3.6b) and depends on one row only, so a result masked per viewer stays
+  correct. With δ above the whole-answer rate, Theorem 3.6 (adaptive clients) gives only n_q·δ·|S(t)|; with d > 0 the
+  answer is in addition not unique.
 
 ## Rules for agents on this machine
 
