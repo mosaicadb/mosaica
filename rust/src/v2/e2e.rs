@@ -4059,9 +4059,10 @@ struct RegionRule {
 /// most 16 visible rows read as they leave the stream) with every cluster read whole, over the prep's visible sets
 /// (none, random-1, random-25, region-1, region-25) and, per query, each cluster's bottom 25%, bottom 1% and top 25%
 /// by score. Truth is brute force over the stored vectors, k 10. Per visible set and rule it prints the rows and
-/// clusters to recall 0.9, 0.95, 0.98 and 0.99 twice: by the order alone (the same number of clusters read for every
-/// query, a query reading nothing more once it holds its true ten), and with the rule's stop (psi swept, mean rows at
-/// the mean recall, interpolated). It then runs the library's own k-NN at psi 3, 4 and 5 beside the replay of its
+/// clusters to recall 0.9, 0.95, 0.98 and 0.99 three times: by the order alone (the same number of clusters read for
+/// every query, a query reading nothing more once it holds its true ten), by a fixed count (the same number of clusters
+/// for every query, each reading on past its true ten), and with the rule's stop (psi swept, mean rows at the mean
+/// recall, interpolated). It then runs the library's own k-NN at psi 3, 4 and 5 beside the replay of its
 /// rule. DIAG_DIR (a fit; built when it holds no index), DIAG_PREP, DIAG_NQ (100), DIAG_OUT (a directory for
 /// clusters.tsv, the first 48 clusters by mu + 3 sigma of each query and set with their visible rows' moments, and
 /// queries.tsv, the estimates each query learns).
@@ -4203,6 +4204,8 @@ fn study_region_order() {
     // (hits, rows, clusters) at the stop, and the estimates at the end; the oracle order's reads; the dump's lines
     struct PerSet {
         seqs: Vec<Vec<(u32, u32)>>,
+        // each rule's whole order at psi infinite: (visible rows, hits) per cluster, nothing cut
+        full: Vec<Vec<(u32, u32)>>,
         stops: Vec<Vec<(u32, u32, u32)>>,
         est: Vec<(f64, f64, usize)>,
         oracle: Vec<(u32, u32)>,
@@ -4349,10 +4352,13 @@ fn study_region_order() {
                 (reads, delta, rho, fills)
             };
             let mut seqs = Vec::new();
+            let mut full = Vec::new();
             let mut stops = Vec::new();
             let mut est = Vec::new();
             for rule in &rules {
                 let (mut o, ..) = sim(rule, f64::INFINITY);
+                // psi finite but larger than any stop key: the order read to its end, past the true ten
+                full.push(sim(rule, f64::MAX).0);
                 // the order's reads end at its last hit
                 let last = o.iter().rposition(|x| x.1 > 0).map_or(0, |i| i + 1);
                 o.truncate(last);
@@ -4374,7 +4380,7 @@ fn study_region_order() {
             let cl_lines = first.iter().take(dump_first).enumerate().map(|(rank, &c)| {
                 format!("{}\t{qi}\t{rank}\t{c}\t{}\t{}\t{:.6}\t{:.6}\t{:.6}\t{:.6}\t{:.4}\t{:.6}\t{:.6}\t{}\t{:.6}", fnames[fi], size[c], nv[c], mu[c], sig[c], muv[c], sdv[c], rr[c], sampled[c][0], sampled[c][1], hits[c], tk)
             }).collect();
-            PerSet { seqs, stops, est, oracle, cl_lines, top }
+            PerSet { seqs, full, stops, est, oracle, cl_lines, top }
         }).collect()
     }).collect();
 
@@ -4424,6 +4430,11 @@ fn study_region_order() {
         eprintln!("    {:<34} {}", "oracle (hits per row)", by_order(per.iter().map(|p| &p[fi].oracle).collect()).join("  "));
         for (ri, rule) in rules.iter().enumerate() {
             eprintln!("    {:<34} {}", rule.name, by_order(per.iter().map(|p| &p[fi].seqs[ri]).collect()).join("  "));
+        }
+        // the same number of clusters for every query, each query reading on past its true ten (no oracle stop)
+        eprintln!("  fixed count:");
+        for (ri, rule) in rules.iter().enumerate() {
+            eprintln!("    {:<34} {}", rule.name, by_order(per.iter().map(|p| &p[fi].full[ri]).collect()).join("  "));
         }
         eprintln!("  with the stop (psi swept):");
         for (ri, rule) in rules.iter().enumerate() {
