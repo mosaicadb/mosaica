@@ -3952,8 +3952,8 @@ fn study_layered_dump() {
 
 /// Study (ignored; run by hand on a built index): what the statistical width's samples cost the approximate k-NN. Per
 /// visible set and psi, the means over the queries of the rows sampled, the clusters on the index path and those whose
-/// levels took a statistical width, the rows touched, and recall@k against the prep's order, under the constants cached
-/// in the index directory (`COMPUTE_CACHE`). DIAG_DIR, DIAG_PREP, DIAG_SETS (none,random-1,...),
+/// levels took a statistical width, the rows touched, past the deterministic levels and read from stored vectors, and
+/// recall@k against the prep's order, under the constants cached in the index directory (`COMPUTE_CACHE`). DIAG_DIR, DIAG_PREP, DIAG_SETS (none,random-1,...),
 /// DIAG_PSIS, DIAG_K.
 #[test]
 #[ignore]
@@ -3973,21 +3973,25 @@ fn study_sampled_width() {
     let (qs, d) = qn.rows_f32("queries").unwrap();
     let nq = qs.len() / d;
     let qsp: Vec<Vec<f32>> = (0..nq).map(|i| { let mut v = vec![0f32; ix.n()]; v[..d].copy_from_slice(&qs[i * d..(i + 1) * d]); v }).collect();
-    println!("{dir}: {nq} queries, k {kk}; per query: rows sampled, clusters on the index path, of which capped, rows touched, recall");
+    // DIAG_FLOAT=1: the float deterministic levels in place of the integer ones
+    let float = std::env::var("DIAG_FLOAT").is_ok_and(|v| v == "1");
+    let plan = if float { Plan { int_det: false, ..Plan::default() } } else { Plan::default() };
+    let ndl = ix.meta.ndl();
+    println!("{dir}: {nq} queries, k {kk}, {} deterministic levels; per query: rows sampled, clusters on the index path, of which capped, rows touched, rows past the deterministic levels, stored vectors read, recall", if float { "float" } else { "integer" });
     for set in &sets {
         let bm: Option<RoaringBitmap> = (set != "none").then(|| crate::util::read_npy(&format!("{prep}/vis_{set}.npy")).i32s().into_iter().map(|x| x as u32).collect());
         let vis = bm.as_ref().map(|b| Vis2::new(&ix, b));
         let on = crate::util::read_npy(&if set == "none" { format!("{prep}/order.npy") } else { format!("{prep}/order_{set}.npy") });
         let (ow, ord) = (on.shape[1], on.i32s());
         for &psi in &psis {
-            let per: Vec<[f64; 5]> = (0..nq).into_par_iter().map(|qi| {
-                let (out, info) = ad.knn(&ix, &qsp[qi], kk, vis.as_ref(), psi, Plan::default());
+            let per: Vec<[f64; 7]> = (0..nq).into_par_iter().map(|qi| {
+                let (out, info) = ad.knn(&ix, &qsp[qi], kk, vis.as_ref(), psi, plan);
                 let want: std::collections::HashSet<u32> = ord[qi * ow..qi * ow + kk].iter().map(|&x| x as u32).collect();
                 let hit = out.ents.iter().filter(|x| want.contains(&x.1)).count();
-                [info.sampled as f64, info.index as f64, info.capped as f64, out.st.touched as f64, hit as f64 / kk as f64]
+                [info.sampled as f64, info.index as f64, info.capped as f64, out.st.touched as f64, out.st.enter[ndl] as f64, out.st.full_reads as f64, hit as f64 / kk as f64]
             }).collect();
-            let m: Vec<f64> = (0..5).map(|j| per.iter().map(|x| x[j]).sum::<f64>() / nq as f64).collect();
-            println!("{set:<10} psi {psi:<4} sampled {:7.1} index {:6.2} capped {:6.2} touched {:8.0} recall {:.4}", m[0], m[1], m[2], m[3], m[4]);
+            let m: Vec<f64> = (0..7).map(|j| per.iter().map(|x| x[j]).sum::<f64>() / nq as f64).collect();
+            println!("{set:<10} psi {psi:<4} sampled {:7.1} index {:6.2} capped {:6.2} touched {:8.0} past the deterministic levels {:8.0} stored vectors {:7.0} recall {:.4}", m[0], m[1], m[2], m[3], m[4], m[5], m[6]);
         }
     }
 }

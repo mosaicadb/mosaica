@@ -3755,7 +3755,7 @@ pub enum KnnPath {
 /// a cluster on the index path runs as a threshold query at the running k-th best score: the key range and the levels
 /// drop an item once its upper bound falls below it, each level's half-width scaled by the query's dial
 /// (`Prep2::dial`) and, for a cluster given by `visit_sampled` to a reader `with_width`, the deterministic levels'
-/// capped at the statistical width (`KnnReader::sample`), and the items left (or taken in by a certified lower bound)
+/// half-widths capped at the statistical width (`KnnReader::sample`), and the items left (or taken in by a certified lower bound)
 /// are scored from their stored vectors into the k best. Directly scored clusters are batched in row order.
 pub struct KnnReader<'a> {
     ix: &'a Index2,
@@ -3978,7 +3978,8 @@ impl<'a> KnnReader<'a> {
     /// interval as the float levels compute it), with tau_l the spread of e and m_l the mean of e - tau_l (score - mu)
     /// / sigma, the cap (`CQ2::cap`) W_l = m_l + (zeta + psi sqrt(f_l)) tau_l, zeta = max((t - mu) / sigma, 0) and
     /// f_l = clamp(1 - tau_l^2 / sigma^2, 0, 1), mu and sigma the cluster's centre score and spread along the query, t
-    /// the running k-th best after the sample. A level whose tau_l is 0, or a cluster whose sigma is, keeps its certified widths. Returns t.
+    /// the running k-th best after the sample. A level whose tau_l is 0, or a cluster whose sigma is, keeps its
+    /// certified widths. Returns t.
     #[allow(clippy::too_many_arguments)]
     fn sample(&mut self, ci: usize, nv: usize, gq: &GQ2, cq: &mut CQ2, cands: &mut Vec<u32>, psi: f64, mu: f64, sigma: f64) -> f64 {
         let (ix, pr) = (self.ix, self.pr);
