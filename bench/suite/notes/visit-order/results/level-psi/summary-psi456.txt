@@ -1,0 +1,34 @@
+recall at psi 4/5/6 (and at psi 5 stored vectors read, rows past the deterministic levels, rows sampled, us); 1fc22a5 | lp2 | lp3
+## inaturalist-resnet-2048-cosine
+none       recall 0.909/0.946/0.979 | 0.963/0.984/0.991 | 0.968/0.989/0.996
+           psi 5: stored - past_det - sampled - 2711.8us | stored 9617 past_det 249 sampled 852 2986.8us | stored 9617 past_det 330 sampled 852 2895.0us
+random-1   recall 0.987/0.993/0.996 | 0.987/0.993/0.996 | 0.987/0.993/0.996
+           psi 5: stored - past_det - sampled - 207.5us | stored 886 past_det 0 sampled 0 229.3us | stored 886 past_det 0 sampled 0 257.0us
+random-25  recall 0.983/0.994/0.996 | 0.984/0.995/0.996 | 0.984/0.995/0.996
+           psi 5: stored - past_det - sampled - 1987.2us | stored 8713 past_det 5 sampled 465 2244.4us | stored 8713 past_det 8 sampled 465 2047.3us
+region-1   recall 0.808/0.925/0.972 | 0.808/0.925/0.972 | 0.808/0.925/0.972
+           psi 5: stored - past_det - sampled - 510.4us | stored 2709 past_det 0 sampled 0 571.2us | stored 2709 past_det 0 sampled 0 529.1us
+region-25  recall 0.908/0.954/0.979 | 0.919/0.964/0.983 | 0.920/0.965/0.984
+           psi 5: stored - past_det - sampled - 2181.2us | stored 8969 past_det 17 sampled 476 2235.0us | stored 8969 past_det 27 sampled 476 2189.1us
+## laion-clip-512-normalized
+none       recall 0.809/0.948/0.980 | 0.815/0.929/0.955 | 0.828/0.945/0.973
+           psi 5: stored - past_det - sampled - 1578.8us | stored 4067 past_det 3573 sampled 1784 2398.7us | stored 4029 past_det 5699 sampled 1763 2614.1us
+random-1   recall 0.971/0.994/0.997 | 0.971/0.994/0.997 | 0.971/0.994/0.997
+           psi 5: stored - past_det - sampled - 718.6us | stored 4633 past_det 0 sampled 0 571.5us | stored 4633 past_det 0 sampled 0 447.9us
+random-25  recall 0.895/0.965/0.990 | 0.895/0.965/0.990 | 0.895/0.965/0.990
+           psi 5: stored - past_det - sampled - 2025.9us | stored 26151 past_det 0 sampled 0 2102.9us | stored 26151 past_det 0 sampled 0 2088.9us
+region-1   recall 0.976/0.996/0.996 | 0.970/0.989/0.989 | 0.975/0.994/0.994
+           psi 5: stored - past_det - sampled - 621.1us | stored 7118 past_det 70 sampled 60 795.0us | stored 7119 past_det 172 sampled 60 813.3us
+region-25  recall 0.815/0.941/0.989 | 0.817/0.941/0.980 | 0.820/0.949/0.988
+           psi 5: stored - past_det - sampled - 2209.6us | stored 17711 past_det 1186 sampled 828 2870.7us | stored 17596 past_det 2266 sampled 824 2455.0us
+## yahoo-minilm-384-normalized
+none       recall 0.770/0.899/0.963 | 0.779/0.898/0.962 | 0.780/0.900/0.966
+           psi 5: stored - past_det - sampled - 542.8us | stored 1369 past_det 2329 sampled 352 512.9us | stored 1368 past_det 2511 sampled 351 508.7us
+random-1   recall 0.951/0.982/0.993 | 0.951/0.982/0.993 | 0.951/0.982/0.993
+           psi 5: stored - past_det - sampled - 139.8us | stored 1411 past_det 0 sampled 0 116.5us | stored 1411 past_det 0 sampled 0 112.7us
+random-25  recall 0.895/0.970/0.985 | 0.895/0.970/0.985 | 0.895/0.970/0.985
+           psi 5: stored - past_det - sampled - 725.3us | stored 9286 past_det 0 sampled 0 661.4us | stored 9286 past_det 0 sampled 0 588.8us
+region-1   recall 0.909/0.980/0.995 | 0.915/0.985/0.999 | 0.915/0.985/0.999
+           psi 5: stored - past_det - sampled - 298.4us | stored 4243 past_det 88 sampled 49 271.9us | stored 4243 past_det 155 sampled 49 277.0us
+region-25  recall 0.790/0.930/0.968 | 0.791/0.931/0.966 | 0.791/0.933/0.968
+           psi 5: stored - past_det - sampled - 644.1us | stored 5403 past_det 426 sampled 242 710.2us | stored 5403 past_det 588 sampled 242 690.6us
