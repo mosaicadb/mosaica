@@ -241,18 +241,22 @@ impl Index {
     /// centre scores, `P_SPREAD` the spreads, `P_ORDER` the order (keys, heap, stop), `P_CHOICE` the path choice, the
     /// anchor search and the race's accounting (a threshold query's support verdicts and pricing), `P_QUERY` the whole
     /// call; the counts C_SPREADS (directions projected), C_DIRECT, C_INDEX, C_GROUPS, C_VISITED) and the time stamp
-    /// counter's cycles per second. With `t`, the threshold query at t.
-    #[pyo3(signature = (q, k=10, psi=PSI, t=None))]
-    fn profile_approx(&self, py: Python<'_>, q: PyReadonlyArray1<'_, f32>, k: usize, psi: f64, t: Option<f64>) -> PyResult<(Vec<u64>, f64)> {
+    /// counter's cycles per second. With `t`, the threshold query at t. `level_psi` as for `knn_approx` (k-NN only).
+    #[pyo3(signature = (q, k=10, psi=PSI, t=None, level_psi=None))]
+    fn profile_approx(&self, py: Python<'_>, q: PyReadonlyArray1<'_, f32>, k: usize, psi: f64, t: Option<f64>, level_psi: Option<f64>) -> PyResult<(Vec<u64>, f64)> {
         let q = q.as_slice()?;
         let ad = self.adaptive_args(q, if t.is_none() { Some(k) } else { None }, psi)?;
+        check_level_psi(level_psi)?;
+        if t.is_some() && level_psi.is_some() {
+            return Err(PyValueError::new_err("level_psi is k-NN's; a threshold query takes none"));
+        }
         let (ix, plan, vis) = (&self.ix, self.plan, self.vis.as_ref());
         Ok(py.detach(|| self.pool.install(|| {
             vexact::v2::q::PROF.store(true, Relaxed);
             let (tm, c0) = (std::time::Instant::now(), unsafe { core::arch::x86_64::_rdtsc() });
             let mut st = match t {
                 Some(t) => ad.threshold(ix, q, t, vis, psi, plan).0.st,
-                None => ad.knn(ix, q, k, vis, psi, plan).0.st,
+                None => ad.knn_levels(ix, q, k, vis, psi, level_psi, plan).0.st,
             };
             let c1 = unsafe { core::arch::x86_64::_rdtsc() };
             vexact::v2::q::PROF.store(false, Relaxed);

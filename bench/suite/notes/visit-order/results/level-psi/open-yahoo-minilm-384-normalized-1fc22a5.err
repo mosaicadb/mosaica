@@ -1,0 +1,17 @@
+[build2] fit loaded; anon 45 MB
+[build2] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[build2] query budget: N = 1048576 (2^20; 677305 items), L = 4, eps = 1e-9, one side per event: ln(1/delta) = 35.9725
+[build2] randomised constants 7.1s (sub-Gaussian c = 8.482): [([47], 5.994, ExactTail), ([47, 63, 127, 143], 7.805, Certificate), ([47, 127], 7.551, ConvexOrder)]
+[build2] plans 7.8s; residual-stage distortion / tree [[1.11, 1.676, 3.358, 8.495], [1.197, 2.032, 4.817, 14.279], [1.483, 3.073, 8.217, 26.487]]; largest inverse defect 1.02e-12; rates g0 [[4.0, 0.0, 0.0, 0.0], [5.0, 1.0, 1.0, 0.5], [5.0, 4.0, 3.0, 1.0], [7.0, 6.0, 5.0, 3.0]]
+[build2] calibration sample 437769 items from 339 clusters
+[build2] calibrated 21.4s; anon 459 MB
+[build2] encoded 26.3s, with it the support table of 339 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 4.7 thread-seconds); anon 543 MB
+[build2] assembled 26.9s; anon 556 MB; x2 bound 3.052e-4; escapes: det norms 24, |y| 2597, kappa 9908, tan 16991; code hash 25d0c4be6d18a504
+[build2] saved to /home/joe/code/vexact-data/sampled/idx/yahoo-minilm-384-normalized-1fc22a5/encoded; store hash 721901a2c6c84be9
+[repack] occupancy thresholds by level [0.14, 0.14, 0.06, 0.12, 0.14, 0.18] (timed in 0.0s)
+[approx] measured constants dir_us=0.7047882326492652 row_us_1=0.05511150374604993 row_us_4=0.0721719447338476 row_us_16=0.07266647827186586 row_us_64=0.05485372350010847 cl_us=3.86409213190721 cut_row_us_1=0.01827388946205188 cut_row_us_4=0.07396820776706316 cut_row_us_16=0.17545684370963016 cut_row_us_64=0.49824933392032356 cut_us=1.18571875 grp_us=20.365 sig_us=0.78365625: timed: no cache at /home/joe/code/vexact-data/sampled/idx/yahoo-minilm-384-normalized-1fc22a5/compute-constants.txt; saved in /home/joe/code/vexact-data/sampled/idx/yahoo-minilm-384-normalized-1fc22a5/compute-constants.txt, in 0.2s; the exact planner's rule from them: r_rows=118 r_kappa=0.000
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] opened /home/joe/code/vexact-data/sampled/idx/yahoo-minilm-384-normalized-1fc22a5/encoded in 0.211s: 677305 rows, 339 clusters; when built: code hash 25d0c4be6d18a504, store hash 721901a2c6c84be9
+[repack] occupancy thresholds by level [0.13, 0.13, 0.06, 0.12, 0.14, 0.18] (timed in 0.0s)
+[open] 0.322s in all: fit read 0.067s, key 0.006s, index opened 0.212s, repack timed 0.037s; anon 70 MB
+[approx] measured constants dir_us=0.5471364655817491 row_us_1=0.05621118339161981 row_us_4=0.06914291757900264 row_us_16=0.06255029029650122 row_us_64=0.03959788624663043 cl_us=1.645304924238596 cut_row_us_1=0.020949281453882588 cut_row_us_4=0.07462452835788275 cut_row_us_16=0.16847917096881052 cut_row_us_64=0.48180305273918134 cut_us=1.4964375 grp_us=17.979 sig_us=0.7961874999999999: timed: no cache at /home/joe/code/vexact-data/sampled/idx/yahoo-minilm-384-normalized-1fc22a5/compute-constants.txt; saved in /home/joe/code/vexact-data/sampled/idx/yahoo-minilm-384-normalized-1fc22a5/compute-constants.txt, in 0.3s; the exact planner's rule from them: r_rows=74 r_kappa=0.000
