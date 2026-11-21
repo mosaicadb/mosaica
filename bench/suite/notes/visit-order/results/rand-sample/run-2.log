@@ -1,0 +1,34 @@
+== laion-clip-512-normalized 16:01:03: d999606
+-- ab d999606 16:01:36
+   exit 0 16:05:29
+== timed runs done laion-clip-512-normalized 16:05:29
+== yahoo-minilm-384-normalized 16:05:29: 1fc22a5 ef8ae58-lp3 ef8ae58-lo15 d999606
+-- ab 1fc22a5 16:06:48
+   exit 0 16:08:08
+-- ab ef8ae58-lp3 16:08:08
+   exit 0 16:09:34
+-- ab ef8ae58-lo15 16:09:34
+   exit 0 16:10:59
+-- ab d999606 16:10:59
+   exit 0 16:12:18
+== timed runs done yahoo-minilm-384-normalized 16:12:18
+== inaturalist-resnet-2048-cosine 16:12:19: 1fc22a5 ef8ae58-lp3 ef8ae58-lo15 d999606
+-- ab 1fc22a5 16:19:46
+   exit 0 16:22:08
+-- ab ef8ae58-lp3 16:22:08
+   exit 0 16:24:47
+-- ab ef8ae58-lo15 16:24:47
+   exit 0 16:27:24
+-- ab d999606 16:27:24
+   exit 0 16:29:49
+== timed runs done inaturalist-resnet-2048-cosine 16:29:49
+== arxiv-nomic-768-normalized 16:29:50: 1fc22a5 ef8ae58-lp3 ef8ae58-lo15 d999606
+-- ab 1fc22a5 16:32:32
+   exit 0 16:34:48
+-- ab ef8ae58-lp3 16:34:48
+   exit 0 16:37:28
+-- ab ef8ae58-lo15 16:37:28
+   exit 0 16:40:12
+-- ab d999606 16:40:12
+   exit 0 16:42:41
+== timed runs done arxiv-nomic-768-normalized 16:42:41

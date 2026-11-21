@@ -1,0 +1,45 @@
+recall at psi 4 / 5 / 6 / 7 / 9 per arm; at psi 5 stored vectors read, rows past the deterministic levels, rows sampled (- where the build does not report them)
+## laion-clip-512-normalized
+none       d999606 0.832/0.959/0.986/0.996/0.999 | 1fc22a5 0.810/0.948/0.979/0.998/0.999 | ef8ae58-lp3 0.826/0.942/0.967/0.982/0.983 | ef8ae58-lo15 0.822/0.945/0.976/0.994/0.998
+           psi 5: ef8ae58-lp3 stored 2157 past_det 5717 sampled 3645 | ef8ae58-lo15 stored 2150 past_det 7443 sampled 3639
+random-1   d999606 0.979/0.994/0.997/0.997/0.997 | 1fc22a5 0.971/0.994/0.997/0.997/0.997 | ef8ae58-lp3 0.971/0.994/0.997/0.997/0.997 | ef8ae58-lo15 0.971/0.994/0.997/0.997/0.997
+           psi 5: ef8ae58-lp3 stored 4633 past_det 0 sampled 0 | ef8ae58-lo15 stored 4633 past_det 0 sampled 0
+random-25  d999606 0.900/0.973/0.991/0.995/0.996 | 1fc22a5 0.895/0.965/0.990/0.996/0.996 | ef8ae58-lp3 0.895/0.965/0.990/0.996/0.996 | ef8ae58-lo15 0.895/0.965/0.990/0.996/0.996
+           psi 5: ef8ae58-lp3 stored 26097 past_det 1 sampled 10 | ef8ae58-lo15 stored 26097 past_det 1 sampled 10
+region-1   d999606 0.988/0.996/0.996/0.996/0.996 | 1fc22a5 0.977/0.995/0.995/0.996/0.996 | ef8ae58-lp3 0.975/0.994/0.994/0.994/0.994 | ef8ae58-lo15 0.975/0.995/0.995/0.995/0.996
+           psi 5: ef8ae58-lp3 stored 7048 past_det 224 sampled 122 | ef8ae58-lo15 stored 7048 past_det 296 sampled 122
+region-25  d999606 0.763/0.887/0.951/0.983/0.996 | 1fc22a5 0.813/0.941/0.989/0.998/0.998 | ef8ae58-lp3 0.812/0.939/0.984/0.993/0.993 | ef8ae58-lo15 0.811/0.941/0.986/0.997/0.998
+           psi 5: ef8ae58-lp3 stored 15501 past_det 2423 sampled 1828 | ef8ae58-lo15 stored 15501 past_det 3242 sampled 1828
+## yahoo-minilm-384-normalized
+none       d999606 0.781/0.901/0.969/0.987/0.998 | 1fc22a5 0.770/0.899/0.963/0.985/0.998 | ef8ae58-lp3 0.781/0.901/0.968/0.986/0.997 | ef8ae58-lo15 0.780/0.901/0.968/0.987/0.998
+           psi 5: ef8ae58-lp3 stored 1018 past_det 2506 sampled 701 | ef8ae58-lo15 stored 1018 past_det 2639 sampled 701
+random-1   d999606 0.924/0.971/0.990/0.994/1.000 | 1fc22a5 0.951/0.982/0.993/0.998/1.000 | ef8ae58-lp3 0.951/0.982/0.993/0.998/1.000 | ef8ae58-lo15 0.951/0.982/0.993/0.998/1.000
+           psi 5: ef8ae58-lp3 stored 1411 past_det 0 sampled 0 | ef8ae58-lo15 stored 1411 past_det 0 sampled 0
+random-25  d999606 0.887/0.965/0.984/0.995/0.998 | 1fc22a5 0.895/0.970/0.985/0.996/1.000 | ef8ae58-lp3 0.895/0.970/0.985/0.996/1.000 | ef8ae58-lo15 0.895/0.970/0.985/0.996/1.000
+           psi 5: ef8ae58-lp3 stored 9286 past_det 0 sampled 0 | ef8ae58-lo15 stored 9286 past_det 0 sampled 0
+region-1   d999606 0.887/0.990/0.999/0.999/1.000 | 1fc22a5 0.909/0.980/0.995/0.999/1.000 | ef8ae58-lp3 0.917/0.985/0.999/0.999/1.000 | ef8ae58-lo15 0.917/0.985/0.999/0.999/1.000
+           psi 5: ef8ae58-lp3 stored 3607 past_det 261 sampled 179 | ef8ae58-lo15 stored 3607 past_det 332 sampled 179
+region-25  d999606 0.725/0.864/0.928/0.954/0.986 | 1fc22a5 0.790/0.930/0.968/0.992/1.000 | ef8ae58-lp3 0.791/0.933/0.967/0.992/0.999 | ef8ae58-lo15 0.791/0.933/0.967/0.993/1.000
+           psi 5: ef8ae58-lp3 stored 4924 past_det 662 sampled 509 | ef8ae58-lo15 stored 4924 past_det 781 sampled 509
+## inaturalist-resnet-2048-cosine
+none       d999606 0.970/0.991/0.998/0.999/0.999 | 1fc22a5 0.885/0.935/0.971/0.989/0.999 | ef8ae58-lp3 0.968/0.989/0.996/0.996/0.996 | ef8ae58-lo15 0.966/0.990/0.997/0.998/0.999
+           psi 5: ef8ae58-lp3 stored 8221 past_det 358 sampled 1746 | ef8ae58-lo15 stored 8221 past_det 426 sampled 1746
+random-1   d999606 0.984/0.992/0.995/0.996/0.999 | 1fc22a5 0.987/0.993/0.996/0.997/1.000 | ef8ae58-lp3 0.987/0.993/0.996/0.997/1.000 | ef8ae58-lo15 0.987/0.993/0.996/0.997/1.000
+           psi 5: ef8ae58-lp3 stored 886 past_det 0 sampled 0 | ef8ae58-lo15 stored 886 past_det 0 sampled 0
+random-25  d999606 0.983/0.995/0.996/0.997/0.998 | 1fc22a5 0.983/0.994/0.996/0.998/0.997 | ef8ae58-lp3 0.984/0.995/0.996/0.998/0.997 | ef8ae58-lo15 0.984/0.995/0.996/0.998/0.997
+           psi 5: ef8ae58-lp3 stored 8371 past_det 19 sampled 891 | ef8ae58-lo15 stored 8371 past_det 22 sampled 891
+region-1   d999606 0.812/0.899/0.946/0.977/0.994 | 1fc22a5 0.808/0.925/0.972/0.994/0.994 | ef8ae58-lp3 0.808/0.925/0.972/0.994/0.994 | ef8ae58-lo15 0.808/0.925/0.972/0.994/0.994
+           psi 5: ef8ae58-lp3 stored 2709 past_det 0 sampled 0 | ef8ae58-lo15 stored 2709 past_det 0 sampled 0
+region-25  d999606 0.898/0.944/0.974/0.985/0.991 | 1fc22a5 0.903/0.946/0.978/0.990/0.996 | ef8ae58-lp3 0.920/0.965/0.984/0.994/0.997 | ef8ae58-lo15 0.920/0.965/0.984/0.994/0.997
+           psi 5: ef8ae58-lp3 stored 8335 past_det 61 sampled 904 | ef8ae58-lo15 stored 8335 past_det 73 sampled 904
+## arxiv-nomic-768-normalized
+none       d999606 0.855/0.962/0.984/0.996/1.000 | 1fc22a5 0.803/0.912/0.975/0.992/1.000 | ef8ae58-lp3 0.836/0.949/0.986/0.992/0.997 | ef8ae58-lo15 0.836/0.949/0.988/0.995/1.000
+           psi 5: ef8ae58-lp3 stored 2069 past_det 2352 sampled 1389 | ef8ae58-lo15 stored 2069 past_det 2576 sampled 1389
+random-1   d999606 0.971/0.991/1.000/1.000/1.000 | 1fc22a5 0.983/0.999/1.000/1.000/1.000 | ef8ae58-lp3 0.983/0.999/1.000/1.000/1.000 | ef8ae58-lo15 0.983/0.999/1.000/1.000/1.000
+           psi 5: ef8ae58-lp3 stored 2292 past_det 0 sampled 0 | ef8ae58-lo15 stored 2292 past_det 0 sampled 0
+random-25  d999606 0.942/0.983/0.993/0.999/1.000 | 1fc22a5 0.947/0.984/0.996/0.998/1.000 | ef8ae58-lp3 0.947/0.985/0.996/0.998/1.000 | ef8ae58-lo15 0.947/0.985/0.996/0.998/1.000
+           psi 5: ef8ae58-lp3 stored 13573 past_det 38 sampled 471 | ef8ae58-lo15 stored 13573 past_det 56 sampled 471
+region-1   d999606 0.942/0.988/0.998/0.998/0.998 | 1fc22a5 0.938/0.993/0.998/0.998/0.998 | ef8ae58-lp3 0.938/0.993/0.998/0.998/0.998 | ef8ae58-lo15 0.938/0.993/0.998/0.998/0.998
+           psi 5: ef8ae58-lp3 stored 2643 past_det 530 sampled 215 | ef8ae58-lo15 stored 2643 past_det 652 sampled 215
+region-25  d999606 0.825/0.926/0.973/0.981/0.995 | 1fc22a5 0.866/0.973/0.991/0.998/0.999 | ef8ae58-lp3 0.882/0.976/0.995/0.999/0.999 | ef8ae58-lo15 0.882/0.976/0.995/0.999/0.999
+           psi 5: ef8ae58-lp3 stored 10598 past_det 507 sampled 1029 | ef8ae58-lo15 stored 10598 past_det 627 sampled 1029

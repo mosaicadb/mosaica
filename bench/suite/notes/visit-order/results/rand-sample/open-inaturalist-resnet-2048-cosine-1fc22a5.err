@@ -1,0 +1,17 @@
+[build2] fit loaded; anon 201 MB
+[build2] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[build2] query budget: N = 524288 (2^19; 499000 items), L = 6, eps = 1e-9, one side per event: ln(1/delta) = 35.6848
+[build2] randomised constants 12.7s (sub-Gaussian c = 8.448): [([255, 335], 7.988, ConvexOrder), ([255, 335, 687], 8.03, Certificate), ([255, 335, 687, 767], 8.03, Certificate)]
+[build2] plans 98.4s; residual-stage distortion / tree [[1.11, 1.676, 3.358, 8.495], [1.197, 2.032, 4.817, 14.279], [1.483, 3.073, 8.217, 26.487]]; largest inverse defect 1.04e-12; rates g0 [[0.5, 0.125, 0.0, 0.0], [1.0, 0.25, 0.125, 0.0], [2.0, 0.5, 0.25, 0.125], [3.0, 1.0, 0.5, 0.25], [4.0, 3.0, 1.0, 0.25], [6.0, 4.0, 2.0, 1.0]]
+[build2] calibration sample 93886 items from 250 clusters
+[build2] calibrated 107.2s; anon 1467 MB
+[build2] encoded 139.9s, with it the support table of 250 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 17.4 thread-seconds); anon 1572 MB
+[build2] assembled 141.1s; anon 810 MB; x2 bound 6.430e-4; escapes: det norms 10393, |y| 1561, kappa 9166, tan 21324; code hash 7bbff7bb902f8483
+[build2] saved to /home/joe/code/vexact-data/sampled/idx/inaturalist-resnet-2048-cosine-1fc22a5/encoded; store hash d29aa13e994dca88
+[repack] occupancy thresholds by level [0.12, 0.14, 0.07, 0.09, 0.15, 0.17, 0.23, 0.27] (timed in 0.0s)
+[approx] measured constants dir_us=0.6242228120365031 row_us_1=0.1488705208852808 row_us_4=0.1795065724146826 row_us_16=0.18624900432258853 row_us_64=0.17738489478911293 cl_us=8.776463455921643 cut_row_us_1=0.018603507384047445 cut_row_us_4=0.0638088537595626 cut_row_us_16=0.09526383959022958 cut_row_us_64=0.2092268782000962 cut_us=1.42815625 grp_us=513.505 sig_us=2.23384375: timed: no cache at /home/joe/code/vexact-data/sampled/idx/inaturalist-resnet-2048-cosine-1fc22a5/compute-constants.txt; saved in /home/joe/code/vexact-data/sampled/idx/inaturalist-resnet-2048-cosine-1fc22a5/compute-constants.txt, in 0.5s; the exact planner's rule from them: r_rows=74 r_kappa=0.000
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] opened /home/joe/code/vexact-data/sampled/idx/inaturalist-resnet-2048-cosine-1fc22a5/encoded in 2.070s: 499000 rows, 250 clusters; when built: code hash 7bbff7bb902f8483, store hash d29aa13e994dca88
+[repack] occupancy thresholds by level [0.13, 0.13, 0.07, 0.1, 0.13, 0.19, 0.22, 0.26] (timed in 0.0s)
+[open] 3.086s in all: fit read 0.932s, key 0.033s, index opened 2.071s, repack timed 0.050s; anon 290 MB
+[approx] measured constants dir_us=0.5698749580069375 row_us_1=0.15659268587947014 row_us_4=0.18131800172632195 row_us_16=0.1868123470450125 row_us_64=0.17785287617860857 cl_us=8.16494209885043 cut_row_us_1=0.019674805144676392 cut_row_us_4=0.06171430627647549 cut_row_us_16=0.08868826358822171 cut_row_us_64=0.18304956012447707 cut_us=1.567625 grp_us=479.136 sig_us=2.258625: timed: no cache at /home/joe/code/vexact-data/sampled/idx/inaturalist-resnet-2048-cosine-1fc22a5/compute-constants.txt; saved in /home/joe/code/vexact-data/sampled/idx/inaturalist-resnet-2048-cosine-1fc22a5/compute-constants.txt, in 0.6s; the exact planner's rule from them: r_rows=67 r_kappa=0.000
