@@ -4070,62 +4070,97 @@ fn derived_rho(ix: &Index2, prof: &[f64]) -> Vec<Vec<f32>> {
     }).collect()).collect()
 }
 
-/// Study (ignored; run by hand on a built index): a deterministic level's error spread along a query against models of
-/// the cluster's coding errors. Each row's error vector at level l in the group's weighted coordinates is
-/// u = (z - s sig val_l) / d_l (z the row in the group's basis, the encoding replayed from the fit's rows), so a query
-/// with D = (V_q^T q) d_l has the error D.u, and over a cluster's rows mean (D.u)^2 = D' S_c D, S_c = mean u u' =
-/// C_c + mu mu'. Over each query's first DIAG_M clusters in the k-NN order that hold one of its DIAG_K true neighbours,
-/// one line per (query, cluster, level), mean squares over the cluster's rows: the error from the levels' intervals
-/// (exact - midpoint), the error D.u, the derived width (rho h)^2, and the predictions D' P D of: the group's diagonal of
-/// S (over every row of the group); the cluster's diagonal of C; that plus (D.mu)^2; the top r eigen-directions of C
-/// (r = 1, 2, 4, 8, 16) plus (D.mu)^2, the rest of D (orthogonal to them) on diag(C) scaled to the trace they leave; the
-/// same with the 16 order directions mapped into these coordinates (V_q^T p d_l, orthonormalised) in place of the
-/// eigen-directions. DIAG_DIR, DIAG_PREP (queries.npy, order.npy), DIAG_OUT (a text file).
-#[test]
-#[ignore]
-fn study_width_decomp() {
-    use rayon::prelude::*;
-    use std::io::Write;
-    let dir = std::env::var("DIAG_DIR").unwrap();
-    let prep = std::env::var("DIAG_PREP").unwrap();
-    let out = std::env::var("DIAG_OUT").unwrap();
-    let m: usize = std::env::var("DIAG_M").ok().map_or(30, |s| s.parse().unwrap());
-    let kk: usize = std::env::var("DIAG_K").ok().map_or(10, |s| s.parse().unwrap());
-    // an index saved by another version of the library is encoded again (the encoding is the same)
-    let ix = match open(&dir, &OpenOptions::default(), &mut |_| {}) {
-        Ok((_, ix)) => ix,
-        Err(_) => rebuild(&dir, &saved_options(&dir).unwrap_or_default(), &mut |_| {}).unwrap().1,
-    };
-    let ad = adaptive::Adaptive::new(&ix, fixed_costs()).unwrap();
-    let (mut p, prof) = prepare(&dir, &saved_options(&dir).unwrap()).unwrap();
-    p.load_perm().unwrap();
-    let src = crate::index::RealSource::try_open(&p.xs_path).unwrap();
-    let (n, ndl, k, ng) = (ix.n(), ix.meta.ndl(), ix.k(), ix.groups.len());
-    let rho = derived_rho(&ix, &prof);
-    let st_o = ix.order.clone().unwrap();
-    let ro = st_o.r;
-    let maxe = p.perm.iter().copied().max().unwrap() as usize;
-    let mut fit_row = vec![usize::MAX; maxe + 1];
-    for (fr, &e) in p.perm.iter().enumerate() {
-        fit_row[e as usize] = fr;
+/// An orthonormal basis of the span of `vs` (Gram-Schmidt, twice; vectors left with no length dropped).
+fn orthonormal(vs: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    let mut qb: Vec<Vec<f64>> = Vec::new();
+    for v in vs {
+        let mut b = v.clone();
+        for _ in 0..2 {
+            for w in &qb {
+                let dt: f64 = b.iter().zip(w).map(|(x, y)| x * y).sum();
+                b.iter_mut().zip(w).for_each(|(x, y)| *x -= dt * y);
+            }
+        }
+        let nb = b.iter().map(|x| x * x).sum::<f64>().sqrt();
+        if nb > 1e-9 {
+            qb.push(b.iter().map(|x| x / nb).collect());
+        }
     }
-    let vinv: Vec<Vec<f64>> = (0..ng).into_par_iter().map(|g| quant_basis(&p.v[g * n * n..(g + 1) * n * n], n).2).collect();
-    // per level, the rows' weighted error vectors (nc x n, index row order)
-    let errs = |c: usize| -> Vec<Vec<f64>> {
+    qb
+}
+
+/// The deterministic levels' coding errors of an index's rows, replayed from its fit's rows: per level, each row's
+/// error vector in the group's weighted coordinates, u = (z - s sig val_l) / d_l (z the row in the group's basis, val_l
+/// the level's decoded value), so that a query with D = (V_q^T q) d_l has the error D.u. Also the derived rho and each
+/// group's diagonal of mean u u' over all its rows (G x ndl x n). The index is encoded again when the one saved was
+/// built by another version of the library (the encoding is the same).
+struct LevelErrors {
+    ix: Index2,
+    p: crate::index::Params,
+    src: crate::index::RealSource,
+    fit_row: Vec<usize>,
+    vinv: Vec<Vec<f64>>,
+    rho: Vec<Vec<f32>>,
+    gdiag: Vec<f64>,
+}
+
+impl LevelErrors {
+    fn open(dir: &str) -> LevelErrors {
+        use rayon::prelude::*;
+        let ix = match open(dir, &OpenOptions::default(), &mut |_| {}) {
+            Ok((_, ix)) => ix,
+            Err(_) => rebuild(dir, &saved_options(dir).unwrap_or_default(), &mut |_| {}).unwrap().1,
+        };
+        let (mut p, prof) = prepare(dir, &saved_options(dir).unwrap()).unwrap();
+        p.load_perm().unwrap();
+        let src = crate::index::RealSource::try_open(&p.xs_path).unwrap();
+        let (n, ng) = (ix.n(), ix.groups.len());
+        let rho = derived_rho(&ix, &prof);
+        let maxe = p.perm.iter().copied().max().unwrap() as usize;
+        let mut fit_row = vec![usize::MAX; maxe + 1];
+        for (fr, &e) in p.perm.iter().enumerate() {
+            fit_row[e as usize] = fr;
+        }
+        let vinv: Vec<Vec<f64>> = (0..ng).into_par_iter().map(|g| quant_basis(&p.v[g * n * n..(g + 1) * n * n], n).2).collect();
+        let mut le = LevelErrors { ix, p, src, fit_row, vinv, rho, gdiag: Vec::new() };
+        let ndl = le.ix.meta.ndl();
+        let gsum = (0..le.ix.k()).into_par_iter().map(|c| {
+            let mut acc = vec![0f64; ng * ndl * n + ng];
+            let u = le.errs(c);
+            let g = le.ix.cl[c].g;
+            let nc = le.ix.cl[c].r1 - le.ix.cl[c].r0;
+            for l in 0..ndl {
+                for i in 0..nc {
+                    for t in 0..n {
+                        acc[(g * ndl + l) * n + t] += u[l][i * n + t] * u[l][i * n + t];
+                    }
+                }
+            }
+            acc[ng * ndl * n + g] += nc as f64;
+            acc
+        }).reduce(|| vec![0f64; ng * ndl * n + ng], |mut a, b| { a.iter_mut().zip(&b).for_each(|(x, y)| *x += y); a });
+        le.gdiag = (0..ng * ndl * n).map(|i| gsum[i] / gsum[ng * ndl * n + i / (ndl * n)].max(1.0)).collect();
+        eprintln!("{dir}: group diagonals over {} rows", gsum[ng * ndl * n..].iter().sum::<f64>());
+        le
+    }
+
+    /// Cluster c's rows' error vectors per level (nc x n, index row order).
+    fn errs(&self, c: usize) -> Vec<Vec<f64>> {
+        let (ix, n, ndl) = (&self.ix, self.ix.n(), self.ix.meta.ndl());
         let cl = &ix.cl[c];
         let gp = &ix.groups[cl.g];
         let nc = cl.r1 - cl.r0;
-        let cm = &p.centres[c * n..(c + 1) * n];
+        let cm = &self.p.centres[c * n..(c + 1) * n];
         let mut rmat = vec![0f64; nc * n];
         for i in 0..nc {
-            let x = src.row(fit_row[ix.row_ent[cl.r0 + i] as usize]);
+            let x = self.src.row(self.fit_row[ix.row_ent[cl.r0 + i] as usize]);
             for t in 0..n {
                 rmat[i * n + t] = crate::util::f16_to_f32(x[t]) as f64 - cm[t] as f64;
             }
         }
         let mut z = vec![0f64; nc * n];
         unsafe {
-            matrixmultiply::dgemm(nc, n, n, 1.0, rmat.as_ptr(), n as isize, 1, vinv[cl.g].as_ptr(), 1, n as isize, 0.0, z.as_mut_ptr(), n as isize, 1);
+            matrixmultiply::dgemm(nc, n, n, 1.0, rmat.as_ptr(), n as isize, 1, self.vinv[cl.g].as_ptr(), 1, n as isize, 0.0, z.as_mut_ptr(), n as isize, 1);
         }
         let mut u = vec![vec![0f64; nc * n]; ndl];
         let mut val = vec![0f64; n];
@@ -4149,25 +4184,56 @@ fn study_width_decomp() {
             }
         }
         u
-    };
-    // the group's diagonal of S, over every row of the group
-    let gsum = (0..k).into_par_iter().map(|c| {
-        let mut acc = vec![0f64; ng * ndl * n + ng];
-        let u = errs(c);
-        let g = ix.cl[c].g;
-        let nc = ix.cl[c].r1 - ix.cl[c].r0;
-        for l in 0..ndl {
-            for i in 0..nc {
-                for t in 0..n {
-                    acc[(g * ndl + l) * n + t] += u[l][i * n + t] * u[l][i * n + t];
-                }
-            }
+    }
+
+    /// Cluster c's mean u u' at level l (n x n, row-major) from its error vectors.
+    fn second_moment(&self, ul: &[f64], nc: usize) -> Vec<f64> {
+        let n = self.ix.n();
+        let mut sm = vec![0f64; n * n];
+        unsafe {
+            matrixmultiply::dgemm(n, nc, n, 1.0 / nc as f64, ul.as_ptr(), 1, n as isize, ul.as_ptr(), n as isize, 1, 0.0, sm.as_mut_ptr(), n as isize, 1);
         }
-        acc[ng * ndl * n + g] += nc as f64;
-        acc
-    }).reduce(|| vec![0f64; ng * ndl * n + ng], |mut a, b| { a.iter_mut().zip(&b).for_each(|(x, y)| *x += y); a });
-    let gdiag: Vec<f64> = (0..ng * ndl * n).map(|i| gsum[i] / gsum[ng * ndl * n + i / (ndl * n)].max(1.0)).collect();
-    eprintln!("{dir}: group diagonals over {} rows", gsum[ng * ndl * n..].iter().sum::<f64>());
+        sm
+    }
+
+    /// Cluster c's order directions p_j (data space, as stored: int8 rows times their scale) and their images
+    /// b_j = (V_q^T p_j) d_l at level l.
+    fn order_dirs(&self, c: usize, l: usize) -> (Vec<Vec<f64>>, Vec<Vec<f64>>) {
+        let (ix, n) = (&self.ix, self.ix.n());
+        let st = ix.order.as_ref().unwrap();
+        let gp = &ix.groups[ix.cl[c].g];
+        let ps: Vec<Vec<f64>> = (0..st.r).map(|j| st.dirs(c, st.r, n)[j * n..(j + 1) * n].iter().map(|&x| x as f64 * st.dsc[c * st.r + j] as f64).collect()).collect();
+        let bs = ps.iter().map(|pd| (0..n).map(|t| gp.vsc[t] * gp.v8t[t * n..(t + 1) * n].iter().zip(pd).map(|(&v, &x)| v as f64 * x).sum::<f64>() * gp.d[l][t] as f64).collect()).collect();
+        (ps, bs)
+    }
+}
+
+/// Study (ignored; run by hand on a built index): a deterministic level's error spread along a query against models of
+/// the cluster's coding errors. Each row's error vector at level l in the group's weighted coordinates is
+/// u = (z - s sig val_l) / d_l (z the row in the group's basis, the encoding replayed from the fit's rows), so a query
+/// with D = (V_q^T q) d_l has the error D.u, and over a cluster's rows mean (D.u)^2 = D' S_c D, S_c = mean u u' =
+/// C_c + mu mu'. Over each query's first DIAG_M clusters in the k-NN order that hold one of its DIAG_K true neighbours,
+/// one line per (query, cluster, level), mean squares over the cluster's rows: the error from the levels' intervals
+/// (exact - midpoint), the error D.u, the derived width (rho h)^2, and the predictions D' P D of: the group's diagonal of
+/// S (over every row of the group); the cluster's diagonal of C; that plus (D.mu)^2; the top r eigen-directions of C
+/// (r = 1, 2, 4, 8, 16) plus (D.mu)^2, the rest of D (orthogonal to them) on diag(C) scaled to the trace they leave; the
+/// same with the 16 order directions mapped into these coordinates (V_q^T p d_l, orthonormalised) in place of the
+/// eigen-directions. DIAG_DIR, DIAG_PREP (queries.npy, order.npy), DIAG_OUT (a text file).
+#[test]
+#[ignore]
+fn study_width_decomp() {
+    use rayon::prelude::*;
+    use std::io::Write;
+    let dir = std::env::var("DIAG_DIR").unwrap();
+    let prep = std::env::var("DIAG_PREP").unwrap();
+    let out = std::env::var("DIAG_OUT").unwrap();
+    let m: usize = std::env::var("DIAG_M").ok().map_or(30, |s| s.parse().unwrap());
+    let kk: usize = std::env::var("DIAG_K").ok().map_or(10, |s| s.parse().unwrap());
+    let le = LevelErrors::open(&dir);
+    let (ix, rho, gdiag) = (&le.ix, &le.rho, &le.gdiag);
+    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let (n, ndl, k) = (ix.n(), ix.meta.ndl(), ix.k());
+    let errs = |c: usize| le.errs(c);
     // the (query, cluster) pairs: D per level, and per row the error and half-width from the intervals
     let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
     let (qs, d) = qn.rows_f32("queries").unwrap();
@@ -4214,15 +4280,11 @@ fn study_width_decomp() {
         let u = errs(c);
         let cl = &ix.cl[c];
         let (g, nc) = (cl.g, cl.r1 - cl.r0);
-        let gp = &ix.groups[g];
         let mut lines = Vec::new();
         for l in 0..ndl {
             let ul = &u[l];
             let mu: Vec<f64> = (0..n).map(|t| (0..nc).map(|i| ul[i * n + t]).sum::<f64>() / nc as f64).collect();
-            let mut cm = vec![0f64; n * n];
-            unsafe {
-                matrixmultiply::dgemm(n, nc, n, 1.0 / nc as f64, ul.as_ptr(), 1, n as isize, ul.as_ptr(), n as isize, 1, 0.0, cm.as_mut_ptr(), n as isize, 1);
-            }
+            let mut cm = le.second_moment(ul, nc);
             for a in 0..n {
                 for b in 0..n {
                     cm[a * n + b] -= mu[a] * mu[b];
@@ -4236,21 +4298,7 @@ fn study_width_decomp() {
             oi.sort_by(|&a, &b| ev[b].total_cmp(&ev[a]));
             let top: Vec<(f64, Vec<f64>)> = oi[..16.min(n)].iter().map(|&j| (ev[j], (0..n).map(|t| eu[(t, j)]).collect())).collect();
             // the order's directions in these coordinates, orthonormalised
-            let mut qb: Vec<Vec<f64>> = Vec::new();
-            for j in 0..ro {
-                let pd: Vec<f64> = st_o.dirs(c, ro, n)[j * n..(j + 1) * n].iter().map(|&x| x as f64 * st_o.dsc[c * ro + j] as f64).collect();
-                let mut b: Vec<f64> = (0..n).map(|t| gp.vsc[t] * gp.v8t[t * n..(t + 1) * n].iter().zip(&pd).map(|(&v, &x)| v as f64 * x).sum::<f64>() * gp.d[l][t] as f64).collect();
-                for _ in 0..2 {
-                    for w in &qb {
-                        let dt: f64 = b.iter().zip(w).map(|(x, y)| x * y).sum();
-                        b.iter_mut().zip(w).for_each(|(x, y)| *x -= dt * y);
-                    }
-                }
-                let nb = b.iter().map(|x| x * x).sum::<f64>().sqrt();
-                if nb > 1e-9 {
-                    qb.push(b.iter().map(|x| x / nb).collect());
-                }
-            }
+            let qb = orthonormal(&le.order_dirs(c, l).1);
             let cq: Vec<Vec<f64>> = qb.iter().map(|w| (0..n).map(|a| cm[a * n..(a + 1) * n].iter().zip(w).map(|(x, y)| x * y).sum()).collect()).collect();
             let qcq: Vec<Vec<f64>> = qb.iter().map(|w| cq.iter().map(|x| w.iter().zip(x).map(|(a, b)| a * b).sum()).collect()).collect();
             let tr_q: f64 = (0..qb.len()).map(|a| qcq[a][a]).sum();
@@ -4291,6 +4339,153 @@ fn study_width_decomp() {
     }).collect();
     let mut f = std::fs::File::create(&out).unwrap();
     writeln!(f, "# qi c g l nc actual_intervals actual_Du derived group_diag cluster_diag +mean eig1 eig2 eig4 eig8 eig16 order16 (mean squares)").unwrap();
+    for x in lines {
+        writeln!(f, "{x}").unwrap();
+    }
+    eprintln!("{dir}: -> {out}");
+}
+
+/// Study (ignored; run by hand on a built index): a query-dependent model of a deterministic level's error spread,
+/// for each query's first DIAG_M clusters in the k-NN order (as `study_layered_dump` orders them), against the actual
+/// spread. Notation as `LevelErrors`: S the cluster's mean u u' at level l, G its group's diagonal of it, p_j the
+/// cluster's 16 order directions, b_j = (V_q^T p_j) d_l their images, B~ = B (P'P)^-1 (so that B~ a is the image of q's
+/// part in the directions' span, a = P'q the coefficients the order holds), M = B~' S B~, N = B~' G B~, Q an orthonormal
+/// basis of span B, gamma = tr(S outside span Q) / tr(G outside span Q), T = D'GD. Per (query, cluster, level), mean
+/// squares: the interval midpoints' error (exact - midpoint), D'SD (the error D.u), |D|^2, mean (h / |D|)^2 over the
+/// rows (h the interval's half-width), and tau^2 of: W1 = (Q'D)' Q'SQ (Q'D) + gamma (D - QQ'D)' G (D - QQ'D); W2 =
+/// a'Ma + gamma max(0, T - a'Na); W2d the same with M and N's diagonals; then the bounds sqrt((Q'D)' Q'SQ (Q'D)) +
+/// sqrt(lambda |D - QQ'D|^2) and sqrt(a'Ma) + sqrt(lambda |D - B~a|^2), lambda the top eigenvalue of S outside span Q.
+/// DIAG_DIR, DIAG_PREP (queries.npy; order.npy, when there, flags the clusters holding one of the DIAG_K true
+/// neighbours), DIAG_OUT (a text file), DIAG_M.
+#[test]
+#[ignore]
+fn study_w_rule() {
+    use rayon::prelude::*;
+    use std::io::Write;
+    let dir = std::env::var("DIAG_DIR").unwrap();
+    let prep = std::env::var("DIAG_PREP").unwrap();
+    let out = std::env::var("DIAG_OUT").unwrap();
+    let m: usize = std::env::var("DIAG_M").ok().map_or(20, |s| s.parse().unwrap());
+    let kk: usize = std::env::var("DIAG_K").ok().map_or(10, |s| s.parse().unwrap());
+    let le = LevelErrors::open(&dir);
+    let ix = &le.ix;
+    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let (n, ndl, k, nl) = (ix.n(), ix.meta.ndl(), ix.k(), ix.meta.nl());
+    let st_o = ix.order.clone().unwrap();
+    let ro = st_o.r;
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qs, d) = qn.rows_f32("queries").unwrap();
+    let nq = qs.len() / d;
+    let truth: Option<(usize, Vec<i32>)> = std::path::Path::new(&format!("{prep}/order.npy")).exists().then(|| {
+        let on = crate::util::read_npy(&format!("{prep}/order.npy"));
+        (on.shape[1], on.i32s())
+    });
+    struct Pair { qi: usize, c: usize, qv: Vec<f64>, a: Vec<f64>, hit: bool, a_ref: Vec<f64>, uh: Vec<f64> }
+    let pairs: Vec<Pair> = (0..nq).into_par_iter().flat_map_iter(|qi| {
+        let mut q = vec![0f32; n];
+        q[..d].copy_from_slice(&qs[qi * d..(qi + 1) * d]);
+        let pr = prep2(ix, &q);
+        let ok = ad.z_keys(ix, &q, None, true);
+        let mut o: Vec<usize> = (0..k).filter(|&c| ix.cl[c].r1 > ix.cl[c].r0).collect();
+        o.sort_by(|&a, &b| ok[b].total_cmp(&ok[a]).then(a.cmp(&b)));
+        o.truncate(m);
+        let top: std::collections::HashSet<u32> = truth.as_ref().map_or(Default::default(), |(ow, ord)| ord[qi * ow..qi * ow + kk].iter().map(|&e| e as u32).collect());
+        pr.anc(ix);
+        let mut st = crate::kernel::Stats::new(nl);
+        let mut rf = Refiner::new(ix, &pr);
+        let mut qvs: std::collections::HashMap<usize, Vec<f64>> = Default::default();
+        let mut v = Vec::new();
+        for &c in &o {
+            let cl = &ix.cl[c];
+            let qv = qvs.entry(cl.g).or_insert_with(|| group_q2r(ix, cl.g, &pr, false).qv).clone();
+            let a: Vec<f64> = (0..ro).map(|j| st_o.dirs(c, ro, n)[j * n..(j + 1) * n].iter().zip(&q).map(|(&x, &y)| x as f64 * y as f64).sum::<f64>() * st_o.dsc[c * ro + j] as f64).collect();
+            let gp = &ix.groups[cl.g];
+            let (mut a_ref, mut uh) = (Vec::new(), Vec::new());
+            for l in 0..ndl {
+                let dn2: f64 = (0..n).map(|t| (qv[t] * gp.d[l][t] as f64).powi(2)).sum();
+                let iv = rf.refine(&(cl.r0..cl.r1).map(|r| (r as u32, l)).collect::<Vec<_>>(), &mut st);
+                let nr = iv.len() as f64;
+                a_ref.push((cl.r0..cl.r1).zip(&iv).map(|(r, &(lo, hi))| (exact_value2(ix, &pr, r) - (lo + hi) / 2.0).powi(2)).sum::<f64>() / nr);
+                uh.push(iv.iter().map(|&(lo, hi)| ((hi - lo) / 2.0).powi(2) / dn2).sum::<f64>() / nr);
+            }
+            v.push(Pair { qi, c, qv, a, hit: (cl.r0..cl.r1).any(|r| top.contains(&ix.row_ent[r])), a_ref, uh });
+        }
+        v
+    }).collect();
+    let mut cs: Vec<usize> = pairs.iter().map(|x| x.c).collect();
+    cs.sort();
+    cs.dedup();
+    eprintln!("{dir}: {} pairs over {} clusters", pairs.len(), cs.len());
+    let dot = |x: &[f64], y: &[f64]| x.iter().zip(y).map(|(a, b)| a * b).sum::<f64>();
+    let lines: Vec<String> = cs.par_iter().flat_map_iter(|&c| {
+        let u = le.errs(c);
+        let cl = &ix.cl[c];
+        let (g, nc) = (cl.g, cl.r1 - cl.r0);
+        let gp = &ix.groups[g];
+        let mut lines = Vec::new();
+        for l in 0..ndl {
+            let sm = le.second_moment(&u[l], nc);
+            let sv = |x: &[f64]| -> Vec<f64> { (0..n).map(|a| dot(&sm[a * n..(a + 1) * n], x)).collect() };
+            let gd = &le.gdiag[(g * ndl + l) * n..(g * ndl + l + 1) * n];
+            let gq = |x: &[f64], y: &[f64]| -> f64 { (0..n).map(|t| x[t] * gd[t] * y[t]).sum() };
+            let (ps, bs) = le.order_dirs(c, l);
+            let r = ps.len();
+            let ptp: Vec<f64> = (0..r * r).map(|i| dot(&ps[i / r], &ps[i % r])).collect();
+            let pinv = gauss_jordan_inverse(&ptp, r);
+            let bt: Vec<Vec<f64>> = (0..r).map(|j| (0..n).map(|t| (0..r).map(|kx| bs[kx][t] * pinv[kx * r + j]).sum()).collect()).collect();
+            let sbt: Vec<Vec<f64>> = bt.iter().map(|b| sv(b)).collect();
+            let mm: Vec<f64> = (0..r * r).map(|i| dot(&bt[i / r], &sbt[i % r])).collect();
+            let nn: Vec<f64> = (0..r * r).map(|i| gq(&bt[i / r], &bt[i % r])).collect();
+            let qb = orthonormal(&bs);
+            let rq = qb.len();
+            let sq: Vec<Vec<f64>> = qb.iter().map(|w| sv(w)).collect();
+            let qsq: Vec<f64> = (0..rq * rq).map(|i| dot(&qb[i / rq], &sq[i % rq])).collect();
+            let tr_s: f64 = (0..n).map(|t| sm[t * n + t]).sum();
+            let tr_g: f64 = gd.iter().sum();
+            let gamma = (tr_s - (0..rq).map(|j| qsq[j * rq + j]).sum::<f64>()) / (tr_g - qb.iter().map(|w| gq(w, w)).sum::<f64>());
+            let perp = |x: &[f64]| -> Vec<f64> {
+                let mut y = x.to_vec();
+                for w in &qb {
+                    let dt = dot(&y, w);
+                    y.iter_mut().zip(w).for_each(|(a, b)| *a -= dt * b);
+                }
+                y
+            };
+            // the top eigenvalue of S outside span Q, by power iteration
+            let mut x = perp(&(0..n).map(|t| 1.0 + (t % 7) as f64 * 0.1).collect::<Vec<_>>());
+            let mut lam = 0.0;
+            for _ in 0..80 {
+                let nx = dot(&x, &x).sqrt();
+                x.iter_mut().for_each(|v| *v /= nx);
+                let y = perp(&sv(&x));
+                lam = dot(&x, &y);
+                x = y;
+            }
+            let quad = |mt: &[f64], rr: usize, v: &[f64]| -> f64 { (0..rr).map(|i| (0..rr).map(|j| v[i] * mt[i * rr + j] * v[j]).sum::<f64>()).sum() };
+            for pa in pairs.iter().filter(|x| x.c == c) {
+                let dq: Vec<f64> = (0..n).map(|t| pa.qv[t] * gp.d[l][t] as f64).collect();
+                let dn2 = dot(&dq, &dq);
+                let a_du = dot(&dq, &sv(&dq));
+                let tt = gq(&dq, &dq);
+                let qd: Vec<f64> = qb.iter().map(|w| dot(w, &dq)).collect();
+                let dperp = perp(&dq);
+                let in1 = quad(&qsq, rq, &qd);
+                let w1 = in1 + gamma * gq(&dperp, &dperp);
+                let ama = quad(&mm, r, &pa.a);
+                let w2 = ama + gamma * (tt - quad(&nn, r, &pa.a)).max(0.0);
+                let amad: f64 = (0..r).map(|j| mm[j * r + j] * pa.a[j] * pa.a[j]).sum();
+                let anad: f64 = (0..r).map(|j| nn[j * r + j] * pa.a[j] * pa.a[j]).sum();
+                let w2d = amad + gamma * (tt - anad).max(0.0);
+                let b1 = in1.max(0.0).sqrt() + (lam.max(0.0) * dot(&dperp, &dperp)).sqrt();
+                let dr: Vec<f64> = (0..n).map(|t| dq[t] - (0..r).map(|j| bt[j][t] * pa.a[j]).sum::<f64>()).collect();
+                let b2 = ama.max(0.0).sqrt() + (lam.max(0.0) * dot(&dr, &dr)).sqrt();
+                lines.push(format!("{} {c} {g} {l} {nc} {} {:.6e} {a_du:.6e} {dn2:.6e} {:.6e} {tt:.6e} {w1:.6e} {w2:.6e} {w2d:.6e} {b1:.6e} {b2:.6e} {gamma:.4}", pa.qi, pa.hit as u8, pa.a_ref[l], pa.uh[l]));
+            }
+        }
+        lines
+    }).collect();
+    let mut f = std::fs::File::create(&out).unwrap();
+    writeln!(f, "# qi c g l nc hit a_ref a_du dn2 uh T tau2_W1 tau2_W2 tau2_W2d bound_W1 bound_W2 gamma (a_ref .. tau2: mean squares; bounds: spreads)").unwrap();
     for x in lines {
         writeln!(f, "{x}").unwrap();
     }

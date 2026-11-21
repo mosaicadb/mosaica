@@ -21,6 +21,9 @@ constant there), as the reader has it; it reaches its stored vector when it pass
   replay's final t: the most such a rule could give);
 - (Z) the sampled width's formula with no sample: tau_l = rho h_l per row (or times (A)'s stored cluster ratio), m = 0,
   W = (zeta + psi sqrt f) tau with zeta and f from the order's mu_c and sigma_c as above;
+- (W) the theory session's query-dependent rule (study_w_rule): W = psi tau h_row / rms(h) over the cluster's rows,
+  tau^2 W1, W2 or W2d's prediction of mean (D.u)^2; "k" times a per-group, per-level scalar, the interval midpoints'
+  rms error over D.u's on corpus rows (w_pairs.py);
 - (C) a cluster flagged when its corpus-row ratio rms(z) is outside 1 +- 0.1 at either deterministic level: sampled
   there, derived elsewhere (clusters without training pairs are not flagged).
 Per rule and psi: the share of the true k kept, and per query the rows past the deterministic levels, the rows reaching
@@ -44,6 +47,8 @@ ap.add_argument("real")
 ap.add_argument("--costs", required=True)
 ap.add_argument("--json")
 ap.add_argument("--inat-past", help="c_past for iNaturalist (costs.txt)")
+ap.add_argument("--w", help="study_w_rule's table for the test queries: adds the W rules (w_pairs.py)")
+ap.add_argument("--wk", help="w_pairs.py's midpoint scalars per group and level (JSON): adds the W rules times them")
 a = ap.parse_args()
 KK = 10
 MIN_PAIRS = 3
@@ -146,6 +151,13 @@ for tr in ("data", "real"):
         for var in ("ratio", "shift"):
             RULES.append(f"A {tr} {gran} {var}")
 RULES += [f"B K={K}" for K in (1, 2, 4, 8)] + ["B held", "C data flags", "Z derived", "Z data cluster", "Z real cluster"]
+WTAU = {}
+if a.w:
+    wt = np.loadtxt(a.w, comments="#")
+    for row in wt:
+        WTAU.setdefault((int(row[0]), int(row[1])), np.zeros((T.ndl, 3)))[int(row[3])] = np.sqrt(np.maximum(row[11:14], 0))
+    WK = np.array(json.load(open(a.wk))["k"]) if a.wk else None
+    RULES += ["W1", "W2", "W2d"] + (["W1 k", "W2 k", "W2d k"] if a.wk else [])
 NP = len(PSIS)
 res = {r: np.zeros((NP, 5)) for r in RULES}  # kept, present, past det, stored, sampled rows
 test_pairs = {}  # per (query, cluster): rms z on the test queries, for the stored ratios' prediction error
@@ -272,6 +284,16 @@ for qi in range(T.nq):
                 f = np.clip(1 - tau * tau / (sg * sg), 0, 1) if sg > 0 else np.ones(n)
                 Wz.append((zeta + PSIS[:, None] * np.sqrt(f)[None, :]) * tau[None, :])
             add(rule, det_pass(np.array(Wz)), 0)
+        # (W): psi tau h_row / rms(h) over the cluster's rows, tau from study_w_rule (times the midpoint scalar)
+        if a.w:
+            wtau = WTAU[(qi, c)]
+            rmsh = np.sqrt(np.mean(dh * dh, axis=0))
+            for wi, wname in enumerate(("W1", "W2", "W2d")):
+                for scale, suffix in ((None, ""), (WK, " k")):
+                    if suffix and WK is None:
+                        continue
+                    Ww = np.array([PSIS[:, None] * wtau[l, wi] * (1.0 if scale is None else scale[g][l]) * dh[None, :, l] / rmsh[l] for l in range(T.ndl)])
+                    add(wname + suffix, det_pass(Ww), 0)
         # (C)
         flag_visits[0] += 1
         if ratio_flag[c] and w128 is not None:

@@ -3,6 +3,9 @@ Sample when needed: replays (rows only, nothing timed) of ways to get the sample
 
 Recommendation
 --------------
+(Added later, below: the theory session's query-dependent rule W beats (A) per cluster on rows and on the spread of
+psi across indexes. Read "The query-dependent rule W" before acting on this recommendation.)
+
 Take (A) per cluster: store at build, per cluster and deterministic level, the ratio of the actual error spread to the
 derived width, measured with corpus rows as queries, and read the levels at derived x ratio with no sample. At 0.9 of the
 true k kept, it reads fewer rows past the deterministic levels than both the derived width and the sampled width on all
@@ -119,6 +122,73 @@ run needs anyway. iNaturalist is not profiled: LAION's figures scaled by bytes (
 costs.txt), so read its costs as rough and its counts as the result. The estimate leaves out the work every rule shares
 over the same 20 clusters. It is variable cost, not query time, and in a real run psi also moves the stop, which the
 replay does not model.
+
+The query-dependent rule W (theory session, unrefereed), replayed beside (A)
+========================================================================
+W beats (A) on both counts, rows and the spread of psi across indexes. W1 and W2 read fewer rows past the
+deterministic levels than (A) per cluster, from either training, on every index at both shares, with yahoo a tie.
+With W1, psi at 0.9 kept spans 4.37 to 4.74 over the five indexes, against 3.87 to 5.72 for (A) trained on corpus
+rows, 4.52 to 5.91 for (A) trained on real queries, and 4.31 to 12.05 for the derived width. W2, which needs only the a_j
+the reader already holds, comes close behind W1. Cutting W2 to diagonals (W2d) gives the gain back on iNaturalist,
+and loses it entirely at 1 group.
+
+At 0.9 kept: psi, then per query rows past the deterministic levels / stored vectors / rows sampled, and the estimated
+variable cost in us (w-rule-table.txt; 0.95 there too):
+
+  rule                  iNat 12 groups        iNat 1 group           yahoo               LAION 64             LAION 8
+  derived               7.83  253/12   58     12.05 1144/13  251     4.85  81/10   8     4.31 518/16   34     4.89  890/19   58
+  sampled 128           1.74  163/9  938      1.74  550/10 1022      1.60 195/9  479     1.71 741/11  588     1.81 1208/11  618
+  A corpus, cluster     5.60  144/11   34     5.72  494/12  110      4.77  77/10   8     3.87 428/15   28     3.96  849/17   55
+  A real, cluster       5.83  181/11   42     5.91  602/12  133      4.81  78/10   8     4.52 391/16   26     4.84  826/19   54
+  W1                    4.46  125/10   30     4.42  428/11   95      4.37  75/10   8     4.47 363/16   24     4.74  670/19   44
+  W2                    4.23  134/10   32     4.12  473/11  105      4.34  75/10   8     4.47 373/16   25     4.75  724/19   47
+  W2d                   4.30  200/10   46     4.12  816/11  180      4.35  76/10   8     4.51 381/16   25     4.80  734/19   48
+  W1 k                  4.65  125/11   30     4.55  418/11   93      4.45  74/10   7     4.84 347/17   23     5.01  557/20   37
+  W2 k                  4.39  129/10   31     4.24  463/11  103      4.42  74/10   7     4.86 363/17   24     5.15  706/20   46
+
+At 0.95 the gap widens on iNaturalist. W1 reads 211 rows against 343 for (A) corpus and 228 for the sampled width;
+at 1 group 638 against 1,168 and 760. With no sample it beats the sampled width on rows there too. W1's psi at 0.95
+spans 4.94 to 5.31; (A) corpus spans 4.40 to 6.79.
+
+The theory session's predictions:
+- "W1 pair ratios within 0.95 / 1.05 / 1.15 everywhere": nearly. Over the pairs holding a true neighbour (actual D.u
+  spread over W1's tau, p10 / median / p90, level 0): iNat 0.94 / 1.02 / 1.11, iNat 1 group 1.00 / 1.06 / 1.16
+  (level 1 0.99 / 1.07 / 1.18), yahoo 0.96 / 1.01 / 1.06, LAION 0.97 / 1.03 / 1.10, LAION 8 0.98 / 1.05 / 1.14. Only
+  iNat at 1 group goes past it, by a little.
+- "W2 a little wider": on iNaturalist W2 is wider than W1 (median 0.93 at 12 groups and 0.98 at 1 group, p10 down to
+  0.83), because dropping the cross terms over-predicts there. On yahoo and LAION it is the same as W1. W2d is wider
+  still (iNat median 0.89, p10 0.72).
+- "psi at 0.9 kept between 4.5 and 5.3 on all five": refuted narrowly. W1 is at 4.37 to 4.74, three indexes just
+  below 4.5. With the midpoint scalar (W1 k) it is 4.45 to 5.01.
+- "rows within about 10% of (A) per cluster, any gain on iNat at 1 group and at 0.95": refuted in W's favour. At 0.9
+  W1 reads 13% fewer rows than (A) corpus on iNat, 13% fewer at 1 group, 15% fewer on LAION and 21% fewer on LAION 8;
+  yahoo is level. At 0.95 it reads 38% and 45% fewer on iNat at 12 and 1 groups. The gain is largest exactly where
+  predicted, but larger than predicted.
+
+Pair-level detail (w-rule-pairs.txt; all 20 clusters' pairs as well as those holding a true neighbour):
+- The share of pairs whose actual exceeds tau by more than 20% (true-neighbour pairs, level 0, W1 / W2 / W2d): iNat
+  0.014 / 0.021 / 0.048, iNat 1 group 0.038 / 0.038 / 0.076, yahoo 0 / 0.003 / 0.009, LAION 0.014 / 0.019 / 0.033,
+  LAION 8 0.041 / 0.057 / 0.098. Over all pairs, W1's share rises on iNat (0.075, 0.121 at 1 group): far clusters,
+  where the width matters least.
+- The bound sqrt(a'Ma) + sqrt(lambda |D_rest|^2) is never below the actual, in either split (W1's orthogonal split,
+  where it is a theorem, and W2's split with D_rest = D - B~a). It is loose: median 1.9 to 2.5 times the actual (p90
+  2.1 to 3.4), looser on iNaturalist.
+- gamma (S over G outside the span) has median 0.72 to 0.97, p10 down to 0.49 at iNat 1 group. Outside the 16
+  directions the cluster's errors are smaller than the group diagonal says.
+- The midpoint scalar k, measured on corpus rows, is 0.95 to 0.97 on iNaturalist and yahoo and 0.91 to 0.93 on LAION.
+  On LAION's test queries the midpoints carry 0.99 of D.u, not 0.91. The corpus-row scalar is the
+  out-of-distribution miss again, so W k is about 10% too narrow there (midpoint error over k tau, median 1.10).
+  On iNaturalist the midpoints carry 0.91 in the clusters holding true neighbours but 0.98 over all 20. The scalar
+  moves psi by 0.1 to 0.4 and the rows by a few percent.
+
+What W stores, per cluster and level: M and N (16 x 16 each, symmetric), gamma, and U; per group and level, G (n). The
+query adds T = D'GD per group and level and two 16 x 16 quadratic forms per cluster (W2), or the Q'D projection, n x 16
+per cluster (W1). This study counts rows, not that work. W2 reads within 10% of W1's rows everywhere (7% on
+iNat, 10% at 1 group, level on yahoo and LAION 64), and it is the form the reader can afford.
+
+Files: w-rule-table.txt, w-rule-pairs.txt, w-rule-replay-<ds>.txt and .json, w-k-<ds>.json (the midpoint scalars);
+w_rule.sh, w_pairs.py; replay.py --w/--wk; table.py --rules. rust/src/v2/e2e.rs: study_w_rule, with the error replay
+shared with study_width_decomp (LevelErrors, orthonormal).
 
 Files
 -----
