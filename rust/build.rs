@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 // the binary's own modules (declared in main.rs), which do not change what the library builds
 // and the test-only end-to-end module (`#[cfg(test)] mod e2e;` in v2/mod.rs)
-const LEFT_OUT: [&str; 5] = ["main.rs", "run2.rs", "ann.rs", "scale.rs", "v2/e2e.rs"];
+const LEFT_OUT: [&str; 6] = ["main.rs", "run2.rs", "ann.rs", "scale.rs", "v2/e2e.rs", "bin/clcost.rs"];
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     for e in std::fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot list {}: {e}", dir.display())) {

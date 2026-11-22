@@ -94,6 +94,115 @@ pub fn tick() -> u64 {
     if PROF.load(std::sync::atomic::Ordering::Relaxed) { unsafe { core::arch::x86_64::_rdtsc() } } else { 0 }
 }
 
+/// Study only (cargo feature `fine`): the cycles of the pieces of an index-path cluster's fixed work on this thread,
+/// by `fine::F_*` slot, counted while PROF is set (`fine::take`). Without the feature the marks are nothing.
+#[cfg(feature = "fine")]
+pub mod fine {
+    use std::cell::Cell;
+    pub const N: usize = 64;
+    /// visit: flush, k-th best, q.m
+    pub const F_PRE: usize = 0;
+    /// cut_params2 and sorted_range2
+    pub const F_CUT: usize = 1;
+    /// the in-range rows pushed and the candidate list made
+    pub const F_CANDS: usize = 2;
+    /// get_gq2 (the group's setup when new)
+    pub const F_GQ: usize = 3;
+    /// cluster_q2w
+    pub const F_CQ: usize = 4;
+    /// enable_int (det_spans, with the group tables of every deterministic level on their first use)
+    pub const F_INT: usize = 5;
+    /// coefs_of when the caller has none
+    pub const F_COEF: usize = 6;
+    /// w2_tau2
+    pub const F_W2: usize = 7;
+    /// sigma and set_width
+    pub const F_SETW: usize = 8;
+    /// State::reset and the slots' fill
+    pub const F_RESET: usize = 9;
+    /// item scale and m.r from the keys
+    pub const F_KEYS: usize = 10;
+    /// int_thresholds
+    pub const F_THR: usize = 11;
+    /// enter_rand (late rotations, fill_rand)
+    pub const F_ROT: usize = 12;
+    /// the integer sums to float at the first randomised level
+    pub const F_I2F: usize = 13;
+    /// group_tab (first use per group and level)
+    pub const F_GTAB: usize = 14;
+    /// combine_lut of a deterministic level
+    pub const F_COMB: usize = 15;
+    /// combine_lut of a randomised level
+    pub const F_COMBR: usize = 16;
+    /// the integer level's B, e and margins (rtab)
+    pub const F_RTAB: usize = 17;
+    /// the rest of a level's setup (part errors, scratch, prefetch, RandLv)
+    pub const F_LVMISC: usize = 18;
+    /// the blocks (decode, bounds, re-pack, compaction)
+    pub const F_BLOCKS: usize = 19;
+    /// after the blocks: the occupancy compaction
+    pub const F_LVEND: usize = 20;
+    /// the survivors pushed out
+    pub const F_OUT: usize = 21;
+    /// the tables kept for reuse
+    pub const F_RECYCLE: usize = 22;
+    /// rows taken in and survivors scored from stored vectors
+    pub const F_SCORE: usize = 23;
+    /// a table's storage (State::lut)
+    pub const F_LUT: usize = 24;
+    /// all of an index-path visit
+    pub const F_VISIT: usize = 25;
+    pub const NAMES: [&str; 26] = ["pre", "cut", "cands", "gq", "cq2w", "enable_int", "coefs_of", "w2_tau2", "setw", "reset", "keys", "int_thr", "enter_rand", "int2f", "group_tab", "comb_det", "comb_rand", "rtab", "lv_misc", "blocks", "lv_end", "out", "recycle", "score", "lut_alloc", "VISIT"];
+    /// counts: index-path clusters opened, their candidates, tables built per level (FC_TAB + l)
+    pub const FC_CL: usize = 40;
+    pub const FC_CANDS: usize = 41;
+    pub const FC_TAB: usize = 42;
+    /// index-path visits (opened or not)
+    pub const FC_VIS: usize = 60;
+    thread_local! {
+        static C: [Cell<u64>; N] = const { [const { Cell::new(0) }; N] };
+    }
+    #[inline(always)]
+    pub fn add(i: usize, v: u64) {
+        C.with(|c| c[i].set(c[i].get().wrapping_add(v)));
+    }
+    /// The counts so far on this thread, zeroed.
+    pub fn take() -> [u64; N] {
+        C.with(|c| std::array::from_fn(|i| c[i].replace(0)))
+    }
+}
+#[cfg(feature = "fine")]
+macro_rules! fmark {
+    ($i:expr, $t:ident) => {{
+        let n = tick();
+        fine::add($i, n.wrapping_sub($t));
+        $t = n;
+    }};
+}
+#[cfg(not(feature = "fine"))]
+macro_rules! fmark {
+    ($i:expr, $t:ident) => {{
+        let _ = &mut $t;
+    }};
+}
+#[cfg(feature = "fine")]
+macro_rules! fcount {
+    ($i:expr, $v:expr) => {
+        fine::add($i, $v as u64)
+    };
+}
+#[cfg(not(feature = "fine"))]
+macro_rules! fcount {
+    ($i:expr, $v:expr) => {};
+}
+/// tick() under the feature `fine`, else 0.
+#[inline(always)]
+fn ftick() -> u64 {
+    if cfg!(feature = "fine") { tick() } else { 0 }
+}
+#[cfg(feature = "fine")]
+use fine::*;
+
 pub struct GQ2 {
     // V_q^T q (in the units of the query's Prep2) to one rounding (qv_exact); when group_q2r splits the query, its
     // two products and their sum round, within about u (2 |q| + 2 sqrt n) of the exact value, far inside the
@@ -1540,6 +1649,7 @@ unsafe fn check_det(ix: &Index2, ci: usize, cq: &CQ2, l: usize, t: f64, sv: &Sta
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut CQ2, cands: &[u32], t: f64, mode: Mode2, verify: bool, sv: &mut State, st: &mut Stats, out: &mut RunOut) {
     let ti = tick();
+    let mut ft = ftick();
     let c = &ix.cl[ci];
     let gp = &ix.groups[c.g];
     let nl = ix.meta.nl();
@@ -1566,6 +1676,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         sv.idx[..cands.len()].copy_from_slice(cands);
         nsurv = cands.len();
     }
+    fmark!(F_RESET, ft);
     let mut xbuf = vec![0f64; if verify { n } else { 0 }];
     // item scale and m.r from the stored key, with the encoder's f32 operations
     let ahp = ix.ahat.as_ptr().add(c.r0) as *const i32;
@@ -1595,6 +1706,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         _mm512_storeu_ps(sv.mr.as_mut_ptr().add(k), _mm512_sub_ps(_mm512_mul_ps(mn, a), mn2));
         k += 16;
     }
+    fmark!(F_KEYS, ft);
     if verify {
         for k in 0..nsurv {
             let i = sv.idx[k];
@@ -1623,6 +1735,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         let cin = if out.iv.is_some() { f64::INFINITY } else { t - cq.tol + fixed - qm };
         int_thresholds(&sv.s, &sv.mr, nsurv, cin, t - dmax * fixed - qm, alr, t.abs() + fixed.abs() + qm.abs(), sigma, &mut sv.ist);
     }
+    fmark!(F_THR, ft);
     st.cyc[P_INIT] += tick() - ti;
     let t32 = t as f32;
     let tout = crate::query::next_up_if_below(t32, t);
@@ -1651,10 +1764,12 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         // live slot is kept (verify: its bounds are computed and checked, not used); a later level's bound does not
         // depend on whether an earlier one decided
         let dnodec = l < ndl && mode == Mode2::Thr && cq.ddec >> l & 1 == 0;
+        fmark!(F_LVMISC, ft);
         let w = if l < ndl { &gq.wq[..] } else { &cq.enter_rand(ix, ci, gq, pr, st).wq[..] };
         // the tables below index w and cq.w without bounds checks
         let need = if l < ndl { n } else { 2 * n };
         assert!(w.len() >= need && (cq.gtab || cq.w.len() >= need), "level {l} read before its weights are in");
+        fmark!(F_ROT, ft);
         let tl1 = tick();
         if intm && l == ndl {
             // into the randomised levels: the deterministic sum as a float, within e plus its rounding to f32
@@ -1672,6 +1787,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
             }
             edet = ((id.e[ndl - 1] + (b.abs() + sg * THETA_MAX as f64) * 2f64.powi(-23)) * (1.0 + 1e-6)) as f32;
         }
+        fmark!(F_I2F, ft);
         let tt = tick();
         st.cyc[P_LVSETUP] += tt - tl1;
         let step = if intm && l < ndl { Some(cq.int.as_ref().unwrap().sigma) } else { None };
@@ -1681,12 +1797,20 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 st.cyc[C_UNITS] += lp.units as u64;
                 st.cyc[C_TSURV] += live as u64;
                 st.cyc[C_TSMALL] += (live <= 8) as u64;
+                fcount!(FC_TAB + l, 1);
                 let mut lut = sv.lut();
+                fmark!(F_LUT, ft);
                 if cq.gtab {
                     let gt = gq.gtab[l].get_or_init(|| group_tab(w, lp, &ix.etab));
+                    fmark!(F_GTAB, ft);
                     combine_lut(gt, &ix.ctab[ci][l], lp, cq.alr, step, &mut lut);
                 } else {
                     build_lut(&cq.w, lp, &ix.etab, step, &mut lut);
+                }
+                if l < ndl {
+                    fmark!(F_COMB, ft);
+                } else {
+                    fmark!(F_COMBR, ft);
                 }
                 cq.luts[l] = Some(lut);
             }
@@ -1722,6 +1846,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 id.rt[l] = Some(rtab(&rin, &rout));
             }
         }
+        fmark!(F_RTAB, ft);
         // verify: the level's tables in f64 from the same weights, unit by unit in row order
         let mut tab64: Vec<[f64; 16]> = Vec::new();
         let w64: Vec<f64> = if verify && l < ndl {
@@ -1835,6 +1960,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
             }
         });
         let mut wpos = 0usize;
+        fmark!(F_LVMISC, ft);
         for b in 0..nb {
             let k0 = b * BLK;
             let t0 = tick();
@@ -2119,6 +2245,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
             }
             st.cyc[P_COMPACT] += tick() - tc;
         }
+        fmark!(F_BLOCKS, ft);
         if l == stop {
             st.lcyc[l] += _rdtsc() - tl0;
             st.cyc[P_RUNCL] += tick() - ti;
@@ -2172,7 +2299,9 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         st.cyc[P_COMPACT] += tick() - tc;
         st.lcyc[l] += _rdtsc() - tl0;
         let _ = nr;
+        fmark!(F_LVEND, ft);
     }
+    fmark!(F_LVMISC, ft);
     let mut np = 0;
     for k in 0..nsurv {
         if sv.idx[k] != u32::MAX {
@@ -2182,6 +2311,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
     }
     st.enter[nl] += np;
     st.cyc[P_RUNCL] += tick() - ti;
+    fmark!(F_OUT, ft);
 }
 
 /// The occupancy of slots held in place (with holes) below which they are compacted before each level, from timings on
@@ -3300,7 +3430,9 @@ pub fn threshold2(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> ThrOut2 {
 /// A cluster's per-query setup for a threshold query under plan `pl`, on the integer deterministic levels when `int`.
 pub fn open_cluster(ix: &Index2, ci: usize, gq: &GQ2, pr: &Prep2, qm: f64, pl: Plan, int: bool) -> CQ2 {
     let gt = pl.gtab;
+    let mut ft = ftick();
     let mut cq = cluster_q2w(ix, ci, gq, pr, qm, !gt);
+    fmark!(F_CQ, ft);
     cq.gtab = gt;
     cq.repack = if pl.repack { pl.repack_mul } else { 0.0 };
     cq.tol = pl.tol;
@@ -3310,6 +3442,7 @@ pub fn open_cluster(ix: &Index2, ci: usize, gq: &GQ2, pr: &Prep2, qm: f64, pl: P
     if int {
         cq.enable_int(ix, ci, gq);
     }
+    fmark!(F_INT, ft);
     cq
 }
 
@@ -4055,8 +4188,11 @@ impl<'a> KnnReader<'a> {
     /// (`w2_tau2`) and sigma_c(q) from the same coefficients, as `adaptive::sigma_of` computes it.
     fn width(&mut self, ci: usize, gq: &GQ2, cq: &mut CQ2, psi: f64, coef: Option<[f32; super::order::R_MAX]>, t: f64) {
         let (ix, st) = (self.ix, self.ix.order.as_ref().unwrap());
+        let mut ft = ftick();
         let a = coef.unwrap_or_else(|| st.coefs_of(ci, ix.n(), &self.pr.q32));
+        fmark!(F_COEF, ft);
         let tau2 = w2_tau2(ix, ci, gq, cq.alr as f64, &a[..st.r]);
+        fmark!(F_W2, ft);
         #[cfg(test)]
         if WIDTH_HOOK_ON.load(std::sync::atomic::Ordering::Relaxed) {
             if let Some(h) = WIDTH_HOOK.read().unwrap().as_ref() {
@@ -4070,6 +4206,7 @@ impl<'a> KnnReader<'a> {
         let (v, pp) = a[..r].iter().zip(lam).fold((0f64, 0f64), |(v, pp), (&x, &l)| (v + l as f64 * x as f64 * x as f64, pp + x as f64 * x as f64));
         let sigma = (v + st.rest(ci) * (qq - pp).max(0.0)).max(0.0).sqrt();
         cq.set_width(ix, ci, psi, &tau2, (t - cq.qm as f64) / sigma, sigma);
+        fmark!(F_SETW, ft);
     }
 
     /// The visible rows of [a, b), from the sorted list.
@@ -4142,12 +4279,17 @@ impl<'a> KnnReader<'a> {
             }
             return;
         }
+        let mut ft = ftick();
+        #[cfg(feature = "fine")]
+        let fv = ft;
         self.flush();
         let t = self.top.kth();
         self.rows_in.clear();
         self.pend.clear();
         let qm = pr.qm(ix, ci);
+        fmark!(F_PRE, ft);
         let (u0, u1, d0, d1) = if self.top.full() && ix.nukey.is_empty() { sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t) } else { (c.r0, c.r1, c.r0, c.r1) };
+        fmark!(F_CUT, ft);
         // the key alone takes these in
         if u0 < d0 || d1 < u1 {
             match vis {
@@ -4176,13 +4318,17 @@ impl<'a> KnnReader<'a> {
         self.st.range_in += self.pend.len() as u64;
         self.st.range_out += ((u0 - c.r0) + (c.r1 - u1)) as u64;
         self.st.touched += (cands.len() + self.pend.len()) as u64;
+        fmark!(F_CANDS, ft);
         if !cands.is_empty() {
             let d = cands.len() as f64 / nv.max(1) as f64;
             // the group's setup is left out: charged to the first cluster of each group, it sends that cluster's items
             // to their full vectors, which reads far more and saves no time
             if self.top.full() && (path == KnnPath::Index || cands.len() as f64 * COSTS.full_us > COSTS.index_us(cands.len(), d)) {
                 self.st.clusters_open += 1;
+                fcount!(FC_CL, 1);
+                fcount!(FC_CANDS, cands.len());
                 let gq = get_gq2(ix, pr, c.g, &mut self.st);
+                fmark!(F_GQ, ft);
                 let tq = tick();
                 let mut cq = open_cluster(ix, ci, gq, pr, qm, self.plan, self.plan.int_det);
                 if let Some(psi) = self.width {
@@ -4191,15 +4337,25 @@ impl<'a> KnnReader<'a> {
                 self.st.cyc[P_CLSETUP] += tick() - tq;
                 let mut out = RunOut { rows_in: &mut self.rows_in, pend: &mut self.pend, iv: None };
                 unsafe { run_cluster(ix, ci, pr, gq, &mut cq, &cands, t, Mode2::Thr, false, &mut self.sv, &mut self.st, &mut out) };
+                ft = ftick();
                 self.sv.recycle(&mut cq);
+                drop(cq);
+                fmark!(F_RECYCLE, ft);
             } else {
                 self.pend.extend(cands.iter().map(|&i| (c.r0 + i as usize) as u32));
             }
         }
+        drop(cands);
         let tf = tick();
         self.top.score(ix, pr, &self.rows_in, &mut self.st);
         self.top.score(ix, pr, &self.pend, &mut self.st);
         self.st.cyc[P_FULL] += tick() - tf;
+        fmark!(F_SCORE, ft);
+        #[cfg(feature = "fine")]
+        {
+            fine::add(F_VISIT, ft.wrapping_sub(fv));
+            fine::add(FC_VIS, 1);
+        }
     }
 
     /// The running k-th best score (-inf until k are held), with the batched rows scored first.

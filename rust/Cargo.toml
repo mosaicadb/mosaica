@@ -6,6 +6,10 @@ publish = false
 
 [workspace]
 
+[features]
+# study only: fine-grained cycle counters of an index-path cluster's fixed work (v2::q::fine)
+fine = []
+
 [dependencies]
 roaring = "0.10"
 rayon = "1.10"
