@@ -1121,6 +1121,11 @@ unsafe fn part_quant(gt: &GTab, ct: &CTab, p: usize, j: Option<usize>, u0: usize
     let a = _mm256_set1_ps(inv);
     let (mut off, mut ey) = (0f64, 0f64);
     let asm = (alpha as f64 * sm as f64).abs();
+    // each unit's terms of the error bound (and of qsum), four units at a time with the f64 operations of the scalar
+    // form below, summed in unit order
+    let (mut eyt, mut qst) = ([0f64; 4], [0f64; 4]);
+    let (vasm, vsc, c4, c3, q6, one) = (_mm256_set1_pd(asm), _mm256_set1_pd(sc as f64), _mm256_set1_pd(4.0 * U32), _mm256_set1_pd(3.0 * U32 * 65536.0), _mm256_set1_pd(1.0 + 1e-6), _mm256_set1_pd(1.0));
+    let absf = _mm_castsi128_ps(_mm_set1_epi32(0x7fff_ffff));
     for k in 0..nu {
         let u = u0 + k;
         let tq = gt.t.get_unchecked(u).as_ptr();
@@ -1129,14 +1134,35 @@ unsafe fn part_quant(gt: &GTab, ct: &CTab, p: usize, j: Option<usize>, u0: usize
         let m1 = _mm256_cvtepi32_ps(_mm256_cvtepu16_epi32(_mm256_extracti128_si256::<1>(tm)));
         let v0 = _mm256_fnmadd_ps(m0, am, _mm256_loadu_ps(tq));
         let v1 = _mm256_fnmadd_ps(m1, am, _mm256_loadu_ps(tq.add(8)));
-        let (lo, hi) = (*los.get_unchecked(k), *his.get_unchecked(k));
+        let lo = *los.get_unchecked(k);
         off += lo as f64;
-        if step.is_some() {
-            out.qsum += ((hi - lo) as f64 / sc as f64 * (1.0 + 1e-6)).ceil() + 1.0;
+        if k % 4 == 0 {
+            if k + 4 <= nu {
+                // f32 error of v (the product alpha sigma_m theta^m and the fused subtraction) and of (v - mu) / sc,
+                // in steps: (max(|tmin|, |tmax|) + asm theta^m_max + max(|lo|, |hi|)) / sc
+                let (l4, h4) = (_mm_loadu_ps(los.as_ptr().add(k)), _mm_loadu_ps(his.as_ptr().add(k)));
+                let gm = _mm_max_ps(_mm_and_ps(_mm_loadu_ps(gt.tmin.as_ptr().add(u)), absf), _mm_and_ps(_mm_loadu_ps(gt.tmax.as_ptr().add(u)), absf));
+                let cm = _mm256_cvtepi32_pd(_mm_cvtepu16_epi32(_mm_loadl_epi64(ct.tmax.as_ptr().add(u) as *const _)));
+                let lm = _mm_max_ps(_mm_and_ps(l4, absf), _mm_and_ps(h4, absf));
+                let mag = _mm256_div_pd(_mm256_add_pd(_mm256_add_pd(_mm256_cvtps_pd(gm), _mm256_mul_pd(vasm, cm)), _mm256_cvtps_pd(lm)), vsc);
+                _mm256_storeu_pd(eyt.as_mut_ptr(), _mm256_add_pd(_mm256_mul_pd(c4, mag), c3));
+                if step.is_some() {
+                    let q = _mm256_add_pd(_mm256_ceil_pd(_mm256_mul_pd(_mm256_div_pd(_mm256_cvtps_pd(_mm_sub_ps(h4, l4)), vsc), q6)), one);
+                    _mm256_storeu_pd(qst.as_mut_ptr(), q);
+                }
+            } else {
+                for i in 0..nu - k {
+                    let (u, lo, hi) = (u + i, *los.get_unchecked(k + i), *his.get_unchecked(k + i));
+                    let mag = (gt.tmin.get_unchecked(u).abs().max(gt.tmax.get_unchecked(u).abs()) as f64 + asm * *ct.tmax.get_unchecked(u) as f64 + (lo.abs().max(hi.abs())) as f64) / sc as f64;
+                    eyt[i] = 4.0 * U32 * mag + 3.0 * U32 * 65536.0;
+                    qst[i] = ((hi - lo) as f64 / sc as f64 * (1.0 + 1e-6)).ceil() + 1.0;
+                }
+            }
         }
-        // f32 error of v (the product alpha sigma_m theta^m and the fused subtraction) and of (v - mu) / sc, in steps
-        let mag = (gt.tmin.get_unchecked(u).abs().max(gt.tmax.get_unchecked(u).abs()) as f64 + asm * *ct.tmax.get_unchecked(u) as f64 + (lo.abs().max(hi.abs())) as f64) / sc as f64;
-        ey += 4.0 * U32 * mag + 3.0 * U32 * 65536.0;
+        if step.is_some() {
+            out.qsum += qst[k % 4];
+        }
+        ey += eyt[k % 4];
         let mu = _mm256_set1_ps(lo);
         let y0 = _mm256_mul_ps(_mm256_sub_ps(v0, mu), a);
         let y1 = _mm256_mul_ps(_mm256_sub_ps(v1, mu), a);

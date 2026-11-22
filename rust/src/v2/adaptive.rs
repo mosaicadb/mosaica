@@ -178,7 +178,11 @@ impl Measured {
 /// The visible rows of cluster ci that its sorted range at a running k-th best `t` leaves (`sorted_range2`; `qm` its
 /// centre score in f64), the anchor found: the rows its index path reads, the rest dropped unread.
 pub fn cut_rows(ix: &Index2, pr: &Prep2, vis: Option<&Vis2>, ci: usize, qm: f64, t: f64) -> usize {
-    let (u0, u1, _, _) = sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t);
+    range_rows(vis, sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t))
+}
+
+/// The visible rows of a sorted range's rows [u0, u1) (the rows its cluster's index path reads).
+pub fn range_rows(vis: Option<&Vis2>, (u0, u1, _, _): (usize, usize, usize, usize)) -> usize {
     match vis {
         None => u1 - u0,
         Some(v) => v.rows.partition_point(|&r| (r as usize) < u1) - v.rows.partition_point(|&r| (r as usize) < u0),
@@ -840,6 +844,8 @@ impl Adaptive {
             let tch = tick();
             let (nv, rows, g) = (nv_of(ci), rows_of(ci), ix.cl[ci].g);
             let direct = m.direct(nv, rows);
+            // the sorted range found here, which the index path's read takes rather than finding it again
+            let mut cut = None;
             // the index path, unless it cannot be cheaper: at the rows the sorted range at the running k-th best
             // leaves (every visible row before k items are held), and whether it needs its group set up
             let (index0, need) = if direct <= m.cut_us + m.cl_us {
@@ -851,7 +857,9 @@ impl Adaptive {
                     pr.anc_among(ix, Some(&among));
                     anchored = true;
                 }
-                let c = cut_rows(ix, &pr, vis, ci, pr.qm(ix, ci), kth);
+                let x = Cut2::new(ix, &pr, ci, kth);
+                let c = range_rows(vis, x.range);
+                cut = Some(x);
                 (m.index(c, nv, rows), c > 0 && new_group(g))
             } else {
                 (m.index(nv, nv, rows) - m.cut_us, new_group(g))
@@ -885,6 +893,7 @@ impl Adaptive {
                 rd.visit_z(ci, qm[ci], sg);
             } else {
                 rd.coef = coef;
+                rd.cut = cut;
                 rd.visit(ci, path);
             }
         }

@@ -1720,9 +1720,18 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
     // the randomised levels' sums are zeroed when those levels are entered (for the slots left then)
     if aligned {
         sv.reset_for(span, intm, verify, ndl == 0);
-        sv.idx[..span].fill(u32::MAX);
-        for &i in cands {
-            sv.idx[(i - a0) as usize] = i;
+        let (first, last) = (cands[0], cands[cands.len() - 1]);
+        if (last - first) as usize + 1 == cands.len() {
+            // every item of [first, last] (cands ascending): in place, the slots around them empty
+            let h = (first - a0) as usize;
+            sv.idx[..h].fill(u32::MAX);
+            sv.idx[h..h + cands.len()].copy_from_slice(cands);
+            sv.idx[h + cands.len()..span].fill(u32::MAX);
+        } else {
+            sv.idx[..span].fill(u32::MAX);
+            for &i in cands {
+                sv.idx[(i - a0) as usize] = i;
+            }
         }
         nsurv = span;
     } else {
@@ -2017,10 +2026,22 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 st_c0: verify || need.c0,
             }
         });
+        // the next randomised level's centre tables (from memory), on their way while this level's blocks are read: a
+        // share of their lines with each block, so that the misses overlap the blocks' work
+        let ahead = (cq.gtab && l + 1 >= ndl.max(1) && l + 1 < nl).then(|| {
+            let th = &ix.ctab[ci][l + 1].th;
+            let lines = (th.len() * 32 + 63) / 64;
+            (th.as_ptr() as *const i8, lines, (lines + nb - 1) / nb.max(1))
+        });
         let mut wpos = 0usize;
         fmark!(F_LVMISC, ft);
         for b in 0..nb {
             let k0 = b * BLK;
+            if let Some((p, lines, per)) = ahead {
+                for x in b * per..((b + 1) * per).min(lines) {
+                    _mm_prefetch::<_MM_HINT_T1>(p.add(x * 64));
+                }
+            }
             let t0 = tick();
             // the state arrays hold u32::MAX past the survivors, so a block can be read whole
             let l0 = _mm512_loadu_si512(sv.idx.as_ptr().add(k0) as *const _);
@@ -4225,7 +4246,27 @@ pub struct KnnReader<'a> {
     pub coef: Option<[f32; super::order::R_MAX]>,
     /// a cluster's candidates (local indices), the storage kept from cluster to cluster
     cands: Vec<u32>,
+    /// the next cluster's centre score and sorted range at a running k-th best when the caller has them (`Cut`):
+    /// `visit` takes them for that cluster at that k-th best instead of finding them again
+    pub cut: Option<Cut2>,
     pub st: Stats,
+}
+
+/// A cluster's centre score in f64 (`Prep2::qm`) and its sorted range (`sorted_range2`) at a running k-th best t.
+#[derive(Clone, Copy, Debug)]
+pub struct Cut2 {
+    pub ci: usize,
+    pub t: f64,
+    pub qm: f64,
+    pub range: (usize, usize, usize, usize),
+}
+
+impl Cut2 {
+    /// Cluster ci's centre score and sorted range at t (the anchor found).
+    pub fn new(ix: &Index2, pr: &Prep2, ci: usize, t: f64) -> Cut2 {
+        let qm = pr.qm(ix, ci);
+        Cut2 { ci, t, qm, range: sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t) }
+    }
 }
 
 /// The survivor state goes back to its thread for the next reader (`State::give`).
@@ -4239,7 +4280,7 @@ impl<'a> KnnReader<'a> {
     pub fn new(ix: &'a Index2, pr: &'a Prep2, vis: Option<&'a Vis2>, kk: usize, plan: Plan, st: Stats) -> KnnReader<'a> {
         assert!(matches!(ix.full, Full2::Real { .. }), "approximate k-NN scores from stored vectors");
         let top = TopK { kk, h: std::collections::BinaryHeap::with_capacity(kk + 1) };
-        KnnReader { ix, pr, vis, kk, plan, top, sv: State::take(), rows_in: Vec::new(), pend: Vec::new(), flat: Vec::new(), zcl: Vec::new(), z: (0.0, 0.0, 0.0), width: None, qq: None, coef: None, cands: Vec::new(), st }
+        KnnReader { ix, pr, vis, kk, plan, top, sv: State::take(), rows_in: Vec::new(), pend: Vec::new(), flat: Vec::new(), zcl: Vec::new(), z: (0.0, 0.0, 0.0), width: None, qq: None, coef: None, cands: Vec::new(), cut: None, st }
     }
 
     /// The reader with each cluster's deterministic levels on the index path read at its level width for `psi` (at
@@ -4327,6 +4368,7 @@ impl<'a> KnnReader<'a> {
     pub fn visit(&mut self, ci: usize, path: KnnPath) {
         let (ix, pr, vis, kk) = (self.ix, self.pr, self.vis, self.kk);
         let coef = self.coef.take();
+        let given = self.cut.take();
         let c = &ix.cl[ci];
         let nv = vis.map_or(c.r1 - c.r0, |v| v.cl_cnt[ci] as usize);
         let fits = !self.top.full() && self.top.h.len() + self.flat.len() + nv <= kk;
@@ -4353,9 +4395,11 @@ impl<'a> KnnReader<'a> {
         let t = self.top.kth();
         self.rows_in.clear();
         self.pend.clear();
-        let qm = pr.qm(ix, ci);
+        // the caller's centre score and sorted range when they are this cluster's at this k-th best
+        let given = given.filter(|g| g.ci == ci && g.t.to_bits() == t.to_bits());
+        let qm = given.map_or_else(|| pr.qm(ix, ci), |g| g.qm);
         fmark!(F_PRE, ft);
-        let (u0, u1, d0, d1) = if self.top.full() && ix.nukey.is_empty() { sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t) } else { (c.r0, c.r1, c.r0, c.r1) };
+        let (u0, u1, d0, d1) = if self.top.full() && ix.nukey.is_empty() { given.map_or_else(|| sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t), |g| g.range) } else { (c.r0, c.r1, c.r0, c.r1) };
         fmark!(F_CUT, ft);
         // the key alone takes these in
         if u0 < d0 || d1 < u1 {
