@@ -342,7 +342,9 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
             for &t in &ts {
                 for &ci in &sample {
                     let nv = nv_of(ci);
-                    let c = if cuts { cut_rows(ix, &pr, vis, ci, pr.qm(ix, ci), t) } else { nv };
+                    // the sorted range as k-NN's choice finds it (cut_us) and hands it to the read
+                    let cut = cuts.then(|| Cut2::new(ix, &pr, ci, t));
+                    let c = cut.map_or(nv, |x| range_rows(vis, x.range));
                     let reader = || {
                         let mut r = KnnReader::new(ix, &pr, vis, 10, plan, Stats::new(nl));
                         r.prime(t);
@@ -351,6 +353,7 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
                     let onehot = |x: f64| -> Vec<f64> { (0..SHARES.len()).map(|s| if s == si { x } else { 0.0 }).collect() };
                     if c > 0 {
                         let mut r = reader();
+                        r.cut = cut;
                         let t0 = Instant::now();
                         r.visit(ci, KnnPath::Index);
                         r.kth();
@@ -417,7 +420,7 @@ pub fn measure(ix: &Index2) -> Result<Measured, String> {
 /// The cache of the measured constants in an index directory.
 pub const COMPUTE_CACHE: &str = "compute-constants.txt";
 /// The version of its key: changed when the timing or the key changes, so older caches are timed again.
-pub const COMPUTE_KEY_VERSION: u32 = 9;
+pub const COMPUTE_KEY_VERSION: u32 = 10;
 
 /// The key the measured constants are cached under: the key's version; the machine and CPU (`machine_and_cpu`) and the
 /// instruction set the library was built for; the library (`store::LIB_FINGERPRINT`); the index (its shape and its

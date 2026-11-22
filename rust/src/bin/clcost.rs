@@ -45,6 +45,13 @@ fn main() {
         }
     };
     println!("code hash {:016x}", ix.code_hash());
+    // the re-pack thresholds are timed at every open: fixed here so that two builds lay their blocks out alike
+    let mut ix = ix;
+    if let Ok(r) = std::env::var("CL_REPACK") {
+        ix.repack = r.split(',').map(|x| x.parse().unwrap()).collect();
+        assert_eq!(ix.repack.len(), ix.meta.nl());
+    }
+    let ix = ix;
     let (n, nl) = (ix.n(), ix.meta.nl());
     let kk: usize = env("CL_K", "10").parse().unwrap();
     let reps: usize = env("CL_REPS", "3").parse().unwrap();
@@ -80,6 +87,9 @@ fn main() {
         tables_bench(&ix, &env("CL_QUERIES", ""), hz);
     }
 
+    if env("CL_NQ", "1") == "0" {
+        return;
+    }
     let cpath = env("CL_CONSTS", "");
     let m = match std::fs::read_to_string(&cpath) {
         Ok(s) => Measured::from_kv(&s).unwrap(),
