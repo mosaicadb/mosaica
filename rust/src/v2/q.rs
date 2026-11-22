@@ -2470,15 +2470,19 @@ pub fn calibrate_repack(ix: &Index2) -> Vec<f32> {
     let ndl = ix.meta.ndl();
     let nb = c.nblk & !1;
     let mut out = Vec::new();
+    // the least of 9 short windows: interference (another process, an interrupt) only adds time, so the least is the
+    // steadiest estimate of the work itself (one 2 ms window gave an outlier now and then, 0.77 against 0.13 to 0.18)
     let time = |f: &mut dyn FnMut()| -> f64 {
         f();
-        let t = Timer::new();
-        let mut reps = 0;
-        while t.ms() < 2.0 {
-            f();
-            reps += 1;
-        }
-        t.ms() * 1e6 / reps as f64
+        (0..9).map(|_| {
+            let t = Timer::new();
+            let mut reps = 0;
+            while t.ms() < 0.25 {
+                f();
+                reps += 1;
+            }
+            t.ms() * 1e6 / reps as f64
+        }).fold(f64::INFINITY, f64::min)
     };
     for l in 0..ix.meta.nl() {
         let lp = &gp.levels[l];

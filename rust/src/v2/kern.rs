@@ -239,18 +239,17 @@ impl Gather {
     }
 }
 
-/// Where a dest block's rows come from: the distinct source blocks (at most 32) with, for each, byte masks of the dest
-/// bytes whose low-nibble and high-nibble items it supplies; and for each dest byte the source byte of those items and
-/// whether each sits in the other nibble of its source byte.
+/// Where a dest block's rows come from: the distinct source blocks (at most 32) with, for each, the byte shuffles that
+/// move its items into their dest bytes (0x80, a zero byte, for the dest bytes of other sources' items): of the
+/// low-nibble items (dest items 0..15), then of the high-nibble items (16..31), each repeated in both 128-bit lanes
+/// (two rows a shuffle); and for each dest byte whether its item sits in the other nibble of its source byte.
 #[cfg(not(target_feature = "avx512f"))]
 pub struct Gather {
     pub ident: Option<usize>, // the whole block is source block s in order
     pub nsrc: usize,
     pub src: [u32; 32],
-    pub mlo: [[u8; 16]; 32],
-    pub mhi: [[u8; 16]; 32],
-    pub idxlo: [u8; 16],
-    pub idxhi: [u8; 16],
+    pub slo: [[u8; 32]; 32],
+    pub shi: [[u8; 32]; 32],
     pub shlo: [u8; 16], // the low-nibble item is in the high nibble of its source byte
     pub shhi: [u8; 16], // the high-nibble item is in the low nibble of its source byte
 }
@@ -258,21 +257,82 @@ pub struct Gather {
 #[cfg(not(target_feature = "avx512f"))]
 impl Gather {
     pub fn new() -> Gather {
-        Gather { ident: None, nsrc: 0, src: [0; 32], mlo: [[0; 16]; 32], mhi: [[0; 16]; 32], idxlo: [0; 16], idxhi: [0; 16], shlo: [0; 16], shhi: [0; 16] }
+        Gather { ident: None, nsrc: 0, src: [0; 32], slo: [[0; 32]; 32], shi: [[0; 32]; 32], shlo: [0; 16], shhi: [0; 16] }
     }
 }
 
 /// Plan the gather of 32 survivors (local item indices, ascending; u32::MAX for empty lanes).
 #[cfg(not(target_feature = "avx512f"))]
 pub unsafe fn plan_gather(lanes: &[u32; 32], g: &mut Gather) {
+    // the vector plan packs block numbers into 16-bit lanes
+    if lanes.iter().all(|&l| l == u32::MAX || l < 1 << 20) {
+        plan_gather_v(lanes, g)
+    } else {
+        plan_gather_s(lanes, g)
+    }
+}
+
+/// `plan_gather` with vector compares (local item indices below 2^20): the source blocks are runs, each found by one
+/// compare of every lane's block with that of the first lane left.
+#[cfg(not(target_feature = "avx512f"))]
+#[target_feature(enable = "avx2,fma")]
+unsafe fn plan_gather_v(lanes: &[u32; 32], g: &mut Gather) {
+    let ld = |i: usize| _mm256_loadu_si256(lanes.as_ptr().add(8 * i) as *const _);
+    let (l0, l1, l2, l3) = (ld(0), ld(1), ld(2), ld(3));
+    let none = _mm256_set1_epi32(-1);
+    let first = lanes[0];
+    if first != u32::MAX && first % 32 == 0 {
+        let iota = _mm256_add_epi32(_mm256_set1_epi32(first as i32), _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7));
+        let e = |l: __m256i, k: i32| _mm256_movemask_epi8(_mm256_cmpeq_epi32(l, _mm256_add_epi32(iota, _mm256_set1_epi32(k)))) == -1;
+        if e(l0, 0) && e(l1, 8) && e(l2, 16) && e(l3, 24) {
+            g.ident = Some(first as usize / 32);
+            return;
+        }
+    }
+    g.ident = None;
+    // 16-bit lanes in item order (packs_epi32 interleaves the 128-bit halves; the permute puts them back)
+    let pk = |a: __m256i, b: __m256i| _mm256_permute4x64_epi64::<0xd8>(_mm256_packs_epi32(a, b));
+    // 16 bytes from 16-bit lanes (each in -1..=255)
+    let b16 = |w: __m256i| _mm_packs_epi16(_mm256_castsi256_si128(w), _mm256_extracti128_si256::<1>(w));
+    // each lane's block (an empty lane: -1), its byte in a source row, whether it is a high-nibble item, whether it is
+    // a survivor
+    let blk = |l: __m256i| _mm256_or_si256(_mm256_srli_epi32::<5>(l), _mm256_cmpeq_epi32(l, none));
+    let byte = |l: __m256i| _mm256_and_si256(l, _mm256_set1_epi32(15));
+    let hib = |l: __m256i| _mm256_cmpeq_epi32(_mm256_and_si256(l, _mm256_set1_epi32(16)), _mm256_set1_epi32(16));
+    let valid = |l: __m256i| _mm256_xor_si256(_mm256_cmpeq_epi32(l, none), none);
+    let (b01, b23) = (pk(blk(l0), blk(l1)), pk(blk(l2), blk(l3)));
+    let (ilo, ihi) = (b16(pk(byte(l0), byte(l1))), b16(pk(byte(l2), byte(l3))));
+    let (h01, h23) = (b16(pk(hib(l0), hib(l1))), b16(pk(hib(l2), hib(l3))));
+    let (v01, v23) = (b16(pk(valid(l0), valid(l1))), b16(pk(valid(l2), valid(l3))));
+    _mm_storeu_si128(g.shlo.as_mut_ptr() as *mut _, _mm_and_si128(h01, v01));
+    _mm_storeu_si128(g.shhi.as_mut_ptr() as *mut _, _mm_andnot_si128(h23, v23));
+    let z80 = _mm_set1_epi8(0x80u8 as i8);
+    let bits = |a: __m128i, b: __m128i| (_mm_movemask_epi8(a) as u32 & 0xffff) | (_mm_movemask_epi8(b) as u32) << 16;
+    let mut left = bits(v01, v23);
+    let mut ns = 0;
+    while left != 0 {
+        let d = left.trailing_zeros() as usize;
+        let b = _mm256_set1_epi16((lanes[d] >> 5) as i16);
+        let (e01, e23) = (b16(_mm256_cmpeq_epi16(b01, b)), b16(_mm256_cmpeq_epi16(b23, b)));
+        let (sl, sh) = (_mm_blendv_epi8(z80, ilo, e01), _mm_blendv_epi8(z80, ihi, e23));
+        _mm256_storeu_si256(g.slo[ns].as_mut_ptr() as *mut _, _mm256_set_m128i(sl, sl));
+        _mm256_storeu_si256(g.shi[ns].as_mut_ptr() as *mut _, _mm256_set_m128i(sh, sh));
+        g.src[ns] = lanes[d] >> 5;
+        ns += 1;
+        left &= !bits(e01, e23);
+    }
+    g.nsrc = ns;
+}
+
+/// `plan_gather` lane by lane.
+#[cfg(not(target_feature = "avx512f"))]
+unsafe fn plan_gather_s(lanes: &[u32; 32], g: &mut Gather) {
     let first = lanes[0];
     if first != u32::MAX && first % 32 == 0 && (1..32).all(|d| lanes[d] == first + d as u32) {
         g.ident = Some(first as usize / 32);
         return;
     }
     g.ident = None;
-    g.idxlo = [0; 16];
-    g.idxhi = [0; 16];
     g.shlo = [0; 16];
     g.shhi = [0; 16];
     // survivors ascend, so the source blocks are runs
@@ -285,18 +345,18 @@ pub unsafe fn plan_gather(lanes: &[u32; 32], g: &mut Gather) {
         let b = v >> 5;
         if ns == 0 || g.src[ns - 1] != b {
             g.src[ns] = b;
-            g.mlo[ns] = [0; 16];
-            g.mhi[ns] = [0; 16];
+            g.slo[ns] = [0x80; 32];
+            g.shi[ns] = [0x80; 32];
             ns += 1;
         }
         let (src_byte, src_hi) = ((v & 15) as u8, v & 16 != 0);
         if d < 16 {
-            g.mlo[ns - 1][d] = 0xff;
-            g.idxlo[d] = src_byte;
+            g.slo[ns - 1][d] = src_byte;
+            g.slo[ns - 1][d + 16] = src_byte;
             g.shlo[d] = if src_hi { 0xff } else { 0 };
         } else {
-            g.mhi[ns - 1][d - 16] = 0xff;
-            g.idxhi[d - 16] = src_byte;
+            g.shi[ns - 1][d - 16] = src_byte;
+            g.shi[ns - 1][d] = src_byte;
             g.shhi[d - 16] = if src_hi { 0 } else { 0xff };
         }
     }
@@ -310,22 +370,23 @@ unsafe fn bcast16(p: &[u8; 16]) -> __m256i {
 }
 
 /// Assemble `rows` rows of a dest block from the source blocks at `base` (row stride `rows` x 16 per block) into dst,
-/// two rows per pass (dst gets whole pairs of rows).
+/// two rows per pass (dst gets whole pairs of rows): each source's items shuffled into their dest bytes (the others
+/// zero) and OR-ed together, then each item's nibble moved where its dest byte holds it.
 #[cfg(not(target_feature = "avx512f"))]
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn gather_rows(g: &Gather, base: *const u8, rows: usize, dst: *mut u8) {
     let stride = rows * 16;
     let m0f = _mm256_set1_epi8(0x0f);
     let mf0 = _mm256_set1_epi8(0xf0u8 as i8);
-    let (ilo, ihi, slo, shi) = (bcast16(&g.idxlo), bcast16(&g.idxhi), bcast16(&g.shlo), bcast16(&g.shhi));
+    let (slo, shi) = (bcast16(&g.shlo), bcast16(&g.shhi));
     let np = (rows + 1) / 2;
     for gi in 0..np {
         let mut t1 = _mm256_setzero_si256();
         let mut t2 = _mm256_setzero_si256();
         for s in 0..g.nsrc {
             let v = _mm256_loadu_si256(base.add(*g.src.get_unchecked(s) as usize * stride + gi * 32) as *const _);
-            t1 = _mm256_blendv_epi8(t1, _mm256_shuffle_epi8(v, ilo), bcast16(g.mlo.get_unchecked(s)));
-            t2 = _mm256_blendv_epi8(t2, _mm256_shuffle_epi8(v, ihi), bcast16(g.mhi.get_unchecked(s)));
+            t1 = _mm256_or_si256(t1, _mm256_shuffle_epi8(v, _mm256_loadu_si256(g.slo.get_unchecked(s).as_ptr() as *const _)));
+            t2 = _mm256_or_si256(t2, _mm256_shuffle_epi8(v, _mm256_loadu_si256(g.shi.get_unchecked(s).as_ptr() as *const _)));
         }
         let lo = _mm256_and_si256(_mm256_blendv_epi8(t1, _mm256_srli_epi16::<4>(t1), slo), m0f);
         let hi = _mm256_and_si256(_mm256_blendv_epi8(t2, _mm256_slli_epi16::<4>(t2), shi), mf0);
@@ -1550,6 +1611,42 @@ mod tests {
             _mm512_storeu_ps(got.as_mut_ptr().add(16), s1);
         }
         assert!(got.iter().all(|&x| x == (257 * 255 * 4 * groups) as f32), "{got:?}");
+    }
+
+    #[test]
+    #[cfg(not(target_feature = "avx512f"))]
+    fn gather_plans_agree() {
+        // the vector plan against the lane-by-lane one, through the gather, on random ascending survivors
+        let rows = 7;
+        let nblk = 40;
+        let src: Vec<u8> = (0..nblk * rows * 16 + 128).map(|i| (i * 97 % 251) as u8).collect();
+        let mut x = 12345u64;
+        for t in 0..2000 {
+            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let n = (x >> 40) as usize % 33;
+            let mut v: Vec<u32> = (0..n).map(|i| ((x >> (i % 30)) as u32 ^ (i as u32).wrapping_mul(2654435761)) % (nblk as u32 * 32)).collect();
+            if t % 7 == 0 {
+                v = (0..n as u32).map(|i| 64 + i).collect();
+            }
+            v.sort();
+            v.dedup();
+            let mut lanes = [u32::MAX; 32];
+            lanes[..v.len()].copy_from_slice(&v);
+            let (mut a, mut b) = (Gather::new(), Gather::new());
+            unsafe {
+                plan_gather_s(&lanes, &mut a);
+                plan_gather_v(&lanes, &mut b);
+            }
+            assert_eq!(a.ident, b.ident, "{lanes:?}");
+            if a.ident.is_none() {
+                let (mut da, mut db) = (vec![0u8; rows * 16 + 64], vec![0u8; rows * 16 + 64]);
+                unsafe {
+                    gather_rows(&a, src.as_ptr(), rows, da.as_mut_ptr());
+                    gather_rows(&b, src.as_ptr(), rows, db.as_mut_ptr());
+                }
+                assert_eq!(da, db, "{lanes:?}");
+            }
+        }
     }
 
     #[test]
