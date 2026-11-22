@@ -1235,6 +1235,64 @@ impl FromIterator<((u8, u8, u32), f32)> for Esc {
     }
 }
 
+/// The query side's rotations of the randomised blocks: each block's Haar matrix R_j (f64, regenerated from the seed,
+/// `plans`) rounded to f32, and per block the allowance its use costs (`notes/03-randomised.md` Proposition 3.25, the
+/// rotations track's E1). Every item is encoded against R_j itself (the build rule: the codeword, kappa and tan phi are
+/// functions of R_j y alone); a query rotates its weights by the copy R~_j, in f64 sums of the widened f32 entries
+/// (`q::rot_block`), and the levels add to the f32-cast slot `CQ2::ewj` the term `slot[j] * ||x_j||` per (group,
+/// block), x_j the query's block weights (`Rot2::ewr`). Derivation, per unit of kappa, with o the codeword (|o_p| <= 1),
+/// x~ the computed product, N = R~_j - R_j:
+///
+///   |sum_p o_p (x~ - R_j x_j)_p| <= ||x~ - R_j x_j||_1 <= sqrt(n_j) (||N x_j|| + ||x~ - R~_j x_j||)
+///                                <= sqrt(n_j) (rho_j + eta_j) ||x_j||,
+///
+/// with rho_j = ||N||_F >= ||N||_2 (computed from the two matrices; |N_ik| <= 2^-24 |R_ik| gives rho_j <= 2^-24
+/// sqrt(n_j), the referee's item 7) and eta_j = gamma_{n_j} ||R~_j||_F, gamma_m = m u / (1 - m u), u = 2^-53, the bound
+/// of any order of f64 sums of m products (each row: gamma_m sum_k |R~_ik x_k|; over rows by Cauchy-Schwarz). The term
+/// is against ||x_j||, not ||x_j - alpha m_j||: the stored rotated centres (`Cl2::wmr`, `l1m`, the centre tables) were
+/// computed with R_j (the referee's item 5). Both norms are rounded up (factors 1 + 1e-6). The slot is per unit of the
+/// true kappa: the levels multiply it by the decoded kappa times 1 + dmxj and the half-width by 1 + 1e-6, which covers
+/// the referee's item 1 (the factor 1 + dk_j = 1 + dmxj + 16u). The product sums in f64 (item 3: eta_j about 1e-12 of
+/// ||x_j||). As a share of the random half-width c sd this is the referee's item 7 (rho_j <= 2^-24 sqrt(n_j): 0.07% at
+/// depth 8, n_j = 768) times sqrt(n_j)/||o|| (2 to 4, item 2) and ||x_j||/||x_j - alpha m_j||: about 0.1 to 0.3% at
+/// depth 8 and 0.001% at depth 1, at the rms tan phi.
+pub struct Rots32 {
+    /// row-major n_j x n_j, R_j rounded to nearest f32
+    pub r: Vec<Vec<f32>>,
+    /// rho_j >= ||R~_j - R_j||_2 (its Frobenius norm)
+    pub rho: [f64; J],
+    /// sqrt(n_j) (rho_j + eta_j): the slot's allowance per unit of ||x_j||
+    pub slot: [f64; J],
+}
+
+impl Rots32 {
+    pub fn new(rots: &[Vec<f64>]) -> Rots32 {
+        let up = 1.0 + 1e-6;
+        let u = f64::EPSILON / 2.0;
+        let mut out = Rots32 { r: Vec::with_capacity(J), rho: [0.0; J], slot: [0.0; J] };
+        for (j, r) in rots.iter().enumerate() {
+            let m = (r.len() as f64).sqrt().round() as usize;
+            assert_eq!(m * m, r.len(), "a rotation that is not square");
+            let r32: Vec<f32> = r.iter().map(|&x| x as f32).collect();
+            // the differences are exact (f32(x) and x within a factor 2); the sums carry far less than 1e-6
+            let rho = r32.iter().zip(r).map(|(&a, &b)| (a as f64 - b).powi(2)).sum::<f64>().sqrt() * up;
+            let fro = r32.iter().map(|&a| (a as f64).powi(2)).sum::<f64>().sqrt() * up;
+            let gamma = m as f64 * u / (1.0 - m as f64 * u);
+            out.rho[j] = rho;
+            out.slot[j] = (m as f64).sqrt() * (rho + gamma * fro) * up;
+            out.r.push(r32);
+        }
+        out
+    }
+
+    /// A line for the open's log: the copy's bytes and each block's size, rho and slot.
+    pub fn describe(&self) -> String {
+        let bytes: usize = self.r.iter().map(|r| 4 * r.len()).sum();
+        let blocks: Vec<String> = self.r.iter().enumerate().map(|(j, r)| format!("{} rho {:.2e} slot {:.2e}", (r.len() as f64).sqrt() as usize, self.rho[j], self.slot[j])).collect();
+        format!("rotations: the f32 copy, {:.2} MB (the f64 matrices dropped); blocks {}", bytes as f64 / 1e6, blocks.join(", "))
+    }
+}
+
 /// The query-independent parts that do not depend on which rows a cluster holds are shared (Arc) with the indexes
 /// compacted from this one (`Index2::compact`).
 pub struct Index2 {
@@ -1245,7 +1303,11 @@ pub struct Index2 {
     pub cl: Vec<Cl2>,
     /// The stored centres (K x n), whose values are f32: q.m reads them widened (`Index2::qm`).
     pub centres32: Arc<Vec<f32>>,
-    pub rots: Arc<Vec<Vec<f64>>>,
+    /// The rotations the queries read (`Rots32`); no query reads the f64 matrices, which only the build encodes with,
+    /// so an open derives this copy and drops them (their hash is in `plan_h`).
+    pub rots32: Arc<Rots32>,
+    /// `plan_hash`, taken when the index was assembled, while the f64 rotations it covers were at hand.
+    pub plan_h: u64,
     pub anchors: Arc<Vec<f64>>,
     /// The anchors rounded to f32, for the search of a query's nearest (whose beta is then taken from `anchors`).
     pub anchors32: Arc<Vec<f32>>,
@@ -1477,7 +1539,8 @@ impl Index2 {
             etab: self.etab.clone(),
             cl,
             centres32: self.centres32.clone(),
-            rots: self.rots.clone(),
+            rots32: self.rots32.clone(),
+            plan_h: self.plan_h,
             anchors: self.anchors.clone(),
             anchors32: self.anchors32.clone(),
             apm: self.apm.clone(),
@@ -2367,7 +2430,8 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         etab: Arc::new(et),
         cl,
         centres32: Arc::new(p.centres[..k * n].to_vec()),
-        rots: Arc::new(rots),
+        rots32: Arc::new(Rots32::new(&rots)),
+        plan_h: 0,
         anchors32: Arc::new(anchors.iter().map(|&x| x as f32).collect()),
         apm: Arc::new(apm),
         anchors: Arc::new(anchors),
@@ -2390,6 +2454,8 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         nrows,
         wforms: None,
     };
+    ix.plan_h = ix.plan_hash_with(&rots);
+    drop(rots);
     if let (Some(sums), Some(gs)) = (w2sums, gsums) {
         let tw = Timer::new();
         let secs: f64 = sums.iter().map(|s| s.secs).sum();

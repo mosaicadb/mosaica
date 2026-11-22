@@ -221,11 +221,14 @@ pub struct GQ2 {
     pub gtab: Vec<OnceLock<GTab>>,     // f32 tables of the weights per level, combined per cluster with the centre's
 }
 
-/// A group's weights for every level: `wq` is GQ2::wq followed by R_j (qv*dt) by position (2n, as the levels' fields
-/// index them), `l1j` the |.| sums of each block's rotated weights.
+/// A group's weights for every level: `wq` is GQ2::wq followed by R~_j (qv*dt) by position (2n, as the levels' fields
+/// index them; R~_j the f32 copy of the rotation, `Rots32`), `l1j` the |.| sums of each block's rotated weights (before
+/// their f32 cast), `ewr` each block's allowance for reading R~_j in place of R_j, per unit of kappa
+/// (`Rots32::slot[j] * ||x_j||`, x_j = qv*dt on the block's positions).
 pub struct Rot2 {
     pub wq: Vec<f32>,
     pub l1j: [f64; J],
+    pub ewr: [f64; J],
 }
 
 pub struct Prep2 {
@@ -460,27 +463,54 @@ pub unsafe fn dot64v(a: &[f64], b: &[f64]) -> f64 {
     r
 }
 
-/// One output of a rotation, row . x: two 8-lane sums over 16 columns at a time, one more 8-column step into the
-/// first, their reduction, then the remaining columns in order.
+/// One output of a rotation's f32 copy, row . x: the entries widened to f64 (exactly), two 8-lane f64 sums over 16
+/// columns at a time, one more 8-column step into the first, their reduction, then the remaining columns in order.
+/// Within gamma_n sum |row_k x_k| of the exact value, as any order of f64 sums of n products (`Rots32`).
 #[cfg(target_feature = "avx512f")]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
-pub unsafe fn row64(row: &[f64], x: &[f64]) -> f64 {
+pub unsafe fn row32(row: &[f32], x: &[f64]) -> f64 {
     let n = x.len();
-    let row = row.as_ptr();
+    debug_assert!(row.len() >= n);
+    let r = row.as_ptr();
     let (mut s0, mut s1) = (_mm512_setzero_pd(), _mm512_setzero_pd());
     let mut i = 0;
     while i + 16 <= n {
-        s0 = _mm512_fmadd_pd(_mm512_loadu_pd(row.add(i)), _mm512_loadu_pd(x.as_ptr().add(i)), s0);
-        s1 = _mm512_fmadd_pd(_mm512_loadu_pd(row.add(i + 8)), _mm512_loadu_pd(x.as_ptr().add(i + 8)), s1);
+        s0 = _mm512_fmadd_pd(_mm512_cvtps_pd(_mm256_loadu_ps(r.add(i))), _mm512_loadu_pd(x.as_ptr().add(i)), s0);
+        s1 = _mm512_fmadd_pd(_mm512_cvtps_pd(_mm256_loadu_ps(r.add(i + 8))), _mm512_loadu_pd(x.as_ptr().add(i + 8)), s1);
         i += 16;
     }
     while i + 8 <= n {
-        s0 = _mm512_fmadd_pd(_mm512_loadu_pd(row.add(i)), _mm512_loadu_pd(x.as_ptr().add(i)), s0);
+        s0 = _mm512_fmadd_pd(_mm512_cvtps_pd(_mm256_loadu_ps(r.add(i))), _mm512_loadu_pd(x.as_ptr().add(i)), s0);
         i += 8;
     }
     let mut v = _mm512_reduce_add_pd(_mm512_add_pd(s0, s1));
     while i < n {
-        v += *row.add(i) * x[i];
+        v += *r.add(i) as f64 * x[i];
+        i += 1;
+    }
+    v
+}
+
+/// One output of a rotation's f32 copy, row . x: the entries widened to f64 (exactly), four 4-lane f64 sums over 16
+/// columns at a time, their reduction, then the remaining columns in order. Within gamma_n sum |row_k x_k| of the exact
+/// value, as any order of f64 sums of n products (`Rots32`).
+#[cfg(not(target_feature = "avx512f"))]
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn row32(row: &[f32], x: &[f64]) -> f64 {
+    let n = x.len();
+    debug_assert!(row.len() >= n);
+    let r = row.as_ptr();
+    let mut s = [_mm256_setzero_pd(); 4];
+    let mut i = 0;
+    while i + 16 <= n {
+        for k in 0..4 {
+            s[k] = _mm256_fmadd_pd(_mm256_cvtps_pd(_mm_loadu_ps(r.add(i + 4 * k))), _mm256_loadu_pd(x.as_ptr().add(i + 4 * k)), s[k]);
+        }
+        i += 16;
+    }
+    let mut v = hsum_pd(_mm256_add_pd(_mm256_add_pd(s[0], s[1]), _mm256_add_pd(s[2], s[3])));
+    while i < n {
+        v += *r.add(i) as f64 * x[i];
         i += 1;
     }
     v
@@ -520,12 +550,6 @@ pub unsafe fn dot64v(a: &[f64], b: &[f64]) -> f64 {
         i += 1;
     }
     r
-}
-
-/// One output of a rotation, row . x (`dot64v`).
-#[cfg(not(target_feature = "avx512f"))]
-pub unsafe fn row64(row: &[f64], x: &[f64]) -> f64 {
-    dot64v(row, x)
 }
 
 /// f32 dot product (eight 8-lane accumulators); |result - exact| <= 64 u sum |a_i b_i| for n <= 4096.
@@ -693,25 +717,47 @@ pub fn group_q2r(ix: &Index2, g: usize, pr: &Prep2, rot: bool) -> GQ2 {
     GQ2 { cyc: (t1 - t0, t3 - t1), ..gq }
 }
 
-/// The groups' rotated weights, each row of a rotation read once for up to 8 groups; each product is row64's, so a
-/// group's values do not depend on the groups rotated with it.
+/// Rows of a rotation the products request ahead of the one they read (about 6 KB, at least one row).
+const ROT_PF_BYTES: usize = 6144;
+
+/// Block j's rotated weights of m groups, y[a * m + i] = R~_j row a . xs[i] (`row32`: the widened f32 entries in f64
+/// sums), each row read once for up to 8 groups, the rows about 6 KB ahead requested meanwhile. A group's values do not
+/// depend on the groups rotated with it, nor on whether k-NN (`rotate`) or a threshold query (`setup_groups`) rotates it.
+pub fn rot_block(ix: &Index2, j: usize, xs: &[&[f64]]) -> Vec<f64> {
+    let m = xs.len();
+    let r = &ix.rots32.r[j];
+    let nbj = ix.groups[0].nb[j];
+    debug_assert!(r.len() == nbj * nbj && xs.iter().all(|x| x.len() == nbj));
+    let ahead = ROT_PF_BYTES.div_ceil(4 * nbj);
+    let mut y = vec![0f64; nbj * m];
+    for c0 in (0..m).step_by(8) {
+        for a in 0..nbj {
+            if a + ahead < nbj {
+                let p = r[(a + ahead) * nbj..].as_ptr() as *const i8;
+                let mut o = 0;
+                while o < 4 * nbj {
+                    unsafe { _mm_prefetch::<_MM_HINT_T0>(p.add(o)) };
+                    o += 64;
+                }
+            }
+            let row = &r[a * nbj..(a + 1) * nbj];
+            for i in c0..(c0 + 8).min(m) {
+                y[a * m + i] = unsafe { row32(row, xs[i]) };
+            }
+        }
+    }
+    y
+}
+
+/// The groups' rotated weights (`rot_block`, block by block).
 pub fn rotate(ix: &Index2, gqs: &[&GQ2]) -> Vec<Rot2> {
     let m = gqs.len();
     // the blocks are the index's, the same in every group
     let gp0 = &ix.groups[0];
     let ys: Vec<Vec<f64>> = (0..J).map(|j| {
         let (b0, nbj) = (gp0.boff[j], gp0.nb[j]);
-        let r = &ix.rots[j];
-        let mut y = vec![0f64; nbj * m];
-        for c0 in (0..m).step_by(8) {
-            for a in 0..nbj {
-                let row = &r[a * nbj..(a + 1) * nbj];
-                for i in c0..(c0 + 8).min(m) {
-                    y[a * m + i] = unsafe { row64(row, &gqs[i].qvt_pos[b0..b0 + nbj]) };
-                }
-            }
-        }
-        y
+        let xs: Vec<&[f64]> = gqs.iter().map(|gq| &gq.qvt_pos[b0..b0 + nbj]).collect();
+        rot_block(ix, j, &xs)
     }).collect();
     (0..m).map(|i| rot2(ix, gqs[i], &ys, m, i)).collect()
 }
@@ -720,8 +766,12 @@ pub fn rotate(ix: &Index2, gqs: &[&GQ2]) -> Vec<Rot2> {
 fn rot2(ix: &Index2, gq: &GQ2, ys: &[Vec<f64>], m: usize, i: usize) -> Rot2 {
     let n = ix.n();
     let gp0 = &ix.groups[0];
-    let mut r = Rot2 { wq: gq.wq.clone(), l1j: [0.0; J] };
-    r.wq.resize(2 * n, 0.0);
+    let mut wq = Vec::with_capacity(2 * n);
+    wq.extend_from_slice(&gq.wq[..n]);
+    wq.resize(2 * n, 0.0);
+    // ||x_j|| from a2 (its f64 sum of squares, rounded up)
+    let ewr = std::array::from_fn(|j| ix.rots32.slot[j] * gq.a2[j].sqrt() * (1.0 + 1e-6));
+    let mut r = Rot2 { wq, l1j: [0.0; J], ewr };
     for j in 0..J {
         for a in 0..gp0.nb[j] {
             let v = ys[j][a * m + i];
@@ -732,8 +782,8 @@ fn rot2(ix: &Index2, gq: &GQ2, ys: &[Vec<f64>], m: usize, i: usize) -> Rot2 {
     r
 }
 
-/// Set up several groups at once: exact basis products in parallel, then one product per randomised block with the
-/// rotation of all groups' query weights (each rotation is read once, not once per group).
+/// Set up several groups at once: exact basis products in parallel, then each randomised block's rotation of all the
+/// groups' query weights, the blocks in parallel (`rot_block`: each row read once for 8 groups, not once per group).
 pub fn setup_groups(ix: &Index2, pr: &Prep2, gs: &[usize], st: &mut Stats) {
     let gs: Vec<usize> = gs.iter().copied().filter(|&g| pr.gq[g].get().is_none()).collect();
     if gs.is_empty() {
@@ -746,21 +796,11 @@ pub fn setup_groups(ix: &Index2, pr: &Prep2, gs: &[usize], st: &mut Stats) {
     }
     let t0 = tick();
     let m = gs.len();
-    let gp0 = &ix.groups[gs[0]];
+    let gp0 = &ix.groups[0];
     let ys: Vec<Vec<f64>> = (0..J).into_par_iter().map(|j| {
-        let nbj = gp0.nb[j];
-        let mut x = vec![0f64; nbj * m];
-        for (i, gq) in gqs.iter().enumerate() {
-            let gp = &ix.groups[gs[i]];
-            for b in 0..nbj {
-                x[b * m + i] = gq.qvt_pos[gp.boff[j] + b];
-            }
-        }
-        let mut y = vec![0f64; nbj * m];
-        unsafe {
-            matrixmultiply::dgemm(nbj, nbj, m, 1.0, ix.rots[j].as_ptr(), nbj as isize, 1, x.as_ptr(), m as isize, 1, 0.0, y.as_mut_ptr(), m as isize, 1);
-        }
-        y
+        let (b0, nbj) = (gp0.boff[j], gp0.nb[j]);
+        let xs: Vec<&[f64]> = gqs.iter().map(|gq| &gq.qvt_pos[b0..b0 + nbj]).collect();
+        rot_block(ix, j, &xs)
     }).collect();
     for (i, gq) in gqs.iter().enumerate() {
         let _ = gq.rot.set(rot2(ix, gq, &ys, m, i));
@@ -920,7 +960,8 @@ impl CQ2 {
         let c = &ix.cl[ci];
         let a = self.alr as f64;
         for j in 0..J {
-            self.ewj[j] = (4.0 * U * (rot.l1j[j] + a.abs() * c.l1m[1 + j] as f64) + 1e-30) as f32;
+            // the f32 casts of the rotated weights and of the centre's, and reading R~_j for R_j (`Rots32`)
+            self.ewj[j] = (4.0 * U * (rot.l1j[j] + a.abs() * c.l1m[1 + j] as f64) + rot.ewr[j] + 1e-30) as f32;
         }
         if !self.w.is_empty() {
             let al = self.alr;
