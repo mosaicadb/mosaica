@@ -46,6 +46,9 @@ fn info_dict<'py>(py: Python<'py>, i: &AdaptiveInfo) -> PyResult<Bound<'py, pyo3
     }
     d.set_item("rekeys", i.rekeys)?;
     d.set_item("batched", i.batched)?;
+    // k-NN's index-path clusters whose survivors' gate decided, and those read through the randomised levels
+    d.set_item("gated", i.gated)?;
+    d.set_item("rand", i.rand)?;
     for (key, x) in [("cost", i.cost), ("direct_cost", i.direct_cost), ("index_cost", i.index_cost), ("sigma_cost", i.sigma_cost), ("scan_cost", i.scan_cost), ("delta", i.delta), ("rho", i.rho)] {
         d.set_item(key, x)?;
     }

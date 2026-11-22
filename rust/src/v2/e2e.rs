@@ -2300,7 +2300,7 @@ fn knn2_fast_is_unchanged() {
 /// Constants for the approximate queries that do not depend on the machine (in the proportions LAION's measured ones
 /// have), for tests that compare runs.
 fn fixed_costs() -> adaptive::Measured {
-    adaptive::Measured { dir_us: 1.2, row_us: [0.047, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.014, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.3, rot_us: 0.0, kcl_us: 15.0, kcut_row_us: [0.014, 0.03, 0.05, 0.08] }
+    adaptive::Measured { dir_us: 1.2, row_us: [0.047, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.014, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.3, rot_us: 0.0, kcl_us: 15.0, kcut_row_us: [0.014, 0.03, 0.05, 0.08], rcl_us: 10.0, rrow_us: 1.0 }
 }
 
 /// The approximate queries on `ix` with the constants timed on it, with `fixed_costs`, and with constants under which
@@ -2324,29 +2324,37 @@ fn thr_plans() -> [(&'static str, Plan); 2] {
     [("default", Plan::default()), ("index", Plan { mode: PlanMode::Index, ..Plan::default() })]
 }
 
-/// Approximate k-NN's index path is lean: no randomised level is read (so no group is rotated by it), and the rows
-/// the deterministic levels leave are scored from their stored vectors; with the index path cheap, some queries have
-/// such rows.
+/// Approximate k-NN's index path reads the randomised levels only when its gate says they pay (`q::RandGate`): never
+/// when they cost more per row than a stored vector (the fixed costs, `rrow_us` above every `row_us`), and on every
+/// cluster with rows past the deterministic levels when they cost nothing (the cheap index path's, whose rotations are
+/// free too), where those rows then enter them; their answers are k items either way.
 #[test]
-fn approximate_knn_reads_no_randomised_level() {
+fn approximate_knn_reads_the_randomised_levels_when_they_pay() {
     let f = fixture();
     let ix = &f.ix;
     let (ndl, nl) = (ix.meta.ndl(), ix.meta.nl());
-    let mut past = 0;
-    for m in [fixed_costs(), cheap_index(fixed_costs())] {
+    let (mut past, mut entered) = (0, 0);
+    for (mi, m) in [fixed_costs(), cheap_index(fixed_costs())].into_iter().enumerate() {
         let ad = adaptive::Adaptive::new(ix, m).unwrap();
         for q in &f.queries {
             for (_, bm) in &f.sets {
                 let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
                 for psi in [1.0, 2.0, adaptive::PSI, 50.0] {
-                    let st = ad.knn(ix, q, 10, vis.as_ref(), psi, probe_plan()).0.st;
-                    assert!(st.blocks[ndl..].iter().chain(&st.enter[ndl + 1..=nl]).all(|&x| x == 0), "psi {psi}: {:?} {:?}", st.blocks, st.enter);
+                    let (o, info) = ad.knn(ix, q, 10, vis.as_ref(), psi, probe_plan());
+                    let st = &o.st;
+                    assert!(o.ents.len() == 10.min(vis.as_ref().map_or(ix.nrows, |v| v.rows.len())), "psi {psi}");
                     past += st.enter[ndl];
+                    if mi == 0 {
+                        assert!(info.rand == 0 && st.blocks[ndl..].iter().chain(&st.enter[ndl + 1..=nl]).all(|&x| x == 0), "psi {psi}: {:?} {:?}", st.blocks, st.enter);
+                    } else {
+                        assert_eq!(info.rand, info.gated, "psi {psi}");
+                        entered += info.rand;
+                    }
                 }
             }
         }
     }
-    assert!(past > 0, "no row passed the deterministic levels");
+    assert!(past > 0 && entered > 0, "{past} rows passed the deterministic levels, {entered} clusters entered the randomised levels at the cheap costs");
 }
 
 /// The build stores the W2 forms (M and N second moments, gamma at least 0, U above 0 for every cluster with rows); a
@@ -2976,7 +2984,7 @@ fn the_approximate_queries_run_on_a_norm_sorted_index() {
 fn measured_constants_are_cached_and_read_again() {
     let f = fixture();
     let m = adaptive::measure(&f.ix).unwrap();
-    assert!(m.to_kv().lines().count() == 19 && adaptive::Measured::from_kv(&m.to_kv()).unwrap() == m);
+    assert!(m.to_kv().lines().count() == 21 && adaptive::Measured::from_kv(&m.to_kv()).unwrap() == m);
     assert!(m.check().is_ok(), "{m:?}");
     let d = tmp_dir("measured");
     let path = d.join(adaptive::COMPUTE_CACHE);
@@ -3018,7 +3026,7 @@ fn measured_constants_are_cached_and_read_again() {
     let (_, other) = build(dir, &BuildOptions { nusort: true, ..BuildOptions::default() }, &mut |_| {}).unwrap();
     assert_ne!(adaptive::compute_key(&other), key, "a norm-sorted build of the same fit");
     // the rule: direct exactly where dir + row v <= cut + cl + cut_row v, at visible share 1
-    let r = adaptive::Measured { dir_us: 1.0, row_us: [0.1, 0.2, 0.3, 0.4], cl_us: 6.5, cut_row_us: [0.04, 0.05, 0.06, 0.07], cut_us: 0.5, grp_us: 0.0, sig_us: 0.0, rot_us: 0.0, kcl_us: 6.5, kcut_row_us: [0.04, 0.05, 0.06, 0.07] };
+    let r = adaptive::Measured { dir_us: 1.0, row_us: [0.1, 0.2, 0.3, 0.4], cl_us: 6.5, cut_row_us: [0.04, 0.05, 0.06, 0.07], cut_us: 0.5, grp_us: 0.0, sig_us: 0.0, rot_us: 0.0, kcl_us: 6.5, kcut_row_us: [0.04, 0.05, 0.06, 0.07], rcl_us: 0.0, rrow_us: 0.0 };
     assert_eq!(r.rule(), Some((100, 0.0)));
     assert_eq!(adaptive::Measured { cut_row_us: [0.2; 4], ..r }.rule(), None);
 }
@@ -3291,11 +3299,11 @@ fn the_constants_change_the_answer_only_through_a_sigma_and_the_moments() {
     assert!(both > 0 && index > 0, "{both} probes compared, {index} clusters on the index path");
 }
 
-/// A group's rotations wait until one of its clusters first reaches a randomised level, and are then done for every
-/// group set up and not yet rotated: every query answers (scores to the bit) and works (counters, reads, paths,
-/// modelled costs) exactly as when each group is rotated at its setup and each cluster takes its randomised levels'
-/// inputs when opened. On synth4k under every visible set of the fixture: approximate k-NN at every psi with the index
-/// path at its fixed cost and cheap (lean: its groups are set up and never rotated); a k-NN reader through the
+/// A group's rotations wait until one of its clusters first reaches a randomised level, and are then done for that
+/// group: every query answers (scores to the bit) and works (counters, reads, paths, modelled costs) exactly as when
+/// each group is rotated at its setup and each cluster takes its randomised levels' inputs when opened. On synth4k
+/// under every visible set of the fixture: approximate k-NN at every psi with the index path at its fixed cost (its
+/// randomised levels never pay: groups set up and never rotated) and cheap (they always pay); a k-NN reader through the
 /// randomised levels (knn2_fast's, its 12 clusters of largest centre score on the index path: its groups rotated late);
 /// exact k-NN (seed, threshold sweep on worker threads, the refiner) at k 1, 10 and 100 and exact threshold queries,
 /// under the default plan and the index path's. A read of a randomised level's inputs before they are in meets NaN
@@ -3375,7 +3383,7 @@ fn rotations_when_first_read_change_nothing() {
 
 /// `m` with the index path and its groups cheap.
 fn cheap_index(m: adaptive::Measured) -> adaptive::Measured {
-    adaptive::Measured { cl_us: 0.01, cut_row_us: [1e-4; 4], cut_us: 1e-4, grp_us: 0.01, rot_us: 0.0, kcl_us: 0.01, kcut_row_us: [1e-4; 4], ..m }
+    adaptive::Measured { cl_us: 0.01, cut_row_us: [1e-4; 4], cut_us: 1e-4, grp_us: 0.01, rot_us: 0.0, kcl_us: 0.01, kcut_row_us: [1e-4; 4], rcl_us: 0.0, rrow_us: 0.0, ..m }
 }
 
 /// The exact paths' answers and work on synth4k (plain and norm-sorted) under nine visible sets, 12 queries, every
@@ -5233,4 +5241,29 @@ fn study_w_principled() {
     }
     WIDTH_HOOK_ON.store(false, Ordering::Relaxed);
     *WIDTH_HOOK.write().unwrap() = None;
+}
+
+/// Study (ignored; run by hand on a fit, rebuilt when stale): the measured constants (`adaptive::measure`) DIAG_REPS (4)
+/// times, one line each. DIAG_DIR, DIAG_BUILD_ONLY (encode and stop).
+#[test]
+#[ignore]
+fn study_measure_repeat() {
+    let env = |k: &str| std::env::var(k).ok();
+    let dir = env("DIAG_DIR").unwrap();
+    let mut log = |s: String| eprintln!("{s}");
+    let (_, ix) = match open(&dir, &OpenOptions::default(), &mut log) {
+        Ok(x) => x,
+        Err(e) => {
+            eprintln!("{e}");
+            rebuild(&dir, &BuildOptions::default(), &mut log).unwrap()
+        }
+    };
+    if env("DIAG_BUILD_ONLY").is_some() {
+        return;
+    }
+    for rep in 0..env("DIAG_REPS").map_or(4, |s| s.parse().unwrap()) {
+        let t = std::time::Instant::now();
+        let m = adaptive::measure(&ix).unwrap();
+        eprintln!("measure rep {rep} ({:.1}s): {}", t.elapsed().as_secs_f64(), m.to_kv().trim().replace('\n', " "));
+    }
 }
