@@ -509,7 +509,7 @@ pub unsafe fn rows32<const G: usize>(row: &[f32], xs: &[&[f64]; G]) -> [f64; G] 
 }
 
 /// One row of a rotation's f32 copy times G vectors, row . xs[g]: the row's entries widened to f64 (exactly) once for
-/// all G, and per vector two 4-lane f64 sums over 8 columns at a time, their reduction, then the remaining columns in
+/// all G, and per vector four 4-lane f64 sums over 16 columns at a time, their reduction, then the remaining columns in
 /// order. Each vector's sums are the same operations whatever G and the other vectors, so a group's rotated weights do
 /// not depend on the groups rotated with it. Within gamma_n sum |row_k x_k| of the exact value, as any order of f64
 /// sums of n products (`Rots32`).
@@ -519,20 +519,21 @@ pub unsafe fn rows32<const G: usize>(row: &[f32], xs: &[&[f64]; G]) -> [f64; G] 
     let n = xs[0].len();
     debug_assert!(row.len() >= n && xs.iter().all(|x| x.len() == n));
     let r = row.as_ptr();
-    let mut s = [[_mm256_setzero_pd(); 2]; G];
+    let mut s = [[_mm256_setzero_pd(); 4]; G];
     let mut i = 0;
-    while i + 8 <= n {
-        let (r0, r1) = (_mm256_cvtps_pd(_mm_loadu_ps(r.add(i))), _mm256_cvtps_pd(_mm_loadu_ps(r.add(i + 4))));
+    while i + 16 <= n {
+        let rv: [__m256d; 4] = std::array::from_fn(|k| _mm256_cvtps_pd(_mm_loadu_ps(r.add(i + 4 * k))));
         for g in 0..G {
             let x = xs[g].as_ptr();
-            s[g][0] = _mm256_fmadd_pd(r0, _mm256_loadu_pd(x.add(i)), s[g][0]);
-            s[g][1] = _mm256_fmadd_pd(r1, _mm256_loadu_pd(x.add(i + 4)), s[g][1]);
+            for k in 0..4 {
+                s[g][k] = _mm256_fmadd_pd(rv[k], _mm256_loadu_pd(x.add(i + 4 * k)), s[g][k]);
+            }
         }
-        i += 8;
+        i += 16;
     }
     let mut v = [0f64; G];
     for g in 0..G {
-        v[g] = hsum_pd(_mm256_add_pd(s[g][0], s[g][1]));
+        v[g] = hsum_pd(_mm256_add_pd(_mm256_add_pd(s[g][0], s[g][1]), _mm256_add_pd(s[g][2], s[g][3])));
         for k in i..n {
             v[g] += *r.add(k) as f64 * xs[g][k];
         }
