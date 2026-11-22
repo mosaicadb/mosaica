@@ -1,0 +1,10 @@
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] opened /home/joe/code/vexact-data/suite/idx/arxiv-nomic-768-normalized-92afad9/encoded in 0.469s: 1344643 rows, 672 clusters; when built: code hash 54cb35f7407f53f5, store hash 3ddad1528ea82f15
+[repack] occupancy thresholds by level [0.13, 0.13, 0.06, 0.11, 0.15, 0.18] (timed in 0.0s)
+[open] 0.795s in all: fit read 0.263s, key 0.024s, index opened 0.471s, repack timed 0.037s; anon 243 MB
+[approx] measured constants dir_us=0.08402528279856845 row_us_1=0.17304030151923988 row_us_4=0.21573316408180443 row_us_16=0.23310478479855598 row_us_64=0.28879388938687356 cl_us=18.764742369564324 cut_row_us_1=0.023824894750639924 cut_row_us_4=0.07479432232776535 cut_row_us_16=0.1802540923783958 cut_row_us_64=0.3067383411164553 cut_us=2.5484999999999998 grp_us=157.097 sig_us=2.34559375: read from /home/joe/code/vexact-data/suite/idx/arxiv-nomic-768-normalized-92afad9/compute-constants.txt, in 0.0s; the exact planner's rule from them: r_rows=142 r_kappa=0.000
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] opened /home/joe/code/vexact-data/suite/idx/arxiv-nomic-768-normalized-92afad9/encoded in 0.442s: 1344643 rows, 672 clusters; when built: code hash 54cb35f7407f53f5, store hash 3ddad1528ea82f15
+[repack] occupancy thresholds by level [0.13, 0.14, 0.06, 0.12, 0.16, 0.18] (timed in 0.0s)
+[open] 0.749s in all: fit read 0.246s, key 0.024s, index opened 0.442s, repack timed 0.037s; anon 495 MB
+[approx] measured constants dir_us=0.08402528279856845 row_us_1=0.17304030151923988 row_us_4=0.21573316408180443 row_us_16=0.23310478479855598 row_us_64=0.28879388938687356 cl_us=18.764742369564324 cut_row_us_1=0.023824894750639924 cut_row_us_4=0.07479432232776535 cut_row_us_16=0.1802540923783958 cut_row_us_64=0.3067383411164553 cut_us=2.5484999999999998 grp_us=157.097 sig_us=2.34559375: read from /home/joe/code/vexact-data/suite/idx/arxiv-nomic-768-normalized-92afad9/compute-constants.txt, in 0.0s; the exact planner's rule from them: r_rows=142 r_kappa=0.000
