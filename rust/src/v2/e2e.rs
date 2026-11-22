@@ -5267,3 +5267,70 @@ fn study_measure_repeat() {
         eprintln!("measure rep {rep} ({:.1}s): {}", t.elapsed().as_secs_f64(), m.to_kv().trim().replace('\n', " "));
     }
 }
+
+/// Study (ignored; run by hand on a built index, one thread): approximate k-NN timed under the index's measured
+/// constants and under the same constants with the randomised levels free (`rcl_us`, `rrow_us`, `rot_us` 0: every
+/// cluster with rows past its deterministic levels reads them), interleaved per query (3 timed repetitions, the median),
+/// for whether the gate's choice is the faster one. Per (set, psi, arm): recall@k, the median query time, clusters
+/// gated and read through the randomised levels, stored vectors. DIAG_DIR, DIAG_PREP, DIAG_COSTS, DIAG_SETS (none),
+/// DIAG_PSIS (4,5,6), DIAG_K (10), DIAG_NQ (100).
+#[test]
+#[ignore]
+fn study_gate_force() {
+    let env = |k: &str| std::env::var(k).ok();
+    let dir = env("DIAG_DIR").unwrap();
+    let prep = env("DIAG_PREP").unwrap();
+    let (_, ix) = open(&dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+    let m = adaptive::Measured::from_kv(&std::fs::read_to_string(env("DIAG_COSTS").unwrap()).unwrap()).unwrap();
+    let free = adaptive::Measured { rcl_us: 0.0, rrow_us: 0.0, rot_us: 0.0, ..m };
+    let arms = [("gate", adaptive::Adaptive::new(&ix, m).unwrap()), ("forced", adaptive::Adaptive::new(&ix, free).unwrap())];
+    let kk: usize = env("DIAG_K").map_or(10, |s| s.parse().unwrap());
+    let psis: Vec<f64> = env("DIAG_PSIS").unwrap_or("4,5,6".into()).split(',').map(|s| s.parse().unwrap()).collect();
+    let n = ix.n();
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qs, d) = qn.rows_f32("queries").unwrap();
+    let nq = (qs.len() / d).min(env("DIAG_NQ").map_or(100, |s| s.parse().unwrap()));
+    let qsp: Vec<Vec<f32>> = (0..nq).map(|i| { let mut v = vec![0f32; n]; v[..d].copy_from_slice(&qs[i * d..(i + 1) * d]); v }).collect();
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+    pool.install(|| {
+        for set in env("DIAG_SETS").unwrap_or("none".into()).split(',') {
+            let bm: Option<RoaringBitmap> = (set != "none").then(|| crate::util::read_npy(&format!("{prep}/vis_{set}.npy")).i32s().into_iter().map(|x| x as u32).collect());
+            let vis = bm.as_ref().map(|b| Vis2::new(&ix, b));
+            let on = crate::util::read_npy(&if set == "none" { format!("{prep}/order.npy") } else { format!("{prep}/order_{set}.npy") });
+            let (ow, ord) = (on.shape[1], on.i32s());
+            for &psi in &psis {
+                let mut res = vec![(Vec::new(), 0f64, 0f64, 0f64, 0f64); 2];
+                for (qi, q) in qsp.iter().enumerate() {
+                    let truth: std::collections::HashSet<u32> = ord[qi * ow..qi * ow + kk].iter().map(|&e| e as u32).collect();
+                    let mut ts = [Vec::new(), Vec::new()];
+                    for rep in 0..4 {
+                        for a in [qi % 2, 1 - qi % 2] {
+                            let t0 = std::time::Instant::now();
+                            let (o, info) = arms[a].1.knn(&ix, q, kk, vis.as_ref(), psi, Plan::default());
+                            let us = t0.elapsed().as_secs_f64() * 1e6;
+                            if rep == 0 {
+                                res[a].1 += o.ents.iter().filter(|x| truth.contains(&x.1)).count() as f64 / kk as f64;
+                                res[a].2 += info.gated as f64;
+                                res[a].3 += info.rand as f64;
+                                res[a].4 += o.st.full_reads as f64;
+                            } else {
+                                ts[a].push(us);
+                            }
+                        }
+                    }
+                    for a in 0..2 {
+                        ts[a].sort_by(f64::total_cmp);
+                        res[a].0.push(ts[a][1]);
+                    }
+                }
+                for a in 0..2 {
+                    let (t, rec, g, r, f) = &mut res[a];
+                    t.sort_by(f64::total_cmp);
+                    let nqf = nq as f64;
+                    eprintln!("{set:<10} k {kk} psi {psi} {:<6}: recall {:.3} median {:.0} us mean {:.0} us gated {:.1} rand {:.1} stored {:.0}",
+                              arms[a].0, *rec / nqf, t[t.len() / 2], t.iter().sum::<f64>() / nqf, *g / nqf, *r / nqf, *f / nqf);
+                }
+            }
+        }
+    });
+}
