@@ -1676,12 +1676,14 @@ fn gsitu1(c: &Ctx2, nq: usize) {
     // 1. the planner's timing
     let reps = arg_usize("--reps", 3);
     let mut gu = Vec::new();
+    let mut ru = Vec::new();
     for _ in 0..reps {
         if let Ok(m) = measure(ix) {
             gu.push(m.grp_us);
+            ru.push(m.rot_us);
         }
     }
-    out!("gsitu measure_once grp_us: {:?}", gu.iter().map(|x| (x * 10.0).round() / 10.0).collect::<Vec<_>>());
+    out!("gsitu measure_once grp_us: {:?} rot_us: {:?}", gu.iter().map(|x| (x * 10.0).round() / 10.0).collect::<Vec<_>>(), ru.iter().map(|x| (x * 10.0).round() / 10.0).collect::<Vec<_>>());
     let m = measured_constants(ix, &data_dir(), &mut |s| out!("{s}")).unwrap_or_else(|e| exit2(&e));
     let ad = Adaptive::new(ix, m).unwrap_or_else(|e| exit2(&e));
     let mut plan = c.plan;
