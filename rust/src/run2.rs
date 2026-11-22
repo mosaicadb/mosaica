@@ -56,7 +56,7 @@ const BOOL_FLAGS: &[&str] = &[
 ];
 const MODES: &[&str] = &[
     "ann", "ann-truth", "breakdown", "bytesq", "cert-layouts", "certify-layout", "create", "dbcmp", "dbknn", "dbtopk", "e2e",
-    "filter", "gdump", "gkern", "rates", "gsetup", "gsitu", "levels", "oracle", "partition", "qbench", "qvbench", "scanbench", "setup", "verify",
+    "filter", "gdump", "gkern", "rates", "rotbench", "gsetup", "gsitu", "levels", "oracle", "partition", "qbench", "qvbench", "scanbench", "setup", "verify",
 ];
 /// The flags that make an index (`v2::BuildOptions`): given only where one is made, with `create`, `--rebuild` or
 /// `--in-memory`.
@@ -1449,6 +1449,84 @@ pub unsafe fn qv_t<const PFD: usize>(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i
 /// one pinned thread, per group in microseconds (median over `--reps` passes): in L2 (each group read just before),
 /// in the last-level cache (L2 evicted by a 6 MB read), and from memory (the basis flushed); each checked bit for
 /// bit against `q::qv_exact`. `--kdims` gives the dimensions.
+/// The rotations' kernels on Haar blocks, no index (`vexact rotbench [--kdims 144,288,768] [--sizes 1,2,4,12,64]
+/// [--reps 31] [--pin C]`): per block size n and batch of m groups, the f32 copy's register tiles (`rot_rows`, as
+/// `rot_block` runs them) against the f64 matrix through dgemm (as `setup_groups` rotated before the f32 copy) and the
+/// f64 rows one (row, group) at a time (`dot64v`, as `rotate` did); each the median time per call over `reps`, warm
+/// (everything in cache) and L2-cold (an 8 MB sweep before each call, the matrix left in L3), in microseconds. Also the
+/// largest gap between the tiles and dgemm on the same f32 entries, against the allowance's gamma_n part.
+pub fn rotbench() {
+    let dims: Vec<usize> = arg_str("--kdims", "144,288,768").split(',').map(|x| x.parse().unwrap()).collect();
+    let ms: Vec<usize> = arg_str("--sizes", "1,2,4,12,64").split(',').map(|x| x.parse().unwrap()).collect();
+    let reps = arg_usize("--reps", 31);
+    if let Ok(c) = arg_str("--pin", "").parse::<usize>() {
+        pin(c);
+    }
+    let sweep: Vec<u64> = vec![1; 1 << 20];
+    let mut sink = 0u64;
+    let mut seed = 0x2545F4914F6CDD1Du64;
+    let mut rnd = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
+    };
+    for &n in &dims {
+        let r64 = haar_rotation(n, 7, 0);
+        let rp = Rots32::new(std::slice::from_ref(&r64));
+        let r32: Vec<f32> = (0..n * n).map(|e| rp.get(0, e / n, e % n)).collect();
+        let r32w: Vec<f64> = r32.iter().map(|&x| x as f64).collect();
+        for &m in &ms {
+            let xs: Vec<Vec<f64>> = (0..m).map(|_| (0..n).map(|_| rnd()).collect()).collect();
+            let refs: Vec<&[f64]> = xs.iter().map(|x| x.as_slice()).collect();
+            let dgemm = |r: &[f64]| {
+                let mut x = vec![0f64; n * m];
+                for (i, xi) in xs.iter().enumerate() {
+                    for b in 0..n {
+                        x[b * m + i] = xi[b];
+                    }
+                }
+                let mut y = vec![0f64; n * m];
+                unsafe { matrixmultiply::dgemm(n, n, m, 1.0, r.as_ptr(), n as isize, 1, x.as_ptr(), m as isize, 1, 0.0, y.as_mut_ptr(), m as isize, 1) };
+                y
+            };
+            let rows = || {
+                let mut y = vec![0f64; n * m];
+                for a in 0..n {
+                    for i in 0..m {
+                        y[a * m + i] = unsafe { dot64v(&r64[a * n..(a + 1) * n], &xs[i]) };
+                    }
+                }
+                y
+            };
+            let mut time = |cold: bool, f: &dyn Fn() -> Vec<f64>| {
+                let mut v = Vec::with_capacity(reps);
+                for _ in 0..reps + 1 {
+                    if cold {
+                        sink = sink.wrapping_add(sweep.iter().fold(0u64, |a, &x| a.wrapping_add(x)));
+                    }
+                    let t = Timer::new();
+                    std::hint::black_box(f());
+                    v.push(t.ms() * 1000.0);
+                }
+                median(&v[1..])
+            };
+            let (tw, dw, rw) = (time(false, &|| rot_rows(&rp.p[0], n, &refs)), time(false, &|| dgemm(&r64)), time(false, &rows));
+            let (tc, dc, rc) = (time(true, &|| rot_rows(&rp.p[0], n, &refs)), time(true, &|| dgemm(&r64)), time(true, &rows));
+            let (yt, yd) = (rot_rows(&rp.p[0], n, &refs), dgemm(&r32w));
+            let gamma = n as f64 * f64::EPSILON / 2.0 / (1.0 - n as f64 * f64::EPSILON / 2.0);
+            let gap = (0..n * m).map(|k| {
+                let (a, i) = (k / m, k % m);
+                let s: f64 = (0..n).map(|c| (r32[a * n + c] as f64 * xs[i][c]).abs()).sum();
+                (yt[k] - yd[k]).abs() / (2.0 * gamma * s)
+            }).fold(0f64, f64::max);
+            out!("rotbench n {n} m {m:2}: warm tiles {tw:8.1} us ({:6.2}/group) dgemm {dw:8.1} ({:6.2}) rows {rw:8.1}; tiles/dgemm {:.3}; L2-cold tiles {tc:8.1} dgemm {dc:8.1} rows {rc:8.1}; tiles/dgemm {:.3}; |tiles - dgemm| <= {gap:.2e} of 2 gamma_n sum|r x|",
+                tw / m as f64, dw / m as f64, tw / dw, tc / dc);
+        }
+    }
+    std::hint::black_box(sink);
+}
+
 pub fn gkern() {
     let dims: Vec<usize> = arg_str("--kdims", "384,512,768,2048").split(',').map(|x| x.parse().unwrap()).collect();
     let (g, reps) = (arg_usize("--groups", 8), arg_usize("--reps", 15));

@@ -14,6 +14,10 @@ fn main() {
         run2::gkern();
         return;
     }
+    if run2::has_mode("rotbench") {
+        run2::rotbench();
+        return;
+    }
     if run2::has_mode("qvbench") {
         v2::setup::qvbench(get("--n", 768), get("--groups", 64), get("--reps", 21));
         return;
