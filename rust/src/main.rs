@@ -10,6 +10,10 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let get = |k: &str, d: usize| -> usize { args.iter().position(|a| a == k).map(|i| args[i + 1].parse().unwrap()).unwrap_or(d) };
     let has = |k: &str| args.iter().any(|a| a == k);
+    if run2::has_mode("gkern") {
+        run2::gkern();
+        return;
+    }
     if run2::has_mode("qvbench") {
         v2::setup::qvbench(get("--n", 768), get("--groups", 64), get("--reps", 21));
         return;
@@ -43,6 +47,12 @@ fn main() {
         }
         if run2::has_mode("gsetup") {
             run2::gsetup_cost(&c, get("--nq", 20));
+        }
+        if run2::has_mode("gdump") {
+            run2::gdump(&c, get("--nq", 20));
+        }
+        if run2::has_mode("gsitu") {
+            run2::gsitu(&c, get("--nq", 20));
         }
         if run2::has_mode("bytesq") {
             run2::bytesq2(&c, get("--nq", 100));

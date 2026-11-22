@@ -45,7 +45,7 @@ const VALUE_FLAGS: &[&str] = &[
     "--groups", "--index", "--index-b", "--index-c", "--index-d", "--item-queries", "--k", "--knn", "--knn-k", "--ks",
     "--ladder-from", "--levels", "--lnd", "--methods", "--n", "--name", "--nguar", "--niter", "--nprobe", "--nq", "--onq",
     "--order", "--out", "--params", "--passes", "--per-cluster", "--pin", "--plan", "--plan-file", "--profile", "--pseudo",
-    "--pseudo-dial", "--queries", "--query-sample", "--read-modes", "--reps", "--results", "--rlv", "--runs", "--sample-per-centre", "--scale",
+    "--pseudo-dial", "--psis", "--gq", "--kdims", "--consts", "--tlb-reps", "--queries", "--query-sample", "--read-modes", "--reps", "--results", "--rlv", "--runs", "--sample-per-centre", "--scale",
     "--seed", "--sets", "--sizes", "--slow-ms", "--step", "--tag", "--targets", "--text-anchors", "--text-count", "--thr", "--threads", "--time-cap",
     "--vcheck", "--vectors", "--vfilt", "--vis", "--vis-sets", "--vitem", "--vtext", "--what",
 ];
@@ -56,7 +56,7 @@ const BOOL_FLAGS: &[&str] = &[
 ];
 const MODES: &[&str] = &[
     "ann", "ann-truth", "breakdown", "bytesq", "cert-layouts", "certify-layout", "create", "dbcmp", "dbknn", "dbtopk", "e2e",
-    "filter", "gsetup", "levels", "oracle", "partition", "qbench", "qvbench", "scanbench", "setup", "verify",
+    "filter", "gdump", "gkern", "gsetup", "gsitu", "levels", "oracle", "partition", "qbench", "qvbench", "scanbench", "setup", "verify",
 ];
 /// The flags that make an index (`v2::BuildOptions`): given only where one is made, with `create`, `--rebuild` or
 /// `--in-memory`.
@@ -196,7 +196,7 @@ pub fn check_args_of(a: &[String]) -> Result<(), String> {
         });
     }
     // qvbench takes --groups (the groups it times), and nothing else of the build
-    let qv = modes.contains(&"qvbench");
+    let qv = modes.contains(&"qvbench") || modes.contains(&"gkern");
     let builds = create || has("--rebuild") || has("--in-memory");
     for f in &flags {
         if (qv && *f == "--groups") || !BUILD_FLAGS.contains(f) {
@@ -1293,6 +1293,566 @@ fn gsetup_cost1(c: &Ctx2, nq: usize) {
     let path = format!("{}/gsetup{}.csv", res_dir(), if cold { "_cold" } else { "" });
     std::fs::write(&path, csv.join("\n") + "\n").unwrap_or_else(|e| exit2(&format!("cannot write {path}: {e}")));
     out!("gsetup written to {path}");
+    PROF.store(prof, Ordering::Relaxed);
+}
+
+/// Every cache line of `v` written back and evicted from every level of the cache (the next read comes from memory).
+fn flush_lines<T>(v: &[T]) {
+    use core::arch::x86_64::*;
+    let (p, len) = (v.as_ptr() as *const u8, std::mem::size_of_val(v));
+    let mut i = 0;
+    while i < len {
+        unsafe { _mm_clflush(p.add(i)) };
+        i += 64;
+    }
+    unsafe { _mm_mfence() };
+}
+
+/// Group g's own arrays and the index's rotations flushed from the caches (`what`: 1 the basis and the group's other
+/// per-coordinate arrays, 2 the rotations, 3 both).
+fn flush_group(ix: &Index2, g: usize, what: u32) {
+    let gp = &ix.groups[g];
+    if what & 1 != 0 {
+        flush_lines(&gp.v8t);
+        flush_lines(&gp.vsc);
+        flush_lines(&gp.sig);
+        flush_lines(&gp.dt);
+        flush_lines(&gp.ridx);
+        for d in &gp.d {
+            flush_lines(d);
+        }
+    }
+    if what & 2 != 0 {
+        for r in ix.rots.iter() {
+            flush_lines(r);
+        }
+    }
+}
+
+/// Candidate AVX2 basis product: as `setup::qv_exact_t`, with a second stream of prefetches into L2 (T1) FAR bytes
+/// ahead besides the L1 one NEAR bytes ahead (each rounded up to whole blocks of four rows), one line of each per 16
+/// columns, the first ones before the loop.
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn qv_t2<const NEAR: usize, const FAR: usize>(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
+    use core::arch::x86_64::*;
+    assert!(n % 32 == 0 && v8t.len() >= n * n && vsc.len() >= n && qhi.len() >= n && qlo.len() >= n && out.len() >= n);
+    let base = v8t.as_ptr();
+    let end = base.add(n * n);
+    let (no, fo) = (NEAR.div_ceil(4 * n) * 4 * n, FAR.div_ceil(4 * n) * 4 * n);
+    let mut x = 0;
+    while x < fo.min(n * n) {
+        if x < no {
+            _mm_prefetch::<_MM_HINT_T0>(base.add(x));
+        } else {
+            _mm_prefetch::<_MM_HINT_T1>(base.add(x));
+        }
+        x += 64;
+    }
+    let (k8192, s24) = (_mm256_set1_pd(8192.0), _mm256_set1_pd(1.0 / 16777216.0));
+    let mut c = 0;
+    while c < n {
+        let rows = base.add(c * n);
+        let (pn, pf) = (rows.wrapping_add(no), rows.wrapping_add(fo));
+        let mut ah = [_mm256_setzero_si256(); 4];
+        let mut al = [_mm256_setzero_si256(); 4];
+        let mut i = 0;
+        while i < n {
+            let p = pn.wrapping_add(4 * i);
+            if p < end {
+                _mm_prefetch::<_MM_HINT_T0>(p);
+            }
+            let p = pf.wrapping_add(4 * i);
+            if p < end {
+                _mm_prefetch::<_MM_HINT_T1>(p);
+            }
+            let h = _mm256_loadu_si256(qhi.as_ptr().add(i) as *const _);
+            let l = _mm256_loadu_si256(qlo.as_ptr().add(i) as *const _);
+            for r in 0..4 {
+                let x = _mm256_cvtepi8_epi16(_mm_loadu_si128(rows.add(r * n + i) as *const _));
+                ah[r] = _mm256_add_epi32(ah[r], _mm256_madd_epi16(x, h));
+                al[r] = _mm256_add_epi32(al[r], _mm256_madd_epi16(x, l));
+            }
+            i += 16;
+        }
+        let t0 = _mm256_add_epi32(_mm256_unpacklo_epi32(ah[0], ah[1]), _mm256_unpackhi_epi32(ah[0], ah[1]));
+        let t1 = _mm256_add_epi32(_mm256_unpacklo_epi32(ah[2], ah[3]), _mm256_unpackhi_epi32(ah[2], ah[3]));
+        let t2 = _mm256_add_epi32(_mm256_unpacklo_epi32(al[0], al[1]), _mm256_unpackhi_epi32(al[0], al[1]));
+        let t3 = _mm256_add_epi32(_mm256_unpacklo_epi32(al[2], al[3]), _mm256_unpackhi_epi32(al[2], al[3]));
+        let u0 = _mm256_add_epi32(_mm256_unpacklo_epi64(t0, t1), _mm256_unpackhi_epi64(t0, t1));
+        let u1 = _mm256_add_epi32(_mm256_unpacklo_epi64(t2, t3), _mm256_unpackhi_epi64(t2, t3));
+        let h = _mm_add_epi32(_mm256_castsi256_si128(u0), _mm256_extracti128_si256::<1>(u0));
+        let l = _mm_add_epi32(_mm256_castsi256_si128(u1), _mm256_extracti128_si256::<1>(u1));
+        let s = _mm256_add_pd(_mm256_mul_pd(_mm256_cvtepi32_pd(h), k8192), _mm256_cvtepi32_pd(l));
+        _mm256_storeu_pd(out.as_mut_ptr().add(c), _mm256_mul_pd(_mm256_mul_pd(_mm256_loadu_pd(vsc.as_ptr().add(c)), s), s24));
+        c += 4;
+    }
+}
+
+/// Candidate AVX2 basis product: as `setup::qv_exact_r::<4, _>`, with one line of the block PFD blocks ahead prefetched
+/// per 16 columns (the first PFD blocks before the loop), and each block's eight row sums reduced in one
+/// transpose-and-add tree and scaled four rows at a time. The same integers, the same two f64 products.
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn qv_t<const PFD: usize>(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
+    use core::arch::x86_64::*;
+    assert!(n % 32 == 0 && v8t.len() >= n * n && vsc.len() >= n && qhi.len() >= n && qlo.len() >= n && out.len() >= n);
+    assert!(n <= 2048);
+    let base = v8t.as_ptr();
+    let end = base.add(n * n);
+    if PFD > 0 {
+        let lead = (PFD * 4 * n).min(n * n);
+        let mut x = 0;
+        while x < lead {
+            _mm_prefetch::<_MM_HINT_T0>(base.add(x));
+            x += 64;
+        }
+    }
+    let (k8192, s24) = (_mm256_set1_pd(8192.0), _mm256_set1_pd(1.0 / 16777216.0));
+    let mut c = 0;
+    while c < n {
+        let rows = base.add(c * n);
+        let pf = rows.wrapping_add(PFD * 4 * n);
+        let mut ah = [_mm256_setzero_si256(); 4];
+        let mut al = [_mm256_setzero_si256(); 4];
+        let mut i = 0;
+        while i < n {
+            if PFD > 0 {
+                let p = pf.wrapping_add(i * 4);
+                if p < end {
+                    _mm_prefetch::<_MM_HINT_T0>(p);
+                }
+            }
+            let h = _mm256_loadu_si256(qhi.as_ptr().add(i) as *const _);
+            let l = _mm256_loadu_si256(qlo.as_ptr().add(i) as *const _);
+            for r in 0..4 {
+                let x = _mm256_cvtepi8_epi16(_mm_loadu_si128(rows.add(r * n + i) as *const _));
+                ah[r] = _mm256_add_epi32(ah[r], _mm256_madd_epi16(x, h));
+                al[r] = _mm256_add_epi32(al[r], _mm256_madd_epi16(x, l));
+            }
+            i += 16;
+        }
+        // row sums: [h0 h1 h2 h3] and [l0 l1 l2 l3] (i32 sums wrap as hsum's do; the true sums fit)
+        let t0 = _mm256_add_epi32(_mm256_unpacklo_epi32(ah[0], ah[1]), _mm256_unpackhi_epi32(ah[0], ah[1]));
+        let t1 = _mm256_add_epi32(_mm256_unpacklo_epi32(ah[2], ah[3]), _mm256_unpackhi_epi32(ah[2], ah[3]));
+        let t2 = _mm256_add_epi32(_mm256_unpacklo_epi32(al[0], al[1]), _mm256_unpackhi_epi32(al[0], al[1]));
+        let t3 = _mm256_add_epi32(_mm256_unpacklo_epi32(al[2], al[3]), _mm256_unpackhi_epi32(al[2], al[3]));
+        let u0 = _mm256_add_epi32(_mm256_unpacklo_epi64(t0, t1), _mm256_unpackhi_epi64(t0, t1));
+        let u1 = _mm256_add_epi32(_mm256_unpacklo_epi64(t2, t3), _mm256_unpackhi_epi64(t2, t3));
+        let h = _mm_add_epi32(_mm256_castsi256_si128(u0), _mm256_extracti128_si256::<1>(u0));
+        let l = _mm_add_epi32(_mm256_castsi256_si128(u1), _mm256_extracti128_si256::<1>(u1));
+        // h 2^13 + l exactly in f64 (below 2^53), then vsc times it, then 2^-24
+        let s = _mm256_add_pd(_mm256_mul_pd(_mm256_cvtepi32_pd(h), k8192), _mm256_cvtepi32_pd(l));
+        let o = _mm256_mul_pd(_mm256_mul_pd(_mm256_loadu_pd(vsc.as_ptr().add(c)), s), s24);
+        _mm256_storeu_pd(out.as_mut_ptr().add(c), o);
+        c += 4;
+    }
+}
+
+/// The basis-product kernels timed on `--groups` random n x n int8 bases for each n of `--dims` (`vexact gkern`), on
+/// one pinned thread, per group in microseconds (median over `--reps` passes): in L2 (each group read just before),
+/// in the last-level cache (L2 evicted by a 6 MB read), and from memory (the basis flushed); each checked bit for
+/// bit against `q::qv_exact`. `--kdims` gives the dimensions.
+pub fn gkern() {
+    let dims: Vec<usize> = arg_str("--kdims", "384,512,768,2048").split(',').map(|x| x.parse().unwrap()).collect();
+    let (g, reps) = (arg_usize("--groups", 8), arg_usize("--reps", 15));
+    let pin0: Option<usize> = arg_str("--pin", "").parse().ok();
+    if let Some(c) = pin0 {
+        pin(c);
+    }
+    let mut s = 0x9E3779B97F4A7C15u64;
+    let mut rnd = move || {
+        s ^= s << 13;
+        s ^= s >> 7;
+        s ^= s << 17;
+        s
+    };
+    let evict: Vec<u64> = vec![1; 6 << 17];
+    let warm = Timer::new();
+    let mut sink = 0u64;
+    while warm.ms() < 1500.0 {
+        sink = sink.wrapping_add(evict.iter().fold(0u64, |a, &x| a.wrapping_add(x)));
+    }
+    std::hint::black_box(sink);
+    type K = unsafe fn(&[i8], &[f64], usize, &[i16], &[i16], &mut [f64]);
+    let ks: Vec<(&str, K)> = vec![
+        ("lib", crate::v2::q::qv_exact as K),
+        ("t0", qv_t::<0> as K),
+        ("t1", qv_t::<1> as K),
+        ("t2", qv_t::<2> as K),
+        ("t3", qv_t::<3> as K),
+        ("t4", qv_t::<4> as K),
+        ("t6", qv_t::<6> as K),
+        ("n6f16", qv_t2::<6144, 16384> as K),
+        ("n6f32", qv_t2::<6144, 32768> as K),
+        ("n3f24", qv_t2::<3072, 24576> as K),
+        ("n6f64", qv_t2::<6144, 65536> as K),
+    ];
+    for &n in &dims {
+        let bases: Vec<Vec<i8>> = (0..g).map(|_| (0..n * n).map(|_| ((rnd() % 255) as i64 - 127) as i8).collect()).collect();
+        let vsc: Vec<f64> = (0..n).map(|_| 1e-3 * (1.0 + (rnd() % 1000) as f64 / 1000.0)).collect();
+        // a unit query's halves (|fx| < 2^25): q16 2^24 split into 13-bit halves
+        let qhi: Vec<i16> = (0..n).map(|_| ((rnd() % 4096) as i64 - 2048) as i16).collect();
+        let qlo: Vec<i16> = (0..n).map(|_| (rnd() % 8192) as i16).collect();
+        let refo: Vec<Vec<f64>> = bases.iter().map(|b| {
+            let mut o = vec![0f64; n];
+            unsafe { crate::v2::q::qv_exact(b, &vsc, n, &qhi, &qlo, &mut o) };
+            o
+        }).collect();
+        for (name, k) in &ks {
+            let mut o = vec![0f64; n];
+            let mut t = [Vec::new(), Vec::new(), Vec::new()];
+            for _ in 0..reps {
+                for (gi, b) in bases.iter().enumerate() {
+                    for (st, tv) in t.iter_mut().enumerate() {
+                        match st {
+                            0 => unsafe { k(b, &vsc, n, &qhi, &qlo, &mut o) },
+                            1 => std::hint::black_box(sink = evict.iter().fold(sink, |a, &x| a.wrapping_add(x))),
+                            _ => flush_lines(b),
+                        }
+                        let t0 = Timer::new();
+                        unsafe { k(b, &vsc, n, &qhi, &qlo, &mut o) };
+                        tv.push(t0.ms() * 1e3);
+                        assert!(o.iter().zip(&refo[gi]).all(|(a, b)| a.to_bits() == b.to_bits()), "{name} differs from q::qv_exact at n {n}");
+                    }
+                }
+            }
+            out!("gkern n {n:5} {name:>4}: L2 {:7.2} us, LLC {:7.2} us, memory {:7.2} us per group", median(&t[0]), median(&t[1]), median(&t[2]));
+        }
+    }
+    std::hint::black_box(sink);
+}
+
+/// Hashes of what a group's setup computes and of what approximate k-NN answers (`vexact --v2 --index DIR [--queries Q]
+/// [--nq N] [--psis 4,5] [--consts FILE] gdump`), to compare builds bit for bit: for each query (unit-scaled, as k-NN
+/// takes it), every group's setup (`group_q2r` with rotations: qv, qv32, qvd2, qdt2, wq, cq, qvt_pos, a2, l1det and the
+/// rotated weights and their sums) folded into one hash per query and one over all; then `Adaptive::knn` at each psi
+/// (k = 10) with the constants of `--consts` (a `compute-constants.txt`, so that both builds plan alike), its entities
+/// and scores, and its work (index-path clusters, groups, rows read), per query and over all.
+pub fn gdump(c: &Ctx2, nq: usize) {
+    pool(1).install(|| gdump1(c, nq));
+}
+
+/// A word hash (as `store::Fx`).
+struct Fx(u64);
+impl Fx {
+    fn new() -> Fx {
+        Fx(0)
+    }
+    fn u64(&mut self, x: u64) {
+        self.0 = (self.0 ^ x).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        self.0 ^= self.0 >> 29;
+    }
+}
+
+fn gdump1(c: &Ctx2, nq: usize) {
+    use crate::v2::adaptive::*;
+    let ix = &c.ix;
+    let qs: Vec<&Vec<f32>> = c.texts.iter().chain(c.items.iter()).take(nq).collect();
+    let mut all = Fx::new();
+    for q in &qs {
+        let pr = prep2(ix, q).unit();
+        let mut h = Fx::new();
+        for g in 0..ix.groups.len() {
+            let gq = group_q2r(ix, g, &pr, true);
+            let r = gq.rot.get().unwrap();
+            for v in [&gq.qv, &gq.qvt_pos] {
+                v.iter().for_each(|x| h.u64(x.to_bits()));
+            }
+            for v in [&gq.qv32, &gq.qvd2, &gq.qdt2, &gq.wq, &r.wq] {
+                v.iter().for_each(|x| h.u64(x.to_bits() as u64));
+            }
+            gq.cq.iter().chain(&gq.a2).chain(&r.l1j).chain(std::iter::once(&gq.l1det)).for_each(|x| h.u64(x.to_bits()));
+        }
+        all.u64(h.0);
+    }
+    out!("gdump group setups: {} queries x {} groups, hash {:016x}", qs.len(), ix.groups.len(), all.0);
+    let consts = arg_str("--consts", "");
+    if consts.is_empty() {
+        return;
+    }
+    let text = std::fs::read_to_string(&consts).unwrap_or_else(|e| exit2(&format!("cannot read {consts}: {e}")));
+    let kv: String = text.lines().filter(|l| !l.starts_with("key=")).collect::<Vec<_>>().join("\n");
+    let m = Measured::from_kv(&kv).unwrap_or_else(|e| exit2(&e));
+    let ad = Adaptive::new(ix, m).unwrap_or_else(|e| exit2(&e));
+    let mut plan = c.plan;
+    (plan.r_rows, plan.r_kappa) = ad.m.rule().unwrap_or((usize::MAX, 0.0));
+    for psi in arg_str("--psis", "4,5").split(',').map(|x| x.parse::<f64>().unwrap()) {
+        let (mut ha, mut hw) = (Fx::new(), Fx::new());
+        let (mut nidx, mut ngr) = (0usize, 0u64);
+        for q in &qs {
+            let (o, info) = ad.knn(ix, q, 10, None, psi, plan);
+            for &(s, e) in &o.ents {
+                ha.u64(s.to_bits());
+                ha.u64(e as u64);
+            }
+            ha.u64(u64::MAX);
+            for x in [info.index as u64, info.direct as u64, o.st.groups, o.st.full_reads, o.st.touched, o.st.clusters_open] {
+                hw.u64(x);
+            }
+            info.read.iter().for_each(|&x| hw.u64(x as u64));
+            (nidx, ngr) = (nidx + info.index, ngr + o.st.groups);
+        }
+        out!("gdump knn psi {psi}: answers hash {:016x}, work hash {:016x} ({} index-path clusters, {} groups over {} queries)", ha.0, hw.0, nidx, ngr, qs.len());
+    }
+}
+
+/// A group's setup as approximate k-NN pays it (`vexact --v2 --index DIR [--queries Q] [--nq N] [--psis 4,5] --pin C
+/// gsitu`), on one thread:
+/// 1. the planner's own timing of it (`adaptive::measure`, `Measured::grp_us`), `--reps` times;
+/// 2. `Adaptive::knn` at each psi with the phase profile: per query, every phase, the groups set up, and per group the
+///    basis product, its post-processing and the late rotations (all of them as the query pays them);
+/// 3. per group, the pieces of a group's setup timed one by one (get_gq2's basis product and post-processing, the
+///    deterministic levels' group tables `enable_int` builds, get_rot for the group alone, the randomised levels'
+///    group tables), with the caches as the previous query left them ("natural"), again at once ("warm"), with the
+///    rotations flushed to memory ("dram_rot"), the group's arrays and the rotations ("dram"), and those with the
+///    TLB's entries evicted too ("dram_tlb": one byte written in each page of 64 MB, then the group flushed again).
+pub fn gsitu(c: &Ctx2, nq: usize) {
+    pool(1).install(|| gsitu1(c, nq));
+}
+
+/// This thread's minor page faults so far.
+fn minflt() -> i64 {
+    let mut u: libc::rusage = unsafe { std::mem::zeroed() };
+    unsafe { libc::getrusage(libc::RUSAGE_THREAD, &mut u) };
+    u.ru_minflt as i64
+}
+
+/// The core's clock in MHz, from a loop of one-cycle iterations (a decrement and a fused branch) timed by the TSC.
+fn clock_mhz(iters: u64) -> f64 {
+    let a = unsafe { core::arch::x86_64::_rdtsc() };
+    let t = Timer::new();
+    unsafe { std::arch::asm!("2:", "dec {0}", "jnz 2b", inout(reg) iters => _, options(nomem, nostack)) };
+    let _ = a;
+    iters as f64 / (t.ms() * 1e3)
+}
+
+fn gsitu1(c: &Ctx2, nq: usize) {
+    use crate::v2::adaptive::*;
+    use std::sync::atomic::Ordering;
+    let ix = &c.ix;
+    let (nl, ndl) = (ix.meta.nl(), ix.meta.ndl());
+    let prof = PROF.swap(true, Ordering::Relaxed);
+    let rate = {
+        let t = Timer::new();
+        let a = tick();
+        while t.ms() < 50.0 {}
+        (tick() - a) as f64 / (t.ms() * 1e3)
+    };
+    let us = |x: f64| x / rate;
+    let qs: Vec<&Vec<f32>> = c.texts.iter().chain(c.items.iter()).take(nq).collect();
+    out!("gsitu: n {}, {} groups, {} clusters, {} rows, {} queries, tsc {:.0} MHz", ix.n(), ix.groups.len(), ix.k(), ix.nrows, qs.len(), rate);
+    // 0. one group's basis product and setup repeated in cache, before and after 2 s of work (the core's clock)
+    {
+        let n = ix.n();
+        let pr = prep2(ix, qs[0]).unit();
+        let gp = &ix.groups[0];
+        let mut qv = vec![0f64; n];
+        let rep = |what: &str| {
+            let mut a = Vec::new();
+            let mut b = Vec::new();
+            let mut cc = Vec::new();
+            for _ in 0..40 {
+                let mut qv = vec![0f64; n];
+                let t0 = tick();
+                unsafe { qv_exact(&gp.v8t, &gp.vsc, n, &pr.qhi, &pr.qlo, &mut qv) };
+                let t1 = tick();
+                let gq = group_q2r(ix, 0, &pr, false);
+                let t2 = tick();
+                std::hint::black_box((&qv, &gq));
+                a.push(us((t1 - t0) as f64));
+                b.push(us((t2 - t1) as f64));
+                cc.push(us(gq.cyc.0 as f64));
+            }
+            out!("gsitu in cache ({what}): qv_exact {:.2} us, group_q2r without rotations {:.2} (its basis {:.2}); clock {:.0} MHz", median(&a), median(&b), median(&cc), clock_mhz(200_000));
+        };
+        out!("gsitu clock at start: {:.0} MHz (20 us loop), {:.0} MHz (2 ms loop)", clock_mhz(50_000), clock_mhz(5_000_000));
+        rep("at start");
+        let t = Timer::new();
+        while t.ms() < 2000.0 {
+            unsafe { qv_exact(&gp.v8t, &gp.vsc, n, &pr.qhi, &pr.qlo, &mut qv) };
+            std::hint::black_box(&qv);
+        }
+        rep("after 2 s of basis products");
+    }
+    // 1. the planner's timing
+    let reps = arg_usize("--reps", 3);
+    let mut gu = Vec::new();
+    for _ in 0..reps {
+        if let Ok(m) = measure(ix) {
+            gu.push(m.grp_us);
+        }
+    }
+    out!("gsitu measure_once grp_us: {:?}", gu.iter().map(|x| (x * 10.0).round() / 10.0).collect::<Vec<_>>());
+    let m = measured_constants(ix, &data_dir(), &mut |s| out!("{s}")).unwrap_or_else(|e| exit2(&e));
+    let ad = Adaptive::new(ix, m).unwrap_or_else(|e| exit2(&e));
+    let mut plan = c.plan;
+    (plan.r_rows, plan.r_kappa) = ad.m.rule().unwrap_or((usize::MAX, 0.0));
+    // 2. k-NN in situ
+    let psis: Vec<f64> = arg_str("--psis", "4,5").split(',').map(|x| x.parse().unwrap()).collect();
+    const NAMES: [(&str, usize); 19] = [("PLAN", P_PLAN), ("SPREAD", P_SPREAD), ("ORDER", P_ORDER), ("CHOICE", P_CHOICE), ("CLSETUP", P_CLSETUP), ("FULL", P_FULL),
+        ("BASIS", P_BASIS), ("GPOST", P_GPOST), ("RUNCL", P_RUNCL), ("INIT", P_INIT), ("LVSETUP", P_LVSETUP), ("TABLES", P_TABLES), ("REPACK", P_REPACK),
+        ("DECODE", P_DECODE), ("BOUNDS", P_BOUNDS), ("COMPACT", P_COMPACT), ("ROTLATE", P_ROTLATE), ("QUERY", P_QUERY), ("ROT", P_ROT)];
+    let mut csv = vec![format!("psi,nq,groups,index_clusters,direct_clusters,{},other,runcl_other", NAMES.iter().map(|x| x.0).collect::<Vec<_>>().join(","))];
+    for &psi in &psis {
+        for q in &qs {
+            std::hint::black_box(ad.knn(ix, q, 10, None, psi, plan));
+        }
+        let (mut sum, mut groups, mut nidx, mut ndir) = ([0f64; 32], 0u64, 0usize, 0usize);
+        let mut gper: Vec<f64> = Vec::new();
+        let mut clk: Vec<f64> = Vec::new();
+        let mut faults = 0i64;
+        for q in &qs {
+            clk.push(clock_mhz(50_000));
+            let f0 = minflt();
+            let (o, info) = ad.knn(ix, q, 10, None, psi, plan);
+            faults += minflt() - f0;
+            for (k, s) in sum.iter_mut().enumerate() {
+                *s += o.st.cyc[k] as f64;
+            }
+            groups += o.st.groups;
+            nidx += info.index;
+            ndir += info.direct;
+            if o.st.groups > 0 {
+                gper.push(us((o.st.cyc[P_BASIS] + o.st.cyc[P_GPOST] + o.st.cyc[P_ROTLATE]) as f64) / o.st.groups as f64);
+            }
+        }
+        let nqf = qs.len() as f64;
+        let mean = |k: usize| us(sum[k]) / nqf;
+        let top = [P_PLAN, P_SPREAD, P_ORDER, P_CHOICE, P_CLSETUP, P_FULL, P_BASIS, P_GPOST, P_RUNCL].iter().map(|&k| mean(k)).sum::<f64>();
+        let inner = [P_INIT, P_LVSETUP, P_TABLES, P_REPACK, P_DECODE, P_BOUNDS, P_COMPACT, P_ROTLATE].iter().map(|&k| mean(k)).sum::<f64>();
+        let (other, runcl_other) = (mean(P_QUERY) - top, mean(P_RUNCL) - inner);
+        let g = groups as f64 / nqf;
+        out!("gsitu knn psi {psi}: per query {:.2} groups, {:.1} index-path clusters, {:.1} direct | means (us): {} | other {:.1}, run_cluster other {:.1}",
+            g, nidx as f64 / nqf, ndir as f64 / nqf, NAMES.iter().map(|(s, k)| format!("{s} {:.1}", mean(*k))).collect::<Vec<_>>().join(" "), other, runcl_other);
+        out!("gsitu knn psi {psi}: per group set up (us): basis {:.2}, post {:.2}, late rotations {:.2}; median over queries of (basis + post + rotations) / groups {:.2}; clock between queries {:.0} MHz (median); minor page faults per query {:.2}",
+            mean(P_BASIS) / g, mean(P_GPOST) / g, mean(P_ROTLATE) / g, median(&gper), median(&clk), faults as f64 / nqf);
+        csv.push(format!("{psi},{},{g:.3},{:.2},{:.2},{},{other:.2},{runcl_other:.2}", qs.len(), nidx as f64 / nqf, ndir as f64 / nqf, NAMES.iter().map(|(_, k)| format!("{:.2}", mean(*k))).collect::<Vec<_>>().join(",")));
+    }
+    // 2b. the basis product from memory on 4 KB pages (the bases as the index holds them) and on 2 MB pages (a copy of
+    // every group's basis in one region advised MADV_HUGEPAGE), with the TLB as it is and with it evicted
+    {
+        let n = ix.n();
+        let gn = ix.groups.len();
+        let len = (gn * n * n).div_ceil(2 << 20) * (2 << 20);
+        let raw = unsafe { libc::mmap(std::ptr::null_mut(), len + (2 << 20), libc::PROT_READ | libc::PROT_WRITE, libc::MAP_PRIVATE | libc::MAP_ANONYMOUS, -1, 0) };
+        assert!(raw != libc::MAP_FAILED);
+        let base = ((raw as usize).div_ceil(2 << 20) * (2 << 20)) as *mut i8;
+        let advised = unsafe { libc::madvise(base as *mut _, len, libc::MADV_HUGEPAGE) } == 0;
+        let huge: &mut [i8] = unsafe { std::slice::from_raw_parts_mut(base, len) };
+        for g in 0..gn {
+            huge[g * n * n..(g + 1) * n * n].copy_from_slice(&ix.groups[g].v8t);
+        }
+        let ahp = std::fs::read_to_string("/proc/self/smaps").ok().and_then(|s| {
+            let start = format!("{:x}-", raw as usize);
+            let i = s.find(&start)?;
+            s[i..].lines().find(|l| l.starts_with("AnonHugePages:")).map(|l| l.to_string())
+        }).unwrap_or_default();
+        let mut tlb = vec![0u8; 64 << 20];
+        let mut evict_tlb = || {
+            for p in (0..tlb.len()).step_by(4096) {
+                tlb[p] = tlb[p].wrapping_add(1);
+            }
+            std::hint::black_box(&tlb);
+        };
+        let pr = prep2(ix, qs[0]).unit();
+        let mut qv = vec![0f64; n];
+        let mut t = vec![Vec::new(); 4];
+        for _ in 0..arg_usize("--tlb-reps", 20) {
+            for g in 0..gn {
+                let gp = &ix.groups[g];
+                let hb = &huge[g * n * n..(g + 1) * n * n];
+                for (k, (b, cold_tlb)) in [(&gp.v8t[..], false), (hb, false), (&gp.v8t[..], true), (hb, true)].into_iter().enumerate() {
+                    if cold_tlb {
+                        evict_tlb();
+                    }
+                    flush_lines(b);
+                    let t0 = tick();
+                    unsafe { qv_exact(b, &gp.vsc, n, &pr.qhi, &pr.qlo, &mut qv) };
+                    t[k].push(us((tick() - t0) as f64));
+                    std::hint::black_box(&qv);
+                }
+            }
+        }
+        out!("gsitu basis from memory (us, median of {}): 4 KB pages {:.2}, 2 MB pages {:.2}; TLB evicted: 4 KB pages {:.2}, 2 MB pages {:.2} (madvise {}, {})",
+            t[0].len(), median(&t[0]), median(&t[1]), median(&t[2]), median(&t[3]), if advised { "ok" } else { "failed" }, ahp.split_whitespace().collect::<Vec<_>>().join(" "));
+        unsafe { libc::munmap(raw, len + (2 << 20)) };
+    }
+    // 3. the pieces of one group's setup, per state
+    let pieces = ["total", "get_gq2", "basis", "post", "det_tabs", "rot_alone", "rand_tabs", "faults_gq2", "faults_rot"];
+    let states = ["natural", "warm", "dram_rot", "dram", "dram_tlb"];
+    // a buffer of 64 MB whose pages, touched one byte each, evict the TLB's entries (and much of the caches)
+    let mut tlb = vec![0u8; 64 << 20];
+    let mut t: Vec<Vec<Vec<f64>>> = vec![vec![Vec::new(); pieces.len()]; states.len()];
+    let per_q = arg_usize("--gq", 4);
+    for q in &qs {
+        let pr0 = prep2(ix, q).unit();
+        // the groups of the query's nearest clusters
+        let mut cls: Vec<(f64, usize)> = (0..ix.k()).map(|ci| (pr0.qm(ix, ci), ci)).collect();
+        cls.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut gs: Vec<usize> = Vec::new();
+        for &(_, ci) in &cls {
+            let g = ix.cl[ci].g;
+            if !gs.contains(&g) {
+                gs.push(g);
+            }
+            if gs.len() == per_q {
+                break;
+            }
+        }
+        for (si, _) in states.iter().enumerate() {
+            for &g in &gs {
+                match si {
+                    2 => flush_group(ix, g, 2),
+                    3 => flush_group(ix, g, 3),
+                    4 => {
+                        flush_group(ix, g, 3);
+                        for p in (0..tlb.len()).step_by(4096) {
+                            tlb[p] = tlb[p].wrapping_add(1);
+                        }
+                        std::hint::black_box(&tlb);
+                        flush_group(ix, g, 3);
+                    }
+                    _ => {}
+                }
+                let p2 = prep2(ix, q).unit();
+                let mut st = Stats::new(nl);
+                let gp = &ix.groups[g];
+                let f0 = minflt();
+                let t0 = tick();
+                let gq = get_gq2(ix, &p2, g, &mut st);
+                let t1 = tick();
+                let f1 = minflt();
+                for l in 0..ndl {
+                    std::hint::black_box(unsafe { crate::v2::kern::group_tab(&gq.wq, &gp.levels[l], &ix.etab) });
+                }
+                let (t2, f2) = (tick(), minflt());
+                let rot = get_rot(ix, &p2, gq, &mut st);
+                let t3 = tick();
+                let f3 = minflt();
+                for l in ndl..nl {
+                    std::hint::black_box(unsafe { crate::v2::kern::group_tab(&rot.wq, &gp.levels[l], &ix.etab) });
+                }
+                let t4 = tick();
+                let v = [t4 - t0, t1 - t0, gq.cyc.0, gq.cyc.1, t2 - t1, t3 - t2, t4 - t3];
+                for (k, x) in v.iter().enumerate() {
+                    t[si][k].push(us(*x as f64));
+                }
+                t[si][7].push((f1 - f0) as f64);
+                t[si][8].push((f3 - f2) as f64);
+            }
+        }
+        // the next query's natural state: this query's k-NN run in between
+        std::hint::black_box(ad.knn(ix, q, 10, None, psis[0], plan));
+    }
+    csv.push(format!("state,{}", pieces.join(",")));
+    for (si, s) in states.iter().enumerate() {
+        // times: medians; page faults: means
+        let md: Vec<f64> = t[si].iter().enumerate().map(|(k, v)| if k >= 7 { v.iter().sum::<f64>() / v.len().max(1) as f64 } else { median(v) }).collect();
+        out!("gsitu group pieces {s:>8} (us, median of {}): {}", t[si][0].len(), pieces.iter().zip(&md).map(|(p, x)| format!("{p} {x:.2}")).collect::<Vec<_>>().join(", "));
+        csv.push(format!("{s},{}", md.iter().map(|x| format!("{x:.3}")).collect::<Vec<_>>().join(",")));
+    }
+    let path = format!("{}/gsitu.csv", res_dir());
+    std::fs::write(&path, csv.join("\n") + "\n").unwrap_or_else(|e| exit2(&format!("cannot write {path}: {e}")));
+    out!("gsitu written to {path}");
     PROF.store(prof, Ordering::Relaxed);
 }
 
@@ -2417,6 +2977,7 @@ mod tests {
                 let one: Vec<GQ2> = (0..gn).map(|g| group_q2r(&ix, g, &pr, true)).collect();
                 let norot: Vec<GQ2> = (0..gn).map(|g| group_q2r(&ix, g, &pr, false)).collect();
                 for g in 0..gn {
+                    assert!(f32b(&norot[g].qv32) == f32b(&norot[g].qv.iter().map(|&x| x as f32).collect::<Vec<_>>()), "qv in f32, {ndl} levels, query {qi}, group {g}");
                     assert!(same_post(&post_lib(&ix.groups[g], n, ndl, &norot[g].qv), &norot[g], n, ndl), "post as written, {ndl} levels, query {qi}, group {g}");
                     assert!(same_post(&post_fused_any(&ix.groups[g], n, ndl, &norot[g].qv), &norot[g], n, ndl), "post fused, {ndl} levels, query {qi}, group {g}");
                 }
