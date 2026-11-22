@@ -76,6 +76,10 @@ fn main() {
         print_fine("measure's index-path reads", &vexact::v2::q::fine::take(), hz, nl);
     }
 
+    if env("CL_TABLES", "0") == "1" {
+        tables_bench(&ix, &env("CL_QUERIES", ""), hz);
+    }
+
     let cpath = env("CL_CONSTS", "");
     let m = match std::fs::read_to_string(&cpath) {
         Ok(s) => Measured::from_kv(&s).unwrap(),
@@ -185,6 +189,58 @@ fn main() {
             #[cfg(feature = "fine")]
             print_fine(&format!("psi {psi} in-query index-path visits"), &vexact::v2::q::fine::take(), hz, nl);
         }
+    }
+}
+
+/// The tables' pieces timed alone: per level, its units; group_tab, then combine_lut for every cluster of the group
+/// (each once, in cluster order: centre tables from memory) and for one cluster repeatedly (in cache), in TSC ticks
+/// per unit.
+fn tables_bench(ix: &vexact::v2::Index2, qpath: &str, hz: f64) {
+    use vexact::v2::kern::*;
+    let (n, nl) = (ix.n(), ix.meta.nl());
+    let qn = vexact::util::read_npy(qpath);
+    let (qs, d) = qn.rows_f32("queries").unwrap();
+    let mut q = vec![0f32; n];
+    q[..d].copy_from_slice(&qs[..d]);
+    let pr = prep2(ix, &q).unit();
+    let g = 0;
+    let gp = &ix.groups[g];
+    let mut st = vexact::kernel::Stats::new(nl);
+    let gq = get_gq2(ix, &pr, g, &mut st);
+    let rot = get_rot(ix, &pr, gq, &mut st);
+    let cls: Vec<usize> = (0..ix.k()).filter(|&c| ix.cl[c].g == g).collect();
+    let t = |c0: u64| unsafe { core::arch::x86_64::_rdtsc() } - c0;
+    let now = || unsafe { core::arch::x86_64::_rdtsc() };
+    println!("tables: group {g}, {} clusters; per level: units, parts, fields; ticks per unit: group_tab, combine (each cluster once), combine (one cluster, hot)", cls.len());
+    for l in 0..nl {
+        let lp = &gp.levels[l];
+        let w = if l < ix.meta.ndl() { &gq.wq[..] } else { &rot.wq[..] };
+        let nf: usize = lp.parts.iter().map(|p| p.fields.len()).sum();
+        let c0 = now();
+        let reps = 20;
+        for _ in 0..reps {
+            std::hint::black_box(unsafe { group_tab(w, lp, &ix.etab) });
+        }
+        let gt_t = t(c0) as f64 / reps as f64;
+        let gt = unsafe { group_tab(w, lp, &ix.etab) };
+        let mut lut = LevelLut::default();
+        let c0 = now();
+        let alphas: Vec<f32> = cls.iter().map(|&ci| cluster_q2w(ix, ci, gq, &pr, pr.qm(ix, ci), false).alr).collect();
+        let cq_t = t(c0) as f64 / cls.len() as f64;
+        let c0 = now();
+        for (&ci, &alpha) in cls.iter().zip(&alphas) {
+            unsafe { combine_lut(&gt, &ix.ctab[ci][l], lp, alpha, None, &mut lut) };
+        }
+        let cold = t(c0) as f64 / cls.len() as f64 + cq_t;
+        let ci = cls[0];
+        let alpha = cluster_q2w(ix, ci, gq, &pr, pr.qm(ix, ci), false).alr;
+        let c0 = now();
+        for _ in 0..reps {
+            unsafe { combine_lut(&gt, &ix.ctab[ci][l], lp, alpha, None, &mut lut) };
+        }
+        let hot = t(c0) as f64 / reps as f64;
+        let u = lp.units as f64;
+        println!("  level {l}: {} units, {} parts, {nf} fields, {} scalar rows; group_tab {:.1}, combine cold {:.1} (cluster_q2w {:.0} ticks a cluster taken off), hot {:.1} ticks/unit; combine hot {:.2} us a table", lp.units, lp.parts.len(), lp.srows, gt_t / u, (cold - cq_t) / u, cq_t, hot / u, hot / hz * 1e6);
     }
 }
 

@@ -25,6 +25,7 @@ pub struct LevelLut {
     pub hi: Vec<u8>, // per group 64 bytes: lane j = unit 4g + j, 16 entries
     pub lo: Vec<u8>, // low bytes of the 16-bit tables
     pub qsum: f64,   // with a common step: a bound on the sum over units of the largest entry
+    pub ext: Vec<f32>, // combine_lut's scratch for a long part's extremes (kept with the storage)
 }
 
 /// Build the level's tables from the cluster's combined weights w (det by coordinate, rand by n + position).
@@ -468,26 +469,73 @@ pub struct RTab {
 
 /// Margins in fine steps (real values; None for the escape code), rounded up and checked against their ranges.
 pub fn rtab(rin: &[Option<f64>; 16], rout: &[Option<f64>; 16]) -> RTab {
-    #[cfg(not(target_feature = "avx512f"))]
-    let mut r = RTab { inh: [[0; 32]; 2], inl: [0; 32], outh: [[0; 32]; 2], outl: [0; 32], sent: 0 };
-    #[cfg(target_feature = "avx512f")]
-    let mut r = RTab { w: [[0; 32]; 4], sent: 0 };
     let up = |x: f64| (x + (x.abs() + 1.0) * 1e-12).ceil();
+    let (mut ri, mut ro, mut sent) = ([0i64; 16], [0i64; 16], 0u32);
     for n in 0..16 {
-        let ri = match rin[n] {
+        ri[n] = match rin[n] {
             Some(x) if up(x) >= RIN_MIN as f64 && up(x) < RSENT as f64 => up(x) as i64,
             _ => {
-                r.sent |= 1 << n;
+                sent |= 1 << n;
                 RSENT
             }
         };
-        let ro = match rout[n] {
+        ro[n] = match rout[n] {
             Some(x) if up(x) >= ROUT_MIN as f64 && up(x) < RSENT as f64 => up(x) as i64,
             _ => {
-                r.sent |= 1 << (16 + n);
+                sent |= 1 << (16 + n);
                 RSENT
             }
         };
+    }
+    rtab_pack(&ri, &ro, sent)
+}
+
+/// A deterministic level's margins (`rtab`) over its 15 norm codes (code 15 escapes), four codes at a time with the
+/// scalar version's f64 operations: the half-width at code c, x = dw ntab[c] + ew; in (x + e - b) / sg, out
+/// (b + e + d x) / sg.
+#[target_feature(enable = "avx2,fma")]
+#[allow(clippy::too_many_arguments)]
+pub unsafe fn rtab_det(dw: f64, ntab: &[f32; 16], ew: f64, b: f64, e: f64, d: f64, sg: f64) -> RTab {
+    let (mut ri, mut ro) = ([0i64; 16], [0i64; 16]);
+    let mut sent = 0u32;
+    let (vdw, vew, vb, ve, vd, vsg) = (_mm256_set1_pd(dw), _mm256_set1_pd(ew), _mm256_set1_pd(b), _mm256_set1_pd(e), _mm256_set1_pd(d), _mm256_set1_pd(sg));
+    let (one, tiny, sign) = (_mm256_set1_pd(1.0), _mm256_set1_pd(1e-12), _mm256_set1_pd(-0.0));
+    // up(x) = ceil(x + (|x| + 1) 1e-12), and whether lo <= up(x) < RSENT (false for a NaN)
+    let up = |x: __m256d, lo: f64| {
+        let u = _mm256_ceil_pd(_mm256_add_pd(x, _mm256_mul_pd(_mm256_add_pd(_mm256_andnot_pd(sign, x), one), tiny)));
+        let ok = _mm256_and_pd(_mm256_cmp_pd::<_CMP_GE_OQ>(u, _mm256_set1_pd(lo)), _mm256_cmp_pd::<_CMP_LT_OQ>(u, _mm256_set1_pd(RSENT as f64)));
+        (u, _mm256_movemask_pd(ok) as u32)
+    };
+    for c0 in (0..16).step_by(4) {
+        let nt = _mm256_cvtps_pd(_mm_loadu_ps(ntab.as_ptr().add(c0)));
+        let x = _mm256_add_pd(_mm256_mul_pd(vdw, nt), vew);
+        let vin = _mm256_div_pd(_mm256_sub_pd(_mm256_add_pd(x, ve), vb), vsg);
+        let vout = _mm256_div_pd(_mm256_add_pd(_mm256_add_pd(vb, ve), _mm256_mul_pd(vd, x)), vsg);
+        let (ui, oki) = up(vin, RIN_MIN as f64);
+        let (uo, oko) = up(vout, ROUT_MIN as f64);
+        let (mut a, mut z) = ([0f64; 4], [0f64; 4]);
+        _mm256_storeu_pd(a.as_mut_ptr(), ui);
+        _mm256_storeu_pd(z.as_mut_ptr(), uo);
+        for i in 0..4 {
+            let c = c0 + i;
+            // code 15 is the escape: no margin
+            let (gi, go) = (c < 15 && oki >> i & 1 == 1, c < 15 && oko >> i & 1 == 1);
+            ri[c] = if gi { a[i] as i64 } else { RSENT };
+            ro[c] = if go { z[i] as i64 } else { RSENT };
+            sent |= (!gi as u32) << c | (!go as u32) << (16 + c);
+        }
+    }
+    rtab_pack(&ri, &ro, sent)
+}
+
+/// The margins (fine steps, RSENT for none) as `RTab` lays them out, with the codes whose margin is the sentinel.
+fn rtab_pack(ri: &[i64; 16], ro: &[i64; 16], sent: u32) -> RTab {
+    #[cfg(not(target_feature = "avx512f"))]
+    let mut r = RTab { inh: [[0; 32]; 2], inl: [0; 32], outh: [[0; 32]; 2], outl: [0; 32], sent };
+    #[cfg(target_feature = "avx512f")]
+    let mut r = RTab { w: [[0; 32]; 4], sent };
+    for n in 0..16 {
+        let (ri, ro) = (ri[n], ro[n]);
         #[cfg(target_feature = "avx512f")]
         {
             r.w[0][n] = (ri >> 8) as i16;
@@ -950,95 +998,158 @@ unsafe fn reduce8<const MAX: bool>(x: &[__m256; 8]) -> __m256 {
 /// tables equal combine_lut_unitwise's.
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn combine_lut(gt: &GTab, ct: &CTab, lp: &LevelPlan, alpha: f32, step: Option<f32>, out: &mut LevelLut) {
+    lut_room(lp, out);
+    // the units' extremes, eight at a time, a part at a time (on the stack unless a part is long: then in the
+    // table's own scratch, kept with its storage)
+    let maxu = lp.parts.iter().map(|p| p.units()).max().unwrap_or(0) + 8;
+    let (mut ls, mut hs) = ([0f32; 136], [0f32; 136]);
+    let mut ext = std::mem::take(&mut out.ext);
+    let (los, his): (&mut [f32], &mut [f32]) = if maxu <= 136 {
+        (&mut ls, &mut hs)
+    } else {
+        if ext.len() < 2 * maxu {
+            ext.resize(2 * maxu, 0f32);
+        }
+        ext.split_at_mut(maxu)
+    };
+    let (mut g0, mut u0) = (0, 0);
+    for (p, part) in lp.parts.iter().enumerate() {
+        let nu = part.units();
+        let rmax = part_ext(gt, ct, u0, nu, _mm256_set1_ps(alpha * ct.step[p]), los, his);
+        part_quant(gt, ct, p, part.j, u0, g0, nu, alpha, step, rmax, los, his, out);
+        g0 += nu / 4;
+        u0 += nu;
+    }
+    out.ext = ext;
+}
+
+/// combine_lut on the integer deterministic levels' common `step`, with every unit's extremes given in unit order
+/// (`det_ext`, which finds them as combine_lut does): its second pass alone, the same tables.
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn combine_lut_ext(gt: &GTab, ct: &CTab, lp: &LevelPlan, alpha: f32, step: f32, los: &[f32], his: &[f32], out: &mut LevelLut) {
+    lut_room(lp, out);
+    let (mut g0, mut u0) = (0, 0);
+    for (p, part) in lp.parts.iter().enumerate() {
+        let nu = part.units();
+        part_quant(gt, ct, p, part.j, u0, g0, nu, alpha, Some(step), 0.0, &los[u0..u0 + nu], &his[u0..u0 + nu], out);
+        g0 += nu / 4;
+        u0 += nu;
+    }
+}
+
+/// The deterministic levels' extremes of every combined unit (each level's units in order, then the next level's),
+/// found as combine_lut finds them (`part_ext`), into lo and hi (room for the units and 8 more), and the sum and the
+/// largest of the units' ranges, for the integer step: det_spans with the extremes kept.
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn det_ext(gts: &[&GTab], cts: &[CTab], levels: &[LevelPlan], alpha: f32, lo: &mut [f32], hi: &mut [f32]) -> (f64, f64) {
+    let (mut s, mut m) = (0f64, 0f64);
+    let mut base = 0;
+    for ((gt, ct), lp) in gts.iter().zip(cts).zip(levels) {
+        let mut u0 = 0;
+        for (p, part) in lp.parts.iter().enumerate() {
+            let nu = part.units();
+            part_ext(gt, ct, u0, nu, _mm256_set1_ps(alpha * ct.step[p]), &mut lo[base + u0..], &mut hi[base + u0..]);
+            for k in base + u0..base + u0 + nu {
+                let r = (hi[k] - lo[k]) as f64;
+                s += r;
+                m = m.max(r);
+            }
+            u0 += nu;
+        }
+        base += lp.units;
+    }
+    (s, m)
+}
+
+/// A level's table storage cleared and sized for its units.
+#[inline(always)]
+fn lut_room(lp: &LevelPlan, out: &mut LevelLut) {
     out.qsum = 0.0;
     out.parts.clear();
     out.hi.clear();
     out.lo.clear();
     out.hi.resize(lp.units * 16, 0);
     out.lo.resize(lp.units * 16, 0);
-    let mut g0 = 0;
-    let mut u0 = 0;
-    // the units' extremes, eight at a time (on the stack unless a part is long)
-    let maxu = lp.parts.iter().map(|p| p.units()).max().unwrap_or(0) + 8;
-    let (mut ls, mut hs) = ([0f32; 136], [0f32; 136]);
-    let (mut lv, mut hv) = (Vec::new(), Vec::new());
-    let (los, his): (&mut [f32], &mut [f32]) = if maxu <= 136 {
-        (&mut ls, &mut hs)
-    } else {
-        lv.resize(maxu, 0f32);
-        hv.resize(maxu, 0f32);
-        (&mut lv, &mut hv)
-    };
-    for (p, part) in lp.parts.iter().enumerate() {
-        let nu = part.units();
-        let sm = ct.step[p];
-        let am = _mm256_set1_ps(alpha * sm);
-        let mut rmaxv = _mm256_setzero_ps();
-        let mut k0 = 0;
-        while k0 < nu {
-            let mut mn = [_mm256_setzero_ps(); 8];
-            let mut mx = [_mm256_setzero_ps(); 8];
-            for i in 0..8 {
-                // past the part's units, repeat its last one
-                let u = u0 + (k0 + i).min(nu - 1);
-                let tq = gt.t.get_unchecked(u).as_ptr();
-                let tm = _mm256_loadu_si256(ct.th.get_unchecked(u).as_ptr() as *const _);
-                let m0 = _mm256_cvtepi32_ps(_mm256_cvtepu16_epi32(_mm256_castsi256_si128(tm)));
-                let m1 = _mm256_cvtepi32_ps(_mm256_cvtepu16_epi32(_mm256_extracti128_si256::<1>(tm)));
-                let v0 = _mm256_fnmadd_ps(m0, am, _mm256_loadu_ps(tq));
-                let v1 = _mm256_fnmadd_ps(m1, am, _mm256_loadu_ps(tq.add(8)));
-                mn[i] = _mm256_min_ps(v0, v1);
-                mx[i] = _mm256_max_ps(v0, v1);
-            }
-            let lo = reduce8::<false>(&mn);
-            let hi = reduce8::<true>(&mx);
-            _mm256_storeu_ps(los.as_mut_ptr().add(k0), lo);
-            _mm256_storeu_ps(his.as_mut_ptr().add(k0), hi);
-            rmaxv = _mm256_max_ps(rmaxv, _mm256_sub_ps(hi, lo));
-            k0 += 8;
-        }
-        let rmax = reduce8::<true>(&[rmaxv; 8]);
-        let rmax = _mm_cvtss_f32(_mm256_castps256_ps128(rmax));
-        let sc = match step {
-            Some(s) => s,
-            None => (rmax / 65533.0).max(1e-30),
-        };
-        let inv = 1.0 / sc;
-        let a = _mm256_set1_ps(inv);
-        let (mut off, mut ey) = (0f64, 0f64);
-        let asm = (alpha as f64 * sm as f64).abs();
-        for k in 0..nu {
-            let u = u0 + k;
+}
+
+/// combine_lut's first pass over one part (units u0..u0 + nu, `am` alpha times the part's centre step): each unit's
+/// smallest and largest combined value v = Tq - am theta^m into los/his[0..nu] (eight units at a time, so up to 7
+/// entries past nu are written too), and the largest range.
+#[inline(always)]
+unsafe fn part_ext(gt: &GTab, ct: &CTab, u0: usize, nu: usize, am: __m256, los: &mut [f32], his: &mut [f32]) -> f32 {
+    debug_assert!(los.len() >= (nu + 7) / 8 * 8 && his.len() >= (nu + 7) / 8 * 8);
+    let mut rmaxv = _mm256_setzero_ps();
+    let mut k0 = 0;
+    while k0 < nu {
+        let mut mn = [_mm256_setzero_ps(); 8];
+        let mut mx = [_mm256_setzero_ps(); 8];
+        for i in 0..8 {
+            // past the part's units, repeat its last one
+            let u = u0 + (k0 + i).min(nu - 1);
             let tq = gt.t.get_unchecked(u).as_ptr();
             let tm = _mm256_loadu_si256(ct.th.get_unchecked(u).as_ptr() as *const _);
             let m0 = _mm256_cvtepi32_ps(_mm256_cvtepu16_epi32(_mm256_castsi256_si128(tm)));
             let m1 = _mm256_cvtepi32_ps(_mm256_cvtepu16_epi32(_mm256_extracti128_si256::<1>(tm)));
             let v0 = _mm256_fnmadd_ps(m0, am, _mm256_loadu_ps(tq));
             let v1 = _mm256_fnmadd_ps(m1, am, _mm256_loadu_ps(tq.add(8)));
-            let (lo, hi) = (*los.get_unchecked(k), *his.get_unchecked(k));
-            off += lo as f64;
-            if step.is_some() {
-                out.qsum += ((hi - lo) as f64 / sc as f64 * (1.0 + 1e-6)).ceil() + 1.0;
-            }
-            // f32 error of v (the product alpha sigma_m theta^m and the fused subtraction) and of (v - mu) / sc, in steps
-            let mag = (gt.tmin[u].abs().max(gt.tmax[u].abs()) as f64 + asm * ct.tmax[u] as f64 + (lo.abs().max(hi.abs())) as f64) / sc as f64;
-            ey += 4.0 * U32 * mag + 3.0 * U32 * 65536.0;
-            let mu = _mm256_set1_ps(lo);
-            let y0 = _mm256_mul_ps(_mm256_sub_ps(v0, mu), a);
-            let y1 = _mm256_mul_ps(_mm256_sub_ps(v1, mu), a);
-            // to u16 (saturating; the step keeps every value within 0..65535), then high and low bytes
-            let v = _mm256_permute4x64_epi64::<0xd8>(_mm256_packus_epi32(_mm256_cvtps_epi32(y0), _mm256_cvtps_epi32(y1)));
-            let hl = _mm256_permute4x64_epi64::<0xd8>(_mm256_packus_epi16(_mm256_srli_epi16::<8>(v), _mm256_and_si256(v, _mm256_set1_epi16(255))));
-            let gl = (g0 + k / 4) * 64 + (k % 4) * 16;
-            _mm_storeu_si128(out.hi.as_mut_ptr().add(gl) as *mut _, _mm256_castsi256_si128(hl));
-            _mm_storeu_si128(out.lo.as_mut_ptr().add(gl) as *mut _, _mm256_extracti128_si256::<1>(hl));
+            mn[i] = _mm256_min_ps(v0, v1);
+            mx[i] = _mm256_max_ps(v0, v1);
         }
-        off -= alpha as f64 * ct.off[p];
-        let err = gt.err[p] + (alpha as f64).abs() * ct.err[p] + sc as f64 * (nu as f64 * 0.5 * (1.0 + 1e-6) + ey) + 4.0 * U32 * off.abs() + 1e-30;
-        out.parts.push(PartLut { j: part.j, g0, groups: nu / 4, off: off as f32, scale: sc, err: err as f32 });
-        g0 += nu / 4;
-        u0 += nu;
+        let lo = reduce8::<false>(&mn);
+        let hi = reduce8::<true>(&mx);
+        _mm256_storeu_ps(los.as_mut_ptr().add(k0), lo);
+        _mm256_storeu_ps(his.as_mut_ptr().add(k0), hi);
+        rmaxv = _mm256_max_ps(rmaxv, _mm256_sub_ps(hi, lo));
+        k0 += 8;
     }
+    let rmax = reduce8::<true>(&[rmaxv; 8]);
+    _mm_cvtss_f32(_mm256_castps256_ps128(rmax))
+}
+
+/// combine_lut's second pass over part p (units u0..u0 + nu, groups from g0, its units' extremes in los/his[0..nu]
+/// and the largest range `rmax`, read without a common `step`): the part's tables, offset, step and error bound.
+#[inline(always)]
+#[allow(clippy::too_many_arguments)]
+unsafe fn part_quant(gt: &GTab, ct: &CTab, p: usize, j: Option<usize>, u0: usize, g0: usize, nu: usize, alpha: f32, step: Option<f32>, rmax: f32, los: &[f32], his: &[f32], out: &mut LevelLut) {
+    let sm = ct.step[p];
+    let am = _mm256_set1_ps(alpha * sm);
+    let sc = match step {
+        Some(s) => s,
+        None => (rmax / 65533.0).max(1e-30),
+    };
+    let inv = 1.0 / sc;
+    let a = _mm256_set1_ps(inv);
+    let (mut off, mut ey) = (0f64, 0f64);
+    let asm = (alpha as f64 * sm as f64).abs();
+    for k in 0..nu {
+        let u = u0 + k;
+        let tq = gt.t.get_unchecked(u).as_ptr();
+        let tm = _mm256_loadu_si256(ct.th.get_unchecked(u).as_ptr() as *const _);
+        let m0 = _mm256_cvtepi32_ps(_mm256_cvtepu16_epi32(_mm256_castsi256_si128(tm)));
+        let m1 = _mm256_cvtepi32_ps(_mm256_cvtepu16_epi32(_mm256_extracti128_si256::<1>(tm)));
+        let v0 = _mm256_fnmadd_ps(m0, am, _mm256_loadu_ps(tq));
+        let v1 = _mm256_fnmadd_ps(m1, am, _mm256_loadu_ps(tq.add(8)));
+        let (lo, hi) = (*los.get_unchecked(k), *his.get_unchecked(k));
+        off += lo as f64;
+        if step.is_some() {
+            out.qsum += ((hi - lo) as f64 / sc as f64 * (1.0 + 1e-6)).ceil() + 1.0;
+        }
+        // f32 error of v (the product alpha sigma_m theta^m and the fused subtraction) and of (v - mu) / sc, in steps
+        let mag = (gt.tmin.get_unchecked(u).abs().max(gt.tmax.get_unchecked(u).abs()) as f64 + asm * *ct.tmax.get_unchecked(u) as f64 + (lo.abs().max(hi.abs())) as f64) / sc as f64;
+        ey += 4.0 * U32 * mag + 3.0 * U32 * 65536.0;
+        let mu = _mm256_set1_ps(lo);
+        let y0 = _mm256_mul_ps(_mm256_sub_ps(v0, mu), a);
+        let y1 = _mm256_mul_ps(_mm256_sub_ps(v1, mu), a);
+        // to u16 (saturating; the step keeps every value within 0..65535), then high and low bytes
+        let v = _mm256_permute4x64_epi64::<0xd8>(_mm256_packus_epi32(_mm256_cvtps_epi32(y0), _mm256_cvtps_epi32(y1)));
+        let hl = _mm256_permute4x64_epi64::<0xd8>(_mm256_packus_epi16(_mm256_srli_epi16::<8>(v), _mm256_and_si256(v, _mm256_set1_epi16(255))));
+        let gl = (g0 + k / 4) * 64 + (k % 4) * 16;
+        _mm_storeu_si128(out.hi.as_mut_ptr().add(gl) as *mut _, _mm256_castsi256_si128(hl));
+        _mm_storeu_si128(out.lo.as_mut_ptr().add(gl) as *mut _, _mm256_extracti128_si256::<1>(hl));
+    }
+    off -= alpha as f64 * ct.off[p];
+    let err = gt.err[p] + (alpha as f64).abs() * ct.err[p] + sc as f64 * (nu as f64 * 0.5 * (1.0 + 1e-6) + ey) + 4.0 * U32 * off.abs() + 1e-30;
+    out.parts.push(PartLut { j, g0, groups: nu / 4, off: off as f32, scale: sc, err: err as f32 });
 }
 
 /// combine_lut one unit at a time (each unit's extremes by its own horizontal reduction); kept as its reference.
@@ -1206,7 +1317,7 @@ mod tests {
         for _ in 0..2000 {
             let codes: Vec<u8> = (0..(g0 + g1) * 64).map(|_| rnd(256) as u8).collect();
             let parts = vec![PartLut { j: None, g0: 0, groups: g0, ..Default::default() }, PartLut { j: None, g0, groups: g1, ..Default::default() }];
-            let lut = LevelLut { parts, hi: (0..(g0 + g1) * 64).map(|_| rnd(256) as u8).collect(), lo: (0..(g0 + g1) * 64).map(|_| rnd(256) as u8).collect(), qsum: 0.0 };
+            let lut = LevelLut { parts, hi: (0..(g0 + g1) * 64).map(|_| rnd(256) as u8).collect(), lo: (0..(g0 + g1) * 64).map(|_| rnd(256) as u8).collect(), qsum: 0.0, ext: Vec::new() };
             let sp: Vec<u8> = (0..16).map(|_| rnd(256) as u8).collect();
             let mut rin = [None; 16];
             let mut rout = [None; 16];
@@ -1289,7 +1400,7 @@ mod tests {
         let groups = 2;
         let nb: usize = std::env::var("NB").map(|v| v.parse().unwrap()).unwrap_or(4096);
         let codes: Vec<u8> = (0..nb * groups * 64).map(|i| (i * 37 % 251) as u8).collect();
-        let lut = LevelLut { parts: vec![PartLut { j: None, g0: 0, groups, off: 0.0, scale: 1.0, err: 0.0 }], hi: vec![3; groups * 64], lo: vec![7; groups * 64], qsum: 0.0 };
+        let lut = LevelLut { parts: vec![PartLut { j: None, g0: 0, groups, off: 0.0, scale: 1.0, err: 0.0 }], hi: vec![3; groups * 64], lo: vec![7; groups * 64], qsum: 0.0, ext: Vec::new() };
         let rt = rtab(&[Some(100.0); 16], &[Some(100.0); 16]);
         let sp: Vec<u8> = (0..nb * 16).map(|i| (i * 13 % 256) as u8).collect();
         let mut ist = vec![3i16; 64 * 32 * IROWS];
@@ -1304,6 +1415,46 @@ mod tests {
         }
         let ns = t.elapsed().as_nanos() as f64 / (reps * nb * 32) as f64;
         println!("int_level, 8 units: {ns:.3} ns per item ({x})");
+    }
+
+    /// rtab_det's vector margins are rtab's from the scalar f64 values, byte for byte, over widths, offsets and steps
+    /// from tiny to past the sentinel, NaN and infinities among them.
+    #[test]
+    fn rtab_det_is_rtab() {
+        let mut x = 0x2545F4914F6CDD1Du64;
+        let mut rnd = || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        let mut val = |scale: f64| -> f64 {
+            let r = rnd();
+            match r % 16 {
+                0 => 0.0,
+                1 => f64::NAN,
+                2 => f64::INFINITY,
+                3 => -scale,
+                _ => ((r >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0) * scale * 10f64.powi((r % 7) as i32 - 3),
+            }
+        };
+        for _ in 0..20_000 {
+            let (dw, ew, b, e, d) = (val(3.0).abs(), val(1e-3).abs(), val(1e4), val(10.0).abs(), val(1.0).abs());
+            let sg = val(1e-2).abs().max(1e-30);
+            let ntab: [f32; 16] = std::array::from_fn(|_| val(2.0).abs() as f32);
+            let (mut rin, mut rout) = ([None; 16], [None; 16]);
+            for n in 0..15 {
+                let x = dw * ntab[n] as f64 + ew;
+                rin[n] = Some((x + e - b) / sg);
+                rout[n] = Some((b + e + d * x) / sg);
+            }
+            let (a, v) = (rtab(&rin, &rout), unsafe { rtab_det(dw, &ntab, ew, b, e, d, sg) });
+            assert_eq!(a.sent, v.sent, "{dw} {ew} {b} {e} {d} {sg} {ntab:?}");
+            #[cfg(not(target_feature = "avx512f"))]
+            assert!(a.inh == v.inh && a.inl == v.inl && a.outh == v.outh && a.outl == v.outl, "{dw} {ew} {b} {e} {d} {sg} {ntab:?}");
+            #[cfg(target_feature = "avx512f")]
+            assert!(a.w == v.w, "{dw} {ew} {b} {e} {d} {sg} {ntab:?}");
+        }
     }
 
     #[test]

@@ -777,6 +777,15 @@ pub struct IntDet {
     pub b: [f64; NDL_MAX],
     pub e: [f64; NDL_MAX],
     pub q: [f64; NDL_MAX], // bound on the largest Theta through each level
+    /// with combined tables: every deterministic unit's smallest and largest combined value (`det_ext`, level by
+    /// level, then 8 entries of scratch), from which the levels' tables are made (`combine_lut_ext`)
+    pub ext: Option<DetExt>,
+}
+
+/// The extremes of the deterministic levels' combined units, in unit order (and 8 more entries of scratch).
+pub struct DetExt {
+    pub lo: [f32; DET_UNITS_MAX + 8],
+    pub hi: [f32; DET_UNITS_MAX + 8],
 }
 
 impl CQ2 {
@@ -820,16 +829,22 @@ impl CQ2 {
     pub fn enable_int(&mut self, ix: &Index2, ci: usize, gq: &GQ2) {
         let gp = &ix.groups[ix.cl[ci].g];
         let ndl = ix.meta.ndl();
-        let sigma = if self.gtab {
-            let ts: Vec<&GTab> = (0..ndl).map(|l| gq.gtab[l].get_or_init(|| unsafe { group_tab(&gq.wq, &gp.levels[l], &ix.etab) })).collect();
-            let (s, m) = unsafe { det_spans(&ts, &ix.ctab[ci][..ndl], &gp.levels[..ndl], self.alr) };
+        let (sigma, ext) = if self.gtab {
             let units = det_units(&gp.levels[..ndl]);
+            static NONE: GTab = GTab { t: Vec::new(), tmin: Vec::new(), tmax: Vec::new(), err: Vec::new() };
+            let mut ts: [&GTab; NDL_MAX] = [&NONE; NDL_MAX];
+            for (l, t) in ts.iter_mut().enumerate().take(ndl) {
+                *t = gq.gtab[l].get_or_init(|| unsafe { group_tab(&gq.wq, &gp.levels[l], &ix.etab) });
+            }
+            // the units' extremes, kept for the levels' tables (det_spans' sums from them)
+            let mut x = DetExt { lo: [0.0; DET_UNITS_MAX + 8], hi: [0.0; DET_UNITS_MAX + 8] };
+            let (s, m) = unsafe { det_ext(&ts[..ndl], &ix.ctab[ci][..ndl], &gp.levels[..ndl], self.alr, &mut x.lo, &mut x.hi) };
             let budget = (256 * IHMAX - 3 * units as i64) as f64;
-            ((s * (1.0 + 1.0 / 512.0) / budget).max(m * (1.0 + 1.0 / 512.0) / 65533.0) as f32).max(1e-30)
+            (((s * (1.0 + 1.0 / 512.0) / budget).max(m * (1.0 + 1.0 / 512.0) / 65533.0) as f32).max(1e-30), Some(x))
         } else {
-            int_sigma(&self.w, &gp.levels[..ndl], &ix.etab)
+            (int_sigma(&self.w, &gp.levels[..ndl], &ix.etab), None)
         };
-        self.int = Some(IntDet { sigma, rt: vec![None; ndl], b: [0.0; NDL_MAX], e: [0.0; NDL_MAX], q: [0.0; NDL_MAX] });
+        self.int = Some(IntDet { sigma, rt: vec![None; ndl], b: [0.0; NDL_MAX], e: [0.0; NDL_MAX], q: [0.0; NDL_MAX], ext });
     }
 }
 
@@ -1234,9 +1249,28 @@ impl State {
     pub fn recycle(&mut self, cq: &mut CQ2) {
         self.luts.extend(cq.luts.iter_mut().filter_map(|x| x.take()));
     }
-    /// Room for `cap` candidates; accumulators zeroed, lanes past the candidates empty. Everything else is written
-    /// before it is read.
+    /// A state from this thread's finished ones (`give`), its storage kept, else a new one.
+    pub fn take() -> State {
+        STATES.with(|s| s.borrow_mut().pop()).unwrap_or_default()
+    }
+    /// Keep a finished state's storage for the next `take` on this thread (a few at most).
+    pub fn give(self) {
+        STATES.with(|s| {
+            let mut v = s.borrow_mut();
+            if v.len() < 4 {
+                v.push(self);
+            }
+        });
+    }
+    /// Room for `cap` candidates (`reset_for`, every accumulator zeroed).
     pub fn reset(&mut self, cap: usize) {
+        self.reset_for(cap, true, true, true);
+    }
+    /// Room for `cap` candidates, lanes past the candidates empty; zeroed, the accumulators that are read before they
+    /// are written: the integer levels' sums with `int`, else the float deterministic sum, the f64 sum when `verify`,
+    /// and the randomised levels' block sums when `rand` (else `zero_rand` zeroes them once those levels are
+    /// entered: they are not written before). Everything else is written before it is read.
+    pub fn reset_for(&mut self, cap: usize, int: bool, verify: bool, rand: bool) {
         let full = (cap + 2 * BLK) / BLK * BLK;
         let grow = |v: &mut Vec<f32>| {
             if v.len() < full {
@@ -1265,16 +1299,33 @@ impl State {
             self.ist.resize(full * IROWS, 0);
         }
         let used = (cap + BLK - 1) / BLK * BLK + BLK;
-        self.adet[..used].fill(0.0);
-        for b in 0..used / BLK {
-            self.ist[b * BLK * IROWS..b * BLK * IROWS + 2 * BLK].fill(0);
+        if int {
+            for b in 0..used / BLK {
+                self.ist[b * BLK * IROWS..b * BLK * IROWS + 2 * BLK].fill(0);
+            }
+        } else {
+            self.adet[..used].fill(0.0);
         }
-        self.a64[..used].fill(0.0);
-        for j in 0..J {
-            self.aj[j][..used].fill(0.0);
+        if verify {
+            self.a64[..used].fill(0.0);
+        }
+        if rand {
+            self.zero_rand(cap);
         }
         self.idx[cap..used].fill(u32::MAX);
     }
+    /// The randomised levels' block sums of the first `n` slots (and the block after them) zeroed.
+    pub fn zero_rand(&mut self, n: usize) {
+        let used = (n + BLK - 1) / BLK * BLK + BLK;
+        for j in 0..J {
+            self.aj[j][..used].fill(0.0);
+        }
+    }
+}
+
+thread_local! {
+    /// Finished readers' survivor states on this thread (`State::give`), whose storage the next reader takes.
+    static STATES: std::cell::RefCell<Vec<State>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 pub struct RunOut<'a> {
@@ -1664,15 +1715,18 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
     let span = ((cands[cands.len() - 1] + 1 - a0) as usize + BLK - 1) / BLK * BLK;
     let mut aligned = cands.len() as f32 >= span as f32 * occ(0);
     let mut nsurv;
+    // the integer deterministic levels (not where every interval is wanted)
+    let intm = cq.int.is_some() && !matches!(mode, Mode2::Interval(_));
+    // the randomised levels' sums are zeroed when those levels are entered (for the slots left then)
     if aligned {
-        sv.reset(span);
+        sv.reset_for(span, intm, verify, ndl == 0);
         sv.idx[..span].fill(u32::MAX);
         for &i in cands {
             sv.idx[(i - a0) as usize] = i;
         }
         nsurv = span;
     } else {
-        sv.reset(cands.len());
+        sv.reset_for(cands.len(), intm, verify, ndl == 0);
         sv.idx[..cands.len()].copy_from_slice(cands);
         nsurv = cands.len();
     }
@@ -1724,7 +1778,6 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
             };
         }
     }
-    let intm = cq.int.is_some() && !matches!(mode, Mode2::Interval(_));
     if intm {
         // Tout is shared by the deterministic levels, so the fixed term takes their largest factor; a larger factor
         // only lowers Tout. An item taken in must carry its interval (out.iv), which the integer levels do not give,
@@ -1764,6 +1817,10 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         // live slot is kept (verify: its bounds are computed and checked, not used); a later level's bound does not
         // depend on whether an earlier one decided
         let dnodec = l < ndl && mode == Mode2::Thr && cq.ddec >> l & 1 == 0;
+        if l == ndl && ndl > 0 {
+            // the randomised levels' sums of the slots left, before those levels read them
+            sv.zero_rand(nsurv);
+        }
         fmark!(F_LVMISC, ft);
         let w = if l < ndl { &gq.wq[..] } else { &cq.enter_rand(ix, ci, gq, pr, st).wq[..] };
         // the tables below index w and cq.w without bounds checks
@@ -1803,7 +1860,14 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 if cq.gtab {
                     let gt = gq.gtab[l].get_or_init(|| group_tab(w, lp, &ix.etab));
                     fmark!(F_GTAB, ft);
-                    combine_lut(gt, &ix.ctab[ci][l], lp, cq.alr, step, &mut lut);
+                    match (step, cq.int.as_ref().and_then(|id| id.ext.as_ref())) {
+                        // the integer levels' units' extremes, found when the step was
+                        (Some(s), Some(x)) => {
+                            let u0: usize = gp.levels[..l].iter().map(|lp| lp.units).sum();
+                            combine_lut_ext(gt, &ix.ctab[ci][l], lp, cq.alr, s, &x.lo[u0..], &x.hi[u0..], &mut lut);
+                        }
+                        _ => combine_lut(gt, &ix.ctab[ci][l], lp, cq.alr, step, &mut lut),
+                    }
                 } else {
                     build_lut(&cq.w, lp, &ix.etab, step, &mut lut);
                 }
@@ -1836,14 +1900,8 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
             if id.rt[l].is_none() {
                 let (b, e, sg, d) = (id.b[l], id.e[l], id.sigma as f64, cq.ddial[l] as f64);
                 let dw = cq.dwa[l] as f64 * gp.pconst[l] as f64 * (1.0 + 1e-6);
-                let mut rin = [None; 16];
-                let mut rout = [None; 16];
-                for n in 0..15 {
-                    let x = dw * gp.ntab[l][n] as f64 + cq.ewdet as f64;
-                    rin[n] = Some((x + e - b) / sg);
-                    rout[n] = Some((b + e + d * x) / sg);
-                }
-                id.rt[l] = Some(rtab(&rin, &rout));
+                // per norm code n < 15, x = dw ntab[n] + ewdet; in (x + e - b) / sg, out (b + e + d x) / sg
+                id.rt[l] = Some(rtab_det(dw, &gp.ntab[l], cq.ewdet as f64, b, e, d, sg));
             }
         }
         fmark!(F_RTAB, ft);
@@ -1890,9 +1948,9 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         }
         let lr = l.wrapping_sub(ndl);
         if l >= ndl {
+            let kd = &gp.kdmx()[lr];
             for &j in &gp.thchg[lr] {
-                let e = eta_steps(gp.kstep[lr][j]);
-                dmxj[j] = (e / (1.0 - e) + 1e-6) as f32;
+                dmxj[j] = kd[j];
             }
         }
         if aligned {
@@ -4165,14 +4223,23 @@ pub struct KnnReader<'a> {
     qq: Option<f64>,
     /// the next cluster's coefficients on its order directions when the caller has them (`visit` takes them)
     pub coef: Option<[f32; super::order::R_MAX]>,
+    /// a cluster's candidates (local indices), the storage kept from cluster to cluster
+    cands: Vec<u32>,
     pub st: Stats,
+}
+
+/// The survivor state goes back to its thread for the next reader (`State::give`).
+impl Drop for KnnReader<'_> {
+    fn drop(&mut self) {
+        std::mem::take(&mut self.sv).give();
+    }
 }
 
 impl<'a> KnnReader<'a> {
     pub fn new(ix: &'a Index2, pr: &'a Prep2, vis: Option<&'a Vis2>, kk: usize, plan: Plan, st: Stats) -> KnnReader<'a> {
         assert!(matches!(ix.full, Full2::Real { .. }), "approximate k-NN scores from stored vectors");
         let top = TopK { kk, h: std::collections::BinaryHeap::with_capacity(kk + 1) };
-        KnnReader { ix, pr, vis, kk, plan, top, sv: State::default(), rows_in: Vec::new(), pend: Vec::new(), flat: Vec::new(), zcl: Vec::new(), z: (0.0, 0.0, 0.0), width: None, qq: None, coef: None, st }
+        KnnReader { ix, pr, vis, kk, plan, top, sv: State::take(), rows_in: Vec::new(), pend: Vec::new(), flat: Vec::new(), zcl: Vec::new(), z: (0.0, 0.0, 0.0), width: None, qq: None, coef: None, cands: Vec::new(), st }
     }
 
     /// The reader with each cluster's deterministic levels on the index path read at its level width for `psi` (at
@@ -4301,16 +4368,19 @@ impl<'a> KnnReader<'a> {
                 }
             }
         }
-        // the visible rows of [d0, d1) from the sorted list, not by testing every row
-        let mut cands: Vec<u32> = match vis {
-            None => (0..(d1 - d0) as u32).map(|i| i + (d0 - c.r0) as u32).collect(),
-            Some(_) => self.vis_rows(d0, d1).iter().map(|&r| r - c.r0 as u32).collect(),
-        };
+        // the visible rows of [d0, d1) from the sorted list, not by testing every row (into the reader's storage)
+        let mut cands = std::mem::take(&mut self.cands);
+        cands.clear();
+        match vis {
+            None => cands.extend((0..(d1 - d0) as u32).map(|i| i + (d0 - c.r0) as u32)),
+            Some(_) => cands.extend(self.vis_rows(d0, d1).iter().map(|&r| r - c.r0 as u32)),
+        }
         if !self.top.full() && cands.len() > kk - self.top.h.len() {
             // enough here to fill the k best: score the items nearest the centre direction (largest key), then run the
             // rest against the k-th of those
-            let first = cands.split_off(cands.len() - (kk - self.top.h.len()));
-            let rows: Vec<u32> = first.iter().map(|&i| (c.r0 + i as usize) as u32).collect();
+            let keep = cands.len() - (kk - self.top.h.len());
+            let rows: Vec<u32> = cands[keep..].iter().map(|&i| (c.r0 + i as usize) as u32).collect();
+            cands.truncate(keep);
             self.st.touched += rows.len() as u64;
             self.top.score(ix, pr, &rows, &mut self.st);
         }
@@ -4345,7 +4415,7 @@ impl<'a> KnnReader<'a> {
                 self.pend.extend(cands.iter().map(|&i| (c.r0 + i as usize) as u32));
             }
         }
-        drop(cands);
+        self.cands = cands;
         let tf = tick();
         self.top.score(ix, pr, &self.rows_in, &mut self.st);
         self.top.score(ix, pr, &self.pend, &mut self.st);
@@ -4375,9 +4445,9 @@ impl<'a> KnnReader<'a> {
     /// The k best (score, entity), best first (the lower entity first among equal scores), and the work done.
     pub fn finish(mut self) -> (Vec<(f64, u32)>, Stats) {
         self.flush();
-        let mut ents: Vec<(f64, u32)> = self.top.h.into_iter().map(|x| (x.0 .0, x.0 .1)).collect();
+        let mut ents: Vec<(f64, u32)> = std::mem::take(&mut self.top.h).into_iter().map(|x| (x.0 .0, x.0 .1)).collect();
         ents.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap().then(a.1.cmp(&b.1)));
-        (ents, self.st)
+        (ents, std::mem::take(&mut self.st))
     }
 }
 

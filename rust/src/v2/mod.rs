@@ -619,6 +619,8 @@ pub struct GroupPlan2 {
     /// 8-bit kappa codes: ktab[c] = khl[1][c >> 4] * khl[0][c & 15] in f32 (4-bit codes read ktab[..16])
     pub khl: Vec<[[[f32; 16]; 2]; J]>,
     pub kstep: Vec<[f64; J]>, // kappa code steps per octave, per rise
+    /// per randomised level and block, a decoded kappa's relative rounding bound from its grid (`kdmx`), found once
+    pub kdmx_: std::sync::OnceLock<Vec<[f32; J]>>,
     pub kbits: Vec<[u8; J]>,  // kappa code bits (4 or 8), per rise
     pub rrow: Vec<Vec<usize>>, // per rand level, per rising block (thchg order): first scalar row of that rise
     pub ystep: [f64; J],
@@ -755,6 +757,17 @@ fn quant_basis(v: &[f32], n: usize) -> (Vec<i8>, Vec<f64>, Vec<f64>, Vec<f64>, f
 }
 
 impl GroupPlan2 {
+    /// Per randomised level and block, the relative rounding bound of a kappa decoded from its grid (eta / (1 - eta),
+    /// eta = `eta_steps` of its steps per octave) plus 1e-6, as the reader's bounds take it; found on first use.
+    pub fn kdmx(&self) -> &[[f32; J]] {
+        self.kdmx_.get_or_init(|| {
+            self.kstep.iter().map(|r| std::array::from_fn(|j| {
+                let e = eta_steps(r[j]);
+                (e / (1.0 - e) + 1e-6) as f32
+            })).collect()
+        })
+    }
+
     fn new(p: &Params, prof: &[f64], g: usize, dt_: &DetTab, et: &mut ExpTab, tof: &dyn Fn(f64) -> f64, design_c: Option<&[f64]>) -> GroupPlan2 {
         let m = &p.meta;
         let n = m.n;
@@ -889,6 +902,7 @@ impl GroupPlan2 {
             ktab: vec![[[0.0; 256]; J]; nr],
             khl: vec![[[[0.0; 16]; 2]; J]; nr],
             kstep: vec![[256.0; J]; nr],
+            kdmx_: std::sync::OnceLock::new(),
             kbits: vec![[8; J]; nr],
             rrow: Vec::new(),
             rdepth,
@@ -939,6 +953,8 @@ impl GroupPlan2 {
                 self.ytab[j][c] = self.yhl[j][1][c >> 4] * self.yhl[j][0][c & 15];
             }
         }
+        // the kappa bounds follow the grids set here
+        self.kdmx_ = std::sync::OnceLock::new();
         for lr in 0..tq.len() {
             for j in 0..J {
                 for c in 0..15 {
