@@ -101,8 +101,8 @@ pub const SHARES: [u64; 4] = [1, 4, 16, 64];
 ///   basis and what follows from them, `get_gq2`; no rotation);
 /// - `rot_us`: a group's rotations alone (`get_rot`), which a randomised level needs: threshold queries charge
 ///   `grp_us + rot_us` per group (`Charges`), though `run_planned` sets their groups up together (`setup_groups`, each
-///   rotation's rows read once for 8 groups), whose cost per group it does not time; k-NN buys them per group when its
-///   clusters' randomised levels pay (`KnnReader::gated`);
+///   rotation's rows read and widened once for 4 or 8 groups, `q::ROT_G`), whose cost per group it does not time; k-NN
+///   buys them per group when its clusters' randomised levels pay (`KnnReader::gated`);
 /// - `rcl_us`, `rrow_us`: the randomised levels on the rows k-NN's deterministic levels leave, at the query's dial for
 ///   `PSI` (the group rotated): their fixed cost per cluster and their cost per row entering them, the stored vectors
 ///   of the rows they keep included (`q::RandGate`);
