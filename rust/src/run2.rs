@@ -2982,11 +2982,14 @@ mod tests {
                     assert!(same_post(&post_fused_any(&ix.groups[g], n, ndl, &norot[g].qv), &norot[g], n, ndl), "post fused, {ndl} levels, query {qi}, group {g}");
                 }
                 let xs: Vec<&GQ2> = norot.iter().collect();
-                // a query's groups rotated when first read: every group set up and not yet rotated, in one pass
+                // a query's groups rotated when first read (get_rot: each group alone, when one of its clusters first
+                // reaches a randomised level)
                 let pr2 = prep2(&ix, q);
                 let mut st = Stats::new(ix.meta.nl());
                 let gqs: Vec<&GQ2> = (0..gn).map(|g| get_gq2(&ix, &pr2, g, &mut st)).collect();
-                get_rot(&ix, &pr2, gqs[gn / 2], &mut st);
+                for &gq in &gqs {
+                    get_rot(&ix, &pr2, gq, &mut st);
+                }
                 let deferred: Vec<Rot2> = pr2.gq.iter().map(|x| { let r = x.get().unwrap().rot.get().expect("rotated with the group first read"); Rot2 { wq: r.wq.clone(), l1j: r.l1j } }).collect();
                 for (what, r) in [("group by group", xs.iter().map(|&gq| rotate(&ix, &[gq]).pop().unwrap()).collect()), ("together", rotate(&ix, &xs)), ("when first read", deferred)] {
                     for g in 0..gn {
