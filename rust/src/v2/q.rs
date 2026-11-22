@@ -1262,15 +1262,19 @@ impl State {
             }
         });
     }
-    /// Room for `cap` candidates (`reset_for`, every accumulator zeroed).
+    /// Room for `cap` candidates (`reset_for`), every accumulator zeroed.
     pub fn reset(&mut self, cap: usize) {
-        self.reset_for(cap, true, true, true);
+        self.reset_for(cap, true, true);
+        self.adet[..(cap + BLK - 1) / BLK * BLK + BLK].fill(0.0);
+        for j in 0..J {
+            self.aj[j][..(cap + BLK - 1) / BLK * BLK + BLK].fill(0.0);
+        }
     }
     /// Room for `cap` candidates, lanes past the candidates empty; zeroed, the accumulators that are read before they
-    /// are written: the integer levels' sums with `int`, else the float deterministic sum, the f64 sum when `verify`,
-    /// and the randomised levels' block sums when `rand` (else `zero_rand` zeroes them once those levels are
-    /// entered: they are not written before). Everything else is written before it is read.
-    pub fn reset_for(&mut self, cap: usize, int: bool, verify: bool, rand: bool) {
+    /// are written: the integer levels' sums with `int`, else the float deterministic sum, and the f64 sum when
+    /// `verify`. Everything else is written before it is read (a randomised block's sum starts from 0 at its first
+    /// rise, `RandLv::fresh`).
+    pub fn reset_for(&mut self, cap: usize, int: bool, verify: bool) {
         let full = (cap + 2 * BLK) / BLK * BLK;
         let grow = |v: &mut Vec<f32>| {
             if v.len() < full {
@@ -1309,17 +1313,7 @@ impl State {
         if verify {
             self.a64[..used].fill(0.0);
         }
-        if rand {
-            self.zero_rand(cap);
-        }
         self.idx[cap..used].fill(u32::MAX);
-    }
-    /// The randomised levels' block sums of the first `n` slots (and the block after them) zeroed.
-    pub fn zero_rand(&mut self, n: usize) {
-        let used = (n + BLK - 1) / BLK * BLK + BLK;
-        for j in 0..J {
-            self.aj[j][..used].fill(0.0);
-        }
     }
 }
 
@@ -1507,6 +1501,7 @@ struct RandLv<'a> {
     lr: usize,
     coded: u32, // bit j: block j coded at this level
     rise: u32,  // bit j: block j rises here (its kappa and tan are decoded)
+    fresh: u32, // bit j: block j's first rise (its sum starts from 0)
     row: [usize; J],
     kb8: u32, // bit j: an 8-bit kappa code
     ktab: [&'a [f32; 16]; J],
@@ -1608,7 +1603,8 @@ unsafe fn rand_half<const H: usize>(ix: &Index2, rl: &RandLv, sv: &mut State, sp
         }
         let (kap, vj, aj);
         if rl.rise >> j & 1 == 1 {
-            let a = _mm512_add_ps(ld(&sv.aj[j], o), pv[1 + j][H]);
+            // the block's sum so far (0 at its first rise: nothing has written it)
+            let a = _mm512_add_ps(if rl.fresh >> j & 1 == 1 { _mm512_setzero_ps() } else { ld(&sv.aj[j], o) }, pv[1 + j][H]);
             if rl.st_aj >> j & 1 == 1 {
                 _mm512_storeu_ps(sv.aj[j].as_mut_ptr().add(o), a);
             }
@@ -1719,7 +1715,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
     let intm = cq.int.is_some() && !matches!(mode, Mode2::Interval(_));
     // the randomised levels' sums are zeroed when those levels are entered (for the slots left then)
     if aligned {
-        sv.reset_for(span, intm, verify, ndl == 0);
+        sv.reset_for(span, intm, verify);
         let (first, last) = (cands[0], cands[cands.len() - 1]);
         if (last - first) as usize + 1 == cands.len() {
             // every item of [first, last] (cands ascending): in place, the slots around them empty
@@ -1735,7 +1731,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         }
         nsurv = span;
     } else {
-        sv.reset_for(cands.len(), intm, verify, ndl == 0);
+        sv.reset_for(cands.len(), intm, verify);
         sv.idx[..cands.len()].copy_from_slice(cands);
         nsurv = cands.len();
     }
@@ -1826,10 +1822,6 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         // live slot is kept (verify: its bounds are computed and checked, not used); a later level's bound does not
         // depend on whether an earlier one decided
         let dnodec = l < ndl && mode == Mode2::Thr && cq.ddec >> l & 1 == 0;
-        if l == ndl && ndl > 0 {
-            // the randomised levels' sums of the slots left, before those levels read them
-            sv.zero_rand(nsurv);
-        }
         fmark!(F_LVMISC, ft);
         let w = if l < ndl { &gq.wq[..] } else { &cq.enter_rand(ix, ci, gq, pr, st).wq[..] };
         // the tables below index w and cq.w without bounds checks
@@ -2002,6 +1994,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 lr,
                 coded: bits(&|j| gp.rates[lr][j] > 0.0),
                 rise: bits(&|j| gp.thchg[lr].contains(&j)),
+                fresh: bits(&|j| gp.thchg[lr].contains(&j) && !gp.thchg[..lr].iter().any(|t| t.contains(&j))),
                 row,
                 kb8: bits(&|j| gp.kbits[lr][j] == 8),
                 ktab: std::array::from_fn(|j| gp.ktab[lr][j][..16].try_into().unwrap()),

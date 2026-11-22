@@ -879,7 +879,11 @@ pub struct CTab {
 /// f32 tables of weights w over a level's units.
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn group_tab(w: &[f32], lp: &LevelPlan, et: &ExpTab) -> GTab {
-    let mut g = GTab { t: Vec::with_capacity(lp.units), tmin: Vec::with_capacity(lp.units), tmax: Vec::with_capacity(lp.units), err: Vec::new() };
+    let nunits: usize = lp.parts.iter().map(|p| p.units()).sum();
+    let mut g = GTab { t: Vec::with_capacity(nunits), tmin: Vec::with_capacity(nunits + 8), tmax: Vec::with_capacity(nunits + 8), err: Vec::with_capacity(lp.parts.len()) };
+    // each unit's 16 entries written in place
+    let tp = g.t.as_mut_ptr() as *mut f32;
+    let mut u = 0;
     for part in &lp.parts {
         let mut sabs = 0f64;
         for fs in &part.ufields {
@@ -889,15 +893,16 @@ pub unsafe fn group_tab(w: &[f32], lp: &LevelPlan, et: &ExpTab) -> GTab {
                 let w = *w.get_unchecked(f.widx as usize);
                 let e = f.eid as usize;
                 t = _mm512_fmadd_ps(_mm512_set1_ps(w), _mm512_loadu_ps(et.e.get_unchecked(e).as_ptr()), t);
-                sabs += w.abs() as f64 * (*et.hi.get_unchecked(e)).abs().max((*et.lo.get_unchecked(e)).abs()) as f64;
+                // |w| max(|hi|, |lo|): the codebook's largest magnitude, found once (ExpTab::amax)
+                sabs += w.abs() as f64 * *et.amax.get_unchecked(e) as f64;
             }
-            let mut a = [0f32; 16];
-            _mm512_storeu_ps(a.as_mut_ptr(), t);
-            g.t.push(a);
+            _mm512_storeu_ps(tp.add(16 * u), t);
+            u += 1;
         }
         // each entry: at most 4 fields, a rounded product and sum each
         g.err.push(8.0 * U32 * sabs * (1.0 + 1e-6));
     }
+    g.t.set_len(u);
     // the units' extremes, eight at a time
     let nu = g.t.len();
     g.tmin.resize(nu + 8, 0.0);

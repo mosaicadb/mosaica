@@ -500,6 +500,8 @@ pub struct ExpTab {
     pub e: Vec<[f32; 16]>,
     pub lo: Vec<f32>,
     pub hi: Vec<f32>,
+    /// the largest magnitude, max(|lo|, |hi|)
+    pub amax: Vec<f32>,
     map: HashMap<[u32; 16], u16>,
 }
 impl ExpTab {
@@ -510,8 +512,10 @@ impl ExpTab {
         }
         let i = self.e.len() as u16;
         self.e.push(v);
-        self.lo.push(v.iter().cloned().fold(f32::INFINITY, f32::min));
-        self.hi.push(v.iter().cloned().fold(f32::NEG_INFINITY, f32::max));
+        let (lo, hi) = (v.iter().cloned().fold(f32::INFINITY, f32::min), v.iter().cloned().fold(f32::NEG_INFINITY, f32::max));
+        self.lo.push(lo);
+        self.hi.push(hi);
+        self.amax.push(hi.abs().max(lo.abs()));
         let _ = nb;
         self.map.insert(key, i);
         i
