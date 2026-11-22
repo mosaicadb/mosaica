@@ -361,8 +361,8 @@ fn f32_rotations_stay_within_their_allowance() {
     let r64: Vec<Vec<f64>> = (0..J).map(|j| crate::util::haar_rotation(gp0.nb[j], crate::index::SEED, j as u64)).collect();
     for j in 0..J {
         let m = gp0.nb[j];
-        assert!(ix.rots32.r[j].iter().zip(&r64[j]).all(|(&a, &b)| a == b as f32), "block {j}: the copy is not R_j rounded to f32");
-        let fro = ix.rots32.r[j].iter().zip(&r64[j]).map(|(&a, &b)| (a as f64 - b).powi(2)).sum::<f64>().sqrt();
+        assert!((0..m * m).all(|e| ix.rots32.get(j, e / m, e % m) == r64[j][e] as f32), "block {j}: the copy is not R_j rounded to f32");
+        let fro = (0..m * m).map(|e| (ix.rots32.get(j, e / m, e % m) as f64 - r64[j][e]).powi(2)).sum::<f64>().sqrt();
         assert!(ix.rots32.rho[j] >= fro && ix.rots32.rho[j] <= 2f64.powi(-24) * (m as f64).sqrt() * (1.0 + 1e-6), "block {j}: rho {} against ||N||_F {fro}", ix.rots32.rho[j]);
     }
     let mut worst = 0f64;
@@ -392,7 +392,8 @@ fn f32_rotations_stay_within_their_allowance() {
         for _ in 0..4 {
             let x: Vec<f64> = (0..m).map(|_| rng.gen::<f64>() * 2.0 - 1.0).collect();
             let xn = x.iter().map(|v| v * v).sum::<f64>().sqrt();
-            let err: f64 = (0..m).map(|a| (unsafe { row32(&r32.r[0][a * m..(a + 1) * m], &x) } - dot_ref(&r[a * m..(a + 1) * m], &x)).abs()).sum();
+            let y = rot_rows(&r32.p[0], m, &[&x]);
+            let err: f64 = (0..m).map(|a| (y[a] - dot_ref(&r[a * m..(a + 1) * m], &x)).abs()).sum();
             let allow = r32.slot[0] * xn;
             assert!(err <= allow, "Haar {m}: |R~x - Rx|_1 = {err:e} above sqrt(n) (rho + eta) |x| = {allow:e}");
             worst_big = worst_big.max(err / allow);
@@ -988,7 +989,7 @@ fn same_index(a: &Index2, b: &Index2) {
     };
     assert_eq!(esc(a), esc(b));
     assert_eq!((f32b(&a.centres32), f64b(&a.anchors), f64b(&a.apm), f32b(&a.hi), f32b(&a.lo)), (f32b(&b.centres32), f64b(&b.anchors), f64b(&b.apm), f32b(&b.hi), f32b(&b.lo)));
-    assert_eq!(a.rots32.r.iter().map(|r| r.iter().map(|x| x.to_bits()).collect::<Vec<_>>()).collect::<Vec<_>>(), b.rots32.r.iter().map(|r| r.iter().map(|x| x.to_bits()).collect::<Vec<_>>()).collect::<Vec<_>>());
+    assert_eq!(a.rots32.p.iter().map(|r| r.iter().map(|x| x.to_bits()).collect::<Vec<_>>()).collect::<Vec<_>>(), b.rots32.p.iter().map(|r| r.iter().map(|x| x.to_bits()).collect::<Vec<_>>()).collect::<Vec<_>>());
     assert_eq!((f64b(&a.rots32.rho), f64b(&a.rots32.slot), a.plan_h), (f64b(&b.rots32.rho), f64b(&b.rots32.slot), b.plan_h));
     assert_eq!((a.etab.e.iter().map(|e| f32b(e)).collect::<Vec<_>>(), f32b(&a.etab.lo), f32b(&a.etab.hi)), (b.etab.e.iter().map(|e| f32b(e)).collect::<Vec<_>>(), f32b(&b.etab.lo), f32b(&b.etab.hi)));
     for (x, y) in a.cl.iter().zip(&b.cl) {

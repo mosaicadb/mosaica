@@ -1235,6 +1235,9 @@ impl FromIterator<((u8, u8, u32), f32)> for Esc {
     }
 }
 
+/// Rows of a rotation's f32 copy per packed panel (`Rots32::p`).
+pub const ROT_PANEL: usize = 32;
+
 /// The query side's rotations of the randomised blocks: each block's Haar matrix R_j (f64, regenerated from the seed,
 /// `plans`) rounded to f32, and per block the allowance its use costs (`notes/03-randomised.md` Proposition 3.25, the
 /// rotations track's E1). Every item is encoded against R_j itself (the build rule: the codeword, kappa and tan phi are
@@ -1257,8 +1260,11 @@ impl FromIterator<((u8, u8, u32), f32)> for Esc {
 /// depth 8, n_j = 768) times sqrt(n_j)/||o|| (2 to 4, item 2) and ||x_j||/||x_j - alpha m_j||: about 0.1 to 0.3% at
 /// depth 8 and 0.001% at depth 1, at the rms tan phi.
 pub struct Rots32 {
-    /// row-major n_j x n_j, R_j rounded to nearest f32
-    pub r: Vec<Vec<f32>>,
+    /// Per block, R_j rounded to nearest f32 and packed for the products (`q::rot_rows`): its rows in panels of
+    /// `ROT_PANEL` (the last panel the rows left), each panel column by column, so that a product reads each panel's
+    /// columns in turn, contiguous. Entry (a, k) of block j is at `p[j][a0 * n_j + k * w + a - a0]`, a0 = a - a %
+    /// ROT_PANEL the panel's first row and w its width (`Rots32::get`).
+    pub p: Vec<Vec<f32>>,
     /// rho_j >= ||R~_j - R_j||_2 (its Frobenius norm)
     pub rho: [f64; J],
     /// sqrt(n_j) (rho_j + eta_j): the slot's allowance per unit of ||x_j||
@@ -1269,7 +1275,7 @@ impl Rots32 {
     pub fn new(rots: &[Vec<f64>]) -> Rots32 {
         let up = 1.0 + 1e-6;
         let u = f64::EPSILON / 2.0;
-        let mut out = Rots32 { r: Vec::with_capacity(J), rho: [0.0; J], slot: [0.0; J] };
+        let mut out = Rots32 { p: Vec::with_capacity(J), rho: [0.0; J], slot: [0.0; J] };
         for (j, r) in rots.iter().enumerate() {
             let m = (r.len() as f64).sqrt().round() as usize;
             assert_eq!(m * m, r.len(), "a rotation that is not square");
@@ -1280,15 +1286,36 @@ impl Rots32 {
             let gamma = m as f64 * u / (1.0 - m as f64 * u);
             out.rho[j] = rho;
             out.slot[j] = (m as f64).sqrt() * (rho + gamma * fro) * up;
-            out.r.push(r32);
+            let mut p = vec![0f32; m * m];
+            for a0 in (0..m).step_by(ROT_PANEL) {
+                let w = ROT_PANEL.min(m - a0);
+                for k in 0..m {
+                    for a in a0..a0 + w {
+                        p[a0 * m + k * w + a - a0] = r32[a * m + k];
+                    }
+                }
+            }
+            out.p.push(p);
         }
         out
     }
 
+    /// n_j, block j's size.
+    pub fn n(&self, j: usize) -> usize {
+        (self.p[j].len() as f64).sqrt().round() as usize
+    }
+
+    /// Entry (a, k) of block j's f32 copy, row a and column k.
+    pub fn get(&self, j: usize, a: usize, k: usize) -> f32 {
+        let m = self.n(j);
+        let a0 = a - a % ROT_PANEL;
+        self.p[j][a0 * m + k * ROT_PANEL.min(m - a0) + a - a0]
+    }
+
     /// A line for the open's log: the copy's bytes and each block's size, rho and slot.
     pub fn describe(&self) -> String {
-        let bytes: usize = self.r.iter().map(|r| 4 * r.len()).sum();
-        let blocks: Vec<String> = self.r.iter().enumerate().map(|(j, r)| format!("{} rho {:.2e} slot {:.2e}", (r.len() as f64).sqrt() as usize, self.rho[j], self.slot[j])).collect();
+        let bytes: usize = self.p.iter().map(|r| 4 * r.len()).sum();
+        let blocks: Vec<String> = (0..self.p.len()).map(|j| format!("{} rho {:.2e} slot {:.2e}", self.n(j), self.rho[j], self.slot[j])).collect();
         format!("rotations: the f32 copy, {:.2} MB (the f64 matrices dropped); blocks {}", bytes as f64 / 1e6, blocks.join(", "))
     }
 }

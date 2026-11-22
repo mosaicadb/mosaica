@@ -463,88 +463,116 @@ pub unsafe fn dot64v(a: &[f64], b: &[f64]) -> f64 {
     r
 }
 
-/// Vectors (groups) that `rows32` takes at once, sharing each widened row chunk. Two is enough to bring the threshold
-/// queries' batched rotations near dgemm's speed; four ran the following per-cluster work of an exact query 2 to 4%
-/// slower on the Xeon this was timed on (its FMA bursts slow the core for what follows; in-process A/B, yahoo), two
-/// within 0 to 2%.
-pub const ROT_G: usize = 2;
+/// f64 lanes per vector: 8 on AVX-512, 4 on AVX2.
+#[cfg(target_feature = "avx512f")]
+pub const ROT_W: usize = 8;
+#[cfg(not(target_feature = "avx512f"))]
+pub const ROT_W: usize = 4;
+/// The products' register tile on a batch of groups (`setup_groups`): ROT_BV vectors of rows (rows widened to f64 once
+/// for the batch) times ROT_BG groups. AVX-512: 16 rows x 8 groups, 16 sums, 2 row vectors and a broadcast in 19 of the
+/// 32 registers. AVX2: 8 rows x 6 groups, 12 sums, 2 row vectors and a broadcast in 15 of the 16. Each row chunk serves
+/// ROT_BG groups and each group's entry ROT_BV * ROT_W rows.
+pub const ROT_BV: usize = 2;
+#[cfg(target_feature = "avx512f")]
+pub const ROT_BG: usize = 8;
+#[cfg(not(target_feature = "avx512f"))]
+pub const ROT_BG: usize = 6;
 
-/// One row of a rotation's f32 copy times G vectors, row . xs[g]: the row's entries widened to f64 (exactly) once for
-/// all G, and per vector two 8-lane f64 sums over 16 columns at a time, one more 8-column step into the first, their
-/// reduction, then the remaining columns in order. Each vector's sums are the same operations whatever G and the other
-/// vectors, so a group's rotated weights do not depend on the groups rotated with it. Within gamma_n sum |row_k x_k| of
-/// the exact value, as any order of f64 sums of n products (`Rots32`).
+/// One panel's products, y[(v * ROT_W + l) * m + g] = (row v * ROT_W + l of the panel) . xs[g] for V vectors of rows
+/// and G groups: the panel's columns c (f32, widened as read; or with WIDE f64, widened beforehand: the same values),
+/// column k's V vectors at c + k * stride, and each sum the f64 products added one column after the other, k = 0 to
+/// n - 1, from 0, by fused multiply-adds (each lane's own chain). Every output is that chain whatever V, G and WIDE (and
+/// on AVX2 and AVX-512 alike, and as `rot_scalar` gives it), so a group's rotated weights do not depend on the groups
+/// rotated with it nor on the path (`get_rot` alone, `setup_groups` in batches). Within gamma_n sum |r_k x_k| of the
+/// exact value, as any order of f64 sums of n products (`Rots32`).
 #[cfg(target_feature = "avx512f")]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
-pub unsafe fn rows32<const G: usize>(row: &[f32], xs: &[&[f64]; G]) -> [f64; G] {
-    let n = xs[0].len();
-    debug_assert!(row.len() >= n && xs.iter().all(|x| x.len() == n));
-    let r = row.as_ptr();
-    let mut s = [[_mm512_setzero_pd(); 2]; G];
-    let mut i = 0;
-    while i + 16 <= n {
-        let (r0, r1) = (_mm512_cvtps_pd(_mm256_loadu_ps(r.add(i))), _mm512_cvtps_pd(_mm256_loadu_ps(r.add(i + 8))));
-        for g in 0..G {
-            let x = xs[g].as_ptr();
-            s[g][0] = _mm512_fmadd_pd(r0, _mm512_loadu_pd(x.add(i)), s[g][0]);
-            s[g][1] = _mm512_fmadd_pd(r1, _mm512_loadu_pd(x.add(i + 8)), s[g][1]);
+pub unsafe fn rot_panel<const V: usize, const G: usize, const WIDE: bool>(c: *const u8, stride: usize, xs: [*const f64; G], n: usize, y: *mut f64, m: usize) {
+    let mut s = [[_mm512_setzero_pd(); G]; V];
+    let mut rv = [_mm512_setzero_pd(); V];
+    for k in 0..n {
+        for v in 0..V {
+            rv[v] = if WIDE { _mm512_loadu_pd((c as *const f64).add(k * stride + v * 8)) } else { _mm512_cvtps_pd(_mm256_loadu_ps((c as *const f32).add(k * stride + v * 8))) };
         }
-        i += 16;
-    }
-    if i + 8 <= n {
-        let r0 = _mm512_cvtps_pd(_mm256_loadu_ps(r.add(i)));
         for g in 0..G {
-            s[g][0] = _mm512_fmadd_pd(r0, _mm512_loadu_pd(xs[g].as_ptr().add(i)), s[g][0]);
-        }
-        i += 8;
-    }
-    let mut v = [0f64; G];
-    for g in 0..G {
-        v[g] = _mm512_reduce_add_pd(_mm512_add_pd(s[g][0], s[g][1]));
-        for k in i..n {
-            v[g] += *r.add(k) as f64 * xs[g][k];
-        }
-    }
-    v
-}
-
-/// One row of a rotation's f32 copy times G vectors, row . xs[g]: the row's entries widened to f64 (exactly) once for
-/// all G, and per vector four 4-lane f64 sums over 16 columns at a time, their reduction, then the remaining columns in
-/// order. Each vector's sums are the same operations whatever G and the other vectors, so a group's rotated weights do
-/// not depend on the groups rotated with it. Within gamma_n sum |row_k x_k| of the exact value, as any order of f64
-/// sums of n products (`Rots32`).
-#[cfg(not(target_feature = "avx512f"))]
-#[target_feature(enable = "avx2,fma")]
-pub unsafe fn rows32<const G: usize>(row: &[f32], xs: &[&[f64]; G]) -> [f64; G] {
-    let n = xs[0].len();
-    debug_assert!(row.len() >= n && xs.iter().all(|x| x.len() == n));
-    let r = row.as_ptr();
-    let mut s = [[_mm256_setzero_pd(); 4]; G];
-    let mut i = 0;
-    while i + 16 <= n {
-        let rv: [__m256d; 4] = std::array::from_fn(|k| _mm256_cvtps_pd(_mm_loadu_ps(r.add(i + 4 * k))));
-        for g in 0..G {
-            let x = xs[g].as_ptr();
-            for k in 0..4 {
-                s[g][k] = _mm256_fmadd_pd(rv[k], _mm256_loadu_pd(x.add(i + 4 * k)), s[g][k]);
+            let xb = _mm512_set1_pd(*xs[g].add(k));
+            for v in 0..V {
+                s[v][g] = _mm512_fmadd_pd(rv[v], xb, s[v][g]);
             }
         }
-        i += 16;
     }
-    let mut v = [0f64; G];
-    for g in 0..G {
-        v[g] = hsum_pd(_mm256_add_pd(_mm256_add_pd(s[g][0], s[g][1]), _mm256_add_pd(s[g][2], s[g][3])));
-        for k in i..n {
-            v[g] += *r.add(k) as f64 * xs[g][k];
+    let mut t = [0f64; 8];
+    for v in 0..V {
+        for g in 0..G {
+            _mm512_storeu_pd(t.as_mut_ptr(), s[v][g]);
+            for (l, &x) in t.iter().enumerate() {
+                *y.add((v * 8 + l) * m + g) = x;
+            }
         }
     }
-    v
 }
 
-/// One output of a rotation's f32 copy, row . x (`rows32` for one vector).
+/// One panel's products (see the AVX-512 form), 4 rows per vector.
+#[cfg(not(target_feature = "avx512f"))]
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn rot_panel<const V: usize, const G: usize, const WIDE: bool>(c: *const u8, stride: usize, xs: [*const f64; G], n: usize, y: *mut f64, m: usize) {
+    let mut s = [[_mm256_setzero_pd(); G]; V];
+    let mut rv = [_mm256_setzero_pd(); V];
+    for k in 0..n {
+        for v in 0..V {
+            rv[v] = if WIDE { _mm256_loadu_pd((c as *const f64).add(k * stride + v * 4)) } else { _mm256_cvtps_pd(_mm_loadu_ps((c as *const f32).add(k * stride + v * 4))) };
+        }
+        for g in 0..G {
+            let xb = _mm256_set1_pd(*xs[g].add(k));
+            for v in 0..V {
+                s[v][g] = _mm256_fmadd_pd(rv[v], xb, s[v][g]);
+            }
+        }
+    }
+    let mut t = [0f64; 4];
+    for v in 0..V {
+        for g in 0..G {
+            _mm256_storeu_pd(t.as_mut_ptr(), s[v][g]);
+            for (l, &x) in t.iter().enumerate() {
+                *y.add((v * 4 + l) * m + g) = x;
+            }
+        }
+    }
+}
+
+/// One row's product as `rot_panel` computes each lane: column after column from 0, by fused multiply-adds (`mul_add`
+/// is one rounding, as the vector form's).
 #[inline]
-pub unsafe fn row32(row: &[f32], x: &[f64]) -> f64 {
-    rows32::<1>(row, &[x])[0]
+fn rot_scalar(c: &[f32], stride: usize, n: usize, x: &[f64]) -> f64 {
+    let mut t = 0f64;
+    for k in 0..n {
+        t = (c[k * stride] as f64).mul_add(x[k], t);
+    }
+    t
+}
+
+/// `rot_panel` for v vectors of f32 rows (one group, v from 1 to 8; outputs m apart).
+unsafe fn panel_one(v: usize, c: *const u8, stride: usize, x: *const f64, n: usize, y: *mut f64, m: usize) {
+    macro_rules! go {
+        ($($v:literal)*) => {
+            match v {
+                $($v => rot_panel::<$v, 1, false>(c, stride, [x], n, y, m),)*
+                _ => unreachable!("{v} vectors of rows for one group"),
+            }
+        };
+    }
+    go!(1 2 3 4 5 6 7 8)
+}
+
+/// `rot_panel` for v (1 or ROT_BV) vectors of widened rows and ROT_BG groups.
+unsafe fn panel_wide(v: usize, c: *const u8, stride: usize, xs: &[&[f64]], n: usize, y: *mut f64, m: usize) {
+    debug_assert!(xs.len() == ROT_BG);
+    let xp: [*const f64; ROT_BG] = std::array::from_fn(|i| xs[i].as_ptr());
+    match v {
+        1 => rot_panel::<1, ROT_BG, true>(c, stride, xp, n, y, m),
+        ROT_BV => rot_panel::<ROT_BV, ROT_BG, true>(c, stride, xp, n, y, m),
+        _ => unreachable!("{v} vectors of widened rows"),
+    }
 }
 
 /// V_q^T q exactly: int8 basis x (q * 2^24 split into 13-bit halves), i32 sums (vpmaddwd), then one rounding to f64.
@@ -748,40 +776,57 @@ pub fn group_q2r(ix: &Index2, g: usize, pr: &Prep2, rot: bool) -> GQ2 {
     GQ2 { cyc: (t1 - t0, t3 - t1), ..gq }
 }
 
-/// Rows of a rotation the products request ahead of the one they read (about 6 KB, at least one row).
-const ROT_PF_BYTES: usize = 6144;
-
-/// Block j's rotated weights of m groups, y[a * m + i] = R~_j row a . xs[i] (`rows32`: the widened f32 entries in f64
-/// sums), each row read and widened once for `ROT_G` groups, the rows about 6 KB ahead requested meanwhile. A group's
-/// values do not depend on the groups rotated with it, nor on whether k-NN (`rotate`) or a threshold query
-/// (`setup_groups`) rotates it.
+/// Block j's rotated weights of m groups, y[a * m + i] = R~_j row a . xs[i] (`rot_rows`).
 pub fn rot_block(ix: &Index2, j: usize, xs: &[&[f64]]) -> Vec<f64> {
+    rot_rows(&ix.rots32.p[j], ix.groups[0].nb[j], xs)
+}
+
+/// y[a * m + i] = row a of the nbj x nbj f32 matrix packed in p (`Rots32::p`) . xs[i], each in f64 sums of the widened
+/// entries (`rot_panel`), the matrix read once: panel after panel of ROT_PANEL rows, each column by column. One group:
+/// each panel's rows as vectors, widened as read. Several: the panel's rows ROT_BV vectors at a time widened once into
+/// a small f64 buffer, which every ROT_BG groups then read (the panel stays in L1 or L2 meanwhile). A group's values do
+/// not depend on the groups rotated with it, nor on whether k-NN (`get_rot`, one group) or a threshold query
+/// (`setup_groups`, a batch) rotates it.
+pub fn rot_rows(p: &[f32], nbj: usize, xs: &[&[f64]]) -> Vec<f64> {
     let m = xs.len();
-    let r = &ix.rots32.r[j];
-    let nbj = ix.groups[0].nb[j];
-    debug_assert!(r.len() == nbj * nbj && xs.iter().all(|x| x.len() == nbj));
-    let ahead = ROT_PF_BYTES.div_ceil(4 * nbj);
+    assert!(p.len() == nbj * nbj && xs.iter().all(|x| x.len() == nbj));
     let mut y = vec![0f64; nbj * m];
-    // ROT_G vectors at a time, then the rest one by one (each vector's sums are the same either way)
-    let full = m / ROT_G * ROT_G;
-    for c0 in (0..m).step_by(ROT_G) {
-        for a in 0..nbj {
-            if a + ahead < nbj {
-                let p = r[(a + ahead) * nbj..].as_ptr() as *const i8;
-                let mut o = 0;
-                while o < 4 * nbj {
-                    unsafe { _mm_prefetch::<_MM_HINT_T0>(p.add(o)) };
-                    o += 64;
-                }
+    let mut wb = if m >= ROT_BG { vec![0f64; ROT_BV * ROT_W * nbj] } else { Vec::new() };
+    for a0 in (0..nbj).step_by(ROT_PANEL) {
+        let w = ROT_PANEL.min(nbj - a0);
+        // the panel: column k's w entries at c[k * w..]
+        let c = &p[a0 * nbj..(a0 + w) * nbj];
+        // the groups of whole tiles through the widened rows, the others each alone through the f32 panel (from L1 or
+        // L2: the panel was just read)
+        let full = m / ROT_BG * ROT_BG;
+        let v = w / ROT_W;
+        if v > 0 {
+            for i in full..m {
+                unsafe { panel_one(v, c.as_ptr() as *const u8, w, xs[i].as_ptr(), nbj, y.as_mut_ptr().add(a0 * m + i), m) };
             }
-            let row = &r[a * nbj..(a + 1) * nbj];
-            if c0 < full {
-                let v = unsafe { rows32::<ROT_G>(row, &std::array::from_fn(|g| xs[c0 + g])) };
-                y[a * m + c0..a * m + c0 + ROT_G].copy_from_slice(&v);
-            } else {
-                for i in c0..m {
-                    y[a * m + i] = unsafe { row32(row, xs[i]) };
+        }
+        let mut r = 0;
+        if full > 0 {
+            while r + ROT_W <= w {
+                let v = if r + ROT_BV * ROT_W <= w { ROT_BV } else { 1 };
+                let pw = v * ROT_W;
+                for k in 0..nbj {
+                    for (d, &s) in wb[k * pw..(k + 1) * pw].iter_mut().zip(&c[k * w + r..k * w + r + pw]) {
+                        *d = s as f64;
+                    }
                 }
+                for c0 in (0..full).step_by(ROT_BG) {
+                    unsafe { panel_wide(v, wb.as_ptr() as *const u8, pw, &xs[c0..c0 + ROT_BG], nbj, y.as_mut_ptr().add((a0 + r) * m + c0), m) };
+                }
+                r += pw;
+            }
+        } else {
+            r = v * ROT_W;
+        }
+        // rows short of a vector, one at a time
+        for a in a0 + r..a0 + w {
+            for i in 0..m {
+                y[a * m + i] = rot_scalar(&c[a - a0..], w, nbj, xs[i]);
             }
         }
     }
@@ -822,7 +867,8 @@ fn rot2(ix: &Index2, gq: &GQ2, ys: &[Vec<f64>], m: usize, i: usize) -> Rot2 {
 }
 
 /// Set up several groups at once: exact basis products in parallel, then each randomised block's rotation of all the
-/// groups' query weights, the blocks in parallel (`rot_block`: each row read and widened once for `ROT_G` groups).
+/// groups' query weights, the blocks in parallel (`rot_block`: each block's matrix read and widened once for the
+/// batch).
 pub fn setup_groups(ix: &Index2, pr: &Prep2, gs: &[usize], st: &mut Stats) {
     let gs: Vec<usize> = gs.iter().copied().filter(|&g| pr.gq[g].get().is_none()).collect();
     if gs.is_empty() {
