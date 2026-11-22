@@ -174,9 +174,22 @@ pub unsafe fn gather_rows(g: &Gather, base: *const u8, rows: usize, dst: *mut u8
     let m0f = _mm512_set1_epi8(0x0f);
     let mf0 = _mm512_set1_epi8(0xf0u8 as i8);
     let ng = (rows + 3) / 4;
+    // each source block's rows are a stream of `stride` bytes that this loop reads 64 at a time, all sources in step:
+    // their first 256 bytes are read ahead now, then each stream 256 bytes ahead of its reads
+    for s in 0..g.nsrc {
+        let p = base.add(*g.src.get_unchecked(s) as usize * stride);
+        for x in (0..stride.min(256)).step_by(64) {
+            _mm_prefetch::<_MM_HINT_T0>(p.add(x) as *const i8);
+        }
+    }
     for gi in 0..ng {
         let mut t1 = _mm512_setzero_si512();
         let mut t2 = _mm512_setzero_si512();
+        if (gi + 4) * 64 < stride {
+            for s in 0..g.nsrc {
+                _mm_prefetch::<_MM_HINT_T0>(base.add(*g.src.get_unchecked(s) as usize * stride + (gi + 4) * 64) as *const i8);
+            }
+        }
         for s in 0..g.nsrc {
             let (ml, mh) = (*g.mlo.get_unchecked(s), *g.mhi.get_unchecked(s));
             if ml | mh == 0 {
@@ -380,9 +393,22 @@ pub unsafe fn gather_rows(g: &Gather, base: *const u8, rows: usize, dst: *mut u8
     let mf0 = _mm256_set1_epi8(0xf0u8 as i8);
     let (slo, shi) = (bcast16(&g.shlo), bcast16(&g.shhi));
     let np = (rows + 1) / 2;
+    // each source block's rows are a stream of `stride` bytes that this loop reads 32 at a time, all sources in step:
+    // their first 256 bytes are read ahead now, then each stream 256 bytes ahead of its reads
+    for s in 0..g.nsrc {
+        let p = base.add(*g.src.get_unchecked(s) as usize * stride);
+        for x in (0..stride.min(256)).step_by(64) {
+            _mm_prefetch::<_MM_HINT_T0>(p.add(x) as *const i8);
+        }
+    }
     for gi in 0..np {
         let mut t1 = _mm256_setzero_si256();
         let mut t2 = _mm256_setzero_si256();
+        if gi % 2 == 0 && (gi + 8) * 32 < stride {
+            for s in 0..g.nsrc {
+                _mm_prefetch::<_MM_HINT_T0>(base.add(*g.src.get_unchecked(s) as usize * stride + (gi + 8) * 32) as *const i8);
+            }
+        }
         for s in 0..g.nsrc {
             let v = _mm256_loadu_si256(base.add(*g.src.get_unchecked(s) as usize * stride + gi * 32) as *const _);
             t1 = _mm256_or_si256(t1, _mm256_shuffle_epi8(v, _mm256_loadu_si256(g.slo.get_unchecked(s).as_ptr() as *const _)));
