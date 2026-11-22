@@ -2324,17 +2324,29 @@ fn thr_plans() -> [(&'static str, Plan); 2] {
     [("default", Plan::default()), ("index", Plan { mode: PlanMode::Index, ..Plan::default() })]
 }
 
-/// The query's dial leaves the deterministic levels certified (k-NN sets them cluster by cluster, at their level width) and
-/// reads a randomised level at min(1, psi / c) of its half-width; every level is certified when psi is infinite.
+/// Approximate k-NN's index path is lean: no randomised level is read (so no group is rotated by it), and the rows
+/// the deterministic levels leave are scored from their stored vectors; with the index path cheap, some queries have
+/// such rows.
 #[test]
-fn the_query_dial_leaves_the_deterministic_levels_to_the_reader() {
-    let ix = &fixture().ix;
-    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
-    assert!(ad.dial(f64::INFINITY).iter().all(|&d| d == 1.0));
-    let (lo, hi) = (ad.dial(1.0), ad.dial(4.0));
-    assert_eq!(lo.len(), ix.meta.nl());
-    assert!(lo[..ix.meta.ndl()].iter().chain(&hi[..ix.meta.ndl()]).all(|&d| d == 1.0), "{lo:?} {hi:?}");
-    assert!(lo.iter().zip(&hi).all(|(&a, &b)| a > 0.0 && a <= b && b <= 1.0), "{lo:?} {hi:?}");
+fn approximate_knn_reads_no_randomised_level() {
+    let f = fixture();
+    let ix = &f.ix;
+    let (ndl, nl) = (ix.meta.ndl(), ix.meta.nl());
+    let mut past = 0;
+    for m in [fixed_costs(), cheap_index(fixed_costs())] {
+        let ad = adaptive::Adaptive::new(ix, m).unwrap();
+        for q in &f.queries {
+            for (_, bm) in &f.sets {
+                let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+                for psi in [1.0, 2.0, adaptive::PSI, 50.0] {
+                    let st = ad.knn(ix, q, 10, vis.as_ref(), psi, probe_plan()).0.st;
+                    assert!(st.blocks[ndl..].iter().chain(&st.enter[ndl + 1..=nl]).all(|&x| x == 0), "psi {psi}: {:?} {:?}", st.blocks, st.enter);
+                    past += st.enter[ndl];
+                }
+            }
+        }
+    }
+    assert!(past > 0, "no row passed the deterministic levels");
 }
 
 /// The build stores the W2 forms (M and N second moments, gamma at least 0, U above 0 for every cluster with rows); a
@@ -3283,11 +3295,12 @@ fn the_constants_change_the_answer_only_through_a_sigma_and_the_moments() {
 /// group set up and not yet rotated: every query answers (scores to the bit) and works (counters, reads, paths,
 /// modelled costs) exactly as when each group is rotated at its setup and each cluster takes its randomised levels'
 /// inputs when opened. On synth4k under every visible set of the fixture: approximate k-NN at every psi with the index
-/// path at its fixed cost and cheap; exact k-NN (seed, threshold sweep on worker threads, the refiner) at k 1, 10 and
-/// 100 and exact threshold queries, under the default plan and the index path's. A read of a randomised level's inputs
-/// before they are in meets NaN bounds or a short weight vector, so it shows here as different work or a panic. Some
-/// approximate queries set up groups whose clusters reach no randomised level and some reach one, so both the rotation
-/// skipped and the rotation done late are compared.
+/// path at its fixed cost and cheap (lean: its groups are set up and never rotated); a k-NN reader through the
+/// randomised levels (knn2_fast's, its 12 clusters of largest centre score on the index path: its groups rotated late);
+/// exact k-NN (seed, threshold sweep on worker threads, the refiner) at k 1, 10 and 100 and exact threshold queries,
+/// under the default plan and the index path's. A read of a randomised level's inputs before they are in meets NaN
+/// bounds or a short weight vector, so it shows here as different work or a panic. Both the rotation skipped and the
+/// rotation done late are compared.
 #[test]
 fn rotations_when_first_read_change_nothing() {
     use std::sync::atomic::Ordering::Relaxed;
@@ -3306,12 +3319,9 @@ fn rotations_when_first_read_change_nothing() {
         (a, run())
     };
     let (mut skipped, mut reached) = (0, 0);
-    // k-NN through the randomised levels (`Adaptive::lean` off), and lean, which never rotates
-    let ads: Vec<adaptive::Adaptive> = [false, true].into_iter().flat_map(|lean| [fixed_costs(), cheap_index(fixed_costs())].map(|m| {
-        let mut ad = adaptive::Adaptive::new(ix, m).unwrap();
-        ad.lean = lean;
-        ad
-    })).collect();
+    // approximate k-NN (lean: it never reads a randomised level), and a k-NN reader through the randomised levels
+    // (knn2_fast's, here on the index path for the 12 clusters of largest centre score)
+    let ads = [fixed_costs(), cheap_index(fixed_costs())].map(|m| adaptive::Adaptive::new(ix, m).unwrap());
     for (qi, q) in f.queries.iter().enumerate() {
         for (sname, bm) in &f.sets {
             let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
@@ -3322,10 +3332,22 @@ fn rotations_when_first_read_change_nothing() {
                         (format!("{} | {} | {info:?}", ents(&out.ents), counts(&out.st)), out.st)
                     });
                     assert_eq!(a, b, "approximate k-NN, costs {ai}, query {qi}, set {sname}, psi {psi}");
-                    if st.groups > 0 && !ad.lean {
-                        if st.enter[ndl] > 0 { reached += 1 } else { skipped += 1 }
-                    }
+                    skipped += (st.groups > 0) as usize;
                 }
+            }
+            let ((a, _), (b, st)) = both(&|| {
+                let pr = prep2(ix, q).unit();
+                let order = by_centre(ix, &pr, (0..ix.k()).collect());
+                let mut rd = KnnReader::new(ix, &pr, vis.as_ref(), 10, probe_plan(), crate::kernel::Stats::new(ix.meta.nl()));
+                for &ci in order.iter().take(12) {
+                    rd.visit(ci, KnnPath::Index);
+                }
+                let (e, st) = rd.finish();
+                (format!("{} | {}", ents(&e), counts(&st)), st)
+            });
+            assert_eq!(a, b, "k-NN through the randomised levels, query {qi}, set {sname}");
+            if st.groups > 0 {
+                if st.enter[ndl] > 0 { reached += 1 } else { skipped += 1 }
             }
             for (pi, plan) in [Plan::default(), probe_plan()].into_iter().enumerate() {
                 for kk in [1, 10, 100] {
@@ -5087,8 +5109,7 @@ fn study_w_principled() {
                                 cll += &format!("{set} {mode} {psi} {qi} {} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {}\n", r.ci, s(r.t - r.mu), s(r.tau[0]), s(r.tau[1.min(ndl - 1)]), r.built[0] / r.tau[0], r.built[1.min(ndl - 1)] / r.tau[1.min(ndl - 1)], r.dial[0], r.dial[1.min(ndl - 1)], r.alr, holds.contains(&r.ci) as u8);
                             }
                             if miss {
-                                let mut pr = prep2(&ix, q).unit();
-                                pr.dial = ad.dial(psi);
+                                let pr = prep2(&ix, q).unit();
                                 for &e in &truth {
                                     let row = ix.row_of_ent(e);
                                     let ci = cl_of(row);
@@ -5110,6 +5131,7 @@ fn study_w_principled() {
                                     let (mut rin, mut pend) = (Vec::new(), Vec::new());
                                     let mut cq = open_cluster(&ix, ci, gq, &pr, qm, plan, plan.int_det);
                                     cq.ddial[..ndl].copy_from_slice(&r.dial[..ndl]);
+                                    cq.rand_levels = false;
                                     let mut ro = RunOut { rows_in: &mut rin, pend: &mut pend, iv: None };
                                     unsafe { run_cluster(&ix, ci, &pr, gq, &mut cq, &[idx], r.t, Mode2::Thr, false, &mut sv, &mut st, &mut ro) };
                                     let kept = !rin.is_empty() || !pend.is_empty();
@@ -5133,8 +5155,7 @@ fn study_w_principled() {
                             }
                             let (mut pol, mut prl) = (String::new(), String::new());
                             if post.contains(&psi) && vis.is_none() {
-                                let mut pr = prep2(&ix, q).unit();
-                                pr.dial = ad.dial(psi);
+                                let pr = prep2(&ix, q).unit();
                                 let score = |row: usize| unsafe { crate::kernel::dot_f16(&pr.q32, ix.full_row_f16(row)) } as f64;
                                 let mut tv: Vec<f64> = truth.iter().map(|&e| score(ix.row_of_ent(e))).collect();
                                 tv.sort_by(f64::total_cmp);
@@ -5212,153 +5233,4 @@ fn study_w_principled() {
     }
     WIDTH_HOOK_ON.store(false, Ordering::Relaxed);
     *WIDTH_HOOK.write().unwrap() = None;
-}
-
-/// Study (ignored; run by hand on a fit, rebuilt when stale): the approximate k-NN through the randomised levels
-/// against the lean path (`Adaptive::lean`), each with the index's measured constants (`measured_constants`: read from
-/// the index directory's cache, else timed there; DIAG_MEASURE_ONLY stops after that). For each visible set, arm and
-/// psi, over the prep's queries (means per query): recall@10, clusters visited, read directly and on the index path,
-/// groups, stored vectors scored, rows touched, rows entering each level (the last: left by every level read), the
-/// bytes those reads take (a level's codes and scales per row, 2n per stored vector, n^2 per group's basis and 8 sum
-/// nb_j^2 per rotated group), and under PROF the time stamp counter's cycles of the whole query, the stored vectors,
-/// the deterministic and randomised levels' blocks, the tables, the rotations and the group setups. For the arm through
-/// the randomised levels, its index-path clusters by the rows past the deterministic levels: their count, those rows,
-/// the rows the randomised levels drop, and their blocks' cycles. DIAG_DIR, DIAG_PREP, DIAG_SETS (none,...),
-/// DIAG_ARMS (rand,lean), DIAG_PSIS, DIAG_THREADS (3), DIAG_NQ (all), DIAG_OUT (appended).
-#[test]
-#[ignore]
-fn study_lean() {
-    use std::io::Write;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    let env = |k: &str| std::env::var(k).ok();
-    let dir = env("DIAG_DIR").unwrap();
-    let mut log = |s: String| eprintln!("{s}");
-    let (_, ix) = match open(&dir, &OpenOptions::default(), &mut log) {
-        Ok(x) => x,
-        Err(e) => {
-            eprintln!("{e}");
-            rebuild(&dir, &BuildOptions::default(), &mut log).unwrap()
-        }
-    };
-    // DIAG_COSTS: the constants from a file (`Measured::to_kv`'s lines, a cache's too), not the index's cache
-    let m = match env("DIAG_COSTS") {
-        Some(p) => adaptive::Measured::from_kv(&std::fs::read_to_string(p).unwrap()).unwrap(),
-        None => adaptive::measured_constants(&ix, &dir, &mut log).unwrap(),
-    };
-    if env("DIAG_MEASURE_ONLY").is_some() {
-        return;
-    }
-    let prep = env("DIAG_PREP").unwrap();
-    let sets: Vec<String> = env("DIAG_SETS").unwrap_or("none".into()).split(',').map(String::from).collect();
-    let arms: Vec<String> = env("DIAG_ARMS").unwrap_or("rand,lean".into()).split(',').map(String::from).collect();
-    let psis: Vec<f64> = env("DIAG_PSIS").unwrap_or("3,4,5,6,7".into()).split(',').map(|s| s.parse().unwrap()).collect();
-    let threads: usize = env("DIAG_THREADS").map_or(3, |s| s.parse().unwrap());
-    let mut out = env("DIAG_OUT").map(|p| std::fs::OpenOptions::new().create(true).append(true).open(p).unwrap());
-    let kk = 10;
-    let (n, nl, ndl) = (ix.n(), ix.meta.nl(), ix.meta.ndl());
-    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
-    let (qs, d) = qn.rows_f32("queries").unwrap();
-    let mut nq = qs.len() / d;
-    if let Some(x) = env("DIAG_NQ") {
-        nq = nq.min(x.parse().unwrap());
-    }
-    let qsp: Vec<Vec<f32>> = (0..nq).map(|i| {
-        let mut v = vec![0f32; n];
-        v[..d].copy_from_slice(&qs[i * d..(i + 1) * d]);
-        v
-    }).collect();
-    // bytes per row at each level (its codes and its scales), a group's basis and its rotations
-    let gp0 = &ix.groups[0];
-    let bpr: Vec<f64> = (0..nl).map(|l| (gp0.levels[l].units + gp0.levels[l].srows) as f64 * 16.0 / BLK as f64).collect();
-    let rot_b: f64 = (0..J).map(|j| 8.0 * (gp0.nb[j] * gp0.nb[j]) as f64).sum();
-    let head = format!("{dir}: {nq} queries, k {kk}, n {n}, groups {}, levels {nl} ({ndl} deterministic), bytes a row by level {bpr:?}, a group's basis {}, rotations {rot_b}; constants {}",
-                       ix.groups.len(), n * n, m.to_kv().trim().replace('\n', " "));
-    eprintln!("{head}");
-    if let Some(o) = out.as_mut() {
-        writeln!(o, "# {head}").unwrap();
-    }
-    let plan = Plan::default();
-    crate::v2::q::PROF.store(true, Ordering::Relaxed);
-    for set in &sets {
-        let vis_bm: Option<RoaringBitmap> = (set != "none").then(|| crate::util::read_npy(&format!("{prep}/vis_{set}.npy")).i32s().into_iter().map(|x| x as u32).collect());
-        let vis = vis_bm.as_ref().map(|b| Vis2::new(&ix, b));
-        let on = crate::util::read_npy(&if set == "none" { format!("{prep}/order.npy") } else { format!("{prep}/order_{set}.npy") });
-        let (ow, ord) = (on.shape[1], on.i32s());
-        for arm in &arms {
-            let mut ad = adaptive::Adaptive::new(&ix, m).unwrap();
-            ad.lean = arm == "lean";
-            for &psi in &psis {
-                let next = AtomicUsize::new(0);
-                let res: Vec<(usize, Vec<f64>, Vec<ClRec>)> = std::thread::scope(|s| {
-                    let hs: Vec<_> = (0..threads).map(|_| s.spawn(|| {
-                        let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
-                        let mut got = Vec::new();
-                        pool.install(|| loop {
-                            let qi = next.fetch_add(1, Ordering::Relaxed);
-                            if qi >= nq {
-                                break;
-                            }
-                            CL_REC.with(|r| *r.borrow_mut() = Some(Vec::new()));
-                            let c0 = unsafe { core::arch::x86_64::_rdtsc() };
-                            let (o, info) = ad.knn(&ix, &qsp[qi], kk, vis.as_ref(), psi, plan);
-                            let cyc = unsafe { core::arch::x86_64::_rdtsc() } - c0;
-                            let recs = CL_REC.with(|r| r.borrow_mut().take().unwrap());
-                            let truth: std::collections::HashSet<u32> = ord[qi * ow..qi * ow + kk].iter().map(|&e| e as u32).collect();
-                            let recall = o.ents.iter().filter(|x| truth.contains(&x.1)).count() as f64 / kk as f64;
-                            let st = &o.st;
-                            let rotated = recs.iter().filter(|r| r.rot > 0).count() as f64;
-                            let lc = |a: usize, b: usize| st.lcyc[a..b].iter().sum::<u64>() as f64;
-                            let mut v = vec![recall, info.read.len() as f64 + info.batched as f64, info.direct as f64, info.index as f64, info.groups as f64, st.full_reads as f64, st.touched as f64,
-                                             cyc as f64, st.cyc[P_FULL] as f64, lc(0, ndl), lc(ndl, nl), st.cyc[P_TABLES] as f64, (st.cyc[P_ROT] + st.cyc[P_ROTLATE]) as f64,
-                                             (st.cyc[P_BASIS] + st.cyc[P_GPOST]) as f64, st.cyc[P_CLSETUP] as f64, st.cyc[P_INIT] as f64, rotated];
-                            v.extend((0..=nl).map(|l| st.enter[l] as f64));
-                            got.push((qi, v, recs));
-                        });
-                        got
-                    })).collect();
-                    hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
-                });
-                let w = res[0].1.len();
-                let mean: Vec<f64> = (0..w).map(|j| res.iter().map(|x| x.1[j]).sum::<f64>() / nq as f64).collect();
-                let enter = &mean[17..];
-                // bytes: each level's rows, the stored vectors, the groups' bases and the rotations (the index's, shared
-                // by every group: read once by a query that rotates a group)
-                let lvb: f64 = (0..nl).map(|l| enter[l] * bpr[l]).sum();
-                let rotating = res.iter().filter(|x| x.1[16] > 0.0).count() as f64 / nq as f64;
-                let mb = (lvb + mean[5] * 2.0 * n as f64 + mean[4] * (n * n) as f64 + rotating * rot_b) / 1e6;
-                let kc = |x: f64| x / 1e3;
-                let line = format!("{set:<10} {arm:<5} psi={psi}: recall {:.4} visited {:.1} direct {:.1} index {:.1} groups {:.2} (rotation batches {:.2}) stored {:.0} touched {:.0} enter {} past_det {:.0} | MB {:.2} (levels {:.2} stored {:.2}) | kcyc query {:.0} stored {:.0} det {:.0} rand {:.0} tables {:.0} rot {:.0} basis {:.0} clsetup {:.0} init {:.0}",
-                    mean[0], mean[1], mean[2], mean[3], mean[4], mean[16], mean[5], mean[6], enter.iter().map(|x| format!("{x:.0}")).collect::<Vec<_>>().join("/"), enter[ndl], mb, lvb / 1e6, mean[5] * 2.0 * n as f64 / 1e6,
-                    kc(mean[7]), kc(mean[8]), kc(mean[9]), kc(mean[10]), kc(mean[11]), kc(mean[12]), kc(mean[13]), kc(mean[14]), kc(mean[15]));
-                eprintln!("{line}");
-                if let Some(o) = out.as_mut() {
-                    writeln!(o, "{line}").unwrap();
-                }
-                if arm != "lean" && nl > ndl {
-                    // the index-path clusters by the rows past the deterministic levels
-                    let edges = [0u64, 8, 32, 128, 512, u64::MAX];
-                    let mut cells = Vec::new();
-                    for b in 0..edges.len() - 1 {
-                        let rs: Vec<&ClRec> = res.iter().flat_map(|x| &x.2).filter(|r| r.enter[ndl] > edges[b] && r.enter[ndl] <= edges[b + 1]).collect();
-                        if rs.is_empty() {
-                            continue;
-                        }
-                        let sum = |f: &dyn Fn(&ClRec) -> f64| rs.iter().map(|r| f(r)).sum::<f64>();
-                        let (past, left) = (sum(&|r| r.enter[ndl] as f64), sum(&|r| r.enter[nl] as f64));
-                        let rc = sum(&|r| r.lcyc[ndl..nl].iter().sum::<u64>() as f64);
-                        cells.push(format!("({},{}]: {:.2}/q clusters, {:.0} rows past det each, {:.1}% dropped by rand, rand blocks {:.0} cyc a cluster ({:.1} a row past det), rot {:.0} kcyc/q",
-                            edges[b], if edges[b + 1] == u64::MAX { "inf".to_string() } else { edges[b + 1].to_string() }, rs.len() as f64 / nq as f64, past / rs.len() as f64,
-                            100.0 * (past - left) / past.max(1.0), rc / rs.len() as f64, rc / past.max(1.0), sum(&|r| r.rot as f64) / nq as f64 / 1e3));
-                    }
-                    let none = res.iter().flat_map(|x| &x.2).filter(|r| r.enter[ndl] == 0).count();
-                    let line = format!("    clusters with no row past det: {:.2}/q; {}", none as f64 / nq as f64, cells.join("; "));
-                    eprintln!("{line}");
-                    if let Some(o) = out.as_mut() {
-                        writeln!(o, "{line}").unwrap();
-                    }
-                }
-            }
-        }
-    }
-    crate::v2::q::PROF.store(false, Ordering::Relaxed);
 }

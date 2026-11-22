@@ -4270,44 +4270,6 @@ pub fn knn2_fast(ix: &Index2, ap: &Approx, q: &[f32], kk: usize, vis: Option<&Vi
     KnnOut2 { ents, st, t_seed: 0.0, t_sweep: tm.ms(), t_sel: 0.0, npow: ix.meta.npow }
 }
 
-/// Study only (tests): one index-path cluster as `KnnReader` read it, as differences of the reader's counters: its
-/// candidates, the stored vectors its read scored (taken in, left by the levels, and taken in by the key alone), the
-/// rows entering each level (`enter`, `nl + 1` values; the last the rows left by every level read), and the cycles of
-/// the levels' blocks (`lcyc`), the tables (deterministic and randomised together), the rotations done by its read
-/// and its whole read (cycles counted only under `PROF`).
-#[cfg(test)]
-#[derive(Clone, Debug)]
-pub struct ClRec {
-    pub ci: usize,
-    pub cands: usize,
-    pub scored: usize,
-    pub enter: Vec<u64>,
-    pub lcyc: Vec<u64>,
-    pub tables: u64,
-    pub rot: u64,
-    pub runcl: u64,
-}
-
-#[cfg(test)]
-impl ClRec {
-    fn of(ci: usize, cands: usize, scored: usize, st: &Stats) -> ClRec {
-        ClRec { ci, cands, scored, enter: st.enter.clone(), lcyc: st.lcyc.clone(), tables: st.cyc[P_TABLES], rot: st.cyc[P_ROTLATE], runcl: st.cyc[P_RUNCL] }
-    }
-    fn minus(mut self, b: &ClRec, _ndl: usize) -> ClRec {
-        self.scored -= b.scored;
-        self.enter.iter_mut().zip(&b.enter).for_each(|(x, y)| *x -= y);
-        self.lcyc.iter_mut().zip(&b.lcyc).for_each(|(x, y)| *x -= y);
-        (self.tables, self.rot, self.runcl) = (self.tables - b.tables, self.rot - b.rot, self.runcl - b.runcl);
-        self
-    }
-}
-
-#[cfg(test)]
-thread_local! {
-    /// Study only: when Some, `KnnReader` adds a record of each index-path cluster it reads (`ClRec`).
-    pub static CL_REC: std::cell::RefCell<Option<Vec<ClRec>>> = const { std::cell::RefCell::new(None) };
-}
-
 /// How `KnnReader::visit` reads a cluster: by `knn2_fast`'s rule (its visible rows scored directly when the fixed
 /// `COSTS` say the index path's setup would not pay, at most about 129 of them), or as a plan chose. Whatever the path,
 /// a cluster whose visible rows all fit among the k best not yet held is scored directly.
@@ -4562,22 +4524,12 @@ impl<'a> KnnReader<'a> {
                     self.width(ci, gq, &mut cq, psi, coef, t);
                 }
                 self.st.cyc[P_CLSETUP] += tick() - tq;
-                #[cfg(test)]
-                let before = CL_REC.with(|r| r.borrow().is_some()).then(|| ClRec::of(ci, cands.len(), self.pend.len(), &self.st));
                 let mut out = RunOut { rows_in: &mut self.rows_in, pend: &mut self.pend, iv: None };
                 unsafe { run_cluster(ix, ci, pr, gq, &mut cq, &cands, t, Mode2::Thr, false, &mut self.sv, &mut self.st, &mut out) };
                 ft = ftick();
                 self.sv.recycle(&mut cq);
                 drop(cq);
                 fmark!(F_RECYCLE, ft);
-                #[cfg(test)]
-                if let Some(b) = before {
-                    CL_REC.with(|r| {
-                        if let Some(v) = r.borrow_mut().as_mut() {
-                            v.push(ClRec::of(ci, cands.len(), self.rows_in.len() + self.pend.len(), &self.st).minus(&b, ix.meta.ndl()));
-                        }
-                    });
-                }
             } else {
                 self.pend.extend(cands.iter().map(|&i| (c.r0 + i as usize) as u32));
             }

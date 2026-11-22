@@ -34,7 +34,10 @@
 //!   k-th best. Each cluster is read directly or on the
 //!   index path, whichever the measured constants price lower: the index path at the rows its sorted range at the
 //!   running k-th best leaves; a new group's setup is bought once the savings its clusters read directly would have
-//!   had reach its cost (set up when that cluster is read). There is no race: with direct reads batched, the worst a
+//!   had reach its cost (set up when that cluster is read). k-NN's index path is lean (`KnnReader::lean`): the rows
+//!   its deterministic levels leave, at their level width, are scored from their stored vectors, with no randomised
+//!   level and so no group's rotations; reading the randomised levels costs more than the stored vectors they would
+//!   spare, even for clusters with thousands of rows past the deterministic levels. There is no race: with direct reads batched, the worst a
 //!   probe does on a sparse visible set is reading the visible rows cluster by cluster, about a scan.
 //! - a threshold query at t reads the clusters whose u reaches t, after the support table has dropped those wholly
 //!   below t and taken in those wholly above it without a read; each is read exactly as the exact query reads it. The
@@ -89,7 +92,7 @@ pub const SHARES: [u64; 4] = [1, 4, 16, 64];
 ///   stored vector, at visible share 1 / `SHARES[s]`;
 /// - `kcl_us`, `kcut_row_us[s]`: the same as the approximate k-NN reads a cluster (`KnnReader::lean`): the
 ///   deterministic levels at their level width for `PSI` (`KnnReader::with_width`), then the stored vectors of the
-///   rows they leave, no randomised level;
+///   rows they leave, no randomised level (k-NN's index path, `Measured::kindex`);
 /// - `cut_us`: a cluster's sorted range at a k-th best (its centre score in f64, the range, the visible rows in it);
 /// - `grp_us`: a group's setup as k-NN's index path pays it (`KnnReader`: the query's projections on the group's
 ///   basis and what follows from them, `get_gq2`; no rotation);
@@ -604,16 +607,6 @@ pub struct Adaptive {
     low: Vec<f64>,
     /// the pooled within-cluster covariance, whose share of its trace along the query scales the stream's radii
     pooled: super::order::Pooled,
-    /// per randomised level, the spread of a row's error as a share of its certified half-width, the median over the
-    /// groups of 1 / c (its half-width is c times the spread, c the certified constant `GroupPlan2::csgl`); k-NN at psi
-    /// reads each randomised level at psi / c of its half-width (at most the certified width), and each deterministic
-    /// one at its cluster's level width (`KnnReader::with_width`)
-    inv_c: Vec<f64>,
-    ndl: usize,
-    /// k-NN's index path ends at the deterministic levels (`KnnReader::lean`), priced by `Measured::kindex` and a
-    /// group's setup without rotations (the default); else it reads the randomised levels at psi / c, priced as the
-    /// threshold query's reads (`Measured::index`, `grp_us + rot_us`), as before the lean path
-    pub lean: bool,
 }
 
 /// Per cluster, the path a threshold query reads it on and its cost, as k-NN prices it: the index path at the rows
@@ -673,20 +666,7 @@ impl Adaptive {
         let low = (0..ix.k()).map(|c| st.lam[c * r..(c + 1) * r].iter().fold(rest[c], |a, &l| a.min(l as f64)) * (1.0 - 1e-9)).collect();
         let sizes: Vec<usize> = ix.cl.iter().map(|c| c.r1 - c.r0).collect();
         let pooled = super::order::Pooled::new(&st, &sizes, ix.n());
-        let (nl, ndl) = (ix.meta.nl(), ix.meta.ndl());
-        let inv_c: Vec<f64> = (ndl..nl).map(|l| {
-            let mut r: Vec<f64> = ix.groups.iter().filter(|gp| gp.cal.is_some()).map(|gp| 1.0 / gp.csgl[l - ndl] as f64).collect();
-            r.sort_by(f64::total_cmp);
-            r.get(r.len() / 2).copied().unwrap_or(1.0)
-        }).collect();
-        Ok(Adaptive { m, centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c, ndl, lean: true })
-    }
-
-    /// Each level's factor on its half-width for a query at psi (`Prep2::dial`): 1 at a deterministic level (k-NN sets
-    /// it cluster by cluster, `KnnReader::with_width`), min(1, psi / c) at a randomised one; 1 (certified) at psi
-    /// infinite.
-    pub fn dial(&self, psi: f64) -> Vec<f32> {
-        (0..self.ndl).map(|_| 1.0).chain(self.inv_c.iter().map(|&r| if psi.is_finite() { (psi * r).min(1.0) as f32 } else { 1.0 })).collect()
+        Ok(Adaptive { m, centres: Approx::centres(ix), st, rest, top, low, pooled })
     }
 
     /// sigma_c(q) of cluster ci from its stored directions (`p` scratch of r values), the query's f32 values and |q|^2.
@@ -791,9 +771,9 @@ impl Adaptive {
             st.touched += nvis as u64;
             return (out(scan_knn(ix, &pr.q16, &pr.q32, pr.qn, kk, vis), st), info);
         }
-        // scores below are the scaled query's (Prep2::unit), scaled back on the way out
-        let mut pr = pr.unit();
-        pr.dial = self.dial(psi);
+        // scores below are the scaled query's (Prep2::unit), scaled back on the way out; the index path's levels are
+        // read at each cluster's level width (`KnnReader::with_width`), not at the query's dial
+        let pr = pr.unit();
         let tc = tick();
         let qm = self.centres.centre_scores(ix, &pr.q32);
         st.cyc[P_PLAN] += tick() - tc;
@@ -817,21 +797,13 @@ impl Adaptive {
         st.cyc[P_ORDER] += tick() - ts;
         let mut sig = 0;
         let mut anchored = !ix.nukey.is_empty();
-        // the index path as this query reads it: lean (the deterministic levels, no rotation) or through the
-        // randomised levels
-        let lean = self.lean;
-        let (cl_us, grp_us) = if lean { (m.kcl_us, m.grp_us) } else { (m.cl_us, m.grp_us + m.rot_us) };
-        let index_cost = |c: usize, nv: usize, rows: usize| if lean { m.kindex(c, nv, rows) } else { m.index(c, nv, rows) };
         // a group new to this query, and the least the index path can cost a cluster beyond its rows
         let new_group = |g: usize| pr.gq[g].get().is_none();
         // a new group's setup is bought as skis are: while it is not set up, the savings the index path would have
         // given its clusters read directly are summed (`lost`), and the cluster whose saving takes the sum to the
         // setup's cost sets it up (at most twice the best purchase)
         let mut lost = vec![0f64; ix.groups.len()];
-        let mut rd = KnnReader::new(ix, &pr, vis, kk, plan, st).with_width(psi);
-        if lean {
-            rd = rd.lean();
-        }
+        let mut rd = KnnReader::new(ix, &pr, vis, kk, plan, st).with_width(psi).lean();
         // each window cluster's coefficients on its directions, from its sigma (none: the reader computes them)
         let mut wcoef: Vec<Option<[f32; order::R_MAX]>> = Vec::with_capacity(LOOKAHEAD);
         loop {
@@ -905,7 +877,7 @@ impl Adaptive {
             let mut cut = None;
             // the index path, unless it cannot be cheaper: at the rows the sorted range at the running k-th best
             // leaves (every visible row before k items are held), and whether it needs its group set up
-            let (index0, need) = if direct <= m.cut_us + cl_us {
+            let (index0, need) = if direct <= m.cut_us + m.kcl_us {
                 (f64::INFINITY, false)
             } else if kth > f64::NEG_INFINITY && ix.nukey.is_empty() {
                 if !anchored {
@@ -917,16 +889,16 @@ impl Adaptive {
                 let x = Cut2::new(ix, &pr, ci, kth);
                 let c = range_rows(vis, x.range);
                 cut = Some(x);
-                (index_cost(c, nv, rows), c > 0 && new_group(g))
+                (m.kindex(c, nv, rows), c > 0 && new_group(g))
             } else {
-                (index_cost(nv, nv, rows) - m.cut_us, new_group(g))
+                (m.kindex(nv, nv, rows) - m.cut_us, new_group(g))
             };
             let save = direct - index0;
-            let take = save > 0.0 && (!need || lost[g] + save >= grp_us);
+            let take = save > 0.0 && (!need || lost[g] + save >= m.grp_us);
             if need && save > 0.0 && !take {
                 lost[g] += save;
             }
-            let index = index0 + if need { grp_us } else { 0.0 };
+            let index = index0 + if need { m.grp_us } else { 0.0 };
             info.read.push(ci as u32);
             let path = if take {
                 info.index += 1;
