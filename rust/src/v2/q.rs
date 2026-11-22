@@ -1367,13 +1367,13 @@ impl State {
             self.truth.resize(full, 0.0);
             self.a64.resize(full, 0.0);
         }
-        if self.ist.len() < full * IROWS {
-            self.ist.resize(full * IROWS, 0);
+        if self.ist.len() < full / BLK * IBLK {
+            self.ist.resize(full / BLK * IBLK, 0);
         }
         let used = (cap + BLK - 1) / BLK * BLK + BLK;
         if int {
             for b in 0..used / BLK {
-                self.ist[b * BLK * IROWS..b * BLK * IROWS + 2 * BLK].fill(0);
+                self.ist[b * IBLK..b * IBLK + 2 * ISTRIDE].fill(0);
             }
         } else {
             self.adet[..used].fill(0.0);
@@ -1405,7 +1405,7 @@ unsafe fn ld(v: &[f32], i: usize) -> __m512 {
 #[inline(always)]
 unsafe fn cs(v: &mut [f32], w: usize, m: u16, o: usize) {
     let x = _mm512_loadu_ps(v.as_ptr().add(o));
-    _mm512_storeu_ps(v.as_mut_ptr().add(w), _mm512_maskz_compress_ps(m, x));
+    compress_store_ps(v.as_mut_ptr().add(w), m, x);
 }
 #[inline(always)]
 unsafe fn arr(v: __m512) -> [f32; 16] {
@@ -1419,7 +1419,7 @@ unsafe fn arr(v: __m512) -> [f32; 16] {
 unsafe fn push_rows(v: &mut Vec<u32>, idx: *const u32, m: u16, r0: u32) {
     v.reserve(16);
     let x = _mm512_add_epi32(_mm512_loadu_si512(idx as *const _), _mm512_set1_epi32(r0 as i32));
-    _mm512_storeu_si512(v.as_mut_ptr().add(v.len()) as *mut _, _mm512_maskz_compress_epi32(m, x));
+    compress_store_epi32(v.as_mut_ptr().add(v.len()) as *mut i32, m, x);
     v.set_len(v.len() + m.count_ones() as usize);
 }
 
@@ -2368,7 +2368,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                     wpos += 16;
                     continue;
                 }
-                _mm512_storeu_si512(sv.idx.as_mut_ptr().add(w) as *mut _, _mm512_maskz_compress_epi32(m, _mm512_loadu_si512(sv.idx.as_ptr().add(o) as *const _)));
+                compress_store_epi32(sv.idx.as_mut_ptr().add(w) as *mut i32, m, _mm512_loadu_si512(sv.idx.as_ptr().add(o) as *const _));
                 // after the last level read, only the slots are read
                 if l < ndl && l + 1 < nrun {
                     cs(&mut sv.s, w, m, o);
@@ -2408,7 +2408,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                     let iv = _mm512_loadu_si512(sv.idx.as_ptr().add(o) as *const _);
                     let m = !_mm512_cmpeq_epi32_mask(iv, _mm512_set1_epi32(-1));
                     if m != 0 {
-                        _mm512_storeu_si512(sv.idx.as_mut_ptr().add(w) as *mut _, _mm512_maskz_compress_epi32(m, iv));
+                        compress_store_epi32(sv.idx.as_mut_ptr().add(w) as *mut i32, m, iv);
                         if l < ndl {
                             cs(&mut sv.s, w, m, o);
                             cs(&mut sv.mr, w, m, o);

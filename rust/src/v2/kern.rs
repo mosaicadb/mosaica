@@ -558,12 +558,17 @@ fn rtab_pack(ri: &[i64; 16], ro: &[i64; 16], sent: u32) -> RTab {
     r
 }
 
-/// The integer state of the slots is stored by block of 32: six rows of 32 words, Hs, Ls, TinH, TinL, ToutH, ToutL.
+/// The integer state of the slots is stored by block of 32: six rows of 32 words, Hs, Ls, TinH, TinL, ToutH, ToutL,
+/// each followed by 16 words of padding, so that a 16-word store starting anywhere in a row stays in it (`cs_int`).
 pub const IROWS: usize = 6;
+/// Words from one row of the integer state to the next.
+pub const ISTRIDE: usize = 48;
+/// Words of the integer state of one block.
+pub const IBLK: usize = ISTRIDE * IROWS;
 /// Position of field f of slot k in the integer state.
 #[inline(always)]
 pub fn ip(k: usize, f: usize) -> usize {
-    (k / 32) * (32 * IROWS) + f * 32 + (k & 31)
+    (k / 32) * IBLK + f * ISTRIDE + (k & 31)
 }
 
 /// Per-item thresholds for slots 0..n (rounded up to 4; s and mr are read that far) from s and mr:
@@ -670,7 +675,7 @@ unsafe fn mask32(a: __m256i, b: __m256i) -> u32 {
 #[cfg(not(target_feature = "avx512f"))]
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RTab, ist: *mut i16, decide: bool) -> (u32, u32) {
-    let (hs, ls) = (ist, ist.add(32));
+    let (hs, ls) = (ist, ist.add(ISTRIDE));
     let mut acc = [[_mm256_setzero_si256(); 2]; 2];
     for pl in &lut.parts {
         let [(h0, h1), (l0, l1)] = sums16::<2>(codes.add(pl.g0 * 64), [lut.hi.as_ptr().add(pl.g0 * 64), lut.lo.as_ptr().add(pl.g0 * 64)], pl.groups);
@@ -698,7 +703,7 @@ pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RT
     let ril = look16(ld32(&rt.inl), z, idx);
     let roh = look16(ld32(&rt.outh[0]), ld32(&rt.outh[1]), idx);
     let rol = look16(ld32(&rt.outl), z, idx);
-    let ldt = |k: usize, h: usize| _mm256_loadu_si256(ist.add(64 + 32 * k + 16 * h) as *const _);
+    let ldt = |k: usize, h: usize| _mm256_loadu_si256(ist.add(ISTRIDE * (2 + k) + 16 * h) as *const _);
     let (i0, o0) = cmp2w(hv[0], lv[0], [ldt(0, 0), ldt(1, 0), ldt(2, 0), ldt(3, 0)], (rih.0, ril.0), (roh.0, rol.0));
     let (i1, o1) = cmp2w(hv[1], lv[1], [ldt(0, 1), ldt(1, 1), ldt(2, 1), ldt(3, 1)], (rih.1, ril.1), (roh.1, rol.1));
     (mask32(i0, i1), mask32(o0, o1))
@@ -744,9 +749,9 @@ pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RT
         }
     }
     let hv = _mm512_add_epi16(_mm512_loadu_si512(ist as *const _), order32(&acc[0]));
-    let lv = _mm512_add_epi16(_mm512_loadu_si512(ist.add(32) as *const _), order32(&acc[1]));
+    let lv = _mm512_add_epi16(_mm512_loadu_si512(ist.add(ISTRIDE) as *const _), order32(&acc[1]));
     _mm512_storeu_si512(ist as *mut _, hv);
-    _mm512_storeu_si512(ist.add(32) as *mut _, lv);
+    _mm512_storeu_si512(ist.add(ISTRIDE) as *mut _, lv);
     if !decide {
         return (0, 0);
     }
@@ -754,7 +759,7 @@ pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RT
     let m = _mm_set1_epi8(0x0f);
     let idx = _mm512_cvtepu8_epi16(_mm256_set_m128i(_mm_and_si128(_mm_srli_epi16::<4>(r), m), _mm_and_si128(r, m)));
     let lk = |t: &[i16; 32]| _mm512_permutexvar_epi16(idx, _mm512_loadu_si512(t.as_ptr() as *const _));
-    let ldt = |f: usize| _mm512_loadu_si512(ist.add(32 * f) as *const _);
+    let ldt = |f: usize| _mm512_loadu_si512(ist.add(ISTRIDE * f) as *const _);
     cmp2w(hv, lv, [ldt(2), ldt(3), ldt(4), ldt(5)], (lk(&rt.w[0]), lk(&rt.w[1])), (lk(&rt.w[2]), lk(&rt.w[3])))
 }
 
@@ -797,23 +802,29 @@ const fn compress16_lut() -> [[u8; 16]; 256] {
 static C16: [[u8; 16]; 256] = compress16_lut();
 
 /// Move the kept slots of o..o+16 (o a multiple of 16) to slots w.. of the integer state, every row (w <= o: only
-/// slots already read are overwritten).
+/// slots already read are overwritten). Each row's kept words are stored whole from w (16 words: those past the kept
+/// ones land on slots already read, or in the row's padding), and again ending at the next block's start when they
+/// spill over into it (the words before it land in the padding of the row before): no copy of variable length.
 #[cfg(not(target_feature = "avx512f"))]
 #[inline(always)]
 pub unsafe fn cs_int(v: &mut [i16], w: usize, m: u16, o: usize) {
     let (m0, m1) = ((m & 255) as usize, (m >> 8) as usize);
     let (c0, n) = (m0.count_ones() as usize, m.count_ones() as usize);
     let n1 = n.min(32 - (w & 31));
-    let mut buf = [0i16; 24];
+    let (l0, l1) = (_mm_loadu_si128(C16[m0].as_ptr() as *const _), _mm_loadu_si128(C16[m1].as_ptr() as *const _));
+    debug_assert!(ip(w, IROWS - 1) + 16 <= v.len() && ip(o, IROWS - 1) + 16 <= v.len());
+    let p = v.as_mut_ptr();
     for f in 0..IROWS {
-        let x = _mm256_loadu_si256(v.as_ptr().add(ip(o, f)) as *const _);
-        let a = _mm_shuffle_epi8(_mm256_castsi256_si128(x), _mm_loadu_si128(C16[m0].as_ptr() as *const _));
-        let b = _mm_shuffle_epi8(_mm256_extracti128_si256::<1>(x), _mm_loadu_si128(C16[m1].as_ptr() as *const _));
-        _mm_storeu_si128(buf.as_mut_ptr() as *mut _, a);
-        _mm_storeu_si128(buf.as_mut_ptr().add(c0) as *mut _, b);
-        std::ptr::copy_nonoverlapping(buf.as_ptr(), v.as_mut_ptr().add(ip(w, f)), n1);
+        let x = _mm256_loadu_si256(p.add(ip(o, f)) as *const _);
+        let a = _mm_shuffle_epi8(_mm256_castsi256_si128(x), l0);
+        let b = _mm_shuffle_epi8(_mm256_extracti128_si256::<1>(x), l1);
+        let d = p.add(ip(w, f));
+        _mm_storeu_si128(d as *mut _, a);
+        _mm_storeu_si128(d.add(c0) as *mut _, b);
         if n > n1 {
-            std::ptr::copy_nonoverlapping(buf.as_ptr().add(n1), v.as_mut_ptr().add(ip(w + n1, f)), n - n1);
+            let d = p.add(ip(w + n1, f) - n1);
+            _mm_storeu_si128(d as *mut _, a);
+            _mm_storeu_si128(d.add(c0) as *mut _, b);
         }
     }
 }
@@ -1363,7 +1374,7 @@ mod tests {
                 });
             }
             let rt = rtab(&rin, &rout);
-            let mut ist = vec![0i16; 32 * IROWS];
+            let mut ist = vec![0i16; IBLK];
             let mut want = [(0i64, 0i64, false, false); 32];
             for i in 0..32 {
                 let (h, l) = (rnd(3000) as i64, rnd(11000) as i64);
@@ -1407,7 +1418,7 @@ mod tests {
             let (cin, cout, alr) = (4.0 * rnd() - 2.0, 4.0 * rnd() - 2.0, 3.0 * rnd() - 1.5);
             let mag = cin.abs() + cout.abs() + 1.0;
             let sigma = 10f64.powf(-6.0 * rnd() - 1.0);
-            let mut ist = vec![0i16; (n + 32) / 32 * 32 * IROWS];
+            let mut ist = vec![0i16; (n + 32) / 32 * IBLK];
             unsafe { int_thresholds(&s, &mr, n, cin, cout, alr, mag, sigma, &mut ist) };
             let eps = 2f64.powi(-46);
             for k in 0..n {
@@ -1434,13 +1445,13 @@ mod tests {
         let lut = LevelLut { parts: vec![PartLut { j: None, g0: 0, groups, off: 0.0, scale: 1.0, err: 0.0 }], hi: vec![3; groups * 64], lo: vec![7; groups * 64], qsum: 0.0, ext: Vec::new() };
         let rt = rtab(&[Some(100.0); 16], &[Some(100.0); 16]);
         let sp: Vec<u8> = (0..nb * 16).map(|i| (i * 13 % 256) as u8).collect();
-        let mut ist = vec![3i16; 64 * 32 * IROWS];
+        let mut ist = vec![3i16; 64 * IBLK];
         let mut x = 0u32;
         let t = std::time::Instant::now();
         let reps = (200_000 / nb).max(3);
         for _ in 0..reps {
             for b in 0..nb {
-                let (i, o) = unsafe { int_level(codes.as_ptr().add(b * groups * 64), &lut, sp.as_ptr().add(b * 16), &rt, ist.as_mut_ptr().add(b % 64 * 32 * IROWS), true) };
+                let (i, o) = unsafe { int_level(codes.as_ptr().add(b * groups * 64), &lut, sp.as_ptr().add(b * 16), &rt, ist.as_mut_ptr().add(b % 64 * IBLK), true) };
                 x = x.wrapping_add(i ^ o);
             }
         }
@@ -1490,14 +1501,19 @@ mod tests {
 
     #[test]
     fn cs_int_keeps_order() {
-        for (w, o) in [(3usize, 16usize), (25, 32), (31, 48), (40, 48), (0, 0)] {
-            for m in [0u16, 1, 0x8000, 0xffff, 0x5a5a, 0x00f0, 0x0f0f, 0x1234] {
-                let mut v: Vec<i16> = (0..4 * 32 * IROWS).map(|i| i as i16).collect();
+        for (w, o) in [(3usize, 16usize), (25, 32), (31, 48), (40, 48), (0, 0), (17, 32), (30, 64), (63, 64), (60, 80)] {
+            for m in [0u16, 1, 0x8000, 0xffff, 0x5a5a, 0x00f0, 0x0f0f, 0x1234, 0xff00, 0x00ff, 0xfffe] {
+                let mut v: Vec<i16> = (0..4 * IBLK).map(|i| i as i16).collect();
                 let src: Vec<Vec<i16>> = (0..IROWS).map(|f| (0..16).filter(|&i| m >> i & 1 == 1).map(|i| v[ip(o + i, f)]).collect()).collect();
+                let before = v.clone();
                 unsafe { cs_int(&mut v, w, m, o) };
                 for f in 0..IROWS {
                     let got: Vec<i16> = (0..src[f].len()).map(|k| v[ip(w + k, f)]).collect();
                     assert_eq!(got, src[f], "w {w} o {o} m {m:#x} row {f}");
+                    // slots before w and from the end of those read on are as they were
+                    for k in (0..w).chain(o + 16..4 * 32) {
+                        assert_eq!(v[ip(k, f)], before[ip(k, f)], "w {w} o {o} m {m:#x} row {f}: slot {k} overwritten");
+                    }
                 }
             }
         }
@@ -1629,6 +1645,11 @@ mod tests {
             let want: Vec<i32> = (0..16).filter(|&i| m >> i & 1 == 1).map(|i| 100 + i).collect();
             assert_eq!(&out[..want.len()], &want[..]);
             assert!(out[want.len()..].iter().all(|&x| x == 0));
+            // the store: the kept lanes in order, nothing written past 16 lanes
+            let mut buf = [-7i32; 20];
+            unsafe { compress_store_epi32(buf.as_mut_ptr().add(2), m, _mm512_loadu_si512(v.as_ptr() as *const _)) };
+            assert_eq!(&buf[2..2 + want.len()], &want[..], "m {m:#x}");
+            assert!(buf[..2].iter().chain(&buf[18..]).all(|&x| x == -7), "m {m:#x}");
         }
     }
 }

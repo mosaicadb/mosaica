@@ -6,6 +6,19 @@
 #[cfg(target_feature = "avx512f")]
 pub use std::arch::x86_64::*;
 
+/// The lanes of `a` in `m`, in order, stored from `p`; p[count..16] may be written with any values.
+#[cfg(target_feature = "avx512f")]
+#[inline(always)]
+pub unsafe fn compress_store_epi32(p: *mut i32, m: u16, a: __m512i) {
+    _mm512_storeu_si512(p as *mut _, _mm512_maskz_compress_epi32(m, a));
+}
+/// `compress_store_epi32` of f32 lanes.
+#[cfg(target_feature = "avx512f")]
+#[inline(always)]
+pub unsafe fn compress_store_ps(p: *mut f32, m: u16, a: __m512) {
+    _mm512_storeu_ps(p, _mm512_maskz_compress_ps(m, a));
+}
+
 #[cfg(not(target_feature = "avx512f"))]
 pub use emu::*;
 
@@ -226,6 +239,21 @@ mod emu {
         _mm256_storeu_si256(buf.as_mut_ptr() as *mut _, compress8(a.0, lo));
         _mm256_storeu_si256(buf.as_mut_ptr().add(lo.count_ones() as usize) as *mut _, compress8(a.1, hi));
         _mm512_loadu_si512(buf.as_ptr() as *const _)
+    }
+    /// The lanes of `a` in `m`, in order, stored from `p`; p[count..16] may be written with any values. Each half is
+    /// compressed and stored on its own, the second from the first's count, so nothing is read back through memory
+    /// (`_mm512_maskz_compress_epi32` assembles the two halves in a buffer and reloads it, a store-forwarding stall).
+    #[inline(always)]
+    pub unsafe fn compress_store_epi32(p: *mut i32, m: u16, a: __m512i) {
+        let (lo, hi) = (m as u32 & 255, m as u32 >> 8);
+        let perm = |x: __m256i, k: u32| _mm256_permutevar8x32_epi32(x, _mm256_loadu_si256(COMPRESS[k as usize].as_ptr() as *const _));
+        _mm256_storeu_si256(p as *mut _, perm(a.0, lo));
+        _mm256_storeu_si256(p.add(lo.count_ones() as usize) as *mut _, perm(a.1, hi));
+    }
+    /// `compress_store_epi32` of f32 lanes.
+    #[inline(always)]
+    pub unsafe fn compress_store_ps(p: *mut f32, m: u16, a: __m512) {
+        compress_store_epi32(p as *mut i32, m, __m512i(_mm256_castps_si256(a.0), _mm256_castps_si256(a.1)))
     }
     #[inline(always)]
     pub unsafe fn _mm512_maskz_compress_ps(m: u16, a: __m512) -> __m512 {
