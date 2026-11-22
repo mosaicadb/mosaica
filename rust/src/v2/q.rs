@@ -867,6 +867,12 @@ impl RandGate {
     pub fn enters(&self, live: usize) -> bool {
         live > 0 && self.saving(live) > self.rot_us
     }
+
+    /// Whether they can save anything on any rows: when a stored vector at some visible share costs more than a row
+    /// through the randomised levels. When not, the reader is plain lean (no decision to make).
+    pub fn can_pay(&self) -> bool {
+        self.row_us.iter().any(|&v| v + self.io_us > self.rrow_us)
+    }
 }
 
 /// The integer deterministic levels of one (query, cluster): the common table step, and per level the margins and
@@ -4450,7 +4456,7 @@ impl<'a> KnnReader<'a> {
     pub fn gated(mut self, row_us: [f64; 4], rcl_us: f64, rrow_us: f64, rot_us: f64) -> KnnReader<'a> {
         let io_us = if self.ix.own_rows().is_some_and(|r| r.priced()) { self.plan.io_us } else { 0.0 };
         self.rand = false;
-        self.gate = Some(RandGate { row_us, io_us, rows: 0, rcl_us, rrow_us, rot_us });
+        self.gate = Some(RandGate { row_us, io_us, rows: 0, rcl_us, rrow_us, rot_us }).filter(|g| g.can_pay());
         self.lost = vec![0.0; self.ix.groups.len()];
         self
     }
