@@ -649,7 +649,7 @@ impl Ctx2 {
             ("groups.tables", ix.groups.iter().map(|g| b(&g.ytab) + b(&g.ktab) + b(&g.ttab) + b(&g.khl)).sum()),
             ("ctab", ix.ctab.iter().flatten().map(|t| b(&t.th) + b(&t.tmax) + b(&t.step) + b(&t.off) + b(&t.err)).sum()),
             ("cl", ix.cl.iter().map(|c| b(&c.mhat) + b(&c.mv32) + b(&c.wmr)).sum()),
-            ("centres32", b(&ix.centres32)), ("apm+anchors32", b(&ix.apm) + b(&ix.anchors32)), ("rots", ix.rots.iter().map(|x| b(x)).sum()), ("anchors+ahat", b(&ix.anchors) + b(&ix.ahat)),
+            ("centres32", b(&ix.centres32)), ("apm+anchors32", b(&ix.apm) + b(&ix.anchors32)), ("rots32", ix.rots32.r.iter().map(|x| b(x)).sum()), ("anchors+ahat", b(&ix.anchors) + b(&ix.ahat)),
             ("hi+lo", b(&ix.hi) + b(&ix.lo)), ("row_ent+ent_row", b(&ix.row_ent) + b(&ix.ent_row)), ("esc", ix.esc.bytes()),
             ("nukey", b(&ix.nukey)), ("ent_xs+row_ent", b(&self.ent_xs) + b(&self.row_ent)),
             ("full rows in memory", match &ix.full { Full2::Real { rows, .. } => match &**rows { crate::v2::disk::Rows::Mem(v) => b(v), _ => 0 }, _ => 0 }),
@@ -1019,7 +1019,7 @@ fn setup_cost1(c: &Ctx2, nq: usize) {
                     let nbj = gp.nb[j];
                     let xs: Vec<f64> = (0..nbj).map(|b| qv[gp.ridx[gp.boff[j] + b] as usize] * gp.dt[gp.ridx[gp.boff[j] + b] as usize] as f64).collect();
                     for a in 0..nbj {
-                        a2 += dot64(&ix.rots[j][a * nbj..(a + 1) * nbj], &xs);
+                        a2 += unsafe { row32(&ix.rots32.r[j][a * nbj..(a + 1) * nbj], &xs) };
                     }
                 }
                 std::hint::black_box(a2);
@@ -1323,7 +1323,7 @@ fn flush_group(ix: &Index2, g: usize, what: u32) {
         }
     }
     if what & 2 != 0 {
-        for r in ix.rots.iter() {
+        for r in ix.rots32.r.iter() {
             flush_lines(r);
         }
     }
@@ -2990,7 +2990,7 @@ mod tests {
                 for &gq in &gqs {
                     get_rot(&ix, &pr2, gq, &mut st);
                 }
-                let deferred: Vec<Rot2> = pr2.gq.iter().map(|x| { let r = x.get().unwrap().rot.get().expect("rotated with the group first read"); Rot2 { wq: r.wq.clone(), l1j: r.l1j } }).collect();
+                let deferred: Vec<Rot2> = pr2.gq.iter().map(|x| { let r = x.get().unwrap().rot.get().expect("rotated with the group first read"); Rot2 { wq: r.wq.clone(), l1j: r.l1j, ewr: r.ewr } }).collect();
                 for (what, r) in [("group by group", xs.iter().map(|&gq| rotate(&ix, &[gq]).pop().unwrap()).collect()), ("together", rotate(&ix, &xs)), ("when first read", deferred)] {
                     for g in 0..gn {
                         assert!(same_rot(&r[g], &one[g]), "rotations {what}, {ndl} levels, query {qi}, group {g}");
