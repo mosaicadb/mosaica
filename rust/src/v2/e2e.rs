@@ -402,6 +402,56 @@ fn f32_rotations_stay_within_their_allowance() {
     eprintln!("f32 rotations: largest share of the slot reached on synth4k {worst:.3}, of the allowance on Haar blocks {worst_big:.3}");
 }
 
+/// A group's rotated weights are the same bit for bit whether k-NN rotates it alone (`get_rot`) or a threshold query
+/// rotates it with the others (`setup_groups`): the kernel gives each (row, vector) the same value at every tile shape
+/// and batch size (each alone against its chain of fused multiply-adds column after column, batches of 2 to 17 against
+/// each alone, sizes with a short panel and rows short of a vector), and on synth4k every group's Rot2 from
+/// setup_groups' batch equals get_rot's.
+#[test]
+fn rotations_are_the_same_alone_and_in_a_batch() {
+    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(41);
+    for nbj in [1usize, 3, 4, 7, 8, 9, 13, 31, 33, 48, 61, 144] {
+        let r64: Vec<f64> = (0..nbj * nbj).map(|_| rng.gen::<f64>() * 2.0 - 1.0).collect();
+        let r32 = Rots32::new(std::slice::from_ref(&r64));
+        let xs: Vec<Vec<f64>> = (0..17).map(|_| (0..nbj).map(|_| rng.gen::<f64>() * 2.0 - 1.0).collect()).collect();
+        let alone: Vec<Vec<f64>> = xs.iter().map(|x| rot_rows(&r32.p[0], nbj, &[x.as_slice()])).collect();
+        // each output: the row's widened entries times x, added column after column from 0 by fused multiply-adds
+        for (i, x) in xs.iter().enumerate() {
+            for a in 0..nbj {
+                let chain = (0..nbj).fold(0f64, |t, k| (r32.get(0, a, k) as f64).mul_add(x[k], t));
+                assert_eq!(chain.to_bits(), alone[i][a].to_bits(), "n {nbj}: vector {i} alone, row {a}, against its chain");
+            }
+        }
+        for m in 2..=17 {
+            let refs: Vec<&[f64]> = xs[..m].iter().map(|x| x.as_slice()).collect();
+            let y = rot_rows(&r32.p[0], nbj, &refs);
+            for i in 0..m {
+                for a in 0..nbj {
+                    assert_eq!(y[a * m + i].to_bits(), alone[i][a].to_bits(), "n {nbj}: vector {i} of {m} against alone, row {a}");
+                }
+            }
+        }
+    }
+    let f = fixture();
+    let ix = &f.ix;
+    let gs: Vec<usize> = (0..ix.groups.len()).collect();
+    let bits32 = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    let bits64 = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    for (qi, q) in f.queries.iter().enumerate() {
+        let mut st = crate::kernel::Stats::new(ix.meta.nl());
+        let batch = prep2(ix, q).unit();
+        setup_groups(ix, &batch, &gs, &mut st);
+        let alone = prep2(ix, q).unit();
+        for &g in &gs {
+            let gq = get_gq2(ix, &alone, g, &mut st);
+            let a = get_rot(ix, &alone, gq, &mut st);
+            let b = batch.gq[g].get().unwrap().rot.get().unwrap();
+            assert!(bits32(&a.wq) == bits32(&b.wq), "query {qi}, group {g}: rotated weights alone and in a batch");
+            assert!(bits64(&a.l1j) == bits64(&b.l1j) && bits64(&a.ewr) == bits64(&b.ewr), "query {qi}, group {g}: l1j or ewr alone and in a batch");
+        }
+    }
+}
+
 #[test]
 fn approximate_knn_over_every_cluster_without_a_dial_is_exact_up_to_f32() {
     let f = fixture();
