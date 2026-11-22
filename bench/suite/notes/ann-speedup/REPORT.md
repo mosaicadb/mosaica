@@ -90,9 +90,23 @@ slots the old script did not print.
 - **Per-block pricing of the randomised levels** in the gate: its fit cannot separate blocks from rows with sparse
   survivors (ill-conditioned); reverted.
 
+## After the final benchmark
+
+- **Sigma rule (`0130038`), fixes iNaturalist random-1.** A sigma saves its cluster's direct read only if it leaves
+  the cluster unread, which is unknown when it is priced: computing it loses at most the sigma, skipping it at most the
+  read less the sigma. The rule takes the smaller worst loss: a sigma when `2 sig_us < direct(nv)` (was
+  `sig_us < direct(nv)`). Both are measured constants; the 2 is where the two worst losses are equal, not a fit. In every
+  cell sigmas minus clusters visited is about LOOKAHEAD - 1, so nearly every sigma's cluster was read anyway.
+  - iNaturalist random-1 against base at recall 0.8 / 0.9 / 0.95 / 0.99: 1.00 / 1.00 / 1.01 / 0.87 (was 1.22 / 1.22 /
+    1.20 / 1.00). Sigmas a query at psi 4: iNaturalist 26.5 -> 3.5, yahoo 33.3 -> 5.0, glove 204.7 -> 17.5 (random-1).
+  - 15-cell geomean against `b52b861`, own constants re-timed, two runs: iNaturalist 0.974 / 0.968, yahoo 0.966 /
+    0.986, LAION 1.007 / 0.985, glove 0.956 / 1.020; the unfiltered and 25% filters are unchanged. Against base:
+    iNaturalist 0.770 / 0.752, yahoo 0.707, LAION 0.627, glove 0.730 (arxiv not yet re-run).
+  - Exact queries do not use the rule (exact-path hash unchanged); tests as at `b52b861`.
+
 ## Known issues
 
-- **iNaturalist random-1 (1.13-1.27 at recall 0.8-0.95).** The rule that decides whether to compute a cluster's sigma
+- **iNaturalist random-1 (1.13-1.27 at recall 0.8-0.95), fixed by `0130038` (above).** The rule that decides whether to compute a cluster's sigma
   prices it at `sig_us < dir_us + row_us x visible rows`, assuming a sigma saves the whole read; in fact it saves it only
   when the cluster then goes unread, and most priced clusters are read anyway. The baseline's `sig_us` (7.0 us)
   over-priced sigmas by 1.5-2x against their in-query cost (3.2-4.9 us), which kept the rule from firing; the new
@@ -107,15 +121,20 @@ slots the old script did not print.
 
 ## Follow-ups in progress
 
-- **Sigma rule** (owner-approved): weigh what a sigma is worth, not only what it costs; visit order and pooled stop
-  unchanged.
 - **f32 query-side rotations** (owner-unparked; `notes/program/rotations/CLAIMS.md` E1 and the referee's notes in
-  `notes/03-randomised.md`): built with the allowance derived and tested, answers identical, rotation 1.4-4x cheaper in
-  place (iNaturalist 616 -> 246 us a group), f64 matrices dropped at open. Not merged: exact queries were 1-2% slower
-  because the batched path's kernel reads the matrix once per two groups (old dgemm: once); a GEMM-style kernel is next.
-- **Per-block rotation on demand** (analysis only): a level needs the rotated weights of only the blocks it has coded
-  (blocks not yet coded enter through norms), so the first randomised level needs about 5% of the rotation bytes (14% on
-  iNaturalist). Its value depends on the gate entering the randomised levels; not built.
+  `notes/03-randomised.md`): allowance derived and tested, f64 matrices dropped at open. The kernel packs each matrix in
+  32-row column panels with one fused multiply-add chain per output, so one group and a batch give bit-identical
+  values; a batch reads each matrix once. Exact queries against `b52b861`, answers identical: yahoo 0.99 / 1.00, LAION
+  0.99, arxiv 0.99, iNaturalist 0.96; `rot_us` 1.6-2.3x lower (iNaturalist 819 -> 361 us). Approximate k-NN is neutral
+  on shared constants, but on its own constants iNaturalist unfiltered is 6.5% slower: with cheaper rotations the gate
+  enters the randomised levels on 8-16% of clusters (was 0.1-3.7%) and those entries cost more than it predicts. Not
+  merged until the gate's pricing is fixed (suspected: its constants timed on warm codes or warm rotation panels).
+- **Per-block rotation on demand** (built, being measured): a level rotates only the blocks it codes (blocks not yet
+  coded enter through norms), bit-identical to the whole rotation; the first randomised level needs about 5% of the
+  rotation bytes (14% on iNaturalist). To land with the f32 rotations and the gate fix as one unit.
+- **Depth-chosen entry into the randomised levels** was built and measured: no gain on today's builds (in memory it
+  picks what in/out picks; on disk it reads to full depth), and its per-level costs are ill-conditioned (yahoo level 3
+  fitted to 0 in four opens). Kept on a side branch; the gate stays in/out.
 - int16 rotations need the referee's open points closed first (a certified spectral bound, the deep blocks).
 
 ## Reproducing
