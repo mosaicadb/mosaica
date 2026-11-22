@@ -104,8 +104,8 @@ pub const SHARES: [u64; 4] = [1, 4, 16, 64];
 ///   rotation's rows read once for the batch, `q::rot_block`), whose cost per group it does not time; k-NN buys
 ///   them per group when its clusters' randomised levels pay (`KnnReader::gated`);
 /// - `rcl_us`, `rrow_us`: the randomised levels on the rows k-NN's deterministic levels leave, at the query's dial for
-///   `PSI` (the group rotated): their fixed cost per cluster and their cost per row entering them, the stored vectors
-///   of the rows they keep included (`q::RandGate`);
+///   `PSI` (the group rotated) and the k-th best a query meets each cluster at: their fixed cost per cluster and their
+///   cost per row entering them, the stored vectors of the rows they keep included (`q::RandGate`);
 /// - `sig_us`: one cluster's sigma (its r directions' products with the query).
 ///
 /// Every `row_us` is above 0, the others at least 0, all finite (`check`).
@@ -243,7 +243,14 @@ pub fn sigma_of(st: &super::order::OrderState, rest: f64, n: usize, ci: usize, q
 /// less it; the index paths' costs are fitted to their reads (relative least squares, weights at least 0). The
 /// randomised levels (`rcl_us`, `rrow_us`): the rows k-NN's index path leaves are read again on the index path through
 /// every level (at the query's dial for `PSI`, the group rotated) with the rows they keep scored, against the same rows
-/// through the deterministic levels alone, the two in an order alternating by read; their difference is fitted. The
+/// through the deterministic levels alone, the two in an order alternating by read; their difference is fitted in
+/// microseconds (least squares, weights at least 0). Each
+/// cluster is read once a pass, at the k-th best a query meets it at: the first `T_CLUSTERS` of the order k-NN starts
+/// in (mu + `ORDER_C` sigma), the first of them against the k-th best (k = 10) of its own k rows of largest key, as
+/// k-NN reads its first cluster, the others at the running k-th best of those before them; then the sampled clusters
+/// past them at the last k-th best. (At the last k-th best alone the randomised levels leave about 3% of the rows
+/// entering them, about ten a cluster; a query's first cluster, where the gate decides on most rows, is read against
+/// the k-th best of its own k nearest rows, and there they leave 40-60% of over a thousand.) The
 /// sorted ranges and sigmas, and `T_GROUPS` group setups and then their rotations on fresh queries, are medians.
 const T_QUERIES: usize = 8;
 const T_CLUSTERS: usize = 16;
@@ -252,6 +259,11 @@ const T_GROUPS: usize = 4;
 /// Weights a and b >= 0 with sum_j a_j x_ij close to t_i in relative terms: least squares on (a.x_i - t_i) / t_i,
 /// dropping the most negative weight (set to 0) until none is, or a weight the samples do not determine.
 fn fit_rel(x: &[Vec<f64>], t: &[f64]) -> Vec<f64> {
+    fit_scaled(x, t, t)
+}
+
+/// `fit_rel` with each sample's error relative to its own scale s_i: least squares on (a.x_i - t_i) / s_i.
+fn fit_scaled(x: &[Vec<f64>], t: &[f64], s: &[f64]) -> Vec<f64> {
     let m = x.first().map_or(0, |r| r.len());
     let mut on: Vec<bool> = vec![true; m];
     loop {
@@ -262,8 +274,8 @@ fn fit_rel(x: &[Vec<f64>], t: &[f64]) -> Vec<f64> {
         }
         // normal equations of the weighted problem, solved by elimination with partial pivoting
         let mut a = vec![vec![0f64; p + 1]; p];
-        for (xi, &ti) in x.iter().zip(t) {
-            let w = 1.0 / (ti * ti).max(1e-30);
+        for ((xi, &ti), &si) in x.iter().zip(t).zip(s) {
+            let w = 1.0 / (si * si).max(1e-30);
             for (r, &jr) in idx.iter().enumerate() {
                 for (c, &jc) in idx.iter().enumerate() {
                     a[r][c] += w * xi[jr] * xi[jc];
@@ -333,7 +345,7 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
     };
     let us = |t: Instant| t.elapsed().as_secs_f64() * 1e6;
     let (mut xd, mut td, mut xi, mut ti, mut xk, mut tk) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    let (mut xr, mut tra, mut trb) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut xr, mut trd) = (Vec::new(), Vec::new());
     let (mut d1, mut grp, mut rot, mut cut, mut sig) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     // k-NN's level width reads the clusters' order directions and the W2 forms; without them k-NN cannot run
     // (`Adaptive::new`), and its reads are priced as the threshold query's
@@ -357,6 +369,42 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
             if ts.is_empty() {
                 continue;
             }
+            // the first T_CLUSTERS of the order a k-NN query starts in (mu + ORDER_C sigma, before its moments are in;
+            // centre scores without the order state), each with the k-th best (k = 10) the query meets it at: the
+            // first one's own k rows of largest key, the rest of its rows read against them (`KnnReader::visit` with
+            // fewer than k items held); the others the running k-th best of those before them
+            let mut first: Vec<(f64, usize)> = match ix.order.as_ref() {
+                Some(st) => {
+                    let mut p = vec![0f32; st.r];
+                    live.iter().map(|&(mu, ci)| (mu + ORDER_C * sigma_of(st, st.rest(ci), n, ci, &pr.q32, qq, &mut p), ci)).collect()
+                }
+                None => live.clone(),
+            };
+            first.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            first.truncate(T_CLUSTERS);
+            let mut run = KnnReader::new(ix, &pr, vis, 10, plan, Stats::new(nl));
+            let met: Vec<(f64, usize, Option<Vec<u32>>)> = first.iter().enumerate().map(|(i, &(_, ci))| {
+                let c = &ix.cl[ci];
+                let (mut t, mut own) = (run.kth(), None);
+                if i == 0 {
+                    let rows: Vec<u32> = match vis {
+                        None => (c.r0 as u32..c.r1 as u32).collect(),
+                        Some(v) => {
+                            let mut x = Vec::new();
+                            v.each(c.r0, c.r1, |r| x.push(r as u32));
+                            x
+                        }
+                    };
+                    if rows.len() > 10 {
+                        let mut r = KnnReader::new(ix, &pr, vis, 10, plan, Stats::new(nl));
+                        r.score_rows(&rows[rows.len() - 10..]);
+                        t = r.kth();
+                        own = Some(rows[..rows.len() - 10].iter().map(|&x| x - c.r0 as u32).collect());
+                    }
+                }
+                run.visit(ci, KnnPath::Direct);
+                (t, ci, own)
+            }).collect();
             let rest = &live[top.len()..];
             let mut sample = top;
             sample.extend(spread(rest.len(), T_CLUSTERS).into_iter().map(|i| rest[i].1));
@@ -449,19 +497,28 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
                 }
             }
             // the randomised levels on the rows k-NN's index path leaves: through every level with the rows they keep
-            // scored (a), against the deterministic levels alone (b)
+            // scored (a), against the deterministic levels alone (b); each cluster once, at the k-th best a query meets
+            // it at: the first of k-NN's order at the running k-th best (those read before k items are held, which no
+            // gate decides, left out), then the sampled clusters past them at the last one
             if kpath {
-                for (jn, &(t, ci, _, c, cut)) in jobs.iter().enumerate() {
-                    if c == 0 {
-                        continue;
-                    }
-                    let given = cut.unwrap_or_else(|| Cut2::new(ix, &pr, ci, t));
-                    let cands: Vec<u32> = match vis {
-                        None => (given.range.2..given.range.3).map(|r| (r - ix.cl[ci].r0) as u32).collect(),
-                        Some(v) => {
-                            let mut x = Vec::new();
-                            v.each(given.range.2, given.range.3, |r| x.push((r - ix.cl[ci].r0) as u32));
-                            x
+                let rjobs: Vec<(f64, usize, Option<&Vec<u32>>)> = met.iter().filter(|x| x.0 > f64::NEG_INFINITY).map(|x| (x.0, x.1, x.2.as_ref()))
+                    .chain(sample.iter().filter(|&&ci| !met.iter().any(|x| x.1 == ci)).map(|&ci| (ts[0], ci, None))).collect();
+                for (jn, &(t, ci, own)) in rjobs.iter().enumerate() {
+                    let qm = ix.qm(&pr.q64, ci);
+                    // the rows the read takes: the first cluster's own (no sorted range before k items are held), else
+                    // those of its sorted range at t
+                    let cands: Vec<u32> = match own {
+                        Some(x) => x.clone(),
+                        None => {
+                            let given = Cut2::new(ix, &pr, ci, t);
+                            match vis {
+                                None => (given.range.2..given.range.3).map(|r| (r - ix.cl[ci].r0) as u32).collect(),
+                                Some(v) => {
+                                    let mut x = Vec::new();
+                                    v.each(given.range.2, given.range.3, |r| x.push((r - ix.cl[ci].r0) as u32));
+                                    x
+                                }
+                            }
                         }
                     };
                     if cands.is_empty() {
@@ -469,7 +526,7 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
                     }
                     let (mut rows_in, mut pend, mut sv) = (Vec::new(), Vec::new(), State::default());
                     let mut rk = KnnReader::new(ix, &prk, vis, 10, plan, Stats::new(nl)).with_width(PSI).lean();
-                    let mut cq = rk.open_at_width(ci, given.qm, coef(ci), t);
+                    let mut cq = rk.open_at_width(ci, qm, coef(ci), t);
                     let gq = prk.gq[ix.cl[ci].g].get().unwrap();
                     unsafe { run_cluster(ix, ci, &prk, gq, &mut cq, &cands, t, Mode2::Thr, false, &mut sv, &mut Stats::new(nl), &mut RunOut { rows_in: &mut rows_in, pend: &mut pend, iv: None }) };
                     if pend.is_empty() {
@@ -480,7 +537,7 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
                     let mut ta = 0.0;
                     let mut tb = 0.0;
                     for side in [jn % 2, 1 - jn % 2] {
-                        let mut cq = rr.open_at_width(ci, given.qm, coef(ci), t);
+                        let mut cq = rr.open_at_width(ci, qm, coef(ci), t);
                         let gq = prr.gq[ix.cl[ci].g].get().unwrap();
                         cq.rand_levels = side == 0;
                         let (mut rows_in, mut pend, mut st) = (Vec::new(), Vec::new(), Stats::new(nl));
@@ -497,8 +554,7 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
                         }
                     }
                     xr.push(vec![1.0, left.len() as f64]);
-                    tra.push(ta.max(1e-3));
-                    trb.push(tb.max(1e-3));
+                    trd.push(ta - tb);
                 }
             }
             if vis.is_none() {
@@ -533,7 +589,9 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
     });
     let i = if xi.is_empty() { vec![0.0; 1 + SHARES.len()] } else { fit_rel(&xi, &ti) };
     let kn = if kpath && !xk.is_empty() { fit_rel(&xk, &tk) } else { i.clone() };
-    let (ra, rb) = if xr.is_empty() { (vec![0.0; 2], vec![0.0; 2]) } else { (fit_rel(&xr, &tra), fit_rel(&xr, &trb)) };
+    // the randomised levels' difference in microseconds (the gate weighs microseconds saved against microseconds
+    // spent, and the difference of a read of a few rows can be about 0)
+    let rl = if xr.is_empty() { vec![0.0; 2] } else { fit_scaled(&xr, &trd, &vec![1.0; trd.len()]) };
     Some(Measured {
         dir_us,
         row_us,
@@ -545,8 +603,8 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
         rot_us: med(&mut rot),
         kcl_us: kn[0],
         kcut_row_us: [kn[1], kn[2], kn[3], kn[4]],
-        rcl_us: (ra[0] - rb[0]).max(0.0),
-        rrow_us: (ra[1] - rb[1]).max(0.0),
+        rcl_us: rl[0],
+        rrow_us: rl[1],
     })
 }
 
@@ -573,7 +631,7 @@ pub fn measure(ix: &Index2) -> Result<Measured, String> {
 /// The cache of the measured constants in an index directory.
 pub const COMPUTE_CACHE: &str = "compute-constants.txt";
 /// The version of its key: changed when the timing or the key changes, so older caches are timed again.
-pub const COMPUTE_KEY_VERSION: u32 = 12;
+pub const COMPUTE_KEY_VERSION: u32 = 13;
 
 /// The key the measured constants are cached under: the key's version; the machine and CPU (`machine_and_cpu`) and the
 /// instruction set the library was built for; the library (`store::LIB_FINGERPRINT`); the index (its shape and its
