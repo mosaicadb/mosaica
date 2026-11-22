@@ -112,6 +112,127 @@ fn threshold_answers_equal_brute_force_on_every_path() {
     }
 }
 
+/// A NaN threshold is refused by every threshold query: the exact one, its scan and the approximate one.
+#[test]
+fn a_nan_threshold_is_refused() {
+    let f = fixture();
+    let ix = &f.ix;
+    let q = &f.queries[0];
+    let pr = prep2(ix, q);
+    for (pname, plan) in plans() {
+        let r = std::panic::catch_unwind(|| threshold2(ix, &pr, f64::NAN, &Opts2 { vis: None, verify: false, want_iv: false, plan }));
+        assert!(r.is_err(), "plan {pname}: a NaN threshold answered");
+    }
+    assert!(std::panic::catch_unwind(|| scan_visible(ix, &pr, f64::NAN, None, false, false)).is_err(), "the scan answered a NaN threshold");
+    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    assert!(std::panic::catch_unwind(|| ad.threshold(ix, q, f64::NAN, None, adaptive::PSI, Plan::default())).is_err(), "the approximate query answered a NaN threshold");
+    // infinite thresholds answer as brute force does
+    let t = truth(ix, q, None);
+    for th in [f64::INFINITY, f64::NEG_INFINITY] {
+        for (pname, plan) in plans() {
+            let r = threshold2(ix, &pr, th, &Opts2 { vis: None, verify: false, want_iv: false, plan });
+            assert_eq!(to_bitmap2(ix, &r.rows), answer(&t, th), "plan {pname}, t {th}");
+        }
+    }
+}
+
+/// Queries far from unit norm (the fixture's scaled by 366, 0.01 and 0.001) answer as brute force on every plan, with
+/// scores in the caller's units: thresholds (the intervals and exact scores returned with them holding the exact
+/// scores), the scan, exact k-NN, and the approximate queries, which at psi infinite (and knn2_fast over every
+/// cluster, up to f32) are exact and at the default psi give a subset of the exact threshold answer. Every reported
+/// k-NN score is its item's exact score within the f32 error.
+#[test]
+fn queries_far_from_unit_norm_answer_exactly() {
+    let f = fixture();
+    let ix = &f.ix;
+    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let exact_scores = |q: &[f32], ents: &[(f64, u32)], what: &str| {
+        let pr = prep2(ix, q);
+        let err = 2.0 * full_err2(ix, &pr);
+        for &(v, e) in ents.iter().filter(|x| x.0.is_finite()) {
+            let x = exact_value2(ix, &pr, ix.row_of_ent(e));
+            assert!((v - x).abs() <= err, "{what}: entity {e}'s reported score {v}, exact {x}");
+        }
+    };
+    for scale in [366.0f32, 0.01, 1e-3] {
+        for (qi, q0) in f.queries.iter().enumerate() {
+            let q: Vec<f32> = q0.iter().map(|&x| x * scale).collect();
+            let pr = prep2(ix, &q);
+            for (sname, bm) in &f.sets[..3] {
+                let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+                let t = truth(ix, &q, bm.as_ref());
+                let what = format!("scale {scale}, query {qi}, set {sname}");
+                for th in thresholds(&t) {
+                    let want = answer(&t, th);
+                    for (pname, plan) in plans() {
+                        let r = threshold2(ix, &pr, th, &Opts2 { vis: vis.as_ref(), verify: false, want_iv: true, plan });
+                        assert_eq!(to_bitmap2(ix, &r.rows), want, "{what}, plan {pname}, t {th}");
+                        for &(row, lb, ub, lv) in &r.iv {
+                            let v = exact_value2(ix, &pr, row as usize);
+                            assert!(lb as f64 <= v && v <= ub as f64, "{what}, plan {pname}, t {th}: row {row} level {lv}: {v} outside [{lb}, {ub}]");
+                        }
+                        for &(row, v) in &r.exact {
+                            assert_eq!(v, exact_value2(ix, &pr, row as usize), "{what}, plan {pname}, t {th}: row {row}'s exact score");
+                        }
+                    }
+                    let r = scan_visible(ix, &pr, th, vis.as_ref(), false, false);
+                    assert_eq!(to_bitmap2(ix, &r.rows), want, "{what}, scan, t {th}");
+                    let (a, _) = ad.threshold(ix, &q, th, vis.as_ref(), f64::INFINITY, Plan::default());
+                    assert_eq!(to_bitmap2(ix, &a.rows), want, "{what}, approximate at psi infinite, t {th}");
+                    let (a, _) = ad.threshold(ix, &q, th, vis.as_ref(), adaptive::PSI, Plan::default());
+                    let got = to_bitmap2(ix, &a.rows);
+                    assert!(got.is_subset(&want), "{what}, approximate, t {th}: rows outside the exact answer");
+                }
+                for k in [1, 10, 100].into_iter().filter(|&k| k <= t.len()) {
+                    for (pname, plan) in plans() {
+                        let out = knn2(ix, &q, k, vis.as_ref(), plan);
+                        assert_eq!(sub_values(ix, &out.ents, &q), top_values(&t, k), "{what}, plan {pname}, k {k}");
+                        exact_scores(&q, &out.ents, &format!("{what}, plan {pname}, k {k}"));
+                    }
+                    let (a, _) = ad.knn(ix, &q, k, vis.as_ref(), adaptive::PSI, Plan::default());
+                    exact_scores(&q, &a.ents, &format!("{what}, approximate k-NN, k {k}"));
+                    let a = knn2_fast(ix, &f.ap, &q, k, vis.as_ref(), ix.k(), None, Plan::default());
+                    let err = 2.0 * full_err2(ix, &pr);
+                    assert!(a.ents.len() == k && sub_values(ix, &a.ents, &q).iter().all(|&v| v >= t[k - 1].0 - err), "{what}, knn2_fast over every cluster, k {k}");
+                    exact_scores(&q, &a.ents, &format!("{what}, knn2_fast, k {k}"));
+                }
+            }
+        }
+    }
+    // a zero query is refused
+    assert!(std::panic::catch_unwind(|| prep2(ix, &vec![0f32; ix.n()])).is_err(), "a zero query was taken");
+}
+
+/// Thresholds below the scores' grid (2^-48) on a query far from unit norm: row 0 scores exactly 0 against a query of
+/// two coordinates (a power of two times (x_j, -x_i) of row 0), and thresholds of the smallest subnormal either side
+/// of 0, scaled with the query, must not underflow to 0. Answers equal brute force on every plan, at |q| about 1.3
+/// (not scaled) and about 10 (scaled).
+#[test]
+fn tiny_thresholds_survive_the_query_scaling() {
+    let f = fixture();
+    let ix = &f.ix;
+    let x0: Vec<f32> = ix.full_row_f16(0).iter().map(|&h| crate::util::f16_to_f32(h)).collect();
+    let big: Vec<usize> = (0..ix.n()).filter(|&c| x0[c].abs() > 0.05).collect();
+    let (i, j) = (big[0], big[1]);
+    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    for c in [4.0f32, 32.0] {
+        let mut q = vec![0f32; ix.n()];
+        (q[i], q[j]) = (c * x0[j], -c * x0[i]);
+        let pr = prep2(ix, &q);
+        assert_eq!(exact_value2(ix, &pr, 0), 0.0, "row 0 does not score 0");
+        let t = truth(ix, &q, None);
+        for th in [f64::from_bits(1), 0.0, -f64::from_bits(1), 2f64.powi(-49), f64::MIN_POSITIVE] {
+            let want = answer(&t, th);
+            for (pname, plan) in plans() {
+                let r = threshold2(ix, &pr, th, &Opts2 { vis: None, verify: false, want_iv: false, plan });
+                assert_eq!(to_bitmap2(ix, &r.rows), want, "|q| {}, plan {pname}, t {th:e}", pr.qn);
+            }
+            let (a, _) = ad.threshold(ix, &q, th, None, f64::INFINITY, Plan::default());
+            assert_eq!(to_bitmap2(ix, &a.rows), want, "|q| {}, approximate at psi infinite, t {th:e}", pr.qn);
+        }
+    }
+}
+
 /// With intervals wanted (as exact k-NN asks), every plan answers exactly and every interval it gives for a row taken
 /// in holds that row's exact score, whichever level (or the key, or the support table) decided it.
 #[test]
@@ -288,7 +409,7 @@ fn the_order_state_is_built_saved_and_opened() {
     assert!(e.contains(&format!("format {}", store::STORE_FORMAT - 1)) && e.contains("rebuild"), "{e}");
     std::fs::write(&json, &text).unwrap();
     open_in(dir, edir, &OpenOptions::default(), &mut |_| {}).unwrap();
-    for name in order::FILES {
+    for name in order::FILES.into_iter().chain(wrule::FILES) {
         let (path, keep) = (format!("{edir}/{name}"), format!("{edir}/{name}.kept"));
         std::fs::rename(&path, &keep).unwrap();
         let e = open_in(dir, edir, &OpenOptions::default(), &mut |_| {}).map(|_| ()).unwrap_err();
@@ -368,7 +489,7 @@ fn fewer_deterministic_levels_and_decisions_answer_exactly() {
     let variants = [
         ("2 levels, 16/32", BuildOptions { dlv: Some(vec![16, 32]), ..BuildOptions::default() }, u32::MAX, 2),
         ("2 levels, 8/32, deciding at the second", BuildOptions { dlv: Some(vec![8, 32]), ..BuildOptions::default() }, 0b10, 2),
-        ("3 levels, 4/16/40", BuildOptions { dlv: Some(vec![4, 16, 40]), ..BuildOptions::default() }, u32::MAX, 3),
+        ("3 levels, 4/16/28", BuildOptions { dlv: Some(vec![4, 16, 28]), ..BuildOptions::default() }, u32::MAX, 3),
         ("6 levels, none deciding", BuildOptions { dlv: Some(vec![4, 8, 12, 16, 24, 32]), ..BuildOptions::default() }, 0, 6),
         ("6 levels, deciding at the first and last", BuildOptions { dlv: Some(vec![4, 8, 12, 16, 24, 32]), ..BuildOptions::default() }, 0b100001, 6),
     ];
@@ -428,8 +549,9 @@ fn fewer_deterministic_levels_and_decisions_answer_exactly() {
     }
     drop((built, opened));
     std::fs::remove_dir_all(&tmp).unwrap();
-    // schedules and levels that do not fit this fit (64 dimensions, the first randomised level at 48 bytes)
-    for dlv in [vec![], vec![16, 8], vec![0, 8], vec![4, 8, 12, 16, 20, 24, 32], vec![16, 48]] {
+    // schedules and levels that do not fit this fit (64 dimensions, the first randomised level at 48 bytes) or the
+    // integer kernel (at most 32 bytes)
+    for dlv in [vec![], vec![16, 8], vec![0, 8], vec![4, 8, 12, 16, 20, 24, 32], vec![16, 48], vec![4, 16, 40], vec![33]] {
         let o = BuildOptions { dlv: Some(dlv.clone()), ..BuildOptions::default() };
         assert!(prepare(dir, &o).is_err(), "accepted dlv {dlv:?}");
     }
@@ -753,10 +875,10 @@ fn the_vectors_file_is_checked_at_open() {
         let r = damage(name, &|b: &mut Vec<u8>| match what {
             "an offset near u64::MAX" => b[8..16].copy_from_slice(&(u64::MAX - 8).to_le_bytes()),
             "a record cut short" => b.truncate(b.len() - 3),
-            // the first cluster's record: 4 u64, 7 f64, an f32, bm, b2, l1m, mhat, mv32, wmr, then the table count and
+            // the first cluster's record: 4 u64, 8 f64, an f32, bm, b2, l1m, mhat, mv32, wmr, then the table count and
             // the first table's th length
             _ => {
-                let mut o = 4 * 8 + 7 * 8 + 4;
+                let mut o = 4 * 8 + 8 * 8 + 4;
                 for el in [8, 8, 4, 8, 4, 4] {
                     let len = u64::from_le_bytes(b[o..o + 8].try_into().unwrap()) as usize;
                     o += 8 + len * el;
@@ -799,10 +921,11 @@ fn same_index(a: &Index2, b: &Index2) {
     assert_eq!((a.etab.e.iter().map(|e| f32b(e)).collect::<Vec<_>>(), f32b(&a.etab.lo), f32b(&a.etab.hi)), (b.etab.e.iter().map(|e| f32b(e)).collect::<Vec<_>>(), f32b(&b.etab.lo), f32b(&b.etab.hi)));
     for (x, y) in a.cl.iter().zip(&b.cl) {
         assert_eq!((x.g, x.r0, x.r1, x.nblk, x.mn32.to_bits()), (y.g, y.r0, y.r1, y.nblk, y.mn32.to_bits()));
-        assert_eq!(f64b(&[x.mn, x.btot, x.mvn, x.rmax, x.numax, x.bmin, x.bmax]), f64b(&[y.mn, y.btot, y.mvn, y.rmax, y.numax, y.bmin, y.bmax]));
+        assert_eq!(f64b(&[x.mn, x.btot, x.mvn, x.rmax, x.kx, x.numax, x.bmin, x.bmax]), f64b(&[y.mn, y.btot, y.mvn, y.rmax, y.kx, y.numax, y.bmin, y.bmax]));
         assert_eq!((f64b(&x.bm), f64b(&x.b2), f32b(&x.l1m)), (f64b(&y.bm), f64b(&y.b2), f32b(&y.l1m)));
         assert_eq!((f64b(&x.mhat), f32b(&x.mv32), f32b(&x.wmr)), (f64b(&y.mhat), f32b(&y.mv32), f32b(&y.wmr)));
     }
+    assert_eq!(a.wforms.as_ref().map(|w| (w.r, f32b(&w.h), f32b(&w.c))), b.wforms.as_ref().map(|w| (w.r, f32b(&w.h), f32b(&w.c))));
     for (x, y) in a.ctab.iter().flatten().zip(b.ctab.iter().flatten()) {
         assert_eq!((&x.th, &x.tmax, f32b(&x.step), f64b(&x.off), f64b(&x.err)), (&y.th, &y.tmax, f32b(&y.step), f64b(&y.off), f64b(&y.err)));
     }
@@ -1251,6 +1374,203 @@ fn support_bounds_equal_brute_force_in_f64() {
                 assert_eq!((hi[a], lo[a]), ((((mx + 1e-9) * 32768.0).ceil() / 32768.0) as f32, (((mi - 1e-9) * 32768.0).floor() / 32768.0) as f32), "n {n}, anchor {a}");
             }
         }
+    }
+}
+
+/// The fit's rows from its Xs.npy, with the rows of `rows` replaced.
+struct Planted {
+    xs: crate::index::RealSource,
+    rows: std::collections::HashMap<usize, Vec<u16>>,
+}
+impl crate::bucket::FitRows for Planted {
+    fn n(&self) -> usize {
+        self.xs.n
+    }
+    fn row(&self, r: usize) -> &[u16] {
+        self.rows.get(&r).map_or_else(|| self.xs.row(r), |v| &v[..])
+    }
+}
+
+/// synth4k's fit and its index built in memory under `o`, with the rows `plant` gives from the fit's parameters
+/// (row, f16 vector) in place of the fit's.
+fn build_planted(o: &BuildOptions, mut plant: impl FnMut(&crate::index::Params) -> Vec<(usize, Vec<u16>)>) -> (crate::index::Params, Index2) {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let (mut p, prof) = prepare(dir, o).unwrap();
+    p.load_perm().unwrap();
+    let rows = plant(&p).into_iter().collect();
+    let src = Real2 { src: Planted { xs: crate::index::RealSource::open(&p.xs_path), rows } };
+    let ix = build2(&p, &prof, &src, Full2::Real { rows: Default::default() }, o, None, None, &mut |_| {});
+    (p, ix)
+}
+
+/// Cluster c's centre direction as the build computes it (`mhat`, also its anchor).
+fn mhat_of(p: &crate::index::Params, c: usize) -> Vec<f64> {
+    let n = p.meta.n;
+    let m = &p.centres[c * n..(c + 1) * n];
+    let mn = m.iter().map(|&x| x as f64 * x as f64).sum::<f64>().sqrt();
+    m.iter().map(|&x| x as f64 / mn).collect()
+}
+
+/// Rows longer than 1 along their cluster's centre direction have x . mhat past 1 + DA, where the key is clamped to 1.
+/// The cluster's keys then allow that excess (the sorted range, the norm sort's bounds of m.r, rmax and the levels'
+/// fixed term), so threshold answers at those rows' own scores, the intervals of the rows taken in and k-NN answers
+/// equal brute force, with the support table and with the norm sort.
+#[test]
+fn keys_clamped_past_da_are_allowed_for() {
+    use crate::util::{f16_to_f32, f32_to_f16};
+    let c = 2;
+    let lens = [1.0003, 1.0002, 1.00025];
+    for o in [BuildOptions::default(), BuildOptions { nusort: true, ..BuildOptions::default() }] {
+        let (p, ix) = build_planted(&o, |p| {
+            let mh = mhat_of(p, c);
+            lens.iter().enumerate().map(|(i, &len)| (p.cstart[c] + i, mh.iter().map(|&v| f32_to_f16((len * v) as f32)).collect())).collect()
+        });
+        let mh = mhat_of(&p, c);
+        let cl = &ix.cl[c];
+        let mut most = 0f64;
+        for i in 0..lens.len() {
+            let row = ix.row_of_ent(p.perm[p.cstart[c] + i] as u32);
+            let a: f64 = ix.full_row_f16(row).iter().zip(&mh).map(|(&h, &m)| f16_to_f32(h) as f64 * m).sum();
+            assert!(a > 1.0 + crate::index::DA + 1e-4 && ix.ahat[row] == 32767, "planted row {i}: x . mhat {a}, key {}", ix.ahat[row]);
+            most = most.max(a - 1.0);
+        }
+        assert!(cl.kx >= most && cl.kx <= most * (1.0 + 1e-12), "the cluster's clamp excess {} for a largest x . mhat - 1 of {most}", cl.kx);
+        assert!(ix.cl.iter().enumerate().all(|(ci, x)| ci == c || x.kx == 0.0), "a cluster without a clamped key pays an excess");
+        let q: Vec<f32> = mh.iter().map(|&v| v as f32).collect();
+        let pr = prep2(&ix, &q);
+        let t = truth(&ix, &q, None);
+        let mut ths: Vec<f64> = t[..lens.len() + 1].iter().map(|x| x.0).collect();
+        ths.extend(thresholds(&t));
+        for th in ths {
+            for (pname, plan) in plans() {
+                let r = threshold2(&ix, &pr, th, &Opts2 { vis: None, verify: false, want_iv: true, plan });
+                assert_eq!(to_bitmap2(&ix, &r.rows), answer(&t, th), "nusort {}, plan {pname}, t {th}", o.nusort);
+                // the f32 intervals returned with the rows taken in (which exact k-NN selects by) hold their scores
+                for &(row, lb, ub, lv) in &r.iv {
+                    let v = exact_value2(&ix, &pr, row as usize);
+                    assert!(lb as f64 <= v && v <= ub as f64, "row {row} level {lv}: {v} outside [{lb}, {ub}], nusort {}, plan {pname}, t {th}", o.nusort);
+                }
+            }
+        }
+        // the bounds each row's key gives hold its score
+        let qm = pr.qm(&ix, c);
+        for row in cl.r0..cl.r1 {
+            let v = exact_value2(&ix, &pr, row);
+            let (lb, ub) = if o.nusort {
+                let nc = NuCut::new(&ix, c, &pr, get_gq2(&ix, &pr, cl.g, &mut crate::kernel::Stats::new(ix.meta.nl())), qm);
+                nc.bounds(nc.nu_of(ix.nukey[row]))
+            } else {
+                key_interval2(&ix, &cut_params2(&ix, c, &pr, qm), row)
+            };
+            assert!(lb <= v && v <= ub, "row {row}: {v} outside [{lb}, {ub}], nusort {}", o.nusort);
+        }
+        for k in [1, 2, 3, 10] {
+            for (pname, plan) in plans() {
+                assert_eq!(sub_values(&ix, &knn2(&ix, &q, k, None, plan).ents, &q), top_values(&t, k), "nusort {}, plan {pname}, k {k}", o.nusort);
+            }
+        }
+    }
+}
+
+/// A query equal to a centre's int8 vector (exact in f16) lies along that cluster's anchor to within the f32 rounding of
+/// the centre, so |q|^2 - beta^2 cancels. In each cluster a top row is planted whose p . x lies just under a grid point
+/// of the support table and whose residual leans towards q - beta p, so that at the row's own score the table's bound
+/// beta hi + rho sqrt(x2) exceeds it only through rho. The cluster is not skipped there, and threshold answers at that
+/// score equal brute force.
+#[test]
+fn a_query_along_an_anchor_keeps_a_cluster_whose_top_row_matches() {
+    use crate::util::{f16_to_f32, f32_to_f16};
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let mq8 = crate::util::try_read_npy(&format!("{dir}/mq8.npy")).unwrap().i8s();
+    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(11);
+    let f64s = |x: &[u16]| x.iter().map(|&h| f16_to_f32(h) as f64).collect::<Vec<f64>>();
+    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
+    let mut queries = Vec::new();
+    let (p, ix) = build_planted(&BuildOptions::default(), |p| {
+        let (n, xs) = (p.meta.n, crate::index::RealSource::open(&p.xs_path));
+        (0..p.meta.k).filter_map(|c| {
+            let ph = mhat_of(p, c);
+            // the int8 vector scaled by a power of 2 to a norm in (1/2, 1]
+            let mi = &mq8[c * n..(c + 1) * n];
+            let sc = 2f64.powi(-(mi.iter().map(|&v| v as f64 * v as f64).sum::<f64>().sqrt().log2().ceil() as i32));
+            let q: Vec<f64> = mi.iter().map(|&v| v as f64 * sc).collect();
+            let beta = dot(&q, &ph);
+            let qp: Vec<f64> = q.iter().zip(&ph).map(|(a, b)| a - beta * b).collect();
+            let u: Vec<f64> = qp.iter().zip(&ph).map(|(a, b)| a - dot(&qp, &ph) * b).collect();
+            let un = dot(&u, &u).sqrt();
+            let top = (p.cstart[c]..p.cstart[c + 1]).map(|r| dot(&f64s(xs.row(r)), &ph)).fold(f64::MIN, f64::max);
+            if top > 0.98 {
+                return None;
+            }
+            let v0 = top + 0.01;
+            // the candidate whose score most exceeds beta hi, hi being p . x rounded up to the table's grid
+            let (mut best, mut row) = (f64::MIN, Vec::new());
+            for _ in 0..20_000 {
+                let y: Vec<f64> = (0..n).map(|i| v0 * ph[i] + (1.0 - v0 * v0).sqrt() * (0.9 * u[i] / un + 0.1 * (rng.gen::<f64>() - 0.5))).collect();
+                let yn = dot(&y, &y).sqrt();
+                let x: Vec<u16> = y.iter().map(|&v| f32_to_f16((v / yn) as f32)).collect();
+                let xv = f64s(&x);
+                let v = dot(&xv, &ph);
+                let hi = ((v + 1e-9) * 32768.0).ceil() / 32768.0;
+                let gain = dot(&xv, &qp) - beta * (hi - v);
+                if v > top && gain > best {
+                    (best, row) = (gain, x);
+                }
+            }
+            queries.push((c, q.iter().map(|&v| v as f32).collect::<Vec<f32>>(), best));
+            Some((p.cstart[c], row))
+        }).collect()
+    });
+    let mut tried = 0;
+    for (c, q, gain) in queries {
+        if gain <= 2e-9 {
+            continue;
+        }
+        tried += 1;
+        let row = ix.row_of_ent(p.perm[p.cstart[c]] as u32);
+        let pr = prep2(&ix, &q);
+        assert_eq!(pr.anc(&ix).a, c, "cluster {c}: the query's nearest anchor is another cluster's");
+        let th = exact_value2(&ix, &pr, row);
+        let cl = &ix.cl[c];
+        assert!((cl.r0..cl.r1).all(|r| exact_value2(&ix, &pr, r) <= th), "cluster {c}: the planted row is not its top row");
+        assert!(!matches!(support_pre(&ix, &pr, th, cl.r1 - cl.r0, c, false), Some(Pre::Skip)), "cluster {c}: skipped at its top row's score {th}");
+        let t = truth(&ix, &q, None);
+        for (pname, plan) in plans() {
+            let r = threshold2(&ix, &pr, th, &Opts2 { vis: None, verify: false, want_iv: false, plan });
+            assert_eq!(to_bitmap2(&ix, &r.rows), answer(&t, th), "cluster {c}, plan {pname}, t {th}");
+        }
+    }
+    assert!(tried > 0, "no planted row exceeds beta hi by more than the table's margin: the test checks nothing");
+}
+
+/// The deterministic code's tables are refused when a coordinate could decode past DECODED_MAX.
+#[test]
+fn tree_tables_decoding_past_their_bound_are_refused() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let mut p = crate::index::load_params(dir).unwrap();
+    DetTab::new(&p);
+    p.tree_cent[4 * 256 + 15] = DECODED_MAX;
+    assert!(std::panic::catch_unwind(|| DetTab::new(&p)).is_err(), "tables decoding to {DECODED_MAX} accepted");
+}
+
+/// A fit whose centres reach past CENTRE_NORM_MAX, or with a zero centre, is refused when it is read, before anything
+/// is built or opened (synth4k's centres stored at 1.5 times their norm; its first centre's scale set to 0).
+#[test]
+fn centres_past_the_norm_the_key_covers_are_refused() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let o = BuildOptions::default();
+    assert!(prepare(dir, &o).is_ok());
+    let tmp = tmp_dir("centres");
+    for e in std::fs::read_dir(dir).unwrap() {
+        let e = e.unwrap();
+        std::fs::copy(e.path(), tmp.join(e.file_name())).unwrap();
+    }
+    let msc = crate::util::try_read_npy(&format!("{dir}/msc.npy")).unwrap().f64s();
+    let tdir = tmp.to_str().unwrap();
+    for (what, scaled) in [("norm above CENTRE_NORM_MAX", msc.iter().map(|&v| v * 1.5).collect::<Vec<f64>>()), ("a zero centre", msc.iter().enumerate().map(|(c, &v)| if c == 0 { 0.0 } else { v }).collect())] {
+        let b: Vec<u8> = scaled.iter().flat_map(|v| v.to_le_bytes()).collect();
+        crate::util::write_npy(tmp.join("msc.npy").to_str().unwrap(), "<f8", &[scaled.len()], &b);
+        assert!(crate::index::load_params(tdir).is_err() && prepare(tdir, &o).is_err(), "{what} accepted");
     }
 }
 
@@ -2004,6 +2324,468 @@ fn thr_plans() -> [(&'static str, Plan); 2] {
     [("default", Plan::default()), ("index", Plan { mode: PlanMode::Index, ..Plan::default() })]
 }
 
+/// The query's dial leaves the deterministic levels certified (k-NN sets them cluster by cluster, at their level width) and
+/// reads a randomised level at min(1, psi / c) of its half-width; every level is certified when psi is infinite.
+#[test]
+fn the_query_dial_leaves_the_deterministic_levels_to_the_reader() {
+    let ix = &fixture().ix;
+    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    assert!(ad.dial(f64::INFINITY).iter().all(|&d| d == 1.0));
+    let (lo, hi) = (ad.dial(1.0), ad.dial(4.0));
+    assert_eq!(lo.len(), ix.meta.nl());
+    assert!(lo[..ix.meta.ndl()].iter().chain(&hi[..ix.meta.ndl()]).all(|&d| d == 1.0), "{lo:?} {hi:?}");
+    assert!(lo.iter().zip(&hi).all(|(&a, &b)| a > 0.0 && a <= b && b <= 1.0), "{lo:?} {hi:?}");
+}
+
+/// The build stores the W2 forms (M and N second moments, gamma at least 0, U above 0 for every cluster with rows); a
+/// saved index opens with the same forms, and one without either file, or with its cluster file cut short, holding a
+/// value that is not a number or a negative gamma, is refused at the open with a rebuild, as an index without forms is
+/// by the approximate queries.
+#[test]
+fn the_w2_forms_are_stored_and_survive_a_reopen() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let tmp = tmp_dir("ratios");
+    let edir = tmp.join("encoded");
+    let edir = edir.to_str().unwrap();
+    let (_, built) = rebuild_in(dir, edir, &BuildOptions::default(), &mut |_| {}).unwrap();
+    let w = built.wforms.as_ref().unwrap();
+    let (ndl, wr) = (built.meta.ndl(), w.r);
+    assert_eq!((w.h.len(), w.c.len()), (built.groups.len() * ndl * built.n(), built.k() * wrule::WForms::stride(wr, ndl)));
+    // every M and N a second moment (a'Ma >= 0), gamma at least 0 and U above 0 for every cluster with rows
+    let a: Vec<f32> = (0..wr).map(|j| 1.0 - j as f32 / wr as f32).collect();
+    for c in (0..built.k()).filter(|&c| built.cl[c].r1 > built.cl[c].r0) {
+        for l in 0..ndl {
+            let x = w.of(ndl, c, l);
+            let rp = wr * (wr + 1) / 2;
+            let o = wrule::outer(&a);
+            assert!(wrule::quad(&x[..rp], &o[..rp]) >= -1e-9 && wrule::quad(&x[rp..2 * rp], &o[..rp]) >= -1e-9 && x[2 * rp] >= 0.0 && x[2 * rp + 1] > 0.0, "cluster {c}, level {l}");
+        }
+    }
+    let (_, mut opened) = open_in(dir, edir, &OpenOptions::default(), &mut |_| {}).unwrap();
+    let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    let ow = opened.wforms.as_ref().unwrap();
+    assert_eq!((wr, bits(&w.h), bits(&w.c)), (ow.r, bits(&ow.h), bits(&ow.c)));
+    let fw = fixture().ix.wforms.as_ref().unwrap();
+    assert_eq!((bits(&w.h), bits(&w.c)), (bits(&fw.h), bits(&fw.c)), "a saved build stores the forms the build in memory does");
+    opened.wforms = None;
+    let e = adaptive::Adaptive::new(&opened, fixed_costs()).map(|_| ()).unwrap_err();
+    assert!(e.contains("W2 forms") && e.contains("rebuild"), "{e}");
+    drop((built, opened));
+    for name in wrule::FILES {
+        let (path, keep) = (format!("{edir}/{name}"), format!("{edir}/kept"));
+        std::fs::rename(&path, &keep).unwrap();
+        let e = open_in(dir, edir, &OpenOptions::default(), &mut |_| {}).map(|_| ()).unwrap_err();
+        assert!(e.contains(name) && e.contains("rebuild"), "{e}");
+        std::fs::rename(&keep, &path).unwrap();
+    }
+    // a damaged forms file is refused too: cut short, holding a value that is not a number, or a negative gamma
+    let path = format!("{edir}/{}", wrule::FILES[1]);
+    let orig = std::fs::read(&path).unwrap();
+    let at = |i: usize, v: f32| -> Vec<u8> {
+        let mut b = orig.clone();
+        b[4 * i..4 * i + 4].copy_from_slice(&v.to_le_bytes());
+        b
+    };
+    for (what, bytes) in [("cut short", orig[..orig.len() - 4].to_vec()), ("a NaN", at(0, f32::NAN)), ("a negative gamma", at(wr * (wr + 1), -0.5))] {
+        std::fs::write(&path, &bytes).unwrap();
+        let e = open_in(dir, edir, &OpenOptions::default(), &mut |_| {}).map(|_| ()).unwrap_err();
+        assert!(e.contains("rebuild"), "{what}: {e}");
+    }
+    std::fs::write(&path, &orig).unwrap();
+    open_in(dir, edir, &OpenOptions::default(), &mut |_| {}).unwrap();
+}
+
+/// An index with a zero row (which a fit accepts) builds: its W2 forms are finite, and it opens with the same ones.
+#[test]
+fn an_index_with_a_zero_row_builds_and_opens() {
+    let tmp = tmp_dir("zero-row");
+    let fit = tmp.join("fit");
+    store::tests::copy_fit(&fit);
+    let dir = fit.to_str().unwrap();
+    let xs = fit.join("Xs.npy");
+    let mut b = std::fs::read(&xs).unwrap();
+    let (hdr, off) = crate::util::npy_header(&b);
+    let n = crate::util::npy_shape(&hdr)[1];
+    b[off..off + 2 * n].fill(0);
+    std::fs::write(&xs, &b).unwrap();
+    let (_, built) = rebuild(dir, &BuildOptions::default(), &mut |_| {}).unwrap();
+    let zero: Vec<usize> = (0..built.nrows).filter(|&r| built.full_row_f16(r).iter().all(|&h| crate::util::f16_to_f32(h) == 0.0)).collect();
+    assert_eq!(zero.len(), 1);
+    let w = built.wforms.as_ref().unwrap();
+    assert!(w.h.iter().chain(&w.c).all(|x| x.is_finite()));
+    let (_, opened) = open(dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+    assert_eq!(opened.store_hash(), built.store_hash());
+}
+
+/// The W2 forms do not depend on the threads that build them: a build of synth4k on 1 and on 3 threads stores the
+/// forms the fixture's build does, bit for bit.
+#[test]
+fn the_w2_forms_do_not_depend_on_the_threads() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let w = fixture().ix.wforms.as_ref().unwrap();
+    let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    for threads in [1, 3] {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+        let (_, ix) = pool.install(|| build(dir, &BuildOptions::default(), &mut |_| {})).unwrap();
+        let x = ix.wforms.as_ref().unwrap();
+        assert_eq!((bits(&x.h), bits(&x.c)), (bits(&w.h), bits(&w.c)), "{threads} threads");
+    }
+}
+
+/// The W2 spread takes the centre's term off as the reader's estimate does: on synth4k's queries and clusters, the
+/// reader's tau^2 (`w2_tau2`) is a'Ma' + gamma max(0, T' - a'Na') with a' = P'(q - alr m) (in f64 from the order
+/// state's directions) and T' = D'GD', D' = (qv - alr mv) d_l, to f32 rounding; and it is not the spread with the
+/// centre's term left in.
+#[test]
+fn the_w2_spread_takes_the_centre_term_off() {
+    let f = fixture();
+    let ix = &f.ix;
+    let (n, ndl) = (ix.n(), ix.meta.ndl());
+    let (wf, st) = (ix.wforms.as_ref().unwrap(), ix.order.as_ref().unwrap());
+    let (mut checked, mut moved) = (0, 0);
+    for q in &f.queries {
+        let pr = prep2(ix, q);
+        for ci in (0..ix.k()).filter(|&c| ix.cl[c].r1 - ix.cl[c].r0 >= 16) {
+            let g = ix.cl[ci].g;
+            let gq = group_q2r(ix, g, &pr, false);
+            let alr = cluster_q2(ix, ci, &gq, &pr, pr.qm(ix, ci)).alr as f64;
+            let got = w2_tau2(ix, ci, &gq, alr, &st.coefs_of(ci, n, &pr.q32)[..st.r]);
+            let m = &ix.centres32[ci * n..(ci + 1) * n];
+            let a: Vec<f32> = (0..st.r).map(|j| {
+                let p = &st.dirs(ci, st.r, n)[j * n..(j + 1) * n];
+                (p.iter().zip(&pr.q32).zip(m).map(|((&x, &y), &z)| x as f64 * (y as f64 - alr * z as f64)).sum::<f64>() * st.dsc[ci * st.r + j] as f64) as f32
+            }).collect();
+            let a0 = st.coefs_of(ci, n, &pr.q32)[..st.r].to_vec();
+            for (l, &gl) in got.iter().enumerate().take(ndl) {
+                let (h, mv) = (wf.h(n, ndl, g, l), &ix.cl[ci].mv32);
+                let t = |off: f64| -> f64 { (0..n).map(|j| (gq.qv[j] - off * mv[j] as f64).powi(2) * h[j] as f64).sum() };
+                let want = wf.tau2(ndl, ci, l, &a, t(alr));
+                assert!((gl - want).abs() <= 1e-4 * want.abs() + 1e-12, "cluster {ci}, level {l}: {gl} against {want}");
+                checked += 1;
+                moved += ((wf.tau2(ndl, ci, l, &a0, t(0.0)) - want).abs() > 1e-3 * want.abs()) as usize;
+            }
+        }
+    }
+    assert!(checked > 0 && moved > 0, "{checked} spreads checked, {moved} moved by the centre's term");
+}
+
+/// A cluster read on the index path at its level width (each deterministic level at `wrule::factor` of its half-width,
+/// tau from the cluster's stored forms) sends on from each level no row the certified width would drop:
+/// against the same read at the certified width, as many rows or fewer enter each level and its stored vectors, and
+/// the items it finds above t are among those the certified read finds, each with its own score. Over synth4k's
+/// clusters of at least 64 rows, at a high t and at each cluster's median score, on the integer and the float levels,
+/// the width takes effect, and the cap binds: some reads at a large psi, and every read at an infinite one, are the
+/// certified read.
+#[test]
+fn the_statistical_width_drops_only_what_the_certified_width_keeps() {
+    let f = fixture();
+    let ix = &f.ix;
+    let (nl, ndl) = (ix.meta.nl(), ix.meta.ndl());
+    let e = 64.0 * 2f64.powi(-24);
+    let big: Vec<usize> = (0..ix.k()).filter(|&c| ix.cl[c].r1 - ix.cl[c].r0 >= 64).collect();
+    assert!(big.len() >= 4, "{} clusters of at least 64 rows", big.len());
+    let (mut capped, mut fewer) = (0, 0);
+    for (qi, q) in f.queries.iter().enumerate() {
+        let pr = prep2(ix, q);
+        // thresholds between two rows' scores, so that no row's product rounds to either side of t
+        let tr = truth(ix, q, None);
+        let t10 = (tr[9].0 + tr[10].0) / 2.0;
+        for &ci in &big {
+            let c = &ix.cl[ci];
+            let mut sc: Vec<f64> = (c.r0..c.r1).map(|r| exact_value2(ix, &pr, r)).collect();
+            sc.sort_by(f64::total_cmp);
+            for t in [t10, (sc[sc.len() / 2] + sc[sc.len() / 2 + 1]) / 2.0] {
+                for plan in [Plan::default(), Plan { int_det: false, gtab: false, repack: false, ..Plan::default() }] {
+                    for psi in [0.5, 2.0, adaptive::PSI, 50.0, f64::INFINITY] {
+                        let what = format!("query {qi}, cluster {ci}, t {t}, int {}, psi {psi}", plan.int_det);
+                        let read = |width: Option<f64>| {
+                            let mut rd = KnnReader::new(ix, &pr, None, ix.nrows, plan, crate::kernel::Stats::new(nl));
+                            if let Some(p) = width {
+                                rd = rd.with_width(p);
+                            }
+                            rd.prime(t);
+                            rd.visit(ci, KnnPath::Index);
+                            let (ents, st) = rd.finish();
+                            (ents.into_iter().filter(|x| x.1 != u32::MAX).collect::<Vec<_>>(), st)
+                        };
+                        let (fa, sa) = read(Some(psi));
+                        let (fb, sb) = read(None);
+                        assert_eq!(sa.enter[0], sb.enter[0], "{what}: rows on the index path");
+                        for l in 1..=nl {
+                            assert!(sa.enter[l] <= sb.enter[l], "{what}: {} rows enter level {l} at the statistical width, {} at the certified", sa.enter[l], sb.enter[l]);
+                        }
+                        assert!(sa.full_reads <= sb.full_reads, "{what}: {} stored vectors read, {} certified", sa.full_reads, sb.full_reads);
+                        let mut ids: Vec<u32> = fa.iter().map(|x| x.1).collect();
+                        ids.sort_unstable();
+                        ids.dedup();
+                        assert_eq!(ids.len(), fa.len(), "{what}: an item twice");
+                        for &(v, ent) in &fa {
+                            assert!(v > t && (v - exact_value2(ix, &pr, ix.row_of_ent(ent))).abs() <= e, "{what}: entity {ent} scored {v}");
+                            assert!(fb.iter().any(|x| x.1 == ent), "{what}: entity {ent} not found by the certified read");
+                        }
+                        let same = (&sa.enter, sa.full_reads, &fa) == (&sb.enter, sb.full_reads, &fb);
+                        assert!(same || psi.is_finite(), "{what}: an infinite psi, yet not the certified read");
+                        capped += (psi == 50.0 && same) as usize;
+                        fewer += (sa.enter[ndl] < sb.enter[ndl]) as usize;
+                    }
+                }
+            }
+        }
+    }
+    assert!(capped > 0 && fewer > 0, "{capped} reads at psi 50 the certified one, {fewer} dropping more rows than the certified width");
+}
+
+/// Study (ignored; run by hand on a fit, rebuilt when stale): whether a cluster's rms half-width at a deterministic
+/// level is a query-independent multiple of |D| (D = qv d_l, `GQ2::cq`) or of its code term, dwa_l rms(r) (`CQ2::dwa`, r
+/// the rows' stored norms, `det_norm`). Over each query's first DIAG_M clusters by the probe's window key, one line per
+/// (query, cluster, level): qi c l rms(h) |D| dwa rms(r). DIAG_DIR, DIAG_PREP (queries.npy), DIAG_OUT, DIAG_M, DIAG_NQ.
+#[test]
+#[ignore]
+fn study_w_unit() {
+    use rayon::prelude::*;
+    use std::io::Write;
+    let dir = std::env::var("DIAG_DIR").unwrap();
+    let prep = std::env::var("DIAG_PREP").unwrap();
+    let out = std::env::var("DIAG_OUT").unwrap();
+    let m: usize = std::env::var("DIAG_M").ok().map_or(20, |s| s.parse().unwrap());
+    let nqmax: usize = std::env::var("DIAG_NQ").ok().map_or(usize::MAX, |s| s.parse().unwrap());
+    let (_, ix) = match open(&dir, &OpenOptions::default(), &mut |_| {}) {
+        Ok(x) => x,
+        Err(_) => rebuild(&dir, &BuildOptions::default(), &mut |_| {}).unwrap(),
+    };
+    let ad = adaptive::Adaptive::new(&ix, fixed_costs()).unwrap();
+    let (n, ndl, k, nl) = (ix.n(), ix.meta.ndl(), ix.k(), ix.meta.nl());
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qs, d) = qn.rows_f32("queries").unwrap();
+    let nq = (qs.len() / d).min(nqmax);
+    let lines: Vec<String> = (0..nq).into_par_iter().flat_map_iter(|qi| {
+        let mut q = vec![0f32; n];
+        q[..d].copy_from_slice(&qs[qi * d..(qi + 1) * d]);
+        let pr = prep2(&ix, &q);
+        let ok = ad.z_keys(&ix, &q, None, true);
+        let mut o: Vec<usize> = (0..k).filter(|&c| ix.cl[c].r1 > ix.cl[c].r0).collect();
+        o.sort_by(|&a, &b| ok[b].total_cmp(&ok[a]).then(a.cmp(&b)));
+        o.truncate(m);
+        let mut st = crate::kernel::Stats::new(nl);
+        let mut rf = Refiner::new(&ix, &pr);
+        let mut v = Vec::new();
+        for &c in &o {
+            let cl = &ix.cl[c];
+            let gq = get_gq2(&ix, &pr, cl.g, &mut st);
+            let cq = cluster_q2(&ix, c, gq, &pr, pr.qm(&ix, c));
+            for l in 0..ndl {
+                let iv = rf.refine(&(cl.r0..cl.r1).map(|r| (r as u32, l)).collect::<Vec<_>>(), &mut st);
+                let nr = iv.len() as f64;
+                let rh = (iv.iter().map(|&(lo, hi)| ((hi - lo) / 2.0).powi(2)).sum::<f64>() / nr).sqrt();
+                let rr = ((cl.r0..cl.r1).map(|r| det_norm(&ix, c, l, r).powi(2)).sum::<f64>() / nr).sqrt();
+                v.push(format!("{qi} {c} {l} {rh:.6e} {:.6e} {:.6e} {rr:.6e}", gq.cq[l].sqrt(), cq.dwa[l]));
+            }
+        }
+        v
+    }).collect();
+    let mut f = std::fs::File::create(&out).unwrap();
+    writeln!(f, "# qi c l rms_h D dwa rms_r").unwrap();
+    for x in lines {
+        writeln!(f, "{x}").unwrap();
+    }
+}
+
+/// Study (ignored; run by hand on a fit, rebuilt when stale; pin it to one core): the W2 width's work per index-path
+/// cluster at query time. For the benchmark queries' first DIAG_M clusters by the probe's window key, each query at the
+/// scale k-NN reads it (`Prep2::unit`): the group setups (one per query and group, as the reader keeps them), alr and
+/// the coefficients a are formed first; then DIAG_REPS passes over every (query, cluster), query by query, time
+/// `w2_tau2` alone and `OrderState::coefs_of` alone, and the same calls DIAG_REPS times back to back on each case (the
+/// work with its inputs in cache). DIAG_DIR, DIAG_PREP (queries.npy), DIAG_M, DIAG_REPS.
+#[test]
+#[ignore]
+fn study_w2_cost() {
+    let dir = std::env::var("DIAG_DIR").unwrap();
+    let prep = std::env::var("DIAG_PREP").unwrap();
+    let m: usize = std::env::var("DIAG_M").ok().map_or(20, |s| s.parse().unwrap());
+    let reps: usize = std::env::var("DIAG_REPS").ok().map_or(20, |s| s.parse().unwrap());
+    let (_, ix) = match open(&dir, &OpenOptions::default(), &mut |_| {}) {
+        Ok(x) => x,
+        Err(_) => rebuild(&dir, &BuildOptions::default(), &mut |_| {}).unwrap(),
+    };
+    let ad = adaptive::Adaptive::new(&ix, fixed_costs()).unwrap();
+    let (n, k) = (ix.n(), ix.k());
+    let st = ix.order.as_ref().unwrap();
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qs, d) = qn.rows_f32("queries").unwrap();
+    let mut cases = Vec::new();
+    for qi in 0..qs.len() / d {
+        let mut q = vec![0f32; n];
+        q[..d].copy_from_slice(&qs[qi * d..(qi + 1) * d]);
+        let ok = ad.z_keys(&ix, &q, None, true);
+        let mut o: Vec<usize> = (0..k).filter(|&c| ix.cl[c].r1 > ix.cl[c].r0).collect();
+        o.sort_by(|&a, &b| ok[b].total_cmp(&ok[a]).then(a.cmp(&b)));
+        let pr = std::sync::Arc::new(prep2(&ix, &q).unit());
+        let mut gqs: std::collections::HashMap<usize, std::sync::Arc<GQ2>> = Default::default();
+        for &c in o.iter().take(m) {
+            let gq = gqs.entry(ix.cl[c].g).or_insert_with(|| std::sync::Arc::new(group_q2r(&ix, ix.cl[c].g, &pr, false))).clone();
+            let alr = cluster_q2(&ix, c, &gq, &pr, pr.qm(&ix, c)).alr as f64;
+            let a = st.coefs_of(c, n, &pr.q32)[..st.r].to_vec();
+            cases.push((c, gq, alr, a, pr.clone()));
+        }
+    }
+    let calls = (reps * cases.len()) as f64;
+    let mut sink = 0f64;
+    let mut time = |hot: bool, f: &mut dyn FnMut(usize) -> f64| -> f64 {
+        let t = Timer::new();
+        if hot {
+            for i in 0..cases.len() {
+                for _ in 0..reps {
+                    sink += f(i);
+                }
+            }
+        } else {
+            for _ in 0..reps {
+                for i in 0..cases.len() {
+                    sink += f(i);
+                }
+            }
+        }
+        t.s() / calls * 1e6
+    };
+    let mut w2 = |i: usize| { let (c, gq, alr, a, _) = &cases[i]; std::hint::black_box(w2_tau2(&ix, *c, gq, *alr, a))[0] };
+    let (w_cold, w_hot) = (time(false, &mut w2), time(true, &mut w2));
+    let mut co = |i: usize| { let (c, _, _, _, pr) = &cases[i]; std::hint::black_box(st.coefs_of(*c, n, &pr.q32))[0] as f64 };
+    let (c_cold, c_hot) = (time(false, &mut co), time(true, &mut co));
+    eprintln!("{dir}: {} (query, cluster) cases x {reps}, us per call, query by query / back to back on one case: w2_tau2 {w_cold:.3} / {w_hot:.3}, coefs_of {c_cold:.3} / {c_hot:.3} ({sink:.3e})", cases.len());
+}
+
+/// Study (ignored; run by hand on a fit, rebuilt when stale): W2 with the centre's term taken off, against W2 as built.
+/// The reader's score error is (qv - alr mv) . (z - z^) (alr the cluster's `CQ2::alr`, mv = V_q^T m its centre's
+/// coordinates), where W2 takes D = qv d_l and a = P'q; the variant takes D' = (qv - alr mv) d_l, T' = D'GD' and a' = a -
+/// alr P'm. For each line of the replay's study_w_rule table DIAG_REF (the benchmark queries' first 20 clusters, each
+/// level): tau^2 under both, from this index's forms. Writes DIAG_OUT, the table with column 11 (W1's) replaced by W2 as
+/// built and column 12 (W2's) by the variant, for replay.py --w; prints, per level, the actual spread (the interval
+/// midpoints' error, the table's a_ref) over each prediction, p10 / median / p90, over all pairs and over those holding a
+/// true neighbour; and the reader's tau^2 (`w2_tau2`, which the reader now uses, in f32 kernels) against the variant
+/// computed here in f64, with the time of one `w2_tau2` call (one cluster, every level). DIAG_DIR, DIAG_PREP (queries.npy), DIAG_REF, DIAG_OUT.
+#[test]
+#[ignore]
+fn study_w2_alr() {
+    use std::io::Write;
+    let dir = std::env::var("DIAG_DIR").unwrap();
+    let prep = std::env::var("DIAG_PREP").unwrap();
+    let refp = std::env::var("DIAG_REF").unwrap();
+    let out = std::env::var("DIAG_OUT").unwrap();
+    let (_, ix) = match open(&dir, &OpenOptions::default(), &mut |_| {}) {
+        Ok(x) => x,
+        Err(_) => rebuild(&dir, &BuildOptions::default(), &mut |_| {}).unwrap(),
+    };
+    let (n, ndl) = (ix.n(), ix.meta.ndl());
+    let (wf, st) = (ix.wforms.as_ref().unwrap(), ix.order.as_ref().unwrap());
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qs, d) = qn.rows_f32("queries").unwrap();
+    // in f64 throughout, apart from the reader's f32 kernels: a'Xa over the packed record (off-diagonals doubled)
+    let rp = wf.r * (wf.r + 1) / 2;
+    let quad64 = |x: &[f32], a: &[f32]| -> f64 {
+        let (mut s, mut k) = (0f64, 0);
+        for i in 0..a.len() {
+            for j in i..a.len() {
+                s += x[k] as f64 * a[i] as f64 * a[j] as f64;
+                k += 1;
+            }
+        }
+        s
+    };
+    let tau2 = |c: usize, l: usize, a: &[f32], t: f64| {
+        let rec = wf.of(ndl, c, l);
+        quad64(&rec[..rp], a) + rec[2 * rp] as f64 * (t - quad64(&rec[rp..2 * rp], a)).max(0.0)
+    };
+    let (mut worst, mut over, mut calls, mut secs) = (0f64, 0usize, 0usize, 0f64);
+    let mut f = std::fs::File::create(&out).unwrap();
+    // per level and (all, hit): actual over predicted, as built and the variant
+    let mut r: Vec<[Vec<f64>; 4]> = (0..ndl).map(|_| Default::default()).collect();
+    for line in std::fs::read_to_string(&refp).unwrap().lines() {
+        if line.starts_with('#') {
+            writeln!(f, "{line}").unwrap();
+            continue;
+        }
+        let mut v: Vec<String> = line.split_whitespace().map(|x| x.to_string()).collect();
+        let x: Vec<f64> = v.iter().map(|y| y.parse().unwrap()).collect();
+        let (qi, c, l, hit, a_ref) = (x[0] as usize, x[1] as usize, x[3] as usize, x[5] > 0.0, x[6]);
+        let mut q = vec![0f32; n];
+        q[..d].copy_from_slice(&qs[qi * d..(qi + 1) * d]);
+        let pr = prep2(&ix, &q);
+        let g = ix.cl[c].g;
+        let gq = group_q2r(&ix, g, &pr, false);
+        let alr = cluster_q2(&ix, c, &gq, &pr, pr.qm(&ix, c)).alr as f64;
+        let (h, mv) = (wf.h(n, ndl, g, l), &ix.cl[c].mv32);
+        let t = |off: f64| -> f64 { (0..n).map(|j| (gq.qv[j] - off * mv[j] as f64).powi(2) * h[j] as f64).sum() };
+        let a = st.coefs_of(c, n, &q)[..st.r].to_vec();
+        let am = st.coefs_of(c, n, &ix.centres32[c * n..(c + 1) * n])[..st.r].to_vec();
+        let a2: Vec<f32> = a.iter().zip(&am).map(|(&x, &y)| (x as f64 - alr * y as f64) as f32).collect();
+        let (w, wv) = (tau2(c, l, &a, t(0.0)), tau2(c, l, &a2, t(alr)));
+        let tm = Timer::new();
+        let reader = std::hint::black_box(w2_tau2(&ix, c, &gq, alr, &a))[l];
+        (secs, calls) = (secs + tm.s(), calls + 1);
+        let rel = (reader - wv).abs() / wv.abs().max(1e-300);
+        (worst, over) = (worst.max(rel), over + (rel > 1e-4) as usize);
+        v[11] = format!("{w:.6e}");
+        v[12] = format!("{wv:.6e}");
+        writeln!(f, "{}", v.join(" ")).unwrap();
+        for (i, p) in [w, wv].into_iter().enumerate() {
+            let ratio = (a_ref / p).sqrt();
+            r[l][2 * i].push(ratio);
+            if hit {
+                r[l][2 * i + 1].push(ratio);
+            }
+        }
+    }
+    let q3 = |v: &mut Vec<f64>| { v.sort_by(f64::total_cmp); format!("{:.3} / {:.3} / {:.3} ({})", v[v.len() / 10], v[v.len() / 2], v[v.len() * 9 / 10], v.len()) };
+    for (l, x) in r.iter_mut().enumerate() {
+        let [a, b, c, d2] = x;
+        eprintln!("{dir}: level {l}, actual over predicted, p10 / median / p90 (pairs): all pairs: as built {}, centre off {}; true-neighbour pairs: as built {}, centre off {}", q3(a), q3(c), q3(b), q3(d2));
+    }
+    eprintln!("{dir}: the reader's tau^2 (w2_tau2) against the centre-off variant: largest relative difference {worst:.2e}, {over} of {calls} lines past 1e-4; one call (a cluster, {ndl} levels) {:.2} us on average", secs / calls as f64 * 1e6);
+}
+
+/// Study (ignored; run by hand on a fit, rebuilt when stale): the stored W2 forms against the replay that chose the
+/// rule (`study_w_rule` on research/sampled-width, its output DIAG_REF): for each of its (query, cluster, level) lines,
+/// tau^2 = a'Ma + gamma max(0, T - a'Na) from this index's forms, with a and T for the same query (unscaled, as the
+/// study had them), over the study's tau2_W2, and the stored gamma over the study's. Also the rebuild's log lines.
+/// DIAG_DIR, DIAG_PREP (queries.npy), DIAG_REF.
+#[test]
+#[ignore]
+fn study_w2_forms() {
+    let dir = std::env::var("DIAG_DIR").unwrap();
+    let prep = std::env::var("DIAG_PREP").unwrap();
+    let refp = std::env::var("DIAG_REF").unwrap();
+    let mut log = |s: String| if s.contains("W2 forms") || s.contains("assembled") { eprintln!("{s}") };
+    let (_, ix) = match open(&dir, &OpenOptions::default(), &mut log) {
+        Ok(x) => x,
+        Err(_) => rebuild(&dir, &BuildOptions::default(), &mut log).unwrap(),
+    };
+    let (n, ndl) = (ix.n(), ix.meta.ndl());
+    let (wf, st) = (ix.wforms.as_ref().unwrap(), ix.order.as_ref().unwrap());
+    let rp = wf.r * (wf.r + 1) / 2;
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qs, d) = qn.rows_f32("queries").unwrap();
+    let (mut rt, mut rg) = (Vec::new(), Vec::new());
+    for line in std::fs::read_to_string(&refp).unwrap().lines().filter(|x| !x.starts_with('#')) {
+        let f: Vec<f64> = line.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let (qi, c, l) = (f[0] as usize, f[1] as usize, f[3] as usize);
+        let mut q = vec![0f32; n];
+        q[..d].copy_from_slice(&qs[qi * d..(qi + 1) * d]);
+        let pr = prep2(&ix, &q);
+        let g = ix.cl[c].g;
+        let qv = group_q2r(&ix, g, &pr, false).qv;
+        let h = wf.h(n, ndl, g, l);
+        let t: f64 = (0..n).map(|j| qv[j].powi(2) * h[j] as f64).sum();
+        let a = st.coefs_of(c, n, &q)[..st.r].to_vec();
+        let rec = wf.of(ndl, c, l);
+        let tau2 = wf.tau2(ndl, c, l, &a, t);
+        rt.push(tau2 / f[12]);
+        rg.push(rec[2 * rp] as f64 / f[16]);
+    }
+    let q3 = |v: &mut Vec<f64>| { v.sort_by(f64::total_cmp); format!("{:.4} / {:.4} / {:.4} / {:.4} / {:.4}", v[0], v[v.len() / 10], v[v.len() / 2], v[v.len() * 9 / 10], v[v.len() - 1]) };
+    eprintln!("{dir}: {} lines of {refp}; stored over the study's, min / p10 / median / p90 / max: tau^2 (W2) {}; gamma {}", rt.len(), q3(&mut rt), q3(&mut rg));
+    eprintln!("storage: per cluster and level {} f32, per cluster {} B (with P'm); per group and level {} f32", wrule::WForms::rec(wf.r), 4 * wrule::WForms::stride(wf.r, ndl), n);
+}
+
 /// The approximate k-NN returns k visible items (each once, with its own score) whenever k are visible, under the
 /// default plan (every query the exact one: the planner scans synth4k first) and under the probe plan; the exact
 /// query's answer when psi is infinite and on every path but a probe, and the exact query's rows touched.
@@ -2292,8 +3074,8 @@ fn the_window_reads_by_order_key_and_stops_below_the_kth_best() {
                             win.sort_by(|x, y| by(x, y, &order));
                             assert_eq!(win.first(), Some(&(c as usize)), "read {i} is not the window's largest order key, {what}");
                         }
-                        // lambda is ORDER_C until the moments move it, and the stream is re-keyed each time they do
-                        assert!(info.rekeys > 0 || info.lam_read.iter().chain(&info.lam_priced).all(|&l| l == adaptive::ORDER_C), "{what}: {info:?}");
+                        // the stream's lambda is ORDER_C until the moments first re-key it
+                        assert!(info.rekeys > 0 || info.lam_priced.iter().all(|&l| l == adaptive::ORDER_C), "{what}: {info:?}");
                         if info.read.len() < live.len() && out.ents.len() == kk {
                             stops += 1;
                             let kth = out.ents[kk - 1].0;
@@ -2495,6 +3277,73 @@ fn the_constants_change_the_answer_only_through_a_sigma_and_the_moments() {
         }
     }
     assert!(both > 0 && index > 0, "{both} probes compared, {index} clusters on the index path");
+}
+
+/// A group's rotations wait until one of its clusters first reaches a randomised level, and are then done for every
+/// group set up and not yet rotated: every query answers (scores to the bit) and works (counters, reads, paths,
+/// modelled costs) exactly as when each group is rotated at its setup and each cluster takes its randomised levels'
+/// inputs when opened. On synth4k under every visible set of the fixture: approximate k-NN at every psi with the index
+/// path at its fixed cost and cheap; exact k-NN (seed, threshold sweep on worker threads, the refiner) at k 1, 10 and
+/// 100 and exact threshold queries, under the default plan and the index path's. A read of a randomised level's inputs
+/// before they are in meets NaN bounds or a short weight vector, so it shows here as different work or a panic. Some
+/// approximate queries set up groups whose clusters reach no randomised level and some reach one, so both the rotation
+/// skipped and the rotation done late are compared.
+#[test]
+fn rotations_when_first_read_change_nothing() {
+    use std::sync::atomic::Ordering::Relaxed;
+    let f = fixture();
+    let ix = &f.ix;
+    let ndl = ix.meta.ndl();
+    let counts = |st: &crate::kernel::Stats| format!("t{} f{} ri{} ro{} co{} ci{} cout{} cnv{} g{} ef{} enter{:?} in{:?} out{:?} b{:?} c{:?} {:?}",
+        st.touched, st.full_reads, st.range_in, st.range_out, st.clusters_open, st.clusters_in, st.clusters_out, st.clusters_novis,
+        st.groups, st.exact_fallbacks, st.enter, st.dec_in, st.dec_out, st.blocks, &st.cyc[C_TABLES..=C_TSMALL], &st.cyc[C_SPREADS..=C_VISITED]);
+    let ents = |e: &[(f64, u32)]| e.iter().map(|x| format!("{}:{:016x}", x.1, x.0.to_bits())).collect::<Vec<_>>().join(",");
+    // each query run with rotations at setup, then when first read
+    let both = |run: &dyn Fn() -> (String, crate::kernel::Stats)| {
+        ROTATE_AT_SETUP.store(true, Relaxed);
+        let a = run();
+        ROTATE_AT_SETUP.store(false, Relaxed);
+        (a, run())
+    };
+    let (mut skipped, mut reached) = (0, 0);
+    let ads = [fixed_costs(), cheap_index(fixed_costs())].map(|m| adaptive::Adaptive::new(ix, m).unwrap());
+    for (qi, q) in f.queries.iter().enumerate() {
+        for (sname, bm) in &f.sets {
+            let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+            for (ai, ad) in ads.iter().enumerate() {
+                for psi in PSIS {
+                    let ((a, _), (b, st)) = both(&|| {
+                        let (out, info) = ad.knn(ix, q, 10, vis.as_ref(), psi, probe_plan());
+                        (format!("{} | {} | {info:?}", ents(&out.ents), counts(&out.st)), out.st)
+                    });
+                    assert_eq!(a, b, "approximate k-NN, costs {ai}, query {qi}, set {sname}, psi {psi}");
+                    if st.groups > 0 {
+                        if st.enter[ndl] > 0 { reached += 1 } else { skipped += 1 }
+                    }
+                }
+            }
+            for (pi, plan) in [Plan::default(), probe_plan()].into_iter().enumerate() {
+                for kk in [1, 10, 100] {
+                    let ((a, _), (b, _)) = both(&|| {
+                        let o = knn2(ix, q, kk, vis.as_ref(), plan);
+                        (format!("{} | {}", ents(&o.ents), counts(&o.st)), o.st)
+                    });
+                    assert_eq!(a, b, "exact k-NN, plan {pi}, query {qi}, set {sname}, k {kk}");
+                }
+                for th in thresholds(&truth(ix, q, bm.as_ref())) {
+                    let ((a, _), (b, _)) = both(&|| {
+                        let pr = prep2(ix, q);
+                        let o = threshold2(ix, &pr, th, &Opts2 { vis: vis.as_ref(), verify: false, want_iv: false, plan });
+                        let mut rows = o.rows.clone();
+                        rows.sort_unstable();
+                        (format!("{rows:?} | {}", counts(&o.st)), o.st)
+                    });
+                    assert_eq!(a, b, "exact threshold, plan {pi}, query {qi}, set {sname}, t {th}");
+                }
+            }
+        }
+    }
+    assert!(skipped > 0 && reached > 0, "{skipped} queries set up groups and reached no randomised level, {reached} reached one");
 }
 
 /// `m` with the index path and its groups cheap.
@@ -3643,15 +4492,9 @@ fn study_count_model() {
                     let vrows: Vec<usize> = (u0..u1).filter(|&r| vis.as_ref().is_none_or(|v| v.rows.binary_search(&(r as u32)).is_ok())).collect();
                     let (mut avg, mut medp) = (Vec::new(), Vec::new());
                     for l in 0..ndl {
-                        let sb = &ix.lscal[l][ix.soff[l][c]..];
-                        let srows = gp.levels[l].srows;
                         let ws: Vec<f64> = vrows.iter().map(|&row| {
-                            let ri = row - cl.r0;
-                            let byte = sb[(ri / BLK) * srows * 16 + (ri % 32 & 15)];
-                            let code = (if ri % 32 < 16 { byte & 15 } else { byte >> 4 }) as usize;
                             let si = crate::index::item_scale(ix.ahat[row], cl.mn32, gp.lamsum) as f64;
-                            let rho = if code == 15 { ix.esc.get(l as u8, 0, row as u32) as f64 } else { gp.pconst[l] as f64 * si * gp.ntab[l][code] as f64 };
-                            (cq.dwa[l] as f64 * rho + cq.fixed as f64 + si * cq.ewdet as f64) * pr.dial[l] as f64
+                            (cq.dwa[l] as f64 * det_norm(&ix, c, l, row) + cq.fixed as f64 + si * cq.ewdet as f64) * pr.dial[l] as f64
                         }).collect();
                         avg.push(ws.iter().map(|&w| sf((t - qmf - w) / sig[c])).sum::<f64>() / ws.len() as f64);
                         let mut wm = ws.clone();
@@ -3703,4 +4546,665 @@ fn study_count_model() {
     eprintln!("  index components in dots, counted / predicted: cluster setup {:.0} / {:.0}, tables {:.0} / {:.0}, first level {:.0} / {:.0}, deeper levels {:.0} / {:.0}, stored vectors {:.0} / {:.0}", comp[0], pcomp[0], comp[1], pcomp[1], comp[2], pcomp[2], comp[3], pcomp[3], comp[4], pcomp[4]);
     eprintln!("  rows entering each level, per row of the sorted ranges: {:?}", (0..nl).map(|l| (lent[l] / lent[nl] * 1000.0).round() / 1000.0).collect::<Vec<_>>());
     eprintln!("  index time {:.0} us in all, direct {:.0} us; one dot {dot:.4} us", it.iter().sum::<f64>(), dt.iter().sum::<f64>());
+}
+
+/// Each group's derived rho per deterministic level, the studies' unit of a level's error spread: rho derived from the
+/// build's design, whose level weights are D_c^4 = v_c / pi_c (v_c the coordinate's residual variance at the level,
+/// pi_c the query profile of the fit in `dir`), so both sides of Cauchy-Schwarz carry a_c = D_c^2 pi_c per coordinate
+/// and E[error^2] / E[half-width^2] = sum a_c^2 / (sum a_c)^2.
+fn derived_rho(ix: &Index2, dir: &str) -> Vec<Vec<f32>> {
+    let prof = crate::util::read_npy(&format!("{dir}/profile.npy")).f64s();
+    let n = ix.n();
+    ix.groups.iter().enumerate().map(|(g, gp)| (0..ix.meta.ndl()).map(|l| {
+        let a: Vec<f64> = (0..n).map(|c| (gp.d[l][c] as f64).powi(2) * (prof[g * n + c] + 1e-10)).collect();
+        let sum: f64 = a.iter().sum();
+        if sum > 0.0 { (a.iter().map(|x| x * x).sum::<f64>().sqrt() / sum) as f32 } else { 1.0 }
+    }).collect()).collect()
+}
+
+/// Study (ignored; run by hand on a built index) for bench/suite/notes/visit-order/hierarchy/layered.md: per query,
+/// every cluster's centre score, sigma, order key and stream key, and for the DIAG_M clusters first in the k-NN order
+/// (among those holding a visible row) every visible row's entity, exact score, key, certified interval from the key
+/// alone and certified interval at each of the first DIAG_LEVELS levels. Nothing is timed. DIAG_DIR the index
+/// directory, DIAG_PREP the prep directory, DIAG_SET the visible set (none, random-25, ...), DIAG_OUT the output
+/// prefix: `.clu` (per query, K records of 4 f32: mu, sigma, order key, stream key), `.idx` (per query, M records of 2
+/// u32: cluster, visible rows; a cluster of u32::MAX pads a query with fewer live clusters), `.rows` (per row, 5 + 2
+/// levels words: entity u32, then f32 exact score, key, key interval lo and hi, each level's lo and hi), `.kst` (per
+/// cluster, 2 f32: the mean of its rows' keys and of their squares) and `.meta` (text; with each group's derived rho per
+/// deterministic level, `derived_rho`, and per randomised level its certified constant `csgl` and its blocks'
+/// `rates`).
+#[test]
+#[ignore]
+fn study_layered_dump() {
+    use rayon::prelude::*;
+    use std::io::Write;
+    let dir = std::env::var("DIAG_DIR").unwrap();
+    let prep = std::env::var("DIAG_PREP").unwrap();
+    let set = std::env::var("DIAG_SET").unwrap_or("none".into());
+    let out = std::env::var("DIAG_OUT").unwrap();
+    let m: usize = std::env::var("DIAG_M").ok().map_or(48, |s| s.parse().unwrap());
+    let nlev: usize = std::env::var("DIAG_LEVELS").ok().map_or(3, |s| s.parse().unwrap());
+    let nqmax: usize = std::env::var("DIAG_NQ").ok().map_or(usize::MAX, |s| s.parse().unwrap());
+    let (_, ix) = open(&dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+    let ad = adaptive::Adaptive::new(&ix, fixed_costs()).unwrap();
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qs, d) = qn.rows_f32("queries").unwrap();
+    let nq = (qs.len() / d).min(nqmax);
+    let (k, nl) = (ix.k(), ix.meta.nl());
+    let nlev = nlev.min(nl);
+    let m = m.min(k);
+    let vis_bm: Option<RoaringBitmap> = (set != "none").then(|| crate::util::read_npy(&format!("{prep}/vis_{set}.npy")).i32s().into_iter().map(|x| x as u32).collect());
+    let vis = vis_bm.as_ref().map(|b| Vis2::new(&ix, b));
+    let nv_of = |c: usize| vis.as_ref().map_or(ix.cl[c].r1 - ix.cl[c].r0, |v| v.cl_cnt[c] as usize);
+    let qsp: Vec<Vec<f32>> = (0..nq).map(|i| { let mut v = vec![0f32; ix.n()]; v[..d].copy_from_slice(&qs[i * d..(i + 1) * d]); v }).collect();
+    std::fs::write(format!("{out}.meta"), format!("nq {nq}\nk {k}\nm {m}\nlevels {nlev}\nlevel_bytes {:?}\nndl {}\nnl {nl}\nn {}\nrows {}\nset {set}\nrho {:?}\ncsgl {:?}\nrates {:?}\n", (0..nl).map(|l| ix.meta.level_bytes(l)).collect::<Vec<_>>(), ix.meta.ndl(), ix.n(), ix.nrows, derived_rho(&ix, &dir), ix.groups.iter().map(|gp| gp.csgl.clone()).collect::<Vec<_>>(), ix.groups.iter().map(|gp| gp.rates.iter().map(|r| r.to_vec()).collect::<Vec<_>>()).collect::<Vec<_>>())).unwrap();
+    let kst: Vec<f32> = (0..k).flat_map(|c| {
+        let cl = &ix.cl[c];
+        let nr = (cl.r1 - cl.r0).max(1) as f64;
+        let (s1, s2) = (cl.r0..cl.r1).fold((0.0, 0.0), |a, r| { let x = ix.ahat[r] as f64 / 32767.0; (a.0 + x, a.1 + x * x) });
+        [(s1 / nr) as f32, (s2 / nr) as f32]
+    }).collect();
+    std::fs::write(format!("{out}.kst"), kst.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
+    let (mut fc, mut fi, mut fr) = (std::fs::File::create(format!("{out}.clu")).unwrap(), std::fs::File::create(format!("{out}.idx")).unwrap(), std::io::BufWriter::new(std::fs::File::create(format!("{out}.rows")).unwrap()));
+    for chunk in (0..nq).collect::<Vec<_>>().chunks(12) {
+        let per: Vec<(Vec<f32>, Vec<u32>, Vec<u8>)> = chunk.par_iter().map(|&qi| {
+            let q = &qsp[qi][..];
+            let pr = prep2(&ix, q);
+            let mu = ad.keys(&ix, q, 0.0);
+            let k1 = ad.keys(&ix, q, 1.0);
+            let ok = ad.z_keys(&ix, q, vis.as_ref(), true);
+            let sk = ad.z_keys(&ix, q, vis.as_ref(), false);
+            let clu: Vec<f32> = (0..k).flat_map(|c| [mu[c] as f32, (k1[c] - mu[c]) as f32, ok[c] as f32, sk[c] as f32]).collect();
+            let mut o: Vec<usize> = (0..k).filter(|&c| nv_of(c) > 0).collect();
+            o.sort_by(|&a, &b| ok[b].total_cmp(&ok[a]).then(a.cmp(&b)));
+            o.truncate(m);
+            pr.anc(&ix);
+            let mut st = crate::kernel::Stats::new(nl);
+            let mut rf = Refiner::new(&ix, &pr);
+            let (mut idx, mut rows) = (Vec::new(), Vec::new());
+            for &c in &o {
+                let cl = &ix.cl[c];
+                let vr: Vec<usize> = (cl.r0..cl.r1).filter(|&r| vis.as_ref().is_none_or(|v| v.has(r))).collect();
+                idx.extend([c as u32, vr.len() as u32]);
+                let cu = cut_params2(&ix, c, &pr, pr.qm(&ix, c));
+                let ivs: Vec<Vec<(f64, f64)>> = (0..nlev).map(|l| rf.refine(&vr.iter().map(|&r| (r as u32, l)).collect::<Vec<_>>(), &mut st)).collect();
+                for (i, &r) in vr.iter().enumerate() {
+                    rows.extend(ix.row_ent[r].to_le_bytes());
+                    let (klo, khi) = key_interval2(&ix, &cu, r);
+                    let mut w = vec![exact_value2(&ix, &pr, r) as f32, ix.ahat[r] as f32 / 32767.0, klo as f32, khi as f32];
+                    for iv in &ivs {
+                        w.extend([iv[i].0 as f32, iv[i].1 as f32]);
+                    }
+                    for x in w {
+                        rows.extend(x.to_le_bytes());
+                    }
+                }
+            }
+            idx.resize(2 * m, u32::MAX);
+            for j in o.len()..m {
+                idx[2 * j + 1] = 0;
+            }
+            (clu, idx, rows)
+        }).collect();
+        for (clu, idx, rows) in per {
+            fc.write_all(&clu.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
+            fi.write_all(&idx.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
+            fr.write_all(&rows).unwrap();
+        }
+    }
+    fr.flush().unwrap();
+    eprintln!("{dir} {set}: {nq} queries, {m} clusters each, {nlev} levels -> {out}.*");
+}
+
+/// Study (ignored; run by hand on a built index) for bench/suite/notes/visit-order/hierarchy/layered.md: the library's
+/// own reader (`KnnReader`) with each level's upper half-width multiplied by psi rho (`Prep2::dial`), against the same
+/// reads direct and with certified levels; nothing is timed, the reader's counters are summed. Clusters in the k-NN
+/// order, read until the next `LOOKAHEAD` clusters' largest mu + psi sigma is below the running k-th best; a cluster
+/// of at least DIAG_MIN visible rows on the index path. DIAG_DIR, DIAG_PREP, DIAG_SET; DIAG_RHO the levels' rho (comma
+/// separated; later levels take the last); DIAG_PSIS; DIAG_K. One line per psi and mode: recall, clusters read,
+/// clusters and groups opened on the index path, rows entering each level, stored vectors read.
+#[test]
+#[ignore]
+fn study_layered_kernel() {
+    use rayon::prelude::*;
+    let dir = std::env::var("DIAG_DIR").unwrap();
+    let prep = std::env::var("DIAG_PREP").unwrap();
+    let set = std::env::var("DIAG_SET").unwrap_or("none".into());
+    // DIAG_RHO=derived: each deterministic level's median over the groups of rho derived below (later levels the last)
+    let rho_arg = std::env::var("DIAG_RHO").unwrap();
+    let mut rho: Vec<f64> = if rho_arg == "derived" { Vec::new() } else { rho_arg.split(',').map(|s| s.parse().unwrap()).collect() };
+    let psis: Vec<f64> = std::env::var("DIAG_PSIS").unwrap_or("3,4,5,6,7,8".into()).split(',').map(|s| s.parse().unwrap()).collect();
+    let kk: usize = std::env::var("DIAG_K").ok().map_or(10, |s| s.parse().unwrap());
+    let min_rows: usize = std::env::var("DIAG_MIN").ok().map_or(32, |s| s.parse().unwrap());
+    let (_, ix) = open(&dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+    let ad = adaptive::Adaptive::new(&ix, fixed_costs()).unwrap();
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qs, d) = qn.rows_f32("queries").unwrap();
+    let nq = qs.len() / d;
+    let (k, nl) = (ix.k(), ix.meta.nl());
+    let vis_bm: Option<RoaringBitmap> = (set != "none").then(|| crate::util::read_npy(&format!("{prep}/vis_{set}.npy")).i32s().into_iter().map(|x| x as u32).collect());
+    let vis = vis_bm.as_ref().map(|b| Vis2::new(&ix, b));
+    let nv_of = |c: usize| vis.as_ref().map_or(ix.cl[c].r1 - ix.cl[c].r0, |v| v.cl_cnt[c] as usize);
+    let on = crate::util::read_npy(&if set == "none" { format!("{prep}/order.npy") } else { format!("{prep}/order_{set}.npy") });
+    let (ow, ord) = (on.shape[1], on.i32s());
+    let qsp: Vec<Vec<f32>> = (0..nq).map(|i| { let mut v = vec![0f32; ix.n()]; v[..d].copy_from_slice(&qs[i * d..(i + 1) * d]); v }).collect();
+    let plan = Plan::default();
+    eprintln!("{dir} {set}: k {kk}, groups {}, levels end at {:?} B, rho {rho_arg}; per query: recall | clusters read, opened on the index path, groups | rows entering each level | stored vectors", ix.groups.len(), (0..nl).map(|l| ix.meta.level_bytes(l)).collect::<Vec<_>>());
+    let n = ix.n();
+    let derived = derived_rho(&ix, &dir);
+    for l in 0..ix.meta.ndl() {
+        let mut r: Vec<f64> = derived.iter().map(|x| x[l] as f64).collect();
+        r.sort_by(|a, b| a.total_cmp(b));
+        if rho_arg == "derived" {
+            rho.push(r[r.len() / 2]);
+        }
+        eprintln!("  level {l} ({} B): rho derived per group, min / median / max {:.4} / {:.4} / {:.4}; 1 / sqrt(n) = {:.4}", ix.meta.level_bytes(l), r[0], r[r.len() / 2], r[r.len() - 1], 1.0 / (n as f64).sqrt());
+    }
+    for &psi in &psis {
+        for mode in ["direct", "certified", "statistical"] {
+            let per: Vec<(f64, Vec<f64>)> = (0..nq).into_par_iter().map(|qi| {
+                let q = &qsp[qi][..];
+                let mut pr = prep2(&ix, q);
+                if mode == "statistical" {
+                    pr.dial = (0..nl).map(|l| (psi * rho[l.min(rho.len() - 1)]).min(1.0) as f32).collect();
+                }
+                let mu = ad.keys(&ix, q, 0.0);
+                let kp = ad.keys(&ix, q, psi);
+                let ok = ad.z_keys(&ix, q, vis.as_ref(), true);
+                let mut o: Vec<usize> = (0..k).filter(|&c| nv_of(c) > 0).collect();
+                o.sort_by(|&a, &b| ok[b].total_cmp(&ok[a]).then(a.cmp(&b)));
+                let _ = &mu;
+                let mut rd = KnnReader::new(&ix, &pr, vis.as_ref(), kk, plan, crate::kernel::Stats::new(nl));
+                let mut groups = std::collections::HashSet::new();
+                let mut read = 0;
+                for j in 0..o.len() {
+                    let t = rd.kth();
+                    if t.is_finite() && o[j..(j + adaptive::LOOKAHEAD).min(o.len())].iter().all(|&c| kp[c] < t) {
+                        break;
+                    }
+                    let c = o[j];
+                    let before = rd.st.clusters_open;
+                    rd.visit(c, if mode != "direct" && nv_of(c) >= min_rows { KnnPath::Index } else { KnnPath::Direct });
+                    if rd.st.clusters_open > before {
+                        groups.insert(ix.cl[c].g);
+                    }
+                    read += 1;
+                }
+                let (ents, st) = rd.finish();
+                let truth = &ord[qi * ow..qi * ow + kk];
+                let rec = ents.iter().filter(|e| truth.contains(&(e.1 as i32))).count() as f64 / kk as f64;
+                let mut v = vec![read as f64, st.clusters_open as f64, groups.len() as f64];
+                v.extend((0..nl).map(|l| st.enter[l] as f64));
+                v.push(st.full_reads as f64);
+                (rec, v)
+            }).collect();
+            let rec = per.iter().map(|x| x.0).sum::<f64>() / nq as f64;
+            let m: Vec<f64> = (0..per[0].1.len()).map(|i| per.iter().map(|x| x.1[i]).sum::<f64>() / nq as f64).collect();
+            eprintln!("psi {psi} {mode:<11} recall {rec:.4} | {:.1} {:.1} {:.1} | {} | {:.0}", m[0], m[1], m[2], m[3..3 + nl].iter().map(|x| format!("{x:.0}")).collect::<Vec<_>>().join(" "), m[3 + nl]);
+        }
+    }
+}
+
+/// Study (ignored; run by hand on a built index) for layered.md 8.8: what the exact queries read, counted, and how
+/// tight the levels' certified intervals are. DIAG_DIR, DIAG_PREP, DIAG_SET. Per query kind (knn2 at k = 10, then
+/// threshold2 at each of the prep's thresholds for the set), means over the queries of: rows entering each level,
+/// stored vectors read, clusters opened on the index path, clusters the support table took in and dropped, rows the
+/// key's range dropped, groups set up, clusters and rows scored directly, the share of queries scanned. Unfiltered
+/// also: over each query's 4 first clusters, the median certified half-width of a row at each of the first 3 levels
+/// over the cluster's sigma, averaged.
+#[test]
+#[ignore]
+fn study_layered_exact() {
+    use rayon::prelude::*;
+    let dir = std::env::var("DIAG_DIR").unwrap();
+    let prep = std::env::var("DIAG_PREP").unwrap();
+    let set = std::env::var("DIAG_SET").unwrap_or("none".into());
+    let (_, ix) = open(&dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qs, d) = qn.rows_f32("queries").unwrap();
+    let nq = qs.len() / d;
+    let (k, nl) = (ix.k(), ix.meta.nl());
+    let vis_bm: Option<RoaringBitmap> = (set != "none").then(|| crate::util::read_npy(&format!("{prep}/vis_{set}.npy")).i32s().into_iter().map(|x| x as u32).collect());
+    let vis = vis_bm.as_ref().map(|b| Vis2::new(&ix, b));
+    let tn = crate::util::read_npy(&if set == "none" { format!("{prep}/thresholds.npy") } else { format!("{prep}/thresholds_{set}.npy") });
+    let (tw, ths) = (tn.shape[1], tn.f64s());
+    let qsp: Vec<Vec<f32>> = (0..nq).map(|i| { let mut v = vec![0f32; ix.n()]; v[..d].copy_from_slice(&qs[i * d..(i + 1) * d]); v }).collect();
+    let plan = Plan::default();
+    eprintln!("{dir} {set}: groups {}, K {k}, levels end at {:?} B; per query: rows entering each level | stored vectors | clusters opened, taken in, dropped by the support table | rows the key's range dropped | groups set up | clusters, rows scored directly | scanned", ix.groups.len(), (0..nl).map(|l| ix.meta.level_bytes(l)).collect::<Vec<_>>());
+    let line = |name: String, per: Vec<(Stats, u64, u64, bool)>| {
+        let n = per.len() as f64;
+        let m = |f: &dyn Fn(&(Stats, u64, u64, bool)) -> f64| per.iter().map(f).sum::<f64>() / n;
+        eprintln!("{name} | {} | {:.0} | {:.1} {:.1} {:.1} | {:.0} | {:.1} | {:.1} {:.0} | {:.2}", (0..nl).map(|l| format!("{:.0}", m(&|x| x.0.enter[l] as f64))).collect::<Vec<_>>().join(" "), m(&|x| x.0.full_reads as f64), m(&|x| x.0.clusters_open as f64), m(&|x| x.0.clusters_in as f64), m(&|x| x.0.clusters_out as f64), m(&|x| x.0.range_out as f64), m(&|x| x.0.groups as f64), m(&|x| x.1 as f64), m(&|x| x.2 as f64), m(&|x| x.3 as u8 as f64));
+    };
+    use crate::kernel::Stats;
+    let per: Vec<(Stats, u64, u64, bool)> = (0..nq).into_par_iter().map(|qi| {
+        let o = knn2(&ix, &qsp[qi], 10, vis.as_ref(), plan);
+        (o.st, 0, 0, false)
+    }).collect();
+    line("knn k=10".into(), per);
+    for ti in 0..tw {
+        let per: Vec<(Stats, u64, u64, bool)> = (0..nq).into_par_iter().map(|qi| {
+            let pr = prep2(&ix, &qsp[qi]);
+            let o = threshold2(&ix, &pr, ths[qi * tw + ti], &Opts2 { vis: vis.as_ref(), verify: false, want_iv: false, plan });
+            (o.st, o.flat_clusters, o.flat_items, o.scanned)
+        }).collect();
+        line(format!("threshold {ti}"), per);
+    }
+    if set == "none" {
+        let ad = adaptive::Adaptive::new(&ix, fixed_costs()).unwrap();
+        let lv = nl.min(3);
+        let per: Vec<Vec<f64>> = (0..nq).into_par_iter().map(|qi| {
+            let q = &qsp[qi][..];
+            let pr = prep2(&ix, q);
+            let mu = ad.keys(&ix, q, 0.0);
+            let k1 = ad.keys(&ix, q, 1.0);
+            let ok = ad.z_keys(&ix, q, None, true);
+            let mut o: Vec<usize> = (0..k).collect();
+            o.sort_by(|&a, &b| ok[b].total_cmp(&ok[a]).then(a.cmp(&b)));
+            let mut st = Stats::new(nl);
+            let mut rf = Refiner::new(&ix, &pr);
+            let mut acc = vec![0.0; lv];
+            for &c in &o[..4] {
+                let cl = &ix.cl[c];
+                let sg = (k1[c] - mu[c]).max(1e-12);
+                for l in 0..lv {
+                    let mut h: Vec<f64> = rf.refine(&(cl.r0..cl.r1).map(|r| (r as u32, l)).collect::<Vec<_>>(), &mut st).iter().map(|x| 0.5 * (x.1 - x.0)).collect();
+                    h.sort_by(|a, b| a.total_cmp(b));
+                    acc[l] += h[h.len() / 2] / sg / 4.0;
+                }
+            }
+            acc
+        }).collect();
+        eprintln!("tightness: median certified half-width / sigma at the first {lv} levels: {}", (0..lv).map(|l| format!("{:.2}", per.iter().map(|x| x[l]).sum::<f64>() / nq as f64)).collect::<Vec<_>>().join(" "));
+    }
+}
+
+/// Study (ignored; run by hand, pinned to one core) for layered.md: the group count timed. Exact `knn2` at k = 10 and
+/// the approximate k-NN (`adaptive::Adaptive::knn`, its constants timed on this index) at each psi of DIAG_PSIS, for
+/// the first DIAG_NQ queries (50), DIAG_REPS times (2): per query the fastest repetition; printed: the median and the
+/// mean over the queries in microseconds, and the approximate recall. DIAG_DIR, DIAG_PREP, DIAG_SET.
+#[test]
+#[ignore]
+fn study_layered_group_timing() {
+    let dir = std::env::var("DIAG_DIR").unwrap();
+    let prep = std::env::var("DIAG_PREP").unwrap();
+    let set = std::env::var("DIAG_SET").unwrap_or("none".into());
+    let nq: usize = std::env::var("DIAG_NQ").ok().map_or(50, |s| s.parse().unwrap());
+    let reps: usize = std::env::var("DIAG_REPS").ok().map_or(2, |s| s.parse().unwrap());
+    let psis: Vec<f64> = std::env::var("DIAG_PSIS").unwrap_or("4,5,6".into()).split(',').map(|s| s.parse().unwrap()).collect();
+    let (_, ix) = open(&dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+    let m = adaptive::measure(&ix).unwrap();
+    let ad = adaptive::Adaptive::new(&ix, m).unwrap();
+    // the same reader with a group's setup priced at nothing: the reads it moves to the index path are the ones the
+    // real constants read directly because their group was new (counted in the untimed pass)
+    let ad0 = adaptive::Adaptive::new(&ix, adaptive::Measured { grp_us: 0.0, ..m }).unwrap();
+    let mut split = vec![[0.0f64; 5]; 1 + psis.len()];
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qs, d) = qn.rows_f32("queries").unwrap();
+    let nq = nq.min(qs.len() / d);
+    let vis_bm: Option<RoaringBitmap> = (set != "none").then(|| crate::util::read_npy(&format!("{prep}/vis_{set}.npy")).i32s().into_iter().map(|x| x as u32).collect());
+    let vis = vis_bm.as_ref().map(|b| Vis2::new(&ix, b));
+    let on = crate::util::read_npy(&if set == "none" { format!("{prep}/order.npy") } else { format!("{prep}/order_{set}.npy") });
+    let (ow, ord) = (on.shape[1], on.i32s());
+    let qsp: Vec<Vec<f32>> = (0..nq).map(|i| { let mut v = vec![0f32; ix.n()]; v[..d].copy_from_slice(&qs[i * d..(i + 1) * d]); v }).collect();
+    let plan = Plan::default();
+    let rec = |ents: &[(f64, u32)], qi: usize| ents.iter().filter(|e| ord[qi * ow..qi * ow + 10].contains(&(e.1 as i32))).count() as f64 / 10.0;
+    // one untimed pass, then the repetitions; the arms in turn within a query
+    let narm = 1 + psis.len();
+    let mut best = vec![vec![f64::INFINITY; nq]; narm];
+    let mut recall = vec![0.0; narm];
+    for rep in 0..=reps {
+        for qi in 0..nq {
+            for a in 0..narm {
+                let t = std::time::Instant::now();
+                let (ents, info) = if a == 0 { (knn2(&ix, &qsp[qi], 10, vis.as_ref(), plan).ents, None) } else { let o = ad.knn(&ix, &qsp[qi], 10, vis.as_ref(), psis[a - 1], plan); (o.0.ents, Some(o.1)) };
+                let us = t.elapsed().as_secs_f64() * 1e6;
+                if rep == 0 {
+                    recall[a] += rec(&ents, qi) / nq as f64;
+                    if let Some(i) = info {
+                        let i0 = ad0.knn(&ix, &qsp[qi], 10, vis.as_ref(), psis[a - 1], plan).1;
+                        for (x, v) in split[a].iter_mut().zip([i.direct, i.index, i.groups, i0.direct, i0.index]) {
+                            *x += v as f64 / nq as f64;
+                        }
+                    }
+                } else {
+                    best[a][qi] = best[a][qi].min(us);
+                }
+            }
+        }
+    }
+    eprintln!("{dir} {set}: groups {}, {nq} queries, {reps} repetitions; microseconds per query (median, mean of each query's fastest) and recall@10; measured constants {}", ix.groups.len(), m.to_kv().replace('\n', " "));
+    for a in 0..narm {
+        let mut v = best[a].clone();
+        v.sort_by(|x, y| x.total_cmp(y));
+        let name = if a == 0 { "knn2 exact".to_string() } else { format!("approximate psi {}", psis[a - 1]) };
+        let sp = if a == 0 { String::new() } else { format!(" | clusters read directly {:.1}, on the index path {:.1}, groups set up {:.1}; with a group's setup priced at 0: directly {:.1}, index path {:.1}", split[a][0], split[a][1], split[a][2], split[a][3], split[a][4]) };
+        eprintln!("{name:<20} median {:.0} mean {:.0} recall {:.4}{sp}", v[v.len() / 2], v.iter().sum::<f64>() / v.len() as f64, recall[a]);
+    }
+}
+
+/// The study rules for the approximate k-NN's deterministic-level width (`study_w_principled`), each a width w in score
+/// units per level, read as min(1, w / (dwa sqrt U)) of each row's upper half-width, as `wrule::factor` reads its w:
+/// - `corr`: W2's psi tau (the centre's term taken off), the reader's width before the height width;
+/// - `built`: W2 as first built, tau from D = qv d_l and a = P'q (the centre's term left in);
+/// - `height`: the conditional width, w = sqrt(1 - f) max(0, zeta) tau + psi sqrt(f) tau, f = max(0, 1 - tau^2 /
+///   sigma^2) and zeta = (t - mu) / sigma at the running k-th best t (mu, sigma the cluster's centre score and spread);
+/// - `tail`: the width for a true neighbour's error being its height (e / tau = h, measured), w = (max(0, zeta) + psi
+///   sqrt(f)) tau; `tailp` the same with psi tau for the spread;
+/// - `cross`: e = c d + noise with c the error's regression on the row's deviation (an oracle from every row of the
+///   cluster), w = (cs max(0, zeta) + psi sqrt(1 - cs^2)) tau, cs = min(1, c sigma / tau); MMSE's c gives `height`;
+/// - `x<c>` after a rule's name (e.g. `corrx1.2`): its w times c.
+///
+/// Each call adds a record of the cluster to `STUDY_REC`.
+fn study_width_rule(mode: &str) -> Box<WidthHook> {
+    let (base, mul) = match mode.split_once('x') {
+        Some((b, c)) => (b.to_string(), c.parse::<f64>().unwrap()),
+        None => (mode.to_string(), 1.0),
+    };
+    Box::new(move |c: &WidthCall| {
+        let (ix, ndl, n) = (c.ix, c.ix.meta.ndl(), c.ix.n());
+        let (wf, st) = (ix.wforms.as_ref().unwrap(), ix.order.as_ref().unwrap());
+        let built = w2_tau2(ix, c.ci, c.gq, 0.0, c.a);
+        let qq: f64 = c.pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
+        let mut p = vec![0f32; st.r];
+        let sigma = adaptive::sigma_of(st, st.rest(c.ci), n, c.ci, &c.pr.q32, qq, &mut p);
+        let mu = c.cq.qm as f64;
+        let zeta = (c.t - mu) / sigma;
+        let mut d = [1f32; NDL_MAX];
+        let mut w = [0f64; NDL_MAX];
+        for l in 0..ndl {
+            let tau = if base == "built" { built[l] } else { c.tau2[l] }.max(0.0).sqrt();
+            let f = (1.0 - tau * tau / (sigma * sigma)).max(0.0);
+            w[l] = mul * match base.as_str() {
+                "corr" | "built" => c.psi * tau,
+                "height" => ((1.0 - f).sqrt() * zeta.max(0.0) + c.psi * f.sqrt()) * tau,
+                "tail" => (zeta.max(0.0) + c.psi * f.sqrt()) * tau,
+                "cross" => {
+                    // the error's regression on the row's deviation, cov(e, d) / var(d), from every row of the cluster
+                    // (an oracle for a stored cross form), in tau units of sigma: cs = c sigma / tau, at most 1
+                    let cs = (oracle_c(c, l) * sigma / tau).clamp(0.0, 1.0);
+                    (cs * zeta.max(0.0) + c.psi * (1.0 - cs * cs).sqrt()) * tau
+                }
+                "tailp" => (zeta.max(0.0) + c.psi) * tau,
+                _ => panic!("no width rule {base}"),
+            };
+            let x = w[l] / (c.cq.dwa[l] as f64 * wf.u(ndl, c.ci, l).sqrt());
+            d[l] = if (0.0..1.0).contains(&x) { x as f32 } else { 1.0 };
+        }
+        STUDY_REC.with(|r| r.borrow_mut().push(StudyRec { ci: c.ci, t: c.t, mu, sigma, alr: c.cq.alr as f64, tau: c.tau2.map(|x| x.max(0.0).sqrt()), built: built.map(|x| x.max(0.0).sqrt()), w, dial: d }));
+        d
+    })
+}
+
+/// The `cross` rule's oracle: over every row of the hook's cluster, cov(e, d) / var(d) at deterministic level l, e the
+/// error of the row's interval midpoint (certified width) and d = s - mu its deviation, s from its stored vector.
+fn oracle_c(c: &WidthCall, l: usize) -> f64 {
+    let (ix, pr, ci) = (c.ix, c.pr, c.ci);
+    let cl = &ix.cl[ci];
+    let nr = cl.r1 - cl.r0;
+    let mut st = crate::kernel::Stats::new(ix.meta.nl());
+    let cands: Vec<u32> = (0..nr as u32).collect();
+    let (mut sv, mut rin, mut pend, mut iv) = (State::default(), Vec::new(), Vec::new(), Vec::new());
+    let mut cq = open_cluster(ix, ci, c.gq, pr, c.cq.qm as f64, Plan::default(), false);
+    cq.ddial = [1.0; NDL_MAX];
+    let mut ro = RunOut { rows_in: &mut rin, pend: &mut pend, iv: Some(&mut iv) };
+    unsafe { run_cluster(ix, ci, pr, c.gq, &mut cq, &cands, f64::NAN, Mode2::Interval(l), false, &mut sv, &mut st, &mut ro) };
+    let (mut n, mut sd, mut se, mut sdd, mut sde) = (0f64, 0f64, 0f64, 0f64, 0f64);
+    for x in &iv {
+        let s = unsafe { crate::kernel::dot_f16(&pr.q32, ix.full_row_f16(x.0 as usize)) } as f64;
+        let (d, e) = (s - c.cq.qm as f64, s - (x.1 as f64 + x.2 as f64) / 2.0);
+        (n, sd, se, sdd, sde) = (n + 1.0, sd + d, se + e, sdd + d * d, sde + d * e);
+    }
+    let var = sdd / n - (sd / n).powi(2);
+    (sde / n - sd * se / (n * n)) / var
+}
+
+/// One index-path cluster as `study_width_rule` saw it.
+#[derive(Clone)]
+struct StudyRec {
+    ci: usize,
+    t: f64,
+    mu: f64,
+    sigma: f64,
+    alr: f64,
+    tau: [f64; NDL_MAX],
+    built: [f64; NDL_MAX],
+    w: [f64; NDL_MAX],
+    dial: [f32; NDL_MAX],
+}
+
+thread_local! {
+    static STUDY_REC: std::cell::RefCell<Vec<StudyRec>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Study (ignored; run by hand on a fit, rebuilt when stale): approximate k-NN (`Adaptive::knn`, the real reader) with
+/// the deterministic levels' width under each study rule (`study_width_rule`, through `q::WIDTH_HOOK`), with the
+/// measured constants fixed from a file (DIAG_COSTS, `Measured::to_kv`'s lines) so that every rule meets the same path
+/// choices for the same running k-th best. For each visible set, rule and psi, over the prep's queries: recall@10, the
+/// clusters read, read directly and opened on the index path, groups, spreads, rows entering each level, stored vectors
+/// read and rows past the deterministic levels (means per query). With DIAG_MISS, each true neighbour of each query
+/// is classed: found, or missed with its cluster unread or dropped at a level of its index-path read (that cluster
+/// read again alone with the same width and running k-th best); and for those in index-path clusters its height
+/// h = (s - mu) / sigma, the threshold's zeta = (t - mu) / sigma, and its error over tau at each deterministic level
+/// (the interval's midpoint). Writes DIAG_OUT (the summary lines), DIAG_OUT.nb (one line per true neighbour in an
+/// index-path cluster) and DIAG_OUT.cl (one line per index-path cluster). DIAG_DIR, DIAG_PREP, DIAG_SETS (none,...),
+/// DIAG_MODES (study rules, or lib for the library's own width, `height`), DIAG_PSIS, DIAG_THREADS (4), DIAG_NQ (all).
+#[test]
+#[ignore]
+fn study_w_principled() {
+    use std::io::Write;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let env = |k: &str| std::env::var(k).ok();
+    let dir = env("DIAG_DIR").unwrap();
+    let prep = env("DIAG_PREP").unwrap();
+    let outp = env("DIAG_OUT").unwrap();
+    let sets: Vec<String> = env("DIAG_SETS").unwrap_or("none".into()).split(',').map(String::from).collect();
+    let modes: Vec<String> = env("DIAG_MODES").unwrap_or("built,corr".into()).split(',').map(String::from).collect();
+    let psis: Vec<f64> = env("DIAG_PSIS").unwrap_or("2,3,4,5,6,7,8,9".into()).split(',').map(|s| s.parse().unwrap()).collect();
+    let threads: usize = env("DIAG_THREADS").map_or(4, |s| s.parse().unwrap());
+    let miss = env("DIAG_MISS").is_some();
+    // DIAG_POST: every visible row of every index-path cluster at these psis, scored exactly and given its interval
+    // midpoint at each deterministic level (certified width), for the error's moments per cluster and the rows near
+    // the final k-th best
+    let post: Vec<f64> = env("DIAG_POST").map_or(Vec::new(), |s| s.split(',').map(|x| x.parse().unwrap()).collect());
+    let kk = 10;
+    let m = adaptive::Measured::from_kv(&std::fs::read_to_string(env("DIAG_COSTS").unwrap()).unwrap()).unwrap();
+    let mut log = |s: String| eprintln!("{s}");
+    let (_, ix) = match open(&dir, &OpenOptions::default(), &mut log) {
+        Ok(x) => x,
+        Err(e) => {
+            eprintln!("{e}");
+            rebuild(&dir, &BuildOptions::default(), &mut log).unwrap()
+        }
+    };
+    let ad = adaptive::Adaptive::new(&ix, m).unwrap();
+    let (n, nl, ndl) = (ix.n(), ix.meta.nl(), ix.meta.ndl());
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qs, d) = qn.rows_f32("queries").unwrap();
+    let mut nq = qs.len() / d;
+    if let Some(x) = env("DIAG_NQ") {
+        nq = nq.min(x.parse().unwrap());
+    }
+    let qsp: Vec<Vec<f32>> = (0..nq).map(|i| {
+        let mut v = vec![0f32; n];
+        v[..d].copy_from_slice(&qs[i * d..(i + 1) * d]);
+        v
+    }).collect();
+    let plan = Plan::default();
+    let cl_of = |row: usize| ix.cl.partition_point(|c| c.r1 <= row);
+    let mut out = std::fs::File::create(&outp).unwrap();
+    let mut onb = std::fs::File::create(format!("{outp}.nb")).unwrap();
+    let mut ocl = std::fs::File::create(format!("{outp}.cl")).unwrap();
+    let mut opo = std::fs::File::create(format!("{outp}.post")).unwrap();
+    let mut opr = std::fs::File::create(format!("{outp}.rows")).unwrap();
+    writeln!(opo, "set mode psi qi ci n mu sigma t_run t_fin tau0 built0 tau1 built1 mean_d sd_d mean_e0 sd_e0 cov_e0_d cov_e0_est0 mean_e1 sd_e1 cov_e1_d above").unwrap();
+    writeln!(opr, "set mode psi qi ci above h x0 x0b x1 x1b").unwrap();
+    writeln!(onb, "set mode psi qi ent ci fate h zeta z0 z1 tau0_sig tau1_sig built0_tau0 built1_tau1 dial0 dial1 w0_tau0").unwrap();
+    writeln!(ocl, "set mode psi qi ci t_mu_sig tau0_sig tau1_sig built0_tau0 built1_tau1 dial0 dial1 alr holds").unwrap();
+    let head = format!("{dir}: {nq} queries, k {kk}, groups {}, levels {nl} ({ndl} deterministic); constants {}", ix.groups.len(), m.to_kv().replace('\n', " "));
+    eprintln!("{head}");
+    writeln!(out, "# {head}").unwrap();
+    for set in &sets {
+        let vis_bm: Option<RoaringBitmap> = (set != "none").then(|| crate::util::read_npy(&format!("{prep}/vis_{set}.npy")).i32s().into_iter().map(|x| x as u32).collect());
+        let vis = vis_bm.as_ref().map(|b| Vis2::new(&ix, b));
+        let on = crate::util::read_npy(&if set == "none" { format!("{prep}/order.npy") } else { format!("{prep}/order_{set}.npy") });
+        let (ow, ord) = (on.shape[1], on.i32s());
+        for mode in &modes {
+            // "lib": the library's own width, no hook and no records
+            let lib = mode == "lib";
+            *WIDTH_HOOK.write().unwrap() = (!lib).then(|| study_width_rule(mode));
+            WIDTH_HOOK_ON.store(!lib, Ordering::Relaxed);
+            for &psi in &psis {
+                // per query: the counts, then the lines for .nb and .cl
+                let next = AtomicUsize::new(0);
+                let res: Vec<(usize, Vec<f64>, String, String, String, String)> = std::thread::scope(|s| {
+                    let hs: Vec<_> = (0..threads).map(|_| s.spawn(|| {
+                        let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+                        let mut got = Vec::new();
+                        pool.install(|| loop {
+                            let qi = next.fetch_add(1, Ordering::Relaxed);
+                            if qi >= nq {
+                                break;
+                            }
+                            let q = &qsp[qi][..];
+                            STUDY_REC.with(|r| r.borrow_mut().clear());
+                            let (o, info) = ad.knn(&ix, q, kk, vis.as_ref(), psi, plan);
+                            let recs = STUDY_REC.with(|r| std::mem::take(&mut *r.borrow_mut()));
+                            let truth: Vec<u32> = ord[qi * ow..qi * ow + kk].iter().map(|&e| e as u32).collect();
+                            let found: std::collections::HashSet<u32> = o.ents.iter().map(|x| x.1).collect();
+                            let recall = truth.iter().filter(|e| found.contains(e)).count() as f64 / kk as f64;
+                            // misses: [unread, read directly, dropped at each level, dropped at no level, kept but not returned]
+                            let mut cls = vec![0f64; 4 + nl];
+                            let (mut nbl, mut cll) = (String::new(), String::new());
+                            let holds: std::collections::HashSet<usize> = truth.iter().map(|&e| cl_of(ix.row_of_ent(e))).collect();
+                            for r in &recs {
+                                let s = |x: f64| x / r.sigma;
+                                cll += &format!("{set} {mode} {psi} {qi} {} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {}\n", r.ci, s(r.t - r.mu), s(r.tau[0]), s(r.tau[1.min(ndl - 1)]), r.built[0] / r.tau[0], r.built[1.min(ndl - 1)] / r.tau[1.min(ndl - 1)], r.dial[0], r.dial[1.min(ndl - 1)], r.alr, holds.contains(&r.ci) as u8);
+                            }
+                            if miss {
+                                let mut pr = prep2(&ix, q).unit();
+                                pr.dial = ad.dial(psi);
+                                for &e in &truth {
+                                    let row = ix.row_of_ent(e);
+                                    let ci = cl_of(row);
+                                    let rec = recs.iter().find(|r| r.ci == ci);
+                                    let hit = found.contains(&e);
+                                    let Some(r) = rec else {
+                                        if !hit {
+                                            cls[if info.read.contains(&(ci as u32)) { 1 } else { 0 }] += 1.0;
+                                        }
+                                        continue;
+                                    };
+                                    let mut st = crate::kernel::Stats::new(nl);
+                                    let gq = get_gq2(&ix, &pr, ix.cl[ci].g, &mut st);
+                                    let qm = pr.qm(&ix, ci);
+                                    let idx = (row - ix.cl[ci].r0) as u32;
+                                    let sc = unsafe { crate::kernel::dot_f16(&pr.q32, ix.full_row_f16(row)) } as f64;
+                                    // the row's decision as the reader made it, and its interval midpoints at the certified width
+                                    let mut sv = State::default();
+                                    let (mut rin, mut pend) = (Vec::new(), Vec::new());
+                                    let mut cq = open_cluster(&ix, ci, gq, &pr, qm, plan, plan.int_det);
+                                    cq.ddial[..ndl].copy_from_slice(&r.dial[..ndl]);
+                                    let mut ro = RunOut { rows_in: &mut rin, pend: &mut pend, iv: None };
+                                    unsafe { run_cluster(&ix, ci, &pr, gq, &mut cq, &[idx], r.t, Mode2::Thr, false, &mut sv, &mut st, &mut ro) };
+                                    let kept = !rin.is_empty() || !pend.is_empty();
+                                    let lv = (0..nl).find(|&l| st.dec_out[l] > 0);
+                                    let fate = if kept { if hit { "found".to_string() } else { "kept-lost".to_string() } } else { lv.map_or("none".into(), |l| format!("drop{l}")) };
+                                    if !hit {
+                                        cls[if kept { 3 + nl } else { 2 + lv.unwrap_or(nl) }] += 1.0;
+                                    }
+                                    let mut z = [0f64; 2];
+                                    for (l, zl) in z.iter_mut().enumerate().take(ndl.min(2)) {
+                                        let mut iv = Vec::new();
+                                        let mut cq = open_cluster(&ix, ci, gq, &pr, qm, plan, false);
+                                        cq.ddial = [1.0; NDL_MAX];
+                                        let mut ro = RunOut { rows_in: &mut rin, pend: &mut pend, iv: Some(&mut iv) };
+                                        unsafe { run_cluster(&ix, ci, &pr, gq, &mut cq, &[idx], f64::NAN, Mode2::Interval(l), false, &mut sv, &mut st, &mut ro) };
+                                        *zl = iv.first().map_or(f64::NAN, |x| (sc - (x.1 as f64 + x.2 as f64) / 2.0) / r.tau[l]);
+                                    }
+                                    let l1 = 1.min(ndl - 1);
+                                    nbl += &format!("{set} {mode} {psi} {qi} {e} {ci} {fate} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4}\n", (sc - r.mu) / r.sigma, (r.t - r.mu) / r.sigma, z[0], z[1], r.tau[0] / r.sigma, r.tau[l1] / r.sigma, r.built[0] / r.tau[0], r.built[l1] / r.tau[l1], r.dial[0], r.dial[l1], r.w[0] / r.tau[0]);
+                                }
+                            }
+                            let (mut pol, mut prl) = (String::new(), String::new());
+                            if post.contains(&psi) && vis.is_none() {
+                                let mut pr = prep2(&ix, q).unit();
+                                pr.dial = ad.dial(psi);
+                                let score = |row: usize| unsafe { crate::kernel::dot_f16(&pr.q32, ix.full_row_f16(row)) } as f64;
+                                let mut tv: Vec<f64> = truth.iter().map(|&e| score(ix.row_of_ent(e))).collect();
+                                tv.sort_by(f64::total_cmp);
+                                let t_fin = tv[0];
+                                for r in &recs {
+                                    let (ci, c) = (r.ci, &ix.cl[r.ci]);
+                                    let nr = c.r1 - c.r0;
+                                    let mut st = crate::kernel::Stats::new(nl);
+                                    let gq = get_gq2(&ix, &pr, c.g, &mut st);
+                                    let qm = pr.qm(&ix, ci);
+                                    let cands: Vec<u32> = (0..nr as u32).collect();
+                                    let sc: Vec<f64> = (c.r0..c.r1).map(score).collect();
+                                    let mut est = vec![vec![f64::NAN; nr]; 2];
+                                    for (l, el) in est.iter_mut().enumerate().take(ndl.min(2)) {
+                                        let (mut sv, mut rin, mut pend, mut iv) = (State::default(), Vec::new(), Vec::new(), Vec::new());
+                                        let mut cq = open_cluster(&ix, ci, gq, &pr, qm, plan, false);
+                                        cq.ddial = [1.0; NDL_MAX];
+                                        let mut ro = RunOut { rows_in: &mut rin, pend: &mut pend, iv: Some(&mut iv) };
+                                        unsafe { run_cluster(&ix, ci, &pr, gq, &mut cq, &cands, f64::NAN, Mode2::Interval(l), false, &mut sv, &mut st, &mut ro) };
+                                        for x in &iv {
+                                            el[x.0 as usize - c.r0] = (x.1 as f64 + x.2 as f64) / 2.0;
+                                        }
+                                    }
+                                    let nf = nr as f64;
+                                    let mean = |v: &mut dyn Iterator<Item = f64>| v.sum::<f64>() / nf;
+                                    let d: Vec<f64> = sc.iter().map(|&x| x - r.mu).collect();
+                                    let e: Vec<Vec<f64>> = (0..2).map(|l| (0..nr).map(|i| sc[i] - est[l][i]).collect()).collect();
+                                    let md = mean(&mut d.iter().copied());
+                                    let me: Vec<f64> = (0..2).map(|l| mean(&mut e[l].iter().copied())).collect();
+                                    let cov = |a: &[f64], ma: f64, b: &[f64], mb: f64| a.iter().zip(b).map(|(x, y)| (x - ma) * (y - mb)).sum::<f64>() / nf;
+                                    let est0: Vec<f64> = est[0].clone();
+                                    let mest0 = mean(&mut est0.iter().copied());
+                                    let above = sc.iter().filter(|&&x| x >= t_fin).count();
+                                    let l1 = 1.min(ndl - 1);
+                                    pol += &format!("{set} {mode} {psi} {qi} {ci} {nr} {:.6} {:.6} {:.6} {:.6} {:.6} {:.6} {:.6} {:.6} {:.6} {:.6} {:.6} {:.6} {:.6e} {:.6e} {:.6} {:.6} {:.6e} {above}\n",
+                                        r.mu, r.sigma, r.t, t_fin, r.tau[0], r.built[0], r.tau[l1], r.built[l1], md, cov(&d, md, &d, md).sqrt(), me[0], cov(&e[0], me[0], &e[0], me[0]).sqrt(),
+                                        cov(&e[0], me[0], &d, md), cov(&e[0], me[0], &est0, mest0), me[1], cov(&e[1], me[1], &e[1], me[1]).sqrt(), cov(&e[1], me[1], &d, md));
+                                    for i in 0..nr {
+                                        let x0 = (t_fin - est[0][i]) / r.tau[0];
+                                        if x0 <= 12.0 {
+                                            prl += &format!("{set} {mode} {psi} {qi} {ci} {} {:.4} {:.4} {:.4} {:.4} {:.4}\n", (sc[i] >= t_fin) as u8, d[i] / r.sigma, x0, (t_fin - est[0][i]) / r.built[0], (t_fin - est[1][i]) / r.tau[l1], (t_fin - est[1][i]) / r.built[l1]);
+                                        }
+                                    }
+                                }
+                            }
+                            let st = &o.st;
+                            let mut v = vec![recall, info.read.len() as f64, info.direct as f64, info.index as f64, st.clusters_open as f64, info.groups as f64, info.spreads as f64, info.batched as f64, st.full_reads as f64, st.touched as f64];
+                            v.extend((0..=nl).map(|l| st.enter.get(l).copied().unwrap_or(0) as f64));
+                            v.extend(cls);
+                            got.push((qi, v, nbl, cll, pol, prl));
+                        });
+                        got
+                    })).collect();
+                    hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
+                });
+                let mut res = res;
+                res.sort_by_key(|x| x.0);
+                let w = res[0].1.len();
+                let mean: Vec<f64> = (0..w).map(|j| res.iter().map(|x| x.1[j]).sum::<f64>() / nq as f64).collect();
+                let enter: Vec<String> = (0..=nl).map(|l| format!("{:.0}", mean[10 + l])).collect();
+                let c0 = 11 + nl;
+                let lv: Vec<String> = (0..nl).map(|l| format!("{:.0}", mean[c0 + 2 + l] * nq as f64)).collect();
+                let line = format!("{set:<10} {mode:<12} psi={psi}: recall {:.4} visited {:.1} direct {:.1} index {:.1} opened {:.1} groups {:.2} spreads {:.1} batched {:.1} stored {:.0} touched {:.0} past_det {:.0} enter {} | misses (all queries): unread {:.0} direct {:.0} dropped by level {} kept {:.0}",
+                    mean[0], mean[1], mean[2], mean[3], mean[4], mean[5], mean[6], mean[7], mean[8], mean[9], mean[10 + ndl], enter.join("/"), mean[c0] * nq as f64, mean[c0 + 1] * nq as f64, lv.join("/"), mean[c0 + 3 + nl] * nq as f64);
+                eprintln!("{line}");
+                writeln!(out, "{line}").unwrap();
+                for x in &res {
+                    onb.write_all(x.2.as_bytes()).unwrap();
+                    ocl.write_all(x.3.as_bytes()).unwrap();
+                    opo.write_all(x.4.as_bytes()).unwrap();
+                    opr.write_all(x.5.as_bytes()).unwrap();
+                }
+            }
+        }
+    }
+    WIDTH_HOOK_ON.store(false, Ordering::Relaxed);
+    *WIDTH_HOOK.write().unwrap() = None;
 }

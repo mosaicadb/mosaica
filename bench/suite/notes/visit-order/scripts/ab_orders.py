@@ -9,8 +9,11 @@
 # depend on the machine), and the median over queries of each query's median time; for the adaptive arms also their
 # paths (probe / race / scan / exact), clusters visited, read directly and on the index path, groups set up, spreads
 # computed and modelled cost against a scan's. ab_curves.py interpolates time and rows to a recall.
+# With a build that gives them, a k-NN adaptive line also has the stored vectors read and the rows past the
+# deterministic levels.
 # usage: SUITE_DATA=... python3 -I ab_orders.py DATASET [spread] [adaptive] [--threshold]
 #        [--nprobe 4,...,512] [--psi 2,...,7] [--filters none,random-1,random-25] [--reps 5] [--core 3] [--k 10]
+#        [--index DIR]
 import argparse
 import os
 import random
@@ -41,11 +44,13 @@ def main():
     ap.add_argument("--core", type=int, default=3)
     ap.add_argument("--k", type=int, default=10)
     ap.add_argument("--nq", type=int, default=0, help="the first this many queries (0: all)")
+    ap.add_argument("--index", default="", help="the index directory (default: the suite's work directory); give each "
+                    "build of the library its own copy (`cp -al` of the fit), since a build re-encodes a stale index")
     a = ap.parse_args()
     data = os.environ["SUITE_DATA"]
     prep = Prep(prep_dir(data, a.dataset))
     os.sched_setaffinity(0, {a.core})
-    path = os.path.join(work_dir(data, a.dataset, "vexact"), "index")
+    path = a.index or os.path.join(work_dir(data, a.dataset, "vexact"), "index")
     psis = [float(x) for x in a.psi.split(",")]
     ix = {arm: vexact_py.Index(path, core=a.core) for arm in a.arms}
     first = next(iter(ix.values()))
@@ -123,6 +128,8 @@ def main():
                 paths = Counter(e["path"] for e in info[j])
                 line += (f"  paths {dict(paths)} visited {m('visited'):.1f} direct {m('direct'):.1f} index {m('index'):.1f} "
                          f"groups {m('groups'):.1f} spreads {m('spreads'):.0f} cost {m('cost'):.0f} scan {m('scan_cost'):.0f}")
+                if "past_det" in info[j][0]:
+                    line += f" stored {m('full_reads'):.0f} past_det {m('past_det'):.0f}"
             print(line, flush=True)
 
 

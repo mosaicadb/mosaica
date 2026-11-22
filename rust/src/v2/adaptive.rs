@@ -10,11 +10,13 @@
 //! - k-NN is the exact query (`knn2`) when psi is infinite. Otherwise it reads the clusters in an order that does not
 //!   depend on psi, and psi moves only where it stops. The order is by o_c = mu_c + lambda sigma_c(q), lambda = delta +
 //!   `ORDER_C` rho, where delta and rho are the mean and spread of the visible rows' scores in each cluster's own
-//!   units, z = (s - mu_c) / sigma_c, over the rows scored in full while fewer than k items are held (the clusters read
-//!   directly then): 0 and 1 when the visible rows sit in their clusters as all rows do, other values when the visible
-//!   set favours some part of each cluster. Until two rows have been scored they are 0 and 1, and after k items are
-//!   held they no longer change. The clusters come from a stream by mu_c + lambda rad_c sqrt(q' C q / tr C) (the
-//!   lower cluster first among equal values; re-keyed when lambda changes), rad_c the cluster's RMS radius and C the
+//!   units, z = (s - mu_c) / sigma_c, over the rows of every cluster the probe has read directly so far: 0 and 1 when
+//!   the visible rows sit in their clusters as all rows do, other values when the visible set favours some part of
+//!   each cluster. Until two rows have been scored they are 0 and 1. Under a visible set made of regions the shift
+//!   differs from cluster to cluster, so one cluster's says little of the next's, and the estimate pools them all.
+//!   The clusters come from a stream by mu_c + lambda rad_c sqrt(q' C q / tr C) (the lower cluster first among equal
+//!   values; re-keyed at the current lambda each time the rows behind the estimate have doubled), rad_c the cluster's
+//!   RMS radius and C the
 //!   pooled
 //!   within-cluster covariance (`order::Pooled`, sum_c n_c S_c / N as its top directions and an isotropic rest): the
 //!   spread the cluster would have if it were shaped as the clusters are on average. A part of q along which no
@@ -85,7 +87,10 @@ pub const SHARES: [u64; 4] = [1, 4, 16, 64];
 /// - `cut_row_us[s]`: one visible row its sorted range leaves, through the levels and, where it survives them, its
 ///   stored vector, at visible share 1 / `SHARES[s]`;
 /// - `cut_us`: a cluster's sorted range at a k-th best (its centre score in f64, the range, the visible rows in it);
-/// - `grp_us`: a group's setup (the query's projections on the group's basis and its rotations);
+/// - `grp_us`: a group's setup as k-NN's index path pays it (`KnnReader`: the query's projections on the group's
+///   basis, `get_gq2`, then the group's rotations alone, `get_rot`). Threshold queries charge it too (`Charges`),
+///   though `run_planned` sets their groups up together (`setup_groups`, one dgemm per block for all of them), whose
+///   cost per group it does not time;
 /// - `sig_us`: one cluster's sigma (its r directions' products with the query).
 ///
 /// Every `row_us` is above 0, the others at least 0, all finite (`check`).
@@ -358,9 +363,12 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
             }
             if vis.is_none() {
                 for &g in gs.iter().take(T_GROUPS) {
-                    let p2 = prep2(ix, q);
+                    // as the index path sets a group up: its projections, then its rotations once a randomised
+                    // level reads them
+                    let (p2, mut st) = (prep2(ix, q), Stats::new(nl));
                     let t = Instant::now();
-                    setup_groups(ix, &p2, &[g], &mut Stats::new(nl));
+                    let gq = get_gq2(ix, &p2, g, &mut st);
+                    get_rot(ix, &p2, gq, &mut st);
                     grp.push(us(t));
                 }
             }
@@ -405,7 +413,7 @@ pub fn measure(ix: &Index2) -> Result<Measured, String> {
 /// The cache of the measured constants in an index directory.
 pub const COMPUTE_CACHE: &str = "compute-constants.txt";
 /// The version of its key: changed when the timing or the key changes, so older caches are timed again.
-pub const COMPUTE_KEY_VERSION: u32 = 8;
+pub const COMPUTE_KEY_VERSION: u32 = 9;
 
 /// The key the measured constants are cached under: the key's version; the machine and CPU (`machine_and_cpu`) and the
 /// instruction set the library was built for; the library (`store::LIB_FINGERPRINT`); the index (its shape and its
@@ -491,7 +499,7 @@ pub fn measured_constants(ix: &Index2, dir: &str, log: &mut dyn FnMut(String)) -
 /// (a threshold query that is the exact one from
 /// the start, on a visible set the exact query scans first; nothing else done), "empty". `read`: the clusters the
 /// probe read, in order; `priced`: the clusters given a sigma, in order; k-NN's `lam_read` and `lam_priced`: the order's
-/// lambda when each read was chosen and when each priced cluster left the stream, `rekeys`: the stream's re-keyings,
+/// lambda when each read was chosen and the stream's when each priced cluster left it, `rekeys`: the stream's re-keyings,
 /// `delta` and `rho`: the estimates at the end, `batched`: the clusters of at most r visible rows read straight into the
 /// direct batch (not in `read`). Costs are modelled (`Measured`): `cost`
 /// what the query paid in all; k-NN's `direct_cost`, `index_cost` (its groups' setups included) and `sigma_cost`;
@@ -547,6 +555,12 @@ pub struct Adaptive {
     low: Vec<f64>,
     /// the pooled within-cluster covariance, whose share of its trace along the query scales the stream's radii
     pooled: super::order::Pooled,
+    /// per randomised level, the spread of a row's error as a share of its certified half-width, the median over the
+    /// groups of 1 / c (its half-width is c times the spread, c the certified constant `GroupPlan2::csgl`); k-NN at psi
+    /// reads each randomised level at psi / c of its half-width (at most the certified width), and each deterministic
+    /// one at its cluster's level width (`KnnReader::with_width`)
+    inv_c: Vec<f64>,
+    ndl: usize,
 }
 
 /// Per cluster, the path a threshold query reads it on and its cost, as k-NN prices it: the index path at the rows
@@ -597,26 +611,34 @@ impl Adaptive {
         }
         m.check().map_err(|e| format!("the cost model cannot price a query: {e}"))?;
         let st = ix.order.clone().ok_or("this index holds no order state (the clusters' directions the approximate queries read); rebuild it")?;
+        if ix.wforms.is_none() {
+            return Err("this index holds no W2 forms (the approximate k-NN's width per cluster); rebuild it".into());
+        }
         let r = st.r;
         let rest: Vec<f64> = (0..ix.k()).map(|c| st.rest(c)).collect();
         let top = (0..ix.k()).map(|c| st.lam.get(c * r).map_or(0.0, |&l| l as f64).max(rest[c])).collect();
         let low = (0..ix.k()).map(|c| st.lam[c * r..(c + 1) * r].iter().fold(rest[c], |a, &l| a.min(l as f64)) * (1.0 - 1e-9)).collect();
         let sizes: Vec<usize> = ix.cl.iter().map(|c| c.r1 - c.r0).collect();
         let pooled = super::order::Pooled::new(&st, &sizes, ix.n());
-        Ok(Adaptive { m, centres: Approx::centres(ix), st, rest, top, low, pooled })
+        let (nl, ndl) = (ix.meta.nl(), ix.meta.ndl());
+        let inv_c: Vec<f64> = (ndl..nl).map(|l| {
+            let mut r: Vec<f64> = ix.groups.iter().filter(|gp| gp.cal.is_some()).map(|gp| 1.0 / gp.csgl[l - ndl] as f64).collect();
+            r.sort_by(f64::total_cmp);
+            r.get(r.len() / 2).copied().unwrap_or(1.0)
+        }).collect();
+        Ok(Adaptive { m, centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c, ndl })
+    }
+
+    /// Each level's factor on its half-width for a query at psi (`Prep2::dial`): 1 at a deterministic level (k-NN sets
+    /// it cluster by cluster, `KnnReader::with_width`), min(1, psi / c) at a randomised one; 1 (certified) at psi
+    /// infinite.
+    pub fn dial(&self, psi: f64) -> Vec<f32> {
+        (0..self.ndl).map(|_| 1.0).chain(self.inv_c.iter().map(|&r| if psi.is_finite() { (psi * r).min(1.0) as f32 } else { 1.0 })).collect()
     }
 
     /// sigma_c(q) of cluster ci from its stored directions (`p` scratch of r values), the query's f32 values and |q|^2.
     fn sigma(&self, ix: &Index2, ci: usize, q32: &[f32], qq: f64, p: &mut [f32]) -> f64 {
-        let (st, r, n) = (&self.st, self.st.r, ix.n());
-        unsafe { crate::kernel::gemv_i8(q32, st.dirs(ci, r, n), n, &mut p[..r]) };
-        let (mut v, mut pp) = (0f64, 0f64);
-        for ((&pj, &sc), &l) in p[..r].iter().zip(&st.dsc[ci * r..(ci + 1) * r]).zip(&st.lam[ci * r..(ci + 1) * r]) {
-            let x = pj as f64 * sc as f64;
-            v += l as f64 * x * x;
-            pp += x * x;
-        }
-        (v + self.rest[ci] * (qq - pp).max(0.0)).max(0.0).sqrt()
+        sigma_of(&self.st, self.rest[ci], ix.n(), ci, q32, qq, p)
     }
 
     /// The upper bound of cluster ci's key (sigma <= sqrt(top |q|^2)).
@@ -674,7 +696,7 @@ impl Adaptive {
 
     /// Approximate k-NN with knob `psi` (at least 0; `PSI` by default), as the module's comment says: the exact query
     /// (`knn2`) when psi is infinite; else the clusters in the order of mu + lambda sigma (lambda = delta + `ORDER_C`
-    /// rho, from the rows read directly while fewer than k items are held; the stream by mu + lambda rad s, `LOOKAHEAD`
+    /// rho, from the rows of every cluster read directly so far; the stream by mu + lambda rad s, `LOOKAHEAD`
     /// priced ahead), whatever psi, psi moving only the stop, when the window's largest mu + (delta + psi rho) sigma is
     /// below the running k-th best (a heuristic). A cluster gets its sigma when
     /// that costs less than reading it directly, else rad s stands for it. Each cluster is read directly or on the
@@ -716,18 +738,22 @@ impl Adaptive {
             st.touched += nvis as u64;
             return (out(scan_knn(ix, &pr.q16, &pr.q32, pr.qn, kk, vis), st), info);
         }
+        // scores below are the scaled query's (Prep2::unit), scaled back on the way out
+        let mut pr = pr.unit();
+        pr.dial = self.dial(psi);
         let tc = tick();
         let qm = self.centres.centre_scores(ix, &pr.q32);
         st.cyc[P_PLAN] += tick() - tc;
         let ts = tick();
         let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
         let mut p = vec![0f32; self.st.r];
-        // the visible rows' scores in their clusters' units, z = (s - mu) / sigma, over the clusters read directly
-        // while fewer than k items are held (count, sum, sum of squares), and from them delta, rho and the order's
-        // lambda (0, 1 and ORDER_C until two rows are in)
+        // the visible rows' scores in their clusters' units, z = (s - mu) / sigma, over every cluster of the window read
+        // directly (count, sum, sum of squares), and from them delta, rho and the order's lambda (0, 1 and ORDER_C until
+        // two rows are in); the stream is re-keyed at the current lambda each time the rows behind it have doubled
         let (mut zn, mut zs, mut zss) = (0f64, 0f64, 0f64);
         let (mut delta, mut rho) = (0.0, 1.0);
         let mut lam = ORDER_C;
+        let (mut lam_stream, mut zn_stream) = (ORDER_C, 0f64);
         // the stream by mu + lambda rad s, s the pooled covariance's share along the query, and the window of priced
         // clusters with their sigmas; the order key mu + lambda sigma, the stop key mu + (delta + psi rho) sigma
         let s = self.stream_scale(&pr.q32, &mut p);
@@ -744,16 +770,28 @@ impl Adaptive {
         // given its clusters read directly are summed (`lost`), and the cluster whose saving takes the sum to the
         // setup's cost sets it up (at most twice the best purchase)
         let mut lost = vec![0f64; ix.groups.len()];
-        let mut rd = KnnReader::new(ix, &pr, vis, kk, plan, st);
-        rd.track_sums(true);
+        let mut rd = KnnReader::new(ix, &pr, vis, kk, plan, st).with_width(psi);
+        // each window cluster's coefficients on its directions, from its sigma (none: the reader computes them)
+        let mut wcoef: Vec<Option<[f32; order::R_MAX]>> = Vec::with_capacity(LOOKAHEAD);
         loop {
             let ts = tick();
-            // the running k-th best (the batched direct rows scored first; their time is the reads'), the stop, the
-            // window filled from the stream, the stop again
+            // the running k-th best (the batched direct rows scored first; their time is the reads'), the moments of
+            // the clusters read directly among them, the stop, the window filled from the stream, the stop again
             let kth = rd.kth();
-            // the moments are taken only while fewer than k items are held
-            if kth > f64::NEG_INFINITY {
-                rd.track_sums(false);
+            let (n, a, b) = rd.take_z();
+            if n > 0.0 {
+                (zn, zs, zss) = (zn + n, zs + a, zss + b);
+                if zn >= 2.0 {
+                    delta = zs / zn;
+                    rho = (zss / zn - delta * delta).max(0.0).sqrt();
+                    lam = delta + ORDER_C * rho;
+                    if zn >= 2.0 * zn_stream && lam != lam_stream {
+                        // the stream re-keyed at the new lambda (a heapify of the clusters left in it)
+                        (lam_stream, zn_stream) = (lam, zn);
+                        stream = stream.into_vec().into_iter().map(|Key(_, Reverse(c))| stream_key(c, lam)).collect();
+                        info.rekeys += 1;
+                    }
+                }
             }
             if !window.is_empty() && kth > stop_key(&window, delta, rho) {
                 rd.st.cyc[P_ORDER] += tick() - ts;
@@ -779,9 +817,11 @@ impl Adaptive {
                     info.spreads += 1;
                     info.sigma_cost += m.sig_us;
                     info.priced.push(ci as u32);
-                    info.lam_priced.push(lam);
+                    info.lam_priced.push(lam_stream);
+                    wcoef.push(Some(self.st.coefs(ci, &p[..self.st.r])));
                     sg
                 } else {
+                    wcoef.push(None);
                     self.st.rad[ci] * s
                 };
                 window.push((ci, sg));
@@ -794,6 +834,7 @@ impl Adaptive {
             let key = |&(ci, sg): &(usize, f64)| Key(qm[ci] + lam * sg, Reverse(ci));
             let i = (0..window.len()).max_by(|&a, &b| key(&window[a]).cmp(&key(&window[b]))).unwrap();
             let (ci, sg) = window.swap_remove(i);
+            let coef = wcoef.swap_remove(i);
             info.lam_read.push(lam);
             rd.st.cyc[P_ORDER] += tick() - ts;
             let tch = tick();
@@ -839,31 +880,12 @@ impl Adaptive {
                 KnnPath::Direct
             };
             rd.st.cyc[P_CHOICE] += tick() - tch;
-            // a cluster read directly while fewer than k items are held (the batch scored first, the small clusters'
-            // reads among it) is scored in full, and alone: its rows' moments
-            let fill = kth == f64::NEG_INFINITY && path == KnnPath::Direct && rd.kth() == f64::NEG_INFINITY;
-            if fill {
-                rd.take_sums();
-            }
-            rd.visit(ci, path);
-            if fill {
-                let to = tick();
-                let ((a, b), n, mu) = (rd.take_sums(), nv as f64, qm[ci]);
-                zn += n;
-                zs += (a - n * mu) / sg;
-                zss += (b - 2.0 * mu * a + n * mu * mu) / (sg * sg);
-                if zn >= 2.0 {
-                    delta = zs / zn;
-                    rho = (zss / zn - delta * delta).max(0.0).sqrt();
-                    let l = delta + ORDER_C * rho;
-                    if l != lam {
-                        // the stream re-keyed at the new lambda (a heapify of the clusters left in it)
-                        lam = l;
-                        stream = stream.into_vec().into_iter().map(|Key(_, Reverse(c))| stream_key(c, lam)).collect();
-                        info.rekeys += 1;
-                    }
-                }
-                rd.st.cyc[P_ORDER] += tick() - to;
+            // a cluster of the window read directly gives its rows' moments once they are scored
+            if path == KnnPath::Direct {
+                rd.visit_z(ci, qm[ci], sg);
+            } else {
+                rd.coef = coef;
+                rd.visit(ci, path);
             }
         }
         (info.delta, info.rho) = (delta, rho);
@@ -877,7 +899,7 @@ impl Adaptive {
         info.path = "probe";
         info.cost = info.direct_cost + info.index_cost + info.sigma_cost;
         let (ents, st) = rd.finish();
-        (out(ents, st), info)
+        (out(ents.into_iter().map(|(v, e)| (pr.from_w(v), e)).collect(), st), info)
     }
 
     /// The approximate threshold query at t with knob `psi` (at least 0; `PSI` by default), as the module's comment
@@ -887,6 +909,7 @@ impl Adaptive {
     /// reads' (and the exact query's on a hand-over).
     pub fn threshold(&self, ix: &Index2, q: &[f32], t: f64, vis: Option<&Vis2>, psi: f64, plan: Plan) -> (ThrOut2, AdaptiveInfo) {
         assert!(psi >= 0.0, "psi is at least 0 (infinity reads every cluster), not {psi}");
+        check_threshold(t);
         let t0 = tick();
         let (k, nl, m) = (ix.k(), ix.meta.nl(), &self.m);
         let pr = prep2(ix, q);
@@ -915,6 +938,9 @@ impl Adaptive {
             let out = threshold2(ix, &pr, t, &opts);
             return (done(out, &st), info);
         }
+        // the scaled query (Prep2::unit) and t in its units; its answer's scores are scaled back on the way out
+        let pr = pr.unit();
+        let t = pr.thr_w(ix, t);
         let tc = tick();
         let qm = self.centres.centre_scores(ix, &pr.q32);
         st.cyc[P_PLAN] += tick() - tc;
@@ -1006,7 +1032,8 @@ impl Adaptive {
         st.cyc[C_INDEX] += info.index as u64;
         st.cyc[C_GROUPS] += info.groups as u64;
         st.cyc[C_VISITED] += info.read.len() as u64;
-        let out = run_planned(ix, &pr, t, &opts, &pre, &use_idx, tick() - tc);
+        let mut out = run_planned(ix, &pr, t, &opts, &pre, &use_idx, tick() - tc);
+        pr.back(&mut out);
         (done(out, &st), info)
     }
 }

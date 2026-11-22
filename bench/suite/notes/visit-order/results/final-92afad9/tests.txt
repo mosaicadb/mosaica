@@ -1,0 +1,11 @@
+test v2::e2e::knn2_fast_is_unchanged ... FAILED
+test v2::e2e::synth4k_reference_hashes ... FAILED
+test v2::e2e::the_constants_change_the_answer_only_through_a_sigma_and_the_moments ... FAILED
+test v2::e2e::the_exact_paths_are_unchanged ... FAILED
+thread 'v2::e2e::knn2_fast_is_unchanged' (572232) panicked at src/v2/e2e.rs:2295:5:
+thread 'v2::e2e::synth4k_reference_hashes' (572255) panicked at src/v2/e2e.rs:569:5:
+thread 'v2::e2e::the_constants_change_the_answer_only_through_a_sigma_and_the_moments' (572274) panicked at src/v2/e2e.rs:3279:5:
+thread 'v2::e2e::the_exact_paths_are_unchanged' (572275) panicked at src/v2/e2e.rs:3429:5:
+test result: FAILED. 117 passed; 4 failed; 14 ignored; 0 measured; 0 filtered out; finished in 120.57s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.24s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

@@ -6,7 +6,8 @@
 //! that O_DIRECT reads of the last rows are not short), `offsets.bin`, `esc_key.bin` and `esc_val.bin` (the escapes),
 //! `clusters.bin` (the per-cluster records and centre tables), `anchors.bin`, `hi.bin` and `lo.bin` (the support
 //! table), `order_rad.bin`, `order_lam.bin`, `order_dsc.bin` and `order_dirs.bin` (the approximate mode's cluster-order
-//! state, `order::OrderState`), and `index.json` (sizes, the per-group calibration, constants and basis defect, the
+//! state, `order::OrderState`), `wrule_h.bin` and `wrule_c.bin` (the W2 forms, the approximate k-NN's level width's
+//! stored tau, `wrule::WForms`), and `index.json` (sizes, the per-group calibration, constants and basis defect, the
 //! number of directions the order state holds per cluster, the build options that decide the encoding, and the key
 //! of the fit and those options it was built from).
 //!
@@ -22,7 +23,7 @@ use std::ops::Deref;
 use std::os::unix::io::AsRawFd;
 
 /// The version of the saved index; any other is refused.
-pub const STORE_FORMAT: u64 = 10;
+pub const STORE_FORMAT: u64 = 17;
 
 /// Element types that are stored as their bytes.
 pub unsafe trait Plain: Copy + Send + Sync + 'static {}
@@ -225,7 +226,7 @@ fn put_cluster(w: &mut Wr, c: &Cl2, ctab: &[kern::CTab], ndl: usize) {
     for x in [c.g, c.r0, c.r1, c.nblk] {
         w.put(x as u64);
     }
-    for x in [c.mn, c.btot, c.mvn, c.rmax, c.numax, c.bmin, c.bmax] {
+    for x in [c.mn, c.btot, c.mvn, c.rmax, c.kx, c.numax, c.bmin, c.bmax] {
         w.put(x);
     }
     w.put(c.mn32);
@@ -251,11 +252,11 @@ fn get_cluster(r: &mut Rd, ndl: usize) -> Result<(Cl2, Vec<kern::CTab>), String>
         *x = r.get::<u64>()? as usize;
     }
     let [g, r0, r1, nblk] = u;
-    let mut f = [0f64; 7];
+    let mut f = [0f64; 8];
     for x in f.iter_mut() {
         *x = r.get::<f64>()?;
     }
-    let [mn, btot, mvn, rmax, numax, bmin, bmax] = f;
+    let [mn, btot, mvn, rmax, kx, numax, bmin, bmax] = f;
     let mn32 = r.get::<f32>()?;
     let bmv = r.arr::<f64>()?;
     if bmv.len() != ndl {
@@ -268,7 +269,7 @@ fn get_cluster(r: &mut Rd, ndl: usize) -> Result<(Cl2, Vec<kern::CTab>), String>
     let (mhat, mv32, wmr) = (r.arr()?, r.arr()?, r.arr()?);
     let nt = r.get::<u64>()? as usize;
     let ctab = (0..nt).map(|_| Ok(kern::CTab { th: r.arr()?, tmax: r.arr()?, step: r.arr()?, off: r.arr()?, err: r.arr()? })).collect::<Result<_, String>>()?;
-    Ok((Cl2 { g, r0, r1, nblk, mn, mn32, mhat: Arc::new(mhat), mv32: Arc::new(mv32), wmr: Arc::new(wmr), bm, b2, l1m, btot, mvn, rmax, numax, bmin, bmax }, ctab))
+    Ok((Cl2 { g, r0, r1, nblk, mn, mn32, mhat: Arc::new(mhat), mv32: Arc::new(mv32), wmr: Arc::new(wmr), bm, b2, l1m, btot, mvn, rmax, kx, numax, bmin, bmax }, ctab))
 }
 
 fn cal_json(c: &CalIn, ndl: usize) -> serde_json::Value {
@@ -531,6 +532,10 @@ pub fn save_rest(ix: &Index2, dir: &str) {
         put_cluster(&mut w, c, t, ix.meta.ndl());
     }
     write_file(&f("clusters.bin"), &w.0);
+    if let Some(w) = &ix.wforms {
+        write_file(&f(super::wrule::FILES[0]), &w.h);
+        write_file(&f(super::wrule::FILES[1]), &w.c);
+    }
     index_json(ix, dir, None);
 }
 
@@ -749,6 +754,7 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
     let [orad, olam, odsc, odirs] = order::FILES.map(|name| f(name));
     let gone = |e: String| if e.contains("rebuild") { ours(e) } else { format!("{}; rebuild the index", ours(e)) };
     let (orad, olam, odsc, odirs): (Arr<f64>, Arr<f32>, Arr<f32>, Arr<i8>) = (Arr::map(&orad).map_err(gone)?, Arr::map(&olam).map_err(gone)?, Arr::map(&odsc).map_err(gone)?, Arr::map(&odirs).map_err(gone)?);
+    let (wg, wc): (Arr<f32>, Arr<f32>) = (Arr::map(&f(super::wrule::FILES[0])).map_err(gone)?, Arr::map(&f(super::wrule::FILES[1])).map_err(gone)?);
     drop(dfd);
     drop(lock);
     // the fit's vectors (its Xs.npy, or its partition) and its perm.npy, as they were when the index was built: by
@@ -861,6 +867,8 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
         return Err(damaged(&format!("the order state does not hold {r} directions of {n} dimensions for each of {k} clusters")));
     }
     let order = Some(Arc::new(order::OrderState { r, n0, rad: orad, lam: olam, dsc: odsc, dirs8: odirs }));
+    let wforms = super::wrule::WForms { r, h: wg.to_vec(), c: wc.to_vec() };
+    wforms.check(groups.len(), k, meta.ndl(), n).map_err(|e| damaged(&e))?;
     let apm = anchor_mhat(&anchors, &cl, n);
     let ix = Index2 {
         order,
@@ -894,6 +902,7 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
         nrows,
         vrow: Vec::new(),
         nent,
+        wforms: Some(Arc::new(wforms)),
     };
     // what this open derived again (plans, codebooks, rotations, centres; with this library and its dependencies) must
     // be what the build derived
@@ -1175,6 +1184,14 @@ impl Index2 {
                 h.pod(&o.lam[..]);
                 h.pod(&o.dsc[..]);
                 h.big_pod(&o.dirs8[..]);
+            }
+        }
+        match &self.wforms {
+            None => h.u64(0),
+            Some(w) => {
+                h.usizes(&[1, w.r]);
+                h.pod(&w.h[..]);
+                h.pod(&w.c[..]);
             }
         }
         match &self.full {

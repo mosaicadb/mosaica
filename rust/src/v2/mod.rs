@@ -23,6 +23,7 @@ pub mod adaptive;
 pub mod setup;
 pub mod store;
 pub mod tail;
+pub mod wrule;
 
 /// How an index is made: the partition and the fit (`create` only), the support table's anchors (`create`, and
 /// `rebuild` when given) and the encoding (`create` and `rebuild`). The default is the build SYSTEM.md describes.
@@ -207,7 +208,7 @@ impl Default for OpenOptions {
 }
 
 use crate::derive;
-use crate::index::{item_scale, Params, DA, SEED};
+use crate::index::{item_scale, key_of, Params, DA, SEED};
 use crate::util::*;
 use rayon::prelude::*;
 use std::collections::HashMap;
@@ -264,6 +265,9 @@ pub struct DetTab {
 }
 pub const TREE_DEPTHS: [usize; 3] = [1, 2, 4];
 pub const MAX_STAGES: usize = 4;
+/// The largest magnitude a deterministic coordinate decodes to (a tree centroid plus every residual stage), which the
+/// weights' rounding bound `ewdet` assumes.
+pub const DECODED_MAX: f64 = 3.5;
 
 impl DetTab {
     pub fn new(p: &Params) -> DetTab {
@@ -289,6 +293,8 @@ impl DetTab {
                 d[j][st + 1] = r.iter().map(|v| v * v).sum::<f64>() / ns as f64;
             }
         }
+        let top = TREE_DEPTHS.iter().map(|&j| cent[j].iter().map(|v| v.abs() as f64).fold(0.0, f64::max) + delta[j].iter().map(|v| v.abs() as f64).sum::<f64>()).fold(0.0, f64::max);
+        assert!(top < DECODED_MAX, "the fit's tree tables decode a coordinate to {top}, past the {DECODED_MAX} the deterministic levels' rounding bound assumes; refit them");
         DetTab { cent, edges, delta, d }
     }
     #[inline]
@@ -1126,6 +1132,7 @@ pub struct Cl2 {
     pub btot: f64,
     pub mvn: f64,
     pub rmax: f64,
+    pub kx: f64,         // the largest clamp excess of a key in the cluster (`da`)
     pub numax: f64,      // norm sort: the largest |z|, the grid of the stored codes (nu = numax code / 65535)
     pub bmin: f64,       // norm sort: bounds of m.r over the cluster
     pub bmax: f64,
@@ -1253,6 +1260,9 @@ pub struct Index2 {
     /// The approximate mode's cluster-order state, from every row of each cluster (a compaction shares its parent's);
     /// None for an index without stored vectors.
     pub order: Option<Arc<order::OrderState>>,
+    /// The W2 forms, the level width's tau (`wrule::WForms`; a compaction shares its parent's); None for an index without
+    /// stored vectors.
+    pub wforms: Option<Arc<wrule::WForms>>,
 }
 
 /// anchor . mhat for every (anchor, cluster), nanch x k (`Index2::apm`).
@@ -1268,6 +1278,11 @@ pub fn anchor_mhat(anchors: &[f64], cl: &[Cl2], n: usize) -> Vec<f64> {
 pub const INDEX_FORMAT: u32 = 3;
 
 impl Cl2 {
+    /// The bound on |stored key - x . mhat| in this cluster: DA and the cluster's clamp excess.
+    #[inline]
+    pub fn da(&self) -> f64 {
+        DA + self.kx
+    }
     /// The centre's weights, as the query side combines them: det by coordinate mv sig (f32), rand by position.
     pub fn wm(&self, gp: &GroupPlan2) -> Vec<f32> {
         let mut w: Vec<f32> = self.mv32.iter().zip(&gp.sig).map(|(&m, &s)| m * s).collect();
@@ -1467,6 +1482,7 @@ impl Index2 {
             nent: self.nent,
             nukey: if self.nukey.is_empty() { Arr::default() } else { rows.iter().map(|&r| self.nukey[r as usize]).collect() },
             order: self.order.clone(),
+            wforms: self.wforms.clone(),
         }
     }
     /// Bytes this index holds of its own (codes, scalars, keys, ids, escapes and its own vectors), not the parts it
@@ -1511,6 +1527,7 @@ pub struct Items2 {
     pub ent: Vec<u32>,
     pub ext: Vec<u32>,
     pub x2max: f64, // largest |x|^2 - 1 (the bounds need |x| from above only)
+    pub kx: f64,    // largest clamp excess of a key (`index::key_of`)
     pub nu: Vec<f64>, // with the norm sort: |z|, the residual's norm in the metric, rounded up
     pub x16: Vec<u16>, // the f16 vectors in the same order (empty for a source without stored vectors)
 }
@@ -1527,7 +1544,7 @@ impl Items2 {
             z[i * n..(i + 1) * n].copy_from_slice(&self.z[k * n..(k + 1) * n]);
         }
         let x16 = if self.x16.is_empty() { Vec::new() } else { o.iter().flat_map(|&k| self.x16[k * n..(k + 1) * n].iter().copied()).collect() };
-        Items2 { ah: o.iter().map(|&k| self.ah[k]).collect(), z, ent: o.iter().map(|&k| self.ent[k]).collect(), ext: o.iter().map(|&k| self.ext[k]).collect(), x2max: self.x2max, nu: o.iter().map(|&k| nu[k]).collect(), x16 }
+        Items2 { ah: o.iter().map(|&k| self.ah[k]).collect(), z, ent: o.iter().map(|&k| self.ent[k]).collect(), ext: o.iter().map(|&k| self.ext[k]).collect(), x2max: self.x2max, kx: self.kx, nu: o.iter().map(|&k| nu[k]).collect(), x16 }
     }
 }
 
@@ -1551,6 +1568,7 @@ pub trait Source2: Sync {
             ent: keep.iter().map(|&i| it.ent[i]).collect(),
             ext: keep.iter().map(|&i| it.ext[i]).collect(),
             x2max: it.x2max,
+            kx: it.kx,
             nu: Vec::new(),
             x16: Vec::new(),
         }
@@ -1583,10 +1601,12 @@ impl<R: crate::bucket::FitRows> Real2<R> {
     fn rows_of(&self, c: usize, rows: impl Iterator<Item = usize>, p: &Params, gp: &GroupPlan2, mhat: &[f64], x16: bool) -> Items2 {
         let n = self.src.n();
         let m = &p.centres[c * n..(c + 1) * n];
+        let mut kx = 0f64;
         let mut key: Vec<(i16, usize)> = rows.map(|r| {
             let x = self.src.row(r);
-            let a: f64 = x.iter().zip(mhat).map(|(&h, &mh)| f16_to_f32(h) as f64 * mh).sum();
-            ((a.clamp(-1.0, 1.0) * 32767.0).round() as i16, r)
+            let (ah, ex) = key_of(x.iter().zip(mhat).map(|(&h, &mh)| f16_to_f32(h) as f64 * mh).sum());
+            kx = kx.max(ex);
+            (ah, r)
         }).collect();
         key.sort();
         let nc = key.len();
@@ -1608,7 +1628,7 @@ impl<R: crate::bucket::FitRows> Real2<R> {
             matrixmultiply::dgemm(nc, n, n, 1.0, rmat.as_ptr(), n as isize, 1, gp.vinv.as_ptr(), 1, n as isize, 0.0, z.as_mut_ptr(), n as isize, 1);
         }
         let x16 = if x16 { key.iter().flat_map(|k| self.src.row(k.1).iter().copied()).collect() } else { Vec::new() };
-        Items2 { ah: key.iter().map(|k| k.0).collect(), z, ent: key.iter().map(|k| p.perm[k.1] as u32).collect(), ext: key.iter().map(|k| k.1 as u32).collect(), x2max, nu: Vec::new(), x16 }
+        Items2 { ah: key.iter().map(|k| k.0).collect(), z, ent: key.iter().map(|k| p.perm[k.1] as u32).collect(), ext: key.iter().map(|k| k.1 as u32).collect(), x2max, kx, nu: Vec::new(), x16 }
     }
 }
 
@@ -1648,7 +1668,9 @@ fn roundup_abs(v: f64, steps: f64, floor_log: f64) -> f64 {
     r
 }
 
-fn encode_cluster(it: Items2, gp: &GroupPlan2, codes: &DetTab, et: &ExpTab, meta: &Meta2, rots: &[Vec<f64>], mn32: f32, calib: bool) -> ClusterCode2 {
+/// Cluster `it` encoded; `w2`, when given, takes each row's error vector at each deterministic level (`wrule::Sums`).
+#[allow(clippy::too_many_arguments)]
+fn encode_cluster(it: Items2, gp: &GroupPlan2, codes: &DetTab, et: &ExpTab, meta: &Meta2, rots: &[Vec<f64>], mn32: f32, calib: bool, mut w2: Option<&mut wrule::Sums>) -> ClusterCode2 {
     let n = meta.n;
     let nc = it.ah.len();
     let nblk = (nc + BLK - 1) / BLK;
@@ -1667,6 +1689,7 @@ fn encode_cluster(it: Items2, gp: &GroupPlan2, codes: &DetTab, et: &ExpTab, meta
     let svec: Vec<f32> = it.ah.iter().map(|&a| item_scale(a, mn32, gp.lamsum)).collect();
     let mut wmat = vec![0f64; nc * n];
     let mut val = vec![0f64; n];
+    let mut uvec = vec![0f64; n];
     for i in 0..nc {
         let z = &it.z[i * n..(i + 1) * n];
         let s = svec[i] as f64;
@@ -1684,10 +1707,18 @@ fn encode_cluster(it: Items2, gp: &GroupPlan2, codes: &DetTab, et: &ExpTab, meta
                 setnib(&mut lc[l], lp.units, i, f.unit as usize, (code << f.off) as u8);
             }
             let mut rho2 = 0.0;
+            let mut usq = w2.as_deref_mut().map(|w| w.usq_mut(l));
             for c in 0..n {
                 let e = z[c] - s * gp.sig[c] as f64 * val[c];
                 let q = e / gp.d[l][c] as f64;
+                uvec[c] = q;
                 rho2 += q * q;
+                if let Some(u) = usq.as_deref_mut() {
+                    u[c] += q * q;
+                }
+            }
+            if let Some(w) = w2.as_deref_mut() {
+                w.add(l, &uvec);
             }
             let rho = rho2.sqrt();
             let need = rho * (1.0 + 1e-6) + 1e-12;
@@ -1853,9 +1884,8 @@ fn encode_cluster(it: Items2, gp: &GroupPlan2, codes: &DetTab, et: &ExpTab, meta
 }
 
 /// Query-independent per-cluster data.
-fn cluster_info(gp: &GroupPlan2, m: &[f32], rots: &[Vec<f64>], ah: &[i16], x2: f64, n: usize) -> Cl2 {
+fn cluster_info(gp: &GroupPlan2, m: &[f32], rots: &[Vec<f64>], ah: &[i16], kx: f64, x2: f64, n: usize) -> Cl2 {
     let mn = m.iter().map(|&x| x as f64 * x as f64).sum::<f64>().sqrt();
-    assert!(mn > 0.0, "a cluster centre is zero (its items cancel out or are all zero); refit with more clusters or drop the zero vectors");
     let mhat: Vec<f64> = m.iter().map(|&x| x as f64 / mn).collect();
     // mv = V_q^T m
     let mut mv = vec![0f64; n];
@@ -1886,10 +1916,6 @@ fn cluster_info(gp: &GroupPlan2, m: &[f32], rots: &[Vec<f64>], ah: &[i16], x2: f
         }
     }
     let mn32 = mn as f32;
-    let rmax = ah.iter().map(|&a| {
-        let al = a as f64 / 32767.0 - DA;
-        (x2 + mn * mn - 2.0 * mn * al).max(0.0).sqrt()
-    }).fold(0f64, f64::max);
     let nc = ah.len();
     let mut l1m = [0f32; J + 1];
     l1m[0] = (wm[..n].iter().map(|x| x.abs() as f64).sum::<f64>() * 1.001) as f32;
@@ -1898,7 +1924,12 @@ fn cluster_info(gp: &GroupPlan2, m: &[f32], rots: &[Vec<f64>], ah: &[i16], x2: f
     }
     let mv32: Vec<f32> = mv.iter().map(|&x| x as f32).collect();
     let wmr = wm[n..].to_vec();
-    Cl2 { g: 0, r0: 0, r1: nc, nblk: (nc + BLK - 1) / BLK, mn, mn32, mhat: Arc::new(mhat), mv32: Arc::new(mv32), wmr: Arc::new(wmr), bm, b2, l1m, btot: b2.iter().sum(), mvn: mv.iter().map(|x| x * x).sum::<f64>().sqrt(), rmax, numax: 0.0, bmin: 0.0, bmax: 0.0 }
+    let mut c = Cl2 { g: 0, r0: 0, r1: nc, nblk: (nc + BLK - 1) / BLK, mn, mn32, mhat: Arc::new(mhat), mv32: Arc::new(mv32), wmr: Arc::new(wmr), bm, b2, l1m, btot: b2.iter().sum(), mvn: mv.iter().map(|x| x * x).sum::<f64>().sqrt(), rmax: 0.0, kx, numax: 0.0, bmin: 0.0, bmax: 0.0 };
+    c.rmax = ah.iter().map(|&a| {
+        let al = a as f64 / 32767.0 - c.da();
+        (x2 + mn * mn - 2.0 * mn * al).max(0.0).sqrt()
+    }).fold(0f64, f64::max);
+    c
 }
 
 /// What the build and the opening of a saved index both derive from the fit: the level metadata, the rotations, the
@@ -2053,7 +2084,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
     let cals: Vec<(usize, Calib)> = calc.par_iter().map(|&(c, per)| {
         let g = p.grp[c];
         let it = src.sample(c, p, &groups[g], &mhats[c], per);
-        (g, encode_cluster(it, &groups[g], &codes, &et, &meta, &rots, mn32[c], true).calib.unwrap())
+        (g, encode_cluster(it, &groups[g], &codes, &et, &meta, &rots, mn32[c], true, None).calib.unwrap())
     }).collect();
     log(format!("calibration sample {} items from {} clusters", cals.iter().map(|c| c.1.ypool[0].len()).sum::<usize>(), calc.len()));
     for g in 0..p.meta.g {
@@ -2160,20 +2191,37 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
     let ord_lam = store::Out::<f32>::new(dir, order::FILES[1], kr * ord_r);
     let ord_dsc = store::Out::<f32>::new(dir, order::FILES[2], kr * ord_r);
     let ord_dirs = store::Out::<i8>::new(dir, order::FILES[3], kr * ord_r * n);
-    // what each cluster leaves for the assembly: its escapes (local rows), largest |x|^2 - 1, the norm sort's grid and
-    // the seconds its order state took
+    // what each cluster leaves for the assembly: its escapes (local rows), largest |x|^2 - 1, the norm sort's grid,
+    // the seconds its order state took and its W2 sums
     struct Done {
         esc: Vec<(u8, u8, u32, f32)>,
         x2max: f64,
+        kx: f64,
         numax: f64,
         ord_s: f64,
+        w2: Option<wrule::Summed>,
+        usq: Option<Vec<Vec<f64>>>,
     }
-    let done: Vec<Done> = (0..k).into_par_iter().map(|c| {
+    let encode_one = |c: usize| -> Done {
         let gp = &groups[p.grp[c]];
         let it = src.items(c, p, gp, &mhats[c]);
         let it = if nusort { it.sort_by_nu(n) } else { it };
         assert_eq!(it.ah.len(), sizes[c], "cluster {c} gave {} items where the source gave its size as {}", it.ah.len(), sizes[c]);
-        let cc = encode_cluster(it, gp, &codes, &et, &meta, &rots, mn32[c], false);
+        // the order state, from the rows as they are encoded, first: the W2 sums are taken during the encoding along
+        // its directions
+        let to = Timer::new();
+        let co = real.then(|| {
+            assert_eq!(it.x16.len(), sizes[c] * n, "cluster {c}: the source gave no f16 vectors for a real index");
+            let row = |i: usize, out: &mut [f32]| out.iter_mut().zip(&it.x16[i * n..(i + 1) * n]).for_each(|(o, &h)| *o = f16_to_f32(h));
+            order::cluster(sizes[c], &row, &p.centres[c * n..(c + 1) * n], ord_r, order::SAMPLE, order::PASSES, c as u64)
+        });
+        let ord_s = to.s();
+        let mut w2 = co.as_ref().map(|co| wrule::Sums::new(gp, &co.dirs8, &co.dsc, n, meta.ndl()));
+        let cc = encode_cluster(it, gp, &codes, &et, &meta, &rots, mn32[c], false, w2.as_mut());
+        let (w2, usq) = match w2.map(|w| w.done()) {
+            Some((s, u)) => (Some(s), Some(u)),
+            None => (None, None),
+        };
         let r0 = row0[c];
         // SAFETY (each put below): cluster c writes only its own ranges, fixed above from the sizes before encoding
         // (rows row0[c]..row0[c + 1], level bytes coff/soff[l][c] for its blocks), so concurrent writes are disjoint
@@ -2194,8 +2242,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
             let key: Vec<u16> = it.nu.iter().map(|&v| ((v / numax * 65535.0).ceil() as u32).min(65535) as u16).collect();
             unsafe { nukey.put(r0, &key) };
         }
-        if real {
-            assert_eq!(it.x16.len(), sizes[c] * n, "cluster {c}: the source gave no f16 vectors for a real index");
+        if let Some(co) = co {
             unsafe { vecs.put(r0 * n, &it.x16) };
             if nanch > 0 {
                 let (hi, lo) = support_bounds(&it.x16, n, &anchors, &anchors32);
@@ -2207,9 +2254,6 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
                     }
                 }
             }
-            let to = Timer::new();
-            let row = |i: usize, out: &mut [f32]| out.iter_mut().zip(&it.x16[i * n..(i + 1) * n]).for_each(|(o, &h)| *o = f16_to_f32(h));
-            let co = order::cluster(sizes[c], &row, &p.centres[c * n..(c + 1) * n], ord_r, order::SAMPLE, order::PASSES, c as u64);
             // SAFETY: cluster c writes only its own entries of each array
             unsafe {
                 ord_rad.put(c, &[co.rad]);
@@ -2217,12 +2261,25 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
                 ord_dsc.put(c * ord_r, &co.dsc);
                 ord_dirs.put(c * ord_r * n, &co.dirs8);
             }
-            Done { esc: cc.esc, x2max: it.x2max, numax, ord_s: to.s() }
+            Done { esc: cc.esc, x2max: it.x2max, kx: it.kx, numax, ord_s, w2, usq }
         } else {
             unsafe { ext.put(r0, &it.ext) };
-            Done { esc: cc.esc, x2max: it.x2max, numax, ord_s: 0.0 }
+            Done { esc: cc.esc, x2max: it.x2max, kx: it.kx, numax, ord_s: 0.0, w2: None, usq: None }
         }
-    }).collect();
+    };
+    // the clusters in blocks: after each, its clusters' sums of u_t^2 go into their groups' in cluster order (so that G
+    // does not depend on the threads) and are dropped, rather than every cluster's held until the end
+    let mut gsums = real.then(|| wrule::GroupSums::new(groups.len(), meta.ndl(), n));
+    let mut done: Vec<Done> = Vec::with_capacity(k);
+    for c0 in (0..k).step_by(ENCODE_BLOCK) {
+        let part: Vec<Done> = (c0..(c0 + ENCODE_BLOCK).min(k)).into_par_iter().map(&encode_one).collect();
+        for (c, mut d) in (c0..).zip(part) {
+            if let (Some(gs), Some(w), Some(u)) = (gsums.as_mut(), d.w2.as_ref(), d.usq.take()) {
+                gs.add(p.grp[c], w, &u);
+            }
+            done.push(d);
+        }
+    }
     log(format!("encoded {:.1}s, with it the support table of {nanch} anchors and the order state ({ord_r} directions per cluster from up to {} of its rows: {:.1} thread-seconds); anon {:.0} MB",
                 t.s(), order::SAMPLE, done.iter().map(|d| d.ord_s).sum::<f64>(), crate::util::anon_mb()));
     let order = real.then(|| Arc::new(order::OrderState {
@@ -2238,18 +2295,19 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
     let ah_all = ahat.get();
     let cl: Vec<Cl2> = (0..k).into_par_iter().map(|c| {
         let ah = &ah_all[row0[c]..row0[c + 1]];
-        let mut info = cluster_info(&groups[p.grp[c]], &p.centres[c * n..(c + 1) * n], &rots, ah, x2, n);
+        let mut info = cluster_info(&groups[p.grp[c]], &p.centres[c * n..(c + 1) * n], &rots, ah, done[c].kx, x2, n);
         (info.g, info.r0, info.r1) = (p.grp[c], row0[c], row0[c + 1]);
         if nusort {
-            // m.r = mn a - mn^2 from the key, within mn DA
+            // m.r = mn a - mn^2 from the key, within mn da
             info.numax = done[c].numax;
             let mr = |a: i16| info.mn * (a as f64 / 32767.0) - info.mn * info.mn;
-            info.bmax = ah.iter().map(|&a| mr(a)).fold(f64::NEG_INFINITY, f64::max) + info.mn * DA + 1e-12;
-            info.bmin = ah.iter().map(|&a| mr(a)).fold(f64::INFINITY, f64::min) - info.mn * DA - 1e-12;
+            info.bmax = ah.iter().map(|&a| mr(a)).fold(f64::NEG_INFINITY, f64::max) + info.mn * info.da() + 1e-12;
+            info.bmin = ah.iter().map(|&a| mr(a)).fold(f64::INFINITY, f64::min) - info.mn * info.da() - 1e-12;
         }
         info
     }).collect();
     let esc = done.iter().zip(&row0).flat_map(|(d, &r0)| d.esc.iter().map(move |&(l, slot, i, v)| ((l, slot, (r0 + i as usize) as u32), v))).collect();
+    let w2sums: Option<Vec<wrule::Summed>> = done.iter_mut().map(|d| d.w2.take()).collect();
     drop(done);
     for gp in groups.iter_mut() {
         gp.vinv = Vec::new();
@@ -2278,7 +2336,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         gp.levels.iter().map(|lp| kern::centre_tab(&wm, lp, &et)).collect()
     }).collect();
     let apm = anchor_mhat(&anchors, &cl, n);
-    let ix = Index2 {
+    let mut ix = Index2 {
         order,
         nukey: nukey.finish(),
         repack: vec![0.6; meta.nl()],
@@ -2310,7 +2368,14 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         x2,
         full,
         nrows,
+        wforms: None,
     };
+    if let (Some(sums), Some(gs)) = (w2sums, gsums) {
+        let tw = Timer::new();
+        let secs: f64 = sums.iter().map(|s| s.secs).sum();
+        ix.wforms = Some(Arc::new(wrule::finish(&ix, &sums, gs)));
+        log(format!("W2 forms: {secs:.1} thread-seconds of sums during the encoding, then {:.1}s", tw.s()));
+    }
     if let Some(d) = dir {
         store::save_rest(&ix, d);
     }
@@ -2351,6 +2416,10 @@ fn prepare_with(dir: &str, o: &BuildOptions, anchors: Option<&Option<Vec<f64>>>)
     }
     if p.meta.dlv.is_empty() || p.meta.dlv.len() > NDL_MAX {
         return Err(format!("the fit's deterministic levels {:?} are not 1 to {NDL_MAX} levels; give others with BuildOptions::dlv (--dlv)", p.meta.dlv));
+    }
+    // 8 bits a byte, 4 a unit
+    if 2 * p.meta.dlv[p.meta.dlv.len() - 1] > kern::DET_UNITS_MAX {
+        return Err(format!("the deterministic levels {:?} end past {} bytes, the most the integer kernel's 16-bit sums hold; give levels ending at {} bytes or fewer with BuildOptions::dlv (--dlv)", p.meta.dlv, kern::DET_UNITS_MAX / 2, kern::DET_UNITS_MAX / 2));
     }
     if let Some(new) = &o.rlv {
         let top = p.meta.dlv.last().copied().unwrap_or(0);
@@ -2442,8 +2511,15 @@ fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, 
         }
         build2(p, prof, &Real2 { src }, full, o, design_c, dir, &mut lg)
     };
+    if let Some(w) = &ix.wforms {
+        w.check(ix.groups.len(), ix.k(), ix.meta.ndl(), ix.n()).map_err(|e| format!("the build made W2 forms it cannot use ({e}): a fault in the library, not in the fit; report it"))?;
+    }
     Ok(ix)
 }
+
+/// The clusters a build encodes at once (`build2`): each block's W2 sums of u_t^2 are folded into their groups' and
+/// dropped before the next; a structural size, not tuned (large enough to keep the threads busy).
+const ENCODE_BLOCK: usize = 256;
 
 /// The repack thresholds, timed on this machine (they choose how the query side packs slots, not what it reads).
 fn set_repack(ix: &mut Index2, log: &mut dyn FnMut(String)) {
