@@ -463,6 +463,9 @@ pub unsafe fn dot64v(a: &[f64], b: &[f64]) -> f64 {
     r
 }
 
+/// How far ahead a product reads its f32 panel's stream (`rot_panel`).
+const ROT_PF_BYTES: usize = 6144;
+
 /// f64 lanes per vector: 8 on AVX-512, 4 on AVX2.
 #[cfg(target_feature = "avx512f")]
 pub const ROT_W: usize = 8;
@@ -491,6 +494,12 @@ pub unsafe fn rot_panel<const V: usize, const G: usize, const WIDE: bool>(c: *co
     let mut s = [[_mm512_setzero_pd(); G]; V];
     let mut rv = [_mm512_setzero_pd(); V];
     for k in 0..n {
+        if !WIDE {
+            // the f32 panel about 6 KB ahead (its columns are contiguous: stride entries each)
+            let p = (c as *const i8).wrapping_add(4 * k * stride + ROT_PF_BYTES);
+            _mm_prefetch::<_MM_HINT_T0>(p);
+            _mm_prefetch::<_MM_HINT_T0>(p.wrapping_add(64));
+        }
         for v in 0..V {
             rv[v] = if WIDE { _mm512_loadu_pd((c as *const f64).add(k * stride + v * 8)) } else { _mm512_cvtps_pd(_mm256_loadu_ps((c as *const f32).add(k * stride + v * 8))) };
         }
@@ -519,6 +528,12 @@ pub unsafe fn rot_panel<const V: usize, const G: usize, const WIDE: bool>(c: *co
     let mut s = [[_mm256_setzero_pd(); G]; V];
     let mut rv = [_mm256_setzero_pd(); V];
     for k in 0..n {
+        if !WIDE {
+            // the f32 panel about 6 KB ahead (its columns are contiguous: stride entries each)
+            let p = (c as *const i8).wrapping_add(4 * k * stride + ROT_PF_BYTES);
+            _mm_prefetch::<_MM_HINT_T0>(p);
+            _mm_prefetch::<_MM_HINT_T0>(p.wrapping_add(64));
+        }
         for v in 0..V {
             rv[v] = if WIDE { _mm256_loadu_pd((c as *const f64).add(k * stride + v * 4)) } else { _mm256_cvtps_pd(_mm_loadu_ps((c as *const f32).add(k * stride + v * 4))) };
         }
