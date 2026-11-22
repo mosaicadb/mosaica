@@ -463,11 +463,11 @@ pub unsafe fn dot64v(a: &[f64], b: &[f64]) -> f64 {
     r
 }
 
-/// Rows of a rotation's f32 copy that `rows32` takes at once: the groups (columns) sharing each converted row chunk.
-#[cfg(target_feature = "avx512f")]
-pub const ROT_G: usize = 8;
-#[cfg(not(target_feature = "avx512f"))]
-pub const ROT_G: usize = 4;
+/// Vectors (groups) that `rows32` takes at once, sharing each widened row chunk. Two is enough to bring the threshold
+/// queries' batched rotations near dgemm's speed; four ran the following per-cluster work of an exact query 2 to 4%
+/// slower on the Xeon this was timed on (its FMA bursts slow the core for what follows; in-process A/B, yahoo), two
+/// within 0 to 2%.
+pub const ROT_G: usize = 2;
 
 /// One row of a rotation's f32 copy times G vectors, row . xs[g]: the row's entries widened to f64 (exactly) once for
 /// all G, and per vector two 8-lane f64 sums over 16 columns at a time, one more 8-column step into the first, their
