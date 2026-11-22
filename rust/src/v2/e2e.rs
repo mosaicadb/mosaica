@@ -330,6 +330,77 @@ fn exact_knn_returns_the_k_best_visible_items() {
     }
 }
 
+/// x . y in f64 with a compensated sum (TwoProduct by fma, TwoSum): within about 2u |x . y| + n^2 u^2 sum |x_k y_k|,
+/// far below the allowances checked against it.
+fn dot_ref(x: &[f64], y: &[f64]) -> f64 {
+    let (mut s, mut c) = (0f64, 0f64);
+    for (&a, &b) in x.iter().zip(y) {
+        let p = a * b;
+        let pe = a.mul_add(b, -p);
+        let t = s + p;
+        let z = t - s;
+        c += (s - (t - z)) + (p - z) + pe;
+        s = t;
+    }
+    s + c
+}
+
+/// The query side's f32 rotations (`Rots32`) stay within their allowance against the f64 matrices the build encodes
+/// with: the copy is R_j rounded to nearest f32 and rho_j is at least ||R~_j - R_j||_F and at most 2^-24 sqrt(n_j)
+/// (with its margin); on synth4k's groups and blocks, for its stored items, near-items and random directions, the
+/// rotated weights the levels read (f32) are within the slot `ewj` charges for them (4u |y|_1 for the cast plus
+/// `Rot2::ewr`) of R_j x_j, in l1 (what the slot bounds, with |o_p| <= 1); and on Haar blocks of 64, 256 and 768 with
+/// random weights, the f64 product of the f32 copy is within sqrt(n_j) (rho_j + eta_j) ||x|| of R_j x in l1. Prints the
+/// largest share of the allowance reached.
+#[test]
+fn f32_rotations_stay_within_their_allowance() {
+    let f = fixture();
+    let ix = &f.ix;
+    let n = ix.n();
+    let gp0 = &ix.groups[0];
+    let r64: Vec<Vec<f64>> = (0..J).map(|j| crate::util::haar_rotation(gp0.nb[j], crate::index::SEED, j as u64)).collect();
+    for j in 0..J {
+        let m = gp0.nb[j];
+        assert!(ix.rots32.r[j].iter().zip(&r64[j]).all(|(&a, &b)| a == b as f32), "block {j}: the copy is not R_j rounded to f32");
+        let fro = ix.rots32.r[j].iter().zip(&r64[j]).map(|(&a, &b)| (a as f64 - b).powi(2)).sum::<f64>().sqrt();
+        assert!(ix.rots32.rho[j] >= fro && ix.rots32.rho[j] <= 2f64.powi(-24) * (m as f64).sqrt() * (1.0 + 1e-6), "block {j}: rho {} against ||N||_F {fro}", ix.rots32.rho[j]);
+    }
+    let mut worst = 0f64;
+    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(31);
+    let mut qs = f.queries.clone();
+    qs.push((0..n).map(|_| rng.gen::<f32>() * 3.0 - 1.5).collect());
+    for q in &qs {
+        let pr = prep2(ix, q).unit();
+        for g in 0..ix.groups.len() {
+            let gq = group_q2r(ix, g, &pr, true);
+            let rot = gq.rot.get().unwrap();
+            for j in 0..J {
+                let (b0, m) = (gp0.boff[j], gp0.nb[j]);
+                let x = &gq.qvt_pos[b0..b0 + m];
+                let err: f64 = (0..m).map(|a| (rot.wq[n + b0 + a] as f64 - dot_ref(&r64[j][a * m..(a + 1) * m], x)).abs()).sum();
+                let slot = 4.0 * U * rot.l1j[j] + rot.ewr[j];
+                assert!(err <= slot, "group {g}, block {j}: |R~x - Rx|_1 = {err:e} above the slot {slot:e}");
+                worst = worst.max(err / slot);
+            }
+        }
+    }
+    let mut worst_big = 0f64;
+    for (k, &m) in [64usize, 256, 768].iter().enumerate() {
+        let r = crate::util::haar_rotation(m, 7, k as u64);
+        let r32 = Rots32::new(std::slice::from_ref(&r));
+        assert!(r32.rho[0] <= 2f64.powi(-24) * (m as f64).sqrt() * (1.0 + 1e-6));
+        for _ in 0..4 {
+            let x: Vec<f64> = (0..m).map(|_| rng.gen::<f64>() * 2.0 - 1.0).collect();
+            let xn = x.iter().map(|v| v * v).sum::<f64>().sqrt();
+            let err: f64 = (0..m).map(|a| (unsafe { row32(&r32.r[0][a * m..(a + 1) * m], &x) } - dot_ref(&r[a * m..(a + 1) * m], &x)).abs()).sum();
+            let allow = r32.slot[0] * xn;
+            assert!(err <= allow, "Haar {m}: |R~x - Rx|_1 = {err:e} above sqrt(n) (rho + eta) |x| = {allow:e}");
+            worst_big = worst_big.max(err / allow);
+        }
+    }
+    eprintln!("f32 rotations: largest share of the slot reached on synth4k {worst:.3}, of the allowance on Haar blocks {worst_big:.3}");
+}
+
 #[test]
 fn approximate_knn_over_every_cluster_without_a_dial_is_exact_up_to_f32() {
     let f = fixture();
@@ -917,7 +988,8 @@ fn same_index(a: &Index2, b: &Index2) {
     };
     assert_eq!(esc(a), esc(b));
     assert_eq!((f32b(&a.centres32), f64b(&a.anchors), f64b(&a.apm), f32b(&a.hi), f32b(&a.lo)), (f32b(&b.centres32), f64b(&b.anchors), f64b(&b.apm), f32b(&b.hi), f32b(&b.lo)));
-    assert_eq!(a.rots.iter().map(|r| f64b(r)).collect::<Vec<_>>(), b.rots.iter().map(|r| f64b(r)).collect::<Vec<_>>());
+    assert_eq!(a.rots32.r.iter().map(|r| r.iter().map(|x| x.to_bits()).collect::<Vec<_>>()).collect::<Vec<_>>(), b.rots32.r.iter().map(|r| r.iter().map(|x| x.to_bits()).collect::<Vec<_>>()).collect::<Vec<_>>());
+    assert_eq!((f64b(&a.rots32.rho), f64b(&a.rots32.slot), a.plan_h), (f64b(&b.rots32.rho), f64b(&b.rots32.slot), b.plan_h));
     assert_eq!((a.etab.e.iter().map(|e| f32b(e)).collect::<Vec<_>>(), f32b(&a.etab.lo), f32b(&a.etab.hi)), (b.etab.e.iter().map(|e| f32b(e)).collect::<Vec<_>>(), f32b(&b.etab.lo), f32b(&b.etab.hi)));
     for (x, y) in a.cl.iter().zip(&b.cl) {
         assert_eq!((x.g, x.r0, x.r1, x.nblk, x.mn32.to_bits()), (y.g, y.r0, y.r1, y.nblk, y.mn32.to_bits()));
