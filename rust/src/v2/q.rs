@@ -433,10 +433,11 @@ pub fn prep2(ix: &Index2, q: &[f32]) -> Prep2 {
 }
 
 /// V_q^T q exactly: int8 basis x (q * 2^24 split into 13-bit halves), i32 sums (VNNI), then one rounding to f64.
-/// Four basis vectors at a time share the query loads; the next four are prefetched meanwhile (setup::qv_exact_v).
+/// Four basis vectors at a time share the query loads; the basis about 6 KB ahead is prefetched meanwhile
+/// (setup::qv_exact_vt).
 #[cfg(target_feature = "avx512f")]
 pub unsafe fn qv_exact(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
-    super::setup::qv_exact_v::<4, 1>(v8t, vsc, n, qhi, qlo, out)
+    super::setup::qv_exact_vt(v8t, vsc, n, qhi, qlo, out)
 }
 
 /// f64 dot product, two 8-lane accumulators.
@@ -486,10 +487,11 @@ pub unsafe fn row64(row: &[f64], x: &[f64]) -> f64 {
 }
 
 /// V_q^T q exactly: int8 basis x (q * 2^24 split into 13-bit halves), i32 sums (vpmaddwd), then one rounding to f64.
-/// Four basis vectors at a time share the query loads; the next four are prefetched meanwhile (setup::qv_exact_r).
+/// Four basis vectors at a time share the query loads; the basis about 6 KB ahead is prefetched meanwhile
+/// (setup::qv_exact_t).
 #[cfg(not(target_feature = "avx512f"))]
 pub unsafe fn qv_exact(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
-    super::setup::qv_exact_r::<4, 1>(v8t, vsc, n, qhi, qlo, out)
+    super::setup::qv_exact_t(v8t, vsc, n, qhi, qlo, out)
 }
 
 #[cfg(not(target_feature = "avx512f"))]
@@ -557,19 +559,110 @@ pub unsafe fn dot32(a: &[f32], b: &[f32]) -> f64 {
     r
 }
 
+/// The group setup after the basis product qv, for L deterministic levels, in two passes:
+/// - by coordinate: the weights wq = qv sig, their |.| sum l1det (in coordinate order), qv in f32, and per level
+///   qvd2 = qv D_l^2 with cq[l] = sum qv^2 D_l^2 in four partial sums (lane c mod 4, joined as (0 + 1) + (2 + 3));
+/// - by position: qvt_pos = qv dt, each block's a2 = sum qvt_pos^2 (in position order; the blocks' sums advance side by
+///   side) and qdt2 = qv dt^2 on the block's coordinates.
+///
+/// Every sum keeps its terms and their order (and its starting zero: `Iterator::sum`'s -0.0 where the per-quantity
+/// passes summed with it), so each value is the one those passes gave, bit for bit; only independent sums share a loop
+/// (checked against them, `post_lib`, by `run2::tests::gsetup_candidates_give_the_librarys_values`).
+fn group_post<const L: usize>(ix: &Index2, gp: &GroupPlan2, qv: Vec<f64>) -> GQ2 {
+    let n = ix.n();
+    debug_assert_eq!(L, ix.meta.ndl());
+    let mut wq = vec![0f32; n];
+    let mut qv32 = vec![0f32; n];
+    let mut qvd2 = vec![0f32; L * n];
+    let d: [&[f32]; L] = core::array::from_fn(|l| &gp.d[l][..n]);
+    let (sig, qvs) = (&gp.sig[..n], &qv[..n]);
+    let mut acc = [[0f64; 4]; L];
+    let mut l1det = -0.0f64;
+    for c4 in (0..n).step_by(4) {
+        for k in 0..4 {
+            let c = c4 + k;
+            let x = qvs[c];
+            let w = (x * sig[c] as f64) as f32;
+            wq[c] = w;
+            l1det += w.abs() as f64;
+            qv32[c] = x as f32;
+            for l in 0..L {
+                let d2 = (d[l][c] as f64) * (d[l][c] as f64);
+                acc[l][k] += x * x * d2;
+                qvd2[l * n + c] = (x * d2) as f32;
+            }
+        }
+    }
+    let mut cq = [0f64; NDL_MAX];
+    for l in 0..L {
+        cq[l] = (acc[l][0] + acc[l][1]) + (acc[l][2] + acc[l][3]);
+    }
+    let mut qvt_pos = vec![0f64; n];
+    let mut qdt2 = vec![0f32; J * n];
+    let mut a2 = [-0.0f64; J];
+    let len: [usize; J] = core::array::from_fn(|j| gp.boff[j + 1] - gp.boff[j]);
+    let lmax = len.iter().copied().max().unwrap_or(0);
+    for t in 0..lmax {
+        for j in 0..J {
+            if t < len[j] {
+                let pp = gp.boff[j] + t;
+                let c = gp.ridx[pp] as usize;
+                let x = qvs[c] * gp.dt[c] as f64;
+                qvt_pos[pp] = x;
+                a2[j] += x * x;
+                qdt2[j * n + c] = (qvs[c] * (gp.dt[c] as f64).powi(2)) as f32;
+            }
+        }
+    }
+    GQ2 { qv, qv32, qvd2, qdt2, wq, cq, qvt_pos, a2, l1det, rot: OnceLock::new(), cyc: (0, 0), gtab: (0..ix.meta.nl()).map(|_| OnceLock::new()).collect() }
+}
+
+/// Every cache line of `v` prefetched.
+#[inline(always)]
+fn prefetch_all<T>(v: &[T]) {
+    let (p, len) = (v.as_ptr() as *const i8, std::mem::size_of_val(v));
+    let mut i = 0;
+    while i < len {
+        unsafe { _mm_prefetch::<_MM_HINT_T0>(p.add(i)) };
+        i += 64;
+    }
+}
+
+/// What a group's setup reads besides the basis, requested before the basis product so that it arrives while the
+/// basis streams: the basis's scales, the post-processing's per-coordinate arrays (sig, D_l, dt, ridx) and the
+/// deterministic levels' plans, whose group tables follow at the group's first cluster (`CQ2::enable_int`). In a query
+/// these are as cold as the basis; read after it, each missed line waited in turn.
+fn prefetch_group(ix: &Index2, gp: &GroupPlan2) {
+    let ndl = ix.meta.ndl();
+    prefetch_all(&gp.vsc);
+    prefetch_all(&gp.sig);
+    for d in &gp.d[..ndl] {
+        prefetch_all(d);
+    }
+    prefetch_all(&gp.dt);
+    prefetch_all(&gp.ridx);
+    for lp in &gp.levels[..ndl] {
+        for part in &lp.parts {
+            prefetch_all(&part.fields);
+            prefetch_all(&part.ufields);
+        }
+    }
+}
+
 /// The group setup; with rot = false the rotated weights are left for a batched product (setup_groups) or for when
 /// they are first read (get_rot).
 pub fn group_q2r(ix: &Index2, g: usize, pr: &Prep2, rot: bool) -> GQ2 {
     let n = ix.n();
     let gp = &ix.groups[g];
     let t0 = tick();
+    prefetch_group(ix, gp);
     let mut qv = vec![0f64; n];
     // qv_exact's i32 sums hold the integers v = q16 2^24 below 2^25 in magnitude; a larger query is taken as
     // a + b 2^-24 with a = v >> 24 and b = v mod 2^24, each part's product rounded once
-    let fx: Vec<i64> = pr.q16.iter().map(|&h| f16_fixed(h)).collect();
-    if fx.iter().all(|v| v.abs() < 1 << 25) {
+    if pr.q16.iter().all(|&h| f16_fixed(h).abs() < 1 << 25) {
         unsafe { qv_exact(&gp.v8t, &gp.vsc, n, &pr.qhi, &pr.qlo, &mut qv) };
     } else {
+        let fx: Vec<i64> = pr.q16.iter().map(|&h| f16_fixed(h)).collect();
         let mut hi = vec![0f64; n];
         let (ah, al) = halves(fx.iter().map(|v| v >> 24));
         let (bh, bl) = halves(fx.iter().map(|v| v & ((1 << 24) - 1)));
@@ -583,45 +676,16 @@ pub fn group_q2r(ix: &Index2, g: usize, pr: &Prep2, rot: bool) -> GQ2 {
         qv.iter_mut().for_each(|v| *v *= pow2(-pr.sh));
     }
     let t1 = tick();
-    let mut wq = vec![0f32; n];
-    for c in 0..n {
-        wq[c] = (qv[c] * gp.sig[c] as f64) as f32;
-    }
-    // cq[l] = sum qv^2 D_l^2 in four partial sums (any order is within the 1e-12 cq slack of cluster_q2w), with
-    // qvd2 = qv D_l^2 in the same pass
-    let ndl = ix.meta.ndl();
-    let mut cq = [0f64; NDL_MAX];
-    let mut qvd2 = vec![0f32; ndl * n];
-    for l in 0..ndl {
-        let d = &gp.d[l];
-        let mut acc = [0f64; 4];
-        for c4 in (0..n).step_by(4) {
-            for k in 0..4 {
-                let c = c4 + k;
-                let d2 = (d[c] as f64) * (d[c] as f64);
-                acc[k] += qv[c] * qv[c] * d2;
-                qvd2[l * n + c] = (qv[c] * d2) as f32;
-            }
-        }
-        cq[l] = (acc[0] + acc[1]) + (acc[2] + acc[3]);
-    }
-    let qvt_pos: Vec<f64> = (0..n).map(|pp| {
-        let c = gp.ridx[pp] as usize;
-        qv[c] * gp.dt[c] as f64
-    }).collect();
-    let mut a2 = [0f64; J];
-    let mut qdt2 = vec![0f32; J * n];
-    for j in 0..J {
-        let xs = &qvt_pos[gp.boff[j]..gp.boff[j + 1]];
-        a2[j] = xs.iter().map(|x| x * x).sum();
-        for pp in gp.boff[j]..gp.boff[j + 1] {
-            let c = gp.ridx[pp] as usize;
-            qdt2[j * n + c] = (qv[c] * (gp.dt[c] as f64).powi(2)) as f32;
-        }
-    }
-    let l1det = wq.iter().map(|x| x.abs() as f64).sum();
-    let qv32 = qv.iter().map(|&x| x as f32).collect();
-    let gq = GQ2 { qv, qv32, qvd2, qdt2, wq, cq, qvt_pos, a2, l1det, rot: OnceLock::new(), cyc: (0, 0), gtab: (0..ix.meta.nl()).map(|_| OnceLock::new()).collect() };
+    let gq = match ix.meta.ndl() {
+        0 => group_post::<0>(ix, gp, qv),
+        1 => group_post::<1>(ix, gp, qv),
+        2 => group_post::<2>(ix, gp, qv),
+        3 => group_post::<3>(ix, gp, qv),
+        4 => group_post::<4>(ix, gp, qv),
+        5 => group_post::<5>(ix, gp, qv),
+        6 => group_post::<6>(ix, gp, qv),
+        l => panic!("{l} deterministic levels, more than NDL_MAX = {NDL_MAX}"),
+    };
     if rot {
         let _ = gq.rot.set(rotate(ix, &[&gq]).pop().unwrap());
     }
