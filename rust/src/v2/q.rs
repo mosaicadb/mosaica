@@ -1514,8 +1514,11 @@ unsafe fn nib(p: *const u8, u: usize, i: usize) -> usize {
 /// Compact the deterministic state of 16 slots: the integer accumulators and thresholds on the integer path, else the
 /// float sum; in verify mode also the f64 sum.
 #[inline(always)]
-unsafe fn compact_det(sv: &mut State, int: bool, verify: bool, w: usize, m: u16, o: usize) {
-    if int {
+unsafe fn compact_det(sv: &mut State, int: bool, lazy: bool, verify: bool, w: usize, m: u16, o: usize) {
+    if int && lazy {
+        // the in thresholds are computed where a block needs them, not kept
+        cs_int_rows::<false>(&mut sv.ist, w, m, o);
+    } else if int {
         cs_int(&mut sv.ist, w, m, o);
     } else {
         cs(&mut sv.adet, w, m, o);
@@ -1851,6 +1854,10 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
             };
         }
     }
+    // the integer thresholds' inputs (cin, cout, alr, mag, sigma), and whether the in thresholds wait until a block needs
+    // them (`lazy`)
+    let mut thr = (0f64, 0f64, 0f64, 0f64, 0f64);
+    let mut lazy = false;
     if intm {
         // Tout is shared by the deterministic levels, so the fixed term takes their largest factor; a larger factor
         // only lowers Tout. An item taken in must carry its interval (out.iv), which the integer levels do not give,
@@ -1859,7 +1866,17 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         let (qm, alr, fixed) = (cq.qm as f64, cq.alr as f64, cq.fixed as f64);
         let sigma = cq.int.as_ref().unwrap().sigma as f64;
         let cin = if out.iv.is_some() { f64::INFINITY } else { t - cq.tol + fixed - qm };
-        int_thresholds(&sv.s, &sv.mr, nsurv, cin, t - dmax * fixed - qm, alr, t.abs() + fixed.abs() + qm.abs(), sigma, &mut sv.ist);
+        thr = (cin, t - dmax * fixed - qm, alr, t.abs() + fixed.abs() + qm.abs(), sigma);
+        // With cin >= cout every Tin >= Tout (the same rounded operations, monotone in c), so a slot is in only if
+        // Theta - Rin >= Tout: the levels test that, and a block where some live slot passes gets its in thresholds
+        // then (from s and mr, which move with the slots) and is decided again; most blocks never need them
+        // (no slot's lower bound is near t). verify computes them all.
+        lazy = cin >= thr.1 && !verify;
+        if lazy {
+            int_thresholds_sel::<false, true>(&sv.s, &sv.mr, nsurv, thr.0, thr.1, thr.2, thr.3, thr.4, &mut sv.ist);
+        } else {
+            int_thresholds(&sv.s, &sv.mr, nsurv, thr.0, thr.1, thr.2, thr.3, thr.4, &mut sv.ist);
+        }
     }
     fmark!(F_THR, ft);
     st.cyc[P_INIT] += tick() - ti;
@@ -2158,7 +2175,13 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
             }
             if intm && l < ndl {
                 let rt = cq.int.as_ref().unwrap().rt[l].as_ref().unwrap();
-                let (inm, outm) = int_level(cp, lut, sp, rt, sv.ist.as_mut_ptr().add(ip(k0, 0)), !dnodec || verify);
+                let (mut inm, mut outm) = int_level(cp, lut, sp, rt, sv.ist.as_mut_ptr().add(ip(k0, 0)), !dnodec || verify, !lazy);
+                if lazy && inm & act & !outm != 0 {
+                    // a slot may be in: the block's in thresholds, and the block decided on them
+                    let (b0, b1) = (k0 / BLK * IBLK, (k0 / BLK + 1) * IBLK);
+                    int_thresholds_sel::<true, false>(&sv.s[k0..], &sv.mr[k0..], BLK, thr.0, thr.1, thr.2, thr.3, thr.4, &mut sv.ist[b0..b1]);
+                    (inm, outm) = int_decide(sp, rt, sv.ist.as_ptr().add(b0));
+                }
                 let t2 = tick();
                 st.cyc[P_DECODE] += t2 - t1;
                 let (inm, outm) = (inm & act, outm & act);
@@ -2373,7 +2396,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 if l < ndl && l + 1 < nrun {
                     cs(&mut sv.s, w, m, o);
                     cs(&mut sv.mr, w, m, o);
-                    compact_det(sv, intm, verify, w, m, o);
+                    compact_det(sv, intm, lazy, verify, w, m, o);
                 }
                 compact_rand(sv, w, m, o, need);
                 if verify {
@@ -2412,7 +2435,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                         if l < ndl {
                             cs(&mut sv.s, w, m, o);
                             cs(&mut sv.mr, w, m, o);
-                            compact_det(sv, intm, verify, w, m, o);
+                            compact_det(sv, intm, lazy, verify, w, m, o);
                         }
                         compact_rand(sv, w, m, o, need);
                         if verify {

@@ -664,6 +664,13 @@ pub fn ip(k: usize, f: usize) -> usize {
 #[cfg(not(target_feature = "avx512f"))]
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn int_thresholds(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f64, alr: f64, mag: f64, sigma: f64, ist: &mut [i16]) {
+    int_thresholds_sel::<true, true>(s, mr, n, cin, cout, alr, mag, sigma, ist)
+}
+
+/// `int_thresholds` writing the in thresholds (`IN`) and the out ones (`OUT`) only: the same values.
+#[cfg(not(target_feature = "avx512f"))]
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn int_thresholds_sel<const IN: bool, const OUT: bool>(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f64, alr: f64, mag: f64, sigma: f64, ist: &mut [i16]) {
     let eps = 2f64.powi(-46);
     let (vcin, vcout, valr, vmag) = (_mm256_set1_pd(cin), _mm256_set1_pd(cout), _mm256_set1_pd(alr), _mm256_set1_pd(mag));
     let (vinv, veps, vse) = (_mm256_set1_pd(1.0 / sigma), _mm256_set1_pd(eps), _mm256_set1_pd(eps / sigma));
@@ -685,8 +692,12 @@ pub unsafe fn int_thresholds(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f6
         let yo = _mm256_mul_pd(_mm256_mul_pd(_mm256_sub_pd(vcout, a), r), vinv);
         let ti = _mm256_ceil_pd(_mm256_add_pd(_mm256_add_pd(yi, slack), _mm256_mul_pd(abs(yi), veps)));
         let to = _mm256_floor_pd(_mm256_sub_pd(_mm256_sub_pd(yo, slack), _mm256_mul_pd(abs(yo), veps)));
-        put(ti, k, 2, ist);
-        put(to, k, 4, ist);
+        if IN {
+            put(ti, k, 2, ist);
+        }
+        if OUT {
+            put(to, k, 4, ist);
+        }
     }
 }
 
@@ -695,6 +706,13 @@ pub unsafe fn int_thresholds(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f6
 #[cfg(target_feature = "avx512f")]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
 pub unsafe fn int_thresholds(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f64, alr: f64, mag: f64, sigma: f64, ist: &mut [i16]) {
+    int_thresholds_sel::<true, true>(s, mr, n, cin, cout, alr, mag, sigma, ist)
+}
+
+/// `int_thresholds` writing the in thresholds (`IN`) and the out ones (`OUT`) only: the same values.
+#[cfg(target_feature = "avx512f")]
+#[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
+pub unsafe fn int_thresholds_sel<const IN: bool, const OUT: bool>(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f64, alr: f64, mag: f64, sigma: f64, ist: &mut [i16]) {
     let eps = 2f64.powi(-46);
     let (vcin, vcout, valr, vmag) = (_mm512_set1_pd(cin), _mm512_set1_pd(cout), _mm512_set1_pd(alr), _mm512_set1_pd(mag));
     let (vinv, veps, vse) = (_mm512_set1_pd(1.0 / sigma), _mm512_set1_pd(eps), _mm512_set1_pd(eps / sigma));
@@ -713,8 +731,12 @@ pub unsafe fn int_thresholds(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f6
         let yo = _mm512_mul_pd(_mm512_mul_pd(_mm512_sub_pd(vcout, a), r), vinv);
         let ti = _mm512_roundscale_pd::<{ _MM_FROUND_TO_POS_INF | _MM_FROUND_NO_EXC }>(_mm512_add_pd(_mm512_add_pd(yi, slack), _mm512_mul_pd(_mm512_abs_pd(yi), veps)));
         let to = _mm512_roundscale_pd::<{ _MM_FROUND_TO_NEG_INF | _MM_FROUND_NO_EXC }>(_mm512_sub_pd(_mm512_sub_pd(yo, slack), _mm512_mul_pd(_mm512_abs_pd(yo), veps)));
-        put(ti, k, 2, ist);
-        put(to, k, 4, ist);
+        if IN {
+            put(ti, k, 2, ist);
+        }
+        if OUT {
+            put(to, k, 4, ist);
+        }
     }
 }
 
@@ -761,7 +783,7 @@ unsafe fn mask32(a: __m256i, b: __m256i) -> u32 {
 /// margins by the norm code in the scalar row sp.
 #[cfg(not(target_feature = "avx512f"))]
 #[target_feature(enable = "avx2,fma")]
-pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RTab, ist: *mut i16, decide: bool) -> (u32, u32) {
+pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RTab, ist: *mut i16, decide: bool, tin: bool) -> (u32, u32) {
     let (hs, ls) = (ist, ist.add(ISTRIDE));
     let mut acc = [[_mm256_setzero_si256(); 2]; 2];
     for pl in &lut.parts {
@@ -782,6 +804,14 @@ pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RT
     if !decide {
         return (0, 0);
     }
+    decide_block(hv, lv, sp, rt, ist, tin)
+}
+
+/// The (in, out) masks of a block of the integer state whose sums are hv, lv, from its thresholds and the margins by the
+/// norm code in sp; without `tin`, the in test against the out thresholds (Tout <= Tin: a superset of the in lanes).
+#[cfg(not(target_feature = "avx512f"))]
+#[inline(always)]
+unsafe fn decide_block(hv: [__m256i; 2], lv: [__m256i; 2], sp: *const u8, rt: &RTab, ist: *const i16, tin: bool) -> (u32, u32) {
     let r = _mm_loadu_si128(sp as *const _);
     let m = _mm_set1_epi8(0x0f);
     let idx = _mm256_set_m128i(_mm_and_si128(_mm_srli_epi16::<4>(r), m), _mm_and_si128(r, m));
@@ -790,10 +820,19 @@ pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RT
     let ril = look16(ld32(&rt.inl), z, idx);
     let roh = look16(ld32(&rt.outh[0]), ld32(&rt.outh[1]), idx);
     let rol = look16(ld32(&rt.outl), z, idx);
-    let ldt = |k: usize, h: usize| _mm256_loadu_si256(ist.add(ISTRIDE * (2 + k) + 16 * h) as *const _);
-    let (i0, o0) = cmp2w(hv[0], lv[0], [ldt(0, 0), ldt(1, 0), ldt(2, 0), ldt(3, 0)], (rih.0, ril.0), (roh.0, rol.0));
-    let (i1, o1) = cmp2w(hv[1], lv[1], [ldt(0, 1), ldt(1, 1), ldt(2, 1), ldt(3, 1)], (rih.1, ril.1), (roh.1, rol.1));
+    let ti = if tin { 2 } else { 4 };
+    let ldt = |f: usize, h: usize| _mm256_loadu_si256(ist.add(ISTRIDE * f + 16 * h) as *const _);
+    let (i0, o0) = cmp2w(hv[0], lv[0], [ldt(ti, 0), ldt(ti + 1, 0), ldt(4, 0), ldt(5, 0)], (rih.0, ril.0), (roh.0, rol.0));
+    let (i1, o1) = cmp2w(hv[1], lv[1], [ldt(ti, 1), ldt(ti + 1, 1), ldt(4, 1), ldt(5, 1)], (rih.1, ril.1), (roh.1, rol.1));
     (mask32(i0, i1), mask32(o0, o1))
+}
+
+/// The (in, out) masks of a block from its stored sums and every threshold (`int_level`'s, once the in thresholds are in).
+#[cfg(not(target_feature = "avx512f"))]
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn int_decide(sp: *const u8, rt: &RTab, ist: *const i16) -> (u32, u32) {
+    let ld = |f: usize, h: usize| _mm256_loadu_si256(ist.add(ISTRIDE * f + 16 * h) as *const _);
+    decide_block([ld(0, 0), ld(0, 1)], [ld(1, 0), ld(1, 1)], sp, rt, ist, true)
 }
 
 /// The two-word compares for 32 slots: the slots where Theta - Rin >= Tin, and where Theta + Rout < Tout.
@@ -813,7 +852,7 @@ pub unsafe fn cmp2w(hs: __m512i, ls: __m512i, t: [__m512i; 4], rin: (__m512i, __
 /// apart over every part and are summed once, as 16-bit sums modulo 2^16 like the parts' sums they add up to.
 #[cfg(target_feature = "avx512f")]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
-pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RTab, ist: *mut i16, decide: bool) -> (u32, u32) {
+pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RTab, ist: *mut i16, decide: bool, tin: bool) -> (u32, u32) {
     let m0f = _mm512_set1_epi8(0x0f);
     let z = _mm512_setzero_si512();
     // per table: even and odd bytes of the low-nibble items (0..15), then of the high-nibble items (16..31)
@@ -842,12 +881,29 @@ pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RT
     if !decide {
         return (0, 0);
     }
+    decide_block(hv, lv, sp, rt, ist, tin)
+}
+
+/// The (in, out) masks of a block of the integer state whose sums are hv, lv, from its thresholds and the margins by the
+/// norm code in sp; without `tin`, the in test against the out thresholds (Tout <= Tin: a superset of the in lanes).
+#[cfg(target_feature = "avx512f")]
+#[inline(always)]
+unsafe fn decide_block(hv: __m512i, lv: __m512i, sp: *const u8, rt: &RTab, ist: *const i16, tin: bool) -> (u32, u32) {
     let r = _mm_loadu_si128(sp as *const _);
     let m = _mm_set1_epi8(0x0f);
     let idx = _mm512_cvtepu8_epi16(_mm256_set_m128i(_mm_and_si128(_mm_srli_epi16::<4>(r), m), _mm_and_si128(r, m)));
     let lk = |t: &[i16; 32]| _mm512_permutexvar_epi16(idx, _mm512_loadu_si512(t.as_ptr() as *const _));
     let ldt = |f: usize| _mm512_loadu_si512(ist.add(ISTRIDE * f) as *const _);
-    cmp2w(hv, lv, [ldt(2), ldt(3), ldt(4), ldt(5)], (lk(&rt.w[0]), lk(&rt.w[1])), (lk(&rt.w[2]), lk(&rt.w[3])))
+    let ti = if tin { 2 } else { 4 };
+    cmp2w(hv, lv, [ldt(ti), ldt(ti + 1), ldt(4), ldt(5)], (lk(&rt.w[0]), lk(&rt.w[1])), (lk(&rt.w[2]), lk(&rt.w[3])))
+}
+
+/// The (in, out) masks of a block from its stored sums and every threshold (`int_level`'s, once the in thresholds are in).
+#[cfg(target_feature = "avx512f")]
+#[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
+pub unsafe fn int_decide(sp: *const u8, rt: &RTab, ist: *const i16) -> (u32, u32) {
+    let ld = |f: usize| _mm512_loadu_si512(ist.add(ISTRIDE * f) as *const _);
+    decide_block(ld(0), ld(1), sp, rt, ist, true)
 }
 
 /// The 32 word sums in item order from a table's accumulators (even and odd bytes of items 0..15, of items 16..31,
@@ -895,6 +951,13 @@ static C16: [[u8; 16]; 256] = compress16_lut();
 #[cfg(not(target_feature = "avx512f"))]
 #[inline(always)]
 pub unsafe fn cs_int(v: &mut [i16], w: usize, m: u16, o: usize) {
+    cs_int_rows::<true>(v, w, m, o)
+}
+
+/// `cs_int` of the sums and the out thresholds, and the in thresholds when `TIN`.
+#[cfg(not(target_feature = "avx512f"))]
+#[inline(always)]
+pub unsafe fn cs_int_rows<const TIN: bool>(v: &mut [i16], w: usize, m: u16, o: usize) {
     let (m0, m1) = ((m & 255) as usize, (m >> 8) as usize);
     let (c0, n) = (m0.count_ones() as usize, m.count_ones() as usize);
     let n1 = n.min(32 - (w & 31));
@@ -902,6 +965,9 @@ pub unsafe fn cs_int(v: &mut [i16], w: usize, m: u16, o: usize) {
     debug_assert!(ip(w, IROWS - 1) + 16 <= v.len() && ip(o, IROWS - 1) + 16 <= v.len());
     let p = v.as_mut_ptr();
     for f in 0..IROWS {
+        if !TIN && (f == 2 || f == 3) {
+            continue;
+        }
         let x = _mm256_loadu_si256(p.add(ip(o, f)) as *const _);
         let a = _mm_shuffle_epi8(_mm256_castsi256_si128(x), l0);
         let b = _mm_shuffle_epi8(_mm256_extracti128_si256::<1>(x), l1);
@@ -921,6 +987,13 @@ pub unsafe fn cs_int(v: &mut [i16], w: usize, m: u16, o: usize) {
 #[cfg(target_feature = "avx512f")]
 #[inline(always)]
 pub unsafe fn cs_int(v: &mut [i16], w: usize, m: u16, o: usize) {
+    cs_int_rows::<true>(v, w, m, o)
+}
+
+/// `cs_int` of the sums and the out thresholds, and the in thresholds when `TIN`.
+#[cfg(target_feature = "avx512f")]
+#[inline(always)]
+pub unsafe fn cs_int_rows<const TIN: bool>(v: &mut [i16], w: usize, m: u16, o: usize) {
     let n = m.count_ones();
     let n1 = n.min(32 - (w & 31) as u32);
     // the kept slots that go to w's block, and the rest
@@ -928,6 +1001,9 @@ pub unsafe fn cs_int(v: &mut [i16], w: usize, m: u16, o: usize) {
     let mb = m & !ma;
     let (sa, sb) = (((1u32 << n1) - 1) as u16, ((1u32 << (n - n1)) - 1) as u16);
     for f in 0..IROWS {
+        if !TIN && (f == 2 || f == 3) {
+            continue;
+        }
         let x = _mm256_loadu_si256(v.as_ptr().add(ip(o, f)) as *const _);
         _mm256_mask_storeu_epi16(v.as_mut_ptr().add(ip(w, f)), sa, _mm256_maskz_compress_epi16(ma, x));
         if mb != 0 {
@@ -1480,7 +1556,7 @@ mod tests {
                 let dout = ro && theta + (up(rout[code].unwrap()) as i64) < tout;
                 want[i] = (hs, ls, din, dout);
             }
-            let (inm, outm) = unsafe { int_level(codes.as_ptr(), &lut, sp.as_ptr(), &rt, ist.as_mut_ptr(), true) };
+            let (inm, outm) = unsafe { int_level(codes.as_ptr(), &lut, sp.as_ptr(), &rt, ist.as_mut_ptr(), true, true) };
             for i in 0..32 {
                 let got = (ist[ip(i, 0)] as i64, ist[ip(i, 1)] as i64, inm >> i & 1 == 1, outm >> i & 1 == 1);
                 assert_eq!(got, want[i], "item {i}");
@@ -1538,7 +1614,7 @@ mod tests {
         let reps = (200_000 / nb).max(3);
         for _ in 0..reps {
             for b in 0..nb {
-                let (i, o) = unsafe { int_level(codes.as_ptr().add(b * groups * 64), &lut, sp.as_ptr().add(b * 16), &rt, ist.as_mut_ptr().add(b % 64 * IBLK), true) };
+                let (i, o) = unsafe { int_level(codes.as_ptr().add(b * groups * 64), &lut, sp.as_ptr().add(b * 16), &rt, ist.as_mut_ptr().add(b % 64 * IBLK), true, true) };
                 x = x.wrapping_add(i ^ o);
             }
         }
