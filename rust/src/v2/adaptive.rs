@@ -83,14 +83,19 @@ pub const SHARES: [u64; 4] = [1, 4, 16, 64];
 /// (`measure`), each constant a cost of one thing the reads do:
 /// - `dir_us`: a cluster read directly, beyond its rows (its visible rows found and batched);
 /// - `row_us[s]`: one visible row read directly (its stored vector scored), at visible share 1 / `SHARES[s]`;
-/// - `cl_us`: a cluster opened on the index path (its setup, tables and levels' fixed work), beyond its rows;
-/// - `cut_row_us[s]`: one visible row its sorted range leaves, through the levels and, where it survives them, its
+/// - `cl_us`: a cluster opened on the index path as the threshold query reads it (certified widths, every level), its
+///   setup, tables and levels' fixed work, beyond its rows;
+/// - `cut_row_us[s]`: one visible row its sorted range leaves, through those levels and, where it survives them, its
 ///   stored vector, at visible share 1 / `SHARES[s]`;
+/// - `kcl_us`, `kcut_row_us[s]`: the same as the approximate k-NN reads a cluster (`KnnReader::lean`): the
+///   deterministic levels at their level width for `PSI` (`KnnReader::with_width`), then the stored vectors of the
+///   rows they leave, no randomised level;
 /// - `cut_us`: a cluster's sorted range at a k-th best (its centre score in f64, the range, the visible rows in it);
 /// - `grp_us`: a group's setup as k-NN's index path pays it (`KnnReader`: the query's projections on the group's
-///   basis, `get_gq2`, then the group's rotations alone, `get_rot`). Threshold queries charge it too (`Charges`),
-///   though `run_planned` sets their groups up together (`setup_groups`, one dgemm per block for all of them), whose
-///   cost per group it does not time;
+///   basis and what follows from them, `get_gq2`; no rotation);
+/// - `rot_us`: a group's rotations alone (`get_rot`), which a randomised level needs: threshold queries charge
+///   `grp_us + rot_us` per group (`Charges`), though `run_planned` sets their groups up together (`setup_groups`, one
+///   dgemm per block for all of them), whose cost per group it does not time;
 /// - `sig_us`: one cluster's sigma (its r directions' products with the query).
 ///
 /// Every `row_us` is above 0, the others at least 0, all finite (`check`).
@@ -103,18 +108,23 @@ pub struct Measured {
     pub cut_us: f64,
     pub grp_us: f64,
     pub sig_us: f64,
+    pub rot_us: f64,
+    pub kcl_us: f64,
+    pub kcut_row_us: [f64; 4],
 }
 
-const NAMES: [&str; 13] = ["dir_us", "row_us_1", "row_us_4", "row_us_16", "row_us_64", "cl_us", "cut_row_us_1", "cut_row_us_4", "cut_row_us_16", "cut_row_us_64", "cut_us", "grp_us", "sig_us"];
+const NAMES: [&str; 19] = ["dir_us", "row_us_1", "row_us_4", "row_us_16", "row_us_64", "cl_us", "cut_row_us_1", "cut_row_us_4", "cut_row_us_16", "cut_row_us_64", "cut_us", "grp_us", "sig_us",
+                           "rot_us", "kcl_us", "kcut_row_us_1", "kcut_row_us_4", "kcut_row_us_16", "kcut_row_us_64"];
 
 impl Measured {
-    fn values(&self) -> [f64; 13] {
-        let (r, c) = (self.row_us, self.cut_row_us);
-        [self.dir_us, r[0], r[1], r[2], r[3], self.cl_us, c[0], c[1], c[2], c[3], self.cut_us, self.grp_us, self.sig_us]
+    fn values(&self) -> [f64; 19] {
+        let (r, c, kc) = (self.row_us, self.cut_row_us, self.kcut_row_us);
+        [self.dir_us, r[0], r[1], r[2], r[3], self.cl_us, c[0], c[1], c[2], c[3], self.cut_us, self.grp_us, self.sig_us, self.rot_us, self.kcl_us, kc[0], kc[1], kc[2], kc[3]]
     }
 
-    fn from_values(v: [f64; 13]) -> Measured {
-        Measured { dir_us: v[0], row_us: [v[1], v[2], v[3], v[4]], cl_us: v[5], cut_row_us: [v[6], v[7], v[8], v[9]], cut_us: v[10], grp_us: v[11], sig_us: v[12] }
+    fn from_values(v: [f64; 19]) -> Measured {
+        Measured { dir_us: v[0], row_us: [v[1], v[2], v[3], v[4]], cl_us: v[5], cut_row_us: [v[6], v[7], v[8], v[9]], cut_us: v[10], grp_us: v[11], sig_us: v[12],
+                   rot_us: v[13], kcl_us: v[14], kcut_row_us: [v[15], v[16], v[17], v[18]] }
     }
 
     /// Whether the constants can price a query: every one finite and at least 0, and a row read directly above 0 (a
@@ -136,7 +146,7 @@ impl Measured {
 
     /// The constants of `name=value` lines (as `to_kv` writes them), checked (`check`).
     pub fn from_kv(text: &str) -> Result<Measured, String> {
-        let mut v = [f64::NAN; 13];
+        let mut v = [f64::NAN; 19];
         for (i, k) in NAMES.iter().enumerate() {
             let x = text.lines().find_map(|l| l.strip_prefix(k).and_then(|r| r.strip_prefix('='))).ok_or_else(|| format!("no {k}"))?;
             v[i] = x.trim().parse::<f64>().map_err(|_| format!("{k}={x} is not a number"))?;
@@ -163,6 +173,11 @@ impl Measured {
     /// group set up): the range, and the cluster opened only when the range leaves a row.
     pub fn index(&self, c: usize, nv: usize, rows: usize) -> f64 {
         self.cut_us + if c == 0 { 0.0 } else { self.cl_us + Self::at_share(&self.cut_row_us, nv, rows) * c as f64 }
+    }
+
+    /// `index` as the approximate k-NN reads the cluster (`kcl_us`, `kcut_row_us`).
+    pub fn kindex(&self, c: usize, nv: usize, rows: usize) -> f64 {
+        self.cut_us + if c == 0 { 0.0 } else { self.kcl_us + Self::at_share(&self.kcut_row_us, nv, rows) * c as f64 }
     }
 
     /// The exact planner's rule in rows (`Plan::r_rows` R0, `r_kappa` kappa 0) these constants give: every visible
@@ -206,10 +221,12 @@ pub fn sigma_of(st: &super::order::OrderState, rest: f64, n: usize, ci: usize, q
 /// The timing procedure (`measure`), structural choices rather than tuned values: `T_QUERIES` pseudo-queries (corpus
 /// rows spread over the index), and for each, under every visible share of `SHARES` (one row in s, by a hash of the
 /// row), the `T_CLUSTERS` clusters with the largest centre scores and `T_CLUSTERS` more spread evenly over the rest,
-/// each read on the index path and directly (once each, in that order and in sequence, as a query reads clusters for
-/// the first time: no repetition, no eviction) at two running k-th bests, the 10th and the 100th best of the first
-/// clusters' visible rows; each one's sorted range and sigma, and `T_GROUPS` group setups on fresh queries. The two
-/// read costs are fitted to those reads (relative least squares, weights at least 0), the rest are medians.
+/// each read on the index path as the threshold query reads it, then as the approximate k-NN reads it (its level
+/// width at `PSI`, no randomised level, its groups not rotated), then directly (once each, in that order and in
+/// sequence, as a query reads clusters for the first time: no repetition, no eviction) at two running k-th bests, the
+/// 10th and the 100th best of the first clusters' visible rows; each one's sorted range and sigma, and `T_GROUPS`
+/// group setups and then their rotations on fresh queries. The three read costs are fitted to those reads (relative
+/// least squares, weights at least 0), the rest are medians.
 const T_QUERIES: usize = 8;
 const T_CLUSTERS: usize = 16;
 const T_GROUPS: usize = 4;
@@ -295,8 +312,11 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
         v.get(v.len() / 2).copied().unwrap_or(0.0)
     };
     let us = |t: Instant| t.elapsed().as_secs_f64() * 1e6;
-    let (mut xd, mut td, mut xi, mut ti) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    let (mut grp, mut cut, mut sig) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut xd, mut td, mut xi, mut ti, mut tk) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let (mut grp, mut rot, mut cut, mut sig) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    // k-NN's level width reads the clusters' order directions and the W2 forms; without them k-NN cannot run
+    // (`Adaptive::new`), and its reads are priced as the threshold query's
+    let kpath = ix.order.is_some() && ix.wforms.is_some();
     for q in &queries {
         for (si, vis) in sets.iter().enumerate() {
             let vis = vis.as_ref();
@@ -339,6 +359,11 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
             gs.sort_unstable();
             gs.dedup();
             setup_groups(ix, &pr, &gs, &mut Stats::new(nl));
+            // k-NN's own query, its groups set up as its index path sets them up (no rotation)
+            let prk = prep2(ix, q);
+            for &g in &gs {
+                get_gq2(ix, &prk, g, &mut Stats::new(nl));
+            }
             for &t in &ts {
                 for &ci in &sample {
                     let nv = nv_of(ci);
@@ -359,6 +384,17 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
                         r.kth();
                         ti.push(us(t0).max(1e-3));
                         xi.push([vec![1.0], onehot(c as f64)].concat());
+                        if kpath {
+                            // as `Adaptive::knn` reads it: its coefficients on the order directions come with its sigma
+                            let mut r = KnnReader::new(ix, &prk, vis, 10, plan, Stats::new(nl)).with_width(PSI).lean();
+                            r.prime(t);
+                            r.coef = ix.order.as_ref().map(|st| st.coefs_of(ci, n, &prk.q32));
+                            r.cut = cut;
+                            let t0 = Instant::now();
+                            r.visit(ci, KnnPath::Index);
+                            r.kth();
+                            tk.push(us(t0).max(1e-3));
+                        }
                     }
                     let mut r = reader();
                     let t0 = Instant::now();
@@ -375,8 +411,10 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
                     let (p2, mut st) = (prep2(ix, q), Stats::new(nl));
                     let t = Instant::now();
                     let gq = get_gq2(ix, &p2, g, &mut st);
-                    get_rot(ix, &p2, gq, &mut st);
                     grp.push(us(t));
+                    let t = Instant::now();
+                    get_rot(ix, &p2, gq, &mut st);
+                    rot.push(us(t));
                 }
             }
         }
@@ -386,6 +424,7 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
     }
     let (d, i) = (fit_rel(&xd, &td), fit_rel(&xi, &ti));
     let i = if xi.is_empty() { vec![0.0; 1 + SHARES.len()] } else { i };
+    let kn = if kpath && !xi.is_empty() { fit_rel(&xi, &tk) } else { i.clone() };
     Some(Measured {
         dir_us: d[0],
         row_us: [d[1], d[2], d[3], d[4]],
@@ -394,6 +433,9 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
         cut_us: med(&mut cut),
         grp_us: med(&mut grp),
         sig_us: med(&mut sig),
+        rot_us: med(&mut rot),
+        kcl_us: kn[0],
+        kcut_row_us: [kn[1], kn[2], kn[3], kn[4]],
     })
 }
 
@@ -420,7 +462,7 @@ pub fn measure(ix: &Index2) -> Result<Measured, String> {
 /// The cache of the measured constants in an index directory.
 pub const COMPUTE_CACHE: &str = "compute-constants.txt";
 /// The version of its key: changed when the timing or the key changes, so older caches are timed again.
-pub const COMPUTE_KEY_VERSION: u32 = 10;
+pub const COMPUTE_KEY_VERSION: u32 = 11;
 
 /// The key the measured constants are cached under: the key's version; the machine and CPU (`machine_and_cpu`) and the
 /// instruction set the library was built for; the library (`store::LIB_FINGERPRINT`); the index (its shape and its
@@ -568,6 +610,10 @@ pub struct Adaptive {
     /// one at its cluster's level width (`KnnReader::with_width`)
     inv_c: Vec<f64>,
     ndl: usize,
+    /// k-NN's index path ends at the deterministic levels (`KnnReader::lean`), priced by `Measured::kindex` and a
+    /// group's setup without rotations (the default); else it reads the randomised levels at psi / c, priced as the
+    /// threshold query's reads (`Measured::index`, `grp_us + rot_us`), as before the lean path
+    pub lean: bool,
 }
 
 /// Per cluster, the path a threshold query reads it on and its cost, as k-NN prices it: the index path at the rows
@@ -592,7 +638,7 @@ impl<'a> Charges<'a> {
         let rows = ix.cl[ci].r1 - ix.cl[ci].r0;
         let g = ix.cl[ci].g;
         let gnew = !self.gset[g] && pr.gq[g].get().is_none();
-        let grp = if gnew { m.grp_us } else { 0.0 };
+        let grp = if gnew { m.grp_us + m.rot_us } else { 0.0 };
         let dir = m.direct(nv, rows);
         if dir <= m.cut_us + m.cl_us + grp {
             return (KnnPath::Direct, dir, false);
@@ -633,7 +679,7 @@ impl Adaptive {
             r.sort_by(f64::total_cmp);
             r.get(r.len() / 2).copied().unwrap_or(1.0)
         }).collect();
-        Ok(Adaptive { m, centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c, ndl })
+        Ok(Adaptive { m, centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c, ndl, lean: true })
     }
 
     /// Each level's factor on its half-width for a query at psi (`Prep2::dial`): 1 at a deterministic level (k-NN sets
@@ -771,6 +817,11 @@ impl Adaptive {
         st.cyc[P_ORDER] += tick() - ts;
         let mut sig = 0;
         let mut anchored = !ix.nukey.is_empty();
+        // the index path as this query reads it: lean (the deterministic levels, no rotation) or through the
+        // randomised levels
+        let lean = self.lean;
+        let (cl_us, grp_us) = if lean { (m.kcl_us, m.grp_us) } else { (m.cl_us, m.grp_us + m.rot_us) };
+        let index_cost = |c: usize, nv: usize, rows: usize| if lean { m.kindex(c, nv, rows) } else { m.index(c, nv, rows) };
         // a group new to this query, and the least the index path can cost a cluster beyond its rows
         let new_group = |g: usize| pr.gq[g].get().is_none();
         // a new group's setup is bought as skis are: while it is not set up, the savings the index path would have
@@ -778,6 +829,9 @@ impl Adaptive {
         // setup's cost sets it up (at most twice the best purchase)
         let mut lost = vec![0f64; ix.groups.len()];
         let mut rd = KnnReader::new(ix, &pr, vis, kk, plan, st).with_width(psi);
+        if lean {
+            rd = rd.lean();
+        }
         // each window cluster's coefficients on its directions, from its sigma (none: the reader computes them)
         let mut wcoef: Vec<Option<[f32; order::R_MAX]>> = Vec::with_capacity(LOOKAHEAD);
         loop {
@@ -851,7 +905,7 @@ impl Adaptive {
             let mut cut = None;
             // the index path, unless it cannot be cheaper: at the rows the sorted range at the running k-th best
             // leaves (every visible row before k items are held), and whether it needs its group set up
-            let (index0, need) = if direct <= m.cut_us + m.cl_us {
+            let (index0, need) = if direct <= m.cut_us + cl_us {
                 (f64::INFINITY, false)
             } else if kth > f64::NEG_INFINITY && ix.nukey.is_empty() {
                 if !anchored {
@@ -863,16 +917,16 @@ impl Adaptive {
                 let x = Cut2::new(ix, &pr, ci, kth);
                 let c = range_rows(vis, x.range);
                 cut = Some(x);
-                (m.index(c, nv, rows), c > 0 && new_group(g))
+                (index_cost(c, nv, rows), c > 0 && new_group(g))
             } else {
-                (m.index(nv, nv, rows) - m.cut_us, new_group(g))
+                (index_cost(nv, nv, rows) - m.cut_us, new_group(g))
             };
             let save = direct - index0;
-            let take = save > 0.0 && (!need || lost[g] + save >= m.grp_us);
+            let take = save > 0.0 && (!need || lost[g] + save >= grp_us);
             if need && save > 0.0 && !take {
                 lost[g] += save;
             }
-            let index = index0 + if need { m.grp_us } else { 0.0 };
+            let index = index0 + if need { grp_us } else { 0.0 };
             info.read.push(ci as u32);
             let path = if take {
                 info.index += 1;
@@ -1075,9 +1129,10 @@ mod tests {
     /// cache's text too; a read is priced at its cluster's visible share, between the timed ones.
     #[test]
     fn degenerate_constants_are_refused() {
-        let m = Measured { dir_us: 1.2, row_us: [0.05, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.02, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.4 };
+        let m = Measured { dir_us: 1.2, row_us: [0.05, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.02, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.4, rot_us: 20.0, kcl_us: 12.0, kcut_row_us: [0.01, 0.015, 0.02, 0.03] };
         assert!(m.check().is_ok() && Measured::from_kv(&m.to_kv()).unwrap() == m);
-        for bad in [Measured { row_us: [0.05, 0.0, 0.08, 0.1], ..m }, Measured { cl_us: -1.0, ..m }, Measured { grp_us: f64::NAN, ..m }, Measured { sig_us: f64::INFINITY, ..m }] {
+        for bad in [Measured { row_us: [0.05, 0.0, 0.08, 0.1], ..m }, Measured { cl_us: -1.0, ..m }, Measured { grp_us: f64::NAN, ..m }, Measured { sig_us: f64::INFINITY, ..m },
+                    Measured { rot_us: -1.0, ..m }, Measured { kcut_row_us: [0.01, f64::NAN, 0.02, 0.03], ..m }] {
             assert!(bad.check().is_err(), "{bad:?}");
             assert!(Measured::from_kv(&bad.to_kv()).is_err(), "{bad:?}");
         }
@@ -1087,5 +1142,6 @@ mod tests {
         assert!((m.direct(250, 2000) - (1.2 + 0.07 * 250.0)).abs() < 1e-9);
         assert!((m.direct(2, 2000) - (1.2 + 0.1 * 2.0)).abs() < 1e-9);
         assert!((m.index(0, 500, 2000) - 0.5).abs() < 1e-9 && (m.index(100, 500, 2000) - (0.5 + 15.0 + 0.03 * 100.0)).abs() < 1e-9);
+        assert!((m.kindex(0, 500, 2000) - 0.5).abs() < 1e-9 && (m.kindex(100, 500, 2000) - (0.5 + 12.0 + 0.015 * 100.0)).abs() < 1e-9);
     }
 }

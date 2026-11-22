@@ -831,6 +831,10 @@ pub struct CQ2 {
     /// per deterministic level, the factor on the item intervals' upper half-width: the query's (`Prep2::dial`), or
     /// the cluster's level width (`set_width`)
     pub ddial: [f32; NDL_MAX],
+    /// Thr mode reads the randomised levels (the default); else the rows left by the deterministic levels go straight
+    /// to `RunOut::pend`, so the group's rotations and the randomised levels' tables are never needed (approximate
+    /// k-NN, `KnnReader::lean`)
+    pub rand_levels: bool,
 }
 
 /// The integer deterministic levels of one (query, cluster): the common table step, and per level the margins and
@@ -979,7 +983,7 @@ pub fn cluster_q2w(ix: &Index2, ci: usize, gq: &GQ2, pr: &Prep2, qm: f64, want_w
     let ewdet = (12.0 * U * (gq.l1det + a.abs() * c.l1m[0] as f64) + 1e-30) as f32;
     let fixed = a.abs() * c.mn * c.da() + gp.e_inv * (pr.qn + a.abs() * c.mn) * c.rmax + 4e-6;
     // ewj is NaN until the randomised levels' inputs are in, so that an interval read before them is no interval
-    let mut cq = CQ2 { qm: qm as f32, alr, dwa, nd, fixed: fixed as f32, ewdet, ewj: [f32::NAN; J], w, rand: false, luts: (0..ix.meta.nl()).map(|_| None).collect(), gtab: false, repack: 0.0, tol: 0.0, ddec: ix.meta.ddec, int: None, ddial: std::array::from_fn(|l| pr.dial.get(l).copied().unwrap_or(1.0)) };
+    let mut cq = CQ2 { qm: qm as f32, alr, dwa, nd, fixed: fixed as f32, ewdet, ewj: [f32::NAN; J], w, rand: false, luts: (0..ix.meta.nl()).map(|_| None).collect(), gtab: false, repack: 0.0, tol: 0.0, ddec: ix.meta.ddec, int: None, ddial: std::array::from_fn(|l| pr.dial.get(l).copied().unwrap_or(1.0)), rand_levels: true };
     if let Some(rot) = gq.rot.get() {
         cq.fill_rand(ix, ci, rot);
     }
@@ -1877,7 +1881,10 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
     let mut g = Gather::new();
     // survivors entering the level (slots held in place may be holes)
     let mut live = cands.len();
-    for l in 0..nl {
+    // the levels read: in Thr mode without the randomised levels (`CQ2::rand_levels`), the deterministic ones, whose
+    // survivors then go to out.pend
+    let nrun = if mode == Mode2::Thr && !cq.rand_levels { ndl } else { nl };
+    for l in 0..nrun {
         if nsurv == 0 {
             break;
         }
@@ -2362,7 +2369,8 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                     continue;
                 }
                 _mm512_storeu_si512(sv.idx.as_mut_ptr().add(w) as *mut _, _mm512_maskz_compress_epi32(m, _mm512_loadu_si512(sv.idx.as_ptr().add(o) as *const _)));
-                if l < ndl {
+                // after the last level read, only the slots are read
+                if l < ndl && l + 1 < nrun {
                     cs(&mut sv.s, w, m, o);
                     cs(&mut sv.mr, w, m, o);
                     compact_det(sv, intm, verify, w, m, o);
@@ -2392,7 +2400,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         if aligned {
             if kept_tot == 0 {
                 nsurv = 0;
-            } else if (kept_tot as f32) < nsurv as f32 * occ((l + 1).min(nl - 1)) {
+            } else if l + 1 < nrun && (kept_tot as f32) < nsurv as f32 * occ((l + 1).min(nl - 1)) {
                 // occupancy fell: compact once, then re-pack from here on
                 let mut w = 0;
                 let mut o = 0;
@@ -2445,7 +2453,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
             np += 1;
         }
     }
-    st.enter[nl] += np;
+    st.enter[nrun] += np;
     st.cyc[P_RUNCL] += tick() - ti;
     fmark!(F_OUT, ft);
 }
@@ -4262,6 +4270,44 @@ pub fn knn2_fast(ix: &Index2, ap: &Approx, q: &[f32], kk: usize, vis: Option<&Vi
     KnnOut2 { ents, st, t_seed: 0.0, t_sweep: tm.ms(), t_sel: 0.0, npow: ix.meta.npow }
 }
 
+/// Study only (tests): one index-path cluster as `KnnReader` read it, as differences of the reader's counters: its
+/// candidates, the stored vectors its read scored (taken in, left by the levels, and taken in by the key alone), the
+/// rows entering each level (`enter`, `nl + 1` values; the last the rows left by every level read), and the cycles of
+/// the levels' blocks (`lcyc`), the tables (deterministic and randomised together), the rotations done by its read
+/// and its whole read (cycles counted only under `PROF`).
+#[cfg(test)]
+#[derive(Clone, Debug)]
+pub struct ClRec {
+    pub ci: usize,
+    pub cands: usize,
+    pub scored: usize,
+    pub enter: Vec<u64>,
+    pub lcyc: Vec<u64>,
+    pub tables: u64,
+    pub rot: u64,
+    pub runcl: u64,
+}
+
+#[cfg(test)]
+impl ClRec {
+    fn of(ci: usize, cands: usize, scored: usize, st: &Stats) -> ClRec {
+        ClRec { ci, cands, scored, enter: st.enter.clone(), lcyc: st.lcyc.clone(), tables: st.cyc[P_TABLES], rot: st.cyc[P_ROTLATE], runcl: st.cyc[P_RUNCL] }
+    }
+    fn minus(mut self, b: &ClRec, _ndl: usize) -> ClRec {
+        self.scored -= b.scored;
+        self.enter.iter_mut().zip(&b.enter).for_each(|(x, y)| *x -= y);
+        self.lcyc.iter_mut().zip(&b.lcyc).for_each(|(x, y)| *x -= y);
+        (self.tables, self.rot, self.runcl) = (self.tables - b.tables, self.rot - b.rot, self.runcl - b.runcl);
+        self
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Study only: when Some, `KnnReader` adds a record of each index-path cluster it reads (`ClRec`).
+    pub static CL_REC: std::cell::RefCell<Option<Vec<ClRec>>> = const { std::cell::RefCell::new(None) };
+}
+
 /// How `KnnReader::visit` reads a cluster: by `knn2_fast`'s rule (its visible rows scored directly when the fixed
 /// `COSTS` say the index path's setup would not pay, at most about 129 of them), or as a plan chose. Whatever the path,
 /// a cluster whose visible rows all fit among the k best not yet held is scored directly.
@@ -4297,6 +4343,8 @@ pub struct KnnReader<'a> {
     z: (f64, f64, f64),
     /// psi of the deterministic levels' width (`with_width`)
     width: Option<f64>,
+    /// the index path reads the randomised levels (else `lean`)
+    rand: bool,
     /// |q|^2 of the query's f32 values, once a rule needs it
     qq: Option<f64>,
     /// the next cluster's coefficients on its order directions when the caller has them (`visit` takes them)
@@ -4337,7 +4385,14 @@ impl<'a> KnnReader<'a> {
     pub fn new(ix: &'a Index2, pr: &'a Prep2, vis: Option<&'a Vis2>, kk: usize, plan: Plan, st: Stats) -> KnnReader<'a> {
         assert!(matches!(ix.full, Full2::Real { .. }), "approximate k-NN scores from stored vectors");
         let top = TopK { kk, h: std::collections::BinaryHeap::with_capacity(kk + 1) };
-        KnnReader { ix, pr, vis, kk, plan, top, sv: State::take(), rows_in: Vec::new(), pend: Vec::new(), flat: Vec::new(), zcl: Vec::new(), z: (0.0, 0.0, 0.0), width: None, qq: None, coef: None, cands: Vec::new(), cut: None, st }
+        KnnReader { ix, pr, vis, kk, plan, top, sv: State::take(), rows_in: Vec::new(), pend: Vec::new(), flat: Vec::new(), zcl: Vec::new(), z: (0.0, 0.0, 0.0), width: None, rand: true, qq: None, coef: None, cands: Vec::new(), cut: None, st }
+    }
+
+    /// The reader with the index path ending at the deterministic levels: the rows they leave are scored from their
+    /// stored vectors, with no randomised level read, so no group is rotated (`CQ2::rand_levels`).
+    pub fn lean(mut self) -> KnnReader<'a> {
+        self.rand = false;
+        self
     }
 
     /// The reader with each cluster's deterministic levels on the index path read at its level width for `psi` (at
@@ -4502,16 +4557,27 @@ impl<'a> KnnReader<'a> {
                 fmark!(F_GQ, ft);
                 let tq = tick();
                 let mut cq = open_cluster(ix, ci, gq, pr, qm, self.plan, self.plan.int_det);
+                cq.rand_levels = self.rand;
                 if let Some(psi) = self.width {
                     self.width(ci, gq, &mut cq, psi, coef, t);
                 }
                 self.st.cyc[P_CLSETUP] += tick() - tq;
+                #[cfg(test)]
+                let before = CL_REC.with(|r| r.borrow().is_some()).then(|| ClRec::of(ci, cands.len(), self.pend.len(), &self.st));
                 let mut out = RunOut { rows_in: &mut self.rows_in, pend: &mut self.pend, iv: None };
                 unsafe { run_cluster(ix, ci, pr, gq, &mut cq, &cands, t, Mode2::Thr, false, &mut self.sv, &mut self.st, &mut out) };
                 ft = ftick();
                 self.sv.recycle(&mut cq);
                 drop(cq);
                 fmark!(F_RECYCLE, ft);
+                #[cfg(test)]
+                if let Some(b) = before {
+                    CL_REC.with(|r| {
+                        if let Some(v) = r.borrow_mut().as_mut() {
+                            v.push(ClRec::of(ci, cands.len(), self.rows_in.len() + self.pend.len(), &self.st).minus(&b, ix.meta.ndl()));
+                        }
+                    });
+                }
             } else {
                 self.pend.extend(cands.iter().map(|&i| (c.r0 + i as usize) as u32));
             }

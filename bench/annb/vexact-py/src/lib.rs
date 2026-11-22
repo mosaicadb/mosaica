@@ -224,6 +224,7 @@ impl Index {
         let d = info_dict(py, &i)?;
         if t.is_none() {
             d.set_item("past_det", st.enter.get(ix.meta.ndl()).copied().unwrap_or(0))?;
+            d.set_item("past_all", st.enter.get(ix.meta.nl()).copied().unwrap_or(0))?;
         }
         d.set_item("touched", st.touched)?;
         d.set_item("full_reads", st.full_reads)?;
@@ -255,6 +256,19 @@ impl Index {
             st.cyc[vexact::v2::q::P_QUERY] = c1 - c0;
             (st.cyc.to_vec(), (c1 - c0) as f64 / tm.elapsed().as_secs_f64())
         })))
+    }
+
+    /// Whether approximate k-NN's index path ends at the deterministic levels (`Adaptive::lean`, the default) or reads
+    /// the randomised levels too, each priced by its own measured constants.
+    #[getter]
+    fn get_lean(&self) -> PyResult<bool> {
+        Ok(self.adaptive()?.lean)
+    }
+
+    #[setter]
+    fn set_lean(&mut self, lean: bool) -> PyResult<()> {
+        self.adaptive.as_mut().map_err(|e| PyValueError::new_err(e.clone()))?.lean = lean;
+        Ok(())
     }
 
     /// The approximate queries' measured constants (`adaptive::Measured`, microseconds), with the exact planner's rule
