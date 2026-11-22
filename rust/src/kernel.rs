@@ -106,16 +106,43 @@ pub unsafe fn dot_f16(q: &[f32], x: &[u16]) -> f32 {
 #[cfg(target_feature = "avx512f")]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
 pub unsafe fn dot_f16_x4(q: &[f32], x: [&[u16]; 4]) -> [f32; 4] {
+    x4::<false>(q, x, [&[]; 4])
+}
+
+/// `dot_f16_x4`, prefetching meanwhile the rows `next` (each of `q.len()` values, the rows to be scored next), a line
+/// of each every other step of 16 values: the same f32 operations per row. A stored row read from memory is a stream
+/// that the hardware prefetchers find late or not at all (a row of a visible set, a survivor of a cluster's levels, or
+/// any row once its 4 KB page is crossed).
+#[cfg(target_feature = "avx512f")]
+#[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
+pub unsafe fn dot_f16_x4_next(q: &[f32], x: [&[u16]; 4], next: [&[u16]; 4]) -> [f32; 4] {
+    x4::<true>(q, x, next)
+}
+
+#[cfg(target_feature = "avx512f")]
+#[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
+unsafe fn x4<const PF: bool>(q: &[f32], x: [&[u16]; 4], next: [&[u16]; 4]) -> [f32; 4] {
     let n = q.len();
     let mut s = [_mm512_setzero_ps(); 4];
     let mut i = 0;
     while i + 16 <= n {
+        if PF && i % 32 == 0 {
+            for p in next {
+                _mm_prefetch::<_MM_HINT_T0>(p.as_ptr().add(i) as *const i8);
+            }
+        }
         let qv = _mm512_loadu_ps(q.as_ptr().add(i));
         for r in 0..4 {
             let xv = _mm512_cvtph_ps(_mm256_loadu_si256(x[r].as_ptr().add(i) as *const _));
             s[r] = _mm512_fmadd_ps(xv, qv, s[r]);
         }
         i += 16;
+    }
+    if PF {
+        // the last line of a row that does not start on a line
+        for p in next {
+            _mm_prefetch::<_MM_HINT_T0>(p.as_ptr().add(n - 1) as *const i8);
+        }
     }
     let mut r = [_mm512_reduce_add_ps(s[0]), _mm512_reduce_add_ps(s[1]), _mm512_reduce_add_ps(s[2]), _mm512_reduce_add_ps(s[3])];
     // the dimensions past the last multiple of 16, as dot_f16 takes them
@@ -126,6 +153,20 @@ pub unsafe fn dot_f16_x4(q: &[f32], x: [&[u16]; 4]) -> [f32; 4] {
         i += 1;
     }
     r
+}
+
+/// Prefetches every line of `x` (a row about to be read).
+#[inline(always)]
+pub fn prefetch_row(x: &[u16]) {
+    let (p, b) = (x.as_ptr() as *const i8, 2 * x.len());
+    let mut o = 0;
+    while o < b {
+        unsafe { _mm_prefetch::<_MM_HINT_T0>(p.wrapping_add(o)) };
+        o += 64;
+    }
+    if b > 0 {
+        unsafe { _mm_prefetch::<_MM_HINT_T0>(p.wrapping_add(b - 1)) };
+    }
 }
 
 #[cfg(not(target_feature = "avx512f"))]
@@ -170,10 +211,31 @@ pub unsafe fn dot_f16(q: &[f32], x: &[u16]) -> f32 {
 #[cfg(not(target_feature = "avx512f"))]
 #[target_feature(enable = "avx2,fma,f16c")]
 pub unsafe fn dot_f16_x4(q: &[f32], x: [&[u16]; 4]) -> [f32; 4] {
+    x4::<false>(q, x, [&[]; 4])
+}
+
+/// `dot_f16_x4`, prefetching meanwhile the rows `next` (each of `q.len()` values, the rows to be scored next), a line
+/// of each every other step of 16 values: the same f32 operations per row. A stored row read from memory is a stream
+/// that the hardware prefetchers find late or not at all (a row of a visible set, a survivor of a cluster's levels, or
+/// any row once its 4 KB page is crossed).
+#[cfg(not(target_feature = "avx512f"))]
+#[target_feature(enable = "avx2,fma,f16c")]
+pub unsafe fn dot_f16_x4_next(q: &[f32], x: [&[u16]; 4], next: [&[u16]; 4]) -> [f32; 4] {
+    x4::<true>(q, x, next)
+}
+
+#[cfg(not(target_feature = "avx512f"))]
+#[target_feature(enable = "avx2,fma,f16c")]
+unsafe fn x4<const PF: bool>(q: &[f32], x: [&[u16]; 4], next: [&[u16]; 4]) -> [f32; 4] {
     let n = q.len();
     let mut s = [[_mm256_setzero_ps(); 2]; 4];
     let mut i = 0;
     while i + 16 <= n {
+        if PF && i % 32 == 0 {
+            for p in next {
+                _mm_prefetch::<_MM_HINT_T0>(p.as_ptr().add(i) as *const i8);
+            }
+        }
         let q0 = _mm256_loadu_ps(q.as_ptr().add(i));
         let q1 = _mm256_loadu_ps(q.as_ptr().add(i + 8));
         for r in 0..4 {
@@ -183,6 +245,12 @@ pub unsafe fn dot_f16_x4(q: &[f32], x: [&[u16]; 4]) -> [f32; 4] {
             s[r][1] = _mm256_fmadd_ps(x1, q1, s[r][1]);
         }
         i += 16;
+    }
+    if PF {
+        // the last line of a row that does not start on a line
+        for p in next {
+            _mm_prefetch::<_MM_HINT_T0>(p.as_ptr().add(n - 1) as *const i8);
+        }
     }
     let mut r: [f32; 4] = core::array::from_fn(|r| hsum_ps(_mm256_add_ps(s[r][0], s[r][1])));
     // the dimensions past the last multiple of 16, as dot_f16 takes them
@@ -243,6 +311,8 @@ mod tests {
             }
             for c in xs.chunks(4) {
                 let d4 = unsafe { dot_f16_x4(&q32, [&c[0], &c[1], &c[2], &c[3]]) };
+                let dn = unsafe { dot_f16_x4_next(&q32, [&c[0], &c[1], &c[2], &c[3]], [&c[3], &c[2], &c[1], &c[0]]) };
+                assert!(d4.iter().zip(&dn).all(|(a, b)| a.to_bits() == b.to_bits()), "n {n}: prefetching changes the products");
                 for k in 0..4 {
                     let e = exact_to_f64(exact_dot(&q16, &c[k]));
                     assert!((d4[k] as f64 - e).abs() <= bound(&c[k]), "n {n}: dot_f16_x4 lane {k} off by {}", (d4[k] as f64 - e).abs());

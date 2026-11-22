@@ -4197,13 +4197,23 @@ impl TopK {
         self.score_sums::<false>(ix, pr, rows, st);
     }
 
-    /// `score`, returning with SUMS the sum of the scores and of their squares (else zeros).
+    /// `score`, returning with SUMS the sum of the scores and of their squares (else zeros). Rows are scored four at
+    /// a time, the next four (or the rows past the last four) read ahead meanwhile (`kernel::dot_f16_x4_next`), the
+    /// first four before; the products are those of `kernel::dot_f16_x4`.
     fn score_sums<const SUMS: bool>(&mut self, ix: &Index2, pr: &Prep2, rows: &[u32], st: &mut Stats) -> (f64, f64) {
         st.full_reads += rows.len() as u64;
         let (mut a, mut b) = (0f64, 0f64);
+        let row = |r: u32| ix.full_row_f16(r as usize);
+        for &r in &rows[..rows.len().min(4)] {
+            crate::kernel::prefetch_row(row(r));
+        }
         let mut ch = rows.chunks_exact(4);
-        for r in &mut ch {
-            let sc = unsafe { crate::kernel::dot_f16_x4(&pr.q32, [0, 1, 2, 3].map(|i| ix.full_row_f16(r[i] as usize))) };
+        let tail = rows.len() / 4 * 4;
+        for (g, r) in (&mut ch).enumerate() {
+            // the next four, or the rows past the last four (repeated to make four), or these again
+            let nx = 4 * g + 4;
+            let next: [&[u16]; 4] = core::array::from_fn(|i| row(if nx < tail { rows[nx + i] } else if tail < rows.len() { rows[tail + i % (rows.len() - tail)] } else { r[i] }));
+            let sc = unsafe { crate::kernel::dot_f16_x4_next(&pr.q32, [0, 1, 2, 3].map(|i| row(r[i])), next) };
             for i in 0..4 {
                 let x = sc[i] as f64;
                 if SUMS {
