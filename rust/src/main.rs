@@ -48,6 +48,9 @@ fn main() {
         if run2::has_mode("gsetup") {
             run2::gsetup_cost(&c, get("--nq", 20));
         }
+        if run2::has_mode("rates") {
+            run2::rates_cmd(&c);
+        }
         if run2::has_mode("gdump") {
             run2::gdump(&c, get("--nq", 20));
         }

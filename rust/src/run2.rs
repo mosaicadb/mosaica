@@ -56,7 +56,7 @@ const BOOL_FLAGS: &[&str] = &[
 ];
 const MODES: &[&str] = &[
     "ann", "ann-truth", "breakdown", "bytesq", "cert-layouts", "certify-layout", "create", "dbcmp", "dbknn", "dbtopk", "e2e",
-    "filter", "gdump", "gkern", "gsetup", "gsitu", "levels", "oracle", "partition", "qbench", "qvbench", "scanbench", "setup", "verify",
+    "filter", "gdump", "gkern", "rates", "gsetup", "gsitu", "levels", "oracle", "partition", "qbench", "qvbench", "scanbench", "setup", "verify",
 ];
 /// The flags that make an index (`v2::BuildOptions`): given only where one is made, with `create`, `--rebuild` or
 /// `--in-memory`.
@@ -1521,6 +1521,32 @@ pub fn gkern() {
     std::hint::black_box(sink);
 }
 
+/// The randomised levels' schedule of every group (`vexact --v2 --index DIR rates`): each block's rate per randomised
+/// level (`GroupPlan2::rates`) and the blocks that rise there (`thchg`); then per level, over the groups, the share of
+/// the rotations' entries (sum nb_j^2) of the blocks coded by that level, the bytes a per-block rotation would read on
+/// entering it (f32), and how many groups code each set of blocks there.
+pub fn rates_cmd(c: &Ctx2) {
+    let ix = &c.ix;
+    let gp0 = &ix.groups[0];
+    let tot: usize = (0..crate::v2::J).map(|j| gp0.nb[j] * gp0.nb[j]).sum();
+    out!("rates: n {}, blocks {:?}, rotation entries {tot} ({:.2} MB in f32), {} groups, {} randomised levels", ix.n(), gp0.nb, tot as f64 * 4.0 / 1e6, ix.groups.len(), gp0.rates.len());
+    for (g, gp) in ix.groups.iter().enumerate().take(4) {
+        out!("rates: group {g}: {:?}; rising {:?}", gp.rates, gp.thchg);
+    }
+    for lr in 0..gp0.rates.len() {
+        let mut shares = Vec::new();
+        let mut sets: std::collections::BTreeMap<Vec<usize>, usize> = Default::default();
+        for gp in ix.groups.iter() {
+            let coded: Vec<usize> = (0..crate::v2::J).filter(|&j| gp.rates[lr][j] > 0.0).collect();
+            shares.push(coded.iter().map(|&j| gp.nb[j] * gp.nb[j]).sum::<usize>() as f64 / tot as f64);
+            *sets.entry(coded).or_default() += 1;
+        }
+        shares.sort_by(f64::total_cmp);
+        out!("rates: level {lr}: share of the rotation entries coded by then, min / median / max over the groups {:.3} / {:.3} / {:.3} ({:.3} / {:.3} / {:.3} MB in f32); blocks coded: {:?}",
+            shares[0], shares[shares.len() / 2], shares[shares.len() - 1], shares[0] * tot as f64 * 4e-6, shares[shares.len() / 2] * tot as f64 * 4e-6, shares[shares.len() - 1] * tot as f64 * 4e-6, sets);
+    }
+}
+
 /// Hashes of what a group's setup computes and of what approximate k-NN answers (`vexact --v2 --index DIR [--queries Q]
 /// [--nq N] [--psis 4,5] [--consts FILE] gdump`), to compare builds bit for bit: for each query (unit-scaled, as k-NN
 /// takes it), every group's setup (`group_q2r` with rotations: qv, qv32, qvd2, qdt2, wq, cq, qvt_pos, a2, l1det and the
@@ -1684,7 +1710,8 @@ fn gsitu1(c: &Ctx2, nq: usize) {
         }
     }
     out!("gsitu measure_once grp_us: {:?} rot_us: {:?}", gu.iter().map(|x| (x * 10.0).round() / 10.0).collect::<Vec<_>>(), ru.iter().map(|x| (x * 10.0).round() / 10.0).collect::<Vec<_>>());
-    let m = measured_constants(ix, &data_dir(), &mut |s| out!("{s}")).unwrap_or_else(|e| exit2(&e));
+    // timed here, not read from or written to the index directory's cache
+    let m = measure(ix).unwrap_or_else(|e| exit2(&e));
     let ad = Adaptive::new(ix, m).unwrap_or_else(|e| exit2(&e));
     let mut plan = c.plan;
     (plan.r_rows, plan.r_kappa) = ad.m.rule().unwrap_or((usize::MAX, 0.0));
