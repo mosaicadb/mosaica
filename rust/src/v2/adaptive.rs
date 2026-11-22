@@ -27,8 +27,11 @@
 //!   are returned whenever k are visible). So a
 //!   smaller psi reads and prices the first of what a larger one does. The stop is a heuristic: a cluster further
 //!   down the stream, not yet priced, may still have a u above the k-th best; ruling that out exactly prices every
-//!   cluster on real data (the bound b_c is about 5 times the spread). A cluster gets its sigma only when that costs
-//!   less than reading it directly; else rad_c s stands for it in both keys. A cluster of at most r visible rows (r
+//!   cluster on real data (the bound b_c is about 5 times the spread). A cluster gets its sigma only when the direct
+//!   read it may save costs more than twice the sigma; else rad_c s stands for it in both keys. A sigma saves the read
+//!   only if it leaves the cluster unread, which is not known when it is priced: computing it loses at most its cost
+//!   (the cluster is read all the same), not computing it at most the read less the sigma (the sigma would have left
+//!   it unread), and the rule takes the smaller of the two worst losses. A cluster of at most r visible rows (r
 //!   the stored directions: its sigma would cost about as much as reading it) takes no sigma, window slot or pricing:
 //!   it is read into the direct batch as it leaves the stream, unless its stop key with rad_c s is below the running
 //!   k-th best. Each cluster is read directly or on the
@@ -869,7 +872,7 @@ impl Adaptive {
     /// rho, from the rows of every cluster read directly so far; the stream by mu + lambda rad s, `LOOKAHEAD`
     /// priced ahead), whatever psi, psi moving only the stop, when the window's largest mu + (delta + psi rho) sigma is
     /// below the running k-th best (a heuristic). A cluster gets its sigma when
-    /// that costs less than reading it directly, else rad s stands for it. Each cluster is read directly or on the
+    /// the direct read it may save costs more than twice the sigma, else rad s stands for it. Each cluster is read directly or on the
     /// index path, whichever the measured constants price lower (`Measured::direct`, `Measured::index` at the rows its
     /// sorted range at the running k-th best leaves; a new group bought once its clusters' foregone savings reach its
     /// setup's cost). Returns k items whenever
@@ -980,8 +983,10 @@ impl Adaptive {
                     }
                     continue;
                 }
-                // its sigma when that costs less than reading the cluster directly, else the stream's spread
-                let sg = if m.sig_us < m.direct(nv_of(ci), rows_of(ci)) {
+                // its sigma when the direct read it may save costs more than twice the sigma, else the stream's spread:
+                // computing it loses at most the sigma (the cluster read all the same), not computing it at most the
+                // read less the sigma (the sigma would have left it unread); the smaller worst loss is taken
+                let sg = if 2.0 * m.sig_us < m.direct(nv_of(ci), rows_of(ci)) {
                     let tsp = tick();
                     let sg = self.sigma(ix, ci, &pr.q32, qq, &mut p);
                     sig += tick() - tsp;
