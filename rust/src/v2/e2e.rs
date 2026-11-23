@@ -2500,7 +2500,7 @@ fn the_gate_weighs_live_rows_and_pays_the_rotations_down() {
         for g in 0..ng {
             let _ = pr.gq[g].set(group_q2r(ix, g, &pr, false));
         }
-        let mut rd = KnnReader::new(ix, &pr, None, 100, probe_plan(), crate::kernel::Stats::new(nl)).gated([1.0; 4], rcl, 0.5, rot);
+        let mut rd = KnnReader::new(ix, &pr, None, 100, probe_plan(), crate::kernel::Stats::new(nl)).gated(&adaptive::Measured { row_us: [1.0; 4], rcl_us: rcl, rrow_us: 0.5, rot_us: rot, ..fixed_costs() });
         by_centre(ix, &pr, (0..ix.k()).collect()).into_iter().map(|ci| {
             let (e, g, r) = (rd.st.enter[ndl], rd.gated_cl, rd.rand_cl);
             rd.visit(ci, KnnPath::Index);

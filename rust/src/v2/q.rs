@@ -4475,13 +4475,13 @@ impl<'a> KnnReader<'a> {
     }
 
     /// The lean reader with each index-path cluster's survivors sent through the randomised levels (at the query's
-    /// dial) when the measured costs say they pay (`RandGate::enters`): their stored vectors against the randomised
-    /// levels' rows and tables, plus the group's rotations while it is not rotated. A group's rotations are bought as
-    /// skis are (as `adaptive::Adaptive::knn` buys its setup): while it is not rotated, the savings its clusters would
-    /// have had are summed, and the cluster whose saving takes the sum to the rotations' cost rotates it.
-    pub fn gated(mut self, row_us: [f64; 4], rcl_us: f64, rrow_us: f64, rot_us: f64) -> KnnReader<'a> {
+    /// dial) when the measured costs `m` say they pay (`RandGate::enters`): their stored vectors against the
+    /// randomised levels' rows and tables, plus the group's rotations while it is not rotated. A group's rotations are
+    /// bought as skis are (as `adaptive::Adaptive::knn` buys its setup): while it is not rotated, the savings its
+    /// clusters would have had are summed, and the cluster whose saving takes the sum to the rotations' cost rotates it.
+    pub fn gated(mut self, m: &crate::v2::adaptive::Measured) -> KnnReader<'a> {
         let io_us = if self.ix.own_rows().is_some_and(|r| r.priced()) { self.plan.io_us } else { 0.0 };
-        let g = RandGate { row_us, io_us, rcl_us, rrow_us, rot_us };
+        let g = RandGate { row_us: m.row_us, io_us, rcl_us: m.rcl_us, rrow_us: m.rrow_us, rot_us: m.rot_us };
         self.rand = if g.can_pay() { RandLevels::Gated(g) } else { RandLevels::Never };
         self.lost = vec![0.0; self.ix.groups.len()];
         self
