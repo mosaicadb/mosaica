@@ -5534,6 +5534,14 @@ fn leaf_index() -> &'static Index2 {
     })
 }
 
+/// Every plan of `plans`, and the default and the index path's without the leaves' support bounds.
+fn leaf_plans() -> Vec<(&'static str, Plan)> {
+    let mut v = plans();
+    v.push(("default, no leaf cut", Plan { leaf_cut: false, ..Plan::default() }));
+    v.push(("index path, no leaf cut", Plan { leaf_cut: false, mode: PlanMode::Index, ..Plan::default() }));
+    v
+}
+
 /// Each cluster is split into runs that cover its rows, each run key-sorted, holding the rows the cluster holds
 /// without leaves; the leaves' centres and order state are those of their rows.
 #[test]
@@ -5585,7 +5593,7 @@ fn queries_on_leaves_answer_exactly() {
             let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
             let t = truth(ix, q, bm.as_ref());
             for th in thresholds(&t) {
-                for (pname, plan) in plans() {
+                for (pname, plan) in leaf_plans() {
                     let r = threshold2(ix, &pr, th, &Opts2 { vis: vis.as_ref(), verify: true, want_iv: false, plan });
                     assert_eq!(to_bitmap2(ix, &r.rows), answer(&t, th), "threshold, plan {pname}, set {sname}, query {qi}, t {th}");
                 }
@@ -5599,7 +5607,7 @@ fn queries_on_leaves_answer_exactly() {
                     continue;
                 }
                 let want = top_values(&t, k);
-                for (pname, plan) in plans() {
+                for (pname, plan) in leaf_plans() {
                     let o = knn2(ix, q, k, vis.as_ref(), plan);
                     assert_eq!(sub_values(ix, &o.ents, q), want, "knn2, plan {pname}, set {sname}, query {qi}, k {k}");
                 }

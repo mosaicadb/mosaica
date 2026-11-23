@@ -2391,8 +2391,9 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         ord_s: f64,
         w2: Option<wrule::Summed>,
         usq: Option<Vec<Vec<f64>>>,
-        /// the leaves' row counts, centres and order state
-        leaves: Option<(Vec<usize>, Vec<f32>, Vec<order::ClusterOrder>)>,
+        /// the leaves' row counts, centres, order state and support bounds (each leaf's hi and lo, one per anchor)
+        #[allow(clippy::type_complexity)]
+        leaves: Option<(Vec<usize>, Vec<f32>, Vec<order::ClusterOrder>, Vec<(Vec<f32>, Vec<f32>)>)>,
     }
     assert!(o.leaves == 0 || (real && !nusort), "leaves need stored vectors and no norm sort");
     let encode_one = |c: usize| -> Done {
@@ -2413,7 +2414,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
             let (perm, cnt) = leaf::split(&it.x16, n, o.leaves, c as u64);
             let it = if cnt.len() > 1 { it.permuted(&perm, n) } else { it };
             let (cen, parts) = leaf::leaf_parts(&it.x16, n, &cnt, ord_r, c as u64);
-            (it, Some((cnt, cen, parts)))
+            (it, Some((cnt, cen, parts, Vec::new())))
         } else {
             (it, None)
         };
@@ -2444,8 +2445,17 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
             let key: Vec<u16> = it.nu.iter().map(|&v| ((v / numax * 65535.0).ceil() as u32).min(65535) as u16).collect();
             unsafe { nukey.put(r0, &key) };
         }
+        let mut leaves = leaves;
         if let Some(co) = co {
             unsafe { vecs.put(r0 * n, &it.x16) };
+            // each leaf's support bounds, as its cluster's below
+            if let (Some(lv), true) = (leaves.as_mut(), nanch > 0) {
+                let mut a = 0;
+                for &m in &lv.0 {
+                    lv.3.push(support_bounds(&it.x16[a * n..(a + m) * n], n, &anchors, &anchors32));
+                    a += m;
+                }
+            }
             if nanch > 0 {
                 let (hi, lo) = support_bounds(&it.x16, n, &anchors, &anchors32);
                 // SAFETY: cluster c writes only entries [a * k + c], disjoint from every other cluster's
@@ -2493,9 +2503,10 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         dirs8: ord_dirs.finish(),
     }));
     let leaves = (o.leaves > 0).then(|| {
-        let (mut off, mut first, mut cen, mut parts) = (vec![0u32], vec![0u32], Vec::new(), Vec::new());
+        let (mut off, mut first, mut cen, mut parts, mut sup) = (vec![0u32], vec![0u32], Vec::new(), Vec::new(), Vec::new());
         for (c, d) in done.iter_mut().enumerate() {
-            let (cnt, ce, pa) = d.leaves.take().unwrap();
+            let (cnt, ce, pa, su) = d.leaves.take().unwrap();
+            sup.extend(su);
             off.pop();
             off.push(row0[c] as u32);
             for m in cnt {
@@ -2506,7 +2517,15 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
             parts.extend(pa);
         }
         let n0 = order::spanned(&p.centres[..k * n], n);
-        let lv = leaf::Leaves::new(off, first, Arc::new(leaf::LeafState { centres: cen, order: order::OrderState::from_clusters(parts, ord_r, n0) }));
+        // the support bounds anchor by anchor, [a * L + l] as the clusters' [a * k + c]
+        let nl = parts.len();
+        let (mut hi, mut lo) = (vec![0f32; nanch * nl], vec![0f32; nanch * nl]);
+        for (l, (h, w)) in sup.iter().enumerate() {
+            for a in 0..nanch {
+                (hi[a * nl + l], lo[a * nl + l]) = (h[a], w[a]);
+            }
+        }
+        let lv = leaf::Leaves::new(off, first, Arc::new(leaf::LeafState { centres: cen, order: order::OrderState::from_clusters(parts, ord_r, n0), hi, lo }));
         log(format!("leaves: {} of about {} rows in {k} clusters", lv.len(), o.leaves));
         lv
     });

@@ -545,6 +545,8 @@ pub fn save_rest(ix: &Index2, dir: &str) {
         write_file(&f(fl[4]), &st.order.lam[..]);
         write_file(&f(fl[5]), &st.order.dsc[..]);
         write_file(&f(fl[6]), &st.order.dirs8[..]);
+        write_file(&f(fl[7]), &st.hi);
+        write_file(&f(fl[8]), &st.lo);
     }
     index_json(ix, dir, None);
 }
@@ -766,10 +768,11 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
     let (orad, olam, odsc, odirs): (Arr<f64>, Arr<f32>, Arr<f32>, Arr<i8>) = (Arr::map(&orad).map_err(gone)?, Arr::map(&olam).map_err(gone)?, Arr::map(&odsc).map_err(gone)?, Arr::map(&odirs).map_err(gone)?);
     let (wg, wc): (Arr<f32>, Arr<f32>) = (Arr::map(&f(super::wrule::FILES[0])).map_err(gone)?, Arr::map(&f(super::wrule::FILES[1])).map_err(gone)?);
     #[allow(clippy::type_complexity)]
-    let leaf_files: Option<(Arr<u32>, Arr<u32>, Arr<f32>, Arr<f64>, Arr<f32>, Arr<f32>, Arr<i8>)> = if o.leaves > 0 {
+    let leaf_files: Option<(Arr<u32>, Arr<u32>, Arr<f32>, Arr<f64>, Arr<f32>, Arr<f32>, Arr<i8>, Arr<f32>, Arr<f32>)> = if o.leaves > 0 {
         let fl = super::leaf::FILES;
         Some((Arr::map(&f(fl[0])).map_err(gone)?, Arr::map(&f(fl[1])).map_err(gone)?, Arr::map(&f(fl[2])).map_err(gone)?, Arr::map(&f(fl[3])).map_err(gone)?,
-              Arr::map(&f(fl[4])).map_err(gone)?, Arr::map(&f(fl[5])).map_err(gone)?, Arr::map(&f(fl[6])).map_err(gone)?))
+              Arr::map(&f(fl[4])).map_err(gone)?, Arr::map(&f(fl[5])).map_err(gone)?, Arr::map(&f(fl[6])).map_err(gone)?, Arr::map(&f(fl[7])).map_err(gone)?,
+              Arr::map(&f(fl[8])).map_err(gone)?))
     } else {
         None
     };
@@ -887,16 +890,17 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
     let order = Some(Arc::new(order::OrderState { r, n0, rad: orad, lam: olam, dsc: odsc, dirs8: odirs }));
     let leaves = match leaf_files {
         None => None,
-        Some((off, first, cen, rad, lam, dsc, dirs8)) => {
+        Some((off, first, cen, rad, lam, dsc, dirs8, lhi, llo)) => {
             let nlv = off.len().saturating_sub(1);
             let good = first.len() == k + 1 && first[0] == 0 && first[k] as usize == nlv && first.windows(2).all(|w| w[0] < w[1])
                 && (0..k).all(|ci| off[first[ci] as usize] as usize == cl[ci].r0 && off[first[ci + 1] as usize] as usize == cl[ci].r1)
                 && off.windows(2).all(|w| w[0] < w[1])
-                && cen.len() == nlv * n && rad.len() == nlv && lam.len() == nlv * r && dsc.len() == nlv * r && dirs8.len() == nlv * r * n;
+                && cen.len() == nlv * n && rad.len() == nlv && lam.len() == nlv * r && dsc.len() == nlv * r && dirs8.len() == nlv * r * n
+                && lhi.len() == nanch * nlv && llo.len() == nanch * nlv;
             if !good {
                 return Err(damaged("its leaves do not fit its clusters"));
             }
-            let st = super::leaf::LeafState { centres: cen.to_vec(), order: order::OrderState { r, n0, rad, lam, dsc, dirs8 } };
+            let st = super::leaf::LeafState { centres: cen.to_vec(), order: order::OrderState { r, n0, rad, lam, dsc, dirs8 }, hi: lhi.to_vec(), lo: llo.to_vec() };
             Some(super::leaf::Leaves::new(off.to_vec(), first.to_vec(), Arc::new(st)))
         }
     };

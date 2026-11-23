@@ -1387,7 +1387,7 @@ impl Adaptive {
             if path == KnnPath::Index {
                 info.index += 1;
                 info.groups += gnew as usize;
-                let pc = cut_pre(ix, &pr, t, vis, ci, nusort);
+                let pc = cut_pre(ix, &pr, t, vis, ci, nusort, plan.leaf_cut);
                 use_idx[ci] = !flat && pc.ncand().is_some_and(|nc| nc > 0);
                 pre[ci] = pc;
             } else {

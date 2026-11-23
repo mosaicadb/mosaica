@@ -73,7 +73,8 @@ impl Index {
     /// index, each rebuilding it; give each variant a directory of its own (`cp -al` of the fit).
     /// `ddec`: the deterministic levels that decide in threshold queries, as a bit mask (None: all).
     /// `leaves`: a build input, the rows of a leaf (`v2::leaf`; 0, the default: none): each cluster stored as k-means
-    /// runs of about that many rows, which the approximate k-NN reads in place of whole clusters.
+    /// runs of about that many rows, which the approximate k-NN reads in place of whole clusters. `leaf_cut`: the exact
+    /// queries decide each leaf by its support bounds before its sorted range (`Plan::leaf_cut`).
     ///
     /// Disk mode, for runs under a memory cap (as `rust/src/run2.rs` `--full-file` and its options): `full_file` writes
     /// the full vectors to a new file there (`Rows::to_file`: never inside a saved index's `encoded-*` directory, never
@@ -89,11 +90,11 @@ impl Index {
     /// (from this machine's measured constants, `adaptive::Measured::rule` at the index's typical cluster size).
     #[new]
     #[pyo3(signature = (dir, core=None, plan="auto", dlv=None, ddec=None, full_file=None, advice="random",
-                        read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, rule="fixed", leaves=0))]
+                        read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, rule="fixed", leaves=0, leaf_cut=true))]
     #[allow(clippy::too_many_arguments)]
     fn new(py: Python<'_>, dir: String, core: Option<usize>, plan: &str, dlv: Option<Vec<usize>>, ddec: Option<u32>,
            full_file: Option<String>, advice: &str, read: &str, willneed: bool, direct_min: Option<usize>, dontcache_min: Option<usize>,
-           priced: Option<bool>, rule: &str, leaves: usize) -> PyResult<Index> {
+           priced: Option<bool>, rule: &str, leaves: usize, leaf_cut: bool) -> PyResult<Index> {
         if rule != "fixed" && rule != "measured" {
             return Err(PyValueError::new_err(format!("rule is fixed or measured, not {rule:?}")));
         }
@@ -120,7 +121,7 @@ impl Index {
                 Some(Ok(x)) => x,
                 _ => rebuild(&dir, &o, &mut log).map_err(PyValueError::new_err)?,
             };
-            let mut plan = Plan { mode, ddec, ..Plan::default() };
+            let mut plan = Plan { mode, ddec, leaf_cut, ..Plan::default() };
             plan.check(&ix).map_err(PyValueError::new_err)?;
             if let Some(ff) = &full_file {
                 let Full2::Real { rows } = &mut ix.full else { return Err(PyValueError::new_err("full_file needs stored vectors")) };

@@ -15,7 +15,7 @@ pub const KM_ITERS: usize = 20;
 
 /// The saved index's files of the leaves (`Leaves`): the row offsets, each cluster's first leaf, the centres, and the
 /// leaves' order state as `order::FILES` holds the clusters'.
-pub const FILES: [&str; 7] = ["leaf_off.bin", "leaf_first.bin", "leaf_cen.bin", "leaf_rad.bin", "leaf_lam.bin", "leaf_dsc.bin", "leaf_dirs.bin"];
+pub const FILES: [&str; 9] = ["leaf_off.bin", "leaf_first.bin", "leaf_cen.bin", "leaf_rad.bin", "leaf_lam.bin", "leaf_dsc.bin", "leaf_dirs.bin", "leaf_hi.bin", "leaf_lo.bin"];
 
 /// The leaves of an index: leaf l holds rows off[l]..off[l + 1], cluster ci's leaves are first[ci]..first[ci + 1], and
 /// `state` holds what does not depend on which rows a leaf holds (shared by a compaction).
@@ -27,11 +27,14 @@ pub struct Leaves {
     pub state: Arc<LeafState>,
 }
 
-/// Each leaf's centre (L x n, int8 times a scale per leaf, held as f32, as the fit stores the clusters' centres) and its
-/// order state about that centre.
+/// Each leaf's centre (L x n, int8 times a scale per leaf, held as f32, as the fit stores the clusters' centres), its
+/// order state about that centre, and its support bounds: nanch x L, leaf l's largest and smallest x . anchor a at
+/// [a * L + l], rounded outward, as `Index2::hi` and `lo` hold the clusters' (empty without anchors).
 pub struct LeafState {
     pub centres: Vec<f32>,
     pub order: order::OrderState,
+    pub hi: Vec<f32>,
+    pub lo: Vec<f32>,
 }
 
 impl Leaves {

@@ -2726,10 +2726,14 @@ pub struct Plan {
     /// index's own choice (`Meta2::ddec`, from `BuildOptions::ddec`). A per-query choice: plans with different values
     /// run on one opened index. `Plan::check` refuses a level the index does not have.
     pub ddec: Option<u32>,
+    /// With leaves (`Index2::leaves`), threshold queries and exact k-NN decide each leaf of a cluster they cut by its
+    /// support bounds first (wholly out, wholly in), and search the sorted range only in the leaves left open; false:
+    /// the sorted range in every leaf.
+    pub leaf_cut: bool,
 }
 impl Default for Plan {
     fn default() -> Self {
-        Plan { mode: PlanMode::Auto, r_rows: R_ROWS, r_kappa: R_KAPPA, r_seed: R_SEED, int_det: true, gtab: true, repack: true, repack_mul: 1.0, tol: 0.0, pscan: false, io_us: 5.7, io_gbps: 3.3, ddec: None }
+        Plan { mode: PlanMode::Auto, r_rows: R_ROWS, r_kappa: R_KAPPA, r_seed: R_SEED, int_det: true, gtab: true, repack: true, repack_mul: 1.0, tol: 0.0, pscan: false, io_us: 5.7, io_gbps: 3.3, ddec: None, leaf_cut: true }
     }
 }
 
@@ -3447,15 +3451,31 @@ pub(super) fn support_pre(ix: &Index2, pr: &Prep2, t: f64, nvis: usize, ci: usiz
 }
 
 /// The cluster's cut and sorted range (under the norm sort, its groups set up first).
-pub(super) fn cut_pre(ix: &Index2, pr: &Prep2, t: f64, vis: Option<&Vis2>, ci: usize, nusort: bool) -> Pre {
+pub(super) fn cut_pre(ix: &Index2, pr: &Prep2, t: f64, vis: Option<&Vis2>, ci: usize, nusort: bool, leaf_cut: bool) -> Pre {
     let c = &ix.cl[ci];
     let qm = pr.qm(ix, ci);
     if let Some(runs) = ix.runs(ci) {
         assert!(!nusort, "leaves are built without the norm sort");
-        // one cut, its key intervals searched in every run
+        // one cut, its key intervals searched in every run; with `leaf_cut`, a leaf's support bounds first: wholly below
+        // t, every row out; wholly at or above, every row in (as `support_pre` decides a cluster)
         let ivs = range_ivs(&cut_params2(ix, ci, pr, qm), ix.x2.sqrt(), t);
-        let r: Box<[(u32, u32, u32, u32)]> = runs.windows(2).map(|w| {
-            let (u0, u1, d0, d1) = range_in(ix, w[0] as usize, w[1] as usize, ivs);
+        let (lv, rr) = (ix.leaves.as_ref().unwrap(), ix.x2.sqrt());
+        let sup = (leaf_cut && !lv.state.hi.is_empty()).then(|| pr.anc(ix));
+        let nlv = lv.len();
+        let l0 = lv.first[ci] as usize;
+        let r: Box<[(u32, u32, u32, u32)]> = runs.windows(2).enumerate().map(|(j, w)| {
+            let (a, b) = (w[0] as usize, w[1] as usize);
+            if let Some(Anc { a: an, beta, rho }) = sup {
+                let (hi, lo) = (lv.state.hi[an * nlv + l0 + j] as f64, lv.state.lo[an * nlv + l0 + j] as f64);
+                let (bh, bl) = if beta >= 0.0 { (beta * hi, beta * lo) } else { (beta * lo, beta * hi) };
+                if bh + rho * rr < t - 1e-9 {
+                    return (a as u32, a as u32, a as u32, a as u32);
+                }
+                if bl - rho * rr >= t + 1e-9 {
+                    return (a as u32, b as u32, b as u32, b as u32);
+                }
+            }
+            let (u0, u1, d0, d1) = range_in(ix, a, b, ivs);
             (u0 as u32, u1 as u32, d0 as u32, d1 as u32)
         }).collect();
         let ncand = r.iter().map(|&(_, _, d0, d1)| match vis {
@@ -3531,7 +3551,7 @@ pub fn plan2(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> Planned {
     let pre: Vec<Pre> = (0..k).into_par_iter().map(|ci| {
         let nv = nvis_cl(ci);
         let direct = auto && nv <= pl.direct_max(ix.cl[ci].r1 - ix.cl[ci].r0);
-        support_pre(ix, pr, t, nv, ci, nusort).unwrap_or_else(|| if direct { Pre::Direct } else { cut_pre(ix, pr, t, o.vis, ci, nusort) })
+        support_pre(ix, pr, t, nv, ci, nusort).unwrap_or_else(|| if direct { Pre::Direct } else { cut_pre(ix, pr, t, o.vis, ci, nusort, o.plan.leaf_cut) })
     }).collect();
     let cut_cyc = tick() - tc0;
     let flat = matches!(pl.mode, PlanMode::Flat);
@@ -3571,7 +3591,7 @@ fn plan2_priced(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> Planned {
         gs.dedup();
         setup_groups(ix, pr, &gs, &mut Stats::new(ix.meta.nl()));
     }
-    let cut = |ci: usize| cut_pre(ix, pr, t, o.vis, ci, nusort);
+    let cut = |ci: usize| cut_pre(ix, pr, t, o.vis, ci, nusort, o.plan.leaf_cut);
     pr.anc_among(ix, Some(&live));
     let mut pre: Vec<Option<Pre>> = (0..k).map(|ci| support_pre(ix, pr, t, nvis_cl(ci), ci, nusort)).collect();
     let open: Vec<usize> = live.iter().copied().filter(|&ci| pre[ci].is_none()).collect();
