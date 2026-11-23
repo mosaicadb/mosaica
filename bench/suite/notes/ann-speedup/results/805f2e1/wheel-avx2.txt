@@ -1,0 +1,39 @@
+== creating /home/user/ann-work/venv-final2-avx2
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Using CPython 3.13.18 interpreter at: /usr/local/bin/python3.13
+Creating virtual environment at: venv-final2-avx2
+Activate with: source venv-final2-avx2/bin/activate
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Using Python 3.13.18 environment at: venv-final2-avx2
+Resolved 15 packages in 266ms
+Installed 15 packages in 31ms
+ + contourpy==1.4.0
+ + cycler==0.12.1
+ + fonttools==4.68.0
+ + h5py==3.16.0
+ + kiwisolver==1.5.1
+ + matplotlib==3.11.2
+ + maturin==1.16.0
+ + numpy==2.5.5
+ + packaging==26.3
+ + pillow==13.0.0
+ + pyparsing==3.3.3
+ + python-dateutil==4.0.0
+ + pyyaml==6.0.4
+ + scipy==1.18.1
+ + tzdata==2026.6
+== building /home/user/ann-work/wt/int (805f2e1) flavour avx2: RUSTFLAGS="-C target-cpu=x86-64-v3"
+🐍 Found CPython 3.13 at /home/user/ann-work/venv-final2-avx2/bin/python
+🔗 Found pyo3 bindings with abi3-py3.10 support
+   Compiling vexact v0.1.0 (/home/user/ann-work/wt/int/rust)
+   Compiling vexact-py v0.1.0 (/home/user/ann-work/wt/int/bench/annb/vexact-py)
+    Finished `release` profile [optimized] target(s) in 41.31s
+📦 Built wheel for abi3 Python ≥ 3.10 to /home/user/ann-work/wt/int/bench/annb/vexact-py/wheels-avx2/vexact_py-0.1.0-cp310-abi3-manylinux_2_34_x86_64.whl
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Using Python 3.13.18 environment at: venv-final2-avx2
+Resolved 1 package in 2ms
+Prepared 1 package in 12ms
+Installed 1 package in 0.54ms
+ + vexact-py==0.1.0 (from file:///home/user/ann-work/wt/int/bench/annb/vexact-py/wheels-avx2/vexact_py-0.1.0-cp310-abi3-manylinux_2_34_x86_64.whl)
+installed /home/user/ann-work/venv-final2-avx2/lib/python3.13/site-packages/vexact_py/__init__.py
+== done in 42 s; recorded in /home/user/ann-work/venv-final2-avx2/vexact-build.txt

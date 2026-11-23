@@ -1,0 +1,17 @@
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 4.97 MB (the f64 matrices dropped); blocks 256 rho 4.06e-7 slot 6.49e-6, 336 rho 4.66e-7 slot 8.55e-6, 688 rho 6.63e-7 slot 1.74e-5, 768 rho 7.04e-7 slot 1.95e-5
+[open] opened /home/user/suite-data/ab/inaturalist-resnet-2048-cosine/venv-final2-avx2/encoded in 2.738s: 499000 rows, 250 clusters; when built: code hash bd8498c5c9cbb924, store hash 0bcdc9a96104fa1b
+[repack] occupancy thresholds by level [0.25, 0.25, 0.2, 0.26, 0.29, 0.29, 0.31, 0.33] (timed in 0.1s)
+[open] 3.230s in all: fit read 0.318s, key 0.115s, index opened 2.739s, repack timed 0.059s; anon 300 MB
+[approx] measured constants dir_us=1.173 row_us_1=0.3878015484256384 row_us_4=0.3860548684212518 row_us_16=0.28262226655436534 row_us_64=0.25525438077137325 cl_us=5.643786097137878 cut_row_us_1=0.014062972761669776 cut_row_us_4=0.042663740835458555 cut_row_us_16=0.10050466127383867 cut_row_us_64=0.27122358735134156 cut_us=2.54753125 grp_us=394.46000000000004 sig_us=4.926125 rot_us=335.68600000000004 kcl_us=8.233091436660729 kcut_row_us_1=0.005649035290637333 kcut_row_us_4=0.015610516294747797 kcut_row_us_16=0.03283163291861329 kcut_row_us_64=0.05503805777308238 rcl_us=13.314044950811653 rrow_us=0.38074326334372444: read from /home/user/suite-data/ab/inaturalist-resnet-2048-cosine/venv-final2-avx2/compute-constants.txt, in 0.0s; the exact planner's rule from them: r_rows=19 r_kappa=0.000
+inaturalist-resnet-2048-cosine k 10: rcl_us 13.314044950811653 rrow_us 0.38074326334372444 rkeep - row_us_1 0.388 row_us_64 0.255 rot_us 336 dir_us 1.17
+  none       psi 4.0: index 6.0 gated 5.5 rand 0.00 rand_lv 0.00 (queries with any: 0.00) stored 1521 past_det 1439
+  none       psi 6.0: index 23.7 gated 20.2 rand 0.00 rand_lv 0.00 (queries with any: 0.00) stored 2260 past_det 2089
+  random-1   psi 4.0: index 0.0 gated 0.0 rand 0.00 rand_lv 0.00 (queries with any: 0.00) stored 666 past_det 0
+  random-1   psi 6.0: index 0.0 gated 0.0 rand 0.00 rand_lv 0.00 (queries with any: 0.00) stored 2066 past_det 0
+  random-25  psi 4.0: index 7.5 gated 5.2 rand 0.00 rand_lv 0.00 (queries with any: 0.00) stored 1626 past_det 70
+  random-25  psi 6.0: index 28.4 gated 17.9 rand 0.00 rand_lv 0.00 (queries with any: 0.00) stored 3183 past_det 216
+  region-1   psi 4.0: index 0.7 gated 0.6 rand 0.00 rand_lv 0.00 (queries with any: 0.00) stored 970 past_det 179
+  region-1   psi 6.0: index 1.3 gated 1.2 rand 0.00 rand_lv 0.00 (queries with any: 0.00) stored 1727 past_det 327
+  region-25  psi 4.0: index 6.7 gated 4.8 rand 0.00 rand_lv 0.00 (queries with any: 0.00) stored 1533 past_det 502
+  region-25  psi 6.0: index 28.1 gated 18.8 rand 0.00 rand_lv 0.00 (queries with any: 0.00) stored 2831 past_det 796
