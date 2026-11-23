@@ -177,10 +177,7 @@ pub unsafe fn gather_rows(g: &Gather, base: *const u8, rows: usize, dst: *mut u8
     // each source block's rows are a stream of `stride` bytes that this loop reads 64 at a time, all sources in step:
     // their first 256 bytes are read ahead now, then each stream 256 bytes ahead of its reads
     for s in 0..g.nsrc {
-        let p = base.add(*g.src.get_unchecked(s) as usize * stride);
-        for x in (0..stride.min(256)).step_by(64) {
-            _mm_prefetch::<_MM_HINT_T0>(p.add(x) as *const i8);
-        }
+        prefetch_lines(base.add(*g.src.get_unchecked(s) as usize * stride), stride.min(256));
     }
     for gi in 0..ng {
         let mut t1 = _mm512_setzero_si512();
@@ -396,10 +393,7 @@ pub unsafe fn gather_rows(g: &Gather, base: *const u8, rows: usize, dst: *mut u8
     // each source block's rows are a stream of `stride` bytes that this loop reads 32 at a time, all sources in step:
     // their first 256 bytes are read ahead now, then each stream 256 bytes ahead of its reads
     for s in 0..g.nsrc {
-        let p = base.add(*g.src.get_unchecked(s) as usize * stride);
-        for x in (0..stride.min(256)).step_by(64) {
-            _mm_prefetch::<_MM_HINT_T0>(p.add(x) as *const i8);
-        }
+        prefetch_lines(base.add(*g.src.get_unchecked(s) as usize * stride), stride.min(256));
     }
     for gi in 0..np {
         let mut t1 = _mm256_setzero_si256();

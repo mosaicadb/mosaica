@@ -9,14 +9,12 @@ unsafe fn hsum_epi32(v: __m256i) -> i32 {
     _mm_cvtsi128_si32(x)
 }
 
-/// Bytes of the basis the products read ahead of the block of four rows they sum: about one memory latency of the
-/// kernel's work. A block is 4n bytes, so this is 4 blocks at n = 384, 3 at 512, 2 at 768 and 1 from 1,536 on.
-const PF_BYTES: usize = 6144;
-
-/// The prefetch offset of `qv_exact_t` and `qv_exact_vt`: whole blocks of four rows, at least `PF_BYTES`.
+/// The prefetch offset of `qv_exact_t` and `qv_exact_vt`, how far ahead of the block of four rows they sum they read
+/// the basis: whole blocks of four rows, at least `PF_AHEAD` bytes. A block is 4n bytes, so this is 4 blocks at
+/// n = 384, 3 at 512, 2 at 768 and 1 from 1,536 on.
 #[inline(always)]
 fn pf_offset(n: usize) -> usize {
-    PF_BYTES.div_ceil(4 * n) * 4 * n
+    PF_AHEAD.div_ceil(4 * n) * 4 * n
 }
 
 /// The eight i32 lane sums of a block's accumulators (four rows' high and low halves) as [h0 h1 h2 h3] and
@@ -50,11 +48,7 @@ pub unsafe fn qv_exact_t(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[
     let base = v8t.as_ptr();
     let end = base.add(n * n);
     let pfo = pf_offset(n);
-    let mut x = 0;
-    while x < pfo.min(n * n) {
-        _mm_prefetch::<_MM_HINT_T0>(base.add(x));
-        x += 64;
-    }
+    prefetch_lines(base as *const u8, pfo.min(n * n));
     let mut c = 0;
     while c < n {
         let rows = base.add(c * n);
@@ -93,11 +87,7 @@ pub unsafe fn qv_exact_vt(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &
     let base = v8t.as_ptr();
     let end = base.add(n * n);
     let pfo = pf_offset(n);
-    let mut x = 0;
-    while x < pfo.min(n * n) {
-        _mm_prefetch::<_MM_HINT_T0>(base.add(x));
-        x += 64;
-    }
+    prefetch_lines(base as *const u8, pfo.min(n * n));
     let mut c = 0;
     while c < n {
         let rows = base.add(c * n);

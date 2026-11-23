@@ -354,9 +354,6 @@ pub unsafe fn dot64v(a: &[f64], b: &[f64]) -> f64 {
     r
 }
 
-/// How far ahead a product reads its f32 panel's stream (`rot_panel`).
-const ROT_PF_BYTES: usize = 6144;
-
 /// f64 lanes per vector: 8 on AVX-512, 4 on AVX2.
 #[cfg(target_feature = "avx512f")]
 pub const ROT_W: usize = 8;
@@ -386,10 +383,8 @@ pub unsafe fn rot_panel<const V: usize, const G: usize, const WIDE: bool>(c: *co
     let mut rv = [_mm512_setzero_pd(); V];
     for k in 0..n {
         if !WIDE {
-            // the f32 panel about 6 KB ahead (its columns are contiguous: stride entries each)
-            let p = (c as *const i8).wrapping_add(4 * k * stride + ROT_PF_BYTES);
-            _mm_prefetch::<_MM_HINT_T0>(p);
-            _mm_prefetch::<_MM_HINT_T0>(p.wrapping_add(64));
+            // the f32 panel PF_AHEAD bytes ahead (its columns are contiguous: stride entries each)
+            prefetch_lines((c as *const u8).wrapping_add(4 * k * stride + PF_AHEAD), 128);
         }
         for v in 0..V {
             rv[v] = if WIDE { _mm512_loadu_pd((c as *const f64).add(k * stride + v * 8)) } else { _mm512_cvtps_pd(_mm256_loadu_ps((c as *const f32).add(k * stride + v * 8))) };
@@ -420,10 +415,8 @@ pub unsafe fn rot_panel<const V: usize, const G: usize, const WIDE: bool>(c: *co
     let mut rv = [_mm256_setzero_pd(); V];
     for k in 0..n {
         if !WIDE {
-            // the f32 panel about 6 KB ahead (its columns are contiguous: stride entries each)
-            let p = (c as *const i8).wrapping_add(4 * k * stride + ROT_PF_BYTES);
-            _mm_prefetch::<_MM_HINT_T0>(p);
-            _mm_prefetch::<_MM_HINT_T0>(p.wrapping_add(64));
+            // the f32 panel PF_AHEAD bytes ahead (its columns are contiguous: stride entries each)
+            prefetch_lines((c as *const u8).wrapping_add(4 * k * stride + PF_AHEAD), 128);
         }
         for v in 0..V {
             rv[v] = if WIDE { _mm256_loadu_pd((c as *const f64).add(k * stride + v * 4)) } else { _mm256_cvtps_pd(_mm_loadu_ps((c as *const f32).add(k * stride + v * 4))) };
@@ -609,12 +602,7 @@ fn group_post<const L: usize>(ix: &Index2, gp: &GroupPlan2, qv: Vec<f64>) -> GQ2
 /// Every cache line of `v` prefetched.
 #[inline(always)]
 fn prefetch_all<T>(v: &[T]) {
-    let (p, len) = (v.as_ptr() as *const i8, std::mem::size_of_val(v));
-    let mut i = 0;
-    while i < len {
-        unsafe { _mm_prefetch::<_MM_HINT_T0>(p.add(i)) };
-        i += 64;
-    }
+    prefetch_lines(v.as_ptr() as *const u8, std::mem::size_of_val(v));
 }
 
 /// What a group's setup reads besides the basis, requested before the basis product so that it arrives while the
@@ -2117,10 +2105,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         }
         if aligned {
             let sb = a0 as usize / BLK;
-            let pc = cbase.add(sb * units * 16);
-            for x in (0..(units * 16 * PF.min(nb))).step_by(64) {
-                _mm_prefetch::<_MM_HINT_T0>(pc.add(x) as *const i8);
-            }
+            prefetch_lines(cbase.add(sb * units * 16), units * 16 * PF.min(nb));
         }
         // what a later level reads of the survivors' state: nothing after the last level but their slots; the
         // accumulators of blocks coded so far; kappa and tan of a coded block that does not rise at the next level
@@ -2215,10 +2200,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                     _mm512_cmpeq_epi32_mask(x0, none) & _mm512_cmpeq_epi32_mask(x1, none) != 0xffff
                 };
                 if b + PF < nb && live_ahead() {
-                    let pc = cbase.add((sb + PF) * units * 16);
-                    for x in (0..units * 16).step_by(64) {
-                        _mm_prefetch::<_MM_HINT_T0>(pc.add(x) as *const i8);
-                    }
+                    prefetch_lines(cbase.add((sb + PF) * units * 16), units * 16);
                     _mm_prefetch::<_MM_HINT_T0>(sbase.add((sb + PF) * srows * 16) as *const i8);
                 }
             } else {

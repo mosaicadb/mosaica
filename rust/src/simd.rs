@@ -22,6 +22,20 @@ pub unsafe fn compress_store_ps(p: *mut f32, m: u16, a: __m512) {
 #[cfg(not(target_feature = "avx512f"))]
 pub use emu::*;
 
+/// How far ahead of its reads a kernel streaming its input from memory requests it: about one memory latency of the
+/// kernels' work (the basis products, `v2::setup::qv_exact_t`; the rotations' panels, `v2::q::rot_panel`).
+pub const PF_AHEAD: usize = 6144;
+
+/// The cache lines of the `len` bytes from `p` requested into L1, one every 64 bytes from p (nothing is read).
+#[inline(always)]
+pub fn prefetch_lines(p: *const u8, len: usize) {
+    let mut o = 0;
+    while o < len {
+        unsafe { std::arch::x86_64::_mm_prefetch::<{ std::arch::x86_64::_MM_HINT_T0 }>(p.wrapping_add(o) as *const i8) };
+        o += 64;
+    }
+}
+
 #[cfg(not(target_feature = "avx512f"))]
 mod emu {
     // the emulations below shadow their AVX-512 namesakes

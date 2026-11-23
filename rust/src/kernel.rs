@@ -158,14 +158,10 @@ unsafe fn x4<const PF: bool>(q: &[f32], x: [&[u16]; 4], next: [&[u16]; 4]) -> [f
 /// Prefetches every line of `x` (a row about to be read).
 #[inline(always)]
 pub fn prefetch_row(x: &[u16]) {
-    let (p, b) = (x.as_ptr() as *const i8, 2 * x.len());
-    let mut o = 0;
-    while o < b {
-        unsafe { _mm_prefetch::<_MM_HINT_T0>(p.wrapping_add(o)) };
-        o += 64;
-    }
+    let (p, b) = (x.as_ptr() as *const u8, 2 * x.len());
+    crate::simd::prefetch_lines(p, b);
     if b > 0 {
-        unsafe { _mm_prefetch::<_MM_HINT_T0>(p.wrapping_add(b - 1)) };
+        unsafe { _mm_prefetch::<_MM_HINT_T0>(p.wrapping_add(b - 1) as *const i8) };
     }
 }
 
