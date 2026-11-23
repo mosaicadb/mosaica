@@ -10,12 +10,16 @@ Branch `research/leaves` (worktree `liminal-leaves`), on liminal `ce07b42`. Time
 At 1M to 2M rows, leaves do not beat plain 2,000-row clusters for approximate k-NN. They do beat the large parents
 they sit in, by about two times, and they cost the exact and threshold queries nothing.
 
-- **Against the parents they split** (8,000 or 16,000 rows): the time to reach recall 0.9 or 0.95 falls by 1.5 to 3
-  times. One exception is image queries at recall 0.99 at 2M, where leaves in 8,000-row parents are slower than the
-  parents themselves.
-- **Against plain 2,000-row clusters at the same N**: leaves take 1.05 to 1.5 times as long to reach recall 0.9 to
-  0.95, unfiltered and under 25% filters. At 0.99 the range is wider, 0.92 to 3.3 times. Under 1% filters they take
-  1.1 to 1.4 times as long, where the parents themselves were at par.
+- **Against the parents they split** (8,000 or 16,000 rows): unfiltered, the time to reach recall 0.9 or 0.95 falls
+  by 1.4 to 3.4 times. Under 25% filters it falls by 0.95 to 1.5 times, so on LAION random-25 in 8,000-row parents
+  leaves gain nothing. One exception: on image queries at recall 0.99 at 2M, leaves in 8,000-row parents are slower
+  than the parents themselves.
+- **Against plain 2,000-row clusters at the same N**, to reach recall 0.9 to 0.95:
+  - unfiltered, leaves take 1.05 to 1.5 times as long in 8,000-row parents, and 1.15 to 2.2 times in 16,000-row
+    ones;
+  - under random-25 they take 1.6 to 1.9 times as long, and under region-25 1.07 to 1.4 times;
+  - at recall 0.99 the range is 0.92 to 3.3 times;
+  - under 1% filters they take 1.1 to 1.4 times as long, where the parents themselves were at par or faster.
 - **Exact k-NN and threshold queries**: runs inside a cluster cost nothing measurable (within ±5% of the parents
   without leaves, both ways). The parents themselves are 0 to 10% faster than 2,000-row clusters unfiltered. They are
   13 to 26% slower under region-25, which is the gap the scope addition asked about. The leaf cut (support bounds per
