@@ -297,12 +297,28 @@ def size_suite(name, datasets, image_part, learn):
 
 SCALE_SIZE = size_suite("scale-size", ["laion-p10-500k", "laion-p10-1m", "laion-p10-2m", "laion-p10-5m",
                                        "laion-p10-10m"], 10, dict(text=50_000, image=50_000))
+# LIMINAL alone at the two sizes where fit.py's default cluster size (`--per-cluster by-n`) is above 2,000 (4,000 at
+# 4.82M, 8,000 at 9.65M), fitted with 2,000 per cluster as at the smaller sizes (groups by N as before), or at 9.65M
+# 2,356, the fewest that keep the clusters within the 4,096 the library encodes without anchors (the adapter's
+# KK_MAX): does query time grow with N because clusters grow?
+SCALE_SIZE_PC2000 = dict(SCALE_SIZE, name="scale-size-pc2000", datasets=["laion-p10-5m", "laion-p10-10m"],
+                         systems=dict(exact=dict(ours=["vexact"]), threshold=dict(ours=["vexact"]),
+                                      approx=dict(ours=["vexact"])),
+                         params=dict(SCALE_SIZE["params"], vexact=dict(SCALE_SIZE["params"]["vexact"], per_cluster=2000)))
+# Threshold queries with a fixed answer size at every corpus size (1,000 to 500,000 rows; a size the corpus does not
+# exceed is not applicable), LIMINAL alone with its default fit: with a fixed share the threshold is the same quantile
+# at every N, with a fixed count it rises with N.
+SCALE_SIZE_COUNT = dict(SCALE_SIZE, name="scale-size-count",
+                        types=dict(SCALE_SIZE["types"], threshold=dict(shares=[],
+                                                                       counts=[1000, 25000, 50000, 100000, 500000])),
+                        systems=dict(exact={}, threshold=dict(ours=["vexact"]), approx={}))
 # the same code on part 0 (20k in 50k), image queries from part 1, to test the path end to end
 SCALE_SIZE_TEST = size_suite("scale-size-test", ["laion-p1-20k", "laion-p1-50k"], 1, dict(text=5_000, image=5_000))
 
 SUITES = {"quick": QUICK, "full": FULL, "scale": SCALE, "scale-test": SCALE_TEST, "order": ORDER,
           "order-default": ORDER_DEFAULT, "compare": COMPARE,
-          "scale-size": SCALE_SIZE, "scale-size-test": SCALE_SIZE_TEST}
+          "scale-size": SCALE_SIZE, "scale-size-pc2000": SCALE_SIZE_PC2000,
+          "scale-size-count": SCALE_SIZE_COUNT, "scale-size-test": SCALE_SIZE_TEST}
 
 
 def types_for(suite, dataset):

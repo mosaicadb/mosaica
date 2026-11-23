@@ -433,6 +433,60 @@ python3 -I bench/suite/run.py scale-size --stages run --core 11 --build-cores 0-
 python3 -I bench/suite/plot_scale.py                                  # results/scale-size/
 ```
 
+### Why LIMINAL's approximate query time grows with N
+
+Two experiments on the same corpora and queries (2026-11-23, same machine and library).
+
+**A fixed cluster size (`scale-size-pc2000`).** fit.py's default cluster size grows with N above 2M rows (4,000 at
+4.82M, 8,000 at 9.65M). The suite `scale-size-pc2000` refits LIMINAL at 4.82M with 2,000 items per cluster and at
+9.65M with 2,356, the fewest that keep the clusters within the 4,096 the library encodes without anchors (at 2,000 it
+would have 4,823, and the encode refuses: "a K x K support table would take 0.2 GB"); groups stay by N. The adapter
+takes `per_cluster` (and `groups`) and raises a cluster size that would pass that limit. Below 2M the default fit
+already has 2,000 per cluster, so its rows serve. `scale_size.png` draws this LIMINAL dashed, and `REPORT.md` adds its
+rows and a table interpolated between psi grid points (the grid's steps move single cells by up to half). Interpolated,
+0.48M to 9.65M: image queries at recall 0.95 go from 0.172 to 0.612 ms with fixed clusters against 0.893 ms by default
+(slope 0.42 against 0.55), and at 0.99 from 0.515 to 1.87 against 3.59 ms (0.43 against 0.65); text queries gain at
+0.9 (0.77 against 0.95 ms) and 0.99 (8.35 against 13.8 ms) but not at 0.95 (1.85 against 1.79 ms). Exact k-NN and
+threshold queries do not change.
+
+**B where a query's time goes (`profile_size.py`, `profile_size_report.py`).** At each index's psi for recall 0.95
+(the suite's own pick), per query: what `explain_approx` reports (clusters priced and read, groups set up, rows
+touched, rows past the deterministic levels, stored vectors read) and the library's own time-stamp-counter slots
+(`profile_approx`, which the installed bindings already have; nothing rebuilt), grouped into phases. Results:
+`results/scale-size/profile/REPORT.md` and one CSV per index. On the index path every row of a cluster read is scored
+at the first level, so the rows touched are the clusters read times their size, and the time follows the rows touched.
+From 0.48M to 9.65M by default, image queries read 3.4 times the clusters (8.4 to 28.9), each 4 times the size, so 14
+times the rows (18k to 265k), and the per-row work grows from 38% to 56% of the query; text queries read about as many
+clusters (47 to 50) and 4 times the rows. With fixed clusters at 9.65M, image queries read 39 clusters and 117k rows.
+The centre scores, the order, group setup and per-cluster setup take 2 to 11% each. The profiler's own cost inflates
+the profiled times (by up to 2 times on text queries), so the phase shares are approximate.
+
+### Threshold queries with a fixed answer size (`scale-size-count`)
+
+With a fixed share of the corpus the threshold is the same quantile at every N, so the answer, and its work, grows
+linearly. `scale-size-count` asks LIMINAL (default fit, reopened index, the same protocol) for 1,000, 25,000, 50,000,
+100,000 and 500,000 rows at every size: each query's threshold is the midpoint between its m-th and (m+1)-th
+similarity, from `prep_scale.add_counts` (a second streaming pass over the stored corpus with the prep's own products,
+written to `thresholds_counts.npy`; it reproduces `thresholds.npy` at the shares to 2.4e-7). A count the corpus does
+not exceed (500,000 at 0.48M) is not applicable and not run. The answers have the size asked for (the median over
+queries exactly; single queries up to a tenth either way where exact-duplicate vectors tie at the threshold).
+`results/scale-size-count/` holds `scale_size_count.png` and `REPORT.md`, with the fixed-share lines for comparison.
+The slopes are 0.73 to 0.89 (text) and 0.74 to 0.76 (image), against 0.90 to 0.97 for fixed shares: the time still
+grows nearly linearly, so most of a threshold query's work at these sizes does not depend on its answer. Twice a run
+stage segfaulted in the library (`vexact_py.abi3.so` at 0x24abb8 and 0x24ac31, beside the earlier 0x24abf1 and
+0x24c606) on the reopened index, at 0.48M and 4.82M; both ran clean when repeated, so `reopen` makes the fault rarer
+but does not avoid it.
+
+```bash
+python3 -I bench/suite/run.py scale-size-pc2000 --stages run --core 11 --build-cores 0-7 --systems vexact
+python3 -I bench/suite/plot_scale.py                                  # adds the dashed line to results/scale-size/
+python3 -I bench/suite/profile_size.py laion-p10-10m DIR/index results/scale-size/profile/laion-p10-10m-default.csv --core 11
+python3 -I bench/suite/profile_size_report.py                         # results/scale-size/profile/REPORT.md
+python3 -I bench/suite/run.py scale-size-count --stages prep          # thresholds_counts.npy for every size
+python3 -I bench/suite/run.py scale-size-count --stages run --types threshold --core 11 --build-cores 0-7
+python3 -I bench/suite/plot_scale.py bench/suite/results/scale-size-count scale-size-count
+```
+
 ## Status
 
 The quick suite's exact, threshold and filtered cells were run on a 4-core cloud VM (Xeon at 2.1 GHz with AVX-512,

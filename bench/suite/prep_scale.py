@@ -17,6 +17,11 @@
 # knn_thr.npy, and thresholds.npy at the shares, the midpoint between the k-th and (k+1)-th similarity (so they are
 # exact up to f32 rounding, not sample estimates; systems' answer sizes are recorded all the same). Each visible set
 # gets the same within its ids. No answer dumps and no check stage follow.
+#
+# A suite whose threshold type names `counts` (answer sizes in rows, the same at every size) also gets, per size,
+# thresholds_counts.npy: the midpoint between the m-th and (m+1)-th similarity for each count m (NaN where m >= N),
+# from a second streaming pass over the stored corpus with the same products (`add_counts`), also on a population
+# prepared before.
 import json
 import os
 import subprocess
@@ -86,6 +91,46 @@ class TopK:
         return np.take_along_axis(self.s, o, 1), np.take_along_axis(self.i, o, 1)
 
 
+def mid(sv, c):
+    """Per row of sv (similarities sorted best first), the midpoint between the c-th and (c+1)-th; -inf where c is 0 or
+    not below sv's width."""
+    return (sv[:, c - 1] + sv[:, c]) / 2 if 0 < c < sv.shape[1] else np.full(len(sv), -np.inf)
+
+
+def add_counts(suite, sizes, a):
+    """thresholds_counts.npy for every size whose meta.json does not list the suite's threshold counts yet: the stored
+    corpus streamed once with the prepared queries (the prep's own f32 products of the f16 vectors), keeping each
+    query's top max(counts) + 1. Checks the unfiltered share thresholds the pass can also give against thresholds.npy."""
+    counts = sorted(suite["types"]["threshold"].get("counts", []))
+    if not counts:
+        return
+    for s in sizes:
+        out = prep_dir(a.data, s)
+        with open(os.path.join(out, "meta.json")) as fo:
+            meta = json.load(fo)
+        if meta.get("counts") == counts and os.path.exists(os.path.join(out, "thresholds_counts.npy")):
+            continue
+        t0 = time.time()
+        N = meta["N"]
+        Q32 = np.load(os.path.join(out, "queries.npy")).astype(np.float32)
+        X = np.load(os.path.join(out, "corpus16.npy"), mmap_mode="r")
+        top = TopK(len(Q32), min(max(counts) + 1, N))
+        for b0 in range(0, N, 4 * BLOCK):
+            top.add(Q32 @ np.asarray(X[b0:b0 + 4 * BLOCK], dtype=np.float32).T, np.arange(b0, min(b0 + 4 * BLOCK, N)))
+        sv, _ = top.sorted()
+        T = np.stack([mid(sv, m) if m < N else np.full(len(sv), np.nan) for m in counts], 1).astype(np.float64)
+        np.save(os.path.join(out, "thresholds_counts.npy"), T)
+        old = np.load(os.path.join(out, "thresholds.npy"))
+        chk = [(x, float(np.abs(mid(sv, round(x * N)) - old[:, j]).max())) for j, x in enumerate(meta["shares"])
+               if round(x * N) < sv.shape[1]]
+        meta["counts"] = counts
+        with open(os.path.join(out, "meta.json"), "w") as fo:
+            json.dump(meta, fo, indent=1)
+        log(f"{s}: thresholds at counts {counts} in {time.time() - t0:.0f} s (n/a where m >= N {N}); the share "
+            f"thresholds this pass also gives differ from thresholds.npy by at most "
+            + ", ".join(f"{d:.2g} ({x:g})" for x, d in chk))
+
+
 def population(suite, name):
     """The sizes of `name`'s population in this suite (same parts), largest first."""
     parts = DATASETS[name]["parts"]
@@ -97,6 +142,7 @@ def prep(suite, name, a):
     parts, sizes = population(suite, name)
     if all(os.path.exists(os.path.join(prep_dir(a.data, d), f)) for d in sizes for f in ("meta.json", "corpus16.npy")):
         log(f"{name}: prepared already ({', '.join(sizes)})")
+        add_counts(suite, sizes, a)
         return
     t0 = time.time()
     dl = a.download or os.path.join(a.data, "download", "laion")
@@ -166,7 +212,7 @@ def prep(suite, name, a):
         np.save(os.path.join(out, "learn.npy"), L)
         outs[s] = np.lib.format.open_memmap(os.path.join(out, "corpus16.npy.part"), mode="w+", dtype=np.float16,
                                             shape=(N[s], d))
-        tops[s] = TopK(nq, max(max(ks) + 1, max(round(x * N[s]) for x in shares) + 1))
+        tops[s] = TopK(nq, max(max(ks) + 1, max([round(x * N[s]) for x in shares], default=0) + 1))
         vis[s] = {}
         ftops[s] = {}
         for f in filters:
@@ -176,7 +222,7 @@ def prep(suite, name, a):
             m = np.zeros(N[s], bool)
             m[ids] = True
             vis[s][f] = m
-            ftops[s][f] = TopK(nq, max(max(fk) + 1, max(round(x * len(ids)) for x in fshares) + 1))
+            ftops[s][f] = TopK(nq, max(max(fk) + 1, max([round(x * len(ids)) for x in fshares], default=0) + 1))
         offs[s] = 0
     del L
 
@@ -222,11 +268,10 @@ def prep(suite, name, a):
 
         def finish(top, n, kk, sh, suffix):
             sv, iv = top.sorted()
-            mid = lambda c: (sv[:, c - 1] + sv[:, c]) / 2 if 0 < c < sv.shape[1] else np.full(len(sv), -np.inf)
             np.save(os.path.join(out, f"order{suffix}.npy"), iv[:, :100].astype(np.int32))
-            np.save(os.path.join(out, f"knn_thr{suffix}.npy"), np.stack([mid(k) for k in kk], 1).astype(np.float64))
+            np.save(os.path.join(out, f"knn_thr{suffix}.npy"), np.stack([mid(sv, k) for k in kk], 1).astype(np.float64))
             np.save(os.path.join(out, f"thresholds{suffix}.npy"),
-                    np.stack([mid(round(x * n)) for x in sh], 1).astype(np.float64))
+                    np.stack([mid(sv, round(x * n)) for x in sh], 1).astype(np.float64).reshape(len(sv), len(sh)))
 
         finish(tops[s], N[s], ks, shares, "")
         fm = {}
@@ -243,3 +288,4 @@ def prep(suite, name, a):
             json.dump(meta, fo, indent=1)
         log(f"{s}: N {N[s]}, prepared")
     log(f"population prepared in {time.time() - t0:.0f} s")
+    add_counts(suite, sizes, a)

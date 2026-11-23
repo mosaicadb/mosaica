@@ -13,6 +13,7 @@ from .base import System, Unavailable
 from common import REPO
 
 MIN_DIM = 64  # the randomised levels need at least 50 dimensions; narrower vectors get zero columns
+KK_MAX = 4096  # the most clusters the library encodes without anchors (v2::KK_MAX)
 
 
 class Vexact(System):
@@ -38,6 +39,15 @@ class Vexact(System):
             return self._from_fit(out)
         args = [sys.executable, os.path.join(REPO, "rust", "tools", "fit.py"), src, out, "--metric", "angular",
                 "--basis", self.params.get("basis", "dual")]
+        # fit.py's cluster size and groups (`per_cluster`, `groups`: its --per-cluster and --groups); unset, its defaults.
+        # A number of items per cluster is raised to keep at most KK_MAX clusters, the most the library encodes without
+        # anchors (v2::KK_MAX)
+        pc = self.params.get("per_cluster")
+        if pc is not None:
+            self.per_cluster = max(int(pc), -(-self.prep.N // KK_MAX))
+            args += ["--per-cluster", str(self.per_cluster)]
+        if self.params.get("groups") is not None:
+            args += ["--groups", str(self.params["groups"])]
         learn = self.prep.learn()
         if learn is not None and self.params.get("basis", "dual") == "dual":
             args += ["--query-sample", self._padded("sample.npy", learn)]
@@ -71,6 +81,7 @@ class Vexact(System):
             self.qbuf = np.zeros(-(-self.dp // 32) * 32, np.float32)
         self.ids = None
         return dict(fit_s=round(self.fit_s, 1), encode_s=round(self.encode_s, 1), sample=learn is not None,
+                    **({"per_cluster": self.per_cluster} if pc is not None else {}),
                     **({} if reopen_s is None else dict(reopen_s=reopen_s)))
 
     def _from_fit(self, out):

@@ -51,6 +51,8 @@ class Prep:
     learn.npy      a sample of the query distribution (out-of-distribution datasets only), f32
     order.npy      nq x K int32: entity ids by f64 similarity, best first; the exact k-NN answer is a prefix
     thresholds.npy nq x len(shares) f64: midpoints between the k-th and (k+1)-th f64 similarity, k = round(share N)
+    thresholds_counts.npy  at scale, nq x len(counts) f64: the same at k = each of meta.json's `counts` (NaN where
+                   k >= N; prep_scale.add_counts)
     vis_<f>.npy    sorted int32 entity ids of visible set f; order_<f>.npy and thresholds_<f>.npy as above within it
     meta.json      N, d, nq, shares, the filters' shares and the truth's depth
     """
@@ -97,6 +99,11 @@ class Prep:
 
     def thresholds(self, filt):
         return self.load("thresholds.npy" if filt in (None, "none") else f"thresholds_{filt}.npy", mmap=False)
+
+    def count_thresholds(self):
+        """nq x len(meta["counts"]): each query's threshold answering each count of rows, NaN where the corpus is
+        smaller."""
+        return self.load("thresholds_counts.npy", mmap=False)
 
     def filter_shares(self, filt):
         """The answer shares prepared under filter `filt` (of the visible set)."""

@@ -336,6 +336,16 @@ def run(a, suite, ds, sname, prep, cls, sysobj, plan, reps, data, cg):
         if qt == "threshold":
             T = prep.thresholds(f)
             params_list = [dict(share=s) for s in p["shares"]]
+            # answer sizes in rows (`counts`, the scale prep's thresholds_counts.npy), unfiltered only; a count the
+            # corpus does not exceed is not applicable and not run
+            if p.get("counts"):
+                if filtered:
+                    sys.exit("threshold counts are prepared unfiltered only")
+                TC = prep.count_thresholds()
+                na = [m for m in p["counts"] if m >= prep.N]
+                if na:
+                    log(f"{ds}: threshold counts {na} not applicable (the corpus holds {prep.N} rows)")
+                params_list += [dict(count=m) for m in p["counts"] if m < prep.N]
         elif qt == "exact":
             params_list = [dict(k=k) for k in p["k"]]
         else:
@@ -359,6 +369,9 @@ def run(a, suite, ds, sname, prep, cls, sysobj, plan, reps, data, cg):
                 meds, bad, recs = [], 0, []
 
                 def call_for(qi):
+                    if qt == "threshold" and "count" in par:
+                        ci = prep.meta["counts"].index(par["count"])
+                        return lambda: sysobj.range(Q32[qi], TC[qi, ci])
                     if qt == "threshold":
                         si = shares.index(par["share"])
                         return lambda: sysobj.range(Q32[qi], T[qi, si])
@@ -372,7 +385,7 @@ def run(a, suite, ds, sname, prep, cls, sysobj, plan, reps, data, cg):
                     and for thresholds)."""
                     if scale and (qt == "threshold" or qi not in tq):
                         return None
-                    m = prep.answer_size(f, par["share"]) if qt == "threshold" else par["k"]
+                    m = par["k"] if qt != "threshold" else par.get("count") or prep.answer_size(f, par["share"])
                     return np.asarray(order[tq[qi] if scale else qi, :m])
 
                 if cg is not None:  # one cold query: query 0 once, after what it reads is dropped
