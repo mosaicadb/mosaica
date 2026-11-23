@@ -2187,9 +2187,9 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         });
         // the next randomised level's centre tables (from memory), on their way while this level's blocks are read: a
         // share of their lines with each block, so that the misses overlap the blocks' work
-        let ahead = (cq.gtab && l + 1 >= ndl.max(1) && l + 1 < nl).then(|| {
+        let ahead = (cq.gtab && l + 1 >= ndl && l + 1 < nl).then(|| {
             let th = &ix.ctab[ci][l + 1].th;
-            let lines = (th.len() * 32 + 63) / 64;
+            let lines = (std::mem::size_of_val(&th[..]) + 63) / 64;
             (th.as_ptr() as *const i8, lines, (lines + nb - 1) / nb.max(1))
         });
         let mut wpos = 0usize;
