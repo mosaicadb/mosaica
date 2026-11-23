@@ -969,7 +969,8 @@ pub struct CQ2 {
     /// the cluster's level width (`set_width`)
     pub ddial: [f32; NDL_MAX],
     /// Thr mode reads the randomised levels (the default); else the rows left by the deterministic levels go straight
-    /// to `RunOut::pend` (approximate k-NN, `KnnReader::lean`), unless `gate` sends them on
+    /// to `RunOut::pend` (approximate k-NN's reader, `KnnReader::lean` and `KnnReader::gated`), unless `gate` sends
+    /// them on
     pub rand_levels: bool,
     /// Without `rand_levels`: the price of the randomised levels against the survivors' stored vectors, which decides
     /// after the deterministic levels whether they are read (`RandGate::enters`); None: never

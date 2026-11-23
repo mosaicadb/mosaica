@@ -35,12 +35,15 @@
 //!   the stored directions: its sigma would cost about as much as reading it) takes no sigma, window slot or pricing:
 //!   it is read into the direct batch as it leaves the stream, unless its stop key with rad_c s is below the running
 //!   k-th best. Each cluster is read directly or on the
-//!   index path, whichever the measured constants price lower: the index path at the rows its sorted range at the
-//!   running k-th best leaves; a new group's setup is bought once the savings its clusters read directly would have
-//!   had reach its cost (set up when that cluster is read). k-NN's index path is lean (`KnnReader::lean`): the rows
-//!   its deterministic levels leave, at their level width, are scored from their stored vectors, with no randomised
-//!   level and so no group's rotations; reading the randomised levels costs more than the stored vectors they would
-//!   spare, even for clusters with thousands of rows past the deterministic levels. There is no race: with direct reads batched, the worst a
+//!   index path, whichever the measured constants price lower: the index path as k-NN reads it (`Measured::kindex`:
+//!   `kcl_us`, `kcut_row_us`) at the rows its sorted range at the running k-th best leaves; a new group's setup is
+//!   bought once the savings its clusters read directly would have had reach its cost (set up when that cluster is
+//!   read). k-NN's index path reads the deterministic levels at their level width and scores the rows they leave from
+//!   their stored vectors, unless its gate (`KnnReader::gated`, `q::RandGate`) sends those rows through the
+//!   randomised levels at the dial first: after the deterministic levels, when the stored vectors they would spare
+//!   cost more than the levels' tables and rows (`rcl_us`, `rrow_us`) plus what the group's rotations still cost
+//!   (`rot_us`, bought as a group's setup is: the savings its clusters forwent while it was not rotated are summed).
+//!   There is no race: with direct reads batched, the worst a
 //!   probe does on a sparse visible set is reading the visible rows cluster by cluster, about a scan.
 //! - a threshold query at t reads the clusters whose u reaches t, after the support table has dropped those wholly
 //!   below t and taken in those wholly above it without a read; each is read exactly as the exact query reads it. The
@@ -55,10 +58,14 @@
 //!   0.95, but for yahoo random-1). It is decided from the visible set alone, so every query on it hands over.
 //! - both queries price a read by one small model (`Measured`): a direct read a fixed cost and a cost per visible row,
 //!   the index path a cost for the sorted range, a fixed cost and a cost per row the range leaves, the row costs at
-//!   the cluster's visible share; a group's setup; a sigma. A threshold query prices the index path as k-NN does: at
-//!   the rows its sorted range at t leaves, and the group's setup when the group is new. Both paths give the same
-//!   answers: the constants change k-NN's answer only through which clusters get a sigma, and a threshold query's not
-//!   at all. They are timed on this index at open and cached with it (`measured_constants`).
+//!   the cluster's visible share; a group's setup; a sigma. A threshold query prices the index path as it reads it
+//!   (`Measured::index`: every level at the certified widths) at the rows its sorted range at t leaves, and the group's
+//!   setup and rotations when the group is new; k-NN prices it as k-NN reads it (`Measured::kindex`), and its gate the
+//!   randomised levels. A threshold query's paths give the same answers, so the constants do not change its answer.
+//!   They change k-NN's through which clusters get a sigma (and so the order's moments), through which path reads a
+//!   cluster (the index path's deterministic levels at their level width), and through each index-path cluster's gate
+//!   (whether its rows pass through the randomised levels, at the dial). They are timed on this index at open and
+//!   cached with it (`measured_constants`).
 
 use super::q::*;
 use super::*;
@@ -93,9 +100,10 @@ pub const SHARES: [u64; 4] = [1, 4, 16, 64];
 ///   setup, tables and levels' fixed work, beyond its rows;
 /// - `cut_row_us[s]`: one visible row its sorted range leaves, through those levels and, where it survives them, its
 ///   stored vector, at visible share 1 / `SHARES[s]`;
-/// - `kcl_us`, `kcut_row_us[s]`: the same as the approximate k-NN reads a cluster (`KnnReader::lean`): the
-///   deterministic levels at their level width for `PSI` (`KnnReader::with_width`), then the stored vectors of the
-///   rows they leave, no randomised level (k-NN's index path, `Measured::kindex`);
+/// - `kcl_us`, `kcut_row_us[s]`: the same as the approximate k-NN reads a cluster when its gate keeps it off the
+///   randomised levels (`KnnReader::lean`): the deterministic levels at their level width for `PSI`
+///   (`KnnReader::with_width`), then the stored vectors of the rows they leave (k-NN's index path,
+///   `Measured::kindex`; the randomised levels, where the gate sends the rows through them, are `rcl_us` and `rrow_us`);
 /// - `cut_us`: a cluster's sorted range at a k-th best (its centre score in f64, the range, the visible rows in it);
 /// - `grp_us`: a group's setup as k-NN's index path pays it (`KnnReader`: the query's projections on the group's
 ///   basis and what follows from them, `get_gq2`; no rotation);
@@ -931,9 +939,10 @@ impl Adaptive {
     /// priced ahead), whatever psi, psi moving only the stop, when the window's largest mu + (delta + psi rho) sigma is
     /// below the running k-th best (a heuristic). A cluster gets its sigma when
     /// the direct read it may save costs more than twice the sigma, else rad s stands for it. Each cluster is read directly or on the
-    /// index path, whichever the measured constants price lower (`Measured::direct`, `Measured::index` at the rows its
+    /// index path, whichever the measured constants price lower (`Measured::direct`, `Measured::kindex` at the rows its
     /// sorted range at the running k-th best leaves; a new group bought once its clusters' foregone savings reach its
-    /// setup's cost). Returns k items whenever
+    /// setup's cost); on the index path, its gate decides whether the rows the deterministic levels leave pass through
+    /// the randomised levels (`KnnReader::gated`). Returns k items whenever
     /// k are visible. `plan` is the index path's and the exact query's.
     pub fn knn(&self, ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, psi: f64, plan: Plan) -> (KnnOut2, AdaptiveInfo) {
         assert!(kk > 0, "approximate k-NN needs k of at least 1");
