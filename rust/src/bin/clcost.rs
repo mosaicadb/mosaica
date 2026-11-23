@@ -73,15 +73,6 @@ fn main() {
         println!("measure {i}: cl_us {:.3} cut_us {:.3} dir_us {:.3} row_us {:?} cut_row_us {:?} grp_us {:.2} sig_us {:.3} ({:.1}s)", m.cl_us, m.cut_us, m.dir_us,
                  m.row_us.map(|x| (x * 1e4).round() / 1e4), m.cut_row_us.map(|x| (x * 1e4).round() / 1e4), m.grp_us, m.sig_us, t.elapsed().as_secs_f64());
     }
-    // the breakdown of the cost model's index-path reads (each on a fresh reader, as measure_once reads them)
-    #[cfg(feature = "fine")]
-    if nmeas > 0 && prof {
-        let _ = vexact::v2::q::fine::take();
-        PROF.store(true, std::sync::atomic::Ordering::Relaxed);
-        let _ = measure(&ix).unwrap();
-        PROF.store(false, std::sync::atomic::Ordering::Relaxed);
-        print_fine("measure's index-path reads", &vexact::v2::q::fine::take(), hz, nl);
-    }
 
     if env("CL_TABLES", "0") == "1" {
         tables_bench(&ix, &env("CL_QUERIES", ""), hz);
@@ -178,8 +169,6 @@ fn main() {
         println!("psi {psi}: recall@{kk} {:.4}, us/query median of {reps} passes {:.1} (all {:?}); answers+work signature {sig:016x}", hits as f64 / (nq * kk) as f64, times[reps / 2], times.iter().map(|x| x.round()).collect::<Vec<_>>());
         if prof {
             PROF.store(true, std::sync::atomic::Ordering::Relaxed);
-            #[cfg(feature = "fine")]
-            let _ = vexact::v2::q::fine::take();
             let mut cyc = [0u64; 32];
             let mut open = 0u64;
             for q in &queries {
@@ -196,8 +185,6 @@ fn main() {
             println!("  per opened cluster (us): CLSETUP {:.2} INIT {:.2} LVSETUP {:.2} TABLES {:.2} DECODE {:.2} BOUNDS {:.2} REPACK {:.2} COMPACT {:.2}", us(cyc[P_CLSETUP]) * nq as f64 / open.max(1) as f64,
                      us(cyc[P_INIT]) * nq as f64 / open.max(1) as f64, us(cyc[P_LVSETUP]) * nq as f64 / open.max(1) as f64, us(cyc[P_TABLES]) * nq as f64 / open.max(1) as f64,
                      us(cyc[P_DECODE]) * nq as f64 / open.max(1) as f64, us(cyc[P_BOUNDS]) * nq as f64 / open.max(1) as f64, us(cyc[P_REPACK]) * nq as f64 / open.max(1) as f64, us(cyc[P_COMPACT]) * nq as f64 / open.max(1) as f64);
-            #[cfg(feature = "fine")]
-            print_fine(&format!("psi {psi} in-query index-path visits"), &vexact::v2::q::fine::take(), hz, nl);
         }
     }
 }
@@ -252,25 +239,4 @@ fn tables_bench(ix: &vexact::v2::Index2, qpath: &str, hz: f64) {
         let u = lp.units as f64;
         println!("  level {l}: {} units, {} parts, {nf} fields, {} scalar rows; group_tab {:.1}, combine cold {:.1} (cluster_q2w {:.0} ticks a cluster taken off), hot {:.1} ticks/unit; combine hot {:.2} us a table", lp.units, lp.parts.len(), lp.srows, gt_t / u, (cold - cq_t) / u, cq_t, hot / u, hot / hz * 1e6);
     }
-}
-
-#[cfg(feature = "fine")]
-fn print_fine(what: &str, f: &[u64; vexact::v2::q::fine::N], hz: f64, nl: usize) {
-    use vexact::v2::q::fine::*;
-    let ncl = f[FC_CL].max(1) as f64;
-    let nvis = f[FC_VIS].max(1) as f64;
-    println!("  fine, {what}: {} visits, {} opened, {:.0} candidates per opened; tables per level {:?}", f[FC_VIS], f[FC_CL], f[FC_CANDS] as f64 / ncl, (0..nl).map(|l| f[FC_TAB + l]).collect::<Vec<_>>());
-    let mut sum = 0u64;
-    let mut s = String::new();
-    for (i, name) in NAMES.iter().enumerate() {
-        if i == F_VISIT {
-            continue;
-        }
-        sum += f[i];
-        // pre, cut and cands are paid by every index-path visit; the rest by the opened ones
-        let per = if i <= F_CANDS { nvis } else { ncl };
-        s.push_str(&format!("{name} {:.0} ({:.2} us); ", f[i] as f64 / per, f[i] as f64 / per / hz * 1e6));
-    }
-    println!("  cycles per visit / opened cluster: {s}");
-    println!("  VISIT total {:.0} cycles ({:.2} us) per visit, marks' sum {:.0}", f[F_VISIT] as f64 / nvis, f[F_VISIT] as f64 / nvis / hz * 1e6, sum as f64 / nvis);
 }
