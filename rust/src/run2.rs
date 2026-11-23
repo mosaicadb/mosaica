@@ -1575,28 +1575,21 @@ pub fn gkern() {
 }
 
 /// The randomised levels' schedule of every group (`vexact --v2 --index DIR rates`): each block's rate per randomised
-/// level (`GroupPlan2::rates`) and the blocks that rise there (`thchg`); then per level, over the groups, the share of
-/// the rotations' entries (sum nb_j^2) of the blocks coded by that level, the bytes a per-block rotation would read on
-/// entering it (f32), and how many groups code each set of blocks there.
+/// level (`GroupPlan2::rates`) and the blocks that rise there (`thchg`); then per level how many groups code each set
+/// of blocks there.
 pub fn rates_cmd(c: &Ctx2) {
     let ix = &c.ix;
     let gp0 = &ix.groups[0];
-    let tot: usize = (0..crate::v2::J).map(|j| gp0.nb[j] * gp0.nb[j]).sum();
-    out!("rates: n {}, blocks {:?}, rotation entries {tot} ({:.2} MB in f32), {} groups, {} randomised levels", ix.n(), gp0.nb, tot as f64 * 4.0 / 1e6, ix.groups.len(), gp0.rates.len());
+    out!("rates: n {}, blocks {:?}, {} groups, {} randomised levels", ix.n(), gp0.nb, ix.groups.len(), gp0.rates.len());
     for (g, gp) in ix.groups.iter().enumerate().take(4) {
         out!("rates: group {g}: {:?}; rising {:?}", gp.rates, gp.thchg);
     }
     for lr in 0..gp0.rates.len() {
-        let mut shares = Vec::new();
         let mut sets: std::collections::BTreeMap<Vec<usize>, usize> = Default::default();
         for gp in ix.groups.iter() {
-            let coded: Vec<usize> = (0..crate::v2::J).filter(|&j| gp.rates[lr][j] > 0.0).collect();
-            shares.push(coded.iter().map(|&j| gp.nb[j] * gp.nb[j]).sum::<usize>() as f64 / tot as f64);
-            *sets.entry(coded).or_default() += 1;
+            *sets.entry((0..crate::v2::J).filter(|&j| gp.rates[lr][j] > 0.0).collect()).or_default() += 1;
         }
-        shares.sort_by(f64::total_cmp);
-        out!("rates: level {lr}: share of the rotation entries coded by then, min / median / max over the groups {:.3} / {:.3} / {:.3} ({:.3} / {:.3} / {:.3} MB in f32); blocks coded: {:?}",
-            shares[0], shares[shares.len() / 2], shares[shares.len() - 1], shares[0] * tot as f64 * 4e-6, shares[shares.len() / 2] * tot as f64 * 4e-6, shares[shares.len() - 1] * tot as f64 * 4e-6, sets);
+        out!("rates: level {lr}: blocks coded, and how many groups code them: {sets:?}");
     }
 }
 
