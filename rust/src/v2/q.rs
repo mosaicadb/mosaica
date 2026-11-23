@@ -774,15 +774,15 @@ pub fn group_q2r(ix: &Index2, g: usize, pr: &Prep2, rot: bool) -> GQ2 {
         qv.iter_mut().for_each(|v| *v *= pow2(-pr.sh));
     }
     let t1 = tick();
+    // an index has 1 to NDL_MAX deterministic levels (`prepare`)
     let gq = match ix.meta.ndl() {
-        0 => group_post::<0>(ix, gp, qv),
         1 => group_post::<1>(ix, gp, qv),
         2 => group_post::<2>(ix, gp, qv),
         3 => group_post::<3>(ix, gp, qv),
         4 => group_post::<4>(ix, gp, qv),
         5 => group_post::<5>(ix, gp, qv),
         6 => group_post::<6>(ix, gp, qv),
-        l => panic!("{l} deterministic levels, more than NDL_MAX = {NDL_MAX}"),
+        l => panic!("{l} deterministic levels, not 1 to NDL_MAX = {NDL_MAX}"),
     };
     if rot {
         let _ = gq.rot.set(rotate(ix, &[&gq]).pop().unwrap());
@@ -1509,14 +1509,6 @@ impl State {
                 v.push(self);
             }
         });
-    }
-    /// Room for `cap` candidates (`reset_for`), every accumulator zeroed.
-    pub fn reset(&mut self, cap: usize) {
-        self.reset_for(cap, true, true);
-        self.adet[..(cap + BLK - 1) / BLK * BLK + BLK].fill(0.0);
-        for j in 0..J {
-            self.aj[j][..(cap + BLK - 1) / BLK * BLK + BLK].fill(0.0);
-        }
     }
     /// Room for `cap` candidates, lanes past the candidates empty; zeroed, the accumulators that are read before they
     /// are written: the integer levels' sums with `int`, else the float deterministic sum, and the f64 sum when
