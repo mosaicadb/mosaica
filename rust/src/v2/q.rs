@@ -4490,17 +4490,23 @@ impl<'a> KnnReader<'a> {
         self.top.score(self.ix, self.pr, rows, &mut self.st);
     }
 
-    /// Cluster ci opened on the index path as this reader opens it (its group set up), at its level width when the
-    /// reader has one (for timing the reads).
-    pub(crate) fn open_at_width(&mut self, ci: usize, qm: f64, coef: Option<[f32; super::order::R_MAX]>, t: f64) -> CQ2 {
-        let (ix, pr) = (self.ix, self.pr);
-        let gq = get_gq2(ix, pr, ix.cl[ci].g, &mut self.st);
+    /// Cluster ci opened on the index path as this reader opens it, and its group's setup (made when new): at its level
+    /// width when the reader has one, reading the randomised levels as the reader does (a gated reader's gate pricing
+    /// the group's rotations at what they still cost: nothing once rotated, else less the savings its clusters forwent).
+    pub(crate) fn open_at_width(&mut self, ci: usize, qm: f64, coef: Option<[f32; super::order::R_MAX]>, t: f64) -> (CQ2, &'a GQ2) {
+        let (ix, pr, g) = (self.ix, self.pr, self.ix.cl[ci].g);
+        let gq = get_gq2(ix, pr, g, &mut self.st);
+        let tq = tick();
         let mut cq = open_cluster(ix, ci, gq, pr, qm, self.plan, self.plan.int_det);
-        cq.rand_levels = self.rand;
         if let Some(psi) = self.width {
             self.width(ci, gq, &mut cq, psi, coef, t);
         }
-        cq
+        cq.rand_levels = match self.rand {
+            RandLevels::Gated(gt) => RandLevels::Gated(RandGate { rot_us: if gq.rot.get().is_some() { 0.0 } else { (gt.rot_us - self.lost[g]).max(0.0) }, ..gt }),
+            r => r,
+        };
+        self.st.cyc[P_CLSETUP] += tick() - tq;
+        (cq, gq)
     }
 
     /// The reader with each cluster's deterministic levels on the index path read at its level width for `psi` (at
@@ -4649,18 +4655,8 @@ impl<'a> KnnReader<'a> {
             // to their full vectors, which reads far more and saves no time
             if self.top.full() && (path == KnnPath::Index || cands.len() as f64 * COSTS.full_us > COSTS.index_us(cands.len(), d)) {
                 self.st.clusters_open += 1;
-                let gq = get_gq2(ix, pr, c.g, &mut self.st);
-                let tq = tick();
-                let mut cq = open_cluster(ix, ci, gq, pr, qm, self.plan, self.plan.int_det);
-                if let Some(psi) = self.width {
-                    self.width(ci, gq, &mut cq, psi, coef, t);
-                }
+                let (mut cq, gq) = self.open_at_width(ci, qm, coef, t);
                 let rotated = gq.rot.get().is_some();
-                cq.rand_levels = match self.rand {
-                    RandLevels::Gated(g) => RandLevels::Gated(RandGate { rot_us: if rotated { 0.0 } else { (g.rot_us - self.lost[c.g]).max(0.0) }, ..g }),
-                    r => r,
-                };
-                self.st.cyc[P_CLSETUP] += tick() - tq;
                 let mut out = RunOut::new(&mut self.rows_in, &mut self.pend, None);
                 unsafe { run_cluster(ix, ci, pr, gq, &mut cq, &cands, t, Mode2::Thr, false, &mut self.sv, &mut self.st, &mut out) };
                 if let (RandLevels::Gated(g), Some(d)) = (cq.rand_levels, out.gated.filter(|d| d.live > 0)) {
