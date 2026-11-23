@@ -1119,7 +1119,9 @@ pub fn centre_tab(wm: &[f32], lp: &LevelPlan, et: &ExpTab) -> CTab {
     c
 }
 
-/// A unit's combined values v = Tq - alpha sigma_m theta^m in f32 (entries 0..7, 8..15) and their extremes.
+/// A unit's combined values v = Tq - alpha sigma_m theta^m in f32 (entries 0..7, 8..15) and their extremes (the
+/// reference of `combine_lut`'s and `det_ext`'s eight at a time).
+#[cfg(test)]
 #[inline(always)]
 pub unsafe fn unit_v(gt: &GTab, ct: &CTab, u: usize, am: __m256) -> (__m256, __m256, f32, f32) {
     let tq = gt.t.get_unchecked(u).as_ptr();
@@ -1136,26 +1138,6 @@ pub unsafe fn unit_v(gt: &GTab, ct: &CTab, u: usize, am: __m256) -> (__m256, __m
     let lo = hred(_mm256_min_ps(v0, v1), &|a, b| _mm_min_ps(a, b));
     let hi = hred(_mm256_max_ps(v0, v1), &|a, b| _mm_max_ps(a, b));
     (v0, v1, lo, hi)
-}
-
-/// Sum and largest of the combined units' ranges over the deterministic levels, for the integer step.
-#[target_feature(enable = "avx2,fma")]
-pub unsafe fn det_spans(gts: &[&GTab], cts: &[CTab], levels: &[LevelPlan], alpha: f32) -> (f64, f64) {
-    let (mut s, mut m) = (0f64, 0f64);
-    for ((gt, ct), lp) in gts.iter().zip(cts).zip(levels) {
-        let mut u = 0;
-        for (p, part) in lp.parts.iter().enumerate() {
-            let am = _mm256_set1_ps(alpha * ct.step[p]);
-            for _ in 0..part.units() {
-                let (_, _, lo, hi) = unit_v(gt, ct, u, am);
-                let r = (hi - lo) as f64;
-                s += r;
-                m = m.max(r);
-                u += 1;
-            }
-        }
-    }
-    (s, m)
 }
 
 /// Lane u of the result: the smallest (MAX: largest) of the 8 lanes of x[u].
@@ -1218,7 +1200,7 @@ pub unsafe fn combine_lut_ext(gt: &GTab, ct: &CTab, lp: &LevelPlan, alpha: f32, 
 
 /// The deterministic levels' extremes of every combined unit (each level's units in order, then the next level's),
 /// found as combine_lut finds them (`part_ext`), into lo and hi (room for the units and 8 more), and the sum and the
-/// largest of the units' ranges, for the integer step: det_spans with the extremes kept.
+/// largest of the units' ranges, for the integer step.
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn det_ext(gts: &[&GTab], cts: &[CTab], levels: &[LevelPlan], alpha: f32, lo: &mut [f32], hi: &mut [f32]) -> (f64, f64) {
     let (mut s, mut m) = (0f64, 0f64);
@@ -1792,7 +1774,8 @@ mod tests {
             let alpha = ((rnd() * 2.0 - 1.0) * 3.0) as f32;
             let gt = unsafe { group_tab(&wq, &lp, &et) };
             let ct = centre_tab(&wm, &lp, &et);
-            let (_, rmax) = unsafe { det_spans(&[&gt], std::slice::from_ref(&ct), std::slice::from_ref(&lp), alpha) };
+            let (mut lo, mut hi) = (vec![0f32; units + 8], vec![0f32; units + 8]);
+            let (_, rmax) = unsafe { det_ext(&[&gt], std::slice::from_ref(&ct), std::slice::from_ref(&lp), alpha, &mut lo, &mut hi) };
             for step in [None, Some((rmax / 60000.0 * (1.0 + rnd())) as f32)] {
                 let mut lut = LevelLut::default();
                 unsafe { combine_lut(&gt, &ct, &lp, alpha, step, &mut lut) };

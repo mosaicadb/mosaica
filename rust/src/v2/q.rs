@@ -1084,7 +1084,7 @@ impl CQ2 {
             for (l, t) in ts.iter_mut().enumerate().take(ndl) {
                 *t = gq.gtab[l].get_or_init(|| unsafe { group_tab(&gq.wq, &gp.levels[l], &ix.etab) });
             }
-            // the units' extremes, kept for the levels' tables (det_spans' sums from them)
+            // the units' extremes, kept for the levels' tables (`combine_lut_ext`), and their ranges' sum and largest
             let mut x = DetExt { lo: [0.0; DET_UNITS_MAX + 8], hi: [0.0; DET_UNITS_MAX + 8] };
             let (s, m) = unsafe { det_ext(&ts[..ndl], &ix.ctab[ci][..ndl], &gp.levels[..ndl], self.alr, &mut x.lo, &mut x.hi) };
             let budget = (256 * IHMAX - 3 * units as i64) as f64;
