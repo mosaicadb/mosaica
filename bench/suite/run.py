@@ -118,6 +118,52 @@ def run_caps(a, suite, ds, types):
             shutil.rmtree(work_dir(a.data, ds, s), ignore_errors=True)
 
 
+def run_one(a, suite, ds, s, types, setting=""):
+    """The run stage of one system (one build of it, with setting) in a process of its own. The suite's mem_max caps
+    the process (systemd-run --user --scope, with swap_max of swap), and timeout_h stops it; an OOM kill or a
+    timeout is recorded in builds.csv."""
+    from common import results_dir
+    from runsys import BUILD_COLS, merge_csv
+    busy = busy_cores()
+    if busy > 0.5:
+        log(f"warning: {busy:.1f} cores busy before running {s}: is something else running?")
+    cmd = runsys_cmd(a, ds, s, types)
+    if setting:
+        cmd += ["--setting", setting]
+    if a.keep_work:
+        cmd += ["--keep-work"]
+    if suite.get("mem_max"):
+        cmd = ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={suite['mem_max']}",
+               "-p", f"MemorySwapMax={suite.get('swap_max', '0')}", "--"] + cmd
+    env = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
+    log(f"{ds}: {s} {setting}")
+    t0 = time.time()
+    p = subprocess.Popen(cmd, env=env)
+    timeout = suite.get("timeout_h", 0) * 3600 or None
+    try:
+        rc = p.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        p.kill()  # by pid
+        p.wait()
+        merge_csv(os.path.join(results_dir(a.suite, ds), "builds.csv"), BUILD_COLS,
+                  [dict(system=s, status="not run", setting=setting,
+                        detail=f"stopped after {suite['timeout_h']} h (the suite's limit), before its queries finished")],
+                  lambda row: row["system"] == s and row.get("setting", "") == setting)
+        log(f"{ds}: {s} {setting} stopped after {(time.time() - t0) / 3600:.1f} h")
+        return
+    if rc in (-9, 137):
+        # the OOM killer (the machine's memory, or the suite's mem_max); recorded, not skipped
+        cap = f"a cap of {suite['mem_max']} and {suite.get('swap_max', '0')} of swap" if suite.get("mem_max") else \
+            f"the machine's {machine.record()['ram_gib']} GiB of RAM"
+        merge_csv(os.path.join(results_dir(a.suite, ds), "builds.csv"), BUILD_COLS,
+                  [dict(system=s, status="does not fit", setting=setting,
+                        detail=f"killed (SIGKILL: the OOM killer) under {cap}")],
+                  lambda row: row["system"] == s and row.get("setting", "") == setting)
+        log(f"{ds}: {s} {setting} does not fit: killed by the OOM killer")
+    elif rc:
+        log(f"{ds}: {s} {setting} failed with exit code {rc}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("suite", choices=list(S.SUITES))
@@ -175,27 +221,15 @@ def main():
             names = systems_of(suite, ds, types)
             if a.systems:
                 names = [s for s in names if s in a.systems.split(",")]
+            from systems import REGISTRY
+            from systems.ann_libs import Multi
             for s in names:
-                busy = busy_cores()
-                if busy > 0.5:
-                    log(f"warning: {busy:.1f} cores busy before running {s}: is something else running?")
-                cmd = runsys_cmd(a, ds, s, types)
-                if a.keep_work:
-                    cmd += ["--keep-work"]
-                env = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
-                log(f"{ds}: {s}")
-                r = subprocess.run(cmd, env=env)
-                if r.returncode in (-9, 137):
-                    # the OOM killer: the machine's memory is the cap (the scale suite); recorded, not skipped
-                    from common import results_dir
-                    from runsys import BUILD_COLS, merge_csv
-                    merge_csv(os.path.join(results_dir(a.suite, ds), "builds.csv"), BUILD_COLS,
-                              [dict(system=s, status="does not fit", detail="killed (SIGKILL: the OOM killer); the "
-                                    f"machine has {machine.record()['ram_gib']} GiB of RAM")],
-                              lambda row: row["system"] == s)
-                    log(f"{ds}: {s} does not fit: killed by the OOM killer")
-                elif r.returncode:
-                    log(f"{ds}: {s} failed with exit code {r.returncode}")
+                # the suite's split_builds: each build of a system with several in a process of its own
+                builds = [""]
+                if suite.get("split_builds") and issubclass(REGISTRY[s], Multi):
+                    builds = [Multi.label(b) for b in suite["params"][s]["builds"]]
+                for b in builds:
+                    run_one(a, suite, ds, s, types, b)
         if "check" in stages and not suite.get("scale"):
             import check
             check.check(a.suite, ds, a.data)

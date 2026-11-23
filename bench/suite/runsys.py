@@ -6,7 +6,8 @@
 # thread pinned to --core (the system's own thread settings at 1), warm (everything in memory), each (query, parameter)
 # --reps times; a row per query holds the median and the minimum. Each answer is compared with the f64 truth (exact
 # types: items differing; approximate: recall) and dumped for check.py.
-# Rows go to results/<suite>/<dataset>/<system>.csv, replacing the rows of the cells this run covers.
+# Rows go to results/<suite>/<dataset>/<system>.csv, replacing the rows of the cells this run covers. --setting runs
+# one build of a system with several (ann_libs.Multi), so that each build can run in a process of its own.
 #
 # The memory-cap axis (--cap; the suite's `caps`): `build` builds a disk system and keeps its index in the work
 # directory (uncapped, several threads). `uncapped` or a fraction of the dataset's size (N x d x 4 bytes) then runs the
@@ -19,7 +20,9 @@
 # the system holds, is recorded as not fitting; an OOM kill is recorded by run.py.
 #
 # At scale (the suite's `scale`): no dumps; exact k-NN and approximate recall are compared with the prep's streaming
-# truth, threshold answers are recorded by size, and each query's last repetition records its storage reads (the
+# truth (a returned bit-identical duplicate of a missed truth item counts as found in the recall: LAION has many
+# duplicate images, and the truth's choice among duplicates straddling the k-th place is arbitrary), threshold answers
+# are recorded by size, and each query's last repetition records its storage reads (the
 # `stats` column: the system's own counters, the bytes its processes read, major faults).
 import argparse
 import csv
@@ -45,7 +48,7 @@ CAP_COLS = COLS + ["cap", "kind", "read_kb", "stats"]
 MEM_COLS = ["cap", "cell", "usage_mib", "anon_mib", "file_mib", "peak_mib", "limit_mib", "failcnt", "oom_kill",
             "major_faults", "read_mib", "detail"]
 STATUS_COLS = ["system", "cap", "cap_bytes", "status", "detail"]
-BUILD_COLS = ["system", "status", "build_s", "threads", "index_gib", "peak_rss_gib", "detail"]
+BUILD_COLS = ["system", "status", "build_s", "threads", "index_gib", "peak_rss_gib", "detail", "setting"]
 
 
 def log(*a):
@@ -59,6 +62,14 @@ def peak_rss_kib():
         if l.startswith("VmHWM:"):
             return int(l.split()[1])
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+
+
+def rss_kib():
+    """This process's resident memory now (VmRSS)."""
+    for l in open("/proc/self/status"):
+        if l.startswith("VmRSS:"):
+            return int(l.split()[1])
+    return 0
 
 
 def merge_csv(path, cols, rows, drop):
@@ -90,6 +101,7 @@ def main():
     ap.add_argument("--build-threads", type=int, default=0, help="0: the cores this process may use")
     ap.add_argument("--keep-work", action="store_true", help="keep the work directory (indexes) after the run")
     ap.add_argument("--cap", default="", help="build | uncapped | a fraction of the dataset's size (the cap axis)")
+    ap.add_argument("--setting", default="", help="a system with several builds: build and run this one only")
     a = ap.parse_args()
     data = data_dir(a.data)
     suite = S.SUITES[a.suite]
@@ -98,6 +110,10 @@ def main():
     cap = bool(a.cap)
     cls = REGISTRY[sname]
     params = suite["params"].get(sname, {})
+    if a.setting:
+        params = dict(params, builds=[b for b in params["builds"] if cls.label(b) == a.setting])
+        if not params["builds"]:
+            sys.exit(f"{sname} has no build {a.setting} in {a.suite}")
     # a system's own step and repetitions (the scans, which take seconds a query under a cap or at scale)
     reps = a.reps or (params.get("cap_reps", suite["caps"]["reps"]) if cap else params.get("reps", suite["reps"]))
     a.step = max(a.step, params.get("cap_step", suite["caps"]["step"]) if cap else params.get("step", 1))
@@ -171,6 +187,23 @@ def scale_diffs(prep, sysobj, ds, f, k, qi, ti, got, exp):
     return rows
 
 
+def duplicate_hits(X, extra, missed):
+    """At scale, approximate recall treats exact ties as found: the returned items outside the truth's top k that
+    have a bit-identical stored vector to a truth item not returned (a duplicate straddling the k-th place, where the
+    truth's choice is arbitrary), matched one to one."""
+    want = {}
+    for j in missed:
+        b = np.asarray(X[j]).tobytes()
+        want[b] = want.get(b, 0) + 1
+    n = 0
+    for i in extra:
+        b = np.asarray(X[i]).tobytes()
+        if want.get(b, 0):
+            want[b] -= 1
+            n += 1
+    return n
+
+
 def snap(sysobj):
     """Counters around one query (outside its timing): the system's own (vexact's reader reads), the storage bytes its
     processes read, and this process's major faults."""
@@ -198,23 +231,26 @@ def status(a, ds, sname, nbytes, st, detail=""):
 
 def build(a, ds, sname, sysobj, threads, fname):
     rdir = results_dir(a.suite, ds)
+    setting = getattr(a, "setting", "")
+    same = lambda r: r["system"] == sname and r.get("setting", "") == setting
     t = time.time()
     try:
         extra = sysobj.build(threads) or {}
     except Unavailable as e:
         log(f"{sname} unavailable: {e}")
         st = "does not fit" if str(e).startswith("does not fit") else "unavailable"
-        merge_csv(os.path.join(rdir, fname), BUILD_COLS, [dict(system=sname, status=st, detail=str(e))],
-                  lambda r: r["system"] == sname)
+        merge_csv(os.path.join(rdir, fname), BUILD_COLS, [dict(system=sname, status=st, detail=str(e), setting=setting)],
+                  same)
         return False
     build_s = time.time() - t
     # the larger of this process's peak and its children's (fit.py, acorn_bench)
     rss = max(peak_rss_kib(), resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss) / 2 ** 20
+    extra = dict(extra, rss_after_build_gib=round(rss_kib() / 2 ** 20, 2))
     log(f"{sname} on {ds}: built in {build_s:.0f} s on {threads} threads; peak RSS {rss:.2f} GiB; {extra}")
     merge_csv(os.path.join(rdir, fname), BUILD_COLS,
               [dict(system=sname, status="ok", build_s=f"{build_s:.1f}", threads=threads,
                     index_gib=f"{sysobj.index_bytes() / 2 ** 30:.3f}", peak_rss_gib=f"{rss:.2f}",
-                    detail=json.dumps(extra))], lambda r: r["system"] == sname)
+                    detail=json.dumps(extra), setting=setting)], same)
     return True
 
 
@@ -294,7 +330,7 @@ def run(a, suite, ds, sname, prep, cls, sysobj, plan, reps, data, cg):
             use_ms = (time.perf_counter() - t0) * 1e3
             setup_rows.append(dict(type=qt, filter=f, setting=setting, set_visible_ms=f"{vis_ms:.2f}",
                                    setting_ms=f"{use_ms:.2f}"))
-            done.add((qt, f))
+            done.add((qt, f, setting))
             base = f"{qt}__{f}__{setting}"
             if dumps:
                 with open(os.path.join(ddir, base + ".json"), "w") as fo:
@@ -362,6 +398,8 @@ def run(a, suite, ds, sname, prep, cls, sysobj, plan, reps, data, cg):
                     exp = expected(qi)
                     if exp is not None:
                         hit = len(np.intersect1d(got, exp))
+                        if scale and qt == "approx" and hit < len(exp):
+                            hit += duplicate_hits(prep.corpus(), np.setdiff1d(got, exp), np.setdiff1d(exp, got))
                         nonmatch = len(got) + len(exp) - 2 * hit
                         rec = hit / len(exp) if len(exp) else 1.0
                         bad += nonmatch
@@ -405,7 +443,7 @@ def run(a, suite, ds, sname, prep, cls, sysobj, plan, reps, data, cg):
                       lambda r: (r["type"], r["filter"], r["setting"]) == key)
     merge_csv(os.path.join(rdir, "caps" if cg is not None else "", f"{sname}{'.cap-' + label if cg is not None else ''}_setup.csv"),
               ["type", "filter", "setting", "set_visible_ms", "setting_ms"], setup_rows,
-              lambda r: (r["type"], r["filter"]) in done)
+              lambda r: (r["type"], r["filter"], r["setting"]) in done)
     if diff_rows:
         merge_csv(os.path.join(rdir, "scale_diffs.csv"), DIFF_COLS, diff_rows, lambda r: r["system"] == sname)
         beyond = sum(int(r["beyond_rounding"]) for r in diff_rows)

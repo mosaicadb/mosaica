@@ -6,7 +6,10 @@
 # time, removed once read), and for every size with fraction f the rows perm_i[:round(f n_i)] of a permutation seeded
 # by the part are kept (sorted), so the sizes are nested and stratified by part. Rows are normalised in f32 and stored
 # as f16 only (corpus16.npy; nothing stores f32 at scale). Queries: nq text embeddings of part 0 (f64, as everywhere),
-# and a learn sample of 100,000 other text rows for the index's dual fit (out of distribution, as VIBE's laion).
+# and a learn sample of 100,000 other text rows for the index's dual fit (out of distribution, as VIBE's laion). A suite
+# may instead give `queries` (text, image, image_part) and `learn` (text, image): the text rows as before, then image
+# embeddings of part image_part (outside the population; queries and learn rows disjoint), queries in that order;
+# meta.json's query_kinds says which query is which.
 #
 # The truth is kept to what speed needs, without an N x nq matrix: the same pass computes each part's similarities
 # with every query (f32 products of the stored f16 vectors) and keeps, per query, the running top K = max(k + 1,
@@ -118,17 +121,40 @@ def prep(suite, name, a):
     N = {s: sum(take[s]) for s in sizes}
     log(f"population of {parts} parts ({sum(counts)} rows, {d} dimensions); sizes {N}")
 
-    # queries and learn sample: text embeddings of part 0
+    # queries and learn sample: text embeddings of part 0, then (the suite's `queries` and `learn`, when they name
+    # images) image embeddings of a part outside the population, in distribution; queries and learn rows are disjoint
+    qs = suite.get("queries", dict(text=nq, image=0))
+    ls = suite.get("learn", dict(text=LEARN, image=0))
+    assert qs["text"] + qs["image"] == nq, (qs, nq)
     tf = download(LAION_URL.format(kind="text", part=0), os.path.join(dl, "text_emb_0.npy"))
     T = np.load(tf, mmap_mode="r")
     rng = np.random.default_rng(SEED)
-    pick = rng.permutation(T.shape[0])[:nq + LEARN]
-    Q = np.asarray(T[np.sort(pick[:nq])], dtype=np.float64)
-    Q /= np.linalg.norm(Q, axis=1, keepdims=True)
-    L = np.asarray(T[np.sort(pick[nq:])], dtype=np.float32)
-    L /= np.linalg.norm(L, axis=1, keepdims=True)
+    pick = rng.permutation(T.shape[0])[:qs["text"] + ls["text"]]
+    qids = [np.sort(pick[:qs["text"]])]
+    Q = [np.asarray(T[qids[0]], dtype=np.float64)]
+    L = [np.asarray(T[np.sort(pick[qs["text"]:])], dtype=np.float32)]
     del T
     os.remove(tf)
+    if qs["image"] or ls["image"]:
+        ip = qs["image_part"]
+        if ip < parts:
+            sys.exit(f"the image queries' part {ip} is inside the population of {parts} parts")
+        imf = download(LAION_URL.format(kind="img", part=ip), os.path.join(dl, f"img_emb_{ip}.npy"))
+        I = np.load(imf, mmap_mode="r")
+        pick = np.random.default_rng(SEED + 1).permutation(I.shape[0])[:qs["image"] + ls["image"]]
+        qids.append(np.sort(pick[:qs["image"]]))
+        Q.append(np.asarray(I[qids[1]], dtype=np.float64))
+        L.append(np.asarray(I[np.sort(pick[qs["image"]:])], dtype=np.float32))
+        del I
+        os.remove(imf)
+    Q = np.concatenate(Q)
+    Q /= np.linalg.norm(Q, axis=1, keepdims=True)
+    L = np.concatenate(L)
+    L /= np.linalg.norm(L, axis=1, keepdims=True)
+    query_kinds = ["text"] * qs["text"] + ["image"] * qs["image"]
+    qsrc = dict(text=dict(file="text_emb_0.npy", rows=qids[0].tolist()))
+    if qs["image"]:
+        qsrc["image"] = dict(file=f"img_emb_{qs['image_part']}.npy", rows=qids[1].tolist())
     Q32 = Q.astype(np.float32)
 
     outs, tops, vis, ftops, offs = {}, {}, {}, {}, {}
@@ -136,7 +162,7 @@ def prep(suite, name, a):
         out = prep_dir(a.data, s)
         os.makedirs(out, exist_ok=True)
         np.save(os.path.join(out, "queries.npy"), Q)
-        np.save(os.path.join(out, "query_ids.npy"), np.sort(pick[:nq]))
+        np.save(os.path.join(out, "query_ids.npy"), np.concatenate(qids))
         np.save(os.path.join(out, "learn.npy"), L)
         outs[s] = np.lib.format.open_memmap(os.path.join(out, "corpus16.npy.part"), mode="w+", dtype=np.float16,
                                             shape=(N[s], d))
@@ -208,7 +234,8 @@ def prep(suite, name, a):
             nv = int(vis[s][f].sum())
             finish(ftops[s][f], nv, fk, fshares, f"_{f}")
             fm[f] = dict(kind="random", share=S.FILTERS[f]["share"], n=nv, k=fk, shares=fshares)
-        meta = dict(name=s, N=N[s], d=d, nq=nq, query_kinds=["text"] * nq, k=ks, shares=shares, filters=fm,
+        meta = dict(name=s, N=N[s], d=d, nq=nq, query_kinds=query_kinds, query_source=qsrc,
+                    learn=dict(text=ls["text"], image=ls["image"]), k=ks, shares=shares, filters=fm,
                     source="laion-scale", ood=True, scale=True, truth_queries=list(range(nq)), order_depth=100,
                     parts=parts, fraction=DATASETS[s]["fraction"],
                     truth="streaming top-K per query in f32 over the stored f16 vectors; thresholds are midpoints")

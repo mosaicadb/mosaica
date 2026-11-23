@@ -62,6 +62,16 @@ DATASETS.update({
     "laion-s200k": laion_scale(2, 0.1, 200_090),
     "laion-s500k": laion_scale(2, 0.25, 500_224),
     "laion-s1m": laion_scale(2, 0.5, 1_000_448),
+    # the size suite (scale-size): the first 10 parts (9,646,707 rows), nested 0.48M in 0.96M in 1.93M in 4.82M in 9.65M, with text and image
+    # queries (the image queries from part 10, outside the population)
+    "laion-p10-500k": laion_scale(10, 0.05, 482_332),
+    "laion-p10-1m": laion_scale(10, 0.1, 964_673),
+    "laion-p10-2m": laion_scale(10, 0.2, 1_929_345),
+    "laion-p10-5m": laion_scale(10, 0.5, 4_823_354),
+    "laion-p10-10m": laion_scale(10, 1.0, 9_646_707),
+    # its end-to-end test: part 0 only, 20k in 50k, image queries from part 1
+    "laion-p1-20k": laion_scale(1, 0.02, 20_009),
+    "laion-p1-50k": laion_scale(1, 0.05, 50_022),
 })
 
 

@@ -261,8 +261,48 @@ COMPARE = dict(
     public=dict(QUICK["public"], datasets={"vibe": [], "annb": []}),
 )
 
+# How query time grows with the corpus: one LAION population (the first 10 parts) at 0.5M, 1M, 2M, 5M and 10M rows,
+# nested and stratified by part, unfiltered, speed only. Queries: 100 text embeddings (out of distribution, as VIBE's
+# laion) then 100 held-out image embeddings of part 10 (in distribution); the learn sample of vexact's dual fit is half
+# text, half images of part 10 (rows not used as queries). vexact in memory (fitted here with fit.py, not from DATA/fit),
+# exact k-NN, threshold and approximate k-NN; faiss HNSW over f16, faiss IVF-PQ fast scan with an f16 refine and nlist
+# by N, and pynndescent's two graphs, approximate k-NN only. Grids as the compare suite's (IVF-PQ's nprobe to 1,024).
+# Each system's process runs under a memory cap (`mem_max`, with `swap_max` of swap; run.py), a system with several
+# builds runs each in a process of its own (`split_builds`), and a process past `timeout_h` hours is stopped.
+SIZE_IVFPQ_GRID = [dict(nprobe=p, k_factor=kf) for kf in (4, 16, 64, 256)
+                   for p in (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024)]
+
+
+def size_suite(name, datasets, image_part, learn):
+    cp = COMPARE["params"]
+    return dict(
+        name=name, scale=True, datasets=datasets, nq=200, reps=5,
+        queries=dict(text=100, image=100, image_part=image_part), learn=learn,
+        types=dict(exact=dict(k=[10]), threshold=dict(shares=[1e-4, 1e-2]), approx=dict(k=[10])),
+        filters=["none"],
+        filtered=dict(exact=dict(k=[10]), threshold=dict(shares=[1e-2]), approx=dict(k=[10])),
+        approx_unfiltered=True,
+        systems=dict(exact=dict(ours=["vexact"]), threshold=dict(ours=["vexact"]),
+                     approx=dict(ours=["vexact"], standard=["faiss-hnsw"],
+                                 unfiltered=["faiss-ivfpqfs", "pynndescent"])),
+        params=dict(SYSTEM_PARAMS,
+                    vexact={k: v for k, v in cp["vexact"].items() if k != "fit_from"},
+                    **{"faiss-hnsw": dict(cp["faiss-hnsw"], storage="f16"),
+                       "faiss-ivfpqfs": dict(nlist="by-n", refine="f16", approx=SIZE_IVFPQ_GRID),
+                       "pynndescent": cp["pynndescent"]}),
+        only={}, overrides={}, public=dict(datasets={"vibe": [], "annb": []}), caps=dict(datasets=[]),
+        mem_max="40G", swap_max="2G", split_builds=True, timeout_h=6,
+    )
+
+
+SCALE_SIZE = size_suite("scale-size", ["laion-p10-500k", "laion-p10-1m", "laion-p10-2m", "laion-p10-5m",
+                                       "laion-p10-10m"], 10, dict(text=50_000, image=50_000))
+# the same code on part 0 (20k in 50k), image queries from part 1, to test the path end to end
+SCALE_SIZE_TEST = size_suite("scale-size-test", ["laion-p1-20k", "laion-p1-50k"], 1, dict(text=5_000, image=5_000))
+
 SUITES = {"quick": QUICK, "full": FULL, "scale": SCALE, "scale-test": SCALE_TEST, "order": ORDER,
-          "order-default": ORDER_DEFAULT, "compare": COMPARE}
+          "order-default": ORDER_DEFAULT, "compare": COMPARE,
+          "scale-size": SCALE_SIZE, "scale-size-test": SCALE_SIZE_TEST}
 
 
 def types_for(suite, dataset):

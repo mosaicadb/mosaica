@@ -350,6 +350,67 @@ capped runs built in memory, then moved the vectors to a file).
 - `fit.py` fits its k-means on a 200,000-row sample, whatever N.
 - Build memory above 3M is unmeasured (`rust/REPORT_SCALING.md` stops there).
 
+## How query time grows with N (`scale-size`, `scale-size-test`)
+
+Speed only, unfiltered: how each system's time per query grows as the corpus goes from half a million rows to ten
+million, all in memory on one machine. The answer is in `results/scale-size/REPORT.md` and `scale_size.png`.
+
+**Sizes.** One population, the first 10 parts of LAION-400M (9,646,707 rows: some parts are shorter than 1,000,448),
+taken by `prep_scale.py` exactly as the scale suite takes its sizes: 5%, 10%, 20%, 50% and 100% of every part's rows,
+nested and stratified by part, so `laion-p10-500k`, `-1m`, `-2m`, `-5m` and `-10m` hold 482,332, 964,673, 1,929,345,
+4,823,354 and 9,646,707 rows (the names round). Each size is its own f16 file, 17.9 GB in all.
+
+**Queries.** 200 in one set: queries 0-99 are text embeddings of part 0 (out of distribution, as VIBE's laion and the
+scale suite), queries 100-199 image embeddings of part 10, outside the population (in distribution). `meta.json`
+records the kind of each (`query_kinds`) and the rows they came from (`query_source`); the plot and the report split
+every figure by kind, so each is a median over 100 queries. The truth for all 200 comes from the same streaming pass
+as the scale suite's (top 100, k-NN boundaries, thresholds at 0.01% and 1%); on the 50k test set it agrees exactly
+with a brute-force f64 top 10, and every threshold answers its share. vexact's learn sample is mixed to match the
+queries: 50,000 other text rows of part 0 and 50,000 other image rows of part 10 (none of them a query).
+
+**Recall and duplicates.** LAION holds many exact duplicate images. Where bit-identical vectors straddle the 10th
+place, the truth's choice among them is arbitrary, and on the 20k test set it alone held every system below recall
+0.997. At scale, approximate recall therefore counts a returned item as found when its stored vector is bit-identical
+to a truth item that was not returned, matched one to one (`runsys.py`, `duplicate_hits`; it applies to the `scale`
+suites too). Exact k-NN's `nonmatch` is unchanged: items differing from the streaming truth are examined in
+`scale_diffs.csv` as before.
+
+**Systems** (`suites.py`, `size_suite`):
+
+- **vexact** in memory (not disk mode): fitted here by `fit.py --basis dual --query-sample learn.npy` on 8 threads,
+  as the adapter does when no `fit_from` is given, then encoded; exact k-NN (k = 10), threshold (0.01% and 1%) and
+  approximate k-NN over the compare suite's psi grid (1.5 to 9). The fit and saved index live in the work directory
+  and are removed after each size's run.
+- **faiss HNSW** over f16 (`IndexHNSWSQ` QT_fp16) at every size, M 16, efConstruction 200, ef 10 to 16,384.
+- **faiss IVF-PQ fast scan**: the compare suite's `PQ{d/2}x4fs`, but the refine reranks on f16 vectors
+  (`IndexRefine` over `IndexScalarQuantizer` QT_fp16, not `IndexRefineFlat`), so the 10M index is half the size;
+  nlist the power of two nearest 4 sqrt(N) (2,048, 4,096, 4,096, 8,192, 16,384), trained on max(200,000, 40 nlist)
+  rows; nprobe 1 to 1,024 by k_factor 4, 16, 64 and 256.
+- **pynndescent**: the compare suite's NN-40 and NN-80-accurate graphs over an f32 copy of the vectors in memory,
+  each build in a process of its own (`split_builds`; its rows carry the build as `setting`).
+
+Approximate k-NN for all four; exact and threshold for vexact only. The protocol is the compare suite's: one query at
+a time on core 11, 5 repetitions, a query's figure the median of its 5, a cell's the median over the kind's queries;
+builds on cores 0-7. Each system's process runs under `systemd-run --user --scope -p MemoryMax=40G
+-p MemorySwapMax=2G` (the suite's `mem_max` and `swap_max`): an OOM kill is recorded as `does not fit` in
+`builds.csv`. A process still running after 6 hours (`timeout_h`) is stopped by pid and recorded as `not run`.
+`builds.csv` holds each build's time, peak RSS (with vexact's fit.py), the index's size and the process's resident
+memory after the build (`rss_after_build_gib` in `detail`).
+
+`plot_scale.py` draws `scale_size.png` (log-log, rows against ms per query; per kind: approximate k-NN at recall 0.9,
+0.95 and 0.99, the fastest grid point whose mean recall over that kind's queries reaches the target, a gap and a
+hollow marker at the best point where it does not; and vexact's exact and threshold queries) and writes `REPORT.md`
+with the same numbers, the log-log slope from the smallest size to the largest, and the builds.
+
+```bash
+export SUITE_DATA=...                                  # about 18 GB for the corpora, 23 GB more during the 10M run
+python3 -I bench/suite/run.py scale-size-test --stages prep,run --core 11 --build-cores 0-7   # 20k and 50k, 3 GB download
+python3 -I bench/suite/plot_scale.py bench/suite/results/scale-size-test scale-size-test
+python3 -I bench/suite/run.py scale-size --stages prep                # 12 parts downloaded one at a time, about 30 min
+python3 -I bench/suite/run.py scale-size --stages run --core 11 --build-cores 0-7 --datasets laion-p10-500k
+python3 -I bench/suite/plot_scale.py                                  # results/scale-size/
+```
+
 ## Status
 
 The quick suite's exact, threshold and filtered cells were run on a 4-core cloud VM (Xeon at 2.1 GHz with AVX-512,
