@@ -895,7 +895,7 @@ pub fn levels2(c: &Ctx2, reps: usize) {
         let mut sv = State::default();
         for ci in 0..ix.k() {
             let (mut a, mut b, mut iv) = (Vec::new(), Vec::new(), Vec::new());
-            let mut out = RunOut { rows_in: &mut a, pend: &mut b, iv: if sweep { None } else { Some(&mut iv) } };
+            let mut out = RunOut::new(&mut a, &mut b, if sweep { None } else { Some(&mut iv) });
             unsafe { run_cluster(ix, ci, &pr, pr.gq[ix.cl[ci].g].get().unwrap(), &mut cqs[ci], &cands[ci], t, mode(nl - 1), false, &mut sv, &mut st, &mut out) };
         }
         for l in 0..nl {
@@ -916,7 +916,7 @@ pub fn levels2(c: &Ctx2, reps: usize) {
             for ci in (0..passes).flat_map(|_| 0..ix.k()) {
                 iv.clear();
                 let (mut a, mut b) = (Vec::new(), Vec::new());
-                let mut out = RunOut { rows_in: &mut a, pend: &mut b, iv: if sweep { None } else { Some(&mut iv) } };
+                let mut out = RunOut::new(&mut a, &mut b, if sweep { None } else { Some(&mut iv) });
                 unsafe { run_cluster(ix, ci, &pr, pr.gq[ix.cl[ci].g].get().unwrap(), &mut cqs[ci], &cands[ci], t, mode(nlv - 1), false, &mut sv, &mut st, &mut out) };
             }
             let ghz = (unsafe { core::arch::x86_64::_rdtsc() } - c0) as f64 / (tm.s() * 1e9);

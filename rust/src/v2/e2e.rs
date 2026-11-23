@@ -5105,7 +5105,7 @@ fn oracle_c(c: &WidthCall, l: usize) -> f64 {
     let (mut sv, mut rin, mut pend, mut iv) = (State::default(), Vec::new(), Vec::new(), Vec::new());
     let mut cq = open_cluster(ix, ci, c.gq, pr, c.cq.qm as f64, Plan::default(), false);
     cq.ddial = [1.0; NDL_MAX];
-    let mut ro = RunOut { rows_in: &mut rin, pend: &mut pend, iv: Some(&mut iv) };
+    let mut ro = RunOut::new(&mut rin, &mut pend, Some(&mut iv));
     unsafe { run_cluster(ix, ci, pr, c.gq, &mut cq, &cands, f64::NAN, Mode2::Interval(l), false, &mut sv, &mut st, &mut ro) };
     let (mut n, mut sd, mut se, mut sdd, mut sde) = (0f64, 0f64, 0f64, 0f64, 0f64);
     for x in &iv {
@@ -5262,8 +5262,8 @@ fn study_w_principled() {
                                     let (mut rin, mut pend) = (Vec::new(), Vec::new());
                                     let mut cq = open_cluster(&ix, ci, gq, &pr, qm, plan, plan.int_det);
                                     cq.ddial[..ndl].copy_from_slice(&r.dial[..ndl]);
-                                    cq.rand_levels = false;
-                                    let mut ro = RunOut { rows_in: &mut rin, pend: &mut pend, iv: None };
+                                    cq.rand_levels = RandLevels::Never;
+                                    let mut ro = RunOut::new(&mut rin, &mut pend, None);
                                     unsafe { run_cluster(&ix, ci, &pr, gq, &mut cq, &[idx], r.t, Mode2::Thr, false, &mut sv, &mut st, &mut ro) };
                                     let kept = !rin.is_empty() || !pend.is_empty();
                                     let lv = (0..nl).find(|&l| st.dec_out[l] > 0);
@@ -5276,7 +5276,7 @@ fn study_w_principled() {
                                         let mut iv = Vec::new();
                                         let mut cq = open_cluster(&ix, ci, gq, &pr, qm, plan, false);
                                         cq.ddial = [1.0; NDL_MAX];
-                                        let mut ro = RunOut { rows_in: &mut rin, pend: &mut pend, iv: Some(&mut iv) };
+                                        let mut ro = RunOut::new(&mut rin, &mut pend, Some(&mut iv));
                                         unsafe { run_cluster(&ix, ci, &pr, gq, &mut cq, &[idx], f64::NAN, Mode2::Interval(l), false, &mut sv, &mut st, &mut ro) };
                                         *zl = iv.first().map_or(f64::NAN, |x| (sc - (x.1 as f64 + x.2 as f64) / 2.0) / r.tau[l]);
                                     }
@@ -5304,7 +5304,7 @@ fn study_w_principled() {
                                         let (mut sv, mut rin, mut pend, mut iv) = (State::default(), Vec::new(), Vec::new(), Vec::new());
                                         let mut cq = open_cluster(&ix, ci, gq, &pr, qm, plan, false);
                                         cq.ddial = [1.0; NDL_MAX];
-                                        let mut ro = RunOut { rows_in: &mut rin, pend: &mut pend, iv: Some(&mut iv) };
+                                        let mut ro = RunOut::new(&mut rin, &mut pend, Some(&mut iv));
                                         unsafe { run_cluster(&ix, ci, &pr, gq, &mut cq, &cands, f64::NAN, Mode2::Interval(l), false, &mut sv, &mut st, &mut ro) };
                                         for x in &iv {
                                             el[x.0 as usize - c.r0] = (x.1 as f64 + x.2 as f64) / 2.0;

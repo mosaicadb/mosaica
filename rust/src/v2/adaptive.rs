@@ -542,7 +542,7 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
                     let mut rk = KnnReader::new(ix, &prk, vis, 10, plan, Stats::new(nl)).with_width(PSI).lean();
                     let mut cq = rk.open_at_width(ci, qm, coef(ci), t);
                     let gq = prk.gq[ix.cl[ci].g].get().unwrap();
-                    unsafe { run_cluster(ix, ci, &prk, gq, &mut cq, &cands, t, Mode2::Thr, false, &mut sv, &mut Stats::new(nl), &mut RunOut { rows_in: &mut rows_in, pend: &mut pend, iv: None }) };
+                    unsafe { run_cluster(ix, ci, &prk, gq, &mut cq, &cands, t, Mode2::Thr, false, &mut sv, &mut Stats::new(nl), &mut RunOut::new(&mut rows_in, &mut pend, None)) };
                     if pend.is_empty() {
                         continue;
                     }
@@ -553,12 +553,12 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
                     for side in [jn % 2, 1 - jn % 2] {
                         let mut cq = rr.open_at_width(ci, qm, coef(ci), t);
                         let gq = prr.gq[ix.cl[ci].g].get().unwrap();
-                        cq.rand_levels = side == 0;
+                        cq.rand_levels = if side == 0 { RandLevels::All } else { RandLevels::Never };
                         let (mut rows_in, mut pend, mut st) = (Vec::new(), Vec::new(), Stats::new(nl));
                         let mut top = KnnReader::new(ix, &prr, vis, 10, plan, Stats::new(nl));
                         top.prime(t);
                         let t0 = Instant::now();
-                        unsafe { run_cluster(ix, ci, &prr, gq, &mut cq, &left, t, Mode2::Thr, false, &mut sv, &mut st, &mut RunOut { rows_in: &mut rows_in, pend: &mut pend, iv: None }) };
+                        unsafe { run_cluster(ix, ci, &prr, gq, &mut cq, &left, t, Mode2::Thr, false, &mut sv, &mut st, &mut RunOut::new(&mut rows_in, &mut pend, None)) };
                         if side == 0 {
                             top.score_rows(&rows_in);
                             top.score_rows(&pend);

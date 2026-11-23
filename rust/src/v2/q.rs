@@ -859,16 +859,19 @@ pub struct CQ2 {
     /// per deterministic level, the factor on the item intervals' upper half-width: the query's (`Prep2::dial`), or
     /// the cluster's level width (`set_width`)
     pub ddial: [f32; NDL_MAX],
-    /// Thr mode reads the randomised levels (the default); else the rows left by the deterministic levels go straight
-    /// to `RunOut::pend` (approximate k-NN's reader, `KnnReader::lean` and `KnnReader::gated`), unless `gate` sends
-    /// them on
-    pub rand_levels: bool,
-    /// Without `rand_levels`: the price of the randomised levels against the survivors' stored vectors, which decides
-    /// after the deterministic levels whether they are read (`RandGate::enters`); None: never
-    pub gate: Option<RandGate>,
-    /// The rows left undecided by the deterministic levels when the gate decided, and whether it sent them on
-    pub live_det: usize,
-    pub entered: bool,
+    /// which randomised levels Thr mode reads
+    pub rand_levels: RandLevels,
+}
+
+/// The randomised levels a threshold read of a cluster (`Mode2::Thr`) reads: every one (the default); none, the rows
+/// the deterministic levels leave going to `RunOut::pend` (approximate k-NN's lean reader, `KnnReader::lean`); or every
+/// one when the gate says they pay on the rows the deterministic levels leave, decided once those are read
+/// (`RandGate::enters`; the decision in `RunOut::gated`), else none (`KnnReader::gated`).
+#[derive(Clone, Copy, Debug)]
+pub enum RandLevels {
+    All,
+    Never,
+    Gated(RandGate),
 }
 
 /// What reading the randomised levels costs a cluster of approximate k-NN against scoring the rows its deterministic
@@ -881,23 +884,23 @@ pub struct CQ2 {
 pub struct RandGate {
     pub row_us: [f64; 4],
     pub io_us: f64,
-    pub rows: usize,
     pub rcl_us: f64,
     pub rrow_us: f64,
     pub rot_us: f64,
 }
 
 impl RandGate {
-    /// What reading the randomised levels saves on `live` rows past the deterministic levels, before the rotations:
-    /// their stored vectors against the randomised levels' rows and tables.
-    pub fn saving(&self, live: usize) -> f64 {
-        let v = crate::v2::adaptive::Measured::row_at_share(&self.row_us, live, self.rows) + self.io_us;
+    /// What reading the randomised levels saves on `live` rows past the deterministic levels of a cluster of `rows`
+    /// rows, before the rotations: their stored vectors against the randomised levels' rows and tables.
+    pub fn saving(&self, live: usize, rows: usize) -> f64 {
+        let v = crate::v2::adaptive::Measured::row_at_share(&self.row_us, live, rows) + self.io_us;
         live as f64 * (v - self.rrow_us) - self.rcl_us
     }
 
-    /// Whether the randomised levels are read on `live` rows: when they save more than the rotations still cost.
-    pub fn enters(&self, live: usize) -> bool {
-        live > 0 && self.saving(live) > self.rot_us
+    /// Whether the randomised levels are read on `live` rows of a cluster of `rows` rows: when they save more than the
+    /// rotations still cost.
+    pub fn enters(&self, live: usize, rows: usize) -> bool {
+        live > 0 && self.saving(live, rows) > self.rot_us
     }
 
     /// Whether they can save anything on any rows: when a stored vector at some visible share costs more than a row
@@ -1054,7 +1057,7 @@ pub fn cluster_q2w(ix: &Index2, ci: usize, gq: &GQ2, pr: &Prep2, qm: f64, want_w
     let ewdet = (12.0 * U * (gq.l1det + a.abs() * c.l1m[0] as f64) + 1e-30) as f32;
     let fixed = a.abs() * c.mn * c.da() + gp.e_inv * (pr.qn + a.abs() * c.mn) * c.rmax + 4e-6;
     // ewj is NaN until the randomised levels' inputs are in, so that an interval read before them is no interval
-    let mut cq = CQ2 { qm: qm as f32, alr, dwa, nd, fixed: fixed as f32, ewdet, ewj: [f32::NAN; J], w, rand: false, luts: (0..ix.meta.nl()).map(|_| None).collect(), gtab: false, repack: 0.0, tol: 0.0, ddec: ix.meta.ddec, int: None, ddial: std::array::from_fn(|l| pr.dial.get(l).copied().unwrap_or(1.0)), rand_levels: true, gate: None, live_det: 0, entered: false };
+    let mut cq = CQ2 { qm: qm as f32, alr, dwa, nd, fixed: fixed as f32, ewdet, ewj: [f32::NAN; J], w, rand: false, luts: (0..ix.meta.nl()).map(|_| None).collect(), gtab: false, repack: 0.0, tol: 0.0, ddec: ix.meta.ddec, int: None, ddial: std::array::from_fn(|l| pr.dial.get(l).copied().unwrap_or(1.0)), rand_levels: RandLevels::All };
     if let Some(rot) = gq.rot.get() {
         cq.fill_rand(ix, ci, rot);
     }
@@ -1457,6 +1460,22 @@ pub struct RunOut<'a> {
     pub rows_in: &'a mut Vec<u32>,
     pub pend: &'a mut Vec<u32>,
     pub iv: Option<&'a mut Vec<(u32, f32, f32, u8)>>,
+    /// what the gate decided (`RandLevels::Gated`), once the deterministic levels are read
+    pub gated: Option<Gated>,
+}
+
+impl<'a> RunOut<'a> {
+    pub fn new(rows_in: &'a mut Vec<u32>, pend: &'a mut Vec<u32>, iv: Option<&'a mut Vec<(u32, f32, f32, u8)>>) -> RunOut<'a> {
+        RunOut { rows_in, pend, iv, gated: None }
+    }
+}
+
+/// A gate's decision on a cluster (`RandLevels::Gated`): the rows its deterministic levels left undecided, and whether
+/// it sent them through the randomised levels.
+#[derive(Clone, Copy, Debug)]
+pub struct Gated {
+    pub live: usize,
+    pub entered: bool,
 }
 
 #[inline(always)]
@@ -1959,8 +1978,11 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
     let mut live = cands.len();
     // the levels read: in Thr mode without the randomised levels (`CQ2::rand_levels`), the deterministic ones, whose
     // survivors then go to out.pend, or every level when the gate sends the survivors on (decided after them)
-    let gated = mode == Mode2::Thr && !cq.rand_levels && cq.gate.is_some();
-    let mut nrun = if mode == Mode2::Thr && !cq.rand_levels && !gated { ndl } else { nl };
+    let gate = match cq.rand_levels {
+        RandLevels::Gated(g) if mode == Mode2::Thr => Some(g),
+        _ => None,
+    };
+    let mut nrun = if mode == Mode2::Thr && matches!(cq.rand_levels, RandLevels::Never) { ndl } else { nl };
     for l in 0..nrun {
         if nsurv == 0 {
             break;
@@ -2515,10 +2537,10 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         st.cyc[P_COMPACT] += tick() - tc;
         st.lcyc[l] += _rdtsc() - tl0;
         let _ = nr;
-        if gated && l + 1 == ndl {
-            cq.live_det = live;
-            cq.entered = cq.gate.is_some_and(|g| g.enters(live));
-            if !cq.entered {
+        if let Some(g) = gate.filter(|_| l + 1 == ndl) {
+            let entered = g.enters(live, c.r1 - c.r0);
+            out.gated = Some(Gated { live, entered });
+            if !entered {
                 nrun = ndl;
                 break;
             }
@@ -3792,7 +3814,7 @@ pub fn run_planned(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, pre: &[Pre], use_
                             let mut cq = open_cluster(ix, ci, gq, pr, qm, pl, pl.int_det);
                             acc.st.cyc[P_CLSETUP] += tick() - tq;
                             let mut ivv = Vec::new();
-                            let mut out = RunOut { rows_in: &mut acc.rows, pend: &mut pend, iv: if o.want_iv { Some(&mut ivv) } else { None } };
+                            let mut out = RunOut::new(&mut acc.rows, &mut pend, if o.want_iv { Some(&mut ivv) } else { None });
                             unsafe { run_cluster(ix, ci, pr, gq, &mut cq, &cands, t, Mode2::Thr, o.verify, &mut sv, &mut acc.st, &mut out) };
                             sv.recycle(&mut cq);
                             acc.iv.extend(ivv);
@@ -3912,7 +3934,7 @@ impl<'a> Refiner<'a> {
             let cands: Vec<u32> = g.iter().map(|x| x.2 - c.r0 as u32).collect();
             let (mut rin, mut pend) = (Vec::new(), Vec::new());
             iv.clear();
-            let mut o = RunOut { rows_in: &mut rin, pend: &mut pend, iv: Some(&mut iv) };
+            let mut o = RunOut::new(&mut rin, &mut pend, Some(&mut iv));
             unsafe { run_cluster(ix, ci, pr, gq, cq, &cands, f64::NAN, Mode2::Interval(lv), false, &mut self.sv, st, &mut o) };
             // nothing is decided at a threshold of NaN, so every row's interval comes back, in row order
             assert_eq!(iv.len(), g.len(), "an interval for every row refined");
@@ -3950,7 +3972,7 @@ pub fn probe(ix: &Index2, pr: &Prep2, clusters: Vec<usize>, vis: Option<&Vis2>, 
         let qm = pr.qm(ix, ci);
         let mut cq = cluster_q2(ix, ci, gq, pr, qm);
         let (mut rin, mut pend) = (Vec::new(), Vec::new());
-        let mut out = RunOut { rows_in: &mut rin, pend: &mut pend, iv: Some(&mut iv) };
+        let mut out = RunOut::new(&mut rin, &mut pend, Some(&mut iv));
         unsafe { run_cluster(ix, ci, pr, gq, &mut cq, &cands, f64::NAN, Mode2::Interval(level), false, &mut sv, st, &mut out) };
         if nvis >= budget {
             break;
@@ -4393,11 +4415,9 @@ pub struct KnnReader<'a> {
     z: (f64, f64, f64),
     /// psi of the deterministic levels' width (`with_width`)
     width: Option<f64>,
-    /// the index path reads the randomised levels (else `lean`)
-    rand: bool,
-    /// lean, the randomised levels' price per cluster (`gated`): the stored vectors' and the randomised levels' costs,
-    /// a group's rotations, and per group the savings its clusters forwent while it was not rotated
-    gate: Option<RandGate>,
+    /// the randomised levels the index path reads (`lean`, `gated`); gated, per group the savings its clusters forwent
+    /// while it was not rotated
+    rand: RandLevels,
     lost: Vec<f64>,
     /// the clusters whose gate decided, and of those, sent their survivors through the randomised levels
     pub gated_cl: usize,
@@ -4442,13 +4462,13 @@ impl<'a> KnnReader<'a> {
     pub fn new(ix: &'a Index2, pr: &'a Prep2, vis: Option<&'a Vis2>, kk: usize, plan: Plan, st: Stats) -> KnnReader<'a> {
         assert!(matches!(ix.full, Full2::Real { .. }), "approximate k-NN scores from stored vectors");
         let top = TopK { kk, h: std::collections::BinaryHeap::with_capacity(kk + 1) };
-        KnnReader { ix, pr, vis, kk, plan, top, sv: State::take(), rows_in: Vec::new(), pend: Vec::new(), flat: Vec::new(), zcl: Vec::new(), z: (0.0, 0.0, 0.0), width: None, rand: true, gate: None, lost: Vec::new(), gated_cl: 0, rand_cl: 0, qq: None, coef: None, cands: Vec::new(), cut: None, st }
+        KnnReader { ix, pr, vis, kk, plan, top, sv: State::take(), rows_in: Vec::new(), pend: Vec::new(), flat: Vec::new(), zcl: Vec::new(), z: (0.0, 0.0, 0.0), width: None, rand: RandLevels::All, lost: Vec::new(), gated_cl: 0, rand_cl: 0, qq: None, coef: None, cands: Vec::new(), cut: None, st }
     }
 
     /// The reader with the index path ending at the deterministic levels: the rows they leave are scored from their
-    /// stored vectors, with no randomised level read, so no group is rotated (`CQ2::rand_levels`).
+    /// stored vectors, with no randomised level read, so no group is rotated (`RandLevels::Never`).
     pub fn lean(mut self) -> KnnReader<'a> {
-        self.rand = false;
+        self.rand = RandLevels::Never;
         self
     }
 
@@ -4459,8 +4479,8 @@ impl<'a> KnnReader<'a> {
     /// have had are summed, and the cluster whose saving takes the sum to the rotations' cost rotates it.
     pub fn gated(mut self, row_us: [f64; 4], rcl_us: f64, rrow_us: f64, rot_us: f64) -> KnnReader<'a> {
         let io_us = if self.ix.own_rows().is_some_and(|r| r.priced()) { self.plan.io_us } else { 0.0 };
-        self.rand = false;
-        self.gate = Some(RandGate { row_us, io_us, rows: 0, rcl_us, rrow_us, rot_us }).filter(|g| g.can_pay());
+        let g = RandGate { row_us, io_us, rcl_us, rrow_us, rot_us };
+        self.rand = if g.can_pay() { RandLevels::Gated(g) } else { RandLevels::Never };
         self.lost = vec![0.0; self.ix.groups.len()];
         self
     }
@@ -4632,21 +4652,23 @@ impl<'a> KnnReader<'a> {
                 let gq = get_gq2(ix, pr, c.g, &mut self.st);
                 let tq = tick();
                 let mut cq = open_cluster(ix, ci, gq, pr, qm, self.plan, self.plan.int_det);
-                cq.rand_levels = self.rand;
                 if let Some(psi) = self.width {
                     self.width(ci, gq, &mut cq, psi, coef, t);
                 }
                 let rotated = gq.rot.get().is_some();
-                cq.gate = self.gate.map(|g| RandGate { rows: c.r1 - c.r0, rot_us: if rotated { 0.0 } else { (g.rot_us - self.lost[c.g]).max(0.0) }, ..g });
+                cq.rand_levels = match self.rand {
+                    RandLevels::Gated(g) => RandLevels::Gated(RandGate { rot_us: if rotated { 0.0 } else { (g.rot_us - self.lost[c.g]).max(0.0) }, ..g }),
+                    r => r,
+                };
                 self.st.cyc[P_CLSETUP] += tick() - tq;
-                let mut out = RunOut { rows_in: &mut self.rows_in, pend: &mut self.pend, iv: None };
+                let mut out = RunOut::new(&mut self.rows_in, &mut self.pend, None);
                 unsafe { run_cluster(ix, ci, pr, gq, &mut cq, &cands, t, Mode2::Thr, false, &mut self.sv, &mut self.st, &mut out) };
-                if let Some(g) = cq.gate.filter(|_| cq.live_det > 0) {
+                if let (RandLevels::Gated(g), Some(d)) = (cq.rand_levels, out.gated.filter(|d| d.live > 0)) {
                     self.gated_cl += 1;
-                    self.rand_cl += cq.entered as usize;
+                    self.rand_cl += d.entered as usize;
                     // a cluster of a group not rotated whose randomised levels would have saved adds to its group's sum
-                    if !rotated && !cq.entered {
-                        self.lost[c.g] += g.saving(cq.live_det).max(0.0);
+                    if !rotated && !d.entered {
+                        self.lost[c.g] += g.saving(d.live, c.r1 - c.r0).max(0.0);
                     }
                 }
                 self.sv.recycle(&mut cq);
