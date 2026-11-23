@@ -2480,6 +2480,68 @@ fn approximate_knn_reads_the_randomised_levels_when_they_pay() {
     assert!(past > 0 && entered > 0, "{past} rows passed the deterministic levels, {entered} clusters entered the randomised levels at the cheap costs");
 }
 
+/// The gate decides each index-path cluster on the rows its deterministic levels leave and on what its group's
+/// rotations still cost (`q::RandGate`, `KnnReader::gated`): synth4k's clusters read on the index path at certified
+/// widths (so that the k best, and each cluster's rows past the deterministic levels, do not depend on the gate), with
+/// a stored vector at 1, a row through the randomised levels at 0.5 and their fixed cost set so that the clusters with
+/// the fewest such rows save nothing, and the rotations above what any one cluster saves: a group is rotated only once
+/// the savings its clusters forwent add up (paid down cluster by cluster), and once it is, its clusters enter on their
+/// own rows alone. Every decision is the rule's, replayed from the rows each cluster left.
+#[test]
+fn the_gate_weighs_live_rows_and_pays_the_rotations_down() {
+    let f = fixture();
+    let ix = &f.ix;
+    let (ndl, nl, ng) = (ix.meta.ndl(), ix.meta.nl(), ix.groups.len());
+    // per cluster read, in order: its group, its rows, the rows past its deterministic levels, whether the gate decided
+    // and whether it entered
+    let run = |q: &[f32], rcl: f64, rot: f64| -> Vec<(usize, usize, usize, bool, bool)> {
+        let pr = prep2(ix, q).unit();
+        // groups set up unrotated here, whatever ROTATE_AT_SETUP another test holds
+        for g in 0..ng {
+            let _ = pr.gq[g].set(group_q2r(ix, g, &pr, false));
+        }
+        let mut rd = KnnReader::new(ix, &pr, None, 100, probe_plan(), crate::kernel::Stats::new(nl)).gated([1.0; 4], rcl, 0.5, rot);
+        by_centre(ix, &pr, (0..ix.k()).collect()).into_iter().map(|ci| {
+            let (e, g, r) = (rd.st.enter[ndl], rd.gated_cl, rd.rand_cl);
+            rd.visit(ci, KnnPath::Index);
+            (ix.cl[ci].g, ix.cl[ci].r1 - ix.cl[ci].r0, (rd.st.enter[ndl] - e) as usize, rd.gated_cl > g, rd.rand_cl > r)
+        }).collect()
+    };
+    let (mut paid_down, mut entered_rotated, mut declined_rotated, mut declined_unrotated) = (0, 0, 0, 0);
+    for q in &f.queries {
+        // the rows each cluster leaves, from a run whose gate never enters
+        let mut lives: Vec<usize> = run(q, 0.0, f64::INFINITY).iter().map(|x| x.2).filter(|&l| l > 0).collect();
+        lives.sort_unstable();
+        if lives.len() < 8 {
+            continue;
+        }
+        let rcl = 0.5 * lives[lives.len() / 3] as f64;
+        let rot = 1.5 * (0.5 * lives[lives.len() - 1] as f64 - rcl);
+        let (mut lost, mut rotated) = (vec![0f64; ng], vec![false; ng]);
+        for (g, rows, live, gated, entered) in run(q, rcl, rot) {
+            assert_eq!(gated, live > 0);
+            if live == 0 {
+                continue;
+            }
+            let gate = RandGate { row_us: [1.0; 4], io_us: 0.0, rcl_us: rcl, rrow_us: 0.5, rot_us: if rotated[g] { 0.0 } else { (rot - lost[g]).max(0.0) } };
+            let saving = gate.saving(live, rows);
+            assert_eq!(entered, saving > gate.rot_us, "{live} rows, saving {saving}, rotations {}", gate.rot_us);
+            match (rotated[g], entered) {
+                (false, true) => paid_down += (saving < rot) as usize,
+                (true, true) => entered_rotated += 1,
+                (true, false) => declined_rotated += 1,
+                (false, false) => {
+                    declined_unrotated += (saving > 0.0) as usize;
+                    lost[g] += saving.max(0.0);
+                }
+            }
+            rotated[g] |= entered;
+        }
+    }
+    assert!(paid_down > 0 && entered_rotated > 0 && declined_rotated > 0 && declined_unrotated > 0,
+            "rotations paid down {paid_down}, rotated groups' clusters entered {entered_rotated} and declined {declined_rotated}, saving clusters declined unrotated {declined_unrotated}");
+}
+
 /// The build stores the W2 forms (M and N second moments, gamma at least 0, U above 0 for every cluster with rows); a
 /// saved index opens with the same forms, and one without either file, or with its cluster file cut short, holding a
 /// value that is not a number or a negative gamma, is refused at the open with a rebuild, as an index without forms is
