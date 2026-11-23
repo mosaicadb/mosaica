@@ -303,7 +303,7 @@ unsafe fn plan_gather_v(lanes: &[u32; 32], g: &mut Gather) {
     g.ident = None;
     // 16-bit lanes in item order (packs_epi32 interleaves the 128-bit halves; the permute puts them back)
     let pk = |a: __m256i, b: __m256i| _mm256_permute4x64_epi64::<0xd8>(_mm256_packs_epi32(a, b));
-    // 16 bytes from 16-bit lanes (each in -1..=255)
+    // 16 bytes from 16-bit lanes (each in -1..=15, which packs_epi16's saturation to -128..=127 keeps)
     let b16 = |w: __m256i| _mm_packs_epi16(_mm256_castsi256_si128(w), _mm256_extracti128_si256::<1>(w));
     // each lane's block (an empty lane: -1), its byte in a source row, whether it is a high-nibble item, whether it is
     // a survivor
