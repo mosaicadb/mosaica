@@ -21,7 +21,7 @@ fn pf_offset(n: usize) -> usize {
 /// [l0 l1 l2 l3]: one transpose-and-add tree. The sums wrap modulo 2^32 as any order of i32 additions does; the true
 /// sums fit (`qv_exact_r`'s bound), so they are the same integers.
 #[inline(always)]
-unsafe fn sums4(ah: &[__m256i; 4], al: &[__m256i; 4]) -> (__m128i, __m128i) {
+pub unsafe fn sums4(ah: &[__m256i; 4], al: &[__m256i; 4]) -> (__m128i, __m128i) {
     let pair = |a: __m256i, b: __m256i| _mm256_add_epi32(_mm256_unpacklo_epi32(a, b), _mm256_unpackhi_epi32(a, b));
     let (t0, t1, t2, t3) = (pair(ah[0], ah[1]), pair(ah[2], ah[3]), pair(al[0], al[1]), pair(al[2], al[3]));
     let u0 = _mm256_add_epi32(_mm256_unpacklo_epi64(t0, t1), _mm256_unpackhi_epi64(t0, t1));
@@ -32,9 +32,20 @@ unsafe fn sums4(ah: &[__m256i; 4], al: &[__m256i; 4]) -> (__m128i, __m128i) {
 /// Four outputs vsc (h 2^13 + l) 2^-24 from the rows' half sums: h 2^13 + l is exact in f64 (below 2^53), then the
 /// same two products, in the same order, as `qv_exact_r`'s scalar ones.
 #[inline(always)]
-unsafe fn scale4(h: __m128i, l: __m128i, vsc: *const f64, out: *mut f64) {
+pub unsafe fn scale4(h: __m128i, l: __m128i, vsc: *const f64, out: *mut f64) {
     let s = _mm256_add_pd(_mm256_mul_pd(_mm256_cvtepi32_pd(h), _mm256_set1_pd(8192.0)), _mm256_cvtepi32_pd(l));
     _mm256_storeu_pd(out, _mm256_mul_pd(_mm256_mul_pd(_mm256_loadu_pd(vsc), s), _mm256_set1_pd(1.0 / 16777216.0)));
+}
+
+/// What `qv_exact_t` and `qv_exact_vt` do first: check the sizes (n a multiple of 32, and at most 2,048, past which
+/// the i32 sums overflow) and request the basis's first `pf_offset` bytes; the basis's start and end and that offset.
+#[inline(always)]
+fn qv_lead(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &[f64]) -> (*const i8, *const i8, usize) {
+    assert!(n % 32 == 0 && v8t.len() >= n * n && vsc.len() >= n && qhi.len() >= n && qlo.len() >= n && out.len() >= n);
+    assert!(n <= 2048, "the exact basis product sums in i32 and overflows past n = 2048; this index has n = {n}");
+    let (base, pfo) = (v8t.as_ptr(), pf_offset(n));
+    prefetch_lines(base as *const u8, pfo.min(n * n));
+    (base, base.wrapping_add(n * n), pfo)
 }
 
 /// V_q^T q exactly, as `qv_exact_r::<4, _>` gives it (the same integers and the same two f64 products per row): four
@@ -43,12 +54,7 @@ unsafe fn scale4(h: __m128i, l: __m128i, vsc: *const f64, out: *mut f64) {
 /// at a time (`sums4`, `scale4`).
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn qv_exact_t(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
-    assert!(n % 32 == 0 && v8t.len() >= n * n && vsc.len() >= n && qhi.len() >= n && qlo.len() >= n && out.len() >= n);
-    assert!(n <= 2048, "the exact basis product sums in i32 and overflows past n = 2048; this index has n = {n}");
-    let base = v8t.as_ptr();
-    let end = base.add(n * n);
-    let pfo = pf_offset(n);
-    prefetch_lines(base as *const u8, pfo.min(n * n));
+    let (base, end, pfo) = qv_lead(v8t, vsc, n, qhi, qlo, out);
     let mut c = 0;
     while c < n {
         let rows = base.add(c * n);
@@ -82,12 +88,7 @@ pub unsafe fn qv_exact_t(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[
 #[cfg(all(target_feature = "avx512f", target_feature = "avx512vnni"))]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl,avx512vnni")]
 pub unsafe fn qv_exact_vt(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
-    assert!(n % 32 == 0 && v8t.len() >= n * n && vsc.len() >= n && qhi.len() >= n && qlo.len() >= n && out.len() >= n);
-    assert!(n <= 2048, "the exact basis product sums in i32 and overflows past n = 2048; this index has n = {n}");
-    let base = v8t.as_ptr();
-    let end = base.add(n * n);
-    let pfo = pf_offset(n);
-    prefetch_lines(base as *const u8, pfo.min(n * n));
+    let (base, end, pfo) = qv_lead(v8t, vsc, n, qhi, qlo, out);
     let mut c = 0;
     while c < n {
         let rows = base.add(c * n);

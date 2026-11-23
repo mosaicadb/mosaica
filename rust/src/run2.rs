@@ -1332,6 +1332,7 @@ fn flush_group(ix: &Index2, g: usize, what: u32) {
 /// columns, the first ones before the loop.
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn qv_t2<const NEAR: usize, const FAR: usize>(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
+    use crate::v2::setup::{scale4, sums4};
     use core::arch::x86_64::*;
     assert!(n % 32 == 0 && v8t.len() >= n * n && vsc.len() >= n && qhi.len() >= n && qlo.len() >= n && out.len() >= n);
     let base = v8t.as_ptr();
@@ -1346,7 +1347,6 @@ pub unsafe fn qv_t2<const NEAR: usize, const FAR: usize>(v8t: &[i8], vsc: &[f64]
         }
         x += 64;
     }
-    let (k8192, s24) = (_mm256_set1_pd(8192.0), _mm256_set1_pd(1.0 / 16777216.0));
     let mut c = 0;
     while c < n {
         let rows = base.add(c * n);
@@ -1372,16 +1372,8 @@ pub unsafe fn qv_t2<const NEAR: usize, const FAR: usize>(v8t: &[i8], vsc: &[f64]
             }
             i += 16;
         }
-        let t0 = _mm256_add_epi32(_mm256_unpacklo_epi32(ah[0], ah[1]), _mm256_unpackhi_epi32(ah[0], ah[1]));
-        let t1 = _mm256_add_epi32(_mm256_unpacklo_epi32(ah[2], ah[3]), _mm256_unpackhi_epi32(ah[2], ah[3]));
-        let t2 = _mm256_add_epi32(_mm256_unpacklo_epi32(al[0], al[1]), _mm256_unpackhi_epi32(al[0], al[1]));
-        let t3 = _mm256_add_epi32(_mm256_unpacklo_epi32(al[2], al[3]), _mm256_unpackhi_epi32(al[2], al[3]));
-        let u0 = _mm256_add_epi32(_mm256_unpacklo_epi64(t0, t1), _mm256_unpackhi_epi64(t0, t1));
-        let u1 = _mm256_add_epi32(_mm256_unpacklo_epi64(t2, t3), _mm256_unpackhi_epi64(t2, t3));
-        let h = _mm_add_epi32(_mm256_castsi256_si128(u0), _mm256_extracti128_si256::<1>(u0));
-        let l = _mm_add_epi32(_mm256_castsi256_si128(u1), _mm256_extracti128_si256::<1>(u1));
-        let s = _mm256_add_pd(_mm256_mul_pd(_mm256_cvtepi32_pd(h), k8192), _mm256_cvtepi32_pd(l));
-        _mm256_storeu_pd(out.as_mut_ptr().add(c), _mm256_mul_pd(_mm256_mul_pd(_mm256_loadu_pd(vsc.as_ptr().add(c)), s), s24));
+        let (h, l) = sums4(&ah, &al);
+        scale4(h, l, vsc.as_ptr().add(c), out.as_mut_ptr().add(c));
         c += 4;
     }
 }
@@ -1391,20 +1383,15 @@ pub unsafe fn qv_t2<const NEAR: usize, const FAR: usize>(v8t: &[i8], vsc: &[f64]
 /// transpose-and-add tree and scaled four rows at a time. The same integers, the same two f64 products.
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn qv_t<const PFD: usize>(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
+    use crate::v2::setup::{scale4, sums4};
     use core::arch::x86_64::*;
     assert!(n % 32 == 0 && v8t.len() >= n * n && vsc.len() >= n && qhi.len() >= n && qlo.len() >= n && out.len() >= n);
     assert!(n <= 2048);
     let base = v8t.as_ptr();
     let end = base.add(n * n);
     if PFD > 0 {
-        let lead = (PFD * 4 * n).min(n * n);
-        let mut x = 0;
-        while x < lead {
-            _mm_prefetch::<_MM_HINT_T0>(base.add(x));
-            x += 64;
-        }
+        vexact::simd::prefetch_lines(base as *const u8, (PFD * 4 * n).min(n * n));
     }
-    let (k8192, s24) = (_mm256_set1_pd(8192.0), _mm256_set1_pd(1.0 / 16777216.0));
     let mut c = 0;
     while c < n {
         let rows = base.add(c * n);
@@ -1428,19 +1415,9 @@ pub unsafe fn qv_t<const PFD: usize>(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i
             }
             i += 16;
         }
-        // row sums: [h0 h1 h2 h3] and [l0 l1 l2 l3] (i32 sums wrap as hsum's do; the true sums fit)
-        let t0 = _mm256_add_epi32(_mm256_unpacklo_epi32(ah[0], ah[1]), _mm256_unpackhi_epi32(ah[0], ah[1]));
-        let t1 = _mm256_add_epi32(_mm256_unpacklo_epi32(ah[2], ah[3]), _mm256_unpackhi_epi32(ah[2], ah[3]));
-        let t2 = _mm256_add_epi32(_mm256_unpacklo_epi32(al[0], al[1]), _mm256_unpackhi_epi32(al[0], al[1]));
-        let t3 = _mm256_add_epi32(_mm256_unpacklo_epi32(al[2], al[3]), _mm256_unpackhi_epi32(al[2], al[3]));
-        let u0 = _mm256_add_epi32(_mm256_unpacklo_epi64(t0, t1), _mm256_unpackhi_epi64(t0, t1));
-        let u1 = _mm256_add_epi32(_mm256_unpacklo_epi64(t2, t3), _mm256_unpackhi_epi64(t2, t3));
-        let h = _mm_add_epi32(_mm256_castsi256_si128(u0), _mm256_extracti128_si256::<1>(u0));
-        let l = _mm_add_epi32(_mm256_castsi256_si128(u1), _mm256_extracti128_si256::<1>(u1));
-        // h 2^13 + l exactly in f64 (below 2^53), then vsc times it, then 2^-24
-        let s = _mm256_add_pd(_mm256_mul_pd(_mm256_cvtepi32_pd(h), k8192), _mm256_cvtepi32_pd(l));
-        let o = _mm256_mul_pd(_mm256_mul_pd(_mm256_loadu_pd(vsc.as_ptr().add(c)), s), s24);
-        _mm256_storeu_pd(out.as_mut_ptr().add(c), o);
+        // the block's row sums in one tree, scaled four rows at a time, as the library's kernel does
+        let (h, l) = sums4(&ah, &al);
+        scale4(h, l, vsc.as_ptr().add(c), out.as_mut_ptr().add(c));
         c += 4;
     }
 }
