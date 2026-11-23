@@ -862,6 +862,9 @@ struct LeafUnits {
     st: std::sync::Arc<super::leaf::LeafState>,
     rest: Vec<f64>,
     pooled: super::order::Pooled,
+    /// per cluster, the largest over its leaves of the leaf centre's distance from the cluster's centre plus the leaf's
+    /// radius: the stream keys a cluster by it, so that its key reaches its leaves' keys
+    reach: Vec<f64>,
 }
 
 /// Per cluster, the path a threshold query reads it on and its cost, as k-NN prices it: the index path at the rows
@@ -929,7 +932,12 @@ impl Adaptive {
                 let rest = (0..lv.len()).map(|l| lo.rest(l)).collect();
                 let sizes: Vec<usize> = lv.off.windows(2).map(|w| (w[1] - w[0]) as usize).collect();
                 let pooled = super::order::Pooled::new(lo, &sizes, ix.n());
-                Some(LeafUnits { cen8, csc, st: lv.state.clone(), rest, pooled })
+                let n = ix.n();
+                let reach = (0..ix.k()).map(|ci| (lv.first[ci] as usize..lv.first[ci + 1] as usize).map(|l| {
+                    let d: f64 = lv.state.centres[l * n..(l + 1) * n].iter().zip(ix.centre(ci)).map(|(&a, &b)| (a as f64 - b as f64).powi(2)).sum();
+                    d.sqrt() + lo.rad[l]
+                }).fold(0.0, f64::max)).collect();
+                Some(LeafUnits { cen8, csc, st: lv.state.clone(), rest, pooled, reach })
             }
         };
         Ok(Adaptive { m, centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c: inv_c_of(ix), ndl: ix.meta.ndl(), leaves })
@@ -1079,11 +1087,15 @@ impl Adaptive {
         let (mut lam_stream, mut zn_stream) = (ORDER_C, 0f64);
         // the stream by mu + lambda rad s, s the pooled covariance's share along the query, and the window of priced
         // units with their sigmas; the order key mu + lambda sigma, the stop key mu + (delta + psi rho) sigma. With
-        // leaves the stream holds each cluster (as nu + ci, by its own mu and rad) until it is taken from it, when its
-        // leaves holding a visible row join it (`expand`)
+        // leaves the stream holds each cluster (as nu + ci, by its mu and its leaves' reach, the largest over them of a
+        // leaf centre's distance from its centre plus the leaf's radius) until it is taken from it, when its leaves
+        // holding a visible row join it. Keyed by its own radius instead, a cluster's key falls below its best leaf's
+        // and its leaves are found late: on LAION's text queries at 1M in clusters of 16,000 rows, recall 0.88 in
+        // place of 0.92 at psi 5 for the same rows read.
         let s = stream_scale_of(upooled, &pr.q32, &mut p);
+        let preach = |ci: usize| lv.map_or(self.st.rad[ci], |l| l.reach[ci]);
         let stream_key = |qm: &[f64], id: usize, lam: f64| {
-            if id < nu { Key(qm[id] + lam * ust.rad[id] * s, Reverse(id)) } else { Key(qmc[id - nu] + lam * self.st.rad[id - nu] * s, Reverse(id)) }
+            if id < nu { Key(qm[id] + lam * ust.rad[id] * s, Reverse(id)) } else { Key(qmc[id - nu] + lam * preach(id - nu) * s, Reverse(id)) }
         };
         let mut stream: BinaryHeap<Key> = match lv {
             None => live.iter().map(|&ci| stream_key(&qm, ci, lam)).collect(),
