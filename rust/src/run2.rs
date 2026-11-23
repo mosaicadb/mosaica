@@ -1422,10 +1422,6 @@ pub unsafe fn qv_t<const PFD: usize>(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i
     }
 }
 
-/// The basis-product kernels timed on `--groups` random n x n int8 bases for each n of `--dims` (`vexact gkern`), on
-/// one pinned thread, per group in microseconds (median over `--reps` passes): in L2 (each group read just before),
-/// in the last-level cache (L2 evicted by a 6 MB read), and from memory (the basis flushed); each checked bit for
-/// bit against `q::qv_exact`. `--kdims` gives the dimensions.
 /// The rotations' kernels on Haar blocks, no index (`vexact rotbench [--kdims 144,288,768] [--sizes 1,2,4,12,64]
 /// [--reps 31] [--pin C]`): per block size n and batch of m groups, the f32 copy's register tiles (`rot_rows`, as
 /// `rot_block` runs them) against the f64 matrix through dgemm (as `setup_groups` rotated before the f32 copy) and the
@@ -1504,6 +1500,10 @@ pub fn rotbench() {
     std::hint::black_box(sink);
 }
 
+/// The basis-product kernels timed on `--groups` random n x n int8 bases for each n of `--kdims` (`vexact gkern`), on
+/// one pinned thread, per group in microseconds (median over `--reps` passes): in L2 (each group read just before),
+/// in the last-level cache (L2 evicted by a 6 MB read), and from memory (the basis flushed); each checked bit for
+/// bit against `q::qv_exact`.
 pub fn gkern() {
     let dims: Vec<usize> = arg_str("--kdims", "384,512,768,2048").split(',').map(|x| x.parse().unwrap()).collect();
     let (g, reps) = (arg_usize("--groups", 8), arg_usize("--reps", 15));

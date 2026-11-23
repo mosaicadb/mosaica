@@ -70,8 +70,7 @@ fn main() {
     for i in 0..nmeas {
         let t = Instant::now();
         let m = measure(&ix).unwrap();
-        println!("measure {i}: cl_us {:.3} cut_us {:.3} dir_us {:.3} row_us {:?} cut_row_us {:?} grp_us {:.2} sig_us {:.3} ({:.1}s)", m.cl_us, m.cut_us, m.dir_us,
-                 m.row_us.map(|x| (x * 1e4).round() / 1e4), m.cut_row_us.map(|x| (x * 1e4).round() / 1e4), m.grp_us, m.sig_us, t.elapsed().as_secs_f64());
+        println!("measure {i} ({:.1}s): {}", t.elapsed().as_secs_f64(), m.to_kv().trim().replace('\n', " "));
     }
 
     if env("CL_TABLES", "0") == "1" {
