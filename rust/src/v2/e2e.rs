@@ -5522,3 +5522,133 @@ fn study_gate_force() {
         }
     });
 }
+
+// ---------------- leaves ----------------
+
+/// synth4k built with leaves of 40 rows (about three a cluster).
+fn leaf_index() -> &'static Index2 {
+    static F: OnceLock<Index2> = OnceLock::new();
+    F.get_or_init(|| {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+        build(dir, &BuildOptions { leaves: 40, ..BuildOptions::default() }, &mut |_| {}).unwrap().1
+    })
+}
+
+/// Each cluster is split into runs that cover its rows, each run key-sorted, holding the rows the cluster holds
+/// without leaves; the leaves' centres and order state are those of their rows.
+#[test]
+fn leaves_are_key_sorted_runs_of_their_clusters_rows() {
+    let (ix, plain) = (leaf_index(), &fixture().ix);
+    let lv = ix.leaves.as_ref().unwrap();
+    assert!(lv.len() > 2 * ix.k() && ix.units() == lv.len(), "{} leaves in {} clusters", lv.len(), ix.k());
+    for ci in 0..ix.k() {
+        let c = &ix.cl[ci];
+        assert_eq!((c.r0, c.r1), (plain.cl[ci].r0, plain.cl[ci].r1));
+        let runs = ix.runs(ci).map_or(vec![c.r0 as u32, c.r1 as u32], |r| r.to_vec());
+        assert_eq!((runs[0] as usize, *runs.last().unwrap() as usize), (c.r0, c.r1));
+        for w in runs.windows(2) {
+            assert!(w[0] < w[1] && ix.ahat[w[0] as usize..w[1] as usize].windows(2).all(|x| x[0] <= x[1]), "cluster {ci}: a run not key-sorted");
+        }
+        let ents = |x: &Index2| {
+            let mut e: Vec<u32> = x.row_ent[c.r0..c.r1].to_vec();
+            e.sort_unstable();
+            e
+        };
+        assert_eq!(ents(ix), ents(plain), "cluster {ci}: other rows");
+    }
+    let n = ix.n();
+    for l in 0..lv.len() {
+        let (_, a, b) = lv.unit(l);
+        let mut m = vec![0f64; n];
+        for r in a..b {
+            for (o, &h) in m.iter_mut().zip(ix.full_row_f16(r)) {
+                *o += crate::util::f16_to_f32(h) as f64 / (b - a) as f64;
+            }
+        }
+        let c = &lv.state.centres[l * n..(l + 1) * n];
+        let sc = m.iter().fold(0f64, |x, v| x.max(v.abs())) / 127.0;
+        assert!(m.iter().zip(c).all(|(&x, &y)| (x - y as f64).abs() <= sc * 0.5 + 1e-6), "leaf {l}: its centre is not its rows' mean");
+    }
+}
+
+/// On leaves the exact queries answer as brute force on every plan, and the approximate k-NN returns k visible items,
+/// the exact k best (up to f32) when psi is large enough to read every leaf, expanding clusters into their leaves.
+#[test]
+fn queries_on_leaves_answer_exactly() {
+    let (ix, f) = (leaf_index(), fixture());
+    let ads = [adaptive::Adaptive::new(ix, fixed_costs()).unwrap(), adaptive::Adaptive::new(ix, cheap_index(fixed_costs())).unwrap()];
+    let mut expanded = 0;
+    for (qi, q) in f.queries.iter().enumerate() {
+        let pr = prep2(ix, q);
+        let e = 2.0 * full_err2(ix, &pr);
+        for (sname, bm) in &f.sets {
+            let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+            let t = truth(ix, q, bm.as_ref());
+            for th in thresholds(&t) {
+                for (pname, plan) in plans() {
+                    let r = threshold2(ix, &pr, th, &Opts2 { vis: vis.as_ref(), verify: true, want_iv: false, plan });
+                    assert_eq!(to_bitmap2(ix, &r.rows), answer(&t, th), "threshold, plan {pname}, set {sname}, query {qi}, t {th}");
+                }
+                for ad in &ads {
+                    let a = ad.threshold(ix, q, th, vis.as_ref(), f64::INFINITY, Plan { mode: PlanMode::Index, ..Plan::default() }).0;
+                    assert_eq!(to_bitmap2(ix, &a.rows), answer(&t, th), "approximate threshold at psi infinite, set {sname}, query {qi}, t {th}");
+                }
+            }
+            for k in [1, 10, 100] {
+                if k > t.len() {
+                    continue;
+                }
+                let want = top_values(&t, k);
+                for (pname, plan) in plans() {
+                    let o = knn2(ix, q, k, vis.as_ref(), plan);
+                    assert_eq!(sub_values(ix, &o.ents, q), want, "knn2, plan {pname}, set {sname}, query {qi}, k {k}");
+                }
+                for ad in &ads {
+                    for psi in [1.0, adaptive::PSI, 1e9] {
+                        let (o, info) = ad.knn(ix, q, k, vis.as_ref(), psi, probe_plan());
+                        expanded += info.expanded;
+                        assert_eq!(o.ents.len(), k, "approximate k-NN, psi {psi}, set {sname}, query {qi}, k {k}");
+                        assert!(o.ents.iter().all(|x| bm.as_ref().is_none_or(|b| b.contains(x.1))), "an invisible item, psi {psi}, set {sname}, query {qi}");
+                        if psi > 1e6 {
+                            let got = sub_values(ix, &o.ents, q);
+                            assert!(got.iter().all(|&v| v >= t[k - 1].0 - e), "psi {psi}: below the k-th best, set {sname}, query {qi}, k {k}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(expanded > 0);
+}
+
+/// The cost model times reads of leaves, and an index with leaves is saved and opened as built: the same leaves, and
+/// the same approximate answers doing the same work.
+#[test]
+fn leaves_are_timed_saved_and_opened() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let tmp = tmp_dir("leaves");
+    let edir = tmp.join("encoded");
+    let edir = edir.to_str().unwrap();
+    let o = BuildOptions { leaves: 40, ..BuildOptions::default() };
+    let (_, built) = rebuild_in(dir, edir, &o, &mut |_| {}).unwrap();
+    let (_, opened) = open_in(dir, edir, &OpenOptions::default(), &mut |_| {}).unwrap();
+    same_index(leaf_index(), &built);
+    same_index(&built, &opened);
+    let (a, b) = (built.leaves.as_ref().unwrap(), opened.leaves.as_ref().unwrap());
+    assert_eq!((&a.off, &a.first, &a.parent), (&b.off, &b.first, &b.parent));
+    assert_eq!(a.state.centres.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), b.state.centres.iter().map(|x| x.to_bits()).collect::<Vec<_>>());
+    same_state(&a.state.order, &b.state.order);
+    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{edir}/index.json")).unwrap()).unwrap();
+    assert_eq!(v["options"]["leaves"], 40);
+    adaptive::measure(&opened).unwrap();
+    let (aa, ab) = (adaptive::Adaptive::new(&built, fixed_costs()).unwrap(), adaptive::Adaptive::new(&opened, fixed_costs()).unwrap());
+    for q in &fixture().queries {
+        for (_, bm) in &fixture().sets {
+            let (va, vb) = (bm.as_ref().map(|x| Vis2::new(&built, x)), bm.as_ref().map(|x| Vis2::new(&opened, x)));
+            let (x, y) = (aa.knn(&built, q, 10, va.as_ref(), adaptive::PSI, probe_plan()).0, ab.knn(&opened, q, 10, vb.as_ref(), adaptive::PSI, probe_plan()).0);
+            assert_eq!(x.ents, y.ents);
+            same_work(&x.st, &y.st, "leaves, built and opened");
+        }
+    }
+    std::fs::remove_dir_all(&tmp).unwrap();
+}

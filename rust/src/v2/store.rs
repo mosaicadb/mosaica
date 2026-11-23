@@ -536,6 +536,16 @@ pub fn save_rest(ix: &Index2, dir: &str) {
         write_file(&f(super::wrule::FILES[0]), &w.h);
         write_file(&f(super::wrule::FILES[1]), &w.c);
     }
+    if let Some(lv) = &ix.leaves {
+        let (st, fl) = (&lv.state, super::leaf::FILES);
+        write_file(&f(fl[0]), &lv.off);
+        write_file(&f(fl[1]), &lv.first);
+        write_file(&f(fl[2]), &st.centres);
+        write_file(&f(fl[3]), &st.order.rad[..]);
+        write_file(&f(fl[4]), &st.order.lam[..]);
+        write_file(&f(fl[5]), &st.order.dsc[..]);
+        write_file(&f(fl[6]), &st.order.dirs8[..]);
+    }
     index_json(ix, dir, None);
 }
 
@@ -755,6 +765,14 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
     let gone = |e: String| if e.contains("rebuild") { ours(e) } else { format!("{}; rebuild the index", ours(e)) };
     let (orad, olam, odsc, odirs): (Arr<f64>, Arr<f32>, Arr<f32>, Arr<i8>) = (Arr::map(&orad).map_err(gone)?, Arr::map(&olam).map_err(gone)?, Arr::map(&odsc).map_err(gone)?, Arr::map(&odirs).map_err(gone)?);
     let (wg, wc): (Arr<f32>, Arr<f32>) = (Arr::map(&f(super::wrule::FILES[0])).map_err(gone)?, Arr::map(&f(super::wrule::FILES[1])).map_err(gone)?);
+    #[allow(clippy::type_complexity)]
+    let leaf_files: Option<(Arr<u32>, Arr<u32>, Arr<f32>, Arr<f64>, Arr<f32>, Arr<f32>, Arr<i8>)> = if o.leaves > 0 {
+        let fl = super::leaf::FILES;
+        Some((Arr::map(&f(fl[0])).map_err(gone)?, Arr::map(&f(fl[1])).map_err(gone)?, Arr::map(&f(fl[2])).map_err(gone)?, Arr::map(&f(fl[3])).map_err(gone)?,
+              Arr::map(&f(fl[4])).map_err(gone)?, Arr::map(&f(fl[5])).map_err(gone)?, Arr::map(&f(fl[6])).map_err(gone)?))
+    } else {
+        None
+    };
     drop(dfd);
     drop(lock);
     // the fit's vectors (its Xs.npy, or its partition) and its perm.npy, as they were when the index was built: by
@@ -867,6 +885,21 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
         return Err(damaged(&format!("the order state does not hold {r} directions of {n} dimensions for each of {k} clusters")));
     }
     let order = Some(Arc::new(order::OrderState { r, n0, rad: orad, lam: olam, dsc: odsc, dirs8: odirs }));
+    let leaves = match leaf_files {
+        None => None,
+        Some((off, first, cen, rad, lam, dsc, dirs8)) => {
+            let nlv = off.len().saturating_sub(1);
+            let good = first.len() == k + 1 && first[0] == 0 && first[k] as usize == nlv && first.windows(2).all(|w| w[0] < w[1])
+                && (0..k).all(|ci| off[first[ci] as usize] as usize == cl[ci].r0 && off[first[ci + 1] as usize] as usize == cl[ci].r1)
+                && off.windows(2).all(|w| w[0] < w[1])
+                && cen.len() == nlv * n && rad.len() == nlv && lam.len() == nlv * r && dsc.len() == nlv * r && dirs8.len() == nlv * r * n;
+            if !good {
+                return Err(damaged("its leaves do not fit its clusters"));
+            }
+            let st = super::leaf::LeafState { centres: cen.to_vec(), order: order::OrderState { r, n0, rad, lam, dsc, dirs8 } };
+            Some(super::leaf::Leaves::new(off.to_vec(), first.to_vec(), Arc::new(st)))
+        }
+    };
     let wforms = super::wrule::WForms { r, h: wg.to_vec(), c: wc.to_vec() };
     wforms.check(groups.len(), k, meta.ndl(), n).map_err(|e| damaged(&e))?;
     let apm = anchor_mhat(&anchors, &cl, n);
@@ -904,6 +937,7 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
         vrow: Vec::new(),
         nent,
         wforms: Some(Arc::new(wforms)),
+        leaves,
     };
     // what this open derived again (plans, codebooks, rotations, centres; with this library and its dependencies) must
     // be what the build derived; the f64 rotations, hashed here, are dropped (the queries read their f32 copy)
@@ -1056,6 +1090,11 @@ pub fn build_key_with(p: &Params, prof: &[f64], o: &BuildOptions, lib: &str) -> 
     match o.nguar {
         Some(x) => h.pod(&[1.0, x]),
         None => h.u64(0),
+    }
+    // the leaves, hashed only when set
+    if o.leaves > 0 {
+        h.str("leaves");
+        h.u64(o.leaves as u64);
     }
     format!("{:016x}", h.finish())
 }

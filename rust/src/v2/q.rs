@@ -1200,21 +1200,35 @@ pub fn cut_params2(ix: &Index2, ci: usize, pr: &Prep2, qm: f64) -> Cut {
     Cut { cm, s1, bh, bl, rm, rp, da: c.da() }
 }
 
+/// Cluster ci's sorted range at t over all its rows, which must be one key-sorted run (`range_in` over each of
+/// `Index2::runs` otherwise).
 pub fn sorted_range2(ix: &Index2, ci: usize, cu: &Cut, t: f64) -> (usize, usize, usize, usize) {
     let c = &ix.cl[ci];
-    let rr = ix.x2.sqrt();
+    debug_assert!(ix.runs(ci).is_none(), "cluster {ci} is not one key-sorted run");
+    range_in(ix, c.r0, c.r1, range_ivs(cu, ix.x2.sqrt(), t))
+}
+
+/// The key intervals of a sorted range at t (`rr` the bound on |x|): the keys of the rows that may score t or more (rows
+/// outside it are out), and of those that may score below t (rows outside it are in), each widened by the key's error.
+pub type KeyIvs = (Option<(f64, f64)>, Option<(f64, f64)>);
+pub fn range_ivs(cu: &Cut, rr: f64, t: f64) -> KeyIvs {
     let eps = 1e-9 + cu.da;
-    let uset = isect(sup_set(cu.cm, cu.s1, rr, t - 1e-9), sup_set(cu.rm, cu.rp, rr, t - cu.bh - 1e-9));
-    let lset = isect(inf_set(cu.cm, cu.s1, rr, t + 1e-9), inf_set(cu.rm, cu.rp, rr, t - cu.bl + 1e-9));
-    let ah = &ix.ahat[c.r0..c.r1];
-    let rows = |iv: (f64, f64)| -> (usize, usize) {
-        let (lo, hi) = (iv.0 - eps, iv.1 + eps);
+    let w = |x: Option<(f64, f64)>| x.map(|(a, b)| (a - eps, b + eps));
+    (w(isect(sup_set(cu.cm, cu.s1, rr, t - 1e-9), sup_set(cu.rm, cu.rp, rr, t - cu.bh - 1e-9))),
+     w(isect(inf_set(cu.cm, cu.s1, rr, t + 1e-9), inf_set(cu.rm, cu.rp, rr, t - cu.bl + 1e-9))))
+}
+
+/// The sorted range over the key-sorted rows [r0, r1) (a whole cluster, or one of its runs) of the key intervals `ivs`
+/// (`range_ivs`): rows [r0, u0) and [u1, r1) out, [u0, d0) and [d1, u1) in, [d0, d1) undecided.
+pub fn range_in(ix: &Index2, r0: usize, r1: usize, (uset, lset): KeyIvs) -> (usize, usize, usize, usize) {
+    let ah = &ix.ahat[r0..r1];
+    let rows = |(lo, hi): (f64, f64)| -> (usize, usize) {
         let a = ah.partition_point(|&x| (x as f64 / 32767.0) < lo);
         let b = ah.partition_point(|&x| (x as f64 / 32767.0) <= hi);
-        (c.r0 + a, c.r0 + b.max(a))
+        (r0 + a, r0 + b.max(a))
     };
     match uset {
-        None => (c.r0, c.r0, c.r0, c.r0),
+        None => (r0, r0, r0, r0),
         Some(u) => {
             let (u0, u1) = rows(u);
             match lset {
@@ -3358,13 +3372,34 @@ pub fn decide_full_packed(ix: &Index2, pr: &Prep2, t: f64, rows: &[u32], want_ex
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub enum Pre {
     Skip,
     In,
     /// every visible row scored from its vector, without a cut
     Direct,
     Open { qm: f64, u0: usize, u1: usize, d0: usize, d1: usize, ncand: usize },
+    /// A cluster of several runs (`Index2::runs`): one cut, its sorted range in each run, (u0, u1, d0, d1) as in
+    /// `Open`, and the visible candidates of all of them.
+    Runs { qm: f64, r: Box<[(u32, u32, u32, u32)]>, ncand: usize },
+}
+
+impl Pre {
+    /// The visible candidates a cut cluster leaves undecided (None when the cluster is not cut).
+    pub fn ncand(&self) -> Option<usize> {
+        match self {
+            Pre::Open { ncand, .. } | Pre::Runs { ncand, .. } => Some(*ncand),
+            _ => None,
+        }
+    }
+    /// The rows a cut cluster's undecided candidates lie in (0 when it is not cut).
+    pub fn span(&self) -> usize {
+        match self {
+            Pre::Open { d0, d1, .. } => d1 - d0,
+            Pre::Runs { r, .. } => r.iter().map(|x| (x.3 - x.2) as usize).sum(),
+            _ => 0,
+        }
+    }
 }
 
 /// What the planner chose for a threshold query: a scan of the visible set, or per cluster the index path or full
@@ -3415,6 +3450,20 @@ pub(super) fn support_pre(ix: &Index2, pr: &Prep2, t: f64, nvis: usize, ci: usiz
 pub(super) fn cut_pre(ix: &Index2, pr: &Prep2, t: f64, vis: Option<&Vis2>, ci: usize, nusort: bool) -> Pre {
     let c = &ix.cl[ci];
     let qm = pr.qm(ix, ci);
+    if let Some(runs) = ix.runs(ci) {
+        assert!(!nusort, "leaves are built without the norm sort");
+        // one cut, its key intervals searched in every run
+        let ivs = range_ivs(&cut_params2(ix, ci, pr, qm), ix.x2.sqrt(), t);
+        let r: Box<[(u32, u32, u32, u32)]> = runs.windows(2).map(|w| {
+            let (u0, u1, d0, d1) = range_in(ix, w[0] as usize, w[1] as usize, ivs);
+            (u0 as u32, u1 as u32, d0 as u32, d1 as u32)
+        }).collect();
+        let ncand = r.iter().map(|&(_, _, d0, d1)| match vis {
+            None => (d1 - d0) as usize,
+            Some(v) => count_bits(&v.bits, d0 as usize, d1 as usize),
+        }).sum();
+        return Pre::Runs { qm, r, ncand };
+    }
     let (u0, u1, d0, d1) = if nusort {
         let nc = NuCut::new(ix, ci, pr, pr.gq[c.g].get().unwrap(), qm);
         let (u0, u1, d0, d1) = nu_range(ix, ci, &nc, t);
@@ -3486,7 +3535,7 @@ pub fn plan2(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> Planned {
     }).collect();
     let cut_cyc = tick() - tc0;
     let flat = matches!(pl.mode, PlanMode::Flat);
-    let use_idx: Vec<bool> = pre.iter().map(|p| matches!(p, Pre::Open { ncand, .. } if *ncand > 0) && !flat).collect();
+    let use_idx: Vec<bool> = pre.iter().map(|p| p.ncand().is_some_and(|nc| nc > 0) && !flat).collect();
     Planned::Run { pre, use_idx, cut_cyc }
 }
 
@@ -3538,7 +3587,7 @@ fn plan2_priced(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> Planned {
         for &ci in open.iter().step_by(SAMPLE) {
             let p = cut(ci);
             nv_s += nvis_cl(ci);
-            if let Pre::Open { ncand, .. } = p {
+            if let Some(ncand) = p.ncand() {
                 nc_s += ncand;
             }
             pre[ci] = Some(p);
@@ -3599,7 +3648,7 @@ fn plan2_priced(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> Planned {
     let (mut ncand_all, mut nvis_all, mut ndirect) = (0usize, 0usize, 0usize);
     for (ci, p) in pre.iter().enumerate() {
         match p {
-            Pre::Open { ncand, .. } => {
+            Pre::Open { ncand, .. } | Pre::Runs { ncand, .. } => {
                 ncand_all += ncand;
                 nvis_all += nvis_cl(ci);
             }
@@ -3611,13 +3660,13 @@ fn plan2_priced(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> Planned {
     let mut grp_gain = vec![0f64; ix.groups.len()];
     let mut full_all = 0f64;
     for (ci, p) in pre.iter().enumerate() {
-        if let Pre::Open { ncand, d0, d1, .. } = p {
-            if *ncand == 0 {
+        if let Some(ncand) = p.ncand() {
+            if ncand == 0 {
                 continue;
             }
-            let full = cand_us(*ncand, d1 - d0);
+            let full = cand_us(ncand, p.span());
             full_all += full;
-            let gain = full - idx_us(*ncand, d);
+            let gain = full - idx_us(ncand, d);
             use_idx[ci] = gain > 0.0;
             if use_idx[ci] {
                 grp_gain[ix.cl[ci].g] += gain;
@@ -3639,6 +3688,10 @@ fn plan2_priced(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> Planned {
 }
 
 /// An interval [lb, ub] as f32, rounded outward.
+fn f32_outward2((lb, ub): (f64, f64)) -> (f32, f32) {
+    f32_outward(lb, ub)
+}
+
 fn f32_outward(lb: f64, ub: f64) -> (f32, f32) {
     use crate::query::next_up_if_below as up;
     (-up(-lb as f32, -lb), up(ub as f32, ub))
@@ -3745,6 +3798,41 @@ pub fn run_planned(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, pre: &[Pre], use_
                 });
             };
             let nvis_in = |r0: usize, r1: usize| o.vis.map_or(r1 - r0, |v| count_bits(&v.bits, r0, r1));
+            // the undecided candidates (offsets in the cluster, ascending), decided on the index path or from full vectors
+            let decide = |acc: &mut ThrOut2, sv: &mut State, rd: &mut Option<super::disk::Reader<()>>, cands: Vec<u32>, qm: f64| {
+                acc.st.touched += cands.len() as u64;
+                let mut pend = Vec::new();
+                if use_idx[ci] {
+                    acc.idx_clusters += 1;
+                    let gq = get_gq2(ix, pr, c.g, &mut acc.st);
+                    let tq = tick();
+                    let mut cq = open_cluster(ix, ci, gq, pr, qm, pl, pl.int_det);
+                    acc.st.cyc[P_CLSETUP] += tick() - tq;
+                    let mut ivv = Vec::new();
+                    let mut out = RunOut::new(&mut acc.rows, &mut pend, if o.want_iv { Some(&mut ivv) } else { None });
+                    unsafe { run_cluster(ix, ci, pr, gq, &mut cq, &cands, t, Mode2::Thr, o.verify, sv, &mut acc.st, &mut out) };
+                    sv.recycle(&mut cq);
+                    acc.iv.extend(ivv);
+                } else {
+                    acc.flat_clusters += 1;
+                    acc.flat_items += cands.len() as u64;
+                    pend.extend(cands.iter().map(|&i| (c.r0 + i as usize) as u32));
+                }
+                // rows already in the page cache are decided from the mapping, without reads
+                match rd.as_mut() {
+                    Some(r) if !pend.is_empty() && !ix.full_cached(&pend) => {
+                        r.push((), pend);
+                        while r.full() {
+                            decide_batch(acc, r);
+                        }
+                    }
+                    _ => {
+                        let tf = tick();
+                        decide_full(ix, pr, t, &pend, o.want_iv, acc);
+                        acc.st.cyc[P_FULL] += tick() - tf;
+                    }
+                }
+            };
             match pre[ci] {
                 Pre::Skip => {
                     acc.st.clusters_out += 1;
@@ -3811,39 +3899,37 @@ pub fn run_planned(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, pre: &[Pre], use_
                         push(&mut acc, d1, u1, None);
                     }
                     if d0 < d1 {
-                        let cands = cands_of(ix, ci, d0, d1, o.vis);
-                        acc.st.touched += cands.len() as u64;
-                        let mut pend = Vec::new();
-                        if use_idx[ci] {
-                            acc.idx_clusters += 1;
-                            let gq = get_gq2(ix, pr, c.g, &mut acc.st);
-                            let tq = tick();
-                            let mut cq = open_cluster(ix, ci, gq, pr, qm, pl, pl.int_det);
-                            acc.st.cyc[P_CLSETUP] += tick() - tq;
-                            let mut ivv = Vec::new();
-                            let mut out = RunOut::new(&mut acc.rows, &mut pend, if o.want_iv { Some(&mut ivv) } else { None });
-                            unsafe { run_cluster(ix, ci, pr, gq, &mut cq, &cands, t, Mode2::Thr, o.verify, &mut sv, &mut acc.st, &mut out) };
-                            sv.recycle(&mut cq);
-                            acc.iv.extend(ivv);
+                        decide(&mut acc, &mut sv, &mut rd, cands_of(ix, ci, d0, d1, o.vis), qm);
+                    }
+                }
+                Pre::Runs { qm, ref r, .. } => {
+                    acc.st.clusters_open += 1;
+                    let runs = ix.runs(ci).unwrap();
+                    let cu = o.want_iv.then(|| cut_params2(ix, ci, pr, qm));
+                    let mut cands = Vec::new();
+                    for (&(u0, u1, d0, d1), w) in r.iter().zip(runs.windows(2)) {
+                        let (u0, u1, d0, d1) = (u0 as usize, u1 as usize, d0 as usize, d1 as usize);
+                        acc.st.range_out += ((u0 - w[0] as usize) + (w[1] as usize - u1)) as u64;
+                        acc.st.range_in += ((d0 - u0) + (u1 - d1)) as u64;
+                        if let Some(cu) = &cu {
+                            let mut take = |r: usize| {
+                                acc.rows.push(r as u32);
+                                let (lb, ub) = f32_outward2(key_interval2(ix, cu, r));
+                                acc.iv.push((r as u32, lb, ub, 254));
+                            };
+                            each(u0, d0, &mut take);
+                            each(d1, u1, &mut take);
                         } else {
-                            acc.flat_clusters += 1;
-                            acc.flat_items += cands.len() as u64;
-                            pend.extend(cands.iter().map(|&i| (c.r0 + i as usize) as u32));
+                            push(&mut acc, u0, d0, None);
+                            push(&mut acc, d1, u1, None);
                         }
-                        // rows already in the page cache are decided from the mapping, without reads
-                        match rd.as_mut() {
-                            Some(r) if !pend.is_empty() && !ix.full_cached(&pend) => {
-                                r.push((), pend);
-                                while r.full() {
-                                    decide_batch(&mut acc, r);
-                                }
-                            }
-                            _ => {
-                                let tf = tick();
-                                decide_full(ix, pr, t, &pend, o.want_iv, &mut acc);
-                                acc.st.cyc[P_FULL] += tick() - tf;
-                            }
+                        // the runs ascend, so their candidates do too
+                        if d0 < d1 {
+                            cands.extend(cands_of(ix, ci, d0, d1, o.vis));
                         }
+                    }
+                    if !cands.is_empty() {
+                        decide(&mut acc, &mut sv, &mut rd, cands, qm);
                     }
                 }
             }
@@ -4441,20 +4527,27 @@ pub struct KnnReader<'a> {
     pub st: Stats,
 }
 
-/// A cluster's centre score in f64 (`Prep2::qm`) and its sorted range (`sorted_range2`) at a running k-th best t.
+/// A cluster's centre score in f64 (`Prep2::qm`) and the sorted range at a running k-th best t of its key-sorted rows
+/// [a, b) (`span`: the whole cluster, or one of its runs).
 #[derive(Clone, Copy, Debug)]
 pub struct Cut2 {
     pub ci: usize,
+    pub span: (usize, usize),
     pub t: f64,
     pub qm: f64,
     pub range: (usize, usize, usize, usize),
 }
 
 impl Cut2 {
-    /// Cluster ci's centre score and sorted range at t (the anchor found).
+    /// Cluster ci's centre score and sorted range at t (the anchor found); the cluster one key-sorted run.
     pub fn new(ix: &Index2, pr: &Prep2, ci: usize, t: f64) -> Cut2 {
+        let c = &ix.cl[ci];
+        Cut2::span(ix, pr, ci, c.r0, c.r1, t)
+    }
+    /// `new` over the key-sorted rows [a, b) of cluster ci.
+    pub fn span(ix: &Index2, pr: &Prep2, ci: usize, a: usize, b: usize, t: f64) -> Cut2 {
         let qm = pr.qm(ix, ci);
-        Cut2 { ci, t, qm, range: sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t) }
+        Cut2 { ci, span: (a, b), t, qm, range: range_in(ix, a, b, range_ivs(&cut_params2(ix, ci, pr, qm), ix.x2.sqrt(), t)) }
     }
 }
 
@@ -4580,19 +4673,46 @@ impl<'a> KnnReader<'a> {
     /// scored; mu and sigma are the cluster's centre score and spread along the query.
     pub fn visit_z(&mut self, ci: usize, mu: f64, sigma: f64) {
         let c = &self.ix.cl[ci];
-        if sigma > 0.0 {
-            self.zcl.push((c.r0, c.r1, mu, sigma));
-        }
-        self.visit(ci, KnnPath::Direct);
+        self.visit_unit_z(ci, c.r0, c.r1, mu, sigma);
     }
 
-    /// Reads cluster ci's visible rows by `path`.
+    /// `visit_z` of the key-sorted rows [a, b) of cluster ci (`visit_span`).
+    pub fn visit_unit_z(&mut self, ci: usize, a: usize, b: usize, mu: f64, sigma: f64) {
+        if sigma > 0.0 {
+            self.zcl.push((a, b, mu, sigma));
+        }
+        self.visit_span(ci, a, b, KnnPath::Direct);
+    }
+
+    /// Reads cluster ci's visible rows by `path`: its runs one after another when it has several (`Index2::runs`).
     pub fn visit(&mut self, ci: usize, path: KnnPath) {
+        match self.ix.runs(ci) {
+            None => {
+                let c = &self.ix.cl[ci];
+                self.visit_span(ci, c.r0, c.r1, path)
+            }
+            Some(runs) => {
+                for w in runs.windows(2) {
+                    self.visit_span(ci, w[0] as usize, w[1] as usize, path);
+                }
+            }
+        }
+    }
+
+    /// Reads unit u's visible rows by `path` (`Index2::unit`: a leaf, or a cluster without leaves).
+    pub fn visit_unit(&mut self, u: usize, path: KnnPath) {
+        let (ci, a, b) = self.ix.unit(u);
+        self.visit_span(ci, a, b, path);
+    }
+
+    /// Reads the visible rows of [a, b), key-sorted rows of cluster ci (all of them, or one of its runs), by `path`.
+    pub fn visit_span(&mut self, ci: usize, a: usize, b: usize, path: KnnPath) {
         let (ix, pr, vis, kk) = (self.ix, self.pr, self.vis, self.kk);
         let coef = self.coef.take();
         let given = self.cut.take();
         let c = &ix.cl[ci];
-        let nv = vis.map_or(c.r1 - c.r0, |v| v.cl_cnt[ci] as usize);
+        let whole = a == c.r0 && b == c.r1;
+        let nv = vis.map_or(b - a, |v| if whole { v.cl_cnt[ci] as usize } else { v.rows_in(a, b).len() });
         let fits = !self.top.full() && self.top.h.len() + self.flat.len() + nv <= kk;
         let direct = match path {
             KnnPath::Rule => (self.top.full() && nv as f64 * COSTS.full_us <= COSTS.index_us(nv, 1.0)) || fits,
@@ -4601,8 +4721,8 @@ impl<'a> KnnReader<'a> {
         };
         if direct {
             match vis {
-                None => self.flat.extend(c.r0 as u32..c.r1 as u32),
-                Some(v) => self.flat.extend_from_slice(v.rows_in(c.r0, c.r1)),
+                None => self.flat.extend(a as u32..b as u32),
+                Some(v) => self.flat.extend_from_slice(v.rows_in(a, b)),
             }
             self.st.touched += nv as u64;
             if self.flat.len() >= 256 || !self.top.full() {
@@ -4615,9 +4735,9 @@ impl<'a> KnnReader<'a> {
         self.rows_in.clear();
         self.pend.clear();
         // the caller's centre score and sorted range when they are this cluster's at this k-th best
-        let given = given.filter(|g| g.ci == ci && g.t.to_bits() == t.to_bits());
+        let given = given.filter(|g| g.ci == ci && g.span == (a, b) && g.t.to_bits() == t.to_bits());
         let qm = given.map_or_else(|| pr.qm(ix, ci), |g| g.qm);
-        let (u0, u1, d0, d1) = if self.top.full() && ix.nukey.is_empty() { given.map_or_else(|| sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t), |g| g.range) } else { (c.r0, c.r1, c.r0, c.r1) };
+        let (u0, u1, d0, d1) = if self.top.full() && ix.nukey.is_empty() { given.map_or_else(|| range_in(ix, a, b, range_ivs(&cut_params2(ix, ci, pr, qm), ix.x2.sqrt(), t)), |g| g.range) } else { (a, b, a, b) };
         // the key alone takes these in
         if u0 < d0 || d1 < u1 {
             match vis {
@@ -4647,7 +4767,7 @@ impl<'a> KnnReader<'a> {
         }
         let t = self.top.kth();
         self.st.range_in += self.pend.len() as u64;
-        self.st.range_out += ((u0 - c.r0) + (c.r1 - u1)) as u64;
+        self.st.range_out += ((u0 - a) + (b - u1)) as u64;
         self.st.touched += (cands.len() + self.pend.len()) as u64;
         if !cands.is_empty() {
             let d = cands.len() as f64 / nv.max(1) as f64;
@@ -4664,7 +4784,7 @@ impl<'a> KnnReader<'a> {
                     self.rand_cl += d.entered as usize;
                     // a cluster of a group not rotated whose randomised levels would have saved adds to its group's sum
                     if !rotated && !d.entered {
-                        self.lost[c.g] += g.saving(d.live, c.r1 - c.r0).max(0.0);
+                        self.lost[c.g] += g.saving(d.live, b - a).max(0.0);
                     }
                 }
                 self.sv.recycle(&mut cq);

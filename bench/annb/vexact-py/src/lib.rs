@@ -49,6 +49,8 @@ fn info_dict<'py>(py: Python<'py>, i: &AdaptiveInfo) -> PyResult<Bound<'py, pyo3
     // k-NN's index-path clusters whose survivors' gate decided, and those read through the randomised levels
     d.set_item("gated", i.gated)?;
     d.set_item("rand", i.rand)?;
+    // with leaves, the clusters expanded into their leaves
+    d.set_item("expanded", i.expanded)?;
     for (key, x) in [("cost", i.cost), ("direct_cost", i.direct_cost), ("index_cost", i.index_cost), ("sigma_cost", i.sigma_cost), ("scan_cost", i.scan_cost), ("delta", i.delta), ("rho", i.rho)] {
         d.set_item(key, x)?;
     }
@@ -70,6 +72,8 @@ impl Index {
     /// One directory holds one index (`dir/encoded`): two `Index(dir)` with different `dlv` replace each other's saved
     /// index, each rebuilding it; give each variant a directory of its own (`cp -al` of the fit).
     /// `ddec`: the deterministic levels that decide in threshold queries, as a bit mask (None: all).
+    /// `leaves`: a build input, the rows of a leaf (`v2::leaf`; 0, the default: none): each cluster stored as k-means
+    /// runs of about that many rows, which the approximate k-NN reads in place of whole clusters.
     ///
     /// Disk mode, for runs under a memory cap (as `rust/src/run2.rs` `--full-file` and its options): `full_file` writes
     /// the full vectors to a new file there (`Rows::to_file`: never inside a saved index's `encoded-*` directory, never
@@ -85,11 +89,11 @@ impl Index {
     /// (from this machine's measured constants, `adaptive::Measured::rule` at the index's typical cluster size).
     #[new]
     #[pyo3(signature = (dir, core=None, plan="auto", dlv=None, ddec=None, full_file=None, advice="random",
-                        read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, rule="fixed"))]
+                        read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, rule="fixed", leaves=0))]
     #[allow(clippy::too_many_arguments)]
     fn new(py: Python<'_>, dir: String, core: Option<usize>, plan: &str, dlv: Option<Vec<usize>>, ddec: Option<u32>,
            full_file: Option<String>, advice: &str, read: &str, willneed: bool, direct_min: Option<usize>, dontcache_min: Option<usize>,
-           priced: Option<bool>, rule: &str) -> PyResult<Index> {
+           priced: Option<bool>, rule: &str, leaves: usize) -> PyResult<Index> {
         if rule != "fixed" && rule != "measured" {
             return Err(PyValueError::new_err(format!("rule is fixed or measured, not {rule:?}")));
         }
@@ -109,7 +113,7 @@ impl Index {
                 Some(v) if v.is_empty() => None,
                 v => v,
             };
-            let o = BuildOptions { dlv, ..BuildOptions::default() };
+            let o = BuildOptions { dlv, leaves, ..BuildOptions::default() };
             let mut log = |s: String| eprintln!("{s}");
             let same = saved_options(&dir).is_ok_and(|s| s.encoding_json() == o.encoding_json());
             let (p, mut ix) = match same.then(|| open(&dir, &OpenOptions::default(), &mut log)) {
@@ -424,6 +428,12 @@ impl Index {
     #[getter]
     fn clusters(&self) -> usize {
         self.ix.k()
+    }
+
+    /// The units the approximate k-NN reads: the leaves, or the clusters without them.
+    #[getter]
+    fn units(&self) -> usize {
+        self.ix.units()
     }
 }
 

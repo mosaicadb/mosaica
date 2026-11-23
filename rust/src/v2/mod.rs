@@ -17,6 +17,7 @@ pub mod disk;
 #[cfg(test)]
 mod e2e;
 pub mod kern;
+pub mod leaf;
 pub mod order;
 pub mod q;
 pub mod adaptive;
@@ -74,6 +75,10 @@ pub struct BuildOptions {
     /// nothing but build (the vexact binary does, for a create or a rebuild run with no experiment). Not part of the
     /// key: it does not change what is built.
     pub tune_malloc: bool,
+    /// Leaves (`leaf`): each cluster stored as runs of about this many rows, each a k-means part of the cluster's rows
+    /// with its own centre and order state, which the approximate k-NN reads in place of whole clusters (0, the
+    /// default: none, a cluster is one run). Not with the norm sort.
+    pub leaves: usize,
 }
 impl Default for BuildOptions {
     fn default() -> BuildOptions {
@@ -96,6 +101,7 @@ impl Default for BuildOptions {
             csg_plain: false,
             cal_items: CAL_ITEMS,
             tune_malloc: false,
+            leaves: 0,
         }
     }
 }
@@ -104,10 +110,15 @@ impl BuildOptions {
     /// its index.json ("options"), from which `open` derives its key again. The profile's path is made absolute.
     pub fn encoding_json(&self) -> serde_json::Value {
         let profile = self.profile.as_ref().map(|p| std::fs::canonicalize(p).map_or(p.clone(), |c| c.display().to_string()));
-        serde_json::json!({
+        let mut v = serde_json::json!({
             "profile": profile, "clusters": self.clusters, "rlv": self.rlv, "dlv": self.dlv, "design_exact": self.design_exact,
             "nusort": self.nusort, "nguar": self.nguar, "csg_plain": self.csg_plain, "cal_items": self.cal_items,
-        })
+        });
+        // recorded only when set, so that an index without leaves records what it did before
+        if self.leaves > 0 {
+            v["leaves"] = serde_json::json!(self.leaves);
+        }
+        v
     }
     /// The options `encoding_json` recorded (the others at their defaults).
     pub fn from_encoding_json(v: &serde_json::Value) -> Result<BuildOptions, String> {
@@ -144,6 +155,10 @@ impl BuildOptions {
             },
             csg_plain: flag("csg_plain")?,
             cal_items: us(&v["cal_items"]).ok_or(bad("cal_items"))?,
+            leaves: match &v["leaves"] {
+                Value::Null => 0,
+                x => us(x).ok_or(bad("leaves"))?,
+            },
             ..BuildOptions::default()
         })
     }
@@ -1374,6 +1389,8 @@ pub struct Index2 {
     /// The W2 forms, the level width's tau (`wrule::WForms`; a compaction shares its parent's); None for an index without
     /// stored vectors.
     pub wforms: Option<Arc<wrule::WForms>>,
+    /// The leaves (`BuildOptions::leaves`), None without: each cluster is then one key-sorted run.
+    pub leaves: Option<leaf::Leaves>,
 }
 
 /// anchor . mhat for every (anchor, cluster), nanch x k (`Index2::apm`).
@@ -1437,6 +1454,46 @@ impl Index2 {
     }
     pub fn n(&self) -> usize {
         self.meta.n
+    }
+    /// Cluster ci's key-sorted runs as row offsets (its leaves; the first its r0, the last its r1), or None when the
+    /// cluster is one run.
+    #[inline]
+    pub fn runs(&self, ci: usize) -> Option<&[u32]> {
+        let lv = self.leaves.as_ref()?;
+        let (a, b) = (lv.first[ci] as usize, lv.first[ci + 1] as usize);
+        (b > a + 1).then(|| &lv.off[a..=b])
+    }
+    /// The units the approximate k-NN reads: the leaves, or the clusters without them.
+    pub fn units(&self) -> usize {
+        self.leaves.as_ref().map_or(self.k(), |lv| lv.len())
+    }
+    /// The units' order state (`units`): the leaves', or the clusters'.
+    pub fn unit_order(&self) -> Option<&order::OrderState> {
+        match &self.leaves {
+            Some(lv) => Some(&lv.state.order),
+            None => self.order.as_deref(),
+        }
+    }
+    /// The units' stored centres (units x n, f32).
+    pub fn unit_centres(&self) -> &[f32] {
+        match &self.leaves {
+            Some(lv) => &lv.state.centres,
+            None => &self.centres32,
+        }
+    }
+    /// q.c of unit u's centre (dot64 of q and the centre).
+    #[inline]
+    pub fn unit_qm(&self, q64: &[f64], u: usize) -> f64 {
+        let n = self.n();
+        dot64_32(q64, &self.unit_centres()[u * n..(u + 1) * n])
+    }
+    /// Unit u's (cluster, first row, end row).
+    #[inline]
+    pub fn unit(&self, u: usize) -> (usize, usize, usize) {
+        match &self.leaves {
+            Some(lv) => lv.unit(u),
+            None => (u, self.cl[u].r0, self.cl[u].r1),
+        }
     }
     pub fn k(&self) -> usize {
         self.cl.len()
@@ -1595,6 +1652,8 @@ impl Index2 {
             nukey: if self.nukey.is_empty() { Arr::default() } else { rows.iter().map(|&r| self.nukey[r as usize]).collect() },
             order: self.order.clone(),
             wforms: self.wforms.clone(),
+            // a run keeps the rows of it that are kept, in their order: still contiguous and key-sorted
+            leaves: self.leaves.as_ref().map(|lv| leaf::Leaves { off: lv.off.iter().map(|&b| rows.partition_point(|&r| r < b) as u32).collect(), ..lv.clone() }),
         }
     }
     /// Bytes this index holds of its own (codes, scalars, keys, ids, escapes and its own vectors), not the parts it
@@ -1645,6 +1704,25 @@ pub struct Items2 {
 }
 
 impl Items2 {
+    /// The items in the order `perm` (item j of the result is item perm[j]); nu, when set, follows.
+    pub fn permuted(self, perm: &[usize], n: usize) -> Items2 {
+        let mut z = vec![0f64; self.z.len()];
+        for (j, &k) in perm.iter().enumerate() {
+            z[j * n..(j + 1) * n].copy_from_slice(&self.z[k * n..(k + 1) * n]);
+        }
+        let x16 = if self.x16.is_empty() { Vec::new() } else { perm.iter().flat_map(|&k| self.x16[k * n..(k + 1) * n].iter().copied()).collect() };
+        let pick = |v: &[u32]| if v.is_empty() { Vec::new() } else { perm.iter().map(|&k| v[k]).collect() };
+        Items2 {
+            ah: perm.iter().map(|&k| self.ah[k]).collect(),
+            z,
+            ent: pick(&self.ent),
+            ext: pick(&self.ext),
+            x2max: self.x2max,
+            kx: self.kx,
+            nu: if self.nu.is_empty() { Vec::new() } else { perm.iter().map(|&k| self.nu[k]).collect() },
+            x16,
+        }
+    }
     /// The items in ascending order of |z| (z = V_q^-1 r, the residual in the metric of the dual pair), with nu set.
     pub fn sort_by_nu(self, n: usize) -> Items2 {
         let nc = self.ah.len();
@@ -2313,7 +2391,10 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         ord_s: f64,
         w2: Option<wrule::Summed>,
         usq: Option<Vec<Vec<f64>>>,
+        /// the leaves' row counts, centres and order state
+        leaves: Option<(Vec<usize>, Vec<f32>, Vec<order::ClusterOrder>)>,
     }
+    assert!(o.leaves == 0 || (real && !nusort), "leaves need stored vectors and no norm sort");
     let encode_one = |c: usize| -> Done {
         let gp = &groups[p.grp[c]];
         let it = src.items(c, p, gp, &mhats[c]);
@@ -2327,6 +2408,15 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
             let row = |i: usize, out: &mut [f32]| out.iter_mut().zip(&it.x16[i * n..(i + 1) * n]).for_each(|(o, &h)| *o = f16_to_f32(h));
             order::cluster(sizes[c], &row, &p.centres[c * n..(c + 1) * n], ord_r, order::SAMPLE, order::PASSES, c as u64)
         });
+        // the leaves: the rows by (leaf, key), and each leaf's centre and order state
+        let (it, leaves) = if o.leaves > 0 {
+            let (perm, cnt) = leaf::split(&it.x16, n, o.leaves, c as u64);
+            let it = if cnt.len() > 1 { it.permuted(&perm, n) } else { it };
+            let (cen, parts) = leaf::leaf_parts(&it.x16, n, &cnt, ord_r, c as u64);
+            (it, Some((cnt, cen, parts)))
+        } else {
+            (it, None)
+        };
         let ord_s = to.s();
         let mut w2 = co.as_ref().map(|co| wrule::Sums::new(gp, &co.dirs8, &co.dsc, n, meta.ndl()));
         let cc = encode_cluster(it, gp, &codes, &et, &meta, &rots, mn32[c], false, w2.as_mut());
@@ -2373,10 +2463,10 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
                 ord_dsc.put(c * ord_r, &co.dsc);
                 ord_dirs.put(c * ord_r * n, &co.dirs8);
             }
-            Done { esc: cc.esc, x2max: it.x2max, kx: it.kx, numax, ord_s, w2, usq }
+            Done { esc: cc.esc, x2max: it.x2max, kx: it.kx, numax, ord_s, w2, usq, leaves }
         } else {
             unsafe { ext.put(r0, &it.ext) };
-            Done { esc: cc.esc, x2max: it.x2max, kx: it.kx, numax, ord_s: 0.0, w2: None, usq: None }
+            Done { esc: cc.esc, x2max: it.x2max, kx: it.kx, numax, ord_s: 0.0, w2: None, usq: None, leaves: None }
         }
     };
     // the clusters in blocks: after each, its clusters' sums of u_t^2 go into their groups' in cluster order (so that G
@@ -2402,6 +2492,24 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         dsc: ord_dsc.finish(),
         dirs8: ord_dirs.finish(),
     }));
+    let leaves = (o.leaves > 0).then(|| {
+        let (mut off, mut first, mut cen, mut parts) = (vec![0u32], vec![0u32], Vec::new(), Vec::new());
+        for (c, d) in done.iter_mut().enumerate() {
+            let (cnt, ce, pa) = d.leaves.take().unwrap();
+            off.pop();
+            off.push(row0[c] as u32);
+            for m in cnt {
+                off.push(off.last().unwrap() + m as u32);
+            }
+            first.push(first.last().unwrap() + pa.len() as u32);
+            cen.extend(ce);
+            parts.extend(pa);
+        }
+        let n0 = order::spanned(&p.centres[..k * n], n);
+        let lv = leaf::Leaves::new(off, first, Arc::new(leaf::LeafState { centres: cen, order: order::OrderState::from_clusters(parts, ord_r, n0) }));
+        log(format!("leaves: {} of about {} rows in {k} clusters", lv.len(), o.leaves));
+        lv
+    });
     let x2 = 1.0 + done.iter().map(|d| d.x2max).fold(0.0, f64::max) * (1.0 + 1e-9) + 1e-12;
     // the per-cluster records, from the written keys
     let ah_all = ahat.get();
@@ -2482,6 +2590,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         full,
         nrows,
         wforms: None,
+        leaves,
     };
     ix.plan_h = ix.plan_hash_with(&rots);
     drop(rots);
