@@ -1477,7 +1477,9 @@ mod tests {
     }
 
     /// int_level against i64 arithmetic: the sums added to Hs and Ls over two parts, and the decisions from the clamped
-    /// thresholds and the margins by norm code (the escape code's is the sentinel).
+    /// thresholds and the margins by norm code (the escape code's is the sentinel); without `decide` the sums alone;
+    /// with the in thresholds left out (`tin` false, the lazy path), the in test against the out thresholds, and then,
+    /// once the block's in thresholds are in, `int_decide` on the stored sums gives the decisions `tin` does.
     #[test]
     fn int_level_matches_scalar() {
         let mut x = 0x2545F4914F6CDD1Du64;
@@ -1508,7 +1510,7 @@ mod tests {
             }
             let rt = rtab(&rin, &rout);
             let mut ist = vec![0i16; IBLK];
-            let mut want = [(0i64, 0i64, false, false); 32];
+            let mut want = [(0i64, 0i64, false, false, false); 32];
             for i in 0..32 {
                 let (h, l) = (rnd(3000) as i64, rnd(11000) as i64);
                 let tin = (TMIN + rnd((TMAX - TMIN + 1) as u64) as i64).clamp(TMIN, TMAX);
@@ -1524,12 +1526,20 @@ mod tests {
                 let theta = 256 * hs + ls;
                 let din = ri && theta - up(rin[code].unwrap()) as i64 >= tin;
                 let dout = ro && theta + (up(rout[code].unwrap()) as i64) < tout;
-                want[i] = (hs, ls, din, dout);
+                let din_out = ri && theta - up(rin[code].unwrap()) as i64 >= tout;
+                want[i] = (hs, ls, din, dout, din_out);
             }
+            let (mut lazy, mut sums) = (ist.clone(), ist.clone());
             let (inm, outm) = unsafe { int_level(codes.as_ptr(), &lut, sp.as_ptr(), &rt, ist.as_mut_ptr(), true, true) };
+            let (lin, lout) = unsafe { int_level(codes.as_ptr(), &lut, sp.as_ptr(), &rt, lazy.as_mut_ptr(), true, false) };
+            assert_eq!(unsafe { int_level(codes.as_ptr(), &lut, sp.as_ptr(), &rt, sums.as_mut_ptr(), false, true) }, (0, 0));
+            assert_eq!(lazy, ist, "the sums and thresholds int_level leaves, the in test against the out thresholds or not");
+            assert_eq!(sums, ist, "the sums int_level adds without deciding");
+            assert_eq!(unsafe { int_decide(sp.as_ptr(), &rt, sums.as_ptr()) }, (inm, outm), "int_decide on the stored sums");
             for i in 0..32 {
-                let got = (ist[ip(i, 0)] as i64, ist[ip(i, 1)] as i64, inm >> i & 1 == 1, outm >> i & 1 == 1);
+                let got = (ist[ip(i, 0)] as i64, ist[ip(i, 1)] as i64, inm >> i & 1 == 1, outm >> i & 1 == 1, lin >> i & 1 == 1);
                 assert_eq!(got, want[i], "item {i}");
+                assert_eq!(lout >> i & 1, outm >> i & 1, "item {i}: the out test with the in thresholds left out");
             }
         }
     }
@@ -1553,6 +1563,24 @@ mod tests {
             let sigma = 10f64.powf(-6.0 * rnd() - 1.0);
             let mut ist = vec![0i16; (n + 32) / 32 * IBLK];
             unsafe { int_thresholds(&s, &mr, n, cin, cout, alr, mag, sigma, &mut ist) };
+            // the in thresholds alone (where a block of the lazy path needs them) and the out ones alone: the same
+            // words, the others left as they were
+            for f in [2, 4] {
+                let mut part = vec![0x5a5ai16; ist.len()];
+                unsafe {
+                    if f == 2 {
+                        int_thresholds_sel::<true, false>(&s, &mr, n, cin, cout, alr, mag, sigma, &mut part);
+                    } else {
+                        int_thresholds_sel::<false, true>(&s, &mr, n, cin, cout, alr, mag, sigma, &mut part);
+                    }
+                }
+                for k in 0..n {
+                    for g in 0..IROWS {
+                        let want = if g == f || g == f + 1 { ist[ip(k, g)] } else { 0x5a5a };
+                        assert_eq!(part[ip(k, g)], want, "trial {trial} slot {k} row {g}, thresholds {f}");
+                    }
+                }
+            }
             let eps = 2f64.powi(-46);
             for k in 0..n {
                 let r = 1.0 / s[k] as f64;
@@ -1639,7 +1667,12 @@ mod tests {
                 let mut v: Vec<i16> = (0..4 * IBLK).map(|i| i as i16).collect();
                 let src: Vec<Vec<i16>> = (0..IROWS).map(|f| (0..16).filter(|&i| m >> i & 1 == 1).map(|i| v[ip(o + i, f)]).collect()).collect();
                 let before = v.clone();
-                unsafe { cs_int(&mut v, w, m, o) };
+                // without the in thresholds (the lazy path's), the other rows alike and those two untouched
+                let mut lazy = v.clone();
+                unsafe {
+                    cs_int(&mut v, w, m, o);
+                    cs_int_rows::<false>(&mut lazy, w, m, o);
+                }
                 for f in 0..IROWS {
                     let got: Vec<i16> = (0..src[f].len()).map(|k| v[ip(w + k, f)]).collect();
                     assert_eq!(got, src[f], "w {w} o {o} m {m:#x} row {f}");
@@ -1647,6 +1680,8 @@ mod tests {
                     for k in (0..w).chain(o + 16..4 * 32) {
                         assert_eq!(v[ip(k, f)], before[ip(k, f)], "w {w} o {o} m {m:#x} row {f}: slot {k} overwritten");
                     }
+                    let want = if f == 2 || f == 3 { &before } else { &v };
+                    assert!((0..4 * 32).all(|k| lazy[ip(k, f)] == want[ip(k, f)]), "w {w} o {o} m {m:#x} row {f}: without the in thresholds");
                 }
             }
         }
@@ -1799,6 +1834,73 @@ mod tests {
                         assert!((got - exact).abs() <= pl.err as f64, "trial {trial} step {step:?}: |{got} - {exact}| > {}", pl.err);
                     }
                 }
+            }
+        }
+    }
+
+    /// The deterministic levels' unit extremes and their ranges' sum and largest (`det_ext`, eight units at a time,
+    /// level after level) against each unit's own (`unit_v`), and the tables on a common step from those extremes
+    /// (`combine_lut_ext`) against `combine_lut`'s: the same bits, over two levels of two parts each and random
+    /// weights, centres and signs of alpha.
+    #[test]
+    fn det_ext_and_combine_lut_ext_match_their_references() {
+        let mut x = 0x9E3779B97F4A7C15u64;
+        let mut rnd = || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let mut et = ExpTab::default();
+        let n = 48;
+        let mk = |j: Option<usize>, nb: u8, c0: usize, et: &mut ExpTab, r: &mut dyn FnMut() -> f64| {
+            let fields: Vec<Field> = (c0..c0 + 16 * 4 / nb as usize).map(|c| Field { widx: (c % n) as u16, nb, unit: 0, off: 0, kind: FK::Rand { d: 0 }, eid: 0 }).collect();
+            let vals: Vec<[f32; 16]> = fields.iter().map(|_| core::array::from_fn(|k| if k < 1 << nb { (r() * 4.0 - 2.0) as f32 } else { 0.0 })).collect();
+            Part::pack(j, fields, vals, et)
+        };
+        let lps: Vec<LevelPlan> = [(2u8, 1u8, 0usize), (1, 4, 20)].iter().map(|&(a, b, c0)| {
+            let parts = vec![mk(None, a, c0, &mut et, &mut rnd), mk(Some(0), b, c0 + 7, &mut et, &mut rnd), mk(Some(1), a, c0 + 3, &mut et, &mut rnd)];
+            let units = parts.iter().map(|p| p.units()).sum();
+            LevelPlan { parts, units, srows: 0 }
+        }).collect();
+        let total: usize = lps.iter().map(|l| l.units).sum();
+        for trial in 0..100 {
+            let wq: Vec<f32> = (0..n).map(|_| (rnd() * 2.0 - 1.0) as f32 * 10f32.powi(trial % 3 - 1)).collect();
+            let wm: Vec<f32> = (0..n).map(|_| (rnd() * 2.0 - 1.0) as f32).collect();
+            let alpha = ((rnd() * 2.0 - 1.0) * 3.0) as f32;
+            let gts: Vec<GTab> = lps.iter().map(|lp| unsafe { group_tab(&wq, lp, &et) }).collect();
+            let cts: Vec<CTab> = lps.iter().map(|lp| centre_tab(&wm, lp, &et)).collect();
+            let (mut lo, mut hi) = (vec![0f32; total + 8], vec![0f32; total + 8]);
+            let (sum, max) = unsafe { det_ext(&gts.iter().collect::<Vec<_>>(), &cts, &lps, alpha, &mut lo, &mut hi) };
+            // each unit's extremes by its own reduction, in unit order, and their ranges' sum and largest
+            let (mut rs, mut rm, mut base) = (0f64, 0f64, 0);
+            for ((gt, ct), lp) in gts.iter().zip(&cts).zip(&lps) {
+                let mut u = 0;
+                for (p, part) in lp.parts.iter().enumerate() {
+                    for _ in 0..part.units() {
+                        let (_, _, l, h) = unsafe { unit_v(gt, ct, u, _mm256_set1_ps(alpha * ct.step[p])) };
+                        assert!(l == lo[base + u] && h == hi[base + u], "trial {trial}: unit {u} of a level from {base}");
+                        rs += (h - l) as f64;
+                        rm = rm.max((h - l) as f64);
+                        u += 1;
+                    }
+                }
+                base += lp.units;
+            }
+            assert!(sum.to_bits() == rs.to_bits() && max.to_bits() == rm.to_bits(), "trial {trial}: {sum} {max} against {rs} {rm}");
+            let step = (sum / 60000.0 * (1.0 + rnd())) as f32;
+            let mut base = 0;
+            for ((gt, ct), lp) in gts.iter().zip(&cts).zip(&lps) {
+                let (mut a, mut b) = (LevelLut::default(), LevelLut::default());
+                unsafe {
+                    combine_lut(gt, ct, lp, alpha, Some(step), &mut a);
+                    combine_lut_ext(gt, ct, lp, alpha, step, &lo[base..], &hi[base..], &mut b);
+                }
+                assert!(a.hi == b.hi && a.lo == b.lo && a.qsum.to_bits() == b.qsum.to_bits(), "trial {trial}: the tables of the level from {base}");
+                for (pa, pb) in a.parts.iter().zip(&b.parts) {
+                    assert!(pa.off.to_bits() == pb.off.to_bits() && pa.scale == pb.scale && pa.err.to_bits() == pb.err.to_bits() && (pa.g0, pa.groups, pa.j) == (pb.g0, pb.groups, pb.j), "trial {trial}");
+                }
+                base += lp.units;
             }
         }
     }
