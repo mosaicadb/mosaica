@@ -684,9 +684,13 @@ pub fn group_q2r(ix: &Index2, g: usize, pr: &Prep2, rot: bool) -> GQ2 {
     GQ2 { cyc: (t1 - t0, t3 - t1), ..gq }
 }
 
-/// Block j's rotated weights of m groups, y[a * m + i] = R~_j row a . xs[i] (`rot_rows`).
-pub fn rot_block(ix: &Index2, j: usize, xs: &[&[f64]]) -> Vec<f64> {
-    rot_rows(&ix.rots32.p[j], ix.groups[0].nb[j], xs)
+/// Block j's rotated weights of m groups, y[a * m + i] = R~_j row a . x_i (`rot_rows`), x_i group i's qv dt on the
+/// block's positions (`GQ2::qvt_pos`).
+pub fn rot_block(ix: &Index2, j: usize, gqs: &[&GQ2]) -> Vec<f64> {
+    // the blocks are the index's, the same in every group
+    let (b0, nbj) = (ix.groups[0].boff[j], ix.groups[0].nb[j]);
+    let xs: Vec<&[f64]> = gqs.iter().map(|gq| &gq.qvt_pos[b0..b0 + nbj]).collect();
+    rot_rows(&ix.rots32.p[j], nbj, &xs)
 }
 
 /// y[a * m + i] = row a of the nbj x nbj f32 matrix packed in p (`Rots32::p`) . xs[i], each in f64 sums of the widened
@@ -743,15 +747,8 @@ pub fn rot_rows(p: &[f32], nbj: usize, xs: &[&[f64]]) -> Vec<f64> {
 
 /// The groups' rotated weights (`rot_block`, block by block).
 pub fn rotate(ix: &Index2, gqs: &[&GQ2]) -> Vec<Rot2> {
-    let m = gqs.len();
-    // the blocks are the index's, the same in every group
-    let gp0 = &ix.groups[0];
-    let ys: Vec<Vec<f64>> = (0..J).map(|j| {
-        let (b0, nbj) = (gp0.boff[j], gp0.nb[j]);
-        let xs: Vec<&[f64]> = gqs.iter().map(|gq| &gq.qvt_pos[b0..b0 + nbj]).collect();
-        rot_block(ix, j, &xs)
-    }).collect();
-    (0..m).map(|i| rot2(ix, gqs[i], &ys, m, i)).collect()
+    let ys: Vec<Vec<f64>> = (0..J).map(|j| rot_block(ix, j, gqs)).collect();
+    (0..gqs.len()).map(|i| rot2(ix, gqs[i], &ys, gqs.len(), i)).collect()
 }
 
 /// Group i's Rot2 from the rotated weights of m groups, block j's in ys[j][a * m + i].
@@ -789,12 +786,8 @@ pub fn setup_groups(ix: &Index2, pr: &Prep2, gs: &[usize], st: &mut Stats) {
     }
     let t0 = tick();
     let m = gs.len();
-    let gp0 = &ix.groups[0];
-    let ys: Vec<Vec<f64>> = (0..J).into_par_iter().map(|j| {
-        let (b0, nbj) = (gp0.boff[j], gp0.nb[j]);
-        let xs: Vec<&[f64]> = gqs.iter().map(|gq| &gq.qvt_pos[b0..b0 + nbj]).collect();
-        rot_block(ix, j, &xs)
-    }).collect();
+    let refs: Vec<&GQ2> = gqs.iter().collect();
+    let ys: Vec<Vec<f64>> = (0..J).into_par_iter().map(|j| rot_block(ix, j, &refs)).collect();
     for (i, gq) in gqs.iter().enumerate() {
         let _ = gq.rot.set(rot2(ix, gq, &ys, m, i));
     }
