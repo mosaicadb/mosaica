@@ -105,12 +105,12 @@ slots the old script did not print.
 - **Per-block rotation on demand** (a randomised level rotates only the blocks it codes; bit-identical to the whole
   rotation) was built and measured, then dropped for its complexity: exact queries 1.000-1.008 against the f32 build
   (from level 1 every block is needed on yahoo, LAION and arxiv), and with the gate's old constants it made unfiltered
-  iNaturalist 8.8% slower by making the first randomised level cheap to enter. Branch `exp/trackB` (not merged).
+  iNaturalist 8.8% slower by making the first randomised level cheap to enter. Not kept.
 - **A depth-choosing gate** (enter the randomised levels and stop at the depth the costs favour) gained nothing measurable
   (in memory it picks what in/out picks; on disk it reads to full depth) and its per-level costs are ill-conditioned
-  (yahoo level 3 fitted to 0 in four opens). Branch `exp/trackD-depth` (not merged).
+  (yahoo level 3 fitted to 0 in four opens). Not kept.
 - **Pricing a sigma only when a decision is undecided** over the cluster's bounds (bound-based): the bounds are too wide
-  to rule out more than a few sigmas (iNaturalist random-1 16.4 -> 16.2 at psi 3). Branch `exp/trackD-lazy`.
+  to rule out more than a few sigmas (iNaturalist random-1 16.4 -> 16.2 at psi 3). Not kept.
 - **Keeping the shared rotations resident in cache** was declined: it takes about 10 MB of cache from everything else.
 - **int16 rotations** need the referee's open points closed first (a certified spectral bound, the deep blocks).
 - **8-bit fast-scan tables** (to bring level 0 from 2.3 ns a row towards ~0.5) would change the certified decisions.
