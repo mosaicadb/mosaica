@@ -52,16 +52,26 @@ class Vexact(System):
         t = time.time()
         self.ix = vexact_py.Index(out, core=self.core, **self.index_opts())
         self.encode_s = time.time() - t
+        reopen_s = None
         if self.params.get("disk_mode"):
             # at scale: reopen the saved index mapped, with the full vectors on file (load), not on the heap
             self.ix = None
             info = self.load()
             self.disk_info = info
+        elif self.params.get("reopen"):
+            # serve from the saved index as a later process opens it (v2::open maps it and encodes nothing), not
+            # from the one the encode (v2::rebuild) left in this process: at 9.6M rows the latter crashed twice in
+            # v2::q::run_cluster (a segfault, out-of-bounds read) and the opened one did not
+            t = time.time()
+            self.ix = None
+            self.ix = vexact_py.Index(out, core=self.core, **self.index_opts())
+            reopen_s = round(time.time() - t, 1)
         # fit.py stores the vectors zero-padded to a multiple of 32 dimensions, and the index takes queries that wide
         if not self.params.get("disk_mode"):
             self.qbuf = np.zeros(-(-self.dp // 32) * 32, np.float32)
         self.ids = None
-        return dict(fit_s=round(self.fit_s, 1), encode_s=round(self.encode_s, 1), sample=learn is not None)
+        return dict(fit_s=round(self.fit_s, 1), encode_s=round(self.encode_s, 1), sample=learn is not None,
+                    **({} if reopen_s is None else dict(reopen_s=reopen_s)))
 
     def _from_fit(self, out):
         """The index from a fit made beforehand, not refitted: params["fit_from"] names a directory beside prep/ in the

@@ -379,23 +379,45 @@ suites too). Exact k-NN's `nonmatch` is unchanged: items differing from the stre
 
 - **vexact** in memory (not disk mode): fitted here by `fit.py --basis dual --query-sample learn.npy` on 8 threads,
   as the adapter does when no `fit_from` is given, then encoded; exact k-NN (k = 10), threshold (0.01% and 1%) and
-  approximate k-NN over the compare suite's psi grid (1.5 to 9). The fit and saved index live in the work directory
-  and are removed after each size's run.
+  approximate k-NN over the compare suite's psi grid (1.5 to 9). The queries run on the saved index reopened after the
+  encode (`reopen`: `vexact_py.Index` on the directory again, which takes `v2::open`, mapping the saved index and
+  encoding nothing, as any later process does), not on the index the encode (`v2::rebuild`) left in the process: at
+  9.65M that one crashed twice, a segfault in `vexact::v2::q::run_cluster` (an out-of-bounds 32-byte AVX2 read, at
+  offsets 0x24c606 and 0x24abf1 of the bindings built from liminal ce07b42), once in the 1% threshold cell and once in
+  exact k-NN, while the reopened index ran the whole sequence (exact, then both thresholds, 5 repetitions of 200
+  queries each) twice without a fault. The library is not changed here; the fault is flagged for it. The fit and
+  saved index live in the work directory and are removed after each size's run.
 - **faiss HNSW** over f16 (`IndexHNSWSQ` QT_fp16) at every size, M 16, efConstruction 200, ef 10 to 16,384.
 - **faiss IVF-PQ fast scan**: the compare suite's `PQ{d/2}x4fs`, but the refine reranks on f16 vectors
   (`IndexRefine` over `IndexScalarQuantizer` QT_fp16, not `IndexRefineFlat`), so the 10M index is half the size;
   nlist the power of two nearest 4 sqrt(N) (2,048, 4,096, 4,096, 8,192, 16,384), trained on max(200,000, 40 nlist)
-  rows; nprobe 1 to 1,024 by k_factor 4, 16, 64 and 256.
+  rows; nprobe 1 to 4,096 (faiss caps it at nlist) by k_factor 4, 16, 64 and 256. At 9.65M (nlist 16,384) recall
+  0.99 first comes at nprobe 4,096.
 - **pynndescent**: the compare suite's NN-40 and NN-80-accurate graphs over an f32 copy of the vectors in memory,
-  each build in a process of its own (`split_builds`; its rows carry the build as `setting`).
+  each build in a process of its own (`split_builds`; its rows carry the build as `setting`). NNDescent copies an f32
+  array it is given (to normalise it) and `prepare()` reorders that copy into another, so the adapter releases its own
+  f32 array before `prepare()`. Its build still peaks at about 6 GiB per million rows (34 GiB at 4.82M): at 9.65M both
+  builds were stopped by the OOM killer under the 40 GiB cap about two minutes in (the adapter's f32 array and
+  NNDescent's normalised copy are 18 GiB each, and the build peaks well above both); the machine has 47 GiB, so they
+  are recorded as `does not fit`.
 
 Approximate k-NN for all four; exact and threshold for vexact only. The protocol is the compare suite's: one query at
 a time on core 11, 5 repetitions, a query's figure the median of its 5, a cell's the median over the kind's queries;
 builds on cores 0-7. Each system's process runs under `systemd-run --user --scope -p MemoryMax=40G
 -p MemorySwapMax=2G` (the suite's `mem_max` and `swap_max`): an OOM kill is recorded as `does not fit` in
 `builds.csv`. A process still running after 6 hours (`timeout_h`) is stopped by pid and recorded as `not run`.
-`builds.csv` holds each build's time, peak RSS (with vexact's fit.py), the index's size and the process's resident
-memory after the build (`rss_after_build_gib` in `detail`).
+`builds.csv` holds each build's time, peak RSS (with vexact's fit.py; it includes the pages of the memory-mapped
+corpus a build reads, about 1 GiB per million rows), the index's size, and in `detail` the process's memory after the
+build: `rss_after_build_gib` (VmRSS), `anon_after_build_gib` (RssAnon) and `held_after_build_gib` (anonymous memory
+plus the resident pages of files mapped from the system's work directory, such as vexact's saved index: what the index
+holds in memory, without the mapped corpus).
+
+Results: `results/scale-size/` (2026-11-23, a Ryzen 9 5900X under WSL2, 47 GiB, AVX2; the bindings and library at
+liminal ce07b42). Every cell is from one run, except that vexact ran at every size again on its reopened index (and
+twice at 9.65M, both complete); faiss IVF-PQ at 0.48M again on the grid widened to nprobe 4,096; and faiss HNSW and
+IVF-PQ at 0.48M to 1.93M, and pynndescent at 0.48M and 0.96M, again so that their builds record the memory they hold
+and pynndescent's peak without the adapter's copy. On the same build, the reopened index's exact k-NN took the same
+time as the freshly encoded one's (4.82M: 81.4 ms both; 9.65M: 148.5 against 146.1 ms over all 200 queries).
 
 `plot_scale.py` draws `scale_size.png` (log-log, rows against ms per query; per kind: approximate k-NN at recall 0.9,
 0.95 and 0.99, the fastest grid point whose mean recall over that kind's queries reaches the target, a gap and a

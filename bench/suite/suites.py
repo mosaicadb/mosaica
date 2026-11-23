@@ -266,11 +266,11 @@ COMPARE = dict(
 # laion) then 100 held-out image embeddings of part 10 (in distribution); the learn sample of vexact's dual fit is half
 # text, half images of part 10 (rows not used as queries). vexact in memory (fitted here with fit.py, not from DATA/fit),
 # exact k-NN, threshold and approximate k-NN; faiss HNSW over f16, faiss IVF-PQ fast scan with an f16 refine and nlist
-# by N, and pynndescent's two graphs, approximate k-NN only. Grids as the compare suite's (IVF-PQ's nprobe to 1,024).
+# by N, and pynndescent's two graphs, approximate k-NN only. Grids as the compare suite's (IVF-PQ's nprobe to 4,096).
 # Each system's process runs under a memory cap (`mem_max`, with `swap_max` of swap; run.py), a system with several
 # builds runs each in a process of its own (`split_builds`), and a process past `timeout_h` hours is stopped.
 SIZE_IVFPQ_GRID = [dict(nprobe=p, k_factor=kf) for kf in (4, 16, 64, 256)
-                   for p in (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024)]
+                   for p in (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096)]
 
 
 def size_suite(name, datasets, image_part, learn):
@@ -286,7 +286,7 @@ def size_suite(name, datasets, image_part, learn):
                      approx=dict(ours=["vexact"], standard=["faiss-hnsw"],
                                  unfiltered=["faiss-ivfpqfs", "pynndescent"])),
         params=dict(SYSTEM_PARAMS,
-                    vexact={k: v for k, v in cp["vexact"].items() if k != "fit_from"},
+                    vexact=dict({k: v for k, v in cp["vexact"].items() if k != "fit_from"}, reopen=True),
                     **{"faiss-hnsw": dict(cp["faiss-hnsw"], storage="f16"),
                        "faiss-ivfpqfs": dict(nlist="by-n", refine="f16", approx=SIZE_IVFPQ_GRID),
                        "pynndescent": cp["pynndescent"]}),

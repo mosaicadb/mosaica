@@ -106,6 +106,9 @@ class PyNNDescent(Multi):
         numba.set_num_threads(threads)
         X = np.ascontiguousarray(self.prep.corpus(), dtype=np.float32)
         ix = pynndescent.NNDescent(X, metric="dot", low_memory=True, compressed=True, n_jobs=threads, **b)
+        # NNDescent keeps a normalised copy of its own (it copies an f32 array it is given), so this one is released
+        # before prepare(), which reorders that copy into another
+        del X
         ix.prepare()
         return ix
 

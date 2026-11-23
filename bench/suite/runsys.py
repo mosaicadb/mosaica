@@ -64,12 +64,28 @@ def peak_rss_kib():
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
 
 
-def rss_kib():
-    """This process's resident memory now (VmRSS)."""
+def rss_kib(field="VmRSS"):
+    """This process's resident memory now: VmRSS, or RssAnon (without mapped files, such as the corpus)."""
     for l in open("/proc/self/status"):
-        if l.startswith("VmRSS:"):
+        if l.startswith(field + ":"):
             return int(l.split()[1])
     return 0
+
+
+def held_kib(work):
+    """The memory the process holds for its index: anonymous memory plus the resident pages of files mapped from the
+    system's work directory (vexact maps its saved index); the mapped corpus and other inputs are left out."""
+    tot, mine = 0, False
+    work = os.path.realpath(work) + os.sep
+    for l in open("/proc/self/smaps"):
+        f = l.split()
+        if not f:
+            continue
+        if not f[0].endswith(":"):  # a mapping's header: address perms offset dev inode [path]
+            mine = len(f) >= 6 and os.path.realpath(f[5]).startswith(work)
+        elif f[0] == "Rss:" and mine:
+            tot += int(f[1])
+    return rss_kib("RssAnon") + tot
 
 
 def merge_csv(path, cols, rows, drop):
@@ -245,7 +261,9 @@ def build(a, ds, sname, sysobj, threads, fname):
     build_s = time.time() - t
     # the larger of this process's peak and its children's (fit.py, acorn_bench)
     rss = max(peak_rss_kib(), resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss) / 2 ** 20
-    extra = dict(extra, rss_after_build_gib=round(rss_kib() / 2 ** 20, 2))
+    extra = dict(extra, rss_after_build_gib=round(rss_kib() / 2 ** 20, 2),
+                 anon_after_build_gib=round(rss_kib("RssAnon") / 2 ** 20, 2),
+                 held_after_build_gib=round(held_kib(sysobj.work) / 2 ** 20, 2))
     log(f"{sname} on {ds}: built in {build_s:.0f} s on {threads} threads; peak RSS {rss:.2f} GiB; {extra}")
     merge_csv(os.path.join(rdir, fname), BUILD_COLS,
               [dict(system=sname, status="ok", build_s=f"{build_s:.1f}", threads=threads,
@@ -451,6 +469,19 @@ def run(a, suite, ds, sname, prep, cls, sysobj, plan, reps, data, cg):
             "rounding allowance (scale_diffs.csv)")
     if cg is not None:
         status(a, ds, sname, cg.limit or 0, "ok", cg.report())
+    else:
+        # what the index holds once warm (an index mapped from its files, as vexact's, faults its pages in as the
+        # queries read them), added to the build's row
+        held = round(held_kib(sysobj.work) / 2 ** 20, 2)
+        setting = getattr(a, "setting", "")
+        path = os.path.join(rdir, "builds.csv")
+        with open(path) as f:
+            rows = list(csv.DictReader(f))
+        for r in rows:
+            if r["system"] == sname and r.get("setting", "") == setting and r["status"] == "ok":
+                r["detail"] = json.dumps(dict(json.loads(r["detail"] or "{}"), held_after_queries_gib=held))
+        merge_csv(path, BUILD_COLS, rows, lambda r: True)
+        log(f"{sname} on {ds}: holds {held:.2f} GiB after the queries")
     log(f"{sname} on {ds}: done; peak RSS {peak_rss_kib() / 2 ** 20:.2f} GiB")
 
 

@@ -164,11 +164,32 @@ def main():
     fig.text(0.01, 0.925, "One thread pinned to one core; median over 100 queries of each query's median of "
              f"{suite['reps']} repetitions. Approximate: each system's fastest grid point whose mean recall@10 "
              "reaches the target. Unfiltered.", fontsize=8, color=MUTED)
-    fig.tight_layout(rect=(0, 0, 1, 0.92))
+    notes = []
+    for ds in dss:
+        p = root / ds / "builds.csv"
+        bad = sorted({r["system"] for r in csv.DictReader(open(p)) if r["status"] != "ok"}) if p.exists() else []
+        for sysn in bad:
+            name = dict((s, n) for s, n, _ in SYSTEMS).get(sysn, sysn)
+            notes.append(f"{name}: no point at {mlabel(NS[ds])} ({[r['status'] for r in csv.DictReader(open(p)) if r['system'] == sysn][0]} "
+                         f"in {suite['mem_max']} of memory)")
+    if notes:
+        fig.text(0.01, 0.905, "; ".join(notes) + ".", fontsize=8, color=MUTED)
+    fig.tight_layout(rect=(0, 0, 1, 0.9 if notes else 0.92))
     png = root / "scale_size.png"
     fig.savefig(png, dpi=150, facecolor="white")
     print(png)
     write_report(table, xs)
+
+
+def held(sysn, d):
+    """The memory held after the build: runsys's held_after_build_gib (anonymous memory plus the resident pages mapped
+    from the system's work directory); for rows from before it was recorded, anonymous memory, and for vexact (whose
+    build process maps its saved index and does not read the corpus itself) the process's whole RSS."""
+    if "held_after_queries_gib" in d:
+        return d["held_after_queries_gib"]
+    if "held_after_build_gib" in d:
+        return d["held_after_build_gib"]
+    return d.get("rss_after_build_gib" if sysn == "vexact" else "anon_after_build_gib", "?")
 
 
 def mlabel(x):
@@ -196,11 +217,15 @@ def write_report(table, xs):
         sl = slope(xs, ys)
         lines.append(f"| {kind} | {measure} | {name} | " + " | ".join(cells_) + f" | {'' if sl is None else f'{sl:.2f}'} |")
     lines += ["", "## Builds", "",
-              "Build time on 8 threads (cores 0-7); peak RSS of the build process (and its children: vexact's fit.py); "
-              "index: what the system holds to answer (vexact: its work directory on disk, fit and saved index; "
-              "faiss: vectors and graph or codes; pynndescent: f32 vectors and search graph); resident: the query "
-              "process's RSS after the build.", "",
-              "| system | build | " + " | ".join(f"{mlabel(x)}: s / peak GiB / index GiB / resident GiB" for x in xs) + " |",
+              "Per system and size: build seconds on 8 threads (cores 0-7) / the build's peak RSS in GiB (the larger "
+              "of the process's and its children's, vexact's fit.py; it includes the pages of the memory-mapped "
+              "corpus file the build read, about 1 GiB per million rows) / the memory the query process holds once its "
+              "queries have run, GiB: anonymous memory plus the resident pages of files mapped from its work "
+              "directory (vexact maps its saved index), the mapped corpus excluded (for rows from before that was "
+              "recorded, the same just after the build) / the index's size, "
+              "GiB (vexact: its work directory on disk, the fit's Xs.npy and the saved index; faiss: vectors and "
+              "graph or codes, computed; pynndescent: its f32 vectors and search graph).", "",
+              "| system | build | " + " | ".join(mlabel(x) for x in xs) + " |",
               "|" + "---|" * (len(xs) + 2)]
     rows = collections.OrderedDict()
     for i, ds in enumerate(dss):
@@ -212,12 +237,13 @@ def write_report(table, xs):
             rows.setdefault(key, [""] * len(dss))
             if r["status"] == "ok":
                 d = json.loads(r["detail"] or "{}")
-                rows[key][i] = f"{float(r['build_s']):.0f} / {r['peak_rss_gib']} / {r['index_gib']} / " \
-                    f"{d.get('rss_after_build_gib', '')}"
+                rows[key][i] = f"{float(r['build_s']):.0f} / {r['peak_rss_gib']} / " \
+                    f"{held(r['system'], d)} / {float(r['index_gib']):.2f}"
             else:
                 rows[key][i] = f"{r['status']}: {r['detail']}"
     for (sysn, setting), v in sorted(rows.items()):
-        lines.append(f"| {sysn} | {setting or 'default'} | " + " | ".join(v) + " |")
+        build = {"n_neighbors=40": "NN-40", "n_neighbors=80": "NN-80-accurate"}.get(setting.split(",")[0], setting)
+        lines.append(f"| {sysn} | {build or 'default'} | " + " | ".join(v) + " |")
     (root / "REPORT.md").write_text("\n".join(lines) + "\n")
     print(root / "REPORT.md")
 
