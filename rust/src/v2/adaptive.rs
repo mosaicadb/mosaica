@@ -514,16 +514,22 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
                 for (jn, &(t, ci, own)) in rjobs.iter().enumerate() {
                     let qm = ix.qm(&pr.q64, ci);
                     // the rows the read takes: the first cluster's own (no sorted range before k items are held), else
-                    // those of its sorted range at t
+                    // those of its sorted range at t, or every row of a norm-sorted cluster (whose rows are not in key
+                    // order), as k-NN's reader takes them
                     let cands: Vec<u32> = match own {
                         Some(x) => x.clone(),
                         None => {
-                            let given = Cut2::new(ix, &pr, ci, t);
+                            let (a, b) = if cuts {
+                                let r = Cut2::new(ix, &pr, ci, t).range;
+                                (r.2, r.3)
+                            } else {
+                                (ix.cl[ci].r0, ix.cl[ci].r1)
+                            };
                             match vis {
-                                None => (given.range.2..given.range.3).map(|r| (r - ix.cl[ci].r0) as u32).collect(),
+                                None => (a..b).map(|r| (r - ix.cl[ci].r0) as u32).collect(),
                                 Some(v) => {
                                     let mut x = Vec::new();
-                                    v.each(given.range.2, given.range.3, |r| x.push((r - ix.cl[ci].r0) as u32));
+                                    v.each(a, b, |r| x.push((r - ix.cl[ci].r0) as u32));
                                     x
                                 }
                             }
@@ -639,7 +645,7 @@ pub fn measure(ix: &Index2) -> Result<Measured, String> {
 /// The cache of the measured constants in an index directory.
 pub const COMPUTE_CACHE: &str = "compute-constants.txt";
 /// The version of its key: changed when the timing or the key changes, so older caches are timed again.
-pub const COMPUTE_KEY_VERSION: u32 = 13;
+pub const COMPUTE_KEY_VERSION: u32 = 14;
 
 /// The key the measured constants are cached under: the key's version; the machine and CPU (`machine_and_cpu`) and the
 /// instruction set the library was built for; the library (`store::LIB_FINGERPRINT`); the index (its shape and its
