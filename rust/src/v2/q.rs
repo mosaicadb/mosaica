@@ -1269,6 +1269,12 @@ impl Vis2 {
     pub fn has(&self, r: usize) -> bool {
         self.bits[r / 64] >> (r % 64) & 1 == 1
     }
+    /// The visible rows of [a, b), ascending, from the sorted list.
+    #[inline]
+    pub fn rows_in(&self, a: usize, b: usize) -> &[u32] {
+        let i = self.rows.partition_point(|&r| (r as usize) < a);
+        &self.rows[i..i + self.rows[i..].partition_point(|&r| (r as usize) < b)]
+    }
     /// Calls `f` with every visible row of [a, b), ascending, a word of the bit set at a time: the cost follows the
     /// visible rows and the words, not every row of the range.
     #[inline]
@@ -4529,13 +4535,6 @@ impl<'a> KnnReader<'a> {
         cq.set_width(ix, ci, psi, &tau2, (t - cq.qm as f64) / sigma, sigma);
     }
 
-    /// The visible rows of [a, b), from the sorted list.
-    fn vis_rows(&self, a: usize, b: usize) -> &'a [u32] {
-        let v = self.vis.unwrap();
-        let i = v.rows.partition_point(|&r| (r as usize) < a);
-        &v.rows[i..i + v.rows[i..].partition_point(|&r| (r as usize) < b)]
-    }
-
     /// The batched directly scored rows, scored in row order; the rows of the clusters given by `visit_z` (contiguous
     /// in row order) add their moments.
     fn flush(&mut self) {
@@ -4592,7 +4591,7 @@ impl<'a> KnnReader<'a> {
         if direct {
             match vis {
                 None => self.flat.extend(c.r0 as u32..c.r1 as u32),
-                Some(_) => self.flat.extend_from_slice(self.vis_rows(c.r0, c.r1)),
+                Some(v) => self.flat.extend_from_slice(v.rows_in(c.r0, c.r1)),
             }
             self.st.touched += nv as u64;
             if self.flat.len() >= 256 || !self.top.full() {
@@ -4624,7 +4623,7 @@ impl<'a> KnnReader<'a> {
         cands.clear();
         match vis {
             None => cands.extend((0..(d1 - d0) as u32).map(|i| i + (d0 - c.r0) as u32)),
-            Some(_) => cands.extend(self.vis_rows(d0, d1).iter().map(|&r| r - c.r0 as u32)),
+            Some(v) => cands.extend(v.rows_in(d0, d1).iter().map(|&r| r - c.r0 as u32)),
         }
         if !self.top.full() && cands.len() > kk - self.top.h.len() {
             // enough here to fill the k best: score the items nearest the centre direction (largest key), then run the

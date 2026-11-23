@@ -221,7 +221,15 @@ pub fn cut_rows(ix: &Index2, pr: &Prep2, vis: Option<&Vis2>, ci: usize, qm: f64,
 pub fn range_rows(vis: Option<&Vis2>, (u0, u1, _, _): (usize, usize, usize, usize)) -> usize {
     match vis {
         None => u1 - u0,
-        Some(v) => v.rows.partition_point(|&r| (r as usize) < u1) - v.rows.partition_point(|&r| (r as usize) < u0),
+        Some(v) => v.rows_in(u0, u1).len(),
+    }
+}
+
+/// The visible rows of [a, b), ascending.
+fn visible_rows(vis: Option<&Vis2>, a: usize, b: usize) -> Vec<u32> {
+    match vis {
+        None => (a as u32..b as u32).collect(),
+        Some(v) => v.rows_in(a, b).to_vec(),
     }
 }
 
@@ -328,6 +336,82 @@ fn fit_scaled(x: &[Vec<f64>], t: &[f64], s: &[f64]) -> Vec<f64> {
     }
 }
 
+/// Microseconds since t.
+fn us(t: Instant) -> f64 {
+    t.elapsed().as_secs_f64() * 1e6
+}
+
+/// One read of cluster ci by `r` on `path` at the running k-th best t (k items scoring t held, as a query meets the
+/// cluster), its batched rows scored: its time in microseconds.
+fn timed_visit(mut r: KnnReader, ci: usize, path: KnnPath, t: f64) -> f64 {
+    r.prime(t);
+    let t0 = Instant::now();
+    r.visit(ci, path);
+    r.kth();
+    us(t0)
+}
+
+/// The randomised levels' reads (`rcl_us`, `rrow_us`; `measure_once`): each of `jobs` (a running k-th best t, a
+/// cluster, and the rows the read takes when they are not its sorted range's at t) read on k-NN's index path (`prk`:
+/// its groups set up, not rotated), and the rows its deterministic levels leave read again (`prr`: its groups rotated,
+/// the randomised levels' dial) through every level with the rows they keep scored, and through the deterministic
+/// levels alone, the two in an order alternating by read. Per read, (1, the rows read again) into x and the
+/// difference of the two times in microseconds into tr. The sorted ranges are `pr`'s (its anchor found).
+fn time_rand(ix: &Index2, pr: &Prep2, prk: &Prep2, prr: &Prep2, vis: Option<&Vis2>, jobs: &[(f64, usize, Option<&[u32]>)], x: &mut Vec<Vec<f64>>, tr: &mut Vec<f64>) {
+    let (n, nl, plan) = (ix.n(), ix.meta.nl(), Plan::default());
+    let coef = |ci: usize| ix.order.as_ref().map(|st| st.coefs_of(ci, n, &prk.q32));
+    for (jn, &(t, ci, own)) in jobs.iter().enumerate() {
+        let (qm, r0) = (ix.qm(&pr.q64, ci), ix.cl[ci].r0);
+        // the rows the read takes: the first cluster's own (no sorted range before k items are held), else those of
+        // its sorted range at t, or every row of a norm-sorted cluster (whose rows are not in key order), as k-NN's
+        // reader takes them
+        let cands: Vec<u32> = match own {
+            Some(x) => x.to_vec(),
+            None => {
+                let (a, b) = if ix.nukey.is_empty() {
+                    let r = Cut2::new(ix, pr, ci, t).range;
+                    (r.2, r.3)
+                } else {
+                    (r0, ix.cl[ci].r1)
+                };
+                visible_rows(vis, a, b).iter().map(|&r| r - r0 as u32).collect()
+            }
+        };
+        if cands.is_empty() {
+            continue;
+        }
+        let (mut rows_in, mut pend, mut sv) = (Vec::new(), Vec::new(), State::default());
+        let mut rk = KnnReader::new(ix, prk, vis, 10, plan, Stats::new(nl)).with_width(PSI).lean();
+        let (mut cq, gq) = rk.open_at_width(ci, qm, coef(ci), t);
+        unsafe { run_cluster(ix, ci, prk, gq, &mut cq, &cands, t, Mode2::Thr, false, &mut sv, &mut Stats::new(nl), &mut RunOut::new(&mut rows_in, &mut pend, None)) };
+        if pend.is_empty() {
+            continue;
+        }
+        let left: Vec<u32> = pend.iter().map(|&r| r - r0 as u32).collect();
+        let mut rr = KnnReader::new(ix, prr, vis, 10, plan, Stats::new(nl)).with_width(PSI);
+        let mut ta = 0.0;
+        let mut tb = 0.0;
+        for side in [jn % 2, 1 - jn % 2] {
+            let (mut cq, gq) = rr.open_at_width(ci, qm, coef(ci), t);
+            cq.rand_levels = if side == 0 { RandLevels::All } else { RandLevels::Never };
+            let (mut rows_in, mut pend, mut st) = (Vec::new(), Vec::new(), Stats::new(nl));
+            let mut top = KnnReader::new(ix, prr, vis, 10, plan, Stats::new(nl));
+            top.prime(t);
+            let t0 = Instant::now();
+            unsafe { run_cluster(ix, ci, prr, gq, &mut cq, &left, t, Mode2::Thr, false, &mut sv, &mut st, &mut RunOut::new(&mut rows_in, &mut pend, None)) };
+            if side == 0 {
+                top.score_rows(&rows_in);
+                top.score_rows(&pend);
+                ta = us(t0);
+            } else {
+                tb = us(t0);
+            }
+        }
+        x.push(vec![1.0, left.len() as f64]);
+        tr.push(ta - tb);
+    }
+}
+
 /// One timing of the cost model's constants on `ix` (`T_QUERIES` and the rest above). None when no pseudo-query holds
 /// enough visible rows to time.
 fn measure_once(ix: &Index2) -> Option<Measured> {
@@ -351,7 +435,6 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
         v.sort_by(|a, b| a.total_cmp(b));
         v.get(v.len() / 2).copied().unwrap_or(0.0)
     };
-    let us = |t: Instant| t.elapsed().as_secs_f64() * 1e6;
     let (mut xd, mut td, mut xi, mut ti, mut xk, mut tk) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let (mut xr, mut trd) = (Vec::new(), Vec::new());
     let (mut d1, mut grp, mut rot, mut cut, mut sig) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -395,14 +478,7 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
                 let c = &ix.cl[ci];
                 let (mut t, mut own) = (run.kth(), None);
                 if i == 0 {
-                    let rows: Vec<u32> = match vis {
-                        None => (c.r0 as u32..c.r1 as u32).collect(),
-                        Some(v) => {
-                            let mut x = Vec::new();
-                            v.each(c.r0, c.r1, |r| x.push(r as u32));
-                            x
-                        }
-                    };
+                    let rows = visible_rows(vis, c.r0, c.r1);
                     if rows.len() > 10 {
                         let mut r = KnnReader::new(ix, &pr, vis, 10, plan, Stats::new(nl));
                         r.score_rows(&rows[rows.len() - 10..]);
@@ -457,34 +533,20 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
             let coef = |ci: usize| ix.order.as_ref().map(|st| st.coefs_of(ci, n, &prk.q32));
             let mut read = |path: usize, &(t, ci, nv, c, cut): &(f64, usize, usize, usize, Option<Cut2>)| match path {
                 0 => {
-                    let mut r = KnnReader::new(ix, &pr, vis, 10, plan, Stats::new(nl));
-                    r.prime(t);
-                    let t0 = Instant::now();
-                    r.visit(ci, KnnPath::Direct);
-                    r.kth();
-                    td.push(us(t0).max(1e-3));
+                    td.push(timed_visit(KnnReader::new(ix, &pr, vis, 10, plan, Stats::new(nl)), ci, KnnPath::Direct, t).max(1e-3));
                     xd.push(onehot(nv as f64));
                 }
                 1 if c > 0 => {
                     let mut r = KnnReader::new(ix, &pr, vis, 10, plan, Stats::new(nl));
-                    r.prime(t);
                     r.cut = cut;
-                    let t0 = Instant::now();
-                    r.visit(ci, KnnPath::Index);
-                    r.kth();
-                    ti.push(us(t0).max(1e-3));
+                    ti.push(timed_visit(r, ci, KnnPath::Index, t).max(1e-3));
                     xi.push([vec![1.0], onehot(c as f64)].concat());
                 }
                 2 if c > 0 && kpath => {
                     // as `Adaptive::knn` reads it: its coefficients on the order directions come with its sigma
                     let mut r = KnnReader::new(ix, &prk, vis, 10, plan, Stats::new(nl)).with_width(PSI).lean();
-                    r.prime(t);
-                    r.coef = coef(ci);
-                    r.cut = cut;
-                    let t0 = Instant::now();
-                    r.visit(ci, KnnPath::Index);
-                    r.kth();
-                    tk.push(us(t0).max(1e-3));
+                    (r.coef, r.cut) = (coef(ci), cut);
+                    tk.push(timed_visit(r, ci, KnnPath::Index, t).max(1e-3));
                     xk.push([vec![1.0], onehot(c as f64)].concat());
                 }
                 _ => {}
@@ -496,12 +558,7 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
             // the fixed cost of a direct read, on one visible row of each sampled cluster
             if si == 0 {
                 for &ci in &sample {
-                    let mut r = KnnReader::new(ix, &pr, Some(&one), 10, plan, Stats::new(nl));
-                    r.prime(ts[0]);
-                    let t0 = Instant::now();
-                    r.visit(ci, KnnPath::Direct);
-                    r.kth();
-                    d1.push(us(t0));
+                    d1.push(timed_visit(KnnReader::new(ix, &pr, Some(&one), 10, plan, Stats::new(nl)), ci, KnnPath::Direct, ts[0]));
                 }
             }
             // the randomised levels on the rows k-NN's index path leaves: through every level with the rows they keep
@@ -509,65 +566,9 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
             // it at: the first of k-NN's order at the running k-th best (those read before k items are held, which no
             // gate decides, left out), then the sampled clusters past them at the last one
             if kpath {
-                let rjobs: Vec<(f64, usize, Option<&Vec<u32>>)> = met.iter().filter(|x| x.0 > f64::NEG_INFINITY).map(|x| (x.0, x.1, x.2.as_ref()))
+                let rjobs: Vec<(f64, usize, Option<&[u32]>)> = met.iter().filter(|x| x.0 > f64::NEG_INFINITY).map(|x| (x.0, x.1, x.2.as_deref()))
                     .chain(sample.iter().filter(|&&ci| !met.iter().any(|x| x.1 == ci)).map(|&ci| (ts[0], ci, None))).collect();
-                for (jn, &(t, ci, own)) in rjobs.iter().enumerate() {
-                    let qm = ix.qm(&pr.q64, ci);
-                    // the rows the read takes: the first cluster's own (no sorted range before k items are held), else
-                    // those of its sorted range at t, or every row of a norm-sorted cluster (whose rows are not in key
-                    // order), as k-NN's reader takes them
-                    let cands: Vec<u32> = match own {
-                        Some(x) => x.clone(),
-                        None => {
-                            let (a, b) = if cuts {
-                                let r = Cut2::new(ix, &pr, ci, t).range;
-                                (r.2, r.3)
-                            } else {
-                                (ix.cl[ci].r0, ix.cl[ci].r1)
-                            };
-                            match vis {
-                                None => (a..b).map(|r| (r - ix.cl[ci].r0) as u32).collect(),
-                                Some(v) => {
-                                    let mut x = Vec::new();
-                                    v.each(a, b, |r| x.push((r - ix.cl[ci].r0) as u32));
-                                    x
-                                }
-                            }
-                        }
-                    };
-                    if cands.is_empty() {
-                        continue;
-                    }
-                    let (mut rows_in, mut pend, mut sv) = (Vec::new(), Vec::new(), State::default());
-                    let mut rk = KnnReader::new(ix, &prk, vis, 10, plan, Stats::new(nl)).with_width(PSI).lean();
-                    let (mut cq, gq) = rk.open_at_width(ci, qm, coef(ci), t);
-                    unsafe { run_cluster(ix, ci, &prk, gq, &mut cq, &cands, t, Mode2::Thr, false, &mut sv, &mut Stats::new(nl), &mut RunOut::new(&mut rows_in, &mut pend, None)) };
-                    if pend.is_empty() {
-                        continue;
-                    }
-                    let left: Vec<u32> = pend.iter().map(|&r| r - ix.cl[ci].r0 as u32).collect();
-                    let mut rr = KnnReader::new(ix, &prr, vis, 10, plan, Stats::new(nl)).with_width(PSI);
-                    let mut ta = 0.0;
-                    let mut tb = 0.0;
-                    for side in [jn % 2, 1 - jn % 2] {
-                        let (mut cq, gq) = rr.open_at_width(ci, qm, coef(ci), t);
-                        cq.rand_levels = if side == 0 { RandLevels::All } else { RandLevels::Never };
-                        let (mut rows_in, mut pend, mut st) = (Vec::new(), Vec::new(), Stats::new(nl));
-                        let mut top = KnnReader::new(ix, &prr, vis, 10, plan, Stats::new(nl));
-                        top.prime(t);
-                        let t0 = Instant::now();
-                        unsafe { run_cluster(ix, ci, &prr, gq, &mut cq, &left, t, Mode2::Thr, false, &mut sv, &mut st, &mut RunOut::new(&mut rows_in, &mut pend, None)) };
-                        if side == 0 {
-                            top.score_rows(&rows_in);
-                            top.score_rows(&pend);
-                            ta = us(t0);
-                        } else {
-                            tb = us(t0);
-                        }
-                    }
-                    xr.push(vec![1.0, left.len() as f64]);
-                    trd.push(ta - tb);
-                }
+                time_rand(ix, &pr, &prk, &prr, vis, &rjobs, &mut xr, &mut trd);
             }
             if vis.is_none() {
                 for &g in gs.iter().take(T_GROUPS) {
@@ -587,18 +588,11 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
     if td.is_empty() {
         return None;
     }
-    // the direct reads less their fixed cost, one weight per share (relative least squares: sum w x (t - dir) /
-    // sum w x^2, w = 1 / t^2, at least 0)
+    // the direct reads less their fixed cost, one weight per share, relative to the reads' times (the shares' columns
+    // one-hot, so each weight is sum w x (t - dir) / sum w x^2, w = 1 / t^2, at least 0)
     let dir_us = med(&mut d1);
-    let row_us: [f64; 4] = std::array::from_fn(|s| {
-        let (mut a, mut b) = (0f64, 0f64);
-        for (x, &t) in xd.iter().zip(&td) {
-            let w = 1.0 / (t * t);
-            a += w * x[s] * (t - dir_us);
-            b += w * x[s] * x[s];
-        }
-        if b > 0.0 { (a / b).max(0.0) } else { 0.0 }
-    });
+    let r = fit_scaled(&xd, &td.iter().map(|&t| t - dir_us).collect::<Vec<_>>(), &td);
+    let row_us = [r[0], r[1], r[2], r[3]];
     let i = if xi.is_empty() { vec![0.0; 1 + SHARES.len()] } else { fit_rel(&xi, &ti) };
     let kn = if kpath && !xk.is_empty() { fit_rel(&xk, &tk) } else { i.clone() };
     // the randomised levels' difference in microseconds (the gate weighs microseconds saved against microseconds
@@ -1310,6 +1304,37 @@ mod tests {
         assert!(w.iter().all(|&a| a >= 0.0) && (w[1] - 0.01).abs() < 1e-9, "{w:?}");
         let t: Vec<f64> = x.iter().map(|r| (1.0 + r[1] - 0.001 * r[2]).max(1.0)).collect();
         assert!(fit_rel(&x, &t).iter().all(|&a| a >= 0.0));
+    }
+
+    /// On one-hot columns (`measure_once`'s direct reads: a column per visible share) `fit_scaled` is each column's own
+    /// fit, bit for bit: sum w x t / sum w x^2 (w = 1 / s^2), at least 0, and 0 for a column without a sample.
+    #[test]
+    fn fit_scaled_on_one_hot_columns_is_each_columns_own_fit() {
+        let mut x = 0x2545F4914F6CDD1Du64;
+        let mut rnd = || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 11) as f64 / (1u64 << 53) as f64
+        };
+        for trial in 0..300 {
+            // in odd trials the last column has no sample
+            let rows: Vec<(usize, f64, f64)> = (0..1 + trial % 50).map(|i| ((i * 7 + trial) % (4 - trial % 2), (1.0 + 300.0 * rnd()).round(), 1e-3 + 50.0 * rnd())).collect();
+            let xs: Vec<Vec<f64>> = rows.iter().map(|&(s, v, _)| (0..4).map(|j| if j == s { v } else { 0.0 }).collect()).collect();
+            let ts: Vec<f64> = rows.iter().map(|r| r.2).collect();
+            let dir = 3.0 * rnd();
+            let got = fit_scaled(&xs, &ts.iter().map(|&t| t - dir).collect::<Vec<_>>(), &ts);
+            for s in 0..4 {
+                let (mut a, mut b) = (0f64, 0f64);
+                for (x, &t) in xs.iter().zip(&ts) {
+                    let w = 1.0 / (t * t);
+                    a += w * x[s] * (t - dir);
+                    b += w * x[s] * x[s];
+                }
+                let want = if b > 0.0 { (a / b).max(0.0) } else { 0.0 };
+                assert_eq!(got[s].to_bits(), want.to_bits(), "trial {trial}, column {s}: {got:?}");
+            }
+        }
     }
 
     /// Constants that would price nothing (a row read for free, a value not a number or below 0) are refused, from a
