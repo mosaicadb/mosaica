@@ -3,7 +3,7 @@
 The goal was to cut the time approximate k-NN (`Adaptive::knn`, `knn_approx(q, k, psi)`) takes to reach a given
 recall by 30%: at most 0.77 of the baseline's time, geometric mean over datasets, filters and recall 0.9 / 0.95 / 0.99,
 k = 10, with no cell more than about 10% worse. The baseline is `e27453a` (identical in `rust/` to main `686c52f`);
-the result is the integration branch at `805f2e1`.
+the result is the integration branch at `805f2e1` (benchmarked), plus a bit-identical clean-up after it (`f0131bd`).
 
 ## Result
 
@@ -69,7 +69,8 @@ slots the old script did not print.
 | sigma rule | `0130038` | a window cluster gets its sigma when the direct read it may save costs more than twice the sigma (was: more than the sigma). A sigma saves the read only if it leaves the cluster unread, unknown when it is priced: computing it loses at most the sigma, skipping it at most the read less the sigma; the rule takes the smaller worst loss. In every cell sigmas minus clusters visited was about LOOKAHEAD - 1, so nearly every sigma's cluster was read anyway. iNaturalist random-1 sigmas a query 26.5 -> 3.5 | approximate plans change; exact unchanged |
 | f32 rotations | `0771e8b` `68fd78c` `cbb4f6e` `6404887` `8f6ad6c` `476be57` `e6d5e90` `80a668b` | query-side rotations in f32 with their allowance (`notes/program/rotations/CLAIMS.md` E1, the referee's notes in `notes/03-randomised.md`); f64 matrices dropped at open. Each matrix packed in 32-row column panels, one fused multiply-add chain per output, so one group alone and a batch give bit-identical values; a batch reads each matrix once; the panel stream prefetched 6 KB ahead. `rot_us` at open (AVX2): yahoo 7.6 -> 4.0, LAION 17.9 -> 6.7, arxiv 78.7 -> 20.8, iNaturalist 855 -> 223 us | exact identical (500 of 500 on every dataset); approximate identical under the same constants |
 | gate's constants | `805f2e1` | the randomised levels' costs (`rcl_us`, `rrow_us`) timed on the clusters a query sends through them, each at the k-th best a query meets it at (the first cluster against its own k largest-key rows, as k-NN reads it), fitted in microseconds. They were timed only at the last k-th best, where ~10 rows a cluster pass the deterministic levels, and under-predicted the in-query cost 2.9-4.5x on iNaturalist; with cheaper rotations the gate then entered where it did not pay (unfiltered iNaturalist 6.5% slower). Now 0.76-1.47x | approximate plans change; exact unchanged |
-| study tooling | `4f62041` `833b022` `76382b0` `b52b861` `0fea99e` `15db3eb` `6dd662b` `3ed5b76` | fine cycle counters (feature `fine`), `clcost` binary, `run2` `gsitu` / `gkern` / `gdump` / `rates` / `rotbench`, gate study test | none (outside the library) |
+| study tooling | `4f62041` `833b022` `76382b0` `b52b861` `0fea99e` `15db3eb` `6dd662b` `3ed5b76` | `clcost` binary, `run2` `gsitu` / `gkern` / `gdump` / `rates` / `rotbench`, gate study test (the `fine` cycle counters used for the study were removed in the clean-up) | none (outside the library) |
+| review clean-up | 26 commits, `6a9189f`..`f0131bd` | from a review of the whole delta: k-NN docs describe the gate (they still described always-lean); randomised-level timing takes the whole cluster on norm-sorted indexes (none of the five benchmark indexes is); VNNI / VBMI / VBMI2 kernels gated on their own features with the AVX2 forms as fallback, and a CPU check at build and open that fails clearly instead of on an illegal instruction; one generic f32 / f64 rotation panel for both ISAs; `enum RandLevels { All, Never, Gated }` for two flags and an option; one prefetch helper for seven loops; `measure_once` helpers; dead code and the `fine` counters removed; the next level's tables requested only when the read will take that level; tests for the lazy in-thresholds, the extended table combine and gate decisions that follow the live rows. Library -145 lines, study code -65, tests +199. Answers bit-identical (`check.sh` 0 of 4,200 on yahoo, LAION, iNaturalist); timing neutral (15-cell 0.997-1.009 shared constants, exact iNaturalist 0.986, arxiv 1.001) | identical |
 
 ## The gate in practice
 
@@ -90,8 +91,11 @@ slots the old script did not print.
   identical piece (approximate at 6 psi x 5 filters, exact k-NN and thresholds; yahoo and LAION, the f32 rotations also
   arxiv and iNaturalist).
 - Exact queries: identical answers in every exact A/B (2,000 of 2,000 on the final build).
-- `cargo test --release`: AVX2 123 passed, AVX-512 122 passed; the same 3 synth4k tests fail as on `e27453a`, with the
-  same messages and the same exact-path hash (`f89e1481e5e9b6ed`).
+- `cargo test --release` at the branch tip: AVX2 126 passed, AVX-512 125 passed (and an AVX-512 build without VNNI /
+  VBMI / VBMI2 passes the same); the same 3 synth4k tests fail as on `e27453a`, with the same messages and the same
+  exact-path hash (`f89e1481e5e9b6ed`).
+- The benchmark above ran on `805f2e1`; the clean-up after it is bit-identical in answers and plans and within noise in
+  time (row above).
 
 ## Decisions and what was ruled out
 
@@ -121,15 +125,12 @@ slots the old script did not print.
 - **Recall at a fixed psi** moves where clusters move from direct reads to the index path, and the sigma rule prices
   fewer sigmas (yahoo random-1 0.951 -> 0.975 at psi 4; random-25 0.970 -> 0.958 at psi 5). Time to recall accounts
   for it; a caller who fixes psi sees a different recall.
-- The `fine` cycle counters, the `clcost` binary and parts of `run2` are study tooling; a review of the delta found
-  duplication and stale docs to tidy (below).
 
 ## Follow-ups
 
-- **Review clean-up** (in progress on `exp/cleanup`): stale k-NN docs that still describe the lean design; the
-  randomised-level timing in `measure_once` ignores the norm sort's row order (timing only, on norm-sorted indexes); the next level's tables prefetched for clusters that stop at the deterministic levels; VNNI / VBMI
-  kernels gated on `avx512f` alone; the f32 rotation kernel duplicated per ISA; `measure_once` duplication; dead code;
-  tests for the lazy in-thresholds and a non-degenerate gate decision. Each change checked bit-identical.
+- `run_cluster` is about 720 lines; splitting it (per-level table setup, the integer-to-float switch, the gate
+  decision) was left out of the clean-up because changed inlining could cost time; to be done with an A/B.
+- Study-code leftovers: run2's own `Fx`, a duplicated TLB-eviction loop, rotbench's f64-rows arm.
 
 ## Reproducing
 
