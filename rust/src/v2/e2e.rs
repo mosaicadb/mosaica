@@ -3512,8 +3512,9 @@ fn rotations_when_first_read_change_nothing() {
         (a, run())
     };
     let (mut skipped, mut reached) = (0, 0);
-    // approximate k-NN (lean: it never reads a randomised level), and a k-NN reader through the randomised levels
-    // (knn2_fast's, here on the index path for the 12 clusters of largest centre score)
+    // approximate k-NN (its gate keeps every cluster off the randomised levels at the fixed costs and sends each through
+    // them at the cheap ones), and a k-NN reader through the randomised levels (knn2_fast's, here on the index path for
+    // the 12 clusters of largest centre score)
     let ads = [fixed_costs(), cheap_index(fixed_costs())].map(|m| adaptive::Adaptive::new(ix, m).unwrap());
     for (qi, q) in f.queries.iter().enumerate() {
         for (sname, bm) in &f.sets {
@@ -3525,7 +3526,9 @@ fn rotations_when_first_read_change_nothing() {
                         (format!("{} | {} | {info:?}", ents(&out.ents), counts(&out.st)), out.st)
                     });
                     assert_eq!(a, b, "approximate k-NN, costs {ai}, query {qi}, set {sname}, psi {psi}");
-                    skipped += (st.groups > 0) as usize;
+                    if st.groups > 0 {
+                        if st.blocks[ndl..].iter().any(|&b| b > 0) { reached += 1 } else { skipped += 1 }
+                    }
                 }
             }
             let ((a, _), (b, st)) = both(&|| {

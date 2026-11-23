@@ -4424,7 +4424,7 @@ pub struct KnnReader<'a> {
     pub coef: Option<[f32; super::order::R_MAX]>,
     /// a cluster's candidates (local indices), the storage kept from cluster to cluster
     cands: Vec<u32>,
-    /// the next cluster's centre score and sorted range at a running k-th best when the caller has them (`Cut`):
+    /// the next cluster's centre score and sorted range at a running k-th best when the caller has them (`Cut2`):
     /// `visit` takes them for that cluster at that k-th best instead of finding them again
     pub cut: Option<Cut2>,
     pub st: Stats,
