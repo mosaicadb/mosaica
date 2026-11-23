@@ -2110,7 +2110,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         }
         let lr = l.wrapping_sub(ndl);
         if l >= ndl {
-            let kd = &gp.kdmx()[lr];
+            let kd = &gp.kdmx[lr];
             for &j in &gp.thchg[lr] {
                 dmxj[j] = kd[j];
             }
@@ -2155,7 +2155,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 lr,
                 coded: bits(&|j| gp.rates[lr][j] > 0.0),
                 rise: bits(&|j| gp.thchg[lr].contains(&j)),
-                fresh: bits(&|j| gp.thchg[lr].contains(&j) && !gp.thchg[..lr].iter().any(|t| t.contains(&j))),
+                fresh: gp.fresh[lr],
                 row,
                 kb8: bits(&|j| gp.kbits[lr][j] == 8),
                 ktab: std::array::from_fn(|j| gp.ktab[lr][j][..16].try_into().unwrap()),

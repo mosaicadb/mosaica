@@ -618,13 +618,15 @@ pub struct GroupPlan2 {
     pub yhl: [[[f32; 16]; 2]; J],
     pub rates: Vec<[f64; J]>,
     pub thchg: Vec<Vec<usize>>,
+    /// per randomised level, bit j: block j's first rise (its sum starts from 0 there)
+    pub fresh: Vec<u32>,
     pub ttab: Vec<[[f32; 16]; J]>,
     pub ktab: Vec<[[f32; 256]; J]>,
     /// 8-bit kappa codes: ktab[c] = khl[1][c >> 4] * khl[0][c & 15] in f32 (4-bit codes read ktab[..16])
     pub khl: Vec<[[[f32; 16]; 2]; J]>,
     pub kstep: Vec<[f64; J]>, // kappa code steps per octave, per rise
-    /// per randomised level and block, a decoded kappa's relative rounding bound from its grid (`kdmx`), found once
-    pub kdmx_: std::sync::OnceLock<Vec<[f32; J]>>,
+    /// per randomised level and block, a decoded kappa's relative rounding bound from its grid (`kdmx_of`)
+    pub kdmx: Vec<[f32; J]>,
     pub kbits: Vec<[u8; J]>,  // kappa code bits (4 or 8), per rise
     pub rrow: Vec<Vec<usize>>, // per rand level, per rising block (thchg order): first scalar row of that rise
     pub ystep: [f64; J],
@@ -760,18 +762,16 @@ fn quant_basis(v: &[f32], n: usize) -> (Vec<i8>, Vec<f64>, Vec<f64>, Vec<f64>, f
     (v8t, vsc, x, vq, e_inv)
 }
 
-impl GroupPlan2 {
-    /// Per randomised level and block, the relative rounding bound of a kappa decoded from its grid (eta / (1 - eta),
-    /// eta = `eta_steps` of its steps per octave) plus 1e-6, as the reader's bounds take it; found on first use.
-    pub fn kdmx(&self) -> &[[f32; J]] {
-        self.kdmx_.get_or_init(|| {
-            self.kstep.iter().map(|r| std::array::from_fn(|j| {
-                let e = eta_steps(r[j]);
-                (e / (1.0 - e) + 1e-6) as f32
-            })).collect()
-        })
-    }
+/// Per randomised level and block, the relative rounding bound of a kappa decoded from its grid of `kstep` steps per
+/// octave (eta / (1 - eta), eta = `eta_steps`) plus 1e-6, as the reader's bounds take it.
+fn kdmx_of(kstep: &[[f64; J]]) -> Vec<[f32; J]> {
+    kstep.iter().map(|r| std::array::from_fn(|j| {
+        let e = eta_steps(r[j]);
+        (e / (1.0 - e) + 1e-6) as f32
+    })).collect()
+}
 
+impl GroupPlan2 {
     fn new(p: &Params, prof: &[f64], g: usize, dt_: &DetTab, et: &mut ExpTab, tof: &dyn Fn(f64) -> f64, design_c: Option<&[f64]>) -> GroupPlan2 {
         let m = &p.meta;
         let n = m.n;
@@ -883,6 +883,7 @@ impl GroupPlan2 {
             let units = parts.iter().map(|p| p.units()).sum();
             levels.push(LevelPlan { parts, units, srows: 0 });
         }
+        let fresh = (0..nr).map(|lr| thchg[lr].iter().filter(|&&j| !thchg[..lr].iter().any(|t| t.contains(&j))).fold(0u32, |m, &j| m | 1 << j)).collect();
         let (v8t, vsc, vinv, vq, e_inv) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), 0.0);
         let mut gp = GroupPlan2 {
             sig,
@@ -902,11 +903,12 @@ impl GroupPlan2 {
             ystep: [256.0; J],
             rates,
             thchg,
+            fresh,
             ttab: vec![[[0.0; 16]; J]; nr],
             ktab: vec![[[0.0; 256]; J]; nr],
             khl: vec![[[[0.0; 16]; 2]; J]; nr],
             kstep: vec![[256.0; J]; nr],
-            kdmx_: std::sync::OnceLock::new(),
+            kdmx: kdmx_of(&vec![[256.0; J]; nr]),
             kbits: vec![[8; J]; nr],
             rrow: Vec::new(),
             rdepth,
@@ -957,8 +959,6 @@ impl GroupPlan2 {
                 self.ytab[j][c] = self.yhl[j][1][c >> 4] * self.yhl[j][0][c & 15];
             }
         }
-        // the kappa bounds follow the grids set here
-        self.kdmx_ = std::sync::OnceLock::new();
         for lr in 0..tq.len() {
             for j in 0..J {
                 for c in 0..15 {
@@ -980,6 +980,8 @@ impl GroupPlan2 {
                 }
             }
         }
+        // the kappa bounds follow the grids set here
+        self.kdmx = kdmx_of(&self.kstep);
         self.kbits = kb;
         self.set_rows();
     }
