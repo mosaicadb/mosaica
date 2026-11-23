@@ -22,6 +22,26 @@ pub unsafe fn compress_store_ps(p: *mut f32, m: u16, a: __m512) {
 #[cfg(not(target_feature = "avx512f"))]
 pub use emu::*;
 
+/// Whether this CPU has every instruction-set extension this build was compiled to use (`-C target-cpu`; the kernels
+/// above AVX2 are chosen by them: AVX-512, and its VNNI, VBMI and VBMI2 forms); an error naming those it lacks.
+/// Checked when an index is built or opened (`v2::prepare`), so that a build for another CPU says so there rather
+/// than stopping on an illegal instruction at the first query.
+pub fn cpu_check() -> Result<(), String> {
+    let mut lacks = Vec::new();
+    macro_rules! need {
+        ($($f:tt)*) => {$(
+            if cfg!(target_feature = $f) && !std::arch::is_x86_feature_detected!($f) {
+                lacks.push($f);
+            }
+        )*};
+    }
+    need!("avx2" "fma" "f16c" "bmi2" "avx512f" "avx512bw" "avx512dq" "avx512vl" "avx512vnni" "avx512vbmi" "avx512vbmi2");
+    if lacks.is_empty() {
+        return Ok(());
+    }
+    Err(format!("this library was built for a CPU with {}, which this CPU lacks; build it for this one (RUSTFLAGS=\"-C target-cpu=native\", or \"-C target-cpu=x86-64-v3\" for AVX2 alone)", lacks.join(", ")))
+}
+
 /// How far ahead of its reads a kernel streaming its input from memory requests it: about one memory latency of the
 /// kernels' work (the basis products, `v2::setup::qv_exact_t`; the rotations' panels, `v2::q::rot_panel`).
 pub const PF_AHEAD: usize = 6144;

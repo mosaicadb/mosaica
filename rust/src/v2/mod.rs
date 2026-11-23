@@ -2512,6 +2512,8 @@ pub fn prepare(dir: &str, o: &BuildOptions) -> Result<(Params, Vec<f64>), String
 /// `prepare` with the anchors `anchors` in place of the fit's anchors.npy when given (`fit::make_anchors`: None for
 /// one anchor per cluster, its centre), which is then not read.
 fn prepare_with(dir: &str, o: &BuildOptions, anchors: Option<&Option<Vec<f64>>>) -> Result<(Params, Vec<f64>), String> {
+    // every build and open starts here
+    crate::simd::cpu_check()?;
     let mut p = crate::index::load_params(dir)?;
     p.anchors = match anchors {
         Some(a) => a.clone().unwrap_or_default(),

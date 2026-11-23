@@ -329,7 +329,7 @@ pub fn prep2(ix: &Index2, q: &[f32]) -> Prep2 {
 /// V_q^T q exactly: int8 basis x (q * 2^24 split into 13-bit halves), i32 sums (VNNI), then one rounding to f64.
 /// Four basis vectors at a time share the query loads; the basis about 6 KB ahead is prefetched meanwhile
 /// (setup::qv_exact_vt).
-#[cfg(target_feature = "avx512f")]
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vnni"))]
 pub unsafe fn qv_exact(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
     super::setup::qv_exact_vt(v8t, vsc, n, qhi, qlo, out)
 }
@@ -484,8 +484,8 @@ unsafe fn panel_wide(v: usize, c: *const f64, stride: usize, xs: &[&[f64]], n: u
 
 /// V_q^T q exactly: int8 basis x (q * 2^24 split into 13-bit halves), i32 sums (vpmaddwd), then one rounding to f64.
 /// Four basis vectors at a time share the query loads; the basis about 6 KB ahead is prefetched meanwhile
-/// (setup::qv_exact_t).
-#[cfg(not(target_feature = "avx512f"))]
+/// (setup::qv_exact_t; AVX2, and AVX-512 without VNNI).
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vnni")))]
 pub unsafe fn qv_exact(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
     super::setup::qv_exact_t(v8t, vsc, n, qhi, qlo, out)
 }

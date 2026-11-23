@@ -79,7 +79,7 @@ pub unsafe fn qv_exact_t(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[
 
 /// `qv_exact_t` in 512-bit registers with VNNI (as `qv_exact_v::<4, _>` gives it): four rows by 32 coordinates at a
 /// time, two lines of the block ahead prefetched per step, each accumulator's halves added before the tree.
-#[cfg(target_feature = "avx512f")]
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vnni"))]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl,avx512vnni")]
 pub unsafe fn qv_exact_vt(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
     assert!(n % 32 == 0 && v8t.len() >= n * n && vsc.len() >= n && qhi.len() >= n && qlo.len() >= n && out.len() >= n);
@@ -162,7 +162,7 @@ pub unsafe fn qv_exact_r<const R: usize, const PFD: usize>(v8t: &[i8], vsc: &[f6
 }
 
 /// qv_exact_r in 512-bit registers with VNNI: R rows by 32 coordinates at a time, with the same prefetch schemes.
-#[cfg(target_feature = "avx512f")]
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vnni"))]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl,avx512vnni")]
 pub unsafe fn qv_exact_v<const R: usize, const PFD: usize>(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
     assert!(n % 32 == 0 && n % R == 0 && v8t.len() >= n * n && vsc.len() >= n && qhi.len() >= n && qlo.len() >= n && out.len() >= n);
@@ -263,7 +263,7 @@ pub fn qvbench(n: usize, g: usize, reps: usize) {
     run("r4 next3", 4, &|b, o| unsafe { qv_exact_r::<4, 3>(b, &vsc, n, &qhi, &qlo, o) });
     run("r8 next", 8, &|b, o| unsafe { qv_exact_r::<8, 1>(b, &vsc, n, &qhi, &qlo, o) });
     run("r2", 2, &|b, o| unsafe { qv_exact_r::<2, 0>(b, &vsc, n, &qhi, &qlo, o) });
-    #[cfg(target_feature = "avx512f")]
+    #[cfg(all(target_feature = "avx512f", target_feature = "avx512vnni"))]
     {
         run("v4", 4, &|b, o| unsafe { qv_exact_v::<4, 0>(b, &vsc, n, &qhi, &qlo, o) });
         run("v4 next", 4, &|b, o| unsafe { qv_exact_v::<4, 1>(b, &vsc, n, &qhi, &qlo, o) });
@@ -278,8 +278,8 @@ mod tests {
     use super::*;
     use rand::{Rng, SeedableRng};
 
-    /// The basis product's kernel (`q::qv_exact`: `qv_exact_t`, or `qv_exact_vt` with AVX-512) gives the earlier
-    /// kernels' values bit for bit (`qv_exact_r::<4, 1>`, and `qv_exact_v::<4, 1>` with AVX-512), at every n the
+    /// The basis product's kernel (`q::qv_exact`: `qv_exact_t`, or `qv_exact_vt` with AVX-512 VNNI) gives the earlier
+    /// kernels' values bit for bit (`qv_exact_r::<4, 1>`, and `qv_exact_v::<4, 1>` with VNNI), at every n the
     /// indexes take a multiple of 32 up to 2,048 (spot sizes), on random bases and halves and at the extremes the
     /// i32 sums are sized for (|v| = 127 or 128 everywhere, the high half at its largest, -4096 and 4095, the low
     /// half at 8191), where the lanes' partial sums wrap and the rows' totals do not.
@@ -308,7 +308,7 @@ mod tests {
                 assert!(a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()), "n {n}, case {ci}: q::qv_exact differs from qv_exact_r");
                 unsafe { qv_exact_t(v, &vsc, n, h, l, &mut b) };
                 assert!(a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()), "n {n}, case {ci}: qv_exact_t differs from qv_exact_r");
-                #[cfg(target_feature = "avx512f")]
+                #[cfg(all(target_feature = "avx512f", target_feature = "avx512vnni"))]
                 {
                     let mut c = vec![0f64; n];
                     unsafe {

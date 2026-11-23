@@ -96,7 +96,7 @@ pub unsafe fn build_lut(w: &[f32], lp: &LevelPlan, et: &ExpTab, step: Option<f32
 
 /// Where a dest block's rows come from: the distinct source blocks (at most 32) with, for each, the dest bytes whose
 /// low-nibble and high-nibble items it supplies; and for each dest byte the source byte of those items.
-#[cfg(target_feature = "avx512f")]
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vbmi"))]
 pub struct Gather {
     pub ident: Option<usize>, // the whole block is source block s in order
     pub nsrc: usize,
@@ -109,7 +109,7 @@ pub struct Gather {
     pub shhi: u64,
 }
 
-#[cfg(target_feature = "avx512f")]
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vbmi"))]
 #[inline(always)]
 fn rep16(m: u16) -> u64 {
     let m = m as u64;
@@ -117,7 +117,7 @@ fn rep16(m: u16) -> u64 {
 }
 
 /// Plan the gather of 32 survivors (local item indices, ascending; u32::MAX for empty lanes).
-#[cfg(target_feature = "avx512f")]
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vbmi"))]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl,avx512vbmi")]
 pub unsafe fn plan_gather(lanes: &[u32; 32], g: &mut Gather) {
     let l0 = _mm512_loadu_si512(lanes.as_ptr() as *const _);
@@ -167,7 +167,7 @@ pub unsafe fn plan_gather(lanes: &[u32; 32], g: &mut Gather) {
 }
 
 /// Assemble `rows` rows of a dest block from the source blocks at `base` (row stride `rows` x 16 per block) into dst.
-#[cfg(target_feature = "avx512f")]
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vbmi"))]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl,avx512vbmi")]
 pub unsafe fn gather_rows(g: &Gather, base: *const u8, rows: usize, dst: *mut u8) {
     let stride = rows * 16;
@@ -205,7 +205,7 @@ pub unsafe fn gather_rows(g: &Gather, base: *const u8, rows: usize, dst: *mut u8
 /// The two tables of a 16-bit part (high and low bytes, the same codes) over one block, 256 S_hi + S_lo for items
 /// 0..15 and 16..31: each block of codes is read and split into nibbles once for both tables.
 #[cfg(target_feature = "avx512f")]
-#[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl,avx512vbmi")]
+#[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
 pub unsafe fn part_sums2(codes: *const u8, th: *const u8, tl: *const u8, groups: usize) -> (__m512, __m512) {
     let m0f = _mm512_set1_epi8(0x0f);
     let z = _mm512_setzero_si512();
@@ -241,7 +241,7 @@ unsafe fn lane_sum_i(e: __m512i, o: __m512i) -> __m512i {
     _mm512_cvtepu16_epi32(_mm256_set_m128i(_mm_unpackhi_epi16(e, o), _mm_unpacklo_epi16(e, o)))
 }
 
-#[cfg(target_feature = "avx512f")]
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vbmi"))]
 impl Gather {
     pub fn new() -> Gather {
         let z = unsafe { _mm512_setzero_si512() };
@@ -252,8 +252,9 @@ impl Gather {
 /// Where a dest block's rows come from: the distinct source blocks (at most 32) with, for each, the byte shuffles that
 /// move its items into their dest bytes (0x80, a zero byte, for the dest bytes of other sources' items): of the
 /// low-nibble items (dest items 0..15), then of the high-nibble items (16..31), each repeated in both 128-bit lanes
-/// (two rows a shuffle); and for each dest byte whether its item sits in the other nibble of its source byte.
-#[cfg(not(target_feature = "avx512f"))]
+/// (two rows a shuffle); and for each dest byte whether its item sits in the other nibble of its source byte. With AVX2,
+/// and with AVX-512 without VBMI (whose byte permutes the AVX-512 gather takes).
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi")))]
 pub struct Gather {
     pub ident: Option<usize>, // the whole block is source block s in order
     pub nsrc: usize,
@@ -264,7 +265,7 @@ pub struct Gather {
     pub shhi: [u8; 16], // the high-nibble item is in the low nibble of its source byte
 }
 
-#[cfg(not(target_feature = "avx512f"))]
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi")))]
 impl Gather {
     pub fn new() -> Gather {
         Gather { ident: None, nsrc: 0, src: [0; 32], slo: [[0; 32]; 32], shi: [[0; 32]; 32], shlo: [0; 16], shhi: [0; 16] }
@@ -272,7 +273,7 @@ impl Gather {
 }
 
 /// Plan the gather of 32 survivors (local item indices, ascending; u32::MAX for empty lanes).
-#[cfg(not(target_feature = "avx512f"))]
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi")))]
 pub unsafe fn plan_gather(lanes: &[u32; 32], g: &mut Gather) {
     // the vector plan packs block numbers into 16-bit lanes
     if lanes.iter().all(|&l| l == u32::MAX || l < 1 << 20) {
@@ -284,7 +285,7 @@ pub unsafe fn plan_gather(lanes: &[u32; 32], g: &mut Gather) {
 
 /// `plan_gather` with vector compares (local item indices below 2^20): the source blocks are runs, each found by one
 /// compare of every lane's block with that of the first lane left.
-#[cfg(not(target_feature = "avx512f"))]
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi")))]
 #[target_feature(enable = "avx2,fma")]
 unsafe fn plan_gather_v(lanes: &[u32; 32], g: &mut Gather) {
     let ld = |i: usize| _mm256_loadu_si256(lanes.as_ptr().add(8 * i) as *const _);
@@ -335,7 +336,7 @@ unsafe fn plan_gather_v(lanes: &[u32; 32], g: &mut Gather) {
 }
 
 /// `plan_gather` lane by lane.
-#[cfg(not(target_feature = "avx512f"))]
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi")))]
 unsafe fn plan_gather_s(lanes: &[u32; 32], g: &mut Gather) {
     let first = lanes[0];
     if first != u32::MAX && first % 32 == 0 && (1..32).all(|d| lanes[d] == first + d as u32) {
@@ -373,7 +374,7 @@ unsafe fn plan_gather_s(lanes: &[u32; 32], g: &mut Gather) {
     g.nsrc = ns;
 }
 
-#[cfg(not(target_feature = "avx512f"))]
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi")))]
 #[inline(always)]
 unsafe fn bcast16(p: &[u8; 16]) -> __m256i {
     _mm256_broadcastsi128_si256(_mm_loadu_si128(p.as_ptr() as *const _))
@@ -382,7 +383,7 @@ unsafe fn bcast16(p: &[u8; 16]) -> __m256i {
 /// Assemble `rows` rows of a dest block from the source blocks at `base` (row stride `rows` x 16 per block) into dst,
 /// two rows per pass (dst gets whole pairs of rows): each source's items shuffled into their dest bytes (the others
 /// zero) and OR-ed together, then each item's nibble moved where its dest byte holds it.
-#[cfg(not(target_feature = "avx512f"))]
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi")))]
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn gather_rows(g: &Gather, base: *const u8, rows: usize, dst: *mut u8) {
     let stride = rows * 16;
@@ -916,7 +917,7 @@ unsafe fn order32(a: &[__m512i; 4]) -> __m512i {
     _mm512_mask_blend_epi64(0xcc, _mm512_unpacklo_epi16(e, o), _mm512_unpackhi_epi16(e, o))
 }
 
-#[cfg(not(target_feature = "avx512f"))]
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi2")))]
 const fn compress16_lut() -> [[u8; 16]; 256] {
     let mut t = [[0x80u8; 16]; 256];
     let mut m = 0;
@@ -935,21 +936,22 @@ const fn compress16_lut() -> [[u8; 16]; 256] {
     }
     t
 }
-#[cfg(not(target_feature = "avx512f"))]
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi2")))]
 static C16: [[u8; 16]; 256] = compress16_lut();
 
 /// Move the kept slots of o..o+16 (o a multiple of 16) to slots w.. of the integer state, every row (w <= o: only
 /// slots already read are overwritten). Each row's kept words are stored whole from w (16 words: those past the kept
 /// ones land on slots already read, or in the row's padding), and again ending at the next block's start when they
-/// spill over into it (the words before it land in the padding of the row before): no copy of variable length.
-#[cfg(not(target_feature = "avx512f"))]
+/// spill over into it (the words before it land in the padding of the row before): no copy of variable length. With
+/// AVX2, and with AVX-512 without VBMI2 (whose word compresses the AVX-512 form takes).
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi2")))]
 #[inline(always)]
 pub unsafe fn cs_int(v: &mut [i16], w: usize, m: u16, o: usize) {
     cs_int_rows::<true>(v, w, m, o)
 }
 
 /// `cs_int` of the sums and the out thresholds, and the in thresholds when `TIN`.
-#[cfg(not(target_feature = "avx512f"))]
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi2")))]
 #[inline(always)]
 pub unsafe fn cs_int_rows<const TIN: bool>(v: &mut [i16], w: usize, m: u16, o: usize) {
     let (m0, m1) = ((m & 255) as usize, (m >> 8) as usize);
@@ -978,14 +980,14 @@ pub unsafe fn cs_int_rows<const TIN: bool>(v: &mut [i16], w: usize, m: u16, o: u
 
 /// cs_int with word compresses and masked stores: the first kept slots up to the end of w's block, the rest from the
 /// start of the next.
-#[cfg(target_feature = "avx512f")]
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vbmi2"))]
 #[inline(always)]
 pub unsafe fn cs_int(v: &mut [i16], w: usize, m: u16, o: usize) {
     cs_int_rows::<true>(v, w, m, o)
 }
 
 /// `cs_int` of the sums and the out thresholds, and the in thresholds when `TIN`.
-#[cfg(target_feature = "avx512f")]
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vbmi2"))]
 #[inline(always)]
 pub unsafe fn cs_int_rows<const TIN: bool>(v: &mut [i16], w: usize, m: u16, o: usize) {
     let n = m.count_ones();
@@ -1684,7 +1686,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_feature = "avx512f"))]
+    #[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi")))]
     fn gather_plans_agree() {
         // the vector plan against the lane-by-lane one, through the gather, on random ascending survivors
         let rows = 7;
