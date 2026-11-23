@@ -1845,6 +1845,17 @@ unsafe fn check_det(ix: &Index2, ci: usize, cq: &CQ2, l: usize, t: f64, sv: &Sta
     }
 }
 
+/// The inputs of a cluster's integer thresholds (`int_thresholds`): the in and out levels c (t less the fixed terms and
+/// the centre score), alr, the bound on |t| + |fixed| + |qm| and the tables' step.
+#[derive(Default, Clone, Copy)]
+struct IntThr {
+    cin: f64,
+    cout: f64,
+    alr: f64,
+    mag: f64,
+    sigma: f64,
+}
+
 /// Run the index path for candidates `cands` (local item indices, ascending) of one cluster. Decisions in Thr mode;
 /// in Interval(L) mode every candidate's interval at level L goes to out.iv.
 #[target_feature(enable = "avx2,fma")]
@@ -1934,9 +1945,8 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
             };
         }
     }
-    // the integer thresholds' inputs (cin, cout, alr, mag, sigma), and whether the in thresholds wait until a block needs
-    // them (`lazy`)
-    let mut thr = (0f64, 0f64, 0f64, 0f64, 0f64);
+    // the integer thresholds' inputs, and whether the in thresholds wait until a block needs them (`lazy`)
+    let mut thr = IntThr::default();
     let mut lazy = false;
     if intm {
         // Tout is shared by the deterministic levels, so the fixed term takes their largest factor; a larger factor
@@ -1946,16 +1956,16 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         let (qm, alr, fixed) = (cq.qm as f64, cq.alr as f64, cq.fixed as f64);
         let sigma = cq.int.as_ref().unwrap().sigma as f64;
         let cin = if out.iv.is_some() { f64::INFINITY } else { t - cq.tol + fixed - qm };
-        thr = (cin, t - dmax * fixed - qm, alr, t.abs() + fixed.abs() + qm.abs(), sigma);
+        thr = IntThr { cin, cout: t - dmax * fixed - qm, alr, mag: t.abs() + fixed.abs() + qm.abs(), sigma };
         // With cin >= cout every Tin >= Tout (the same rounded operations, monotone in c), so a slot is in only if
         // Theta - Rin >= Tout: the levels test that, and a block where some live slot passes gets its in thresholds
         // then (from s and mr, which move with the slots) and is decided again; most blocks never need them
         // (no slot's lower bound is near t). verify computes them all.
-        lazy = cin >= thr.1 && !verify;
+        lazy = cin >= thr.cout && !verify;
         if lazy {
-            int_thresholds_sel::<false, true>(&sv.s, &sv.mr, nsurv, thr.0, thr.1, thr.2, thr.3, thr.4, &mut sv.ist);
+            int_thresholds_sel::<false, true>(&sv.s, &sv.mr, nsurv, thr.cin, thr.cout, thr.alr, thr.mag, thr.sigma, &mut sv.ist);
         } else {
-            int_thresholds(&sv.s, &sv.mr, nsurv, thr.0, thr.1, thr.2, thr.3, thr.4, &mut sv.ist);
+            int_thresholds(&sv.s, &sv.mr, nsurv, thr.cin, thr.cout, thr.alr, thr.mag, thr.sigma, &mut sv.ist);
         }
     }
     st.cyc[P_INIT] += tick() - ti;
@@ -2246,7 +2256,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 if lazy && inm & act & !outm != 0 {
                     // a slot may be in: the block's in thresholds, and the block decided on them
                     let (b0, b1) = (k0 / BLK * IBLK, (k0 / BLK + 1) * IBLK);
-                    int_thresholds_sel::<true, false>(&sv.s[k0..], &sv.mr[k0..], BLK, thr.0, thr.1, thr.2, thr.3, thr.4, &mut sv.ist[b0..b1]);
+                    int_thresholds_sel::<true, false>(&sv.s[k0..], &sv.mr[k0..], BLK, thr.cin, thr.cout, thr.alr, thr.mag, thr.sigma, &mut sv.ist[b0..b1]);
                     (inm, outm) = int_decide(sp, rt, sv.ist.as_ptr().add(b0));
                 }
                 let t2 = tick();

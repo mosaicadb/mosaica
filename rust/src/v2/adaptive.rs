@@ -336,6 +336,16 @@ fn fit_scaled(x: &[Vec<f64>], t: &[f64], s: &[f64]) -> Vec<f64> {
     }
 }
 
+/// One of `measure_once`'s timed reads: cluster ci, `nv` of its rows visible, read at the running k-th best t, its
+/// sorted range there (`cut`, when the index is not norm-sorted) leaving `c` visible rows.
+struct TimedRead {
+    t: f64,
+    ci: usize,
+    nv: usize,
+    c: usize,
+    cut: Option<Cut2>,
+}
+
 /// Microseconds since t.
 fn us(t: Instant) -> f64 {
     t.elapsed().as_secs_f64() * 1e6
@@ -395,16 +405,20 @@ fn time_rand(ix: &Index2, pr: &Prep2, prk: &Prep2, prr: &Prep2, vis: Option<&Vis
             let (mut cq, gq) = rr.open_at_width(ci, qm, coef(ci), t);
             cq.rand_levels = if side == 0 { RandLevels::All } else { RandLevels::Never };
             let (mut rows_in, mut pend, mut st) = (Vec::new(), Vec::new(), Stats::new(nl));
-            let mut top = KnnReader::new(ix, prr, vis, 10, plan, Stats::new(nl));
-            top.prime(t);
+            // through every level the rows they keep are scored, into k best held at t
+            let mut top = (side == 0).then(|| KnnReader::new(ix, prr, vis, 10, plan, Stats::new(nl)));
+            if let Some(r) = top.as_mut() {
+                r.prime(t);
+            }
             let t0 = Instant::now();
             unsafe { run_cluster(ix, ci, prr, gq, &mut cq, &left, t, Mode2::Thr, false, &mut sv, &mut st, &mut RunOut::new(&mut rows_in, &mut pend, None)) };
-            if side == 0 {
-                top.score_rows(&rows_in);
-                top.score_rows(&pend);
-                ta = us(t0);
-            } else {
-                tb = us(t0);
+            match top.as_mut() {
+                Some(r) => {
+                    r.score_rows(&rows_in);
+                    r.score_rows(&pend);
+                    ta = us(t0);
+                }
+                None => tb = us(t0),
             }
         }
         x.push(vec![1.0, left.len() as f64]);
@@ -524,14 +538,14 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
             setup_groups(ix, &prr, &gs, &mut Stats::new(nl));
             // the timed reads: each (running k-th best, cluster); its sorted range as k-NN's choice finds it (cut_us)
             // and hands it to the read
-            let jobs: Vec<(f64, usize, usize, usize, Option<Cut2>)> = ts.iter().flat_map(|&t| sample.iter().map(move |&ci| (t, ci))).map(|(t, ci)| {
+            let jobs: Vec<TimedRead> = ts.iter().flat_map(|&t| sample.iter().map(move |&ci| (t, ci))).map(|(t, ci)| {
                 let nv = nv_of(ci);
                 let cut = cuts.then(|| Cut2::new(ix, &pr, ci, t));
-                (t, ci, nv, cut.map_or(nv, |x| range_rows(vis, x.range)), cut)
+                TimedRead { t, ci, nv, c: cut.map_or(nv, |x| range_rows(vis, x.range)), cut }
             }).collect();
             let onehot = |x: f64| -> Vec<f64> { (0..SHARES.len()).map(|s| if s == si { x } else { 0.0 }).collect() };
             let coef = |ci: usize| ix.order.as_ref().map(|st| st.coefs_of(ci, n, &prk.q32));
-            let mut read = |path: usize, &(t, ci, nv, c, cut): &(f64, usize, usize, usize, Option<Cut2>)| match path {
+            let mut read = |path: usize, &TimedRead { t, ci, nv, c, cut }: &TimedRead| match path {
                 0 => {
                     td.push(timed_visit(KnnReader::new(ix, &pr, vis, 10, plan, Stats::new(nl)), ci, KnnPath::Direct, t).max(1e-3));
                     xd.push(onehot(nv as f64));
