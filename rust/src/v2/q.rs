@@ -2189,8 +2189,10 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
             }
         });
         // the next randomised level's centre tables (from memory), on their way while this level's blocks are read: a
-        // share of their lines with each block, so that the misses overlap the blocks' work
-        let ahead = (cq.gtab && l + 1 >= ndl && l + 1 < nl).then(|| {
+        // share of their lines with each block, so that the misses overlap the blocks' work. Only for a level that is
+        // read: not past the levels this read runs, nor the first randomised level while a gate is still to decide
+        // whether it is read (it mostly is not)
+        let ahead = (cq.gtab && l + 1 >= ndl && l + 1 < nrun && !(gate.is_some() && l + 1 == ndl)).then(|| {
             let th = &ix.ctab[ci][l + 1].th;
             let lines = (std::mem::size_of_val(&th[..]) + 63) / 64;
             (th.as_ptr() as *const i8, lines, (lines + nb - 1) / nb.max(1))
