@@ -458,7 +458,8 @@ fn rot_scalar(c: &[f32], stride: usize, n: usize, x: &[f64]) -> f64 {
     t
 }
 
-/// `rot_panel` for v vectors of f32 rows (one group, v from 1 to 8; outputs m apart).
+/// `rot_panel` for v vectors of f32 rows (one group, v from 1 to ROT_PANEL / ROT_W: 4 with AVX-512, 8 with AVX2;
+/// outputs m apart).
 unsafe fn panel_one(v: usize, c: *const f32, stride: usize, x: *const f64, n: usize, y: *mut f64, m: usize) {
     macro_rules! go {
         ($($v:literal)*) => {
@@ -468,7 +469,12 @@ unsafe fn panel_one(v: usize, c: *const f32, stride: usize, x: *const f64, n: us
             }
         };
     }
-    go!(1 2 3 4 5 6 7 8)
+    // the arms below are every width a panel can have
+    const _: () = assert!(ROT_PANEL / ROT_W == if cfg!(target_feature = "avx512f") { 4 } else { 8 });
+    #[cfg(target_feature = "avx512f")]
+    go!(1 2 3 4);
+    #[cfg(not(target_feature = "avx512f"))]
+    go!(1 2 3 4 5 6 7 8);
 }
 
 /// `rot_panel` for v (1 or ROT_BV) vectors of widened rows and ROT_BG groups.
