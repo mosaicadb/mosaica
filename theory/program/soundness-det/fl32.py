@@ -21,6 +21,8 @@ def fma32(a, b, c):
     """fl32(a b + c) with a single rounding, for float32 arrays (a b is exact in f64; the sum is rounded to odd)."""
     p = np.asarray(a, np.float64) * np.asarray(b, np.float64)
     c = np.asarray(c, np.float64) + np.zeros_like(p)
+    shape = np.shape(p)
+    p = np.atleast_1d(p); c = np.atleast_1d(c)
     s = p + c
     bb = s - p
     e = (p - (s - bb)) + (c - bb)
@@ -28,7 +30,7 @@ def fma32(a, b, c):
     even = (s.view(np.int64) & 1) == 0
     fix = (e != 0) & even
     s = np.where(fix, np.nextafter(s, np.where(e > 0, np.inf, -np.inf)), s)
-    return s.astype(np.float32)
+    return s.astype(np.float32).reshape(shape)
 
 def near_pow2(rng, size, spread=2.0 ** -10, emin=-6, emax=6):
     """float64 values whose mantissa lies just above 1 (where one rounding loses nearly u), random sign and exponent."""

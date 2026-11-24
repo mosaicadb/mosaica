@@ -2,7 +2,3 @@
 rho below |q - beta p|: 0; s1 below |q_m|: 0; rp below |(q - beta p)_m|: 0
 largest (exact square - computed difference) / slack: rho 0.0472, s1 0.1101, rp 0.0000
 for contrast, the form at 8c0b316f9 (root times 1 + 1e-12, plus 1e-12): rho short 1537, s1 short 952
-
-real	0m11.908s
-user	0m12.180s
-sys	0m0.004s

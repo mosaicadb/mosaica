@@ -1,0 +1,3 @@
+thresholds: 400000 cases; argument on the wrong side of K/sigma (T1): 0; |y - K/sigma| above the bound of Lemma B4 (T2): 0; least (argument - K_in/sigma) / (that bound): 15.36
+margins: 200017 cases, a third with B >= 0; Rin below the exact quotient: 0 (by at most 0.00e+00 steps); Rout below it: 0 (by at most 0.00e+00 steps)
+         sigma Rin below x + e - b - 1.0002 ub |b| (M1): 0 (of them with B >= 0: 0 in 66684 cases); sigma Rout below b + e + d x - 2.0004 ub (|b| + e) (M2): 0
