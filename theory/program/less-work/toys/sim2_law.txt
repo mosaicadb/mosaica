@@ -1,0 +1,76 @@
+== sphere20 ==
+      two radii: a=rad^2=0.657 b=1-tau^2=0.521 d=20.0 | first order u=a(1-b)/h=0.38 v=ab/h=0.41 | predicted rows, centre order: cap law @0.9 2470 @0.95 3385 ; model T (6.8) @0.9 3973 @0.95 5601
+N=  16000 nbar=  125 K=  128  f=0.342 zT=2.94 nbr-centre-z=1.81 | centre order rows@0.9 2800 (22.4 cl) @0.95 3783 | mu+3sigma rows@0.9 2575 (20.6 cl) @0.95 3582 (28.6 cl)
+      two radii: a=rad^2=0.771 b=1-tau^2=0.521 d=20.0 | first order u=a(1-b)/h=0.41 v=ab/h=0.45 | predicted rows, centre order: cap law @0.9 4235 @0.95 5518 ; model T (6.8) @0.9 6230 @0.95 8243
+N=  16000 nbar=  500 K=   32  f=0.229 zT=2.94 nbr-centre-z=1.46 | centre order rows@0.9 4876 (9.8 cl) @0.95 6354 | mu+3sigma rows@0.9 4798 (9.6 cl) @0.95 6242 (12.5 cl)
+      two radii: a=rad^2=0.574 b=1-tau^2=0.453 d=20.0 | first order u=a(1-b)/h=0.41 v=ab/h=0.34 | predicted rows, centre order: cap law @0.9 4485 @0.95 6444 ; model T (6.8) @0.9 8606 @0.95 13005
+N=  64000 nbar=  125 K=  512  f=0.426 zT=3.18 nbr-centre-z=2.13 | centre order rows@0.9 5255 (42.1 cl) @0.95 7345 | mu+3sigma rows@0.9 4629 (37.1 cl) @0.95 6997 (56.0 cl)
+      two radii: a=rad^2=0.676 b=1-tau^2=0.453 d=20.0 | first order u=a(1-b)/h=0.45 v=ab/h=0.37 | predicted rows, centre order: cap law @0.9 8271 @0.95 11394 ; model T (6.8) @0.9 14403 @0.95 20739
+N=  64000 nbar=  500 K=  128  f=0.323 zT=3.18 nbr-centre-z=1.88 | centre order rows@0.9 9676 (19.4 cl) @0.95 13631 | mu+3sigma rows@0.9 9259 (18.5 cl) @0.95 13361 (26.7 cl)
+      two radii: a=rad^2=0.777 b=1-tau^2=0.453 d=20.0 | first order u=a(1-b)/h=0.48 v=ab/h=0.40 | predicted rows, centre order: cap law @0.9 14343 @0.95 18810 ; model T (6.8) @0.9 22656 @0.95 30612
+N=  64000 nbar= 2000 K=   32  f=0.223 zT=3.18 nbr-centre-z=1.55 | centre order rows@0.9 16131 (8.1 cl) @0.95 20901 | mu+3sigma rows@0.9 15929 (8.0 cl) @0.95 21165 (10.6 cl)
+      two radii: a=rad^2=0.500 b=1-tau^2=0.392 d=20.0 | first order u=a(1-b)/h=0.44 v=ab/h=0.28 | predicted rows, centre order: cap law @0.9 7347 @0.95 10967 ; model T (6.8) @0.9 17650 @0.95 28147
+N= 256000 nbar=  125 K= 2048  f=0.500 zT=3.38 nbr-centre-z=2.46 | centre order rows@0.9 9061 (72.6 cl) @0.95 13489 | mu+3sigma rows@0.9 8210 (65.7 cl) @0.95 12393 (99.1 cl)
+      two radii: a=rad^2=0.591 b=1-tau^2=0.392 d=20.0 | first order u=a(1-b)/h=0.48 v=ab/h=0.31 | predicted rows, centre order: cap law @0.9 14371 @0.95 20715 ; model T (6.8) @0.9 30685 @0.95 47370
+N= 256000 nbar=  500 K=  512  f=0.409 zT=3.38 nbr-centre-z=2.23 | centre order rows@0.9 16713 (33.4 cl) @0.95 24730 | mu+3sigma rows@0.9 15837 (31.7 cl) @0.95 23577 (47.1 cl)
+      two radii: a=rad^2=0.683 b=1-tau^2=0.392 d=20.0 | first order u=a(1-b)/h=0.51 v=ab/h=0.33 | predicted rows, centre order: cap law @0.9 26613 @0.95 36825 ; model T (6.8) @0.9 51014 @0.95 75066
+N= 256000 nbar= 2000 K=  128  f=0.317 zT=3.38 nbr-centre-z=1.99 | centre order rows@0.9 30504 (15.2 cl) @0.95 43129 | mu+3sigma rows@0.9 30565 (15.3 cl) @0.95 43651 (21.8 cl)
+  fit psi=0 recall 0.90: u = 0.42, v = 0.44, u+v = 0.86  (max |resid| factor 1.05)
+  fit psi=0 recall 0.95: u = 0.40, v = 0.48, u+v = 0.87  (max |resid| factor 1.08)
+  fit psi=3 recall 0.90: u = 0.46, v = 0.43, u+v = 0.89  (max |resid| factor 1.06)
+  fit psi=3 recall 0.95: u = 0.43, v = 0.47, u+v = 0.89  (max |resid| factor 1.08)
+  fixed K=32: share read at recall 0.95 (mu+3sigma) 0.3902 0.3307 ; exponent of the share in N -0.119 ; f 0.229 0.223 ; zT 2.94 3.18 ; nbr-centre-z 1.46 1.55
+  fixed K=128: share read at recall 0.95 (mu+3sigma) 0.2239 0.2088 0.1705 ; exponent of the share in N -0.098 ; f 0.342 0.323 0.317 ; zT 2.94 3.18 3.38 ; nbr-centre-z 1.81 1.88 1.99
+  fixed K=512: share read at recall 0.95 (mu+3sigma) 0.1093 0.0921 ; exponent of the share in N -0.124 ; f 0.426 0.409 ; zT 3.18 3.38 ; nbr-centre-z 2.13 2.23
+  elapsed 41 s
+== signal8+private64 ==
+      two radii: a=rad^2=0.658 b=1-tau^2=0.703 d=28.2 | first order u=a(1-b)/h=0.22 v=ab/h=0.52 | predicted rows, centre order: cap law @0.9 3461 @0.95 4731 ; model T (6.8) @0.9 1530 @0.95 2257
+N=  16000 nbar=  125 K=  128  f=0.595 zT=2.75 nbr-centre-z=1.91 | centre order rows@0.9 1538 (12.3 cl) @0.95 2189 | mu+3sigma rows@0.9 1492 (11.9 cl) @0.95 2066 (16.5 cl)
+      two radii: a=rad^2=0.741 b=1-tau^2=0.703 d=28.2 | first order u=a(1-b)/h=0.24 v=ab/h=0.56 | predicted rows, centre order: cap law @0.9 4849 @0.95 6393 ; model T (6.8) @0.9 2896 @0.95 4160
+N=  16000 nbar=  500 K=   32  f=0.455 zT=2.75 nbr-centre-z=1.68 | centre order rows@0.9 2863 (5.7 cl) @0.95 3854 | mu+3sigma rows@0.9 2829 (5.7 cl) @0.95 3808 (7.6 cl)
+      two radii: a=rad^2=0.606 b=1-tau^2=0.666 d=28.2 | first order u=a(1-b)/h=0.23 v=ab/h=0.46 | predicted rows, centre order: cap law @0.9 8994 @0.95 12772 ; model T (6.8) @0.9 2711 @0.95 4113
+N=  64000 nbar=  125 K=  512  f=0.684 zT=2.95 nbr-centre-z=2.13 | centre order rows@0.9 2872 (23.0 cl) @0.95 4128 | mu+3sigma rows@0.9 2666 (21.3 cl) @0.95 3793 (30.3 cl)
+      two radii: a=rad^2=0.666 b=1-tau^2=0.666 d=28.2 | first order u=a(1-b)/h=0.25 v=ab/h=0.50 | predicted rows, centre order: cap law @0.9 12012 @0.95 16653 ; model T (6.8) @0.9 4751 @0.95 7217
+N=  64000 nbar=  500 K=  128  f=0.589 zT=2.95 nbr-centre-z=1.96 | centre order rows@0.9 5132 (10.3 cl) @0.95 6870 | mu+3sigma rows@0.9 4948 (9.9 cl) @0.95 6915 (13.8 cl)
+      two radii: a=rad^2=0.743 b=1-tau^2=0.666 d=28.2 | first order u=a(1-b)/h=0.27 v=ab/h=0.54 | predicted rows, centre order: cap law @0.9 17082 @0.95 22831 ; model T (6.8) @0.9 9497 @0.95 14029
+N=  64000 nbar= 2000 K=   32  f=0.454 zT=2.95 nbr-centre-z=1.73 | centre order rows@0.9 9974 (5.0 cl) @0.95 13387 | mu+3sigma rows@0.9 9744 (4.9 cl) @0.95 13077 (6.5 cl)
+      two radii: a=rad^2=0.570 b=1-tau^2=0.633 d=28.2 | first order u=a(1-b)/h=0.25 v=ab/h=0.43 | predicted rows, centre order: cap law @0.9 24245 @0.95 35447 ; model T (6.8) @0.9 5306 @0.95 8141
+N= 256000 nbar=  125 K= 2048  f=0.743 zT=3.12 nbr-centre-z=2.26 | centre order rows@0.9 6486 (51.9 cl) @0.95 9531 | mu+3sigma rows@0.9 5737 (45.8 cl) @0.95 8249 (65.9 cl)
+      two radii: a=rad^2=0.612 b=1-tau^2=0.633 d=28.2 | first order u=a(1-b)/h=0.26 v=ab/h=0.45 | predicted rows, centre order: cap law @0.9 30801 @0.95 44305 ; model T (6.8) @0.9 8166 @0.95 12693
+N= 256000 nbar=  500 K=  512  f=0.683 zT=3.12 nbr-centre-z=2.16 | centre order rows@0.9 9854 (19.7 cl) @0.95 14631 | mu+3sigma rows@0.9 9554 (19.1 cl) @0.95 14156 (28.3 cl)
+      two radii: a=rad^2=0.668 b=1-tau^2=0.633 d=28.2 | first order u=a(1-b)/h=0.28 v=ab/h=0.48 | predicted rows, centre order: cap law @0.9 41424 @0.95 58174 ; model T (6.8) @0.9 15076 @0.95 23466
+N= 256000 nbar= 2000 K=  128  f=0.587 zT=3.12 nbr-centre-z=1.99 | centre order rows@0.9 18364 (9.2 cl) @0.95 26243 | mu+3sigma rows@0.9 18010 (9.0 cl) @0.95 25866 (12.9 cl)
+  fit psi=0 recall 0.90: u = 0.41, v = 0.48, u+v = 0.89  (max |resid| factor 1.10)
+  fit psi=0 recall 0.95: u = 0.39, v = 0.51, u+v = 0.90  (max |resid| factor 1.09)
+  fit psi=3 recall 0.90: u = 0.44, v = 0.46, u+v = 0.90  (max |resid| factor 1.07)
+  fit psi=3 recall 0.95: u = 0.43, v = 0.49, u+v = 0.91  (max |resid| factor 1.06)
+  fixed K=32: share read at recall 0.95 (mu+3sigma) 0.2380 0.2043 ; exponent of the share in N -0.110 ; f 0.455 0.454 ; zT 2.75 2.95 ; nbr-centre-z 1.68 1.73
+  fixed K=128: share read at recall 0.95 (mu+3sigma) 0.1291 0.1081 0.1010 ; exponent of the share in N -0.088 ; f 0.595 0.589 0.587 ; zT 2.75 2.95 3.12 ; nbr-centre-z 1.91 1.96 1.99
+  fixed K=512: share read at recall 0.95 (mu+3sigma) 0.0593 0.0553 ; exponent of the share in N -0.050 ; f 0.684 0.683 ; zT 2.95 3.12 ; nbr-centre-z 2.13 2.16
+  elapsed 54 s
+== pieces+private ==
+      two radii: a=rad^2=0.530 b=1-tau^2=0.602 d=37.0 | first order u=a(1-b)/h=0.26 v=ab/h=0.39 | predicted rows, centre order: cap law @0.9 453 @0.95 731 ; model T (6.8) @0.9 139 @0.95 231
+N=  16000 nbar=  125 K=  128  f=0.716 zT=3.62 nbr-centre-z=3.17 | centre order rows@0.9 234 (1.7 cl) @0.95 298 | mu+3sigma rows@0.9 235 (1.7 cl) @0.95 270 (2.0 cl)
+      two radii: a=rad^2=0.678 b=1-tau^2=0.602 d=37.0 | first order u=a(1-b)/h=0.31 v=ab/h=0.47 | predicted rows, centre order: cap law @0.9 1447 @0.95 2170 ; model T (6.8) @0.9 744 @0.95 1234
+N=  16000 nbar=  500 K=   32  f=0.508 zT=3.62 nbr-centre-z=2.58 | centre order rows@0.9 786 (1.5 cl) @0.95 1217 | mu+3sigma rows@0.9 675 (1.3 cl) @0.95 975 (1.9 cl)
+      two radii: a=rad^2=0.464 b=1-tau^2=0.557 d=37.0 | first order u=a(1-b)/h=0.27 v=ab/h=0.34 | predicted rows, centre order: cap law @0.9 612 @0.95 1039 ; model T (6.8) @0.9 114 @0.95 187
+N=  64000 nbar=  125 K=  512  f=0.808 zT=3.87 nbr-centre-z=3.40 | centre order rows@0.9 426 (3.0 cl) @0.95 548 | mu+3sigma rows@0.9 469 (3.4 cl) @0.95 556 (4.0 cl)
+      two radii: a=rad^2=0.534 b=1-tau^2=0.557 d=37.0 | first order u=a(1-b)/h=0.30 v=ab/h=0.37 | predicted rows, centre order: cap law @0.9 1217 @0.95 2008 ; model T (6.8) @0.9 313 @0.95 540
+N=  64000 nbar=  500 K=  128  f=0.714 zT=3.87 nbr-centre-z=3.19 | centre order rows@0.9 878 (1.6 cl) @0.95 1055 | mu+3sigma rows@0.9 927 (1.6 cl) @0.95 1061 (1.9 cl)
+      two radii: a=rad^2=0.681 b=1-tau^2=0.557 d=37.0 | first order u=a(1-b)/h=0.35 v=ab/h=0.44 | predicted rows, centre order: cap law @0.9 4472 @0.95 6815 ; model T (6.8) @0.9 2025 @0.95 3491
+N=  64000 nbar= 2000 K=   32  f=0.508 zT=3.87 nbr-centre-z=2.59 | centre order rows@0.9 2776 (1.3 cl) @0.95 3887 | mu+3sigma rows@0.9 2714 (1.3 cl) @0.95 4043 (1.9 cl)
+      two radii: a=rad^2=0.430 b=1-tau^2=0.520 d=37.0 | first order u=a(1-b)/h=0.28 v=ab/h=0.31 | predicted rows, centre order: cap law @0.9 1066 @0.95 1866 ; model T (6.8) @0.9 148 @0.95 240
+N= 256000 nbar=  125 K= 2048  f=0.852 zT=4.05 nbr-centre-z=3.51 | centre order rows@0.9 1030 (7.8 cl) @0.95 1408 | mu+3sigma rows@0.9 989 (7.6 cl) @0.95 1348 (10.4 cl)
+      two radii: a=rad^2=0.468 b=1-tau^2=0.520 d=37.0 | first order u=a(1-b)/h=0.30 v=ab/h=0.33 | predicted rows, centre order: cap law @0.9 1642 @0.95 2837 ; model T (6.8) @0.9 265 @0.95 447
+N= 256000 nbar=  500 K=  512  f=0.807 zT=4.05 nbr-centre-z=3.42 | centre order rows@0.9 1578 (2.7 cl) @0.95 2045 | mu+3sigma rows@0.9 1702 (3.0 cl) @0.95 2196 (3.9 cl)
+      two radii: a=rad^2=0.534 b=1-tau^2=0.520 d=37.0 | first order u=a(1-b)/h=0.33 v=ab/h=0.36 | predicted rows, centre order: cap law @0.9 3349 @0.95 5625 ; model T (6.8) @0.9 769 @0.95 1364
+N= 256000 nbar= 2000 K=  128  f=0.716 zT=4.05 nbr-centre-z=3.19 | centre order rows@0.9 3437 (1.5 cl) @0.95 4161 | mu+3sigma rows@0.9 3695 (1.6 cl) @0.95 4262 (1.9 cl)
+  fit psi=0 recall 0.90: u = 0.59, v = 0.37, u+v = 0.96  (max |resid| factor 1.33)
+  fit psi=0 recall 0.95: u = 0.59, v = 0.34, u+v = 0.93  (max |resid| factor 1.44)
+  fit psi=3 recall 0.90: u = 0.58, v = 0.41, u+v = 0.98  (max |resid| factor 1.19)
+  fit psi=3 recall 0.95: u = 0.60, v = 0.39, u+v = 1.00  (max |resid| factor 1.34)
+  fixed K=32: share read at recall 0.95 (mu+3sigma) 0.0609 0.0632 ; exponent of the share in N 0.026 ; f 0.508 0.508 ; zT 3.62 3.87 ; nbr-centre-z 2.58 2.59
+  fixed K=128: share read at recall 0.95 (mu+3sigma) 0.0169 0.0166 0.0166 ; exponent of the share in N -0.005 ; f 0.716 0.714 0.716 ; zT 3.62 3.87 4.05 ; nbr-centre-z 3.17 3.19 3.19
+  fixed K=512: share read at recall 0.95 (mu+3sigma) 0.0087 0.0086 ; exponent of the share in N -0.009 ; f 0.808 0.807 ; zT 3.87 4.05 ; nbr-centre-z 3.40 3.42
+  elapsed 51 s
+done

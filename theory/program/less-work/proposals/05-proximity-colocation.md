@@ -17,12 +17,12 @@ stays a partition index, and which part is closed to it?
    Proposition 0.1 says exactly where the hypothesis enters, and Proposition 2.1 shows a static order cannot use
    dependence between clusters however strong it is. Only an order that reads **which rows** it has found can.
 2. The cheapest object that carries the dependence is a short list in each row naming the clusters that hold its own
-   nearest rows (2 to 8 bytes a row). In a synthetic check it cut the rows read to recall 0.95 by 1.5 to 2.3 times at
-   cluster granularity where the clairvoyant order gains 2.7 to 5.4 times, and the gain grew with N: the static
-   order's rows grew as N^0.34 to N^0.39, the list-following order's as N^0.07 to N^0.14 [model]. The K × K flow
-   matrix W did not help in the same check, and the lists lost 15 to 30% on data with no clumps and on OOD queries
-   built as class prompts [model]. So the idea is conditional on a property of the data, and §1.7 gives the one-day
-   measurement that decides it on real dumps.
+   nearest rows (2 to 8 bytes a row). In a synthetic check at N from 100k to 400k it cut the rows read to recall 0.95
+   by 1.5 to 2.3 times at cluster granularity where the clairvoyant order gains 2.7 to 5.4 times, and the gain grew
+   with N: the static order's rows grew as N^0.34 to N^0.39, the list-following order's as N^0.07 to N^0.14 [model].
+   The K × K flow matrix W did not help in the same check. The lists read 16 to 25% more rows than the static order on
+   data with no clumps, and 4 to 16% more on OOD queries built as class prompts [model]. So the idea is conditional
+   on a property of the data, and §1.7 gives the one-day measurement that decides it on real dumps.
 3. At a fixed unit size the clairvoyant order reads at most k units whatever N is. So the measured growth N^v of the
    approximate read at fixed leaf size (chapter 6, §6.11: v = 0.2 to 0.5 at recall 0.9 to 0.95) is all order gap, and
    the 3 to 11 times of the notes at 1M is a lower estimate of the gap at larger N.
@@ -37,7 +37,7 @@ stays a partition index, and which part is closed to it?
 |---|---|---|---|---|
 | 1 | Rows as routers, and the kriged key | Propositions 1.1 to 1.4 [proved]; Conjecture 1.5: the first-hit law | 1.2 to 2 times fewer rows in-distribution at 1M [guess]; larger at larger N [model] | the router's coverage curve on existing dumps, one day |
 | 2 | A tree model with a neighbour relation: floors and the exponent | Propositions 2.1 to 2.3 [proved]; Conjecture 2.4: the adaptive reader attains the floor at ϑ_A + ϑ_B up to the first-hit cost | the exponent v of §6.11, not a constant | clairvoyant and oracle-router rows on the dumps of `scaling.py` at three N |
-| 3 | The co-location function κ_co(n̄) and the unit of an approximate read | Proposition 3.1 [proved]; Conjecture 3.2: κ_co(n̄) is a power law over 30 to 8,000 rows | names the best unit size before any build; 1.6 to 2.6 times at 62-row units [model] | κ_co at five unit sizes from one fit |
+| 3 | The co-location function κ_co(n̄) and the unit of an approximate read | Proposition 3.1 [proved]; Conjecture 3.2: the footprint is a power law n̄^(−b) in the unit size, with b < 1 − u | names the best unit size before any build; 1.6 to 2.6 times at 62-row units [model] | the footprint and κ_co at five unit sizes from one fit |
 | 4 | Routing as cells shrink: the flow graph on the centres | Lemma 4.1 [proved]; Proposition 4.2 [proved]; Conjecture 4.3 | at most 1.16 to 1.5 times at 9.65M [measured share, leaves study] | the row sparsity of W and the frontier's recall on one fit |
 
 ---
@@ -57,14 +57,14 @@ that it is clear the proposals leave a model and do not contradict a theorem.
    the scores, the identities and any stored bytes of rows outside c. Then k·E[Rec(π)] = E[Σ_{c∈V_π} E[N_c | ℋ_c]]
    for every adaptive policy π. M1 is used in Theorem 6.4.2 only for the last step, E[N_c | X_{−c}] ≤ n_c F̄_c(τ_{−c}),
    which says the history informs N_c through one threshold and nothing else.
-3. *Without M1 the ceiling is the clairvoyant order.* There are joint laws with the marginals of M1 under which an
-   adaptive policy has the clairvoyant order's recall from its second probe on.
+3. *Without M1 the right side of (6.3) can reach the clairvoyant order's value.* There are joint laws, with the
+   marginal law M1 gives each cluster, under which E[N_c | ℋ_c] = N_c for half the clusters.
 
 *Proof.* (1) is Lemma 6.2.1. (2) The decision to probe c is taken before anything of c is seen, so 1[c ∈ V_π] is
 ℋ_c-measurable for a deterministic policy, and a randomised one is a mixture; hence E[N_c·1[c ∈ V_π]] =
-E[1[c ∈ V_π]·E[N_c | ℋ_c]], and summing gives the identity. (3) Take K clusters in pairs (c, c′) and let the two
-clusters of a pair hold the same number of answer rows, with the pairs' counts otherwise as M1 gives one cluster of
-each. After the first probe of a pair, E[N_c′ | ℋ_c′] = N_c′. ∎
+E[1[c ∈ V_π]·E[N_c | ℋ_c]], and summing gives the identity. (3) Let the clusters come in pairs (c, c′) with
+the same score multiset, drawn for the pair as M1 draws it for one cluster. Then N_c′ = N_c, and once c is read
+E[N_c′ | ℋ_c′] = N_c′. ∎
 
 So the proposals do not evade the bound (6.3). They leave M1, under which its right side falls to the knapsack that is
 told τ_k. Theorem 6.20.2 is the same: its proof uses that the leaves' increments are independent given the internal
@@ -130,7 +130,7 @@ the query (the form of `hierarchy/policy.md` §11.5, F4).
 | filament | 6,285 / 10,464 / 18,352 | 2.68 / 3.24 / 3.76 | 1.63 / 1.94 / 2.10 | 1.44 / 1.63 / 1.64 | 1.02 / 1.08 / 0.97 | 1.03 / 0.98 / 0.95 |
 | filament, second seed | 5,226 / 9,156 / 17,773 | 2.20 / 2.87 / 3.66 | 1.45 / 1.85 / 2.30 | 1.21 / 1.46 / 1.53 | not run | not run |
 | clumped | 7,400 / 11,042 / 19,753 | 2.50 / 2.68 / 3.19 | 1.60 / 1.59 / 1.62 | 1.53 / 1.57 / 1.69 | not run | not run |
-| smooth (control) | 7,969 / 11,153 / 22,226 | 1.68 / 1.90 / 2.89 | 0.70 / 0.66 / 0.74 | 0.86 / 0.81 / 0.80 | 0.80 / 0.77 / 0.72 | 0.80 / 0.72 / 0.60 |
+| smooth (control) | 7,969 / 11,153 / 22,226 | 1.68 / 1.90 / 2.89 | 0.70 / 0.66 / 0.74 | 0.86 / 0.81 / 0.80 | 0.80 / 0.77 / 0.72 (β from 1) | 0.80 / 0.72 / 0.60 |
 | filament, OOD class prompts | 13,357 / 17,244 / 26,319 | 2.89 / 3.03 / 3.52 | 0.85 / 0.87 / 1.00 | 0.86 / 0.88 / 0.96 | not run | not run |
 
 The OOD queries are the unit class centre plus 1.5 times a random unit vector, so the answer is the ten rows of one
@@ -159,8 +159,9 @@ J = 32 gives 1.44 / 1.63 / 1.64 (about 8 bytes); J = 128 gives 1.28 / 1.45 / 1.2
 clusters holding most of a row's 8 nearest rows give 1.57 / 1.63 / 1.29.
 
 *What the check supports.* (i) Lists in rows carry information that a table on units does not: W and sub-W are within
-noise of the static order or below it at every β tried. (ii) The gain needs clumps: on the smooth control the lists
-lose 14 to 20%. (iii) The gain grows with N and with finer units. (iv) OOD class prompts get nothing from short lists.
+noise of the static order or below it at every β tried, down to 0.45 at β = 10. (ii) The gain needs clumps: on the
+smooth control the lists read 16 to 25% more rows than the static order. (iii) The gain grows with N and with finer
+units. (iv) OOD class prompts get nothing from short lists.
 
 *Its limits.* One k-means fit a run and 300 queries. The leaves study of 24 November 2026
 (`inputs/cluster-size-2026-11-24.md`, §3) finds rows read vary 2 to 9% between k-means seeds on real data and that a
@@ -182,10 +183,10 @@ The lens asked what navigability theory says about a router's degree and reach. 
 
 - **Bounds in the doubling dimension are vacuous.** Indyk and Xu's analysis of DiskANN gives, for an α-shortcut
   reachable graph, an ((α + 1)/(α − 1) + ε)-approximate neighbour for any query in O(log_α(Δ/ε)) greedy steps, with
-  degree at most (8α)^dd·log Δ, dd the doubling dimension and Δ the aspect ratio [cited, unchecked: from memory]. On
+  degree at most O(α)^dd·log Δ, dd the doubling dimension and Δ the aspect ratio [cited, unchecked: from memory]. On
   BioCLIP-2 the expansion constant at the 10th neighbour is 4,050 (chapter 4, §4.2), so dd is about 12 and the degree
   bound exceeds N by many orders, as the cover-tree bound does there. The approximation factor is also the wrong
-  guarantee: at α = 2 it is 3, and every row is within a factor 3 of the nearest in distance.
+  guarantee: at α = 2 it is 3, and most rows are within a factor 3 of the nearest in distance.
 - **In the worst case a navigable graph is no sparser than a partition.** Diwan, Gou, Musco, Musco and Suel
   (arXiv:2405.18680) build a navigable graph of average degree O(√(N log N)) for any N points and any distance, and
   show that random points in dimension O(log N) need average degree Ω(N^(1/2 − δ)) [cited, unchecked: a search
@@ -243,7 +244,7 @@ the 16 directions the order already stores for c, at the cost of pricing c once 
 the per-row chance rises from 3·10⁻⁵ to 0.023. In the synthetic check the rows named by one found answer row's list in
 unread clusters (3,620 rows over 300 queries, filament; 3,341, clumped) held 854 and 702 answer rows. The static
 per-row chance predicted 1.1 and 1.4. The kriged chance predicted 560 and 339, low by 1.5 and 2.1 times in total and
-within 20% where it exceeds 0.4 [model] (`coloc_sim2.py krig=1`). The mean ϱ_c was 0.87 and 0.77.
+within 25% where it exceeds 0.4 [model] (`coloc_sim2.py krig=1`). The mean ϱ_c was 0.87 and 0.77.
 
 **Proposition 1.2** (invariance). [proved, unrefereed] Under the shift q′ = b·q + v of Theorem 6.6.1, ϱ_c(q′, x) =
 ϱ_c(q, x) and ζ_c is unchanged, so the kriged key is unchanged. Any rule that uses the found rows only through their
@@ -272,11 +273,11 @@ ratio at c = τ_k² and c = τ_k is (1 + τ_k²)^(D/2)/τ_k. ∎
 
 *What it says.* The triangle inequality only gives x·y ≥ cos(θ_x + θ_y). The product law is the sharp statement in
 high dimension, and it cuts both ways. In a space with no structure beyond its dimension, the neighbours of q are
-**not** in one another's short lists: at D = 20 and τ_k = 0.8 the rank is about 190·k. Lists work only where cos φ is
+**not** in one another's short lists: at D = 20 and τ_k = 0.8 the rank is about 180·k. Lists work only where cos φ is
 far above 0 for answer pairs, which is to say where the data is clumped. In the check the mean similarity of two
-answer rows was 0.82 against τ_k² = 0.67 on the filament data, and the lists gained; on the OOD class prompts it was
-0.64 against a rim of about 0.9 for a 32-row list, and the lists named 31% of the answer's other clusters where the
-static order named 35%. For OOD queries s(x)s(y) is small, so answer rows are far apart in the rows' own geometry,
+answer rows was 0.82 against τ_k² = 0.67 on the filament data, as high as τ_k itself, and the lists gained. On the
+OOD class prompts it was 0.64, and a 32-row list named 31% of the answer's other clusters where the static order
+named 35% [model]. For OOD queries s(x)s(y) is small, so answer rows are far apart in the rows' own geometry,
 which is what the RoarGraph study reports for text against image embeddings (below).
 
 **Proposition 1.4** (a conic certificate from found rows). [proved, unrefereed; nearly vacuous in the check] Let
@@ -308,7 +309,7 @@ in the first B units of the static order, or some answer row x in those units ha
    content is that votes from rows that are not answers cost at most a constant factor.)
 2. *Cap.* If the h units holding an answer clump are reached by the static order as positively associated events,
    R₁(B) ≤ 1 − (1 − R(B))^h, with equality under independence. So the static recall the router needs falls from r to
-   at most 1 − (1 − r)^(1/h): from 0.95 to 0.78 at h = 2 and to 0.63 at h = 3.
+   1 − (1 − r)^(1/h) at best: from 0.95 to 0.78 at h = 2 and to 0.63 at h = 3.
 3. *Tree form.* In model T with clumps of h leaves under h parents whose values are conditionally independent given
    the clump's value, the beam of (6.8) at the last level becomes K·Φ̄(z_T√ϑ − z_{ε,h}√(1 − ϑ)) with
    z_{ε,h} = Φ⁻¹(1 − ε^(1/h)) in place of z_ε. At ϑ = 0.45, z_T = 4.26 and ε = 0.1 that is 4.5 times fewer parents at
@@ -323,7 +324,7 @@ librarians' reports list none. The nearest theorem is the opposite one, Theorem 
 Approximate k-NN, at the point where the order is re-keyed (the stream is already re-keyed about 17 times a query,
 chapter 6, §6.8). The saving is in clusters read: the clusters that hold the last one or two answer rows are read
 when a found row names them, not when the static key reaches them. On glove at 1M the static order reads 75 clusters
-to recall 0.95 (chapter 6, §6.11) while the answer occupies about ten.
+to recall 0.95 (chapter 6, §6.11) while the answer occupies at most ten.
 
 - *In-distribution queries*: the main case.
 - *OOD queries*: no gain expected from short lists (Proposition 1.3; the check). A list built from **queries**
@@ -343,8 +344,7 @@ to recall 0.95 (chapter 6, §6.11) while the answer occupies about ten.
 
 - **Per row**: the ids of up to two or three foreign clusters among those of its J nearest rows (J = 8 was enough in
   the check), each with a 4-bit count and a 4-bit elevation. That is 2 to 8 bytes a row beside the row's stream, 1 to
-  3% of a 256-byte row. A row whose J nearest rows are all in its own cluster stores nothing: about half the rows at
-  the measured 69.8% own-cell share.
+  3% of a 256-byte row. A row whose J nearest rows are all in its own cluster stores nothing.
 - **At build**: each row's J nearest rows outside its own cluster. An exact k-NN graph is not needed. The check with
   the two most-named foreign clusters of 8 neighbours shows a coarse list suffices, and Gottesbüren et al. report
   that graphs of recall under 0.3 still partition well (`library/partition.md` §3.4). The cheap route is the index's
@@ -366,7 +366,7 @@ recall 0.9 on glove, yahoo and LAION text with the exact spread (`hierarchy/theo
 against 1.07, 1.06, 0.85%). In the check the lists recovered 40 to 60% of the logarithm of the clairvoyant gap; at
 that share the three datasets would give 2.2, 1.3 and 1.7, and LAION text is an OOD set for which the check says to
 expect nothing. At larger N the check's exponents (0.07 to 0.14 against 0.34 to 0.39 at recall 0.95) would make the
-gain grow by 1.8 to 2 times a decade [model].
+gain grow by about 1.8 times a decade [model].
 
 ### 1.6 Prior art and the ruled-out chapter
 
@@ -427,7 +427,7 @@ cosine.
 
 - **The data may not be clumped across cell boundaries.** The 69.8% says neighbours fall in few clusters; it does not
   say the rest are in clusters that the found rows' lists name. SOAR's 12 to 15% on glove is a warning.
-- **OOD.** No gain in the check, and a loss of 4 to 14% if β is not fitted per query type. The fit of β needs
+- **OOD.** No gain in the check, and 4 to 16% more rows if β is not fitted per query type. The fit of β needs
   pseudo-queries that resemble the OOD queries, which is the difficulty `hierarchy/policy.md` §11 already met.
 - **Votes from rows that are not answers** pull the order towards the found rows' own neighbourhoods; that is the
   whole loss on the smooth control.
@@ -461,14 +461,16 @@ table (c(i), g(i)) for nothing, and not B or ε. With ϑ_B = 0 this is model T's
 hypothesis that siblings' increments are independent and drops it for leaves of one clump under different parents,
 whose increments have correlation ϑ_B/(1 − ϑ_A).
 
-**Proposition 2.1** (static rules cannot use the clumps). [proved, unrefereed] Under any joint law of the leaves in
-which each pair (A_{c(i)}, U_i) has model T's bivariate law with ϑ = ϑ_A, every rule whose queried set 𝒬 is a
-function of the internal values and its own randomness obeys Theorem 6.20.2's bound, E|𝒬| ≥ B_leaf(r; ϑ_A), for
-targets at a fixed level T. In particular it holds in model C whatever ϑ_B and the membership table are.
+**Proposition 2.1** (static rules cannot use the clumps). [proved, unrefereed] Take any joint law of the leaves in
+which the parents' values are as in model T and, given the internal values 𝒢, each leaf U_i is
+N(A_{c(i)}, v(1 − ϑ_A)), whatever the dependence between leaves. Every rule whose queried set 𝒬 is a function of 𝒢
+and its own randomness obeys Theorem 6.20.2's bound, E|𝒬| ≥ B_leaf(r; ϑ_A), for targets at a fixed level T. In
+particular it holds in model C whatever ϑ_B and the membership table are.
 
 *Proof.* For such a rule 1{i ∈ 𝒬} is 𝒢-measurable up to independent randomness, so P(U_i ≥ T, i ∈ 𝒬) =
-E[1{i ∈ 𝒬}·p_i] with p_i = P(U_i ≥ T | 𝒢) = Φ̄((T − A_{c(i)})/√(v(1 − ϑ_A))), which depends on the pair's law only.
-From there the proof of Theorem 6.20.2 is unchanged: Σ_{i∈𝒬} p_i ≤ λ|𝒬| + Σ_i (p_i − λ)₊ and the choice of λ_r. ∎
+E[1{i ∈ 𝒬}·p_i] with p_i = P(U_i ≥ T | 𝒢) = Φ̄((T − A_{c(i)})/√(v(1 − ϑ_A))), by hypothesis. From
+there the proof of Theorem 6.20.2 is unchanged: Σ_{i∈𝒬} p_i ≤ λ|𝒬| + Σ_i (p_i − λ)₊ and the choice of λ_r. In model C,
+B and ε are independent of 𝒢, so U_i given 𝒢 is N(A_{c(i)}, v(1 − ϑ_A)). ∎
 
 This is the tree-model form of Proposition 0.1 (1). It matters because it says finer static summaries of a cluster,
 the features F1 to F3, are a different lever from this one: they raise ϑ_A, and nothing static touches ϑ_B.
@@ -535,7 +537,7 @@ of a row's J nearest rows in other clusters. Both are regressions over pseudo-qu
 
 An exponent. If the list-following order's exponent is half the static one, as in the check (0.07 to 0.14 against
 0.34 to 0.39 at recall 0.95; 0.17 to 0.26 against 0.56 to 0.64 at 0.99 [model]), then from 1M to 1B the gain
-multiplies by 1,000^0.2 to 1,000^0.4, that is 4 to 16 times, on top of the gain at 1M. Model 6.11.1's 1B figures
+multiplies by 1,000^0.25 to 1,000^0.39, that is 6 to 15 times, on top of the gain at 1M. Model 6.11.1's 1B figures
 (10 to 109 MB a query in its "all" design) carry v at full strength over three decades, so they are where this would
 show. This is a model's extrapolation of a toy's exponent and is marked as such.
 
@@ -601,19 +603,23 @@ advantage in rows that no order, list or summary can close at that unit size. Th
 the reader's units over the footprint's, and Directions 1 and 2 are about it. The floor is loose: in the check κ_co
 was 0.63 at 1,000 rows and the floor 1.2 clusters at r = 0.9, against the clairvoyant order's 2.2 [model].
 
-**Conjecture 3.2** (a power law for co-location). [conjecture] For k-means units of n̄ rows on an embedding corpus
-and in-distribution queries, 1 − κ_co(n̄) ∝ n̄^(−a) over n̄ from about 30 to 8,000, with a between 0.2 and 0.5, and
-a is the exponent u of chapter 6, §6.11 up to the order's own loss.
+**Conjecture 3.2** (a power law for the footprint). [conjecture] Let F_r(n̄) be the mean number of units the
+clairvoyant order reads to recall r when the units are k-means cells of n̄ rows. On an embedding corpus with
+in-distribution queries, F_r(n̄) ∝ n̄^(−b) over n̄ from about 30 to 8,000 with b between 0.1 and 0.35, and b < 1 − u,
+u being the static order's exponent in the unit size (chapter 6, §6.11). Consequently the clairvoyant order's rows
+grow as n̄^(1 − b), faster than the static order's n̄^u, and the order gap grows as the units shrink, as n̄^(−(1 − b −
+u)).
 
-*Why.* If units were balls of a D-dimensional uniform density, 1 − κ_co would be near 1 until n̄ is exponentially
-larger than k, which the measured 69.8% own-cell share at n̄ = 1,000 contradicts. A power law is what a hierarchy of
-clumps at every scale gives. The measured law has rows ∝ n̄^u with u = 0.4 to 0.6 at recall 0.95, and the clairvoyant
-order's rows at 1, 16 and 64 leaves a cluster (1.07, 0.10 and 0.03% on glove, `hierarchy/theory.md` §4.1) fall almost
-in proportion to the unit, which is a = 1 − (the footprint's growth) of about 0.15 to 0.2. The two do not agree, and
-finding out why is the point: one is the order's exponent and the other the footprint's.
+*Why.* If units were balls of a D-dimensional uniform density, F_r would stay near r·k until n̄ is exponentially
+larger than k, which the measured 69.8% own-cell share at n̄ = 1,000 contradicts. A power law is what clumps at every
+scale give. The one measurement on record fits: the clairvoyant order's rows at 1, 16 and 64 leaves a cluster are
+1.07, 0.10 and 0.03% on glove, 1.06, 0.13 and 0.04% on yahoo and 0.85, 0.10 and 0.04% on LAION text
+(`hierarchy/theory.md` §4.1), which is b between 0.13 and 0.34 from figures rounded to one digit [my arithmetic]. The
+same table has the static order's rows falling as (leaves)^(−0.39 to −0.51) with the exact spread, so 1 − b − u is
+0.2 to 0.4. By Proposition 3.1, 1 + (k − 1)κ_co(n̄) is at least r²k/F_r(n̄), so κ_co carries the same law.
 
 *Why it would be new.* The notes fit u and v for one order. They have no statement of what part of u is the
-partition's and what part the order's.
+partition's and what part the order's, and none that the order gap must grow as units shrink.
 
 ### 3.3 Mechanism
 
@@ -627,7 +633,8 @@ and the totals (474 to 950 rows to recall 0.9 to 0.95 at N = 100k) are of the si
 
 ### 3.4 What the index would store or compute
 
-For the curve: nothing; κ_co at five unit sizes from one fit and 1,000 queries. For list-addressed fine units: the
+For the curve: nothing; F_r and κ_co at five unit sizes from one fit and 1,000 queries. For list-addressed fine units:
+the
 lists of Direction 1 naming a sub-cluster (a contiguous run of rows) in place of a cluster, which needs rows stored
 contiguously by sub-cluster, layout (c) of chapter 6, §6.23.
 
@@ -652,8 +659,9 @@ with no partition, no codes read by prefix and no exact mode.
 
 ### 3.7 Cheapest falsification
 
-κ_co(n̄) at n̄ = 30, 125, 500, 2,000, 8,000 on one fit of each suite dataset with nested sub-clusters. **The
-conjecture is dead if log(1 − κ_co) against log n̄ bends by more than a factor 2 in slope across the range.** The
+F_r(n̄) and κ_co(n̄) at n̄ = 30, 125, 500, 2,000, 8,000 on one fit of each suite dataset with nested sub-clusters.
+**The conjecture is dead if the slope of log F_r against log n̄ changes by more than a factor 2 across the range, or
+if b ≥ 1 − u.** The
 proposal of fine list-addressed units is dead if the oracle router at 16 leaves a cluster (§1.7, item 2, with
 sub-clusters as units) gains less than 1.5 times over the exact-spread static order, since it must pay 5 to 11% on
 the exact side.
@@ -704,14 +712,15 @@ nearly every facet meets B, so the lemma alone saves nothing. It is the reason a
 in kind.
 
 **Proposition 4.2** (the frontier's loss for row-like queries). [proved, unrefereed] For a query equal to a row x
-drawn uniformly from cluster c, with k = J, the expected share of the answer lying outside {c} ∪ {c′ : W[c, c′] ≥ ε}
-is Σ_{c′ : W[c,c′] < ε} W[c, c′].
+drawn uniformly from cluster c, with k = J and x itself left out of its answer, the expected share of the answer
+lying outside {c} ∪ {c′ : W[c, c′] ≥ ε} is Σ_{c′ ≠ c : W[c,c′] < ε} W[c, c′].
 
-*Proof.* The answer of the query x is NN_J(x), and W[c, c′] is by definition the mean over x ∈ c of the share of
+*Proof.* The answer of the query x is then NN_J(x), and W[c, c′] is by definition the mean over x ∈ c of the share of
 NN_J(x) in c′. ∎
 
-So W is exact for one query law and says how sparse the frontier can be: in the check 9 to 16 entries of a row of W
-exceeded 1% at K = 100 to 400 [model]. It says nothing for a query that is not near a row.
+So W is exact for one query law and says how sparse the frontier can be: in the check 15 to 16 entries of a row of W
+exceeded 1% at K = 100, 9 to 10 at K = 200 and 5 to 7 at K = 400 [model]. It says nothing for a query that is not near
+a row.
 
 **Conjecture 4.3** (a sparse flow graph suffices for in-distribution queries). [conjecture] For held-out
 in-distribution queries on an embedding corpus, the search that enters at the best cluster and thereafter scores only
@@ -731,7 +740,7 @@ needs the best cluster among K; one middle level scores 3.6 to 10 times fewer ce
 
 ### 4.4 What the index would store or compute
 
-W thresholded at ε: about 10 to 16 entries a cluster, 3 bytes each, 50 to 80 bytes a cluster against 16n + 136 for
+W thresholded at ε: about 5 to 16 entries a cluster, 3 bytes each, 15 to 50 bytes a cluster against 16n + 136 for
 its directions. At build it is a by-product of Direction 1's lists, or of a 2% sample of rows (the check estimated W
 from 6,000 to 20,000 rows).
 
@@ -750,7 +759,8 @@ nodes are dead and must still be walked; no use to the exact queries. What diffe
 and is now, at a K five times larger; the flow graph is not built on the key or on any metric, so the second reason
 does not apply; the first reason stands, and the direction is worth pursuing only if the frontier beats one more tree
 level; the third and fourth reasons stand unchanged. **The W matrix as an order failed in the check**: as a source of
-votes it was within noise of the static order or below it (0.87 to 1.08 over β from 0.1 to 10), because W[c, ·]
+votes it was within noise of the static order at its best weight (0.97 to 1.08) and down to 0.45 of it at larger
+weights, because W[c, ·]
 averages over all the rows of c while the static key already knows where in c the query points. I therefore do not
 propose W for the order, which the brief suggested as a starting point; I propose it only to limit which centres are
 scored. Section 0.4 gives the theory's verdict on navigability: in the worst case a navigable graph on K centres

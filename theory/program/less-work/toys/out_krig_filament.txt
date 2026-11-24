@@ -1,0 +1,16 @@
+model filament {'krig': 1, 'gran': 1, 'short': 0, 'J': 32, 'n_sup': 3, 'n_cls': 400, 's1': 0.5, 's2': 0.4, 'd_loc': 2, 's3': 2.5, 's4': 0.3, 'sample': 20000, 'ood': 0.0}  N 100000 K 100 n 64  setup 20s
+own-cluster share of a row's 10 nearest rows 0.659; distinct clusters among its 32 nearest 4.91 (list about 7.8 B/row); flow matrix entries above 1%: 16.1 a row
+tau_k mean 0.818; clusters holding the answer 2.57; kappa 0.627; footprint floor at r = .9: 1.22 clusters
+mean cosine between two answer rows 0.821; product law tau_k^2 would give about 0.672
+router ROC for one found answer row x (the first the static order reaches); 200 of 300 queries have answer rows outside x's cluster
+     J  clusters named  covered by x's list  covered by as many further static clusters
+     8      1.89      0.725                0.436
+    32      5.37      0.968                0.711
+   128     16.03      0.995                0.967
+   512     26.88      1.000                0.999
+kriging check: 3620 rows named in unread clusters by one found answer row's list (J = 32); answer rows among them 854; predicted by the static per-row chance 1.1; by the kriged chance 560.5; rho mean 0.865 (10% 0.798, 90% 0.926)
+   kriged chance in [0.0, 0.2): rows   2661  predicted    118.9  observed    361
+   kriged chance in [0.2, 0.4): rows    493  predicted    142.0  observed    192
+   kriged chance in [0.4, 0.6): rows    230  predicted    113.0  observed    139
+   kriged chance in [0.6, 0.8): rows    120  predicted     82.0  observed     77
+   kriged chance in [0.8, 1.0): rows    116  predicted    104.6  observed     85

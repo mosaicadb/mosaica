@@ -1,0 +1,18 @@
+units are sub-clusters: 1600 units, mean size 62
+model clumped {'gran': 16, 'short': 1, 'J': 32, 'n_sup': 3, 'n_cls': 300, 's1': 0.5, 's2': 0.4, 'd_loc': 8, 's3': 1.2, 's4': 0.3, 'sample': 20000, 'ood': 0.0}  N 100000 K 1600 n 64  setup 57s
+own-cluster share of a row's 10 nearest rows 0.463; distinct clusters among its 32 nearest 9.15 (list about 16.3 B/row); flow matrix entries above 1%: 13.7 a row
+tau_k mean 0.757; clusters holding the answer 4.18; kappa 0.363; footprint floor at r = .9: 1.90 clusters
+mean cosine between two answer rows 0.734; product law tau_k^2 would give about 0.575
+router ROC for one found answer row x (the first the static order reaches); 289 of 300 queries have answer rows outside x's cluster
+     J  clusters named  covered by x's list  covered by as many further static clusters
+     8      2.54      0.554                0.546
+    32      7.69      0.885                0.803
+   128     33.91      0.962                0.953
+   512    130.04      0.990                0.995
+order     beta    rows (clusters) to mean recall .90 / .95 / .99              static rows / this order's rows
+static   0           891 ( 13.2)     2279 ( 32.3)     6844 ( 93.0)      1.00   1.00   1.00
+clair    0           276 (  3.8)      364 (  5.1)      505 (  7.0)      3.23   6.26  13.56
+oracle   1000        492 (  7.1)      790 ( 11.2)     2144 ( 29.0)      1.81   2.89   3.19
+rowlist  1           547 (  7.9)      950 ( 13.3)     2655 ( 35.8)      1.63   2.40   2.58
+rowlist  3           576 (  8.3)      964 ( 13.5)     2860 ( 38.4)      1.55   2.36   2.39
+total 136s

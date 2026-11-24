@@ -1,0 +1,43 @@
+standardised tail P(z >= x) of the radial mixture (log-normal radius, coefficient of variation cv)
+  cv     x=3       x=4       x=5       x=6      rate 3-4  4-5  5-6   mean rate 3-6
+  0.00   1.35e-03  3.17e-05  2.87e-07  9.87e-10    3.75  4.70  5.67    4.71
+  0.05   1.45e-03  4.09e-05  5.43e-07  3.64e-09    3.57  4.32  5.01    4.30
+  0.10   1.74e-03  7.44e-05  2.08e-06  4.29e-08    3.15  3.58  3.88    3.54
+  0.15   2.21e-03  1.47e-04  8.09e-06  4.05e-07    2.71  2.90  2.99    2.87
+  0.20   2.81e-03  2.74e-04  2.54e-05  2.36e-06    2.33  2.38  2.38    2.36
+  0.25   3.52e-03  4.67e-04  6.35e-05  9.07e-06    2.02  2.00  1.95    1.99
+  0.30   4.28e-03  7.25e-04  1.31e-04  2.55e-05    1.77  1.71  1.64    1.71
+  0.35   5.05e-03  1.04e-03  2.33e-04  5.70e-05    1.58  1.49  1.41    1.49
+  0.40   5.80e-03  1.39e-03  3.70e-04  1.08e-04    1.43  1.33  1.24    1.33
+
+measured pooled tails (CLAIMS.md A2.4, table T5) and their local decay rates [my arithmetic]
+  yahoo               1.98  1.96  1.98   mean  1.98
+  LAION text          2.43  2.40  2.25   mean  2.36
+  LAION corpus rows   2.81  2.47  2.02   mean  2.43
+  glove               3.61  2.88  1.81   mean  2.76
+  normal              3.70  4.70  5.68   mean  4.70
+
+share of a cluster's expected rows above the threshold held by its top fraction f of rows by scale, normal conditional law, threshold at zeta rms spreads
+  zeta  cv     f=0.05  f=0.10  f=0.20  f=0.50
+  3.5  0.04    0.12    0.22    0.37    0.70
+  3.5  0.08    0.22    0.35    0.54    0.84
+  3.5  0.15    0.39    0.56    0.75    0.95
+  3.5  0.30    0.59    0.77    0.92    1.00
+  4.5  0.04    0.19    0.31    0.48    0.80
+  4.5  0.08    0.39    0.55    0.73    0.94
+  4.5  0.15    0.65    0.80    0.92    0.99
+  4.5  0.30    0.82    0.93    0.99    1.00
+
+cost of a hazard-floor stop: over-prediction exp((chi_true - chi_min)(zeta - u)) and the extra spreads it reads
+  chi_true 2.36 chi_min 1.97 zeta-u 1.5: factor  1.79, extra height 0.25 spreads
+  chi_true 2.36 chi_min 1.97 zeta-u 2.0: factor  2.18, extra height 0.33 spreads
+  chi_true 2.36 chi_min 1.97 zeta-u 2.5: factor  2.65, extra height 0.41 spreads
+  chi_true 2.36 chi_min 1.8 zeta-u 1.5: factor  2.32, extra height 0.36 spreads
+  chi_true 2.36 chi_min 1.8 zeta-u 2.0: factor  3.06, extra height 0.47 spreads
+  chi_true 2.36 chi_min 1.8 zeta-u 2.5: factor  4.06, extra height 0.59 spreads
+  chi_true 2.77 chi_min 1.8 zeta-u 1.5: factor  4.28, extra height 0.53 spreads
+  chi_true 2.77 chi_min 1.8 zeta-u 2.0: factor  6.96, extra height 0.70 spreads
+  chi_true 2.77 chi_min 1.8 zeta-u 2.5: factor 11.30, extra height 0.88 spreads
+  chi_true 1.97 chi_min 1.8 zeta-u 1.5: factor  1.29, extra height 0.13 spreads
+  chi_true 1.97 chi_min 1.8 zeta-u 2.0: factor  1.40, extra height 0.17 spreads
+  chi_true 1.97 chi_min 1.8 zeta-u 2.5: factor  1.53, extra height 0.22 spreads

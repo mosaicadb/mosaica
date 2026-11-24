@@ -1,0 +1,30 @@
+
+--- normal shape, K=500, n_c=2000, centres spread 1.0: K=500, n_c=2000, k=10, between-cluster sd 1.0, radial cv 0.0, sd of ln sigma_c 0.2, 30 queries
+   order                                               rows@0.80   rows@0.90   rows@0.95   zeta's rows over this order's
+   zeta (2 moments)                                        11467       17200       34867    1.00  1.00  1.00
+   clairvoyant                                              7667        9533       11400    1.50  1.80  3.06
+   rows by radial index (prefix of each cluster)           10842       16957       34760    1.06  1.01  1.00
+
+--- normal shape, K=500, n_c=2000, centres spread 1.75: K=500, n_c=2000, k=10, between-cluster sd 1.75, radial cv 0.0, sd of ln sigma_c 0.2, 30 queries
+   order                                               rows@0.80   rows@0.90   rows@0.95   zeta's rows over this order's
+   zeta (2 moments)                                         5067        7133       15067    1.00  1.00  1.00
+   clairvoyant                                              4600        5533        6933    1.10  1.29  2.17
+   rows by radial index (prefix of each cluster)            4208        6111       14154    1.20  1.17  1.06
+
+--- normal shape, K=500, n_c=2000, centres spread 3.0: K=500, n_c=2000, k=10, between-cluster sd 3.0, radial cv 0.0, sd of ln sigma_c 0.2, 30 queries
+   order                                               rows@0.80   rows@0.90   rows@0.95   zeta's rows over this order's
+   zeta (2 moments)                                         2867        3733        5400    1.00  1.00  1.00
+   clairvoyant                                              2800        3400        4267    1.02  1.10  1.27
+   rows by radial index (prefix of each cluster)            2266        2996        4749    1.27  1.25  1.14
+
+--- radial cv 0.15, K=500, n_c=2000, centres spread 1.0: K=500, n_c=2000, k=10, between-cluster sd 1.0, radial cv 0.15, sd of ln sigma_c 0.2, 30 queries
+   order                                               rows@0.80   rows@0.90   rows@0.95   zeta's rows over this order's
+   zeta (2 moments)                                        27867       41933       89000    1.00  1.00  1.00
+   clairvoyant                                              9200       11067       13067    3.03  3.79  6.81
+   rows by radial index (prefix of each cluster)            6549       11328       24504    4.25  3.70  3.63
+
+--- radial cv 0.15, K=500, n_c=2000, centres spread 3.0: K=500, n_c=2000, k=10, between-cluster sd 3.0, radial cv 0.15, sd of ln sigma_c 0.2, 30 queries
+   order                                               rows@0.80   rows@0.90   rows@0.95   zeta's rows over this order's
+   zeta (2 moments)                                         3333        4667        9600    1.00  1.00  1.00
+   clairvoyant                                              3133        3867        5267    1.06  1.21  1.82
+   rows by radial index (prefix of each cluster)            1468        2025        3562    2.27  2.30  2.70

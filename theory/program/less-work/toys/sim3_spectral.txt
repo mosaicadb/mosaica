@@ -1,0 +1,18 @@
+== sphere6: N = 6000, k = 10 ==
+ K=   6 (nbar= 1000): k-means mean per-cell share 0.790, link-weighted share 0.790, rows' 10 nearest in own cell 0.790, largest/mean cell 1.04 | spectral ceiling (mean of top K eigenvalues) 0.961 | (k/nbar)^(2/d) for d = 6, 8, 20: 0.22 0.32 0.63
+ K=  24 (nbar=  250): k-means mean per-cell share 0.670, link-weighted share 0.671, rows' 10 nearest in own cell 0.671, largest/mean cell 1.29 | spectral ceiling (mean of top K eigenvalues) 0.916 | (k/nbar)^(2/d) for d = 6, 8, 20: 0.34 0.45 0.72
+ K=  96 (nbar=   62): k-means mean per-cell share 0.565, link-weighted share 0.568, rows' 10 nearest in own cell 0.568, largest/mean cell 1.31 | spectral ceiling (mean of top K eigenvalues) 0.847 | (k/nbar)^(2/d) for d = 6, 8, 20: 0.54 0.63 0.83
+ K= 384 (nbar=   16): k-means mean per-cell share 0.445, link-weighted share 0.458, rows' 10 nearest in own cell 0.458, largest/mean cell 1.73 | spectral ceiling (mean of top K eigenvalues) 0.718 | (k/nbar)^(2/d) for d = 6, 8, 20: 0.86 0.89 0.96
+  elapsed 101 s
+== sphere20: N = 6000, k = 10 ==
+ K=   6 (nbar= 1000): k-means mean per-cell share 0.499, link-weighted share 0.499, rows' 10 nearest in own cell 0.499, largest/mean cell 1.04 | spectral ceiling (mean of top K eigenvalues) 0.795 | (k/nbar)^(2/d) for d = 6, 8, 20: 0.22 0.32 0.63
+ K=  24 (nbar=  250): k-means mean per-cell share 0.334, link-weighted share 0.334, rows' 10 nearest in own cell 0.334, largest/mean cell 1.11 | spectral ceiling (mean of top K eigenvalues) 0.739 | (k/nbar)^(2/d) for d = 6, 8, 20: 0.34 0.45 0.72
+ K=  96 (nbar=   62): k-means mean per-cell share 0.246, link-weighted share 0.247, rows' 10 nearest in own cell 0.247, largest/mean cell 1.26 | spectral ceiling (mean of top K eigenvalues) 0.654 | (k/nbar)^(2/d) for d = 6, 8, 20: 0.54 0.63 0.83
+ K= 384 (nbar=   16): k-means mean per-cell share 0.201, link-weighted share 0.206, rows' 10 nearest in own cell 0.206, largest/mean cell 1.60 | spectral ceiling (mean of top K eigenvalues) 0.570 | (k/nbar)^(2/d) for d = 6, 8, 20: 0.86 0.89 0.96
+  elapsed 132 s
+== signal8+private64: N = 6000, k = 10 ==
+ K=   6 (nbar= 1000): k-means mean per-cell share 0.609, link-weighted share 0.609, rows' 10 nearest in own cell 0.609, largest/mean cell 1.04 | spectral ceiling (mean of top K eigenvalues) 0.873 | (k/nbar)^(2/d) for d = 6, 8, 20: 0.22 0.32 0.63
+ K=  24 (nbar=  250): k-means mean per-cell share 0.443, link-weighted share 0.445, rows' 10 nearest in own cell 0.445, largest/mean cell 1.18 | spectral ceiling (mean of top K eigenvalues) 0.770 | (k/nbar)^(2/d) for d = 6, 8, 20: 0.34 0.45 0.72
+ K=  96 (nbar=   62): k-means mean per-cell share 0.311, link-weighted share 0.314, rows' 10 nearest in own cell 0.314, largest/mean cell 1.36 | spectral ceiling (mean of top K eigenvalues) 0.663 | (k/nbar)^(2/d) for d = 6, 8, 20: 0.54 0.63 0.83
+ K= 384 (nbar=   16): k-means mean per-cell share 0.198, link-weighted share 0.208, rows' 10 nearest in own cell 0.208, largest/mean cell 1.86 | spectral ceiling (mean of top K eigenvalues) 0.552 | (k/nbar)^(2/d) for d = 6, 8, 20: 0.86 0.89 0.96
+  elapsed 120 s

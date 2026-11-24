@@ -1,0 +1,25 @@
+== A. isotropic planted model: n = 32, alpha = 0.7 (alpha^2 = 0.49), N = 200000 ==
+ K   share@0.5  share@0.9 | tail law Phibar(a sqrt(n th)) at 0.5, 0.9 | explained th  (RD ceiling 1-K^(-2/n)) | E*(K) nats | converse floor at 0.5, 0.9 | mean ln(1/share)
+   16   0.1253     0.4374    |  0.0998   0.3566                         | 0.105  (0.159)                      | 1.299      | 0.01898  0.16801           | 1.954
+   64   0.0619     0.2664    |  0.0504   0.2341                         | 0.172  (0.229)                      | 1.903      | 0.00559  0.08490           | 2.805
+  256   0.0272     0.1899    |  0.0263   0.1532                         | 0.240  (0.293)                      | 2.479      | 0.00176  0.04459           | 3.580
+ 1024   0.0124     0.1021    |  0.0134   0.0972                         | 0.312  (0.352)                      | 3.025      | 0.00059  0.02424           | 4.447
+
+== B. anisotropic channel: 8 coordinates with alpha = 0.9 and variance 1, 24 with alpha = 0.2 and variance 9 ==
+ K    plain k-means, centre score   plain k-means, LR key      IB-metric k-means, LR key     E*(K) nats, converse floor at 0.5 / 0.9   (shares at recall 0.5 / 0.9)
+   16   0.3759 / 0.8733              0.3769 / 0.8734            0.0665 / 0.2435               2.077   0.00394 / 0.06990   rates: 0.35 nats on each informative coord, 0.00 on each other
+   64   0.3415 / 0.7962              0.3438 / 0.8114            0.0306 / 0.1063               2.966   0.00066 / 0.02589   rates: 0.52 nats on each informative coord, 0.00 on each other
+  256   0.2848 / 0.7806              0.3161 / 0.7922            0.0088 / 0.0486               3.741   0.00014 / 0.01093   rates: 0.69 nats on each informative coord, 0.00 on each other
+ 1024   0.2661 / 0.7501              0.3098 / 0.7800            0.0039 / 0.0274               4.396   0.00004 / 0.00527   rates: 0.87 nats on each informative coord, 0.00 on each other
+   K=16 explained share (informative coords, other coords): plain 0.000, 0.139 ; IB 0.390, 0.000
+   K=64 explained share (informative coords, other coords): plain 0.000, 0.224 ; IB 0.555, 0.000
+   K=256 explained share (informative coords, other coords): plain 0.002, 0.306 ; IB 0.678, 0.001
+   K=1024 explained share (informative coords, other coords): plain 0.007, 0.391 ; IB 0.772, 0.005
+
+== C. milder channel: alpha_i^2 falls geometrically from 0.8 to 0.02 over 32 coordinates while the variance rises from 1 to 4 ==
+ K    plain k-means, centre score | k-means on whitened rows weighted by alpha_i, LR key | same, coordinates above the water level only | E*(K), converse floor at 0.5 / 0.9
+   16   0.4332 / 0.8750              0.1217 / 0.3677                                    0.1230 / 0.3718  (7 coords)                     1.494  0.01276 / 0.13464
+   64   0.3452 / 0.8255              0.0486 / 0.2385                                    0.0484 / 0.2440  (9 coords)                     1.972  0.00487 / 0.07862
+  256   0.3014 / 0.7736              0.0283 / 0.1856                                    0.0292 / 0.1793  (10 coords)                     2.353  0.00226 / 0.05129
+ 1024   0.2503 / 0.7430              0.0176 / 0.1312                                    0.0184 / 0.1374  (12 coords)                     2.665  0.00121 / 0.03622
+elapsed 258 s

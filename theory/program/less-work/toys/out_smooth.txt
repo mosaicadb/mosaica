@@ -1,0 +1,28 @@
+model smooth {'J': 32, 'n_sup': 3, 'n_cls': 300, 's1': 0.5, 's2': 0.4, 'd_loc': 8, 's3': 1.2, 's4': 0.3, 'sample': 20000, 'ood': 0.0}  N 100000 K 100 n 64  setup 46s
+own-cluster share of a row's 10 nearest rows 0.356; distinct clusters among its 32 nearest 9.22 (list about 16.4 B/row); flow matrix entries above 1%: 20.8 a row
+tau_k mean 0.647; clusters holding the answer 4.93; kappa 0.255; footprint floor at r = .9: 2.46 clusters
+mean cosine between two answer rows 0.594; product law tau_k^2 would give about 0.425
+router ROC for one found answer row x (the first the static order reaches); 297 of 300 queries have answer rows outside x's cluster
+     J  clusters named  covered by x's list  covered by as many further static clusters
+     8      2.98      0.383                0.571
+    32      6.72      0.633                0.851
+   128     12.85      0.840                0.965
+   512     21.71      0.963                0.995
+order     beta    rows (clusters) to mean recall .90 / .95 / .99              static rows / this order's rows
+static   0          7969 (  7.3)    11153 ( 10.3)    22226 ( 21.2)      1.00   1.00   1.00
+clair    0          4742 (  4.3)     5866 (  5.3)     7698 (  7.0)      1.68   1.90   2.89
+oracle   1000      11355 ( 10.0)    16813 ( 15.4)    30006 ( 29.0)      0.70   0.66   0.74
+rowlist  1          9294 (  8.1)    13687 ( 12.4)    27784 ( 26.7)      0.86   0.81   0.80
+rowlist  3         10219 (  8.9)    14793 ( 13.4)    28114 ( 27.0)      0.78   0.75   0.79
+rowlist  10        10740 (  9.4)    15478 ( 14.0)    30371 ( 29.4)      0.74   0.72   0.73
+rowlist  1000      11006 (  9.6)    15527 ( 14.1)    30005 ( 29.0)      0.72   0.72   0.74
+subW     1         10200 (  8.8)    14522 ( 12.9)    30779 ( 29.5)      0.78   0.77   0.72
+subW     3         12436 ( 10.7)    17470 ( 15.6)    35570 ( 34.7)      0.64   0.64   0.62
+subW     10        13771 ( 11.9)    19982 ( 18.0)    36192 ( 35.3)      0.58   0.56   0.61
+clusW    1         10005 (  8.6)    14786 ( 13.0)    32985 ( 31.7)      0.80   0.75   0.67
+clusW    3         13854 ( 11.8)    19291 ( 17.1)    36681 ( 35.7)      0.58   0.58   0.61
+clusW    10        16876 ( 14.6)    22355 ( 20.2)    38802 ( 38.0)      0.47   0.50   0.57
+f4       0.3        9923 (  9.0)    15550 ( 14.4)    36919 ( 36.7)      0.80   0.72   0.60
+f4       1         12380 ( 11.3)    19022 ( 17.7)    38968 ( 39.0)      0.64   0.59   0.57
+f4       3         13716 ( 12.6)    21028 ( 19.8)    40345 ( 40.5)      0.58   0.53   0.55
+total 354s

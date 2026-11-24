@@ -1,0 +1,30 @@
+
+--- radial mixture cv 0.04, OOD-like: K=1000, n_c=1000, k=10, between-cluster sd 1.75, radial cv 0.04, sd of ln sigma_c 0.2, 40 queries
+   order                                               rows@0.80   rows@0.90   rows@0.95   zeta's rows over this order's
+   zeta (2 moments)                                         2950        4375        7925    1.00  1.00  1.00
+   cms, 4 moments                                           2750        4025        7075    1.07  1.09  1.12
+   radial law (row scales, no scores)                       2950        4350        7825    1.00  1.01  1.01
+   clairvoyant                                              2300        2875        3750    1.28  1.52  2.11
+   rows by radial index (prefix of each cluster)            2370        3793        7583    1.24  1.15  1.05
+   zeta with the true mu, sigma                             2950        4350        7825    1.00  1.01  1.01
+
+--- radial mixture cv 0.08, OOD-like: K=1000, n_c=1000, k=10, between-cluster sd 1.75, radial cv 0.08, sd of ln sigma_c 0.2, 40 queries
+   order                                               rows@0.80   rows@0.90   rows@0.95   zeta's rows over this order's
+   zeta (2 moments)                                         3350        4775       10450    1.00  1.00  1.00
+   cms, 4 moments                                           3175        4375        8575    1.06  1.09  1.22
+   radial law (row scales, no scores)                       3675        5225       10800    0.91  0.91  0.97
+   clairvoyant                                              2575        3250        4125    1.30  1.47  2.53
+   rows by radial index (prefix of each cluster)            2454        3583        6825    1.37  1.33  1.53
+   zeta with the true mu, sigma                             3675        5175       10775    0.91  0.92  0.97
+
+--- radial cv differing by cluster, uniform on [0.02, 0.35]; K=1000, n_c=1000, k=10, between sd 1.75, 40 queries
+   zeta (2 moments)                                        22350       40425       86175    1.00  1.00  1.00
+   radial law per cluster (row scales, no scores)          13700       24975       48125    1.63  1.62  1.79
+   clairvoyant                                              4325        5250        6250    5.17  7.70 13.79
+   rows by radial index                                     1321        2187        4910   16.91 18.49 17.55
+
+--- radial cv differing by cluster, uniform on [0.02, 0.35]; K=1000, n_c=1000, k=10, between sd 4.0, 40 queries
+   zeta (2 moments)                                         2025        2500        4575    1.00  1.00  1.00
+   radial law per cluster (row scales, no scores)           2075        2600        4325    0.98  0.96  1.06
+   clairvoyant                                              1725        2100        2600    1.17  1.19  1.76
+   rows by radial index                                      767        1029        1752    2.64  2.43  2.61

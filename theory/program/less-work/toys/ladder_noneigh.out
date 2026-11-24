@@ -1,0 +1,27 @@
+
+--- K=1000, n_c=1000, centres spread 1.75, cv 0.0, 30 queries; ratios to 'zeta, neighbours replaced'
+   zeta, with the neighbours                       4400      5767      8367    1.03  1.02  1.03
+   cms 4 moments, with the neighbours              4167      5333      7200    1.09  1.11  1.20
+   cms 8 moments, with the neighbours              3167      3800      5133    1.43  1.55  1.68
+   zeta, neighbours replaced                       4533      5900      8633    1.00  1.00  1.00
+   cms 4 moments, neighbours replaced              4600      6200      8567    0.99  0.95  1.01
+   cms 8 moments, neighbours replaced              4933      7067     10833    0.92  0.83  0.80
+   clairvoyant                                     2933      3533      4300    1.55  1.67  2.01
+
+--- K=1000, n_c=1000, centres spread 1.75, cv 0.3, 30 queries; ratios to 'zeta, neighbours replaced'
+   zeta, with the neighbours                      28533     44767    106433    1.18  1.17  1.16
+   cms 4 moments, with the neighbours             13467     22300     39400    2.51  2.35  3.14
+   cms 8 moments, with the neighbours              5467      6567      8333    6.18  7.97 14.86
+   zeta, neighbours replaced                      33767     52333    123800    1.00  1.00  1.00
+   cms 4 moments, neighbours replaced             33900     52967    127567    1.00  0.99  0.97
+   cms 8 moments, neighbours replaced             38567     71133    163567    0.88  0.74  0.76
+   clairvoyant                                     4933      5933      6933    6.84  8.82 17.86
+
+--- K=1000, n_c=1000, centres spread 1.75, cv uniform 0.02-0.35 by cluster, 30 queries; ratios to 'zeta, neighbours replaced'
+   zeta, with the neighbours                      22167     44667     98567    1.08  1.11  1.15
+   cms 4 moments, with the neighbours             11300     20300     37600    2.13  2.44  3.01
+   cms 8 moments, with the neighbours              4867      6267      7933    4.94  7.89 14.29
+   zeta, neighbours replaced                      24033     49467    113333    1.00  1.00  1.00
+   cms 4 moments, neighbours replaced             18667     39600     91033    1.29  1.25  1.24
+   cms 8 moments, neighbours replaced             18667     38833     91667    1.29  1.27  1.24
+   clairvoyant                                     4533      5500      6500    5.30  8.99 17.44

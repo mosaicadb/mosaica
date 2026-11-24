@@ -1,0 +1,16 @@
+model clumped {'krig': 1, 'gran': 1, 'short': 0, 'J': 32, 'n_sup': 3, 'n_cls': 300, 's1': 0.5, 's2': 0.4, 'd_loc': 8, 's3': 1.2, 's4': 0.3, 'sample': 20000, 'ood': 0.0}  N 100000 K 100 n 64  setup 19s
+own-cluster share of a row's 10 nearest rows 0.639; distinct clusters among its 32 nearest 5.40 (list about 8.8 B/row); flow matrix entries above 1%: 14.8 a row
+tau_k mean 0.757; clusters holding the answer 2.91; kappa 0.595; footprint floor at r = .9: 1.27 clusters
+mean cosine between two answer rows 0.734; product law tau_k^2 would give about 0.575
+router ROC for one found answer row x (the first the static order reaches); 200 of 300 queries have answer rows outside x's cluster
+     J  clusters named  covered by x's list  covered by as many further static clusters
+     8      2.44      0.608                0.430
+    32      6.09      0.875                0.720
+   128     16.09      0.988                0.978
+   512     26.66      0.999                0.998
+kriging check: 3341 rows named in unread clusters by one found answer row's list (J = 32); answer rows among them 702; predicted by the static per-row chance 1.4; by the kriged chance 339.2; rho mean 0.770 (10% 0.684, 90% 0.845)
+   kriged chance in [0.0, 0.2): rows   2801  predicted    138.4  observed    454
+   kriged chance in [0.2, 0.4): rows    359  predicted    100.6  observed    145
+   kriged chance in [0.4, 0.6): rows    127  predicted     61.8  observed     69
+   kriged chance in [0.6, 0.8): rows     43  predicted     28.9  observed     26
+   kriged chance in [0.8, 1.0): rows     11  predicted      9.5  observed      8

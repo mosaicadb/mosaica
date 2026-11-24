@@ -1,0 +1,17 @@
+model filament {'krig': 0, 'gran': 1, 'short': 1, 'J': 32, 'n_sup': 3, 'n_cls': 400, 's1': 0.5, 's2': 0.4, 'd_loc': 2, 's3': 2.5, 's4': 0.3, 'sample': 20000, 'ood': 0.0}  N 200000 K 200 n 64  setup 120s
+own-cluster share of a row's 10 nearest rows 0.725; distinct clusters among its 32 nearest 4.00 (list about 6.0 B/row); flow matrix entries above 1%: 10.1 a row
+tau_k mean 0.842; clusters holding the answer 2.49; kappa 0.663; footprint floor at r = .9: 1.16 clusters
+mean cosine between two answer rows 0.840; product law tau_k^2 would give about 0.710
+router ROC for one found answer row x (the first the static order reaches); 177 of 300 queries have answer rows outside x's cluster
+     J  clusters named  covered by x's list  covered by as many further static clusters
+     8      2.15      0.734                0.397
+    32      5.53      0.948                0.654
+   128     16.24      0.991                0.935
+   512     39.53      1.000                1.000
+order     beta    rows (clusters) to mean recall .90 / .95 / .99              static rows / this order's rows
+static   0          7880 (  7.7)    13037 ( 12.4)    27730 ( 25.5)      1.00   1.00   1.00
+clair    0          2289 (  2.1)     3329 (  3.2)     5249 (  5.0)      3.44   3.92   5.28
+oracle   1000       4321 (  4.1)     6360 (  6.0)    11157 ( 10.4)      1.82   2.05   2.49
+rowlist  1          4703 (  4.4)     6698 (  6.3)    11261 ( 10.5)      1.68   1.95   2.46
+rowlist  3          4868 (  4.6)     6973 (  6.5)    12776 ( 11.8)      1.62   1.87   2.17
+total 181s
