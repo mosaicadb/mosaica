@@ -66,6 +66,6 @@
 <line x1="170" y1="370" x2="194" y2="370" stroke="#9A5B1E" stroke-width="1.6" stroke-dasharray="5 4"/><text x="200" y="374" fill="#333" font-size="11">plain ζ·tan θ_ν, d = 95</text>
 <line x1="371" y1="370" x2="395" y2="370" stroke="#2F5D8A" stroke-width="2"/><text x="401" y="374" fill="#333" font-size="11">w*, d = 255</text>
 <line x1="488" y1="370" x2="512" y2="370" stroke="#2F5D8A" stroke-width="1.6" stroke-dasharray="5 4"/><text x="518" y="374" fill="#333" font-size="11">plain, d = 255</text>
-<circle cx="66" cy="388" r="3" fill="#fff" stroke="#333"/><text x="74" y="392" fill="#333" font-size="11">proved upper bound (mean of Proposition 3.46, random code)</text>
-<circle cx="436" cy="388" r="3" fill="#333"/><text x="444" y="392" fill="#333" font-size="11">proved lower bound (Corollary 3.45)</text>
+<circle cx="66" cy="388" r="3" fill="#fff" stroke="#333"/><text x="74" y="392" fill="#333" font-size="11">proved upper bound (mean of Proposition 3.15.1, random code)</text>
+<circle cx="436" cy="388" r="3" fill="#333"/><text x="444" y="392" fill="#333" font-size="11">proved lower bound (Corollary 3.14.7)</text>
 </svg>

@@ -22,7 +22,7 @@ has not yet ended and slack shrinks as clusters tighten with N, but only weakly 
 **How the sections fit.** §4.1 says what is held fixed as N grows and how work is counted, and §4.2 asks which
 lower bounds apply. §4.3 turns the staged read into a shell count and derives how it grows with N; §4.4 to §4.6
 measure that growth on the data, against N, against the visible set and across dimensions. The approximate mode obeys a
-different law, in different units on different data: chapter 6 states it, and §4.7 sets it beside the exact
+different law, in different units on different data: chapter 6, §6.11 states it, and §4.7 sets it beside the exact
 path's. §4.8 asks how large clusters should be as N grows. Chapter 5 then holds N fixed and asks how one row's
 bytes are best spent.
 
@@ -527,7 +527,7 @@ How does the work grow with the size of a viewer's visible set V, for a fixed co
 rises as the set thins: the k-th best visible score is lower. Visible sets contiguous in id order (taxonomic slices)
 read only the centres of the clusters they meet. An index built on a random visible set alone is no better than the
 shared clustering, and below roughly 10⁴ to 10⁵ visible rows a scan of the visible set is the better plan. The
-approximate path finds the same subsample property in its own units (chapter 6; §4.7 sets it beside the exact
+approximate path finds the same subsample property in its own units (chapter 6, §6.11; §4.7 sets it beside the exact
 path's).
 
 *Status and sources.* research/sublinear/REPORT.md §5.5 and §1 (Editor's query 19).
@@ -590,9 +590,9 @@ the corpus)) the range and table read 0.159% to 0.419% of the dataset at thresho
 
 The approximate k-NN path returns k rows to a target recall and certifies nothing, so neither Proposition 4.3.5 nor
 Theorem 4.3.4 applies to it. Its read obeys a law measured on four datasets in its own units (rows of the clusters
-read, with search inside a read cluster exact), stated in chapter 6: with n̄ = N/K rows per cluster, the rows read to
-a fixed recall fit rows ∝ n̄^u·N^v, and since u + v is 0.9 to 1, the share of the corpus read depends on K and hardly on
-N, Φ(K) ∝ K^(−u) [measured]. This section sets that law beside the exact path's.
+read, with search inside a read cluster exact), stated in chapter 6, §6.11. With n̄ = N/K rows per cluster, the rows
+read to a fixed recall fit rows ∝ n̄^u·N^v [measured]; since u + v is 0.9 to 1, the share of the corpus read depends on
+K and hardly on N, Φ(K) ∝ K^(−u). This section sets that law beside the exact path's.
 
 **The two laws compared.** They count different things on different data, so their exponents can be set side by side
 but not subtracted.
@@ -610,12 +610,13 @@ but not subtracted.
 - **Where the sublinearity comes from.** In both, much of it comes from a partition that refines as N grows. At the
   fixed 1M clustering the exact path's range cut has an exponent of 0.97 in k/N, against 0.93 with clusters that track N
   (§4.4), and the approximate share Φ(K) depends on K and hardly on N.
-- **Visible sets.** Both find that a random visible set behaves as a smaller corpus with the same partition (§4.5 and
-  chapter 6).
+- **Visible sets.** Both find that a random visible set behaves as a smaller corpus with the same partition (§4.5;
+  chapter 6, §6.11 and §6.26).
 
 *Status and sources.* `vexact-visitorder: research/visit-order/hierarchy/layered.md` (`layered.md` below): §0, §1 and
-§2 for the law (it writes γ and η for u and v, and S for n̄); its measurements, and the model at 100M and 1B of §8.1,
-are in chapter 6. Whether N^v is a floor for centre-keyed hierarchies is chapter 6's Editor's query 29.
+§2 for the law (it writes γ and η for u and v, and S for n̄). The law's measurements and the model at 100M and 1B
+(`layered.md` §8.1) are in chapter 6, §6.11. Whether N^v is a floor for centre-keyed hierarchies is chapter 6's
+Editor's query 29.
 
 ### 4.8 Cluster size against N
 
@@ -636,9 +637,9 @@ recommends about 4,000 rows a cluster with 64 groups and the 16/32 deterministic
 ending at 16 and 32 B in place of six (OOD −18% to −33%, in-distribution −10% to −23%). At 200,000 rows the support
 table's rows touched rise with cluster size (Measured).
 
-**The approximate path.** Rows read grow as n̄^u with u = 0.2 to 0.7 across the fits of chapter 6 (0.41 to 0.62 at
+**The approximate path.** Rows read grow as n̄^u with u = 0.2 to 0.7 across the fits of §6.11 (0.41 to 0.62 at
 k = 10, recall 0.95), so a larger cluster costs reads, while a smaller one costs centres. The build rule
-(`fit::per_cluster_by_n`) sets n̄ ∝ √N, 2,000 rows a cluster at 1M (chapter 6 gives 100M and 1B), under which the
+(`fit::per_cluster_by_n`) sets n̄ ∝ √N, 2,000 rows a cluster at 1M (Model 6.11.1 gives 100M and 1B), under which the
 read grows as N^(u/2+v). `layered.md` proposes leaves of 2,000 rows under clusters larger than that from 8M rows on,
 which is the only candidate there that changes the exponent, from N^(u/2+v) to N^v. The approximate path would read
 leaves while the exact path keeps its large clusters, and the leaves need exact queries timed on such a build before
@@ -810,7 +811,9 @@ source's letter where it differs.
 The chapter was reordered and renumbered on 24 November 2026; files written before then use the old numbers. Old §4.9
 became chapter 5, and the law of old §4.7, its measurements and its model at 100M and 1B moved to chapter 6. Editor's
 queries keep their numbers; queries 21, 22, 23, 25, 26 and 27, on old §4.9, moved to chapter 5 as its queries 1 to
-6. The figures keep their numbers. The Content column gives the old titles.
+6, and queries 14 and 18, on old §4.7, moved to chapter 6 as its queries 29 and 30. Three items of Open moved to
+chapter 6 (items 17 to 19) and seven to chapter 5. The figures keep their numbers. The Content column gives the old
+titles.
 
 | Old | New | Content |
 |---|---|---|
@@ -830,7 +833,7 @@ queries keep their numbers; queries 21, 22, 23, 25, 26 and 27, on old §4.9, mov
 | Lemma 4.10 | Lemma 4.4.1 | the undecided rows of a cluster form one range |
 | §4.5 | §4.5 | The visible set |
 | §4.6 | §4.6 | Dimension |
-| §4.7 | chapter 6 | The approximate mode: the law of the read (the law, its Measured block, the model at 100M and 1B) |
+| §4.7 | §6.11; Model 6.11.1 | The approximate mode: the law of the read (the law, its Measured block, the model at 100M and 1B) |
 | §4.7, "The two laws compared" | §4.7 | The exact and approximate laws compared |
 | §4.8 | §4.8 | Cluster size against N |
 | §4.9 | chapter 5 | Spending a row's bytes: the hand-over, the rate–margin law and the price of a scalar; its opening opens chapter 5 |
