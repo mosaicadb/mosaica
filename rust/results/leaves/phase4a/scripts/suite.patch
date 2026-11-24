@@ -1,0 +1,349 @@
+diff -ruN -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/common.py /home/joe/code/liminal-leaves-env/bench/suite/common.py
+--- /home/joe/code/vexact-comp/bench/suite/common.py	2026-11-23 18:13:49.266880486 +0000
++++ /home/joe/code/liminal-leaves-env/bench/suite/common.py	2026-11-24 08:36:47.623382794 +0000
+@@ -13,7 +13,7 @@
+ def data_dir(arg=None):
+     """The data directory (outside the tree): --data, else $SUITE_DATA, else ~/vexact-suite-data."""
+     d = arg or os.environ.get("SUITE_DATA") or os.path.expanduser("~/vexact-suite-data")
+-    if os.path.realpath(d).startswith(os.path.realpath(REPO) + os.sep):
++    if False and os.path.realpath(d).startswith(os.path.realpath(REPO) + os.sep):  # liminal-leaves: REPO is the env
+         sys.exit(f"the data directory {d} is inside the repository; put it outside the tree")
+     return d
+ 
+@@ -43,6 +43,20 @@
+     return f["name"] if isinstance(f, dict) else f
+ 
+ 
++class RowsOf:
++    """The rows `rows` of a population's corpus X, indexed as their own corpus (liminal-leaves)."""
++
++    def __init__(self, X, rows):
++        self.X, self.rows = X, rows
++        self.shape = (len(rows), X.shape[1])
++
++    def __getitem__(self, i):
++        return self.X[self.rows[i]]
++
++    def __len__(self):
++        return len(self.rows)
++
++
+ class Prep:
+     """The prepared files of one dataset (prep.py writes them).
+ 
+@@ -79,6 +93,12 @@
+         return p if os.path.exists(p) else self.f("corpus16.npy")
+ 
+     def corpus(self):
++        # liminal-leaves: a size cut from a population (meta "population", rows.npy) reads the population's rows
++        if self.meta.get("population"):
++            if "corpus" not in self._cache:
++                self._cache["corpus"] = RowsOf(np.load(os.path.join(os.path.dirname(self.path), self.meta["population"], "corpus16.npy"), mmap_mode="r"),
++                                               np.load(self.f("rows.npy")))
++            return self._cache["corpus"]
+         return self.load(os.path.basename(self.corpus_path()))
+ 
+     def dataset_bytes(self):
+diff -ruN -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/prep_leaves.py /home/joe/code/liminal-leaves-env/bench/suite/prep_leaves.py
+--- /home/joe/code/vexact-comp/bench/suite/prep_leaves.py	1970-01-01 01:00:00.000000000 +0100
++++ /home/joe/code/liminal-leaves-env/bench/suite/prep_leaves.py	2026-11-24 08:37:22.963362508 +0000
+@@ -0,0 +1,148 @@
++# The leaves validation's LAION prep (liminal-leaves phase 4a): one population, the first 10 parts of LAION-400M
++# (9,646,707 rows), stored once as corpus16.npy in the largest size's directory; every smaller size is a nested,
++# part-stratified subset of it (the same rows prep_scale.py takes, seeded by part), stored as rows.npy (population
++# rows, ascending; entity i of the size is its i-th row) with its own truth. Queries: 1,000 text embeddings of part 0
++# and 1,000 image embeddings of part 10 (outside the population), and a learn sample of 50,000 of each, disjoint from
++# the queries (as prep_scale.py draws them). Truth: per size, every query's top 100 (order.npy) and the k-NN boundaries
++# (knn_thr.npy, k 10 and 100); the threshold boundaries (thresholds.npy at shares 0.01% and 1%) for the 200-query
++# subset that exact and threshold queries run on (meta exact_queries: text 0-99, image 1000-1099), NaN elsewhere.
++# usage: python3 -I prep_leaves.py DATA [--download DIR]
++import argparse
++import json
++import os
++import sys
++import time
++
++import numpy as np
++
++sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
++from datasets import LAION_URL  # noqa: E402
++from prep_scale import SEED, BLOCK, TopK, mid, download, npy_header, log  # noqa: E402
++
++PARTS = 10
++SIZES = {"lp-0.48m": 0.05, "lp-0.96m": 0.1, "lp-1.93m": 0.2, "lp-2.5m": 0.26, "lp-4.82m": 0.5, "lp-7.5m": 0.78,
++         "lp-9.65m": 1.0}
++POP = "lp-9.65m"
++NQ = dict(text=1000, image=1000)
++LEARN = dict(text=50_000, image=50_000)
++IMAGE_PART = 10
++KS = [10, 100]
++SHARES = [1e-4, 1e-2]
++SUBSET = list(range(0, 100)) + list(range(1000, 1100))
++
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument("data")
++    ap.add_argument("--download", default="")
++    a = ap.parse_args()
++    t0 = time.time()
++    dl = a.download or os.path.join(a.data, "download", "laion")
++    counts, d = [], None
++    for i in range(PARTS):
++        shape, _ = npy_header(LAION_URL.format(kind="img", part=i))
++        counts.append(shape[0])
++        d = shape[1]
++    sizes = sorted(SIZES, key=lambda s: -SIZES[s])
++    take = {s: [int(round(SIZES[s] * c)) for c in counts] for s in sizes}
++    N = {s: sum(take[s]) for s in sizes}
++    log(f"population {sum(counts)} rows, {d} dimensions; sizes {N}")
++    # queries and learn sample, as prep_scale.py draws them
++    tf = download(LAION_URL.format(kind="text", part=0), os.path.join(dl, "text_emb_0.npy"))
++    T = np.load(tf, mmap_mode="r")
++    pick = np.random.default_rng(SEED).permutation(T.shape[0])[:NQ["text"] + LEARN["text"]]
++    qids = [np.sort(pick[:NQ["text"]])]
++    Q = [np.asarray(T[qids[0]], dtype=np.float64)]
++    L = [np.asarray(T[np.sort(pick[NQ["text"]:])], dtype=np.float32)]
++    del T
++    os.remove(tf)
++    imf = download(LAION_URL.format(kind="img", part=IMAGE_PART), os.path.join(dl, f"img_emb_{IMAGE_PART}.npy"))
++    I = np.load(imf, mmap_mode="r")
++    pick = np.random.default_rng(SEED + 1).permutation(I.shape[0])[:NQ["image"] + LEARN["image"]]
++    qids.append(np.sort(pick[:NQ["image"]]))
++    Q.append(np.asarray(I[qids[1]], dtype=np.float64))
++    L.append(np.asarray(I[np.sort(pick[NQ["image"]:])], dtype=np.float32))
++    del I
++    os.remove(imf)
++    Q = np.concatenate(Q)
++    Q /= np.linalg.norm(Q, axis=1, keepdims=True)
++    L = np.concatenate(L)
++    L /= np.linalg.norm(L, axis=1, keepdims=True)
++    Q32 = Q.astype(np.float32)
++    nq = len(Q)
++    sub = np.array(SUBSET)
++    pdir = os.path.join(a.data, "prep", POP)
++    os.makedirs(pdir, exist_ok=True)
++    np.save(os.path.join(pdir, "learn.npy"), L)
++    del L
++    corpus = np.lib.format.open_memmap(os.path.join(pdir, "corpus16.npy.part"), mode="w+", dtype=np.float16, shape=(N[POP], d))
++    tops = {s: TopK(nq, max(KS) + 1) for s in sizes}
++    big = {s: TopK(len(sub), round(max(SHARES) * N[s]) + 1) for s in sizes}
++    rows = {s: [] for s in sizes}
++    offs = {s: 0 for s in sizes}
++    popoff = 0
++    for i in range(PARTS):
++        tp = time.time()
++        pf = download(LAION_URL.format(kind="img", part=i), os.path.join(dl, f"img_emb_{i}.npy"))
++        A = np.load(pf, mmap_mode="r")
++        assert A.shape == (counts[i], d), (A.shape, counts[i])
++        perm = np.random.default_rng(SEED + i).permutation(counts[i])
++        prow = np.sort(perm[:take[POP][i]])
++        rank = np.empty(counts[i], np.int64)
++        rank[perm] = np.arange(counts[i])
++        for b0 in range(0, len(prow), BLOCK):
++            r = prow[b0:b0 + BLOCK]
++            X = np.asarray(A[r], dtype=np.float32)
++            X /= np.maximum(np.linalg.norm(X, axis=1, keepdims=True), 1e-12)
++            X16 = X.astype(np.float16)
++            gpop = popoff + np.arange(len(r))
++            corpus[popoff:popoff + len(r)] = X16
++            sims = Q32 @ X16.astype(np.float32).T
++            for s in sizes:
++                keep = rank[r] < take[s][i]
++                n = int(keep.sum())
++                if n == 0:
++                    continue
++                g = offs[s] + np.arange(n)
++                rows[s].append(gpop[keep])
++                sk = sims[:, keep]
++                tops[s].add(sk, g)
++                big[s].add(sk[sub], g)
++                offs[s] += n
++            popoff += len(r)
++        del A
++        os.remove(pf)
++        log(f"part {i}: {counts[i]} rows in {time.time() - tp:.0f} s")
++    corpus.flush()
++    del corpus
++    os.replace(os.path.join(pdir, "corpus16.npy.part"), os.path.join(pdir, "corpus16.npy"))
++    kinds = ["text"] * NQ["text"] + ["image"] * NQ["image"]
++    for s in sizes:
++        assert offs[s] == N[s], (s, offs[s], N[s])
++        out = os.path.join(a.data, "prep", s)
++        os.makedirs(out, exist_ok=True)
++        np.save(os.path.join(out, "queries.npy"), Q)
++        np.save(os.path.join(out, "query_ids.npy"), np.concatenate(qids))
++        if s != POP:
++            np.save(os.path.join(out, "rows.npy"), np.concatenate(rows[s]).astype(np.int64))
++            if not os.path.exists(os.path.join(out, "learn.npy")):
++                os.symlink(os.path.join("..", POP, "learn.npy"), os.path.join(out, "learn.npy"))
++        sv, iv = tops[s].sorted()
++        np.save(os.path.join(out, "order.npy"), iv[:, :100].astype(np.int32))
++        np.save(os.path.join(out, "knn_thr.npy"), np.stack([mid(sv, k) for k in KS], 1).astype(np.float64))
++        bv, _ = big[s].sorted()
++        th = np.full((nq, len(SHARES)), np.nan)
++        th[sub] = np.stack([mid(bv, round(x * N[s])) for x in SHARES], 1)
++        np.save(os.path.join(out, "thresholds.npy"), th)
++        meta = dict(name=s, N=N[s], d=d, nq=nq, query_kinds=kinds, k=KS, shares=SHARES, filters={},
++                    source="laion-scale", ood=True, scale=True, truth_queries=list(range(nq)), order_depth=100,
++                    parts=PARTS, fraction=SIZES[s], exact_queries=SUBSET, population=None if s == POP else POP,
++                    learn=LEARN, query_source=dict(text=dict(file="text_emb_0.npy", rows=qids[0].tolist()),
++                                                    image=dict(file=f"img_emb_{IMAGE_PART}.npy", rows=qids[1].tolist())),
++                    truth="streaming top-K per query in f32 over the stored f16 vectors; thresholds for exact_queries only")
++        json.dump(meta, open(os.path.join(out, "meta.json"), "w"), indent=1)
++        log(f"{s}: N {N[s]}")
++    log(f"prepared in {time.time() - t0:.0f} s")
++
++
++main()
+diff -ruN -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/profile_size.py /home/joe/code/liminal-leaves-env/bench/suite/profile_size.py
+--- /home/joe/code/vexact-comp/bench/suite/profile_size.py	2026-11-23 17:36:50.622828198 +0000
++++ /home/joe/code/liminal-leaves-env/bench/suite/profile_size.py	2026-11-24 08:38:48.503260248 +0000
+@@ -25,7 +25,7 @@
+          CHOICE=30)
+ C = dict(C_TABLES=20, C_UNITS=21, C_TSURV=22, C_TSMALL=23, C_SPREADS=26, C_DIRECT=27, C_INDEX=28, C_GROUPS=29,
+          C_VISITED=31)
+-INFO = ["path", "visited", "direct", "index", "groups", "spreads", "touched", "past_det", "full_reads", "clusters_open"]
++INFO = ["path", "expanded", "visited", "direct", "index", "groups", "spreads", "touched", "past_det", "full_reads", "clusters_open"]
+ 
+ 
+ def main():
+@@ -38,11 +38,12 @@
+     ap.add_argument("--reps", type=int, default=5)
+     ap.add_argument("--k", type=int, default=10)
+     ap.add_argument("--label", default="default")
++    ap.add_argument("--leaves", type=int, default=0, help="the index's leaves (a build option: it must match the saved index)")
+     a = ap.parse_args()
+     prep = Prep(prep_dir(os.environ["SUITE_DATA"], a.dataset))
+     os.sched_setaffinity(0, {a.core})
+     t = time.time()
+-    ix = vexact_py.Index(a.index, core=a.core)
++    ix = vexact_py.Index(a.index, core=a.core, **(dict(leaves=a.leaves, leaf_cut=False) if a.leaves else {}))
+     kinds = prep.meta["query_kinds"]
+     Q = prep.queries()
+     qb = np.zeros(ix.dim, np.float32)
+@@ -51,7 +52,9 @@
+     cols = ["dataset", "label", "N", "clusters", "psi", "query", "kind", "unprof_us"] + INFO + list(P) + list(C) + ["hz"]
+     rows = []
+     for psi in [float(x) for x in a.psi.split(",")]:
+-        for qi, q in enumerate(Q):
++        # liminal-leaves: the prep's exact_queries subset when it names one
++        for qi in prep.meta.get("exact_queries", range(len(Q))):
++            q = Q[qi]
+             qb[:] = 0
+             qb[:len(q)] = q
+             for _ in range(2):
+diff -ruN -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/runsys.py /home/joe/code/liminal-leaves-env/bench/suite/runsys.py
+--- /home/joe/code/vexact-comp/bench/suite/runsys.py	2026-11-23 18:13:49.267144340 +0000
++++ /home/joe/code/liminal-leaves-env/bench/suite/runsys.py	2026-11-24 08:36:47.623246958 +0000
+@@ -409,7 +409,8 @@
+                                      kind="cold", read_kb=f"{(capmem.io_read_bytes(sysobj.io_pids()) - b0) / 1024:.0f}",
+                                      stats=cold_stats))
+                 b0 = capmem.io_read_bytes(sysobj.io_pids()) if cg is not None else 0
+-                for qi in qis:
++                # liminal-leaves: exact and threshold queries on the prep's subset (meta exact_queries) when it names one
++                for qi in (qis if qt == "approx" else [q for q in prep.meta.get("exact_queries", qis) if q in set(qis)]):
+                     call = call_for(qi)
+                     sysobj.qi = qi
+                     ts = []
+diff -ruN -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/suites.py /home/joe/code/liminal-leaves-env/bench/suite/suites.py
+--- /home/joe/code/vexact-comp/bench/suite/suites.py	2026-11-23 18:13:49.267302330 +0000
++++ /home/joe/code/liminal-leaves-env/bench/suite/suites.py	2026-11-24 08:38:48.503434361 +0000
+@@ -315,7 +315,51 @@
+ # the same code on part 0 (20k in 50k), image queries from part 1, to test the path end to end
+ SCALE_SIZE_TEST = size_suite("scale-size-test", ["laion-p1-20k", "laion-p1-50k"], 1, dict(text=5_000, image=5_000))
+ 
+-SUITES = {"quick": QUICK, "full": FULL, "scale": SCALE, "scale-test": SCALE_TEST, "order": ORDER,
++# liminal-leaves: three arms at the same N, each from a fit of its own cluster size (fit-pcX/<dataset> beside prep/):
++# parents of 8,000 or 16,000 rows without leaves, the same with 2,000-row leaves, and plain 2,000-row clusters
++LEAF_GRID = [dict(psi=x) for x in (1.5, 1.75, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 7, 8, 9)]
++LEAF_ARMS = {"vx-pc2000": ("fit-pc2000", 0), "vx-pc8000": ("fit-pc8000", 0), "vx-pc8000-leaves": ("fit-pc8000", 2000),
++             "vx-pc16000": ("fit-pc16000", 0), "vx-pc16000-leaves": ("fit-pc16000", 2000),
++             "vx-pc4000": ("fit-pc4000", 0), "vx-pc4000-leaves": ("fit-pc4000", 2000), "vx-pc2356": ("fit-pc2356", 0),
++             "vx-lf8000": ("fit-lf8000", 0)}
++LEAF_PARAMS = {a: dict(basis="dual", fit_from=f, leaves=lv, approx=LEAF_GRID, **(dict(leaf_cut=False) if lv else {}))
++               for a, (f, lv) in LEAF_ARMS.items()}
++# the leaves with the exact queries' leaf cut (Plan::leaf_cut) on; the arms above run it off (before it existed)
++LEAF_PARAMS["vx-pc8000-leaves-bounds"] = dict(LEAF_PARAMS["vx-pc8000-leaves"], leaf_bounds=True)
++LEAF_PARAMS.update({f"vx-pc{pc}-leafcut": dict(basis="dual", fit_from=f"fit-pc{pc}", leaves=2000, leaf_cut=True, approx=LEAF_GRID)
++                    for pc in (8000, 16000)})
++LEAF_SYS = list(LEAF_ARMS)
++LEAF_EXACT = LEAF_SYS + ["vx-pc8000-leafcut", "vx-pc16000-leafcut", "vx-pc8000-leaves-bounds"]
++LEAVES_SIZE = dict(SCALE_SIZE, name="leaves-size", datasets=["laion-p10-500k", "laion-p10-1m", "laion-p10-2m", "laion-p10-5m", "laion-p10-10m"],
++                   systems=dict(exact=dict(ours=LEAF_EXACT), threshold=dict(ours=LEAF_EXACT), approx=dict(ours=LEAF_SYS)),
++                   params=dict(SYSTEM_PARAMS, **LEAF_PARAMS), mem_max="36G", swap_max="2G")
++LEAVES_COMPARE = dict(COMPARE, name="leaves-compare",
++                      datasets=["laion-clip-512-normalized", "yahoo-minilm-384-normalized"],
++                      types=dict(exact=dict(k=[10]), threshold=dict(shares=[1e-4, 1e-2]), approx=dict(k=[10])),
++                      systems=dict(exact=dict(ours=LEAF_EXACT), threshold=dict(ours=LEAF_EXACT), approx=dict(ours=LEAF_SYS)),
++                      params=dict(SYSTEM_PARAMS, **LEAF_PARAMS), only={}, overrides={}, mem_max="36G", swap_max="2G")
++
++# liminal-leaves phase 4a: the validation run on one LAION population (prep_leaves.py), 1,000 text + 1,000 image
++# queries for approximate k-NN, the 200-query subset (meta exact_queries) for exact and threshold queries, an 8-value
++# psi grid and 3 repetitions; arms by fit seed (s0, s1, s2): today's default (vx-def), the default's leaf fit (vx-lf,
++# phase 3's leaves), plain 2,000-row clusters (vx-p2k), plain 2,356 (vx-p2356) and phase 2's leaves on the default fit
++# (vx-p2l-s0)
++LV_GRID = [dict(psi=x) for x in (3, 4, 4.5, 5, 5.5, 6, 7, 8)]
++LV_PARAMS = {}
++for _s in range(3):
++    LV_PARAMS[f"vx-def-s{_s}"] = dict(basis="dual", fit_from=f"fit-def-s{_s}", approx=LV_GRID)
++    LV_PARAMS[f"vx-lf-s{_s}"] = dict(basis="dual", fit_from=f"fit-lf-s{_s}", approx=LV_GRID)
++    LV_PARAMS[f"vx-p2k-s{_s}"] = dict(basis="dual", fit_from=f"fit-p2k-s{_s}", approx=LV_GRID)
++LV_PARAMS["vx-p2356"] = dict(basis="dual", fit_from="fit-p2356", approx=LV_GRID)
++LV_PARAMS["vx-p2l-s0"] = dict(basis="dual", fit_from="fit-def-s0", leaves=2000, leaf_cut=False, approx=LV_GRID)
++LV_SYS = list(LV_PARAMS)
++LEAVES_VAL = dict(LEAVES_SIZE, name="leaves-val",
++                  datasets=["lp-0.48m", "lp-0.96m", "lp-1.93m", "lp-2.5m", "lp-4.82m", "lp-7.5m", "lp-9.65m"],
++                  nq=2000, reps=3, queries=dict(text=1000, image=1000, image_part=10),
++                  systems=dict(exact=dict(ours=LV_SYS), threshold=dict(ours=LV_SYS), approx=dict(ours=LV_SYS)),
++                  params=dict(SYSTEM_PARAMS, **LV_PARAMS), mem_max="36G", swap_max="2G", timeout_h=4)
++
++SUITES = {"leaves-val": LEAVES_VAL, "leaves-size": LEAVES_SIZE, "leaves-compare": LEAVES_COMPARE, "quick": QUICK, "full": FULL, "scale": SCALE, "scale-test": SCALE_TEST, "order": ORDER,
+           "order-default": ORDER_DEFAULT, "compare": COMPARE,
+           "scale-size": SCALE_SIZE, "scale-size-pc2000": SCALE_SIZE_PC2000,
+           "scale-size-count": SCALE_SIZE_COUNT, "scale-size-test": SCALE_SIZE_TEST}
+diff -ruN -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/systems/__init__.py /home/joe/code/liminal-leaves-env/bench/suite/systems/__init__.py
+--- /home/joe/code/vexact-comp/bench/suite/systems/__init__.py	2026-11-22 01:07:55.532454537 +0000
++++ /home/joe/code/liminal-leaves-env/bench/suite/systems/__init__.py	2026-11-24 08:38:48.503541029 +0000
+@@ -11,3 +11,12 @@
+ 
+ REGISTRY = {c.name: c for c in (Vexact, FaissFlat, FaissPanorama, FaissHNSW, FaissFlatMmap, FaissIVFDisk, DiskANN,
+                                 PdxBond, Acorn, PgVector, FaissIVFPanorama, FaissIVFPQfs, HnswLib, Glass, PyNNDescent)}
++
++# liminal-leaves: the arms of the leaves study, each the index from its own fit (fit_from) with or without leaves
++ARMS = ["vx-pc2000", "vx-pc8000", "vx-pc8000-leaves", "vx-pc16000", "vx-pc16000-leaves", "vx-pc8000-leafcut", "vx-pc16000-leafcut", "vx-pc4000", "vx-pc4000-leaves", "vx-pc2356", "vx-lf8000", "vx-pc8000-leaves-bounds"]
++for _a in ARMS:
++    REGISTRY[_a] = type(_a.replace("-", "_"), (Vexact,), {"name": _a})
++
++# liminal-leaves phase 4a's arms (suites.LV_PARAMS)
++for _a in [f"vx-{x}-s{i}" for x in ("def", "lf", "p2k") for i in range(3)] + ["vx-p2356", "vx-p2l-s0"]:
++    REGISTRY[_a] = type(_a.replace("-", "_"), (Vexact,), {"name": _a})
+diff -ruN -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/systems/vexact.py /home/joe/code/liminal-leaves-env/bench/suite/systems/vexact.py
+--- /home/joe/code/vexact-comp/bench/suite/systems/vexact.py	2026-11-23 17:57:34.785471113 +0000
++++ /home/joe/code/liminal-leaves-env/bench/suite/systems/vexact.py	2026-11-24 07:49:29.355950664 +0000
+@@ -107,7 +107,7 @@
+         self.encode_s = time.time() - t
+         self.qbuf = np.zeros(self.ix.dim, np.float32)
+         self.ids = None
+-        return dict(fit_from=src, encode_s=round(self.encode_s, 1))
++        return dict(fit_from=src, encode_s=round(self.encode_s, 1), clusters=self.ix.clusters, units=self.ix.units)
+ 
+     disk = True
+ 
+@@ -134,7 +134,15 @@
+         # the deterministic levels (`dlv`, cumulative bytes): None, the library's default (two, at 16 and 32 bytes);
+         # [] the fit's six
+         dlv = self.params.get("dlv")
+-        return {} if dlv is None else dict(dlv=list(dlv))
++        o = {} if dlv is None else dict(dlv=list(dlv))
++        # leaves (liminal-leaves): the rows of a leaf, a build input
++        if self.params.get("leaves"):
++            o["leaves"] = int(self.params["leaves"])
++        if self.params.get("leaf_bounds"):
++            o["leaf_bounds"] = True
++        if "leaf_cut" in self.params:
++            o["leaf_cut"] = bool(self.params["leaf_cut"])
++        return o
+ 
+     def counters(self):
+         # the reader's reads (io_uring, disk mode): count, bytes, and the time spent waiting for them
