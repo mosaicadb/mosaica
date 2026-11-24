@@ -1,4 +1,4 @@
-# 3. The randomised levels: the error law, the guarantee, the constants
+# ⟦3⟧. The randomised levels: the error law, the guarantee, the constants
 
 The deterministic levels of ⟪chapter 1⟫ bound the unread part of a score for every query and every row, and they pay for
 it: a bound that can never fail must cover the error's worst direction. After 32 bytes a row moves to four
@@ -32,10 +32,24 @@ k·L events (Theorem ⟦3.6.1⟧). The index's k-NN loop also certifies from low
 (Theorem ⟦3.8.6⟧ (iii), §⟦3.10⟧). For a threshold set every row that reaches a randomised level counts, and the index takes
 δ = ε/(N·L) one-sided (Theorem ⟦3.7.1⟧, §⟦3.10⟧). Because the tail falls like exp(−c²/2) or faster, the union over N rows
 costs about 2·ln N in c²: against a single row it adds 1.3 to 1.8 to c at a million rows (figure ⟦3.2⟧). Two limits frame
-this: the probability is over ω for a query fixed before ω is drawn (§3.4), and no per-item rule escapes the union over
-N except by making its failures fall together on a few seeds (§⟦3.17⟧).
+this: the probability is over ω for a query fixed before ω is drawn (§⟦3.5⟧, §⟦3.11⟧), and no per-item rule escapes the
+union over N except by making its failures fall together on a few seeds (§⟦3.17⟧).
 
 ![Figure ⟦3.2⟧: the constant against the number of events in the union [computed from the exact tail of §⟦3.4⟧]](fig/3-union-constant.svg)
+
+**Two parts.** The chapter first builds the guarantee the index gives, then asks what no rule can avoid paying.
+
+- **Part I, the guarantee as built (§⟦3.1⟧–⟦3.10⟧).** What a level stores, the error law and its tail, the cost of a
+  rounded rotation on the query side, what a probability over ω promises a client, the events that k-NN and threshold
+  queries must pay for, and the constant a level with several blocks needs. It ends with what the constants save and
+  which ones the index uses.
+- **Part II, what any rule must pay (§⟦3.11⟧–⟦3.18⟧).** What the law needs of the rotation and what a seed of finite
+  width can promise (§⟦3.11⟧); for one block at a given rate, how narrow a δ-valid half-width can be in a class 𝓛 of
+  schemes that contains the plain rule, and what that costs in bits (§⟦3.12⟧–⟦3.16⟧); whether a per-item rule can avoid
+  the union over N (§⟦3.17⟧); and what is not proved (§⟦3.18⟧).
+
+Part II uses Part I's error law, its self-normalised interval (R8) and its bound on the overlap of two events; nothing in
+Part I depends on Part II.
 
 **Map of results.**
 
@@ -45,25 +59,37 @@ N except by making its failures fall together on a few seeds (§⟦3.17⟧).
 | §⟦3.2⟧ | What is the law of the coding error? | Lemma ⟦3.2.1⟧, with the conditions for its use |
 | §⟦3.3⟧ | Can the query use a rounded copy of the rotation? | Proposition ⟦3.3.1⟧; the build rule |
 | §⟦3.4⟧ | How heavy is the tail? | Propositions ⟦3.4.1⟧–⟦3.4.3⟧; Theorem ⟦3.4.4⟧ |
-| §3.4 | What does a probability over ω promise? | Theorems ⟦3.5.1⟧–⟦3.5.3⟧; Proposition ⟦3.5.4⟧; Theorem ⟦3.11.1⟧; Propositions ⟦3.11.2⟧, ⟦3.11.3⟧ |
+| §⟦3.5⟧ | What does a probability over ω promise? | Theorems ⟦3.5.1⟧–⟦3.5.3⟧; Proposition ⟦3.5.4⟧ |
 | §⟦3.6⟧ | Which events must an exact k-NN answer pay for? | Theorems ⟦3.6.1⟧–⟦3.6.3⟧ |
 | §⟦3.7⟧ | Which events must a threshold set pay for? | Theorems ⟦3.7.1⟧–⟦3.7.4⟧; Proposition ⟦3.7.5⟧ |
-| §⟦3.17⟧ | Can a per-item rule avoid the union over N? | Theorem ⟦3.17.2⟧; Corollary ⟦3.17.3⟧; Lemmas ⟦3.17.4⟧, ⟦3.17.5⟧; Theorem ⟦3.17.6⟧ |
-| §⟦3.8⟧ | What constant does a level with several blocks need? | Theorems ⟦3.8.1⟧–⟦3.8.6⟧; Proposition ⟦3.8.7⟧; R9, R10 |
-| §3.7a | What must any rule pay in one block? | Lemmas ⟦3.12.1⟧, ⟦3.14.1⟧–⟦3.14.4⟧, ⟦3.15.4⟧; Propositions ⟦3.13.1⟧–⟦3.13.3⟧, ⟦3.15.1⟧–⟦3.15.3⟧; Theorems ⟦3.13.4⟧, ⟦3.14.5⟧; Corollaries ⟦3.14.6⟧, ⟦3.14.7⟧, ⟦3.16.1⟧ |
+| §⟦3.8⟧ | What constant does a level with several blocks need? | Theorems ⟦3.8.1⟧–⟦3.8.6⟧; Proposition ⟦3.8.7⟧; Remark ⟦3.8.8⟧ |
 | §⟦3.9⟧ | What do the constants save? | measurements |
 | §⟦3.10⟧ | Which constants does the index use? | a description; the rule for N |
+| §⟦3.11⟧ | What does the law need of the rotation, and what can a finite seed promise? | Theorem ⟦3.11.1⟧; Propositions ⟦3.11.2⟧, ⟦3.11.3⟧ |
+| §⟦3.12⟧ | In what model is one block's half-width bounded? | the model; Lemma ⟦3.12.1⟧ |
+| §⟦3.13⟧ | What half-width can a code of rate ν reach? | Propositions ⟦3.13.1⟧–⟦3.13.3⟧; Theorem ⟦3.13.4⟧ |
+| §⟦3.14⟧ | What must a scheme in 𝓛 pay? | Lemmas ⟦3.14.1⟧–⟦3.14.4⟧; Theorem ⟦3.14.5⟧; Corollaries ⟦3.14.6⟧, ⟦3.14.7⟧ |
+| §⟦3.15⟧ | Which scheme in 𝓛 meets the bound? | Propositions ⟦3.15.1⟧–⟦3.15.3⟧; Lemma ⟦3.15.4⟧; the optimum in 𝓛 |
+| §⟦3.16⟧ | How many bits does the confidence constant cost? | Corollary ⟦3.16.1⟧ |
+| §⟦3.17⟧ | Can a per-item rule avoid the union over N? | Claim ⟦3.17.1⟧ (refuted); Theorem ⟦3.17.2⟧; Corollary ⟦3.17.3⟧; Lemmas ⟦3.17.4⟧, ⟦3.17.5⟧; Theorem ⟦3.17.6⟧ |
+| §⟦3.18⟧ | What is not proved? | the gaps G1–G3 |
 | §⟦3.19⟧ | Prior work | |
 
-R1 to R7 are Theorems ⟦3.8.1⟧–⟦3.8.6⟧ and Proposition ⟦3.8.7⟧, R8 is Theorem ⟦3.6.3⟧, and R9 and R10 are unnumbered statements in
-§⟦3.8⟧; the other source names are listed at the end of the chapter. Unless a passage says otherwise, "the index" is
+R1 to R7 are Theorems ⟦3.8.1⟧–⟦3.8.6⟧ and Proposition ⟦3.8.7⟧, R8 is Theorem ⟦3.6.3⟧, R9 is Claim ⟦3.17.1⟧ and R10 is
+Remark ⟦3.8.8⟧; the other source names are listed at the end of the chapter. Unless a passage says otherwise, "the index" is
 ⟪chapter 0⟫'s (1M BioCLIP-2, n = 768), ε = 10⁻⁹, and a "one-sided" budget is δ = ε/(N·L) on the harmful side of each event
-only, while "two-sided" is δ = ε/(2NL) per side, which the code used before the third pass. Chapter 1 treats the
+only, while "two-sided" is δ = ε/(2NL) per side, which the code used before the third pass. ⟪Chapter 1⟫ treats the
 deterministic levels in front of these, and ⟪chapter 5⟫ the approximate mode that reuses their intervals.
+
+The chapter was reordered and renumbered on 24 November 2026; the concordance at its end maps the old numbers to the
+new.
 
 ## Part I: the guarantee as built
 
-@@PART1@@
+Part I builds the guarantee the index gives. §⟦3.1⟧ describes the levels; §⟦3.2⟧ to §⟦3.4⟧ prove the law of the
+coding error, what a rounded rotation on the query side costs, and the tail; §⟦3.5⟧ says what a probability over ω
+promises; §⟦3.6⟧ and §⟦3.7⟧ choose the events that k-NN and threshold answers pay for; §⟦3.8⟧ finds the constant for a
+level with several blocks; and §⟦3.9⟧ and §⟦3.10⟧ measure the constants and record those the index uses.
 
 ### ⟦3.1⟧ What a randomised level stores
 
@@ -388,12 +414,12 @@ full-dimensional, so a subspace class buys little (Measured). ⟪Conjecture 2.17
 ### ⟦3.5⟧ What a probability over the seed promises
 
 Every guarantee in this chapter is a probability over ω for a query fixed before ω is drawn. This section says what that
-promises. The first part asks how far it extends: to a client that adapts its queries to earlier answers, to a client
-that sees more than answers, and to a decoder with its own randomness; and it states the union bound over (item, level)
-events that every later guarantee uses. The second part asks what Lemma ⟦3.2.1⟧ needs of the rotation's distribution, and
-what a seed with finitely many values can promise. Two answers limit everything else: against a client that reads the
-seed no randomised guarantee holds except the class-uniform bound of Theorem ⟦3.4.4⟧, and the seed as built is a public
-constant.
+promises. It asks how far the promise extends: to a client that adapts its queries to earlier answers, to a client that
+sees more than answers, and to a decoder with its own randomness; and it states the union bound over (item, level)
+events that every later guarantee uses. One answer limits everything else: against a client that reads the seed no
+randomised guarantee holds except the class-uniform bound of Theorem ⟦3.4.4⟧. What Lemma ⟦3.2.1⟧ needs of the rotation's
+distribution, what a seed with finitely many values can promise, and the fact that the seed as built is a public
+constant are the subject of §⟦3.11⟧, at the start of Part II.
 
 **Theorem ⟦3.5.1⟧** (adaptive queries, d = 0). [proved, refereed] Suppose Pr_ω[R(q, t, ω) ≠ S(q, t)] ≤ ε
 for every (q, t) fixed independently of ω. Let a client issue n_q queries, each a function of its own coins and the
@@ -1026,7 +1052,7 @@ Any fixed weights π_ℓ with Σπ_ℓ = 1 are sound for splitting ε over level
 7.426, 7.487 [computed]. The best weights are proportional to (items undecided after the level) × (cost of what they
 read next). The constant for L = 3 / 4 / 5 is 8.666 / 8.695 / 8.718.
 
-**R10 (refuted on the way).** Adding block-wise bounds with ε split over blocks gives 15.9 sd at the worst shares against
+**Remark ⟦3.8.8⟧** (R10; refuted on the way). Adding block-wise bounds with ε split over blocks gives 15.9 sd at the worst shares against
 8.70, never below H_δ. Bernstein-type bounds from |U| ≤ 1 are dominated by Chernoff with the exact moment generating
 function, which is dominated by the exact tail. Jensen against the large sphere or a Gaussian with constant 1 does not
 apply, because the tail is convex along the total variance and concave across shares, which is why R4 carries a factor.
@@ -1213,16 +1239,22 @@ rule for N is sound under the referee's condition (`research/design-studies/boun
 
 ## Part II: what any rule must pay
 
-@@PART2@@
+Part I computes the constant that a given rule needs. Part II asks what any rule must pay. §⟦3.11⟧ asks what the error
+law needs of the rotation, and what a rotation drawn from a seed with finitely many values can promise. §⟦3.12⟧ to
+§⟦3.16⟧ bound, for one block coded in B bits, the least mean half-width of a δ-valid interval within a class 𝓛 of
+schemes that contains the plain rule: the model and the measure of caps (§⟦3.12⟧), a random code that achieves the
+bound (§⟦3.13⟧), the converse in 𝓛 (§⟦3.14⟧), a scheme in 𝓛 that meets it (§⟦3.15⟧), and its price in bits, the
+confidence tax (§⟦3.16⟧). §⟦3.17⟧ asks whether a per-item rule can avoid the union over N, with the caps and random codes
+of the sections before it. §⟦3.18⟧ gathers what Part II leaves unproved.
 
 ### ⟦3.11⟧ What the law needs of the rotation, and the seed's width
 
-@@S311@@
-Every result above models the rotation as Haar. The next three results say exactly what Lemma ⟦3.2.1⟧ needs of the
-rotation's law, and what a rotation drawn from finitely many seeds can promise. Here y is one block of n positions,
+Every result of Part I models the rotation as Haar. This section says exactly what Lemma ⟦3.2.1⟧ needs of the
+rotation's law (Theorem ⟦3.11.1⟧), and what a rotation drawn from finitely many seeds can promise (Propositions ⟦3.11.2⟧
+and ⟦3.11.3⟧, and the 64-bit seed). It ends with the seed as built, which is a public constant. Here y is one block of n positions,
 z = R·y, ō a codeword that is a function of z, κ = ‖y‖²/⟨ō, z⟩, e = κō − z the error in rotated coordinates, E = Rᵀe,
 A = ‖e‖ and Δ_⊥ = P_{y⊥}Δ; "the law" is Lemma ⟦3.2.1⟧'s scalar statement that, given z, Δ·E has the law of A·‖Δ_⊥‖·U with U
-one coordinate of a uniform unit vector of ℝ^(n−1). In this part d = n − 1, the block's degrees of freedom, and not
+one coordinate of a uniform unit vector of ℝ^(n−1). In this section d = n − 1, the block's degrees of freedom, and not
 ⟪chapter 0⟫'s tolerance. V₂(ℝⁿ), the Stiefel manifold, is the set of orthonormal pairs in ℝⁿ.
 
 **Theorem ⟦3.11.1⟧** (the exact condition). [proved, refereed] Let μ be a law on O(n), n ≥ 3. The following are
@@ -1312,7 +1344,7 @@ provable. The advice to use a longer seed above 4·10⁹ rows is withdrawn.
 
 **The seed as built** is a public constant (As built), so S = 1: nothing is drawn, every event has probability 0 or 1
 for given data and query, and every guarantee of this chapter is a statement in the Haar model, for data and queries
-that do not depend on the constant. This sharpens the remark on the public seed above, which treats a party that reads
+that do not depend on the constant. This sharpens the remark on the public seed in §⟦3.5⟧, which treats a party that reads
 the seed; as built, every party can. If a real probability over ω is wanted, the change that buys it is drawing the
 seed at build from the system's entropy and storing it, at any width, since the width matters only against ε and not
 against δ.
@@ -1332,24 +1364,25 @@ design/system.md speaks of "a public seed" (referee, "C2").
 
 ### ⟦3.12⟧ The model and the caps
 
-Sections 3.3 to 3.7 compute the constant that a given rule needs. This section asks what any rule must pay: for one
-block coded in B bits, how narrow can a δ-valid half-width be? Write ν = B/d for the rate in bits per degree of freedom,
-ζ = ζ_d(δ) for the upper δ-quantile of one sphere coordinate (so ζ·√d is the one-block constant c), and θ_ν for the
-angle with sin θ_ν = 2^(−ν), the angle a code of rate ν can reach.
+Part I computes the constant that a given rule needs. This section and the four after it ask what any rule must pay:
+for one block coded in B bits, how narrow can a δ-valid half-width be? This section states the model in which the
+question is asked and the measure of a cap, which every count of codewords below uses. Write T_d(x) = Pr[U ≥ x] for U
+one coordinate of a uniform unit vector in ℝ^d, ζ = ζ_d(δ) for its upper δ-quantile, so that T_d(ζ) = δ and ζ·√d is
+the one-block constant c, ν = B/d for the rate in bits per degree of freedom, and θ_ν for the angle with sin θ_ν = 2^(−ν), the angle a code of rate ν can reach.
 
 The answer is proved for a class 𝓛 of schemes that contains the index's plain rule on one block, and the least mean
 half-width in 𝓛 is, to first order, w* = ζ/√(4^ν − 1 + ζ²). The argument has three parts.
 
-- *Achievability.* A random code of rate ν leaves an angle φ close to θ_ν, so the plain rule's half-width is about
+- *Achievability* (§⟦3.13⟧). A random code of rate ν leaves an angle φ close to θ_ν, so the plain rule's half-width is about
   ζ·tan θ_ν = ζ·(4^ν − 1)^(−½) (Theorem ⟦3.13.4⟧).
-- *The converse in 𝓛.* Validity against queries at every latitude v forces the half-width up to the error's length in
+- *The converse in 𝓛* (§⟦3.14⟧). Validity against queries at every latitude v forces the half-width up to the error's length in
   a ζ-weighted norm, and no reconstruction at angle φ has that length below W_ζ(φ); counting caps shows that φ ≥ θ_ν
   for most items. Together these give w* (Theorem ⟦3.14.5⟧, Corollary ⟦3.14.6⟧).
-- *Meeting the bound.* Shrinking the estimate towards 0 by the factor 1/(1 + ξ²), with ξ = ζ·tan φ, attains W_ζ(φ), and
+- *Meeting the bound* (§⟦3.15⟧). Shrinking the estimate towards 0 by the factor 1/(1 + ξ²), with ξ = ζ·tan φ, attains W_ζ(φ), and
   so w* (Propositions ⟦3.15.1⟧, ⟦3.15.2⟧).
 
-The confidence tax (Corollary ⟦3.16.1⟧) turns w* into bits. Nothing is proved outside 𝓛, which leaves out much of the
-index's certificate (see "What 𝓛 contains and what it leaves out").
+The confidence tax (Corollary ⟦3.16.1⟧, §⟦3.16⟧) turns w* into bits. Nothing is proved outside 𝓛, which leaves out
+much of the index's certificate (see "What 𝓛 contains and what it leaves out", §⟦3.14⟧).
 
 *The model.* The build draws ω from a probability space, independently of the item and the query. The item's block is a
 unit vector y ∈ S^d ⊂ ℝ^(d+1); a lower bound for unit blocks is a lower bound for any scheme that must handle all norms,
@@ -1359,11 +1392,14 @@ and the upper bound scales by ‖y‖ when ‖y‖ is stored outside the B bits.
 est(**c**, Δ, ω) and a half-width h = hw(**c**, Δ, ω) ≥ 0, both any measurable functions; in particular h may depend on
 the message, so a stored scale such as ‖y‖ tan φ counts inside **c**. The scheme is *one-sided δ-valid* if
 Pr_ω[Δ·y − ŝ > h] ≤ δ for every (y, Δ), and *two-sided δ-valid* if Pr_ω[|ŝ − Δ·y| > h] ≤ δ for every (y, Δ). Since h is
-random, "the least half-width" means its mean over y and Δ uniform on S^d and over ω. A lower bound on that mean bounds
-the supremum over (y, Δ) of E_ω h; it says nothing about a single y, and a scheme may be narrow on a set of y of measure
-up to M·Ω_d(θ) (the confidence track's referee, `referee-lower-bounds.md` section 1(c)).
+random, "the least half-width" means its mean over y and Δ uniform on S^d and over ω.
 
-@@BORROW@@
+**What Part II borrows.** Four results of Part I are used below, each stated there in full: Lemma ⟦3.2.1⟧, the error
+law (after a Haar rotation the coding error is A·u with u uniform on the unit sphere of y^⊥, whatever the code); Theorem
+⟦3.6.2⟧, the centre-corrected, self-normalised interval for one block, whose repaired upper end is capped at b; Theorem
+⟦3.6.3⟧ (R8), the same interval for several blocks; and Proposition ⟦3.8.7⟧, which bounds the probability that two of
+one item's events both fail by Pr[Z ≥ 2], Z being the sum of the two normalised errors, again a sum of scaled sphere
+coordinates.
 
 **Lemma ⟦3.12.1⟧** (cap measure). [proved, refereed] On S^d ⊂ ℝ^(d+1), for 0 ≤ θ < π/2, the normalised measure of
 a cap of angle θ is Ω_d(θ) = C_d·∫₀^θ sin^(d−1)t dt with C_d = Γ((d+1)/2)/(√π·Γ(d/2)), and
@@ -1376,6 +1412,10 @@ derivative of sin^dt/(d·cos t) is sin^(d−1)t + sin^(d+1)t/(d·cos²t) ≥ sin
 Since C_d/d = (2πd)^(−½)(1 + O(1/d)),
 Ω_d(θ)^(1/d) = sin θ·(1 + O(ln d/d)) for θ bounded away from π/2.
 
+A lower bound on the mean half-width of the model bounds the supremum over (y, Δ) of E_ω h; it says nothing about a single
+y, and a scheme may be narrow on a set of y of measure up to M·Ω_d(θ) (the confidence track's referee,
+`referee-lower-bounds.md` section 1(c)).
+
 *Status and sources.* The confidence track, `theory/program/confidence/CLAIMS.md` part C1, revised after its referee,
 `theory/program/confidence/referee/referee-lower-bounds.md` sections 1 to 5 and 7. A statement tagged [proved, refereed]
 here is one whose statement and proof the referee read in the track and found no error in, and which the revision left
@@ -1383,14 +1423,15 @@ unchanged; a proof here may spell out a step the track leaves implicit (Editor's
 under Source names.
 
 - The model: CLAIMS.md C1.0; referee section 1, "no error found as a formalisation of one block, one item, one query".
-- Lemma ⟦3.12.1⟧, Propositions ⟦3.13.1⟧ to ⟦3.13.3⟧ and Theorem ⟦3.13.4⟧: CLAIMS.md C1.1; referee section 8, which did not check the
-  constants inside the O(ln d/d) terms of Theorem ⟦3.13.4⟧. The remark on the least angle after Proposition ⟦3.13.3⟧ is
-  CLAIMS.md C1.1, "The limit on tan φ", taken from `theory/program/codes/REPORT.md`; the referee's verdicts do not name
-  it.
+- Lemma ⟦3.12.1⟧: CLAIMS.md C1.1; referee section 8.
 
 ### ⟦3.13⟧ Achievability
 
-@@S313@@
+A random code of rate ν leaves an angle φ close to θ_ν, so the plain rule of §⟦3.1⟧ on one block has a half-width of
+about ζ·tan θ_ν. This section proves it in the model of §⟦3.12⟧: the rule's law (Proposition ⟦3.13.1⟧), its scalar
+stored within the bit budget (Proposition ⟦3.13.2⟧), the angle a random code reaches (Proposition ⟦3.13.3⟧), and the
+three together (Theorem ⟦3.13.4⟧).
+
 **Proposition ⟦3.13.1⟧** (the scheme and its law). [proved, refereed] Let ω = (R, 𝒞): R a Haar rotation of ℝ^(d+1)
 and 𝒞 a codebook of M unit vectors independent of R (𝒞 may be fixed). Store the index of the codeword nearest R·y, and
 let φ be its angle to R·y and x₀ = Rᵀ·(that codeword). For φ < π/2 put Ê = Δ·x₀/cos φ. Then Ê − Δ·y = tan φ·‖Δ_⊥‖·U,
@@ -1440,16 +1481,21 @@ and h ≤ 1 always. So E_ω h ≤ ζ_d(δ/2)·tan θ_ν·(1 + O(ln d/d)) + d⁻�
 Theorem ⟦3.13.4⟧'s half-width is ζ·(4^ν − 1)^(−½). It is an upper bound, and the half-width of Proposition ⟦3.15.2⟧ below is
 smaller by the factor √(1 + ξ²).
 
-*Status and sources.*
+*Status and sources.* The confidence track, part C1, with its referee, as in §⟦3.12⟧.
 
-- Lemma ⟦3.12.1⟧, Propositions ⟦3.13.1⟧ to ⟦3.13.3⟧ and Theorem ⟦3.13.4⟧: CLAIMS.md C1.1; referee section 8, which did not check the
+- Propositions ⟦3.13.1⟧ to ⟦3.13.3⟧ and Theorem ⟦3.13.4⟧: CLAIMS.md C1.1; referee section 8, which did not check the
   constants inside the O(ln d/d) terms of Theorem ⟦3.13.4⟧. The remark on the least angle after Proposition ⟦3.13.3⟧ is
   CLAIMS.md C1.1, "The limit on tan φ", taken from `theory/program/codes/REPORT.md`; the referee's verdicts do not name
   it.
 
 ### ⟦3.14⟧ The class 𝓛 and the converse
 
-@@S314@@
+This section proves the converse for a class 𝓛 of schemes whose estimate is linear in the query and whose half-width is
+a multiple of its norm. Validity against queries at every latitude forces the half-width up to the error's length in a
+ζ-weighted norm (Lemmas ⟦3.14.1⟧–⟦3.14.3⟧), and counting caps shows that the angle is at least about θ_ν for most items
+(Lemma ⟦3.14.4⟧). Theorem ⟦3.14.5⟧ combines the two at every d and δ, Corollary ⟦3.14.6⟧ gives the first-order bound w*,
+and Corollary ⟦3.14.7⟧ the bound used for numbers at the index's sizes.
+
 **The class 𝓛.** The estimate is ŝ = Δ·ŷ(**c**, ω) for a reconstruction point ŷ(**c**, ω) ∈ ℝ^(d+1) of any length and
 direction, and the half-width is h = h₁(**c**, ω)·‖Δ‖ with h₁ ≥ 0. The message, the seed and the code are unrestricted.
 For fixed (y, ω) write e = ŷ − y, e_∥ = e·y = ŷ·y − 1, e_⊥ = ‖ŷ − (ŷ·y)y‖, ŷ = κ·x with x a unit vector and κ ≥ 0, and
@@ -1568,7 +1614,7 @@ u ↦ cos ψ_m·W_{ζ(u)}(θ(u)) lies below the quantile function of h₁, whose
 
 ϑ is the share of the exceptional mass given to the tail; the track writes ρ.
 
-*Status and sources.*
+*Status and sources.* The confidence track, part C1, with its referee, as in §⟦3.12⟧.
 
 - The class 𝓛 and what it contains and leaves out: CLAIMS.md C1.3, the latter from referee section 4, accepted. The
   convention φ := π for ŷ = 0 is the referee's repair 1(b): the first version's π/2 broke Lemma ⟦3.14.4⟧ at θ = π/2 with
@@ -1586,7 +1632,11 @@ u ↦ cos ψ_m·W_{ζ(u)}(θ(u)) lies below the quantile function of h₁, whose
 
 ### ⟦3.15⟧ Meeting the bound in 𝓛
 
-@@S315@@
+Shrinking the plain estimate towards 0 by the factor 1/(1 + ξ²), with ξ = ζ·tan φ, attains the converse's W_ζ(φ), and
+so w*. This section gives that scheme for a real angle (Proposition ⟦3.15.1⟧) and within the bit budget (Proposition
+⟦3.15.2⟧), shows that one event serves it, the plain rule and capped R8 together (Proposition ⟦3.15.3⟧), compares one
+side with two (Lemma ⟦3.15.4⟧), states the optimum in 𝓛, and gives its numbers at the index's block sizes.
+
 **Proposition ⟦3.15.1⟧** (R8 with its half-width frozen at Ê = 0). [proved, unrefereed] In the scheme of Proposition
 ⟦3.13.1⟧ (a random or covering code, a Haar rotation, the code a function of R·y alone and φ the true angle, as Lemma ⟦3.2.1⟧
 requires), with φ < π/2 stored as a real number, take
@@ -1758,7 +1808,7 @@ y; the other rows are fixed queries at latitude v. "sin" is the rule of the aver
 Every simulation, the referee's included, is at n ≤ 25 and δ ≥ 0.001; figures at δ = 2.5·10⁻¹⁹ are computed from the
 formulae.
 
-*Status and sources.*
+*Status and sources.* The confidence track, part C1, with its referee, as in §⟦3.12⟧.
 
 - Proposition ⟦3.15.1⟧: CLAIMS.md C1.3, restated after the referee, whose verdict on the first wording was "no error found
   in the statement for real φ" (section 2) and who supplied the conditional wording and the case φ ≥ π/2; the
@@ -1772,7 +1822,10 @@ formulae.
 
 ### ⟦3.16⟧ The confidence tax
 
-@@S316@@
+The least mean half-width w* of §⟦3.15⟧ can be read the other way round: as the rate a certificate of given width needs.
+This section compares that rate with the rate that makes the estimate's standard deviation equally small; the
+difference is the price of confidence in bits.
+
 **Corollary ⟦3.16.1⟧** (the confidence tax). [proved, unrefereed, given Proposition ⟦3.15.2⟧ and Theorem ⟦3.14.5⟧] In 𝓛, for one
 block, one-sided and to first order in Corollary ⟦3.14.6⟧'s regime, a δ-certificate of mean half-width w
 (in units of ‖y‖‖Δ‖) needs
@@ -1804,15 +1857,15 @@ deviations needs a standard deviation c times smaller, at 6 dB per bit, with the
 widths; nothing deeper is proved by it. At the index's sizes the proved bounds bracket w* within about ±5%, which is
 ±0.07 bit per degree of freedom.
 
-*Status and sources.*
+*Status and sources.* The confidence track, part C1, with its referee, as in §⟦3.12⟧.
 
 - Corollary ⟦3.16.1⟧: CLAIMS.md C1.3. The referee found the algebra correct and the condition misstated: the first version
   said w ≪ ζ, and the limit needs w ≪ 1/√d (section 5).
 
 ### ⟦3.17⟧ The union over N items: R9 corrected
 
-Every threshold constant above pays a union over the items that reach a randomised level, which costs about 2·ln N in c².
-R9, stated in §⟦3.8⟧, claimed that no per-item rule can avoid it. This section gives a counter-example to R9 as worded,
+Every threshold constant of Part I pays a union over the items that reach a randomised level, which costs about 2·ln N
+in c². R9 (Claim ⟦3.17.1⟧) claimed that no per-item rule can avoid it. This section gives a counter-example to R9 as worded,
 the form of R9 that is true, and a theorem that the union is attained for one block coded by the plain rule with a
 random shared codebook. The idea is that, given the seed, distinct items' failures are independent (Theorem ⟦3.17.2⟧), so
 a rule can only beat the union by making the failure probability itself depend heavily on the seed, which buys nothing
@@ -1822,6 +1875,11 @@ a rule can only beat the union by making the failure probability itself depend h
 the whole shared seed. A **per-item rule** is any rule under which item i's decision at each level (exclude, include,
 read on) is a function of item i's own stored messages, the seed ω and the query. Item i **fails** (event F_i) if some
 level excludes it although it matches, or includes it although it does not. Δ′ = (R_jΔ_j)_j is the rotated query.
+
+**Claim ⟦3.17.1⟧** (R9; what no per-item rule can beat). [refuted as worded, 21 November 2026]. R9 claimed that a
+per-item rule exact with probability 1 − ε on every corpus of N items must keep each item's failure probability below
+(ε/N)(1 + o(1)). This section gives the counter-example, the true quantile form (Corollary ⟦3.17.3⟧) and the case where
+the union is attained (Theorem ⟦3.17.6⟧); the original claim, sketch and gap are in Status and sources.
 
 **R9 as worded is false**
 [refuted; the counter-example is the confidence track's referee's, `referee-lower-bounds.md` section 6]. R9 claimed that
@@ -2009,7 +2067,7 @@ and its referee, `theory/program/confidence/referee/referee-lower-bounds.md` sec
 - Theorem ⟦3.17.6⟧ is Theorem D of the track (C2.3). The referee found no error in the version it read (section 6, "for what
   it states"); the revision narrowed the title and statement to this scope and added step (c′), and nobody has re-read
   it.
-- R9 as first stated, tagged sketch: gap named, unchecked by the referee; refuted when the confidence track's referee
+- Claim ⟦3.17.1⟧ (R9) as first stated, tagged sketch: gap named, unchecked by the referee; refuted when the confidence track's referee
   gave a per-item rule whose items fail together, with mean per-item failure probability ε rather than ε/N. *Claim:* if
   every decision at a randomised level is a function of that item alone, and the answer must be exact with probability
   1 − ε on every corpus of N items, then Σ_ℓ T(a_ℓ; h_ℓ) ≤ (ε/N)(1 + o(1)) for every scale vector that occurs; the
@@ -2024,7 +2082,9 @@ and its referee, `theory/program/confidence/referee/referee-lower-bounds.md` sec
 
 ### ⟦3.18⟧ Gaps
 
-@@S318@@
+Part II leaves three gaps. G1 and G2 concern the bound in 𝓛 of §⟦3.12⟧ to §⟦3.16⟧: whether it holds outside 𝓛, and
+its first-order constant when δ stays fixed. G3 concerns the union over N of §⟦3.17⟧ for the index's own code.
+
 - **G1 (the full model)** [sketch: gap named]. Outside 𝓛 the half-width may depend on the direction of Δ and the
   estimate need not be linear in Δ; R8 is such a scheme, and no lower bound of any kind, not even ζ·2^(−ν), is proved
   there. What is proved: for fixed (ω, **c**) with cell K = enc(·, ω)⁻¹(**c**), 2h is at least the width, in direction
@@ -2046,7 +2106,8 @@ and its referee, `theory/program/confidence/referee/referee-lower-bounds.md` sec
   normalised errors under a one-bit sign code (0.00 at residual cosine 0, 0.02 at 0.3) and the referee's run in which the
   sign code at n = 13 behaved like a 512-word random code (Pr[F_2 | F_1] = 0.0096 against p̄ = 0.0099) describe the bulk
   and say nothing about a tail of 10⁻¹¹.
-*Status and sources.*
+
+*Status and sources.* The confidence track and its referee, as in §⟦3.12⟧.
 
 - G1 includes the referee's remark of section 7.
 
@@ -2089,7 +2150,7 @@ for them (`research/design-studies/surge/bounds2.txt`, "Related work").
   ⟪Conjecture 2.17 of chapter 2⟫.
 - **Concavity of F** (Theorem ⟦3.8.5⟧) [conjecture; measured]. A proof would make every tangent plane a valid set of
   per-block constants without a certificate.
-- **R9** [sketch: gap named]. A construction of N items whose failure events overlap negligibly under shared rotations:
+- **R9** (Claim ⟦3.17.1⟧) [sketch: gap named]. A construction of N items whose failure events overlap negligibly under shared rotations:
   settled as far as the sources go by §⟦3.17⟧ (21 November 2026). What remains open is in the next two items.
 - **The limits of Theorem ⟦3.17.6⟧** [sketch: gap named]: the factor N·L over levels, rules other than the plain one,
   several blocks, the built code (G3), small codes between one codeword and 30 to 41 bits, and k-NN. Each is stated at
@@ -2222,7 +2283,7 @@ The sources name results by their own labels, and the Status blocks keep those n
 | T1, T2, T3, T4 | `research/proofcheck/REFEREE.md` | Theorems ⟦3.5.1⟧, ⟦3.5.2⟧, ⟦3.5.3⟧, ⟦3.4.4⟧ |
 | Theorem A; Theorem B | level-0 report | Theorem ⟦3.6.1⟧; Theorem ⟦3.6.2⟧ |
 | T1, T2, T3, T4, T5 | second pass | Theorems ⟦3.7.1⟧, ⟦3.7.2⟧, ⟦3.7.3⟧, ⟦3.7.4⟧; Proposition ⟦3.7.5⟧ |
-| R1–R7; R8; R9, R10 | third pass | Theorems ⟦3.8.1⟧–⟦3.8.6⟧ and Proposition ⟦3.8.7⟧; Theorem ⟦3.6.3⟧; unnumbered statements in §⟦3.8⟧ |
+| R1–R7; R8; R9, R10 | third pass | Theorems ⟦3.8.1⟧–⟦3.8.6⟧ and Proposition ⟦3.8.7⟧; Theorem ⟦3.6.3⟧; Claim ⟦3.17.1⟧, Remark ⟦3.8.8⟧ |
 | E1; E2; A1; A2; C1; C2 | rotations track | Proposition ⟦3.3.1⟧; its figures (§⟦3.3⟧); Theorem ⟦3.11.1⟧; Propositions ⟦3.11.2⟧, ⟦3.11.3⟧; "The 64-bit seed" (§⟦3.11⟧) |
 | Theorem C; Corollary Q; Corollary C1; Lemmas C2, C4; Theorem D; Claim E | confidence track, part C2 | Theorem ⟦3.17.2⟧; Corollary ⟦3.17.3⟧; the mean form after it; Lemmas ⟦3.17.4⟧, ⟦3.17.5⟧; Theorem ⟦3.17.6⟧; the case of one codeword after it |
 | F1; A1, A2, A3; Theorem A; B0–B3; Theorem B; B4; B6; A4, A4′, A5; B5; N2; the confidence tax | confidence track, part C1 | Lemma ⟦3.12.1⟧; Propositions ⟦3.13.1⟧–⟦3.13.3⟧; Theorem ⟦3.13.4⟧; Lemmas ⟦3.14.1⟧–⟦3.14.4⟧; Theorem ⟦3.14.5⟧; Corollaries ⟦3.14.6⟧, ⟦3.14.7⟧; Propositions ⟦3.15.1⟧–⟦3.15.3⟧; Lemma ⟦3.15.4⟧; "Why tan φ and not sin φ"; Corollary ⟦3.16.1⟧ |
@@ -2307,3 +2368,86 @@ The symbols of ⟪chapter 0⟫ apply. This chapter adds the following, each defi
 
 The sources write m_b (consolidated proofs) or m (level-0 report) for d_j; the level-0 report's single block spans all n
 dimensions, so its m is n − 1, and its w_j is ‖Δ‖ = ‖q − αm‖. The second pass writes delta(c) for δ(c).
+
+### Concordance
+
+The chapter was reordered and renumbered on 24 November 2026; files written before then use the old numbers. Editor's
+queries and Figures ⟦3.1⟧–⟦3.3⟧ keep their numbers. The second part of old §3.4 moved to the start of Part II, R9 moved
+from old §3.7 to the start of the new §⟦3.17⟧ (old §3.6a), and old §3.7a was divided among §⟦3.12⟧–§⟦3.16⟧ and §⟦3.18⟧,
+with old Lemma 3.34 moved from its "Achievability" to §⟦3.12⟧.
+
+The Content column gives the old titles.
+
+| Old | New | Content |
+|---|---|---|
+| §3.1 | §⟦3.1⟧ | What a randomised level stores |
+| §3.2 | §⟦3.2⟧ | The error law |
+| Lemma 3.1 | Lemma ⟦3.2.1⟧ | the error law |
+| §3.2a | §⟦3.3⟧ | A rounded copy of the rotation on the query side |
+| Proposition 3.25 | Proposition ⟦3.3.1⟧ | the allowance |
+| §3.3 | §⟦3.4⟧ | Tails |
+| Proposition 3.2 | Proposition ⟦3.4.1⟧ | a closed tail bound |
+| Proposition 3.3 | Proposition ⟦3.4.2⟧ | several blocks: a sub-Gaussian bound |
+| Proposition 3.4 | Proposition ⟦3.4.3⟧ | the sub-bit sketch |
+| Theorem 3.5 | Theorem ⟦3.4.4⟧ | a bound uniform over a class of queries |
+| §3.4, to the end of Proposition 3.9 | §⟦3.5⟧ | What a probability over the seed promises |
+| Theorem 3.6 | Theorem ⟦3.5.1⟧ | adaptive queries, d = 0 |
+| Theorem 3.7 | Theorem ⟦3.5.2⟧ | leakage |
+| Theorem 3.8 | Theorem ⟦3.5.3⟧ | query-time randomness does not help |
+| Proposition 3.9 | Proposition ⟦3.5.4⟧ | union over undecided items |
+| §3.5 | §⟦3.6⟧ | Exact k-NN: a union over k items, with its subsection on the centre-corrected, self-normalised interval |
+| Theorem 3.10 | Theorem ⟦3.6.1⟧ | a k-NN needs a union over k items |
+| Theorem 3.11 | Theorem ⟦3.6.2⟧ | the centre-corrected, self-normalised interval |
+| Theorem 3.12 | Theorem ⟦3.6.3⟧ | Theorem 3.11 for several blocks; R8 |
+| §3.6 | §⟦3.7⟧ | Threshold sets |
+| Theorem 3.13 | Theorem ⟦3.7.1⟧ | one harmful side |
+| Theorem 3.14 | Theorem ⟦3.7.2⟧ | self-bounding exclusion |
+| Theorem 3.15 | Theorem ⟦3.7.3⟧ | cap grid for exclusion |
+| Theorem 3.16 | Theorem ⟦3.7.4⟧ | band rule, both sides |
+| Proposition 3.17 | Proposition ⟦3.7.5⟧ | expected wrong decisions |
+| §3.7 | §⟦3.8⟧ | The constants for block rotations (without R9) |
+| Theorem 3.18 | Theorem ⟦3.8.1⟧ | R1; scales may be rounded up |
+| Theorem 3.19 | Theorem ⟦3.8.2⟧ | R2; the exact half-width per item |
+| Theorem 3.20 | Theorem ⟦3.8.3⟧ | R3; the worst case over block shares |
+| Theorem 3.21 | Theorem ⟦3.8.4⟧ | R4; a closed form by convex order against one sphere |
+| Theorem 3.22 | Theorem ⟦3.8.5⟧ | R5; one constant per block |
+| Theorem 3.23 | Theorem ⟦3.8.6⟧ | R6; the harmful side only |
+| Proposition 3.24 | Proposition ⟦3.8.7⟧ | R7; the union over levels |
+| R10 (unnumbered) | Remark ⟦3.8.8⟧ | R10, refuted on the way |
+| §3.8 | §⟦3.9⟧ | Measured effect of the constants |
+| §3.9 | §⟦3.10⟧ | What the index uses |
+| §3.4, "What the law needs of the rotation, and the seed's width" | §⟦3.11⟧ | the same |
+| Theorem 3.26 | Theorem ⟦3.11.1⟧ | the exact condition |
+| Proposition 3.27 | Proposition ⟦3.11.2⟧ | a finitely supported rotation leaves nothing random |
+| Proposition 3.28 | Proposition ⟦3.11.3⟧ | a budget below the seed's atom forces a deterministic bound |
+| §3.7a, opening and "The model" | §⟦3.12⟧ | A lower bound for the confidence constant in one block |
+| Lemma 3.34 | Lemma ⟦3.12.1⟧ | cap measure |
+| §3.7a, "Achievability" | §⟦3.13⟧ | Achievability |
+| Proposition 3.35 | Proposition ⟦3.13.1⟧ | the scheme and its law |
+| Proposition 3.36 | Proposition ⟦3.13.2⟧ | the scalar inside the bit budget |
+| Proposition 3.37 | Proposition ⟦3.13.3⟧ | the angle at rate ν |
+| Theorem 3.38 | Theorem ⟦3.13.4⟧ | achievability |
+| §3.7a, "The class 𝓛 and the converse" | §⟦3.14⟧ | The class 𝓛 and the converse |
+| Lemma 3.39 | Lemma ⟦3.14.1⟧ | the algebra |
+| Lemma 3.40 | Lemma ⟦3.14.2⟧ | validity for one y and one family of queries |
+| Lemma 3.41 | Lemma ⟦3.14.3⟧ | a grid of latitudes and the steep tail |
+| Lemma 3.42 | Lemma ⟦3.14.4⟧ | the cap bound |
+| Theorem 3.43 | Theorem ⟦3.14.5⟧ | the converse in 𝓛, every d and δ |
+| Corollary 3.44 | Corollary ⟦3.14.6⟧ | first order |
+| Corollary 3.45 | Corollary ⟦3.14.7⟧ | Theorem 3.43 integrated |
+| §3.7a, "Meeting the bound in 𝓛" and "Numbers at the index's block sizes" | §⟦3.15⟧ | Meeting the bound in 𝓛 |
+| Proposition 3.46 | Proposition ⟦3.15.1⟧ | R8 with its half-width frozen at Ê = 0 |
+| Proposition 3.47 | Proposition ⟦3.15.2⟧ | Proposition 3.46 inside the bit budget |
+| Proposition 3.48 | Proposition ⟦3.15.3⟧ | one event serves the plain rule, Proposition 3.46 and capped R8 |
+| Lemma 3.49 | Lemma ⟦3.15.4⟧ | one side against two |
+| §3.7a, "The confidence tax" | §⟦3.16⟧ | The confidence tax |
+| Corollary 3.50 | Corollary ⟦3.16.1⟧ | the confidence tax |
+| §3.6a | §⟦3.17⟧ | The union over N items: R9 corrected |
+| R9 (unnumbered, in §3.7) | Claim ⟦3.17.1⟧ | R9, what no per-item rule can beat [refuted as worded] |
+| Theorem 3.29 | Theorem ⟦3.17.2⟧ | independence given the seed |
+| Corollary 3.30 | Corollary ⟦3.17.3⟧ | R9 in quantile form |
+| Lemma 3.31 | Lemma ⟦3.17.4⟧ | a random codebook: the pair term |
+| Lemma 3.32 | Lemma ⟦3.17.5⟧ | any code, through the angle between two errors |
+| Theorem 3.33 | Theorem ⟦3.17.6⟧ | the union over N is attained |
+| §3.7a, "Gaps" | §⟦3.18⟧ | Gaps |
+| §3.10 | §⟦3.19⟧ | Prior work |

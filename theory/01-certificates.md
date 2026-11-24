@@ -63,8 +63,8 @@ n = 768, f16 rows, K = 999 clusters, G = 64 groups). Results of the theory progr
 refereed. The symbols this chapter adds are listed at its end.
 
 The chapter was renumbered on 24 November 2026; the concordance at its end maps the old numbers to the new. Its *As
-built* blocks describe the code at commit 8c0b316f9, which the referees read, with file paths in today's layout; the
-code has changed since (Editor's query 22).
+built* blocks describe the code at commit 041729cf3, with its file paths and line numbers. Where a referee's finding
+rests on the code at commit 8c0b316f9, which the referees read, the block says so (Editor's query 22).
 
 ## Part I: the per-row certificate
 
@@ -143,16 +143,24 @@ for each level's D_ℓ exactly (As built).
   should stand". The referee found no error in the earlier statement and added the hypothesis Dm ≠ 0, without which α*
   is undefined. The restatement is the referee's own, so it is unrefereed.
 
-*As built.*
+*As built* (at 041729cf3).
 
 - The index computes one α per (query, cluster) in floating point, from the weighted query and centre coordinates, and
   uses it at every level. It evaluates each level's ‖D_ℓΔ_V‖ at that α with an allowance for f32 rounding
-  (`crates/liminal/src/v2/q.rs`, cluster setup). Whether one α is used consistently at every randomised level is
-  Editor's query 11.
-- The key is stored in 16 bits, so the m·r it gives is off by at most ‖m‖·DA, with DA = 0.5/32767 + 10⁻⁷ (half the
-  key's quantum plus 10⁻⁷; `crates/liminal/src/index.rs` line 4). The certificate adds |α|·‖m‖·DA to its fixed term
-  (§1.2). That bound holds only when |x·m̂| ≤ 1 + DA, because the build clamps the key to [−1, 1] (§1.9, defect 1).
-  The f32 evaluation of m·r from the key is covered by the fixed term only while |α|·‖m‖ ≤ 23 (§1.9, defect 5).
+  (`cluster_q2w`, `crates/liminal/src/v2/q.rs` lines 761–800). Whether one α is used consistently at every randomised
+  level is Editor's query 11.
+- A query of any norm is scaled at the entry by the power of two that brings its norm into [2^(−½), 2^½], and t with
+  it; powers of two scale exactly, so the answer is unchanged, and the absolute margins of the bounds (10⁻⁹ in the cut
+  and the range, 4·10⁻⁶ in the fixed term) apply at the scale they are sized for (`Prep2::unit`, q.rs lines 174–190).
+- The key is stored in 16 bits, and the build clamps it to [−1, 1]. Each cluster records κ_c, the largest excess
+  max(0, |x·m̂| − 1) of its rows, rounded up (`key_of`, `crates/liminal/src/index.rs` lines 13–17), and every reader of
+  the key allows DA + κ_c for its error (`Cl2::da`, `crates/liminal/src/v2/mod.rs` lines 1281–1285), with
+  DA = 0.5/32767 + 5·10⁻⁷ (index.rs line 6). So the m·r the key gives is off by at most ‖m‖·(DA + κ_c), and the
+  certificate adds |α|·‖m‖·(DA + κ_c) to its fixed term (§1.2). The 5·10⁻⁷ covers the f32 evaluation of m·r from the
+  key for centre norms up to 1.09, and a fit with a larger centre norm is refused when it is read (index.rs lines 10
+  and 118–135). At 8c0b316f9, which the referees read, DA was 0.5/32767 + 10⁻⁷ with no κ_c, so the bound failed for
+  rows with |x·m̂| > 1 + DA, and the f32 evaluation of m·r was covered only while |α|·‖m‖ ≤ 23 (§1.9, defects 1 and
+  5, both repaired).
 - Lemma 1.1.2 needs ‖x‖ = 1. The index covers the f16 rounding of the norm through the bound x₂ on ‖x‖² (§1.7).
 - α plays no part in the cluster cut or the sorted range. It enters only the norm sort (Proposition 1.7.5) and the
   levels.
@@ -297,7 +305,7 @@ which takes the bound of Proposition 1.2.1 as its h).
 - The model: `research/origins/FINDINGS.md` §5, which tags it "[argued, consistent with measurement]"; g(b) is from
   §4 item 4 there.
 
-*As built.*
+*As built* (at 041729cf3).
 
 - Each row stores, per deterministic level, a 4-bit code for ν_ℓ on a grid of ratio 2^(1/16) relative to the item
   scale, rounded up. Code 15 escapes to an exact float in a side table (`design/system.md` §2.1,
@@ -309,22 +317,33 @@ which takes the bound of Proposition 1.2.1 as its h).
   The largest condition number of the int8 basis was 209–227 and the largest defect 1.0·10⁻¹²
   (`research/dual-basis-prototype/REPORT.md` §4). That e_inv does not bound the rounding of z̃ itself is §1.9, defect 7.
 - The query computes Vᵀq exactly, as int8 entries times the query split into two 13-bit halves, summed in 32-bit
-  integers and rounded once (`design/system.md` §2.2).
-- The kernel referee examined three inputs of 1.2.3 that the f32 path and the integer kernel share. Each holds only
-  under a condition the code does not assert, which is why the gap stays named.
-  - *The item scale η.* The encoder (`item_scale`, `crates/liminal/src/index.rs` line 11) and the query (q.rs lines
-    1286–1289) apply the same f32 operations in the same order to the same key. The stored norm code is relative to
-    that η, and verify mode asserts the equality. η ≥ √(10⁻¹²/Σλ) > 0, with Σλ the denominator of η in §1.4. No
-    rounding question arises, and the referee found no error.
+  integers and rounded once (`design/system.md` §2.2; `qv_exact`, q.rs lines 329 and 382). The halves hold query
+  values below 2, which the scaling of the query to norm at most 2^½ (§1.1, As built) secures.
+- The fixed term as built is h_fix = |α|·‖m‖·(DA + κ_c) + e_inv·(‖q‖ + |α|·‖m‖)·r_max + 4·10⁻⁶ (q.rs line 792), with
+  κ_c the cluster's key-clamp excess (§1.1, As built). 1.2.3 as stated, and the code at 8c0b316f9 (q.rs line 574 there),
+  have DA alone (Editor's query 26).
+- The kernel referee examined three inputs of 1.2.3 that the f32 path and the integer kernel share. At 8c0b316f9, which
+  it read, each held only under a condition the code did not assert. At 041729cf3 the code asserts or covers each
+  condition, as below. The gap stays named, because e_fl, `edet`, `fl` and the 4·10⁻⁶ still have no written proof.
+  - *The item scale η.* The encoder (`item_scale`, `crates/liminal/src/index.rs` lines 22–28) and the query (q.rs
+    lines 1591–1593) apply the same f32 operations in the same order to the same key. The stored norm code is relative
+    to that η, and verify mode asserts the equality (q.rs line 1605). η ≥ √(10⁻¹²/Σλ) > 0, with Σλ the denominator of
+    η in §1.4. No rounding question arises, and the referee found no error. Unchanged since 8c0b316f9.
   - *The query weights.* w_q = fl32(qv·sig), with qv exact to one f64 rounding, so the weights are rounded to nearest.
-    The term η·e_fl = η·12·2⁻²⁴·(Σ|w_q| + |α|Σ|w_m|) covers them while the largest decoded coordinate value is below
-    about 6 on the path with own tables and 24 on the path with combined tables. The referee's count needs
-    (1 to 2)·2⁻²⁴ per weight times that value. A code comment puts the value below 3.5, and the referee found no
-    assertion of it. No error found within that condition.
-  - *m·r.* m·r is computed in f32 from the key, and its allowance in h_fix is |α|·‖m‖·DA + 4·10⁻⁶. The f32 evaluation
-    differs from ‖m‖ã − ‖m‖² by up to 2.7·10⁻⁷·‖m‖ over every key and 404 centre norms [model], which is more than the
-    10⁻⁷ in DA. The rest must come out of the absolute 4·10⁻⁶, which suffices while |α|·‖m‖ ≤ 23 (§1.9, defect 5).
-    The clamp of the key is a separate loss (§1.9, defect 1).
+    The term η·e_fl = η·12·2⁻²⁴·(Σ|w_q| + |α|Σ|w_m|) (`ewdet`, q.rs line 791) covers them while the largest decoded
+    coordinate value is below about 6 on the path with own tables and 24 on the path with combined tables. The
+    referee's count needs (1 to 2)·2⁻²⁴ per weight times that value, and found no error within that condition. At
+    8c0b316f9 only a code comment put the value below 3.5. At 041729cf3 the build asserts it: `DetTab::new` refuses
+    tree tables whose largest decoded magnitude (a tree centroid plus every residual stage) reaches
+    DECODED_MAX = 3.5 (`crates/liminal/src/v2/mod.rs` lines 270 and 297), so the condition holds for every build.
+  - *m·r.* m·r is computed in f32 from the key (q.rs line 1595). The f32 evaluation differs from ‖m‖ã − ‖m‖² by at
+    most 4·2⁻²⁴·(1 + ‖m‖)·‖m‖ by the code's comment (index.rs lines 4–5), and by up to 4.3·10⁻⁷·‖m‖ for centre norms
+    just above 1 in the sweep over every key reported with commit a99c883. Both lie within the 5·10⁻⁷·‖m‖ in DA for
+    ‖m‖ ≤ 1.09, which the build enforces (§1.1, As built), so the allowance |α|·‖m‖·(DA + κ_c) covers the f32
+    evaluation for every α, and the 4·10⁻⁶ is not drawn on. At 8c0b316f9, which the referee read, DA carried 10⁻⁷,
+    the evaluation differed by up to 2.7·10⁻⁷·‖m‖ over every key and 404 centre norms [model], and the rest came out
+    of the 4·10⁻⁶, which sufficed only while |α|·‖m‖ ≤ 23 (§1.9, defect 5, repaired). The clamp of the key is covered
+    by κ_c (§1.9, defect 1, repaired).
 
 *Measured* [measured]. The certificate held in every check, and it is loose for the typical row and tight only for the
 worst pairs.
@@ -619,7 +638,8 @@ up clears a threshold by a margin (figure 1.3). Theorem 1.6.4 shows that IN impl
 
 ![Figure 1.3: the integer kernel, with the result that justifies each step](fig/1-integer-kernel.svg)
 
-The results describe the kernel at 8c0b316f9. The randomised levels' integer form belongs to chapter 3.
+The results describe the kernel at 8c0b316f9, which the kernel referee read. Its arithmetic is unchanged at 041729cf3
+(As built). The randomised levels' integer form belongs to chapter 3.
 
 *Conventions.* In this section q·m, α, h_fix and m·r denote the f32 values the code uses, widened to f64. σ is one f32
 step shared by a cluster's deterministic levels, and η > 0 is the item scale, computed in f32 from the 16-bit key. A
@@ -818,8 +838,9 @@ g >> 8 ∈ [−2, 127]. The bounds on Hs and Θ come from the assertion on the u
 saturated-low step then reads −32,768 + 127 for the computed word and 256·(−32,769) + 255·127 + 255 for the true value,
 both negative (Editor's query 20).
 
-**At 128 units the OUT compare is wrong**, and at 160 units both sides are (Status and sources). The shipped levels do
-not reach 128 units, but the code asserts the unit count on one path only (§1.9, defect 3).
+**At 128 units the OUT compare is wrong**, and at 160 units both sides are (Status and sources). The build holds the
+deterministic levels to at most 64 units on every integer path, so Proposition 1.6.7 as stated covers it (As built;
+§1.9, defect 3, repaired).
 
 **Centre tables.** On the default path the index does not build a cluster's tables from its own weights. It combines
 the group's float tables, built once per query, with tables of the centre stored at build time, keeping α
@@ -935,19 +956,35 @@ source proves it.
   kernels (the lane orders of `order32`, `order16` and `look16`, and the AVX2 and AVX-512 `cmp2w`). The referee traced
   them by hand and found no error. The crate's tests `two_word_compare_matches_i64`, `int_level_matches_scalar`,
   `int_thresholds_match_scalar`, `combine_lut_within_bound` and `part_sums2_at_the_largest_part` in
-  `crates/liminal/src/v2/kern.rs` settle it, once built for AVX-512 and once for AVX2 without AVX-512.
+  `crates/liminal/src/v2/kern.rs` settle it, once built for AVX-512 and once for AVX2 without AVX-512. Both builds
+  passed at 041729cf3 (Measured).
 - *Full vectors:* `design/system.md` §§1, 2.2.
 
-*As built* (at 8c0b316f9).
+*As built* (at 041729cf3).
 
-- *Where the kernel is* (`referee-kernel.md` §1): `crates/liminal/src/v2/kern.rs` lines 386–412, `rtab` (line 462, the
-  margins), `int_thresholds` at lines 518 and 549, `cmp2w`, `int_level`; `crates/liminal/src/v2/q.rs` lines 1310–1320
-  for the thresholds, 1394–1413 for the margins, 1578–1600 for the masks, and `check_det`, which tests the real
-  statements in verify mode. q·m, α, h_fix and m·r are `qm`, `alr`, `fixed` and `mr`. The tables are `build_lut` (own)
-  and `combine_lut` (combined, the default `gtab` path); the step is `int_sigma` on the own path and `det_spans` on the
-  combined one; w_m is `Cl2::wm` = fl32(mv32·sig). The encoder's guarantee in Lemma 1.6.3 (iii) is
-  `crates/liminal/src/v2/mod.rs` lines 1693–1706. The range constants are kern.rs lines 406–412. The full-vector
-  rounding bound is `full_err_qn` in `crates/liminal/src/v2/q.rs`.
+- *Where the kernel is* (`referee-kernel.md` §1, with today's lines): `crates/liminal/src/v2/kern.rs` lines 386–415
+  (the comment on the ranges, then the constants), `rtab` (line 470, the margins), `int_thresholds` at lines 526 (AVX2)
+  and 557 (AVX-512), `cmp2w` at lines 602 and 662, `int_level` at lines 624 and 676; `crates/liminal/src/v2/q.rs` lines
+  1616–1625 for the thresholds, 1705–1724 for the margins, 1890–1912 for the masks, and `check_det` (line 1502), which
+  tests the real statements in verify mode. q·m, α, h_fix and m·r are `qm`, `alr`, `fixed` and `mr`. The tables are
+  `build_lut` (kern.rs line 33, own) and `combine_lut` (line 952, combined, the default `gtab` path); the step is
+  `int_sigma` (line 427) on the own path and `det_spans` (line 916, called from `CQ2::enable_int`, q.rs lines 711–725)
+  on the combined one; w_m is `Cl2::wm` = fl32(mv32·sig) (`crates/liminal/src/v2/mod.rs` line 1287). The encoder's
+  guarantee in Lemma 1.6.3 (iii) is mod.rs lines 1724–1737. The full-vector rounding bound is `full_err_qn` (q.rs line
+  1057).
+- *Unchanged since 8c0b316f9; checked.* Between 8c0b316f9 and 041729cf3, `kern.rs` changed only in the unit-count guard
+  below and its test's range. `build_lut`, `combine_lut`, `group_tab`, `det_spans`, `rtab`, `int_thresholds`, `cmp2w`
+  and `int_level` are unchanged, as are the step and budget of `int_sigma` and `enable_int`, the margins' formula,
+  `up`, the thresholds' call with its slack, `ewdet`, the encoder's guarantee, `full_err_qn` and the constants
+  IHMAX = 8,128, THETA_MAX, TMIN, TMAX, RSENT, RIN_MIN and ROUT_MIN. So the arithmetic that Lemmas 1.6.1–1.6.3, Theorem
+  1.6.4 and Propositions 1.6.7 and 1.6.8 analyse is the same at both commits. Two inputs changed: the fixed term h_fix
+  now carries the cluster's key-clamp excess and the wider DA (§1.2, As built), which the theorem takes as given; and
+  the dial, below.
+- *The dial per cluster.* At 041729cf3 the dial ψ_ℓ is held per (query, cluster) (`CQ2::ddial`, q.rs line 660): the
+  query's dial by default, or, in approximate k-NN, the factor of its level-width rule (`CQ2::set_width`, q.rs lines
+  677–683; `wrule::factor`, `crates/liminal/src/v2/wrule.rs` lines 118–126, a value in [0, 1]). The thresholds take
+  ψ_max over that cluster's deterministic levels (q.rs line 1620) and the margins its ψ_ℓ (line 1713). Theorem 1.6.4
+  holds for any dial with ψ_ℓ ≤ ψ_max; with ψ_ℓ < 1 an OUT is a statistical exclusion (Editor's query 27).
 - *Differences between the code and the design* (`referee-kernel.md` §§1–3, 6):
   - *Signed B_ℓ.* The design's margin is ⌈(ψ·X + δ_ℓ + |B_ℓ|)/σ⌉ on both sides, with B_ℓ a remainder. The built margins
     carry −B_ℓ on the IN side and +B_ℓ on the OUT side, with B_ℓ the whole sum. Theorem 1.6.4's argument covers it.
@@ -969,8 +1006,11 @@ source proves it.
   - *Entries* are 16-bit integers in [0, 65,535], where the design had [0, 2^(h+8) − 1] with h = 7.
   - *The compare* saturates in the design referee's order (Proposition 1.6.7).
   - *Centre tables* are combined in f32 by one fused operation, not in integers by `mulhi` (Proposition 1.6.8).
-  - *The unit count* is asserted at most 64 only on the path with own tables (`int_sigma`,
-    `crates/liminal/src/v2/kern.rs` line 435), and not on the default path (§1.9, defect 3).
+  - *The unit count.* `det_units` (kern.rs lines 418–422) asserts at most DET_UNITS_MAX = 64 units (line 409) on both
+    integer paths, from `int_sigma` (line 428) and from `CQ2::enable_int` (q.rs line 717), and the build refuses
+    deterministic levels that end past 32 bytes (mod.rs lines 2420–2423). At 8c0b316f9, which the referee read, it
+    was asserted only in `int_sigma`, on the path with own tables, and not on the default path (§1.9, defect 3,
+    repaired).
 - *The design referee's other two gaps* are closed: the design's f32 thresholds, whose error is absolute,
   (|t| + |ψ·h_fix| + |q·m| + |α·m·r|)·2⁻²²/(ησ) steps, are now f64 (Lemma 1.6.2); and the f32 rounding of
   (L_u(v) − b_u)/σ, up to 2⁻⁸ of a step per unit, is in the tables' float term.
@@ -983,6 +1023,10 @@ source proves it.
   gave 0 wrong answers, 0 deterministic and 0 randomised violations in about 44M interval checks, 0 of 10.6M integer
   decisions not implied, and exact k-NN on 400 of 400 queries.
 - At 1M the index's answers were byte-identical to the plain f16 scan at every visible set (`design/system.md` §3).
+- The five crate tests named in Status and sources as settling the transcriptions passed at 041729cf3, built once for
+  AVX-512 (`target-cpu=native` on an AVX-512 machine) and once for AVX2 without AVX-512 (`target-cpu=x86-64-v3`), with
+  `cargo test --release` (run by the editor, 24 November 2026). The end-to-end tests of §1.9's repairs need the
+  `testdata/synth4k` arrays, which are not committed, and were not run.
 
 ## Part II: deciding rows without reading their codes
 
@@ -1172,7 +1216,7 @@ each cluster with one stored number per row and no support table or anchors. The
     run at the same end.
 - *Which end:* `referee-range.md`, "Verdicts", which writes φ and ψ for ϑ and ϑ_t.
 - Proposition 1.7.5: `research/groupings/REPORT.md` §3.3, `research/origins/DESIGN.md` §9 item 2, the comment on `NuCut`
-  in `crates/liminal/src/v2/q.rs` lines 634–635. `research/groupings/REPORT.md` §3.3 states the bound in one sentence,
+  in `crates/liminal/src/v2/q.rs` (lines 855–858 at 041729cf3, 634–635 at 8c0b316f9). `research/groupings/REPORT.md` §3.3 states the bound in one sentence,
   in exact coordinates and without E_α. The referee found no error in the chapter's earlier statement or its proof,
   basis term included (Editor's query 13), and its restatement adds the claim that at most one prefix is non-empty and
   the extension to the best of several values of α. It notes that it did not referee §1.3, on which the remark on the
@@ -1182,42 +1226,57 @@ each cluster with one stored number per row and no support table or anchors. The
   offered 15.0M row decisions and took 1.87M [model]. Every wrong decision it found came from the key clamp, whose
   rows have m·r outside [b_min, b_max] because b_min and b_max come from the clamped key (counts in §1.9, defect 1).
 
-*As built* (at 8c0b316f9; `referee-range.md` F0 and F8).
+*As built* (at 041729cf3; the referee's reading of 8c0b316f9 is `referee-range.md` F0 and F8).
 
 - *Anchors.* Every centre direction is an anchor (`design/system.md` §2.1; the design of `research/origins/DESIGN.md` §2
   also had 256 text-prompt anchors). The query picks its nearest anchor once (`anc_among`,
-  `crates/liminal/src/v2/q.rs` line 117). A loaded anchor is admitted at norm 1 ± 10⁻¹² (`check_anchors` in
-  `crates/liminal/src/index.rs`), and β is a computed dot product.
-- *ρ_⊥.* The index computes ρ_⊥ = √max(‖q‖² − β², 0)·(1 + 10⁻¹²) + 10⁻¹² (`anc_of`, q.rs line 182), and that number is
-  not always at least ‖q_⊥‖ (§1.9, defect 2).
+  `crates/liminal/src/v2/q.rs` line 207). A loaded anchor is admitted at norm 1 ± 10⁻¹² (`check_anchors`,
+  `crates/liminal/src/index.rs` line 188), and β is a computed dot product.
+- *ρ_⊥.* The index computes ρ_⊥ = √(max(‖q‖² − β², 0) + (4n + 16)·2⁻⁵³·‖q‖² + 2·10⁻¹²·β²)·(1 + 10⁻¹²), putting a
+  bound on the rounding of the difference under the root (`root_up` and `anc_of`, q.rs lines 275–284). The norms of
+  q_m and (q_⊥)_m in Lemma 1.7.2 are computed the same way, with their own rounding bounds (s1 and rp, q.rs lines 930
+  and 938). The bounds are counted in code comments (q.rs lines 279–281, 928–929 and 936–937), not in a written
+  source. At 8c0b316f9, which the referee read, ρ_⊥ = √max(‖q‖² − β², 0)·(1 + 10⁻¹²) + 10⁻¹², and likewise s1 and
+  rp, and that number was not always at least ‖q_⊥‖ (§1.9, defect 2, repaired).
 - *The support table.* lo_c and hi_c are stored as f32 on a grid of 2⁻¹⁵, 4 bytes a value in memory (`Index2::hi`,
-  `Index2::lo`), not 2 bytes each (Editor's query 15). Each is the exact f64
-  extreme moved outward by 10⁻⁹ and then rounded outward to the grid (`bound_up`, `bound_down` in
-  `crates/liminal/src/v2/mod.rs`). The f32 screen in `support_bounds`, which recomputes in f64 every row within twice
+  `Index2::lo`, `crates/liminal/src/v2/mod.rs` lines 1236–1237), not 2 bytes each (Editor's query 15). Each is the
+  exact f64 extreme moved outward by 10⁻⁹ and then rounded outward to the grid (`bound_up`, `bound_down`, mod.rs lines
+  2028 and 2035). The f32 screen in `support_bounds` (mod.rs line 1993), which recomputes in f64 every row within twice
   the f32 error of the f32 extreme, is argued correctly for unit anchors and any summation order; the referee found no
-  error in it.
-- *The key and DA.* `rows_of` (`crates/liminal/src/v2/mod.rs` line 1583) computes â = x·m̂ in f64 from the f16 row and
-  the f64 direction m̂ = m/‖m‖ of the stored centre, stores round(clamp(â, −1, 1)·32767) as an i16 (line 1589), and
-  sorts the cluster by (stored key, row). DA = 0.5/32767 + 10⁻⁷ is half the key's quantum plus 10⁻⁷. The clamp is
-  §1.9, defect 1.
-- *x₂* = 1 + max over rows of (‖x‖² − 1)·(1 + 10⁻⁹) + 10⁻¹², and never below 1 + 10⁻¹², from the f16 rows in f64.
-- *The sorted range.* `sorted_range2` (q.rs line 715) solves U ≥ t and L < t in the closed forms of Lemma 1.7.3
-  (`sup_set`, `inf_set`, `isect`) and takes
+  error in it. These functions are unchanged since 8c0b316f9.
+- *The key and DA.* `rows_of` (mod.rs line 1601) computes â = x·m̂ in f64 from the f16 row and the f64 direction
+  m̂ = m/‖m‖ of the stored centre, stores round(clamp(â, −1, 1)·32767) as an i16 and the excess max(0, |â| − 1),
+  rounded up (`key_of`, index.rs lines 13–17, called at mod.rs line 1607), and sorts the cluster by (stored key, row).
+  The cluster keeps κ_c, the largest excess, and its key error bound is DA + κ_c (`Cl2::da`, mod.rs lines 1281–1285),
+  with DA = 0.5/32767 + 5·10⁻⁷, half the key's quantum plus 5·10⁻⁷ (index.rs line 6). A cluster with no clamped row
+  has κ_c = 0. At 8c0b316f9, which the referees read, DA = 0.5/32767 + 10⁻⁷ and the clamp was not allowed for (§1.9,
+  defect 1, repaired).
+- *x₂* = 1 + max over rows of (‖x‖² − 1)·(1 + 10⁻⁹) + 10⁻¹², and never below 1 + 10⁻¹², from the f16 rows in f64
+  (mod.rs line 2293).
+- *The sorted range.* `sorted_range2` (q.rs line 942) solves U ≥ t and L < t in the closed forms of Lemma 1.7.3
+  (`sup_set`, `inf_set`, `isect`, q.rs lines 803, 824 and 845, unchanged since 8c0b316f9) and takes
 
-      J_U = cl{U₁ ≥ t − 10⁻⁹} ∩ cl{U₂ ≥ t − 10⁻⁹},    J_L = cl{L₁ < t + 10⁻⁹} ∩ cl{L₂ < t + 10⁻⁹},    δ_â = DA + 10⁻⁹,
+      J_U = cl{U₁ ≥ t − 10⁻⁹} ∩ cl{U₂ ≥ t − 10⁻⁹},    J_L = cl{L₁ < t + 10⁻⁹} ∩ cl{L₂ < t + 10⁻⁹},    δ_â = DA + κ_c + 10⁻⁹,
 
   so it puts 10⁻⁹ on the threshold as well as widening the key interval. It then finds the rows whose stored key lies
-  in J_U⁺ and in J_L⁺ with two `partition_point` calls each. Lemma 1.7.4 then applies under two hypotheses that the code
-  does not secure in every case: |ã − â| ≤ DA, which the clamp of the key breaks (§1.9, defect 1), and the outward
-  rounding of the bounds' constants, which the square roots of cancelling differences break (§1.9, defect 2).
-- *The norm sort.* `NuCut` takes the tighter of the bounds for three values of α, α ∈ {qv·mv/‖mv‖², q·m/‖m‖², 0} (q.rs
-  line 634, with qv and mv the query and centre in the group's coordinates). The index as measured sorts by the stored
-  key ã: `research/dual-basis-prototype/REPORT.md` §7 lists the ν-sort as not run natively, and `design/system.md` does
-  not use it. With it, the support table and its anchors could be dropped.
+  in J_U⁺ and in J_L⁺ with two `partition_point` calls each. Lemma 1.7.4 applies under two hypotheses: |ã − â| ≤
+  DA + κ_c, which κ_c secures for clamped keys, and the outward rounding of the bounds' constants, which the rounding
+  bounds under the roots secure if their counts hold. At 8c0b316f9, which the referees read, δ_â = DA + 10⁻⁹ and the
+  code secured neither in every case (§1.9, defects 1 and 2).
+- *The norm sort.* `NuCut` (q.rs line 860) takes the tighter of the bounds for three values of α,
+  α ∈ {qv·mv/‖mv‖², q·m/‖m‖², 0} (q.rs line 874, with qv and mv the query and centre in the group's coordinates), with
+  b_min and b_max widened by ‖m‖·(DA + κ_c) (mod.rs lines 2304–2305) and r_max computed from the keys less DA + κ_c
+  (mod.rs lines 1928–1931). The index as measured sorts by the stored key ã: `research/dual-basis-prototype/REPORT.md`
+  §7 lists the ν-sort as not run natively, and `design/system.md` does not use it. With it, the support table and its
+  anchors could be dropped.
+- *Intervals returned in f32* with the rows taken in by the key, the norm sort or the support table are rounded outward
+  from f64 (`f32_outward`, q.rs line 3258; commit fe17620). At 8c0b316f9 they were rounded to nearest, so a tight upper
+  bound could fall below the row's exact score, which exact k-NN's selection relies on.
 - *e_inv* does not bound the rounding of z̃, so the hypothesis ‖ε‖ ≤ e_inv‖r‖ of Proposition 1.7.5 is not
-  established as a bound (§1.9, defect 7).
+  established as a bound (§1.9, defect 7, open).
 - *The centre's 8 bits* have no effect on soundness, because the key, q·m and p̂·m̂ all use the same stored centre and
-  the same m̂ = m/‖m‖ in f64.
+  the same m̂ = m/‖m‖ in f64. A fit with a zero centre, or one of norm above 1.09, is refused when it is read
+  (`centres_of`, index.rs lines 118–135).
 
 *Measured* [measured]. The cut and the range decide many rows for in-distribution queries and few for OOD ones; the
 support table matters, and the norm sort does at least as well as the table, in exact coordinates.
@@ -1351,11 +1410,14 @@ chapter's statements, or not in every case, and the partition experiment found a
 summarises them; each entry gives what the code does, the breaking input, the proposed repair and what would settle it
 on a binary.
 
-*Which code.* Defects 1–7 describe the code at commit 8c0b316f9, which the referees read
-(`program/kernel/referee-range.md`, `program/kernel/referee-kernel.md`); file paths are given in today's layout, and
-line numbers are those of that commit (Editor's query 22 records what has changed since). Defect 8 is from
+*Which code.* This section describes the code at commit 041729cf3, whose `crates/` tree last changed at 01cb27929; the
+code moved from `rust/` to `crates/liminal/` in commits fac1137 and a129227. Each defect's account of what the code
+did, its breaking input and its counts are the referees' record of the code at commit 8c0b316f9, which they read
+(`program/kernel/referee-range.md`, `program/kernel/referee-kernel.md`), with file paths in today's layout and line
+numbers of that commit. Each entry then ends with its status at 041729cf3, with today's lines. Defect 8 is from
 `program/partition/experiment/RESULTS.md`. All eight were passed to the implementing session on 21 November 2026. None
-is repaired at commit 8c0b316f9.
+is repaired at 8c0b316f9. At 041729cf3 defects 1–6 are repaired, all by the merge a351f13 of 21 November 2026
+("fix/soundness-corners"), defect 7 is open, and defect 8 has changed with the grouping rule (Editor's query 22).
 
 *Evidence.* Defects 1–7 are [model]: they rest on the referees' reading of the code and, for defects 1, 2, 3 and 5,
 on float64 or numpy transcriptions of it, and none was reproduced in a binary. In each
@@ -1368,16 +1430,16 @@ answer sizes (`referee-range.md`, "Not settled without the binary or the data", 
 verify run on a purpose-built index that could confirm defect 1 in the certificate, though a zero there would not clear
 it (entry 1 below).
 
-| Defect | What it can break | Seen on a real index? | Proposed repair |
-|---|---|---|---|
-| 1. The key clamp | cut, range, norm sort and certificate, for rows with \|x·m̂\| > 1 + DA | No, on eight built indexes | add each cluster's largest clamp excess to its key allowance |
-| 2. The square root of a cancelling difference | cut and range, when ρ_⊥ or ‖q_m‖ is near 0 | Not tested | add the rounding error before the root |
-| 3. The missing unit-count guard | the compare, for 128 units or more | No: shipped levels have at most 64 | assert at most 127 (or 64) units |
-| 4. The NaN threshold | a query with t = NaN takes in rows wrongly | Not run | send NaN to TMAX, or refuse it |
-| 5. The m·r allowance | the certificate's fixed term, when \|α\|·‖m‖ > 23 | Not measured | DA = 0.5/32767 + 3·10⁻⁷ |
-| 6. The table cache keyed by level only | tables with the wrong step | Unreachable | assert the cached step is σ |
-| 7. e_inv does not bound the rounding of z̃ | Lemma 1.2.2 and Proposition 1.7.5's hypothesis | No breaking input | (editor) write the argument, or widen e_inv |
-| 8. Groups with fewer rows than the dimension | bytes read, not soundness | Yes, on a 200k sample | (editor) at least 3n fit rows a group |
+| Defect | What it can break | Seen on a real index? | Proposed repair | Status at 041729cf3 |
+|---|---|---|---|---|
+| 1. The key clamp | cut, range, norm sort and certificate, for rows with \|x·m̂\| > 1 + DA | No, on eight built indexes | add each cluster's largest clamp excess to its key allowance | repaired (30510af, fb4c5b2), as proposed |
+| 2. The square root of a cancelling difference | cut and range, when ρ_⊥ or ‖q_m‖ is near 0 | Not tested | add the rounding error before the root | repaired (0b69ff3), as proposed |
+| 3. The missing unit-count guard | the compare, for 128 units or more | No: shipped levels have at most 64 | assert at most 127 (or 64) units | repaired (ef7e3ce): at most 64, and refused at build |
+| 4. The NaN threshold | a query with t = NaN takes in rows wrongly | Not run | send NaN to TMAX, or refuse it | repaired (20a52f0): refused at every threshold entry |
+| 5. The m·r allowance | the certificate's fixed term, when \|α\|·‖m‖ > 23 | Not measured | DA = 0.5/32767 + 3·10⁻⁷ | repaired (a99c883), otherwise: 5·10⁻⁷ and centre norms at most 1.09 |
+| 6. The table cache keyed by level only | tables with the wrong step | Unreachable | assert the cached step is σ | repaired (c94b9a2), as proposed |
+| 7. e_inv does not bound the rounding of z̃ | Lemma 1.2.2 and Proposition 1.7.5's hypothesis | No breaking input | (editor) write the argument, or widen e_inv | open |
+| 8. Groups with fewer rows than the dimension | bytes read, not soundness | Yes, on a 200k sample | (editor) at least 3n fit rows a group | changed (037653e): far larger groups by default; no floor |
 
 1. **The key clamp** (`referee-range.md` F1, F2, F6, F7; `referee-kernel.md` §3e (b), finding K3). The two referees
    found this defect independently.
@@ -1424,6 +1486,21 @@ it (entry 1 below).
      verify mode (`--v2 --index <dir> --in-memory verify`), reading `cert_viol`, `viol_det`, `viol_rand` and the wrong
      in and out counts. A non-zero `cert_viol` or `viol_rand` on those rows confirms the defect; zero does not clear it,
      because the violation needs a threshold within about 10⁻⁴ of the row's score.
+   - *At 041729cf3: repaired*, by commit 30510af, with fb4c5b2 writing the bound once. `key_of`
+     (`crates/liminal/src/index.rs` lines 13–17) returns with each key the excess max(0, |â| − 1) of the computed â,
+     rounded up; `rows_of` keeps the cluster's largest, κ_c (`crates/liminal/src/v2/mod.rs` lines 1604–1609), which is
+     stored with the cluster (`Cl2::kx`; store format 11). Every reader of the key allows DA + κ_c (`Cl2::da`, mod.rs
+     lines 1281–1285): the sorted range and the key interval (`Cut::da`, `crates/liminal/src/v2/q.rs` lines 939, 945
+     and 975), r_max (mod.rs lines 1928–1931), b_min and b_max (mod.rs lines 2304–2305), and the levels' fixed term
+     (q.rs line 792), which the randomised levels and the f32 path also read. This is the kernel referee's second
+     repair, the one the owner chose. By the editor's reading it closes the defect: |ã − â| ≤ DA + κ_c for every row,
+     the rounding of â in f64 being far inside DA. The test `keys_clamped_past_da_are_allowed_for`
+     (`crates/liminal/src/v2/e2e.rs` line 1419) plants rows of norm 1.0002 to 1.0003 along a centre, with the query
+     along it and thresholds at their exact scores, and checks every plan's answer and intervals, each row's key bounds
+     with and without the norm sort, and k-NN; the editor did not run it. With the defect repaired, the hypotheses
+     that the clamp broke, |ã − â| ≤ δ_â in Lemma 1.7.4, b_min ≤ m·r ≤ b_max and r_max ≥ ‖r‖ in Proposition 1.7.5,
+     and the key's share of h_fix in 1.2.3, now hold for the build, the last with DA + κ_c in place of DA (Editor's
+     query 26). No tag changes.
 
 2. **The square root of a cancelling difference** (`referee-range.md` F3).
    - *What the code does.* ρ_⊥ = √max(‖q‖² − β², 0)·(1 + 10⁻¹²) + 10⁻¹² (`anc_of`, `crates/liminal/src/v2/q.rs` line 182), and
@@ -1452,6 +1529,18 @@ it (entry 1 below).
    - *What would settle it on a binary.* A unit test of `support_pre` with the query equal to a centre's int8 vector
      and a top row placed just under a grid point of the table, as in `range_corner_c.py`. Verify mode does not reach
      it.
+   - *At 041729cf3: repaired*, by commit 0b69ff3, with the referee's repair. `root_up(d, slack)` =
+     √(max(d, 0) + slack)·(1 + 10⁻¹²) (`crates/liminal/src/v2/q.rs` lines 275–277) puts a bound on the difference's
+     rounding under the root: (4n + 16)·2⁻⁵³·‖q‖² + 2·10⁻¹²·β² for ρ_⊥ (`anc_of`, lines 282–284), the referee's form
+     with c·n replaced by 4n + 16; (4n + 16)·2⁻⁵³·‖q‖² for s1 (line 930); and 2|rm|·(3n + 8)·2⁻⁵³·‖q‖ +
+     6·2⁻⁵³·(ρ_⊥² + rm²) for rp (line 938), the referee's 2|rm| times the error of rm plus the rounding of the squares.
+     The absolute 10⁻¹² outside the root is gone. The test `a_query_along_an_anchor_keeps_a_cluster_whose_top_row_matches`
+     (`crates/liminal/src/v2/e2e.rs` line 1481) is the referee's unit test; the editor did not run it. By the editor's
+     reading the repair closes the defect if the rounding counts hold. They are written in code comments (q.rs lines
+     279–281, 928–929 and 936–937) and not in a written source, like the other floating-point allowances. Queries are
+     now scaled to a norm near 1 (§1.1, As built), so ‖q‖ in these terms is at most 2^½. With the counts, the
+     hypotheses of Proposition 1.7.1 and Lemma 1.7.2, ρ_⊥ ≥ ‖q_⊥‖ and the constants rounded outward, hold for the build.
+     No tag changes.
 
 3. **The missing unit-count guard** (`referee-kernel.md` §3a, finding K1).
    - *What the code does.* "At most 64 deterministic units" is asserted only in `int_sigma` (`crates/liminal/src/v2/kern.rs`
@@ -1469,6 +1558,14 @@ it (entry 1 below).
    - *What would settle it on a binary.* Verify mode cannot show it in practice, because it needs a low-word sum above
      32,512. Extending the crate test `two_word_compare_matches_i64` to Ls ≤ 255·units for the largest unit count a
      build accepts would.
+   - *At 041729cf3: repaired*, by commit ef7e3ce, with the referee's repair in its "at most 64" form and its
+     alternative together. `det_units` (`crates/liminal/src/v2/kern.rs` lines 418–422) asserts at most
+     DET_UNITS_MAX = 64 units (line 409) on both integer paths, from `int_sigma` (line 428) and from `CQ2::enable_int`
+     (`crates/liminal/src/v2/q.rs` line 717), and the build refuses deterministic levels that end past 32 bytes
+     (`crates/liminal/src/v2/mod.rs` lines 2420–2423). `two_word_compare_matches_i64` (kern.rs line 1118) draws Ls up
+     to DET_UNITS_MAX·255. By the editor's reading this closes the defect: the hypothesis of Proposition 1.6.7, at
+     most 64 units, now holds on every integer path, and the 127-unit extension after it is not needed by the build.
+     No tag changes.
 
 4. **The NaN threshold** (`referee-kernel.md` §3b, finding K2; edge, low).
    - *What the code does.* `int_thresholds` clamps as min(max(v, TMIN), TMAX) with x86 semantics
@@ -1485,6 +1582,15 @@ it (entry 1 below).
      TMAX, or refuse a NaN threshold at the entry.
    - *What would settle it on a binary.* The report names no test. The editor's reading is that one threshold query
      with t = NaN on any index, through the integer path, would show it.
+   - *At 041729cf3: repaired*, by commit 20a52f0, with b0a4cb2 for the Python binding, by the referee's second repair.
+     `threshold_ok` and `check_threshold` (`crates/liminal/src/v2/q.rs` lines 3263–3277) refuse t = NaN at the entry
+     of `threshold2` (line 3280), `run_planned` (line 3318), `scan_visible` (line 2792) and the approximate threshold
+     query (`crates/liminal/src/v2/adaptive.rs` line 912); the binding raises ValueError. The clamp in
+     `int_thresholds` is unchanged and still sends NaN to TMIN (`crates/liminal/src/v2/kern.rs` lines 534 and 564), so
+     only a caller of the public `run_cluster` (q.rs line 1541) with t = NaN in threshold mode could still reach it;
+     no entry of the library does. The test `a_nan_threshold_is_refused` (`crates/liminal/src/v2/e2e.rs` line 117)
+     checks the refusal; the editor did not run it. By the editor's reading this closes the defect for every
+     threshold query. Lemma 1.6.2 and Theorem 1.6.4 take finite inputs, which the refusal secures. No tag changes.
 
 5. **The m·r allowance** (`referee-kernel.md` §3e (a), finding K4; a small gap).
    - *What the code does.* m·r = fl32(‖m‖₃₂·(ã) − ‖m‖₃₂²) from the key, with the f32 centre norm, and its allowance in
@@ -1496,6 +1602,19 @@ it (entry 1 below).
    - *Repair proposed.* DA = 0.5/32767 + 3·10⁻⁷.
    - *What would settle it on a binary.* Print the largest |α|·‖m‖ over opened clusters on the text queries. Above 23
      the float share of the m·r allowance is short.
+   - *At 041729cf3: repaired*, by commit a99c883, with 1a1a69a and 803c217 for the refusal, by a repair other than
+     the referee's. DA = 0.5/32767 + 5·10⁻⁷ (`crates/liminal/src/index.rs` line 6), and a fit with a centre norm
+     above CENTRE_NORM_MAX = 1.09 is refused wherever a fit is read (`centres_of`, index.rs lines 10 and 118–135). The
+     code's comment (index.rs lines 4–5) bounds the f32 evaluation of m·r by 4·2⁻²⁴·(1 + ‖m‖)·‖m‖, which 5·10⁻⁷·‖m‖
+     covers while ‖m‖ ≤ 1.09; commit a99c883 reports a sweep over every key that reached 4.3·10⁻⁷·‖m‖ for centre
+     norms just above 1. That is more than the referee's 2.7·10⁻⁷ over 404 centre norms [model], and more than its
+     proposed 3·10⁻⁷, so by the commit's sweep the referee's repair would have fallen short there. The fixed term is
+     |α|·‖m‖·(DA + κ_c) + e_inv·(‖q‖ + |α|·‖m‖)·r_max + 4·10⁻⁶ (`crates/liminal/src/v2/q.rs` line 792). The float
+     share of the m·r error is now inside |α|·‖m‖·DA for every α, so the limit |α|·‖m‖ ≤ 23 no longer applies and the
+     4·10⁻⁶ is not drawn on for it. By the editor's reading this closes the defect, given the comment's bound, a first
+     order count that no written source proves. The test `centres_past_the_norm_the_key_covers_are_refused`
+     (`crates/liminal/src/v2/e2e.rs` line 1559) checks the refusal; the editor did not run it. The m·r share of h_fix in
+     1.2.3 now holds for the build with DA + κ_c in place of DA (Editor's query 26). No tag changes.
 
 6. **The table cache keyed by level only** (`referee-kernel.md` §4; latent).
    - *What the code does.* `cq.luts[l]` (`crates/liminal/src/v2/q.rs` lines 1369–1384) caches a cluster's tables by level only.
@@ -1506,6 +1625,11 @@ it (entry 1 below).
      call sites never enable the integer path. The finding is from reading the code.
    - *Repair proposed.* Assert that a cached deterministic table's step equals σ, which would make the reuse impossible.
    - *What would settle it on a binary.* No input reaches it; the assertion would keep it unreachable.
+   - *At 041729cf3: repaired*, by commit c94b9a2, with the referee's repair. `run_cluster` asserts on the integer path
+     that every cached deterministic table's step equals σ (`crates/liminal/src/v2/q.rs` line 1696; the cache is lines
+     1679–1694). A reuse of the kind described would now stop the query rather than decide with the wrong step, so
+     Lemma 1.6.1's tables are those of step σ whenever the integer path decides. Closed, by the editor's reading. No
+     tag changes.
 
 7. **e_inv does not bound the rounding of z̃** (`referee-range.md` F8).
    - *What the code does.* e_inv = (the computed Frobenius defect of V·X)·(1 + 10⁻⁶) + 10⁻¹² (`crates/liminal/src/v2/mod.rs`
@@ -1520,6 +1644,10 @@ it (entry 1 below).
    - *What would settle it on a binary.* The report names nothing. The editor's reading is that only the written
      argument settles it, and that a measurement on the binary would show the size of the rounding against the margins
      that absorb it.
+   - *At 041729cf3: open.* e_inv is computed as before (`crates/liminal/src/v2/mod.rs` line 753; `defect` unchanged),
+     and the margins that absorb the missing rounding are unchanged: the +10⁻⁹ in `NuCut`'s E_α
+     (`crates/liminal/src/v2/q.rs` line 877) and the 4·10⁻⁶ in the levels' fixed term (q.rs line 792). No commit
+     between 8c0b316f9 and 041729cf3 touches the point.
 
 8. **Groups with fewer rows than the dimension** (`program/partition/experiment/RESULTS.md`, item 1 notes, item 2 "Where
    the coding spread comes from", and "Limits of the evidence").
@@ -1540,9 +1668,19 @@ it (entry 1 below).
      such a floor in `fit.py` would be one repair.
    - *What would settle it on a binary.* The source names nothing. The editor's reading is that the group sizes of the
      1M index's fit show whether any group there has fewer than n rows.
+   - *At 041729cf3: changed, not repaired.* Commit 037653e, which 8c0b316f9 does not contain, changed the default
+     (`by-n`) group count to G = round(N/(0.5·n²)), clamped to [1, K] (`groups_for`, `crates/liminal/tools/rules.py`
+     lines 16–23; `Groups::ByN` and GROUP_KAPPA = 0.5, `crates/liminal/src/fit.rs` lines 30 and 50). That is about
+     0.5·n² rows a group on average, 294,912 at n = 768, so a 1M index gets 3 groups, against 64 under the earlier
+     rule, and the experiment's 200,000-row sample 1, against its G = 12. The earlier rule survives only as `by-k8`, with at most
+     K/8 groups, or a fixed G. Groups are still found by k-means on the unit centre directions with no floor on their
+     size (`crates/liminal/tools/fit.py` lines 229–230), and no floor of 3n fit rows was added. So the case measured is
+     no longer the default, but a group with fewer than n rows remains possible whenever G ≥ 2 and k-means leaves a
+     group small. The 1M index described in chapter 0 (G = 64) was built under the earlier rule.
 
-A further precondition that the code does not assert, the largest decoded coordinate value behind e_fl, is recorded
-in §1.2's As built; the kernel referee did not list it as a finding.
+A further precondition that the code at 8c0b316f9 did not assert, the largest decoded coordinate value behind e_fl,
+is recorded in §1.2's As built; the kernel referee did not list it as a finding. At 041729cf3 the build asserts it
+below DECODED_MAX = 3.5 (`crates/liminal/src/v2/mod.rs` lines 270 and 297; commit a99c883).
 
 ### 1.10 Prior work
 
@@ -1586,8 +1724,11 @@ mean of §1.3 are used in the sources without a citation.
 - *Unwritten allowances.* The floating-point allowances of the f32 certificate (1.2.3: e_fl, `edet`, `fl` and the
   constant 4·10⁻⁶), the float32 rounding bound of the full-vector step and the two-norm bound of Proposition 1.2.5 need
   written proofs. The integer kernel's own allowances (thresholds, margins, tables) are argued in §1.6, and parts of
-  e_fl and h_fix are argued in §1.2's As built under conditions the code does not assert.
-- *Defects.* The eight defects of §1.9 are open at commit 8c0b316f9.
+  e_fl and h_fix are argued in §1.2's As built under conditions the code at 041729cf3 asserts or covers. The rounding
+  bounds now put under the roots of the cut and the range, and the bound on the f32 evaluation of m·r behind DA, are
+  likewise counted only in code comments.
+- *Defects.* Of the eight defects of §1.9, all open at commit 8c0b316f9, six are repaired at 041729cf3; defect 7
+  (e_inv) is open, and defect 8 (small groups) has changed with the grouping rule and has no floor.
 - *The ν-sort* of Proposition 1.7.5 has not been run natively. It would remove the support table, whose size and anchor
   ratio at 10⁹ rows are unresolved (`research/design-review/REPORT.md` §1.3), and the atomic widening of the table on
   insert.
@@ -1722,13 +1863,18 @@ mean of §1.3 are used in the sources without a citation.
     (`program/partition/NOTEBOOK.md`) and from `RESULTS.md`. Neither gives line numbers for `fit.py` or
     `crates/liminal/tools/rules.py`, nor the size of the eigenvalue floor in the build's fit (the experiment's own model floors
     at 10⁻¹² of the largest, `EXPERIMENT-SPEC.md`), so this chapter gives neither.
-22. The *As built* blocks and §1.9 describe the code at commit 8c0b316f9, which both kernel-track referees read, while
-    their file paths are given in today's layout. A reviewer reading the code at the head of the branch on 24 November
-    2026 found it changed: DA = 0.5/32767 + 5·10⁻⁷ (`crates/liminal/src/index.rs` line 6, with a comment that it covers
-    the f32 evaluation of m·r up to a centre norm of 1.09); the fixed term uses DA plus a per-cluster key-clamp excess
-    (`v2/mod.rs` line 1283); and the largest decoded coordinate value, 3.5, is asserted (`v2/mod.rs` lines 270 and 297).
-    Defects 1 and 5 and the condition on e_fl in §1.2's As built may therefore be repaired at that head. The chapter has
-    not been re-read against it, and the line numbers it cites are those of commit 8c0b316f9.
+22. The *As built* blocks and §1.9 described the code at commit 8c0b316f9, which both kernel-track referees read, and a
+    reviewer found the code at the branch head changed (a wider DA, a per-cluster key-clamp excess, an asserted largest
+    decoded value). *Settled, 24 November 2026.* The editor read the code at 041729cf3 (its `crates/` tree last changed
+    at 01cb27929) for everything the As-built blocks of §§1.1, 1.2, 1.6 and 1.7, §1.9 and the defects cite, and the
+    history from 8c0b316f9 (`git log 8c0b316f9..041729cf3 -- crates rust`), in which the repairs are the merge a351f13
+    of 21 November 2026. The blocks now describe 041729cf3 with its line numbers, and keep 8c0b316f9's behaviour only
+    where a referee's finding rests on it. Defects 1–6 are repaired, defect 7 is open and defect 8 has changed (§1.9,
+    with the commit and evidence for each). The kernel's arithmetic analysed in §1.6 is unchanged; only the unit-count
+    guard and the dial's source changed (§1.6, As built). 1.2.3's three conditions are now asserted or covered (§1.2,
+    As built). Two points are carried to queries 26 and 27. Not determined: the end-to-end tests of the repairs were
+    not run, for want of the uncommitted test arrays, and the rounding counts behind the repairs of defects 2 and 5 are
+    code comments, not written proofs.
 23. Proposition 1.3.1 needs Σ_Q positive definite for Σ_Q^(−½) to exist, and Σ_R non-singular for the minimiser M to
     be positive definite. Neither the source nor the statement says so; the fit's ridge makes Σ_Q positive definite in
     the build.
@@ -1737,6 +1883,21 @@ mean of §1.3 are used in the sources without a citation.
     (`referee-kernel.md` §1, §3d), so the code's δ_ℓ covers it, but the hypothesis as stated asks for the exact sum.
     The one-line repair: require δ_ℓ ≥ Σ δ_u + |B_ℓ − Σ b_u| and apply the triangle inequality.
 25. Folded into query 16.
+26. 1.2.3 states h_fix = |α|·‖m‖·DA + e_inv·(‖q‖ + |α|·‖m‖)·r_max + 4·10⁻⁶ and cites `q.rs` line 574, which is the
+    code at 8c0b316f9, where DA = 0.5/32767 + 10⁻⁷. At 041729cf3 the fixed term is |α|·‖m‖·(DA + κ_c) + e_inv·(‖q‖ +
+    |α|·‖m‖)·r_max + 4·10⁻⁶ (`crates/liminal/src/v2/q.rs` line 792), with κ_c the cluster's key-clamp excess and
+    DA = 0.5/32767 + 5·10⁻⁷ (§1.1, As built). With κ_c the key's share is a bound for every row, which with DA alone it
+    was not (§1.9, defect 1), and the f32 evaluation of m·r needs no limit on |α|·‖m‖ (defect 5). So the statement's "as
+    built" form now reads differently from the build: read literally, with DA alone, it is the defective form. The
+    statement and its tag are left as they were. Whether 1.2.3 should be restated with DA + κ_c, and its gap
+    re-examined now that its conditions on η, the decoded values and m·r are asserted or covered, is for the next
+    referee.
+27. §1.6's conventions call ψ_ℓ "the caller's dial", and 1.2.3 says a caller may set it. At 041729cf3 the dial is held
+    per (query, cluster), and approximate k-NN sets it from its level-width rule, to a value in [0, 1] (§1.6, As
+    built). Theorem 1.6.4 is stated for any dial with ψ_ℓ ≤ ψ_max, so the integer decisions are still those the real
+    bound at that dial implies, and an OUT at ψ_ℓ < 1 is a statistical exclusion, as the theorem says. What the
+    level-width rule's exclusions guarantee is not this chapter's question (chapter 5). The wording "the caller's" is
+    narrower than the build; the statements are unchanged.
 
 ### Symbols
 
