@@ -4,9 +4,9 @@ Chapters 1 and 3 give the certificates: after reading part of a row, a query hol
 it stops reading the row once the interval lies wholly on one side of the threshold t. This chapter asks what that rule
 costs, and how the cost grows with the number of rows N.
 
-The central idea is simple. Call the distance from a row's score to the edge of its interval on the threshold's side the **slack**.
-A row whose score lies a distance δ below t is decided at the first level whose slack is less than δ. So a row far from
-the threshold is decided cheaply, and a row close to it must be read deeply. The rows a level leaves undecided are those
+The central idea is simple. Call the distance from a row's score to the edge of its interval on the threshold's side
+the **slack**. A row whose score lies a distance Δs below t is decided at the first level whose slack is less than Δs.
+So a row far from the threshold is decided cheaply, and a row close to it must be read deeply. The rows a level leaves undecided are those
 within its slack of t, a thin **shell** around the threshold (figure 4.1), and the bytes a query reads are a sum over
 levels of the level's bytes times the number of rows in the previous level's shell (Lemma 4.4).
 
@@ -19,10 +19,9 @@ since cosines are bounded, that number is eventually a fixed share of N: a level
 asymptotically linear (Theorem 4.7). On the data the work is sublinear over the sizes that matter, because the tail has
 not yet ended and slack shrinks as clusters tighten with N, but only weakly so for OOD queries (figure 4.2).
 
-**Two parts.** Part I (§4.1–4.8) asks what a query must read as N grows, and whether any index could do better. Part
-II (§4.9) holds N fixed and asks how one row's bytes are best spent; the same shell count reappears there, in units of
-each row's own scale. The approximate mode obeys a different law, in different units on different data, so §4.7 states
-it apart from the exact path's.
+**Two parts.** Part I (§4.1–4.8) asks what a query must read as N grows; Part II (§4.9) holds N fixed and asks how one
+row's bytes are best spent. The approximate mode obeys a different law, in different units on different data, so §4.7
+states it apart from the exact path's.
 
 **Map of results.**
 
@@ -102,7 +101,7 @@ construction is written down, and `06-open-problems.md` lists the difference. Th
 reporting: research/reading-less/REPORT.md §1 and headline; no row of research/origins/FINDINGS.md or
 research/reading-less/REPORT.md counts the centres or the bases.
 
-*Measured* [measured]. The baseline at 1M BioCLIP-2 rows (n = 768), in-distribution queries (corpus rows), with the
+*Measured* [measured]. The baseline at 1M BioCLIP-2 rows (n = 768), item queries (in the corpus), with the
 approximations listed in research/origins/FINDINGS.md §6.6 (research/origins/FINDINGS.md §1):
 
 | Threshold t | 0.95 | 0.9 | 0.8 | 0.7 |
@@ -113,13 +112,14 @@ approximations listed in research/origins/FINDINGS.md §6.6 (research/origins/FI
 | Dataset read, d = 0.05 | 0.31% | 0.44% | 1.28% | 3.90% |
 
 research/reading-less/REPORT.md §1 states that the baseline is 1,200 to 1,900 times above the bound, without saying
-which baseline or which rows (Editor's query 16).
+which baseline or which rows (Editor's query 16). The centres read (K·2n bytes, 0.1% of the dataset at 1,000 rows a
+cluster) are as large as what the support table saves (research/reading-less/REPORT.md, headline; 200,000 rows).
 
 ### 4.2 Lower bounds
 
 Could any index make exact search grow slowly? Unconditional cell-probe bounds are too weak to tell. A bound conditional
 on SETH (Proposition 4.2) says a sublinear index with a polynomial build would refute a standard conjecture, and the
-bounds for restricted models matching the families tried say those families are near-linear on OOD queries. A last
+bounds for restricted models matching the families tried say or suggest that those families are near-linear on OOD queries. A last
 result bounds storage, not reads.
 
 #### Unconditional bounds
@@ -213,15 +213,16 @@ unchecked]; Afshani and Cheng: ref. 20, abstract and §1.2 read; the caveat of a
 research/reading-less/REPORT.md §2 (Editor's query 7); chapter 2's Proposition 2.10 is the same result from the same
 source.
 
-*Measured* [measured]. On this data the restricted models' guarantees are vacuous, and only in-distribution queries
-escape near-linear growth.
+*Measured* [measured]. On this data the low-dimension guarantees are vacuous and the pivot dimension is in the hundreds;
+only in-distribution queries escape near-linear growth.
 
-- The Chávez intrinsic dimension on the 1M sample is 279 for OOD queries (text prompts) and 92 for in-distribution ones
-  (corpus rows) (research/sublinear/REPORT.md §3.4, `tail.py` → `tail.txt`).
-- At the 10th neighbour C_exp is 4,050 for in-distribution queries (median) and N/k, the largest value possible, for
+- The Chávez intrinsic dimension on the 1M sample is 279 for OOD queries (text prompts) and 92 for item queries (held
+  out) (research/sublinear/REPORT.md §3.4, `tail.py` → `tail.txt`).
+- At the 10th neighbour C_exp is 4,050 for item queries (held out; median) and N/k, the largest value possible, for
   OOD ones (§3.4).
-- Exponents of work in N are 0.49 to 0.64 for in-distribution queries and 0.91 to 0.93 for OOD ones, whose
-  10th-neighbour distance is 0.75 and falls only as N^(−0.015) (§3.4; §4.4 gives the runs).
+- The first pass's exponents in N at k = 10 (range, and range and table) are 0.49 to 0.64 for item queries (held out)
+  and 0.91 to 0.93 for OOD ones, whose 10th-neighbour distance is 0.75 and falls only as N^(−0.015) (§3.4; §4.4 gives
+  the runs).
 - 91% of rows have e_i > 0.05 and 66% have e_i > 0.1 (research/reading-less/REPORT.md §2, 200,000 rows, n = 768).
 
 ### 4.3 The cost law of the design
@@ -298,8 +299,9 @@ intervals from each row's own stream plus shared summaries, total work is at lea
 per-row code needs to bring its slack below that row's distance from the threshold, and by Theorem 4.7 that sum is
 linear in N at fixed k once t_N has reached the top of the score range.
 
-*Argument.* Chapter 2's Corollary 2.4 (with its Proposition 2.8, which is chapter 1's Proposition 1.8.2) says that a
-shared summary of B_s bits over N_g members is worth B_s/N_g bits a member. Reading it costs the query B_s bits, so
+*Argument.* Chapter 2's Corollary 2.4 says that a shared summary of B_s bits over N_g members is worth B_s/N_g bits a
+member, and its Proposition 2.8 (chapter 1's Proposition 1.8.2) that a grouping into K clusters is worth at most log₂K
+bits a row. Reading it costs the query B_s bits, so
 shared structure does not lower the bits read per decided member. *Gap, named by the source:* the floors are stated for
 mean widths under a distribution, not row by row, so the sum over rows is not yet a theorem.
 
