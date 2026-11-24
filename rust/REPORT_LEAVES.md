@@ -560,3 +560,120 @@ image slope further:
 - a cheaper level width for leaves.
 
 At 4.82M, with only two leaves a parent, it is not yet worth having.
+
+## Phase 3: leaves coded about their own centres; the leaf cut off by default
+
+Commit `df7833774`. Results are in `results/leaves/phase3/`. All of it was timed on a quiet machine on 2026-11-24, on
+core 11, with builds on cores 0 to 10.
+
+### Design: what has to be per leaf, and what I built
+
+For a leaf's rows to be coded about the leaf's own centre, everything the codes and the exact path read about a
+cluster has to be the leaf's:
+- the key (the projection on the centre direction, which also sets each row's item scale for decoding);
+- the residual codes and their escapes;
+- the per-cluster record (`Cl2`: centre norm, `V_q^T m`, level bounds, the clamp excess, rmax);
+- the centre's level tables;
+- the W2 forms, and the order state;
+- the support-table row, and the cut.
+
+That is a whole cluster. The only part of the parent left is the group (the basis) and its role as a routing unit.
+So the simplest correct build is not a second layout inside the cluster. It is a fit whose clusters are the leaves,
+with the parents kept for routing only:
+- **`tools/leaf_fit.py SRC DST --leaf 2000`** splits every cluster of a fit into k-means leaves (k-means++ seeding, at
+  most 20 Lloyd iterations, round(S / 2,000) leaves). It reorders the rows inside the parent's block of Xs.npy, writes
+  the leaves as the fit's clusters (centres as int8 with a scale, as fit.py stores them, each in its parent's group),
+  and keeps the parents as `routing_first.npy`, `routing_mq8.npy` and `routing_msc.npy`. It takes 12 s at 1M and 25 s
+  at 2M (numpy, mostly one core).
+- **`v2::leaf::Routing`**, attached at build and open when the fit has routing files. The approximate k-NN streams the
+  parents and reads their clusters, with phase 2's expansion and reach key (`adaptive.rs`: one parent level, whose
+  units are either leaves inside clusters or clusters inside routing parents).
+- **Every other path is the plain index's.** Exact and threshold queries cut, decode and certify each leaf as a
+  cluster, so they stay certified by construction. The tests run threshold queries with `verify` and k-NN against
+  brute force on an index with routing parents (`e2e::queries_on_leaves_answer_exactly`).
+- **What it costs.** In storage it costs what plain 2,000-row clusters cost: the same index size (2.133 against 2.133
+  GiB at 1M, 4.269 against 4.271 at 2M), plus the parents' centres and offsets (about 0.1 MB). Decoding works per row
+  exactly as in a plain index. The encode takes the same time as plain clusters (17.0 against 16.6 s at 1M, 26.9
+  against 26.6 at 2M), plus the leaf fit's 12 to 25 s. Above 4,096 leaves the build needs anchors, as plain clusters
+  do. The parents' centre directions are the natural anchors there; that is not built yet.
+
+**The cheaper fix (a level width per leaf without recoding) was not tried.** The W2 width models a row's coding error
+given its deviation from the centre it is coded about. For phase 2's leaves that centre is the parent's, so the
+parent's form already describes their rows. A per-leaf form along the leaf's directions would need sums per leaf
+taken against parent-centred codes, and I see no reason it would predict the error better. Recoding removes the
+mismatch instead, and the tables below show it does.
+
+**The per-leaf support bounds** (`BuildOptions::leaf_bounds`) and the leaf cut (`Plan::leaf_cut`) are now off by
+default. The options remain, in the bindings as well. At 1M to 2M the saving is small: 0.2 to 0.5 s of an 18 to
+30 s encode (1 to 3%), because with anchors equal to the parents' centres the leaf table is P x L. It grows as K x L,
+so the saving at 9.65M will be measured in phase 4a.
+
+### Results: ratio to plain 2,000-row clusters, time to recall 0.9 / 0.95 / 0.99
+
+`P2 leaves` are phase 2's leaves (runs inside 8,000-row clusters, coded about the parent). `P3 leaves` are this
+design (leaf clusters with 8,000-row routing parents). Both arms are from the same 8,000-row fit, run in this session.
+
+| dataset | filter | queries | plain 2,000 (ms) | P2 leaves | P3 leaves |
+|---|---|---|---|---|---|
+| LAION 0.96M | none | text | 0.293 / 0.553 / 2.46 | 1.30 / 1.19 / 1.02 | 1.33 / 1.11 / 0.87 |
+| LAION 0.96M | none | image | 0.167 / 0.247 / 0.581 | 1.17 / 1.32 / 1.05 | 1.06 / 1.04 / 0.95 |
+| LAION 1.93M | none | text | 0.378 / 0.724 / 3.45 | 1.15 / 1.02 / 1.18 | 1.10 / 0.98 / 1.39 |
+| LAION 1.93M | none | image | 0.217 / 0.290 / 0.493 | 1.12 / 1.61 / 3.58 | 1.03 / 1.15 / 1.58 |
+| laion-clip 1M | none | text | 0.387 / 0.626 / 2.09 | 1.07 / 1.18 / 1.12 | 1.12 / 1.25 / 1.13 |
+| laion-clip 1M | random-25 | text | 0.259 / 0.507 / 2.54 | 1.66 / 1.91 / 1.17 | 1.80 / 1.56 / 1.28 |
+| laion-clip 1M | region-25 | text | 0.507 / 1.01 / 3.07 | 1.48 / 1.55 / 1.99 | 1.43 / 1.36 / 1.01 |
+| yahoo 0.68M | none | all | 0.172 / 0.249 / 0.560 | 1.23 / 1.40 / 1.25 | 1.30 / 1.30 / 1.53 |
+| yahoo 0.68M | random-25 | all | 0.120 / 0.178 / 0.468 | 1.49 / 1.46 / 1.53 | 1.42 / 1.53 / 1.36 |
+| yahoo 0.68M | region-25 | all | 0.221 / 0.331 / 0.779 | 1.20 / 1.25 / 1.14 | 1.25 / 1.32 / 1.20 |
+
+**Recall 0.99 on image queries** (the coordinator's question). Recoding fixes most of phase 2's loss:
+- at 1.93M, P3 leaves take 1.58 times plain clusters' time, against 3.58 for P2 leaves;
+- at 0.96M they take 0.95 times, against 1.05.
+
+The recall at each psi shows where the improvement comes from (LAION 1.93M, image):
+
+| psi | plain 2,000 | P2 leaves | P3 leaves |
+|---|---|---|---|
+| 5 | 0.959 | 0.914 | 0.927 |
+| 6 | 0.990 | 0.954 | 0.977 |
+| 7 | 0.996 | 0.977 | 0.991 |
+| 8 | 0.998 | 0.985 | 0.995 |
+
+**What is left is the nesting.** Profiles at recall 0.95, LAION 1.93M:
+
+| | plain 2,000 | P2 leaves | P3 leaves |
+|---|---|---|---|
+| image: units read | 17.4 | 40.0 | 27.1 |
+| image: rows touched | 40k | 83k | 56k |
+| image: profiled us | 391 | 700 | 492 |
+| text: units read | 43 | 73 | 71 |
+| text: rows touched | 88k | 151k | 146k |
+| text: profiled us | 1,167 | 1,634 | 1,640 |
+
+- On image queries, recoding cut the extra rows from 2.0 times plain clusters' to 1.4 times.
+- On text queries it changed nothing: about 1.7 times either way. That comes from the partition, since leaves made
+  inside a parent cannot cross its boundary, not from the codes.
+- Centre scoring is 2 to 7% here in every arm, so at this N routing cannot pay for the nesting.
+
+**Exact and threshold queries** (ratio to plain 2,000-row clusters):
+
+| query | P2 leaves | P3 leaves |
+|---|---|---|
+| unfiltered (all four datasets) | 0.92 to 1.03 | 1.00 to 1.09 |
+| region-25, LAION | 1.13 to 1.14 | 1.06 |
+| region-25, yahoo | 1.11 to 1.12 | 1.10 to 1.12 |
+
+The P3 arm's exact path is a plain-cluster path, so it gives up the large parents' small unfiltered advantage. It
+closes part of the region-25 gap on LAION but not on yahoo. The leaf clusters are worse clusters than a flat
+2,000-row partition, so their own cut prunes less than plain clusters' cut does.
+
+### What phase 3 says
+
+- Coding leaves about their own centres is the fix for the recall lost at high psi: on image queries at recall 0.99,
+  1.58 times plain clusters instead of 3.58 at 1.93M.
+- At 1M to 2M neither leaf design beats plain 2,000-row clusters: 1.0 to 1.8 times, depending on dataset and filter.
+  The remaining cost is the nested partition, and at this N there is no routing cost for leaves to save.
+- Whether the P3 design keeps phase 2's win at 9.65M (where routing was 13 to 34% of a plain small-cluster query) is
+  for phase 4a.
+- Tests: 129 passed, plus the same 4 fixture-hash failures as the base (identical hashes). The leaf tests now cover
+  leaves with and without bounds, the leaf cut on and off, and routing parents.
