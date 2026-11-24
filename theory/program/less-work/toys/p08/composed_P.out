@@ -12,3 +12,7 @@ model P seed 0: N=200000 n=64 K1=100; parents' share theta_c=0.863
 
  F=64 cells a parent (about 31 rows)
   free cells, exact means : share 0.953 | rows .9: key only 335 (x7.31 fewer than parents' centre order), with exact spread 301 (x8.12) | B_leaf ratio predicts x3.87
+  free cells, leave-out   : rows .9 key only 370 (x1.11 of exact means); with leave-out spread 370 (x1.23 of exact mean and spread; x6.61 fewer than parents); mean shift of an answer cell's key 0.08 sd of the offsets' scores
+  free cells, noisy key   : rho_e=0.25: rows 575, keeps 0.73 of the log gain (model 0.78); rho_e=1.0: rows 1,020, keeps 0.44 of the log gain (model 0.47); rho_e=4.0: rows 1,781, keeps 0.16 of the log gain (model 0.18)
+  composed, G= 1, pooled spread per (group, codeword): rows .9 1,469 (x1.66 fewer than parents with spread)
+  composed, G= 1          : membership share 0.934, key share 0.916, heterogeneity 0.019, lambda 0.58 | rows .9: composed key 1,476 (x1.66), same cells exact mean 1,012 (x2.42); composed key + parent's spread 1,476 (x1.66), exact mean + exact spread 965 (x2.53) | B_leaf at key share predicts x2.10
