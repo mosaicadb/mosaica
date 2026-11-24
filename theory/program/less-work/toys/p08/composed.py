@@ -111,7 +111,11 @@ for F in (16, 64):
     sa = np.add.reduceat((S * isans)[:, np.argsort(free, kind="stable")], np.r_[0, np.cumsum(cnt)[:-1]], axis=1)
     mu_lo = (s1 - sa) / np.maximum(cq - na, 1)
     shift = ((mu - mu_lo)[na > 0] / np.sqrt(((mu - mup[:, lab // F]) ** 2 * cnt).sum() / cnt.sum() / NQ)).mean()
-    print(f"  free cells, leave-out   : rows .9 key only {rows_at(mu_lo, cnt, na, .9):,.0f} (x{rows_at(mu_lo, cnt, na, .9) / r0:.2f} of exact means); mean shift of an answer cell's key {shift:.2f} sd of the offsets' scores")
+    s2a = np.add.reduceat((S * S * isans)[:, np.argsort(free, kind="stable")], np.r_[0, np.cumsum(cnt)[:-1]], axis=1)
+    s2 = (sd * sd + mu * mu) * cnt
+    sd_lo = np.sqrt(np.maximum((s2 - s2a) / np.maximum(cq - na, 1) - mu_lo ** 2, 0))
+    r_lo = best_psi(mu_lo, sd_lo, cnt, na, .9)
+    print(f"  free cells, leave-out   : rows .9 key only {rows_at(mu_lo, cnt, na, .9):,.0f} (x{rows_at(mu_lo, cnt, na, .9) / r0:.2f} of exact means); with leave-out spread {r_lo:,.0f} (x{r_lo / r1:.2f} of exact mean and spread; x{rp / r_lo:.2f} fewer than parents); mean shift of an answer cell's key {shift:.2f} sd of the offsets' scores")
     # noisy key (Proposition 2.2)
     off = mu - mup[:, lab // F]; vs = (off ** 2 * cnt).sum() / cnt.sum() / NQ
     line = []
@@ -143,4 +147,11 @@ for F in (16, 64):
         lamb = (th_key - th_c) / (th_free - th_c)
         rk = rows_at(key, cnt, na, .9); rm = rows_at(mu, cnt, na, .9)
         rks = best_psi(key, sdp[:, lab // F], cnt, na, .9); rms = best_psi(mu, sd, cnt, na, .9)
+        # a spread shared by the cells of one codeword in one group: sqrt(q' Sigma_{g,j} q), Sigma pooled over parents
+        E = R - W[grp[par], comp % F]; gj = grp[par] * F + comp % F
+        sig = np.zeros((NQ, G * F), np.float32)
+        for t in np.unique(gj):
+            Et = E[gj == t]; sig[:, t] = np.sqrt(np.maximum(((Q @ (Et.T @ Et / len(Et))) * Q).sum(1), 0))
+        rkp = best_psi(key, sig[:, grp[lab // F] * F + lab % F], cnt, na, .9)
+        print(f"  composed, G={G:2d}, pooled spread per (group, codeword): rows .9 {rkp:,.0f} (x{rp / rkp:.2f} fewer than parents with spread)")
         print(f"  composed, G={G:2d}          : membership share {th_mem:.3f}, key share {th_key:.3f}, heterogeneity {th_mem - th_key:.3f}, lambda {lamb:.2f} | rows .9: composed key {rk:,.0f} (x{rp0 / rk:.2f}), same cells exact mean {rm:,.0f} (x{rp0 / rm:.2f}); composed key + parent's spread {rks:,.0f} (x{rp / rks:.2f}), exact mean + exact spread {rms:,.0f} (x{rp / rms:.2f}) | B_leaf at key share predicts x{bleaf(N, KANS, .9, th_c) / bleaf(N, KANS, .9, max(th_key, 0.01)):.2f}")

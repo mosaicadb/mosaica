@@ -5,3 +5,13 @@ own-cluster share of a row's 10 nearest rows 0.562
     answer pairs: mean cosine 0.819 (tau_k 0.818, product law tau_k^2 0.671); rank of one answer row among another's neighbours: median 9 = 0.9 k; share within its 8 nearest 0.431, within its 32 nearest 0.846
     coverage of the answer's other clusters from the first answer row found, J = 8: its list names 2.83 clusters and covers 0.685; as many further static clusters cover 0.336; as many clusters by the centre key of the found row cover 0.280   [list/static 2.04]
     coverage of the answer's other clusters from the first answer row found, J = 32: its list names 8.58 clusters and covers 0.944; as many further static clusters cover 0.603; as many clusters by the centre key of the found row cover 0.562   [list/static 1.57]
+    reader     par     rows to mean recall .90 / .95     static rows over this reader's     recall at 3% / 5% of rows (minus static)
+    static    0           19558     28184             1.00   1.00                 0.829 (+0.000)  0.899 (+0.000)
+    clair     0            3553      4722             5.51   5.97                 1.000 (+0.171)  1.000 (+0.101)
+    rowlist   1            9687     12840             2.02   2.19                 0.931 (+0.101)  0.987 (+0.088)
+    oracle    1000         7961     11538             2.46   2.44                 0.948 (+0.118)  0.986 (+0.087)
+=== filament / OOD: tau_k 0.594; clusters holding the answer 6.29; kappa_co 0.187
+    under independent placement by the static shares at tau_k: clusters holding the answer 8.18, kappa_co 0.067   [footprint / null 0.77]
+    answer pairs: mean cosine 0.617 (tau_k 0.594, product law tau_k^2 0.355); rank of one answer row among another's neighbours: median 1833 = 183.3 k; share within its 8 nearest 0.082, within its 32 nearest 0.184
+    coverage of the answer's other clusters from the first answer row found, J = 8: its list names 1.46 clusters and covers 0.120; as many further static clusters cover 0.102; as many clusters by the centre key of the found row cover 0.069   [list/static 1.18]
+    coverage of the answer's other clusters from the first answer row found, J = 32: its list names 4.26 clusters and covers 0.199; as many further static clusters cover 0.212; as many clusters by the centre key of the found row cover 0.147   [list/static 0.94]

@@ -1,20 +1,44 @@
 rows as routers: summary (idealised reader: whole clusters, exact scores; not the library's reader)
 
 coverage test (bar: list / static >= 1.3 at J = 8 and J = 32, in-distribution queries)
-  image pc 1000 J 8: list 0.424 static 0.449 ratio 0.94 (seeds 0.94-0.95) -> fail
-  image pc 1000 J 16: ratio 0.94
-  image pc 1000 J 32: list 0.643 static 0.696 ratio 0.92 (seeds 0.92-0.93) -> fail
+  image pc 1000 J 8: list 0.415 static 0.451 ratio 0.92 (seeds 0.88-0.95) -> fail
+  image pc 1000 J 16: ratio 0.92
+  image pc 1000 J 32: list 0.641 static 0.696 ratio 0.92 (seeds 0.92-0.93) -> fail
+  image pc 4000 J 8: list 0.429 static 0.457 ratio 0.94 (seeds 0.92-0.96) -> fail
+  image pc 4000 J 16: ratio 0.94
+  image pc 4000 J 32: list 0.648 static 0.701 ratio 0.92 (seeds 0.91-0.93) -> fail
+  image pc 8000 J 8: list 0.480 static 0.484 ratio 0.99 (seeds 0.95-1.02) -> fail
+  image pc 8000 J 16: ratio 0.99
+  image pc 8000 J 32: list 0.702 static 0.719 ratio 0.98 (seeds 0.96-1.00) -> fail
 
 replay at recall 0.95: static best rows / arm rows per seed (bar: >= 1.25 on every seed)
-  image pc 1000 clair            rows       4794  gain 3.06 2.99  
-  image pc 1000 list_J16         rows      16017  gain 0.91 0.90  fewer than 3 seeds
-  image pc 1000 list_J32         rows      16790  gain 0.87 0.86  fewer than 3 seeds
-  image pc 1000 list_J8          rows      15871  gain 0.90 0.93  fewer than 3 seeds
-  image pc 1000 oracle_J16       rows      14990  gain 0.96 0.97  fewer than 3 seeds
-  image pc 1000 oracle_J32       rows      16068  gain 0.88 0.93  fewer than 3 seeds
-  image pc 1000 oracle_J8        rows      14655  gain 0.96 1.02  fewer than 3 seeds
-  image pc 1000 static_best      rows      14494  gain 1.00 1.00  
-  image pc 1000 static_mu        rows      29015  gain 0.52 0.48  
+  image pc 1000 clair            rows       4849  gain 3.06 2.99 3.00  
+  image pc 1000 list_J16         rows      16412  gain 0.91 0.90 0.87  fail
+  image pc 1000 list_J32         rows      16895  gain 0.87 0.86 0.87  fail
+  image pc 1000 list_J8          rows      15933  gain 0.90 0.93 0.93  fail
+  image pc 1000 oracle_J16       rows      15340  gain 0.96 0.97 0.93  fail
+  image pc 1000 oracle_J32       rows      16314  gain 0.88 0.93 0.89  fail
+  image pc 1000 oracle_J8        rows      14858  gain 0.96 1.02 0.98  fail
+  image pc 1000 static_best      rows      14623  gain 1.00 1.00 1.00  
+  image pc 1000 static_mu        rows      30084  gain 0.52 0.48 0.46  
+  image pc 4000 clair            rows      15201  gain 2.25 2.15 2.16  
+  image pc 4000 list_J16         rows      33846  gain 1.01 0.99 0.96  fail
+  image pc 4000 list_J32         rows      34801  gain 0.98 0.97 0.92  fail
+  image pc 4000 list_J8          rows      33024  gain 1.03 1.02 0.98  fail
+  image pc 4000 oracle_J16       rows      33264  gain 1.01 1.02 0.96  fail
+  image pc 4000 oracle_J32       rows      34518  gain 0.98 0.97 0.94  fail
+  image pc 4000 oracle_J8        rows      32767  gain 1.06 1.02 0.97  fail
+  image pc 4000 static_best      rows      33242  gain 1.00 1.00 1.00  
+  image pc 4000 static_mu        rows      78400  gain 0.43 0.44 0.41  
+  image pc 8000 clair            rows      27628  gain 1.90 1.97 1.93  
+  image pc 8000 list_J16         rows      54619  gain 0.96 0.99 0.99  fail
+  image pc 8000 list_J32         rows      55601  gain 0.95 0.96 0.97  fail
+  image pc 8000 list_J8          rows      54397  gain 0.98 0.99 0.98  fail
+  image pc 8000 oracle_J16       rows      54214  gain 0.97 0.98 1.00  fail
+  image pc 8000 oracle_J32       rows      55269  gain 0.96 0.96 0.98  fail
+  image pc 8000 oracle_J8        rows      53298  gain 0.99 1.02 1.00  fail
+  image pc 8000 static_best      rows      53442  gain 1.00 1.00 1.00  
+  image pc 8000 static_mu        rows     128733  gain 0.39 0.44 0.42  
 
 reference-reader time / static best (median over passes; min-max) -- NOT the library
   image pc 1000 recall 0.9 static_best      1.00 (1.00-1.00)
@@ -25,3 +49,19 @@ reference-reader time / static best (median over passes; min-max) -- NOT the lib
   image pc 1000 recall 0.95 list_J32         1.03 (0.73-1.15)
   image pc 1000 recall 0.95 oracle_J32       1.03 (0.70-1.14)
   image pc 1000 recall 0.95 clair            0.38 (0.26-0.42)
+  image pc 4000 recall 0.9 static_best      1.00 (1.00-1.00)
+  image pc 4000 recall 0.9 list_J32         1.06 (1.00-1.07)
+  image pc 4000 recall 0.9 oracle_J32       1.11 (1.05-1.18)
+  image pc 4000 recall 0.9 clair            0.61 (0.59-0.63)
+  image pc 4000 recall 0.95 static_best      1.00 (1.00-1.00)
+  image pc 4000 recall 0.95 list_J32         1.00 (1.00-1.31)
+  image pc 4000 recall 0.95 oracle_J32       1.00 (0.59-1.11)
+  image pc 4000 recall 0.95 clair            0.47 (0.31-0.53)
+  image pc 8000 recall 0.9 static_best      1.00 (1.00-1.00)
+  image pc 8000 recall 0.9 list_J32         1.04 (0.55-1.11)
+  image pc 8000 recall 0.9 oracle_J32       0.98 (0.52-1.02)
+  image pc 8000 recall 0.9 clair            0.75 (0.42-0.78)
+  image pc 8000 recall 0.95 static_best      1.00 (1.00-1.00)
+  image pc 8000 recall 0.95 list_J32         1.16 (1.10-1.24)
+  image pc 8000 recall 0.95 oracle_J32       1.03 (1.01-1.06)
+  image pc 8000 recall 0.95 clair            0.68 (0.68-0.72)
