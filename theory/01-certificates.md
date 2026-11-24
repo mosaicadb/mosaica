@@ -97,7 +97,7 @@ free number α decides how the two parts share the score, and it is chosen to ma
 
 The first term is one number per query and cluster. Because the identity holds for every α, α can change the width of
 a bound and never its soundness. At a randomised level α must also be fixed independently of ω. Chapter 3's error law
-(Lemma 3.1: after a random rotation, a block's coding error points in a uniformly random direction orthogonal to
+(Lemma 3.2.1: after a random rotation, a block's coding error points in a uniformly random direction orthogonal to
 the block) holds only for
 query directions chosen without knowledge of the rotation.
 
@@ -122,7 +122,7 @@ does not.
 
 *Proof.* The square is ‖Dq‖² − 2α⟨Dq, Dm⟩ + α²‖Dm‖², a convex quadratic in α with vertex α*, because ‖Dm‖² > 0. ∎
 
-Part (a) is the choice chapter 3 uses (Theorem 3.11 (i)). The levels apply (b) in the group's coordinates, with Vᵀq
+Part (a) is the choice chapter 3 uses (Theorem 3.6.2 (i)). The levels apply (b) in the group's coordinates, with Vᵀq
 and Vᵀm in place of q and m, so the factor minimised is ‖DΔ_V‖, which sets each deterministic level's half-width
 (§1.2). The index uses one α per cluster, from a single weight vector, so it is a choice of this kind rather than α*
 for each level's D_ℓ exactly (As built).
@@ -138,7 +138,7 @@ for each level's D_ℓ exactly (As built).
 - Proposition 1.1.3 (a): Theorem B(i) of `research/design-studies/surge/level0/REPORT.txt` §1. Refereed in
   `research/design-studies/surge/referee.txt` §3, which adds that the source estimator's stored scalar is a cached
   function of the code, the centre and the rotation, and so adds no information. The referee of the cluster cut also
-  found no error. It is Theorem 3.11 (i) of chapter 3.
+  found no error. It is Theorem 3.6.2 (i) of chapter 3.
 - Proposition 1.1.3 (b): `research/text-queries/REPORT.md` "Fixes" and `research/combined-design/REPORT.md` item 3,
   with the statement and proof as restated in `program/kernel/referee-range.md`, "The statements and proofs as they
   should stand". The referee found no error in the earlier statement and added the hypothesis Dm ≠ 0, without which α*
@@ -285,7 +285,7 @@ Other refinements in the sources, none of them built:
 contribution, with λ_i the residual variance and g(b) the distortion of a b-bit uniform quantiser on a unit Gaussian.
 The best deterministic bound is then about Σ_i a_i, and a randomised one about c·√(Σ_i a_i²). The randomised gain is
 about √(number of coded coordinates)/c, which is nothing for short codes. This is the sources' reason for keeping the
-first levels deterministic. The same a_i give chapter 5's statistical width ρ_{g,ℓ} = ‖a‖₂/‖a‖₁ (Proposition 5.16,
+first levels deterministic. The same a_i give chapter 6's statistical width ρ_{g,ℓ} = ‖a‖₂/‖a‖₁ (Model 6.12.1,
 which takes the bound of Proposition 1.2.1 as its h).
 
 *Status and sources.*
@@ -405,7 +405,7 @@ where κ_k is the floor constant of chapter 0, §0.8. For k ≤ 200,000 this is 
 E‖Δ‖_M·E‖r‖_{M⁻¹} ≤ Σ_i √γ_i. So, at k = n, the ball is within the ratio of the arithmetic to the geometric mean of
 the √γ_i of the best zero-bit certificate.
 
-*Proof.* The floor is chapter 2's Corollary 2.3 at B = 0 [proved, refereed]: for Gaussian r and a code of at most B
+*Proof.* The floor is chapter 2's Corollary 2.2.2 at B = 0 [proved, refereed]: for Gaussian r and a code of at most B
 bits, every sound certificate has E h ≥ κ_k·(γ₁⋯γ_k)^(1/2k)·2^(−B/k). κ_k ≥ k for k ≤ 200,000 [computed]. The ball's
 bound is Proposition 1.3.1 with Jensen's inequality, E‖Δ‖_M·E‖r‖_{M⁻¹} ≤ √(E‖Δ‖²_M·E‖r‖²_{M⁻¹}). ∎
 
@@ -422,7 +422,7 @@ only when Σ_Q and Σ_R commute.
   g″ for Δ°.)
 - Corollary 1.3.2: `research/groupings/REPORT.md` §2.4, which states the rms form ("an rms slack of Σ √γᵢ"). The floor
   is Corollary 1 of the consolidated proofs; κ_k ≥ k is from `research/proofcheck/constants.py` and the remarks on
-  Corollary 2.3. The remark on the PCA design is from the same section.
+  Corollary 2.2.2. The remark on the PCA design is from the same section.
 - Editor's query 1 asks what `design/system.md` means by the dual pair minimising "the expected width".
 
 *As built.* Clusters are grouped by k-means on their centre directions, and each group gets its own basis. Σ_Q is fitted
@@ -500,7 +500,7 @@ On real residuals a quarter to a third of coded coordinates lie beyond the code'
 prefix leaves, weighted by the profile, ordered by importance and split into blocks at 1/8, 7/24 and 5/8 of n (96, 128,
 256 and 288 positions at n = 768). Each block has its own Haar rotation drawn from ω and shared by every group. Each
 rotated coordinate is coded as a nested uniform binary expansion with a scale chosen per row from six values, and a
-block's rate only rises from one level to the next. The code supports chapter 3's error law, Lemma 3.1: after the
+block's rate only rises from one level to the next. The code supports chapter 3's error law, Lemma 3.2.1: after the
 rotation, a block's coding error is orthogonal to the block y_j, has length ‖y_j‖ tan φ_j, and points in a uniformly
 random direction. The constants are in chapter 3.
 
@@ -508,8 +508,8 @@ random direction. The constants are in chapter 3.
 the estimator's scale κ_j in 4 or 8 bits and tan φ_j in 4 bits. ‖y_j‖ and tan φ_j are rounded up: the encoder rounds
 up against the stored tables, and the build asserts for every row, level and block that the decoded ‖y_j‖ and tan φ_j
 are at least the true values; values off the grids escape to exact floats. Rounding these up is safe by chapter 3's
-Theorem 3.18: the probability that the randomised error exceeds x is non-decreasing in each block's error scale, so a
-larger stored scale only widens the bound (Theorem 3.19 applies this per row). The rounding of κ_j is covered by a
+Theorem 3.8.1: the probability that the randomised error exceeds x is non-decreasing in each block's error scale, so a
+larger stored scale only widens the bound (Theorem 3.8.2 applies this per row). The rounding of κ_j is covered by a
 deterministic term (below). The tables are fitted to round up with the least excess,
 and each 256-entry table is the product of two 16-entry tables indexed by the two nibbles of the code, so decoding is
 two byte permutes and a multiply.
@@ -523,9 +523,9 @@ the 32-byte prefix's error, table and κ rounding and floating-point evaluation 
   `research/per-item-code/REPORT.md` item 3, and for the dual basis `research/dual-basis-prototype/REPORT.md` §4
   change 2.
 - The randomised levels: `design/system.md` §2.1, `research/native-prototype/REPORT_BOUNDS.md` "The quantiser".
-  Lemma 3.1 is Lemma 8 of the consolidated proofs.
+  Lemma 3.2.1 is Lemma 8 of the consolidated proofs.
 - The stored scalars: `design/system.md` §2.1, `research/native-prototype/REPORT_BOUNDS.md` Part 1. Rounding up is
-  result R1 of `research/design-studies/bounds3/REPORT.txt` (Theorem 3.18 of chapter 3, with Theorem 3.19 for its use).
+  result R1 of `research/design-studies/bounds3/REPORT.txt` (Theorem 3.8.1 of chapter 3, with Theorem 3.8.2 for its use).
 - The deterministic part of the randomised levels: `design/system.md` §2.2.
 
 *Measured* [measured]. The deterministic code is simple in practice, and from 96 B on the randomised half-width is all
@@ -557,9 +557,9 @@ Chapter 2 proves **floors**: lower bounds on the mean half-width E h of any soun
 stored bits. This section measures the codes of §1.4 against them and says where the gap lies. With γ_i and κ_k as in
 chapter 0, and for Gaussian r, Δ Gaussian and independent of r, and a message of at most B bits, the two floors are:
 
-- the **volume floor**, Corollary 2.3 [proved, refereed]: every sound certificate has
+- the **volume floor**, Corollary 2.2.2 [proved, refereed]: every sound certificate has
   E h ≥ κ_k·(γ₁⋯γ_k)^(1/2k)·2^(−B/k) for every k with γ_k > 0;
-- the **water-filling floor**, Theorem 2.24 [proved, refereed] (formerly Conjecture 2.14): E h ≥ Σ_i √min(γ_i, θ),
+- the **water-filling floor**, Theorem 2.3.6 [proved, refereed] (formerly Conjecture 2.9.1): E h ≥ Σ_i √min(γ_i, θ),
   with θ the water level for B.
 
 **The randomised quantiser.** [computed] A search over the ratio of successive steps at every depth, on Gaussian blocks
@@ -572,8 +572,7 @@ unequal steps do not recover it.
 counted, the deterministic levels on BioCLIP-2 sit at 1.34–1.37 times the water-filling floor before the changes of
 `research/per-item-code/REPORT.md` and 1.17–1.21 times after, which is 1.60–1.86 and 1.42–1.66 times the volume floor.
 On BioCLIP-2.5 (n = 1,024) the figures are 1.30–1.31 and 1.17–1.18 against the water-filling floor and 1.58–1.78 and
-1.44–1.65 against the volume floor. The water-filling figures were computed while that floor was still Conjecture
-2.14. Chapter 2 §2.9 gives the same figures with the item-offset profile's rows beside them.
+1.44–1.65 against the volume floor. The water-filling figures were computed while that floor was still Conjecture 2.9.1. Chapter 2 §2.8 gives the same figures with the item-offset profile's rows beside them.
 
 At the early levels most of the gap was stored scalars and not the shape of the quantiser. What remains is the
 per-coordinate scalar quantiser's loss against the rate–distortion bound (1.13–1.46 times) and, at the deep levels, the
@@ -918,7 +917,7 @@ source proves it.
   adds at least 1.9·10⁻⁹ [model]. Near small integers it never did, because integer multiples of σ lie on the f64 grid
   of the summands, σ being an f32. Rout was short of the exact quotient in 0 cases and Rin in 0.
 - *Theorem 1.6.4:* Theorem D of `integer-kernel.txt` §1.3 for the design, renamed here to avoid the Theorem D of the
-  consolidated proofs, which is Theorem 2.11 of chapter 2 (Editor's query 9); statement and proof as built from
+  consolidated proofs, which is Theorem 2.6.1 of chapter 2 (Editor's query 9); statement and proof as built from
   `referee-kernel.md` §2 and §6. The design's theorem scaled both sides by one dial ψ, used |B_ℓ| with B_ℓ a remainder,
   and was found correct (`referee.txt` §6). The kernel referee shows that the built form follows by the same argument:
   the design's proof uses |B_ℓ| only through −|B_ℓ| ≤ B_ℓ ≤ |B_ℓ|, and putting B_ℓ itself in each place makes those two
@@ -938,7 +937,7 @@ source proves it.
   a maximum of 1.8 in the ordinary weight regimes, against the design's 3, but a median of 344–367 and a maximum of
   1,750 when w_q = α·w_m·(1 ± 10⁻³) [model].
 - *The randomised levels' integer form* (Lemma R and Theorem R of `integer-kernel.txt` §2) belongs to chapter 3; the
-  referee found both correct with repairs. Chapter 3 does not yet state them, and `06-open-problems.md` lists the
+  referee found both correct with repairs. Chapter 3 does not yet state them, and `07-open-problems.md` lists the
   omission.
 - *Checked, no error found* (`referee-kernel.md` §§2–6). The referee found no input on which an integer decision
   contradicts the real certificate (A0) of 1.2.3. In its model of the tables, own and combined, (1) was never exceeded,
@@ -1153,7 +1152,7 @@ the low-key end is out when ϑ + ϑ_t < π and in when ϑ + ϑ_t > π. The gap i
 proof. The description in `design/system.md` §2.2 ("certain matches above it and certain non-matches below") is
 therefore wrong in general (Editor's query 6).
 
-Lemma 4.10 of chapter 4 states the annulus case of the exact-key lemma and uses it for the "range" cut of its scaling
+Lemma 4.4.1 of chapter 4 states the annulus case of the exact-key lemma and uses it for the "range" cut of its scaling
 measurements.
 
 **Sorting by a norm.** The sorted range needs the key and, for bound (ii), the support table. A row's coded residual
@@ -1199,7 +1198,7 @@ each cluster with one stored number per row and no support table or anchors. The
   `research/origins/DESIGN.md` §3 step 3. The referee's verdict on the earlier statement, which was about rows sorted by
   the true key â, is that it and its proof are correct for exact keys; that statement is part (d). For the index the
   lemma had to be restated for the stored key with a widening, and it must not say at which end the decided rows lie.
-  Lemma 4.10 of chapter 4 comes from the same source.
+  Lemma 4.4.1 of chapter 4 comes from the same source.
 - *Numerical checks* [model] (`referee-range.md` F2, F7; float64 transcriptions of `anc_of`, `cut_params2`, `sup_set`,
   `inf_set`, `isect`, `sorted_range2`, `support_pre`, `bound_up` and `bound_down`, the key and x₂ of the build, on small
   synthetic indexes with n = 3 to 32, f16 rows, 8-bit centres and adversarial queries and thresholds, with exact
@@ -1306,7 +1305,7 @@ support table matters, and the norm sort does at least as well as the table, in 
 The steps of §1.7 decide rows from information shared by a cluster. This section bounds what any such sharing can
 buy: one representative leaves a slack that is a product of two distances, neither of them small (Proposition 1.8.1);
 a label is worth at most log₂K bits per row (Proposition 1.8.2); a shared summary is worth its bits divided among the
-rows (Corollary 2.4); and letting the query choose among A summaries gains at most a term in √(ln A)
+rows (Corollary 2.2.3); and letting the query choose among A summaries gains at most a term in √(ln A)
 (Proposition 1.8.3). So the index invests in per-row codes.
 
 **Proposition 1.8.1** (one representative). [proved, unrefereed] For unit q, x and p with φ_q = ∠(q, p) and
@@ -1320,7 +1319,7 @@ ranges over the unit sphere of p^⊥. ∎
 The annulus bound of Lemma 1.7.2 is this proposition with p = m̂. Its slack is the product of the query's distance from
 the representative and the row's. The source argues that neither factor can be made small: the row's distance falls
 only as K^(−0.053) as the clusters get finer (after Proposition 1.8.2 below), and the query's needs a representative
-near every fresh query. Proposition 1.8.1 is Lemma 2.7 of chapter 2.
+near every fresh query. Proposition 1.8.1 is Lemma 2.5.1 of chapter 2.
 
 **Proposition 1.8.2** (a grouping is worth at most log₂K bits per row). [proved, unrefereed] Let x have a density, let
 V₁, …, V_K be a partition of space with fixed centres m_j, and let r = x − m_j for x ∈ V_j, with j the cell label. Hold
@@ -1332,7 +1331,7 @@ any sound certificate, for every k-dimensional subspace S,
 where P_S is the orthogonal projection onto S, H(P_S x′) a differential entropy in nats, g_k a standard Gaussian vector
 in ℝᵏ and ω_k the volume of the unit ball of ℝᵏ, as in chapter 2.
 
-*Proof.* Apply chapter 2's Theorem 2.2 [proved, refereed] within each cell. It states that for r′ = Σ_Q^½r with
+*Proof.* Apply chapter 2's Theorem 2.2.1 [proved, refereed] within each cell. It states that for r′ = Σ_Q^½r with
 P_S r′ of differential entropy H_S, and Δ = Σ_Q^½g with g standard Gaussian and independent of r, every encoder and
 sound certificate have E h ≥ E‖g_k‖·ω_k^(−1/k)·exp((H_S − H(**c**))/k). Given j, r′ is a translate of x′, so
 H(P_S r′ | j) = H(P_S x′ | j) = H(P_S x′) − I(P_S x′; j) ≥ H(P_S x′) − H(j). Average over j and use the convexity of
@@ -1341,11 +1340,11 @@ exp. ∎
 So the label enters the floor exactly as the bit budget B does: any K-way grouping, by any rule, lowers the floor by at
 most the factor K^(−1/k). `research/groupings/REPORT.md` reads the measured radius law, residual ∝ K^(−0.053), as this
 statement with k ≈ 19. A k-means partition of N ≫ K points fits the hypothesis of fixed centres up to the dependence of
-a centre on one row, which is of order one over the group size. Proposition 2.8 of chapter 2 is the same result,
+a centre on one row, which is of order one over the group size. Proposition 2.5.2 of chapter 2 is the same result,
 with the reading of "hold the law of Δ fixed" set out in its Editor's query 14.
 
 A summary of B_s bits shared by N_g rows with independent residuals is worth at most B_s/N_g bits per row: chapter 2's
-Corollary 2.4 [proved, refereed] gives the floor of Corollary 2.3 with B replaced by B + B_s/N_g. The independence is
+Corollary 2.2.3 [proved, refereed] gives the floor of Corollary 2.2.2 with B replaced by B + B_s/N_g. The independence is
 needed, because near-duplicates let a shared message inform every row.
 
 **Proposition 1.8.3** (summaries the query chooses). [proved, unrefereed] Let the query choose a = a(Δ) among A read
@@ -1366,7 +1365,7 @@ Each min_a E w_a is bounded below by the floor at the rate read under a. When of
 correction is the Cauchy–Schwarz slack times √(2 ln A / D), which is the cosine of the angle to the nearest of A random
 anchors, so an anchor table helps only when ln A is comparable to D. On this data the statement is weak: λ_max(Σ_Q) is
 18% of the trace for the OOD queries (text prompts; `offsets.py`), so the correction exceeds the slack at A = 1,000.
-The proposition does not cover choices that depend on bits already read. Proposition 2.9 of chapter 2 is the same
+The proposition does not cover choices that depend on bits already read. Proposition 2.5.3 of chapter 2 is the same
 result.
 
 **Remark 1.8.4** (why cluster extremes are the wrong target). [model] A group is cut only when its largest row clears
@@ -1379,9 +1378,9 @@ neither a floor nor a target for a scheme that reads per row.
 
 - Proposition 1.8.1: `research/groupings/REPORT.md` §2.1, which also argues that neither factor of the slack can be
   made small. Chapter 2's Editor's query 7 discusses n = 2.
-- Proposition 1.8.2: Proposition 1 of `research/groupings/REPORT.md` §2.2. Theorem 2.2 is Theorem 1 of the consolidated
+- Proposition 1.8.2: Proposition 1 of `research/groupings/REPORT.md` §2.2. Theorem 2.2.1 is Theorem 1 of the consolidated
   proofs.
-- Corollary 2.4 is Corollary 2 of the consolidated proofs. The referee added that the independence is needed
+- Corollary 2.2.3 is Corollary 2 of the consolidated proofs. The referee added that the independence is needed
   (`research/proofcheck/REFEREE.md`, "Fixes to the floor").
 - Proposition 1.8.3: Proposition 2 of `research/groupings/REPORT.md` §2.3.
 - Remark 1.8.4: `research/groupings/REPORT.md` §2.5.
@@ -1716,10 +1715,10 @@ mean of §1.3 are used in the sources without a citation.
 ### Open
 
 - *Unrefereed proofs.* Propositions 1.3.1, 1.8.2 and 1.8.3 are short proofs that no referee has checked
-  (`research/groupings/REPORT.md` §5 says the same of Propositions 1–3), and chapter 2's Propositions 2.8 and 2.9, the
+  (`research/groupings/REPORT.md` §5 says the same of Propositions 1–3), and chapter 2's Propositions 2.5.2 and 2.5.3, the
   same results, share this status. The restatements of §1.7 (Proposition 1.7.1, Lemmas 1.7.2, 1.7.3 and 1.7.4,
   Proposition 1.7.5) are the range referee's own and await a referee; that referee found the earlier, exact-key form of
-  Lemma 1.7.4 (Lemma 4.10 of chapter 4 in its annulus case) correct.
+  Lemma 1.7.4 (Lemma 4.4.1 of chapter 4 in its annulus case) correct.
 - *The kernel as built.* The statements of §1.6 as built (Lemmas 1.6.2 and 1.6.3, Theorem 1.6.4, Propositions 1.6.7
   and 1.6.8) are the kernel referee's own proofs, with float constants counted by hand, and await a referee. The
   extension of Proposition 1.6.7 from 64 to 127 units is a sketch whose ranges no source writes (Editor's query 20).
@@ -1752,7 +1751,7 @@ mean of §1.3 are used in the sources without a citation.
   f16 rows only through x₂.
 - *Prior art for the metric.* The program's librarian has searched it. Proposition 1.3.1 is Theorem 2 of Bhatia, Jain
   and Lim (§1.3, [cited]; `program/floors/referee/referee-extensions.md`, B1), and no search, quantisation or sketching
-  paper was found that uses the metric (`program/library/theory.md`, item 2; [cited, unchecked]; chapter 6 §6.4).
+  paper was found that uses the metric (`program/library/theory.md`, item 2; [cited, unchecked]; chapter 7 §7.4).
 
 ### Editor's queries
 
@@ -1805,8 +1804,8 @@ mean of §1.3 are used in the sources without a citation.
 11. Proposition 1.1.3(a) is refereed for α = q·m/‖m‖² in the randomised setting of `research/design-studies/surge/level0/REPORT.txt`. The
     index computes a different α, a least-squares coefficient in the weighted coordinates, which Lemma 1.1.1 makes sound at
     the deterministic levels. Whether one α per (query, cluster) is used consistently at every randomised level, as
-    chapter 3's union bound needs, is outside this chapter's sources and should be checked there (Lemma 3.1 and
-    Theorem 3.11 (i) state the condition that α be fixed independently of ω).
+    chapter 3's union bound needs, is outside this chapter's sources and should be checked there (Lemma 3.2.1 and
+    Theorem 3.6.2 (i) state the condition that α be fixed independently of ω).
 12. `research/dual-basis-prototype/REPORT.md` §6 says `research/groupings/REPORT.md` reports a cut "0.250 to 0.190 for text". That pair compares the
     PCA basis with the mixed fit (`research/groupings/tables/bases.txt`), while `research/dual-basis-prototype/REPORT.md`'s own 0.232 → 0.228 is for the data-only
     fit; the like-for-like block figure is 0.250 → 0.213. The two measures still differ (plain ball against block-by-block
@@ -1843,11 +1842,11 @@ mean of §1.3 are used in the sources without a citation.
 17. The referee of the cluster cut read Lemmas 1.1.1 and 1.1.2, the earlier statement of Proposition 1.7.1 and the earlier,
     exact-key Lemma 1.7.4 (now part (d) of Lemma 1.7.4) and found no error in any of them ("Verdicts"). Their tags were not
     raised in this transcription, because the referee's attack was aimed at the code and its own restatements replace
-    the earlier statements. Whether these statements, and Lemma 4.10 of chapter 4 (the annulus case), now enter as
+    the earlier statements. Whether these statements, and Lemma 4.4.1 of chapter 4 (the annulus case), now enter as
     [proved, refereed] is for the PI to decide.
-18. Other chapters still describe the kernel's allowances and departures as unargued: `06-open-problems.md` (the
+18. Other chapters still describe the kernel's allowances and departures as unargued: `07-open-problems.md` (the
     entries on the floating-point allowances, the f64 threshold slack, "the built kernel's departures from the refereed
-    design" and the unrefereed Lemma 1.7.4) and chapter 4's Lemma 4.10. The kernel referee's report now argues the f64
+    design" and the unrefereed Lemma 1.7.4) and chapter 4's Lemma 4.4.1. The kernel referee's report now argues the f64
     slack, the margins, the tables and the departures (§1.6, [proved, unrefereed]), and the range referee's report
     covers Lemma 1.7.4. Those entries should be revised by their chapters' editor; this transcription did not touch them.
 19. Lemma 1.6.2's proof is first order in the rounding unit ū, as `referee-kernel.md` §3b writes it ("(first
@@ -1898,7 +1897,7 @@ mean of §1.3 are used in the sources without a citation.
     per (query, cluster), and approximate k-NN sets it from its level-width rule, to a value in [0, 1] (§1.6, As
     built). Theorem 1.6.4 is stated for any dial with ψ_ℓ ≤ ψ_max, so the integer decisions are still those the real
     bound at that dial implies, and an OUT at ψ_ℓ < 1 is a statistical exclusion, as the theorem says. What the
-    level-width rule's exclusions guarantee is not this chapter's question (chapter 5). The wording "the caller's" is
+    level-width rule's exclusions guarantee is not this chapter's question (chapter 6). The wording "the caller's" is
     narrower than the build; the statements are unchanged.
 
 ### Symbols
@@ -1937,11 +1936,11 @@ The symbols of chapter 0 apply. This chapter adds the following, each defined wh
 | η | the item scale derived from the key (the sources write s, which chapter 0 keeps for the score) |
 | ŝ_ℓ(x) | the decoded partial score of x through level ℓ, a sum of table entries |
 | ψ_ℓ, ψ_max | the caller's dial at level ℓ on the out side of the deterministic half-width (`Prep2::dial[ℓ]`), and its largest value over the deterministic levels; ψ is the design's single dial (§1.6). The kernel referee writes D_ℓ and D_max |
-| σ | the integer kernel's table step (unsubscripted; chapter 5's σ_c does not appear here) |
+| σ | the integer kernel's table step (unsubscripted; chapter 6's σ_c does not appear here) |
 | **c** | the message an encoder stores for one row, as in chapter 2 |
-| N_g, B_s | the number of rows that share a summary and the summary's bits, as in chapter 2's Corollary 2.4 (the sources write M and S, which chapter 0 keeps for the metric and the answer set) |
-| j (Proposition 1.8.2 only) | the label of the cell of a partition, as in chapter 2's Proposition 2.8 (the source writes ℓ, which this chapter keeps for a level) |
-| φ_q, φ_x (Proposition 1.8.1 only) | the angles of q and x to a representative p, as in chapter 2's Lemma 2.7 |
+| N_g, B_s | the number of rows that share a summary and the summary's bits, as in chapter 2's Corollary 2.2.3 (the sources write M and S, which chapter 0 keeps for the metric and the answer set) |
+| j (Proposition 1.8.2 only) | the label of the cell of a partition, as in chapter 2's Proposition 2.5.2 (the source writes ℓ, which this chapter keeps for a level) |
+| φ_q, φ_x (Proposition 1.8.1 only) | the angles of q and x to a representative p, as in chapter 2's Lemma 2.5.1 |
 | ν (Propositions 1.2.4, 1.2.5) | a stored value of ‖W⁻¹e‖ for weights W, as ν_ℓ is of ‖D_ℓ⁻¹e_ℓ‖ (the source writes s, which chapter 0 keeps for the score) |
 | g(b), g_tree(b) | the distortion of a b-bit uniform or tree quantiser on a unit Gaussian (§1.2, §1.4); g in §1.6 is a word of the compare |
 | B (§1.3 only) | the matrix Σ_Q^½ Σ_R Σ_Q^½, as in `research/groupings/REPORT.md` §2.4; elsewhere B is a number of bits, as in chapter 0 |

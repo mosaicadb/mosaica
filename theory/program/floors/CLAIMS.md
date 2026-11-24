@@ -1,5 +1,9 @@
 # Floors track: claims
 
+> Note added 24 November 2026: the chapters of `theory/` were reordered and renumbered after this file was written
+> (chapters 1 to 4 within themselves; old §4.9 became chapter 5; old chapters 5, 6 and 7 became 6, 7 and 8). Chapter,
+> section and result numbers here are the old ones; each chapter's concordance maps them to the new.
+
 Every claim of the floors track, with its tag (tags of `theory/README.md`), its proof or the precise gap, and its
 numerical checks. This is the version revised after the two referees' reports and the librarian's
 (`referee/referee-core.md`, `referee/referee-extensions.md`, `../library/floors-novelty.md`) and the independent

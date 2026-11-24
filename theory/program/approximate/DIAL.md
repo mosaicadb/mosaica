@@ -1,5 +1,9 @@
 # The levels' dial as a function of the stop's dial
 
+> Note added 24 November 2026: the chapters of `theory/` were reordered and renumbered after this file was written
+> (chapters 1 to 4 within themselves; old §4.9 became chapter 5; old chapters 5, 6 and 7 became 6, 7 and 8). Chapter,
+> section and result numbers here are the old ones; each chapter's concordance maps them to the new.
+
 21 November 2026. One theorist's derivation; nothing here is refereed. Tags follow `theory/README.md`. Complete as
 of the last save: §1 the rules as built, §2 the derivation, §3 the formula, §4 the check, §5 what would falsify it and
 what is open, §6 the lines of attack and which failed.

@@ -11,22 +11,22 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
 | 1, §1.7 | The cluster cut, the sorted range for the stored key (Lemmas 1.7.2, 1.7.3, 1.7.4) and the norm sort, restated by a referee | [proved, unrefereed]: the referee wrote the statements and proofs; no second reader |
 | 1, §1.6 | The integer kernel as built: 1.6.4, 1.6.7 (proof to 64 units; 127 units tested, a sketch), 1.6.8, the f64 thresholds and margins | [proved, unrefereed], as above |
 | 1, §1.9 | Eight open defects of the build | [model] or [measured]; none reproduced in a binary |
-| ⟪2, §2.9a⟫ | The water-filling floor (⟪Theorem 2.24⟫, settling ⟪Conjecture 2.14⟫), ⟪Theorem 2.25⟫, ⟪Corollary 2.26⟫ | [proved, refereed] |
-| ⟪3, §3.2a, §3.4⟫ | The rounded-rotation allowance; what a seed promises; the seed as built | ⟪3.25 to 3.28⟫ |
-| ⟪3, §3.6a⟫ | R9 as worded refuted; the quantile form; the union over N attained for the plain rule, one block, a random code | ⟪3.29 to 3.33⟫ |
-| ⟪3, §3.7a⟫ | A lower bound for the confidence constant in a restricted class; the confidence tax | ⟪3.34 to 3.50⟫; of ⟪3.25 to 3.50⟫, 14 refereed and 12 unrefereed |
-| ⟪4, §4.9⟫ | The hand-over, the rate–margin law and its dump test, the price of a stored scalar, the optimum with scalars charged | [model], [computed], [measured] |
-| ⟪5, §5.8a⟫ | The stop on expected misses dropped; the fixed-cluster-count replay | [measured] |
-| ⟪5, §5.9a⟫ | The level width as a measured rule with a stated condition | [measured]; one lemma [proved, unrefereed] |
-| ⟪5, §5.9a.8⟫ | The levels' dial against the stop's: the shape and the criterion stand; the derived formula is not to be built | [model], [measured]; one statement [refuted] |
-| ⟪5, §5.10.1a⟫ | The tree as a random energy model; two leaf floors | revised after a referee, not re-read |
-| ⟪7⟫ | Eight things tried and ruled out | carried from the tracks |
+| 2, §2.3 | The water-filling floor (Theorem 2.3.6, settling Conjecture 2.9.1), Theorem 2.3.7, Corollary 2.3.8 | [proved, refereed] |
+| 3, §3.3, §3.5, §3.11 | The rounded-rotation allowance; what a seed promises; the seed as built | 3.3.1 to 3.11.3 |
+| 3, §3.17 | R9 as worded refuted; the quantile form; the union over N attained for the plain rule, one block, a random code | 3.17.2 to 3.17.6 |
+| 3, §§3.12–3.16 | A lower bound for the confidence constant in a restricted class; the confidence tax | 3.12.1 to 3.16.1; of 3.3.1 to 3.16.1, 14 refereed and 12 unrefereed |
+| 4, chapter 5 | The hand-over, the rate–margin law and its dump test, the price of a stored scalar, the optimum with scalars charged | [model], [computed], [measured] |
+| 5, §6.9 | The stop on expected misses dropped; the fixed-cluster-count replay | [measured] |
+| 5, §6.13 | The level width as a measured rule with a stated condition | [measured]; one lemma [proved, unrefereed] |
+| 5, §6.18 | The levels' dial against the stop's: the shape and the criterion stand; the derived formula is not to be built | [model], [measured]; one statement [refuted] |
+| 5, §6.20 | The tree as a random energy model; two leaf floors | revised after a referee, not re-read |
+| 8 | Eight things tried and ruled out | carried from the tracks |
 
 ## Owed
 
-- A second reader for the referee-written proofs of chapter 1 and the twelve unrefereed results of ⟪chapter 3⟫.
-- The Editor's queries opened in this pass: chapter 1, 15 to 21; ⟪chapter 3⟫, 13 to 20; ⟪chapter 4, 21 to 27⟫; ⟪chapter 5,
-  14 to 26⟫.
+- A second reader for the referee-written proofs of chapter 1 and the twelve unrefereed results of chapter 3.
+- The Editor's queries opened in this pass: chapter 1, 15 to 21; chapter 3, 13 to 20; chapter 4, 21 to 27; chapter 6,
+  14 to 26.
 - Floors: the extensions and the transport claims have a referee's report (`floors/referee/referee-extensions.md`) and
   have not entered the chapters.
 - Confidence: the general decoder (G1), fixed δ (G2), the built code (G3), the factor L, the union for other rules and
@@ -39,7 +39,7 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
 - The build defects of chapter 1, §1.9: a count at build of rows with |x·m̂| > 1 + DA; the two unit tests the range
   referee describes; the kernel tests on AVX-512 and on AVX2 alone. With the implementing session.
 - The first randomised level: one wider block at the same 24 B, two blocks, and the `--design-exact` layout with
-  phases recorded, so that the cost of a scalar read is measured and not inferred (⟪chapter 4, §4.9⟫).
+  phases recorded, so that the cost of a scalar read is measured and not inferred (chapter 5).
 - Deferred: the data-only fit against the fits at query weight 0.2 and 0.5, on both query sets (floors B4d).
 - The 24-scale encoder. Low priority: about one point of the last level's width, an encode loop four times longer,
   and the stored κ grid under a wider range of scales unchecked.
@@ -68,7 +68,7 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
   it is moot. The open question became where to sample, and a replay answered it (`LOG-2026-11-21.md`, "Where the
   derived width's error comes from"): a ratio stored per cluster and level, measured at build with corpus rows as
   queries and read with no sample, passes the fewest rows. The visit-order session reports that the owner chose to
-  build that into the reader, and it is replaying beside it the PI's rule from ⟪Proposition 5.29⟫ (the cluster's error
+  build that into the reader, and it is replaying beside it the PI's rule from Proposition 6.13.1 (the cluster's error
   second moment in the 16 directions σ_c(q) uses; unrefereed). In that replay the rule passes fewer rows than the
   stored ratio and needs no query set (`LOG-2026-11-21.md`, "The query-dependent width W, replayed"). The owner's
   decision (21 November): finish and time the stored ratio first, then decide whether to build the free form of the

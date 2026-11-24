@@ -1,5 +1,9 @@
 # Referee report: DESIGN-CLAIMS.md (C3, C4, C5)
 
+> Note added 24 November 2026: the chapters of `theory/` were reordered and renumbered after this file was written
+> (chapters 1 to 4 within themselves; old §4.9 became chapter 5; old chapters 5, 6 and 7 became 6, 7 and 8). Chapter,
+> section and result numbers here are the old ones; each chapter's concordance maps them to the new.
+
 Referee: independent agent, 2026-11-21. Object: `theory/program/confidence/DESIGN-CLAIMS.md` sections 0, C3 (a) to
 (c), C4, C5. Not read: `DESIGN-NOTEBOOK.md`. Later results read: `dump-test/RESULTS.md`, `CLAIMS.md` (after its
 referee), `codes/REPORT.md`. Scripts of this referee are `referee/rd_*.py`, run through `run-limited.sh 3 1 2`.

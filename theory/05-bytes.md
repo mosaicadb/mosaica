@@ -1,42 +1,42 @@
 # 5. How a row's bytes are spent
 
-Chapter ⟦4⟧ counted rows as N grows. This chapter holds N fixed and looks inside one row's stream. It asks at how many
-bytes a randomised level starts to beat a deterministic one (§⟦5.2⟧), how many bytes a row at a given margin must read
-(§⟦5.3⟧), and what each coded block costs once the time of its stored scalars is counted (§⟦5.4⟧ to §⟦5.6⟧). The
-answers come from one model of the data (§⟦5.1⟧), tested where possible on a dump of a 50k index's decisions. The shell
-idea of chapter ⟦4⟧ returns: a row reads until a level's half-width, in units of the row's own scale, falls below its
+Chapter 4 counted rows as N grows. This chapter holds N fixed and looks inside one row's stream. It asks at how many
+bytes a randomised level starts to beat a deterministic one (§5.2), how many bytes a row at a given margin must read
+(§5.3), and what each coded block costs once the time of its stored scalars is counted (§5.4 to §5.6). The
+answers come from one model of the data (§5.1), tested where possible on a dump of a 50k index's decisions. The shell
+idea of chapter 4 returns: a row reads until a level's half-width, in units of the row's own scale, falls below its
 margin.
 
-**What a row's stream holds**, as the sources describe it (⟪chapter 3 §3.1⟫). Six deterministic levels at 4, 8, 12, 16, 24
+**What a row's stream holds**, as the sources describe it (chapter 3 §3.1). Six deterministic levels at 4, 8, 12, 16, 24
 and 32 B of code, which together are the 256-bit prefix; then four randomised levels, named 56, 96, 160 and 256 B. The
 names are nominal: they count code bytes only, and what a row stores by each level, with the key, the norm codes and the
-scalars, is more (§⟦5.4⟧). The randomised levels split what the prefix leaves into four blocks of 96, 128, 256 and 288
+scalars, is more (§5.4). The randomised levels split what the prefix leaves into four blocks of 96, 128, 256 and 288
 positions. Block j's part y_j is rotated by a random R_j and coded, and the row stores ‖y_j‖, the estimator's scale κ_j
 and tan φ_j, with φ_j the angle between the codeword and R_j y_j. A survivor's half-width is c·sd plus deterministic
 terms, with sd² = Σ_j (‖y_j‖·tan φ_j·‖Δ_j‖)²/d_j over the coded blocks; an uncoded block adds its Cauchy–Schwarz bound
-‖y_j‖·‖Δ_j‖. This is ⟪chapter 3⟫'s **plain rule**. c is the confidence constant: at 1M, 6.931 at a level with one block
-coded and 7.963 with several (⟪chapter 3 §3.9⟫). The first randomised level codes block 0 at 2 bits and leaves the other
+‖y_j‖·‖Δ_j‖. This is chapter 3's **plain rule**. c is the confidence constant: at 1M, 6.931 at a level with one block
+coded and 7.963 with several (chapter 3 §3.10). The first randomised level codes block 0 at 2 bits and leaves the other
 three blocks uncoded. A row entering it reads 29.5 B: 24 B of code and 5.5 B of scalars, which are ‖y_j‖ in 8 bits for
-each of the four blocks and κ_j in 8 bits and tan φ_j in 4 bits for the one coded block (§⟦5.4⟧). A coded block
+each of the four blocks and κ_j in 8 bits and tan φ_j in 4 bits for the one coded block (§5.4). A coded block
 **rises** at a level when it is newly coded there or its rate grows, and each rise makes the row read and decode that
 block's κ_j and tan φ_j again.
 
-**How the sections fit.** §⟦5.1⟧ sets out the model, with the referee's corrections and the four omissions it found.
-§⟦5.2⟧ and §⟦5.3⟧ work in bytes: where a row's stream should hand over from deterministic to rotated coding, and how
-many bytes a row at a given margin reads, the second tested on the dump. §⟦5.4⟧ prices the scalars a coded block stores,
-in bytes and in time, and §⟦5.5⟧ and §⟦5.6⟧ redo the first randomised level with that price charged: one change survives
+**How the sections fit.** §5.1 sets out the model, with the referee's corrections and the four omissions it found.
+§5.2 and §5.3 work in bytes: where a row's stream should hand over from deterministic to rotated coding, and how
+many bytes a row at a given margin reads, the second tested on the dump. §5.4 prices the scalars a coded block stores,
+in bytes and in time, and §5.5 and §5.6 redo the first randomised level with that price charged: one change survives
 as a candidate, a measured cap bounds what any change could save, and coding every block there is withdrawn.
 
 **Map of results.**
 
 | Section | Question | Results |
 |---|---|---|
-| §⟦5.1⟧ | In which model are the answers derived? | a model of layouts and its frontier h*(B); four omissions |
-| §⟦5.2⟧ | At which budget should a row's stream switch to rotated coding? | the margins B₀ and B₁; the hand-over over the frontier, in bytes and in time |
-| §⟦5.3⟧ | How many bytes must a row read? | the rate–margin law; its test on a dump; the model's two wrong inputs |
-| §⟦5.4⟧ | What does a stored scalar cost? | its price in bytes and in time; a design rule |
-| §⟦5.5⟧ | Should the first randomised level code more than one block? | a cost formula; the layout programme with a charge per coded block; several blocks under ⟪Theorem 3.12⟫ |
-| §⟦5.6⟧ | What survives? | one candidate; a measured cap on any change; a withdrawal |
+| §5.1 | In which model are the answers derived? | a model of layouts and its frontier h*(B); four omissions |
+| §5.2 | At which budget should a row's stream switch to rotated coding? | the margins B₀ and B₁; the hand-over over the frontier, in bytes and in time |
+| §5.3 | How many bytes must a row read? | the rate–margin law; its test on a dump; the model's two wrong inputs |
+| §5.4 | What does a stored scalar cost? | its price in bytes and in time; a design rule |
+| §5.5 | Should the first randomised level code more than one block? | a cost formula; the layout programme with a charge per coded block; several blocks under Theorem 3.6.3 |
+| §5.6 | What survives? | one candidate; a measured cap on any change; a withdrawal |
 
 Until 24 November 2026 this chapter was §4.9 of chapter 4; the concordance at its end maps the old numbers to the new.
 The symbols it adds are listed at its end.
@@ -45,16 +45,16 @@ The symbols it adds are listed at its end.
 DESIGN-CLAIMS), the dump test `confidence/dump-test/RESULTS.md` (RESULTS), the referee's report
 `confidence/referee/referee-design.md` (the referee), and `codes/REPORT.md` for the nesting figures. The referee checked
 the derivations, reran the programme and corrected several readings; where it corrected a figure, the corrected figure
-is given and sourced to the referee. Editor's query ⟦1⟧ covers the status tags, and query ⟦3⟧ the builds and constants.
+is given and sourced to the referee. Editor's query 1 covers the status tags, and query 3 the builds and constants.
 Cells are named by query class and answer size: "item 50%" is item queries (held out) at a 50% answer, "OOD 1%" OOD
 queries (text prompts) at 1%.
 
-### ⟦5.1⟧ The model
+### 5.1 The model
 
-Everything in §⟦5.2⟧, the frontier of §⟦5.3⟧, §⟦5.5⟧ and §⟦5.6⟧ that carries [model] or [computed] is derived in the
+Everything in §5.2, the frontier of §5.3, §5.5 and §5.6 that carries [model] or [computed] is derived in the
 following model, here with the referee's corrections.
 
-Write Δ·r = Σᵢ √γᵢ·gᵢzᵢ in the eigen-coordinates of ⟪chapter 0 (§0.3)⟫, with g and z independent standard Gaussians. A
+Write Δ·r = Σᵢ √γᵢ·gᵢzᵢ in the eigen-coordinates of chapter 0 (§0.3), with g and z independent standard Gaussians. A
 **layout** is a set D of coordinates certified deterministically and blocks T_1, …, T_J that are rotated and coded at
 R_j bits a position, with H_D nats of deterministic code on D and H_j nats of prefix on block j. Block T_j has n_j
 positions and d_j = n_j − 1. Its half-width and its bits are
@@ -62,9 +62,9 @@ positions and d_j = n_j − 1. Its half-width and its bits are
     h = W_D(H_D) + c·√( Σ_j W_{T_j}(H_j)²·t(R_j)/d_j ),     bits = (H_D + Σ_j H_j)/ln 2 + Σ_j n_j R_j,
 
 with c the confidence constant and t(R) = 1/(4^R − 1), the cap bound on tan²φ at rate R [proved, unrefereed in
-`codes/REPORT.md`]. The deterministic term is ⟪chapter 2's floor, Theorem 2.24⟫: a sound certificate of a coordinate set T
+`codes/REPORT.md`]. The deterministic term is chapter 2's floor, Theorem 2.3.6: a sound certificate of a coordinate set T
 with H nats has mean half-width at least W_T(H) = Σ_{i∈T} min(√γᵢ, λ_w), where Σ_{i∈T} ln⁺(√γᵢ/λ_w) = H. The block term
-is ⟪chapter 3's Lemma 3.1⟫ (after a random rotation, a block's coding error points in a uniformly random direction) at the
+is chapter 3's Lemma 3.2.1 (after a random rotation, a block's coding error points in a uniformly random direction) at the
 sphere bound. So an "ideal" comparison sets a floor against an achievable ideal, and does not say which built code wins.
 The **built** curves multiply tan φ by the codes track's one-rate ratio ρ_c(R) (1.305 at 1 bit, 1.41 at 2, 1.69 at 7)
 and by 1.0245 for the stored scale, and multiply the deterministic floor by 1.19, all measured. In the layout programme
@@ -78,14 +78,14 @@ rises, and it is 1.625 times the sphere bound at its 2-bit rise (nesting 1.157),
 dump, where the model uses the one-rate 1.41. The model's first-level block is therefore about 15% too good in tan φ.
 (2) The factor 1.19 is held constant at every rate, and that alone drives the built-curve optimum's long prefixes, so
 those prefixes are a consequence of the assumption and not a finding. (3) The index stores ‖y_j‖ for every block, where
-the model's D carries one 0.5 B norm. (4) The scale η_i of a row is 1.28 to 1.52 times the model's on the dump (§⟦5.3⟧).
+the model's D carries one 0.5 B norm. (4) The scale η_i of a row is 1.28 to 1.52 times the model's on the dump (§5.3).
 
 *Status and sources.* The model: DESIGN-CLAIMS §0, which reads the built inputs [measured] from `codes/out_built.txt`
 (ρ_c), `research/design-studies/bounds3/scale_check.log` (1.0245) and `research/per-item-code/REPORT.md` (1.19). t(R):
 `codes/REPORT.md`. The ramp and the 16 bits: DESIGN-CLAIMS C3b.2. The omissions: the referee §1; nesting:
 `codes/REPORT.md`.
 
-### ⟦5.2⟧ The hand-over from deterministic to randomised levels
+### 5.2 The hand-over from deterministic to randomised levels
 
 At which budget should a row's stream switch to rotated coding? A rotated block must beat first its own zero-bit bound,
 then the same bits spent deterministically. The first randomised level sits just on the losing side of the second
@@ -107,7 +107,7 @@ block's amplitudes: a rotation pays the block's spread of amplitudes and a deter
 
 With built codes the block of 96 at 2 bits wins when c·(tan φ over the sphere bound)·1.0245/1.19 < √(d_T·(1 − 4^(−2))) =
 9.44. With its own constant 6.931 and the measured nested code (1.625) the left side is 9.70, 3% on the losing side;
-with a one-rate code it would win by 11% [model; Editor's query ⟦5⟧]. The nesting of §⟦5.1⟧ is therefore what puts the
+with a one-rate code it would win by 11% [model; Editor's query 5]. The nesting of §5.1 is therefore what puts the
 first level on the wrong side.
 
 **Over the whole frontier** [model]. With ideal curves a layout found by the search first beats the deterministic code
@@ -122,15 +122,15 @@ levels are read with a statistical width rather than against W. At equal bytes t
 1.2, 1.5 and 1.9 times narrower than the built deterministic code (1.19·W) at 56, 96 and 256 B with built ones.
 
 **In time** the first rotated block is itself at the margin [model]. With a block-rise charged at its decode time
-(§⟦5.4⟧), coding no block at the first level is between 3% wider and 11% narrower than coding one, and the crossover,
+(§5.4), coding no block at the first level is between 3% wider and 11% narrower than coding one, and the crossover,
 1.7 ns a block-rise, lies inside the decode-alone range of 1.4 to 2.8 ns, so "one rather than none" is not robust. The
 "none" side also uses 1.19·W at 556 to 1,044 bits, beyond the 296 bits at which 1.19 was measured, so this stays open.
 
-**Under R8.** ⟪Chapter 3's Theorem 3.11⟫ (R8) gives an interval [proved, refereed] there. Taken at its worst-case
-half-width (Ê = 0, with Ê ⟪chapter 3⟫'s estimate of Δ·r), a coded block is never wider than its own Cauchy–Schwarz bound,
+**Under R8.** Chapter 3's Theorem 3.6.2 (R8) gives an interval [proved, refereed] there. Taken at its worst-case
+half-width (Ê = 0, with Ê chapter 3's estimate of Δ·r), a coded block is never wider than its own Cauchy–Schwarz bound,
 so B₀ disappears; and a flat block with d_T > c² beats the same bits spent deterministically from its first bit, while
-one with d_T ≤ c² never does [model]. On the built layout this is worth little, because ⟪chapter 3⟫ records ξ² = 0.092 at
-56 B on the dump and 0.6% of bytes (ξ² as in ⟪Theorem 3.12⟫, §⟦5.5⟧).
+one with d_T ≤ c² never does [model]. On the built layout this is worth little, because chapter 3 records ξ² = 0.092 at
+56 B on the dump and 0.6% of bytes (ξ² as in Theorem 3.6.3, §5.5).
 
 *Status and sources.* B₀ and the sign code: DESIGN-CLAIMS C3a.1; B₁ and the high-rate condition: C3a.2; both recomputed
 by the referee §2. The first level's margin: the referee §2, its error E1, correcting C3a.2. The frontier: C3b.3,
@@ -139,7 +139,7 @@ by the referee §2. The first level's margin: the referee §2, its error E1, cor
 mode; the narrowing ratios: C3b.3, C3b.4. In time: C5.3 item 3; the referee §4.2. Under R8: the referee §4.4, restating
 C5.4.
 
-### ⟦5.3⟧ The rate–margin law for bytes read
+### 5.3 The rate–margin law for bytes read
 
 How many bytes must a row read? As many as it takes for a level's half-width, in units of the row's own scale, to fall
 below the row's margin. A dump of the 50k index confirms this per query, and shows the model's inputs wrong in two
@@ -152,8 +152,8 @@ level's half-width to the sd of its estimate's error (c at a randomised level, a
 1. *Per row.* A row is decided at the first level whose half-width is below its margin, up to the error of the estimate:
    it survives a level of normalised width w̃ exactly when |ũ_i + (w̃/c_e)·Z| ≤ w̃, with Z the standardised error. So
    the bytes a row reads are a function of ũ_i and the estimate's error, a staircase that steps at the level widths
-   (figure ⟦4.1⟧, bottom, in these units).
-2. *Per query.* bytes = Σ_ℓ b_ℓ·#{i : ũ_i < w̃_(ℓ−1)}, which is Lemma ⟦4.3.1⟧'s shell count with the margin measured in
+   (figure 4.1, bottom, in these units).
+2. *Per query.* bytes = Σ_ℓ b_ℓ·#{i : ũ_i < w̃_(ℓ−1)}, which is Lemma 4.3.1's shell count with the margin measured in
    units of each row's own scale.
 3. *Local form.* With n_⋆(ũ), the dimension in play, defined as the bits that halve the width along the frontier at
    normalised margin ũ, dB*/d log₂(1/ũ) = n_⋆(ũ), so the bits per row are ∫₀¹ n_⋆(ũ)·Pr[ũ_i < ũ] d log₂(1/ũ), with i
@@ -179,11 +179,11 @@ answers, whose scores are denser near the median threshold than a Gaussian's. It
 in bytes, a term common to both classes; and for in-distribution queries η_i falls with the answer size, which refutes
 in direction the cause C4.2 had suggested. If both terms carried to 1M, the model's 131.7 B at item 50% would become
 131.7 × 1.68 × 1.24 = 274 B against the 276.2 B measured there; that is arithmetic on two factors, not a measurement
-[model; the second factor is not the scale term's 1.28 (Editor's query ⟦6⟧)].
+[model; the second factor is not the scale term's 1.28 (Editor's query 6)].
 
 DESIGN-CLAIMS C4.3 splits the model's bytes into floor, level spacing, layout, code distance, and scalars and key. That
 is a split of the model's bytes, not of what the index reads, and its "code distance" column understates the first
-level, whose block is nested (§⟦5.1⟧). The code distance is a distance to the sphere bound and not a recoverable
+level, whose block is nested (§5.1). The code distance is a distance to the sphere bound and not a recoverable
 saving: the codes track estimates that the best code that stays table-decodable would save about 3% of bytes at large
 answers [model].
 
@@ -191,7 +191,7 @@ answers [model].
 for n_⋆: C3b.1 item 4 and C3b.3 item 6, checked by the referee §3. Item 4: RESULTS §2 and the referee §5, replacing
 C4.1 item 4. The frontier figures: C4.1; the referee §3 and §5 make them upper bounds and find 217 B by interpolation.
 The dump tests the law with η_i the blockwise Cauchy–Schwarz bound after the 32-byte prefix, not in the zero-bit
-normalisation of the frontier (the referee §5; Editor's query ⟦2⟧); its limits: RESULTS §5, DESIGN-CLAIMS C4.4. The wrong
+normalisation of the frontier (the referee §5; Editor's query 2); its limits: RESULTS §5, DESIGN-CLAIMS C4.4. The wrong
 inputs: RESULTS §3.2, the referee §5; the carry to 1M: RESULTS §5. C4.3: the referee §5 and §7. The 3%: an estimate in
 `codes/REPORT.md`, "What it would be worth"; the referee §6 item 7.
 
@@ -234,7 +234,7 @@ of its inputs.
   0.01% and 0.080 at 30% to 75%. The dump holds only the product Σ_j ‖y_j‖‖Δ_j‖, so the η term cannot be split between
   the offset, the residual and the 50k index's three-group basis.
 
-### ⟦5.4⟧ The price of a stored scalar
+### 5.4 The price of a stored scalar
 
 A coded block's scalars take few bytes, but each rise must be read and decoded. Priced in bytes they are cheap; priced
 in time they are not.
@@ -265,13 +265,13 @@ pays 15% on its whole random term [computed].
 **The design rule that follows.** A proposal that changes the codes or the schedule is costed twice: in bytes, and in
 time per stored scalar read and decoded, with each (row, coded block, rise) and each level entered counted. The
 analyses of DESIGN-CLAIMS C3 and C4 counted the first and not the second, and the conclusions that changed are listed in
-§⟦5.6⟧. This is a rule of method; no status tag applies.
+§5.6. This is a rule of method; no status tag applies.
 
 *Status and sources.* The byte shares, the inferred count, τ_byte, τ_lvl, the full vector and the constants:
 DESIGN-CLAIMS C5.1; the factor of 2 and the bias: the referee §4.1, with the entering shares from design/system.md §4.1
-and the phases from `bd_p2c.out` (Editor's query ⟦24⟧ of chapter ⟦4⟧). The all-in figure:
+and the phases from `bd_p2c.out` (Editor's query 24 of chapter 4). The all-in figure:
 `research/native-prototype/REPORT_BOUNDS.md` Part 2 ("8–24% slower at 1M"), as read in C5.1; the factor 3.3: the
-referee §4.1. The 11 block-rises: C5.5, entered by the referee §7. The design rule: C5 and the measurements below (Editor's query ⟦1⟧).
+referee §4.1. The 11 block-rises: C5.5, entered by the referee §7. The design rule: C5 and the measurements below (Editor's query 1).
 
 *Measured* [measured]. The scalars are a few per cent of the bytes and up to an eighth of the time.
 
@@ -279,7 +279,7 @@ referee §4.1. The 11 block-rises: C5.5, entered by the referee §7. The design 
   and 276.3, and a row entering the first randomised level reads 29.5 B (`bd_p2c.out` build line and design/system.md
   §2.1, §5, as read in DESIGN-CLAIMS C5.1; checked by the referee §4.1).
 - The profiled phases (design/system.md §4.2 = `bd_p2c.out`, 999,000 BioCLIP-2 rows, one thread; item queries (held
-  out) and OOD queries (text prompts), as in the timed cost of §⟦4.4⟧):
+  out) and OOD queries (text prompts), as in the timed cost of §4.4):
 
   | ms per query at 1M | Item 1% | Item 50% | OOD 1% | OOD 50% |
   |---|---|---|---|---|
@@ -293,10 +293,10 @@ referee §4.1. The 11 block-rises: C5.5, entered by the referee §7. The design 
 
 - The dump test counts 5.60 rises per row of N at item 50% (5.73 at c = 8) (RESULTS §4).
 
-### ⟦5.5⟧ The first randomised level with the scalars charged
+### 5.5 The first randomised level with the scalars charged
 
 Should the first randomised level code more than one block? Recomputed with the scalars charged, by a cost formula, in
-the layout programme and under ⟪chapter 3⟫'s several-block interval, the answer is at most one block in time and a
+the layout programme and under chapter 3's several-block interval, the answer is at most one block in time and a
 near-tie in bytes.
 
 **The cost of one more coded block** [model]. A narrower first level changes one count, the share of rows entering
@@ -315,7 +315,7 @@ to 2.9 B per row of N. The model over-predicts what a narrower first level gains
 rows entering 96 B where the native trial of three coded blocks at 56 B measured 2% [model]. The likely cause is the
 model's block norms after the prefix, since the index's block 0 is about 1.5 times heavier [model].
 
-**The layout programme with a charge per coded block** [model]. The programme of §⟦5.1⟧ at the built level's budget
+**The layout programme with a charge per coded block** [model]. The programme of §5.1 at the built level's budget
 (56 B of code), group 12, built curves, with b_blk bytes charged per coded block, and the exact one-block constant for
 one block (6.931 at d_T = 95) and 7.963 for two or more (certified for the built layout only, an estimate for the
 others). In time, b_blk = τ_rise/τ_byte turns the time objective into bytes of decode. Half-width h/F:
@@ -330,24 +330,24 @@ others). In time, b_blk = τ_rise/τ_byte turns the time objective into bytes of
 | 14 (1.9 ns) | 0.172 | 0.1755 | 0.235 | 0.343 | 0.645 | none |
 | 23 (3 ns) | 0.151 | 0.1755 | 0.299 | 0.716 | | none |
 
-Two readings, as the referee corrected them (one block against none in time is undecided, §⟦5.2⟧):
+Two readings, as the referee corrected them (one block against none in time is undecided, §5.2):
 
 1. **In time, at most one coded block at the first randomised level.** From b_blk ≈ 10.5 (1.4 ns) on, two blocks are at
    least 24% wider than one (0.218 against 0.1755 at 11), and the native trial lost on time. This holds over the whole
    range 1.4 to 10 ns.
 2. **In bytes, a near-tie.** One block wins above about 2.3 B per coded block and three blocks below it. The index
    stores ‖y_j‖ for every block whether coded or not, so the marginal stored cost of one more coded block is κ and tan φ
-   only, 1 to 1.5 B, at which three blocks win by 3.6% to 5.9% (the referee's "4 to 6%"; Editor's query ⟦4⟧) in the
+   only, 1 to 1.5 B, at which three blocks win by 3.6% to 5.9% (the referee's "4 to 6%"; Editor's query 4) in the
    model. Every margin here is a few percent, below the model's known errors.
 
 The later levels are not affected in the same way. Charged 2.5 B per coded block in stored bytes, at the budgets of
 104.9, 174.8 and 274.3 B, the programme codes three, four and two blocks (0.0726, 0.0282 and 0.0100 of F), so charging
 the scalars in bytes does not reduce the number of blocks there [model].
 
-**Several blocks under ⟪Theorem 3.12⟫** [model]. ⟪Chapter 3's Theorem 3.12⟫ is a several-block interval ([proved, refereed]
+**Several blocks under Theorem 3.6.3** [model]. Chapter 3's Theorem 3.6.3 is a several-block interval ([proved, refereed]
 there): at Ê = 0 its half-width is c·sd/√(1 + ξ²), with one pooled ξ² = c²/Θ and Θ = Σ_j d_j/tan²φ_j. Θ is dominated by
 the finest-coded block, so the shrink is small. The referee recomputed the first-level alternatives with it, in
-DESIGN-CLAIMS C5.4's model, against the built level under ⟪Theorem 3.11⟫ at Ê = 0 (0.2394·F):
+DESIGN-CLAIMS C5.4's model, against the built level under Theorem 3.6.2 at Ê = 0 (0.2394·F):
 
 | First level | ξ² | h/F | Against built | Saves time below (four cells) | Bytes per row of N (item 1%, item 50%, OOD 1%, OOD 50%) |
 |---|---|---|---|---|---|
@@ -359,7 +359,7 @@ DESIGN-CLAIMS C5.4's model, against the built level under ⟪Theorem 3.11⟫ at 
 Three blocks are about 24% narrower in the model, but they save time only below 0.5 to 1.5 ns a block-rise, which is
 under the decode-alone 1.4 to 2.8 ns in every cell but OOD 1%. Two blocks at about 1 and ¾ bit at free rates remain the
 one multi-block first level that could pay in time, more at 1% answers than at 50%. All of these figures carry the two
-cautions above: the model's first-level block is too good in tan φ (§⟦5.1⟧, omission 1), and its gain over-predicts the
+cautions above: the model's first-level block is too good in tan φ (§5.1, omission 1), and its gain over-predicts the
 trial's.
 
 *Status and sources.* The cost formula: DESIGN-CLAIMS C5.2, `c5a.py`, `c5a.log`; the over-prediction: C5.2 item 4,
@@ -369,7 +369,7 @@ readings: the referee §4.2, replacing C5.3 item 1; the later levels: C5.3 item 
 `referee/rd_c5c_r8.py`, `rd_c5c_r8.log`; these figures replace C5.4's two brackets, an unproved per-block approximation
 and a sketch, neither of which enters.
 
-### ⟦5.6⟧ What survives as a candidate, and what is withdrawn
+### 5.6 What survives as a candidate, and what is withdrawn
 
 With the scalars charged, one change to the first randomised level survives as a candidate, a measured cap bounds what
 any change could save, and the earlier recommendation to code every block is withdrawn.
@@ -378,9 +378,9 @@ any change could save, and the earlier recommendation to code every block is wit
 block 0: 192 positions at 1 bit give 0.194·F (−19% against the built level's 0.2405·F under the plain rule), 224
 positions at 0.86 bit 0.192 (−20%), and 256 at ¾ bit 0.192. With the norms rescaled so that block 0 holds 48% of the sum
 after the prefix, as the dump's level-0 means suggest (the model has 38%), the three give −14%, −14% and −13%. Under
-⟪Theorem 3.11⟫ at Ê = 0 the first and last give −22% and −26%, and −17% and −19% with the dump-like norms. The candidate
+Theorem 3.6.2 at Ê = 0 the first and last give −22% and −26%, and −17% and −19% with the dump-like norms. The candidate
 has one block-rise, the same code bytes and the same scalars as the built level, so it survives the scalars. Its source
-expects a few percent rather than 14, for the reason of §⟦5.5⟧. Two later facts pull in opposite directions. Nesting
+expects a few percent rather than 14, for the reason of §5.5. Two later facts pull in opposite directions. Nesting
 favours it: in a 1-2-3-4 schedule the 1-bit first rise has no nesting loss, while the built 2-bit rise carries 1.157.
 The dump caps it: **any change to the first randomised level can save at most 31.5 B per row of N, 13% of the randomised
 bytes, at item 50%** (Measured). The test that would decide the candidate must rest on exact entrant counts multiplied
@@ -388,8 +388,8 @@ by per-unit costs from the phases, because its predicted time gain at item 50% i
 against ±5% timing noise [model].
 
 **Withdrawn: coding every block at the 56-byte level**, as DESIGN-CLAIMS C3 (c) item 1 recommended. It loses on time at
-every block-rise cost the sources allow (§⟦5.5⟧), and the native trial of three coded blocks at 56 B (`--design-exact`)
-cut the rows entering 96 B by 2% and was 8% to 24% slower at 1M (Measured). ⟪Chapter 7, §7.7⟫ gives the case, with the
+every block-rise cost the sources allow (§5.5), and the native trial of three coded blocks at 56 B (`--design-exact`)
+cut the rows entering 96 B by 2% and was 8% to 24% slower at 1M (Measured). Chapter 8, §8.7 gives the case, with the
 codes track's verdict.
 
 Other conclusions of DESIGN-CLAIMS C3 and C4 that the scalars change [model]:
@@ -401,11 +401,11 @@ Other conclusions of DESIGN-CLAIMS C3 and C4 that the scalars change [model]:
 - More levels lower the spacing loss in bytes; in time each level entered costs about 3.2 ns per entrant and its rises,
   and it is the largest component in every cell only for τ_rise ≤ 3 ns. Going from 14 levels to 4 was measured faster at
   every cell for 3% to 11% more bytes (Measured).
-- For an interval narrower than the plain rule, implement R8 (⟪chapter 3's Theorems 3.11 and 3.12⟫). The confidence
-  track's claim A4, a one-block shrunk-centre interval (⟪chapter 7, §7.7⟫), is not on its own a better one-sided bound,
+- For an interval narrower than the plain rule, implement R8 (chapter 3's Theorems 3.6.2 and 3.6.3). The confidence
+  track's claim A4, a one-block shrunk-centre interval (chapter 8, §8.7), is not on its own a better one-sided bound,
   because its upper end can lie above the plain one.
 
-*Status and sources.* The candidate: DESIGN-CLAIMS C5.3 item 2, `c5e.py`, `c5e.log`, C5.7 V1; under ⟪Theorem 3.11⟫, the
+*Status and sources.* The candidate: DESIGN-CLAIMS C5.3 item 2, `c5e.py`, `c5e.log`, C5.7 V1; under Theorem 3.6.2, the
 referee §4.4; the two later facts, the referee §6 item 6, with the nesting 1.157 from `codes/REPORT.md`. The time test:
 C5.7. The withdrawal: C3 (c) item 1; the codes track's verdict, the referee §6 item 1. The other conclusions: C5.6,
 with the referee §4.1 and §7; τ_rise ≤ 3 ns: the referee §4.1, its error E4; R8 and A4: the referee §4.4 and §6 item 5.
@@ -426,12 +426,12 @@ was slower.
 ### Open
 
 - **The cost of a block-rise, measured**: one build printing block-rises decoded and entrants per level beside its
-  phases (DESIGN-CLAIMS C5.7 item 4; the referee §4.1); one block or none at the first level waits on it (§⟦5.2⟧).
+  phases (DESIGN-CLAIMS C5.7 item 4; the referee §4.1); one block or none at the first level waits on it (§5.2).
 - **A native test of the 56-byte level**: one index, queries and binary for V0 as built, V1 one wider block at the same
   24 B, V2 two blocks and V3 the `--design-exact` layout, with exact entrant counts, half-widths from a verify dump,
   bytes split into code, scalars and full vectors, and time by phase. The model is believed only if the count entering
   96 B alone moves, within a factor 1.5 of the prediction from the measured block norms, and the time difference matches
-  §⟦5.5⟧'s formula; the earlier trial fails the second test (DESIGN-CLAIMS C5.7).
+  §5.5's formula; the earlier trial fails the second test (DESIGN-CLAIMS C5.7).
 - **The hand-over and the deterministic staircase on data**: a dump extended below 56 B (RESULTS §5; DESIGN-CLAIMS
   C4.4).
 - **The rate–margin law under a visible set and in the zero-bit normalisation**: untested (the referee §5).
@@ -447,11 +447,11 @@ was slower.
 1. **Tags in this chapter.** DESIGN-CLAIMS labels the time per block-rise, the all-in cost, the per-level and per-byte
    times, the 11 block-rises by 256 B, the codes track's 3%, the "one or none" comparison in time (C5.3 item 3) and the
    deterministic factor's ramp (C3b.2) [estimate], which is not a tag of these notes. They enter as [model], each with
-   what it rests on (a measured phase over inferred counts), which is not an upgrade. The design rule of §⟦5.4⟧ is a
+   what it rests on (a measured phase over inferred counts), which is not an upgrade. The design rule of §5.4 is a
    rule of method and carries no status tag; the PI may wish to state where such rules belong. The referee's report
    verifies derivations and reruns but referees nothing as proved, so no statement of this chapter is
-   [proved, refereed] apart from ⟪chapter 3's Theorems 3.11 and 3.12⟫, which it quotes.
-2. **Two normalisations of η_i.** The law's frontier table (§⟦5.3⟧) is in units of the zero-bit Cauchy–Schwarz bound;
+   [proved, refereed] apart from chapter 3's Theorems 3.6.2 and 3.6.3, which it quotes.
+2. **Two normalisations of η_i.** The law's frontier table (§5.3) is in units of the zero-bit Cauchy–Schwarz bound;
    the dump test measures η_i as Σ_j ‖y_j‖‖Δ_j‖ after the 32-byte prefix. The dump therefore confirms the law in the
    second normalisation, and the frontier table is untested (the referee §5). The two are not converted anywhere in
    the sources.
@@ -460,45 +460,45 @@ was slower.
    constants are 6.931/7.963 and the profiled breakdown's build p2c used 7.413/9.086. The 50k build codes all four
    blocks from 96 B, the 1M build blocks 0–2 at 96 and 160 B, so its stored bytes differ (107.5 and 175.2 against 106.9
    and 176.8 B). DESIGN-CLAIMS C5.1 also corrected its own stored-bytes list for C3 (c) and C4 at four levels; the C4.2
-   figures quoted in §⟦5.3⟧ used the older list, and the totals move by under 2%.
+   figures quoted in §5.3 used the older list, and the totals move by under 2%.
 4. **"4 to 6%".** The referee states that three coded blocks win by 4 to 6% at 1 to 1.5 B per coded block; its own
-   table gives 5.9% at 1 B and 3.6% at 1.5 B. §⟦5.5⟧ gives both.
+   table gives 5.9% at 1 B and 3.6% at 1.5 B. §5.5 gives both.
 5. **Where the source and the referee disagree on the first level.** DESIGN-CLAIMS C3a.2 puts the first randomised
    level 11% on the winning side of the high-rate margin at its own constant; the referee (E1) puts it 3% on the
-   losing side with the nested code. §⟦5.2⟧ follows the referee, and gives the 11% only for a one-rate code.
+   losing side with the nested code. §5.2 follows the referee, and gives the 11% only for a one-rate code.
 6. **The second factor in "131.7 × 1.68 × 1.24".** RESULTS §5 carries "both terms", margins and η, to 1M as
    131.7 × 1.68 × 1.24 = 274 B, and the referee does not comment. The η term of RESULTS §3.2 is 1.28, not 1.24; the
    1.24 matches the product of the η, normalised-width and deterministic terms (1.28 × 0.935 × 1.035 = 1.239), which
    would make the sentence carry every non-margin term rather than η alone. The source does not say which it meant,
-   so §⟦5.3⟧ quotes the arithmetic as written; the Open item on the two wrong inputs quotes ×1.28.
+   so §5.3 quotes the arithmetic as written; the Open item on the two wrong inputs quotes ×1.28.
 
 ### Symbols
 
-The symbols of ⟪chapter 0⟫ apply. This chapter adds the following, each defined where it is first used, and gives the
-source's letter where it differs; s_i and b_ℓ are chapter ⟦4⟧'s.
+The symbols of chapter 0 apply. This chapter adds the following, each defined where it is first used, and gives the
+source's letter where it differs; s_i and b_ℓ are chapter 4's.
 
 | Symbol | Meaning |
 |---|---|
-| s_i | the score q·x_i of row i, as in chapter ⟦4⟧ |
-| b_ℓ | bytes per row of level ℓ, as in chapter ⟦4⟧'s Lemma ⟦4.3.1⟧ |
-| T, n_T, d_T | a set of eigen-coordinates (those of ⟪chapter 0⟫'s γᵢ), its size, and d_T = n_T − 1 |
-| F_T | Σ_{i∈T} √γᵢ, ⟪chapter 0⟫'s F restricted to T |
-| W_T(H) | ⟪chapter 2⟫'s floor on the mean half-width of a sound certificate of T with H nats, Σ_{i∈T} min(√γᵢ, λ_w) with Σ_{i∈T} ln⁺(√γᵢ/λ_w) = H (⟪Lemma 2.21, Theorem 2.24⟫); always subscripted, unlike chapter ⟦4⟧'s work W(N; k) (the source writes W_T and λ) |
+| s_i | the score q·x_i of row i, as in chapter 4 |
+| b_ℓ | bytes per row of level ℓ, as in chapter 4's Lemma 4.3.1 |
+| T, n_T, d_T | a set of eigen-coordinates (those of chapter 0's γᵢ), its size, and d_T = n_T − 1 |
+| F_T | Σ_{i∈T} √γᵢ, chapter 0's F restricted to T |
+| W_T(H) | chapter 2's floor on the mean half-width of a sound certificate of T with H nats, Σ_{i∈T} min(√γᵢ, λ_w) with Σ_{i∈T} ln⁺(√γᵢ/λ_w) = H (Lemma 2.3.3, Theorem 2.3.6); always subscripted, unlike chapter 4's work W(N; k) (the source writes W_T and λ) |
 | ω_T(H) | W_T(H)/F_T |
-| h*(B) | the least half-width, as a share of F, over the layouts of §⟦5.1⟧ at B bits; B*(·) is its inverse |
+| h*(B) | the least half-width, as a share of F, over the layouts of §5.1 at B bits; B*(·) is its inverse |
 | n_⋆(ũ) | the dimension in play: the bits that halve the width along the frontier at normalised margin ũ (the source writes k(u)) |
-| η_i | always subscripted: row i's scale. In the law as stated it is the zero-bit Cauchy–Schwarz bound in the group's metric; in the dump test it is Σ_j ‖y_j‖‖Δ_j‖ over the four blocks after the 32-byte prefix (the sources write η; the unsubscripted η of chapter ⟦4⟧'s Proposition ⟦4.2.1⟧ is unrelated) |
-| ũ_i, w̃_ℓ, w̄_ℓ | row i's normalised margin \|s_i − t\|/η_i; level ℓ's half-width over η_i; the geometric mean of w̃_ℓ over a level's entrants (the sources write u_i, w and w̄; u is chapter ⟦4⟧'s exponent of the approximate law) |
+| η_i | always subscripted: row i's scale. In the law as stated it is the zero-bit Cauchy–Schwarz bound in the group's metric; in the dump test it is Σ_j ‖y_j‖‖Δ_j‖ over the four blocks after the 32-byte prefix (the sources write η; the unsubscripted η of chapter 4's Proposition 4.2.1 is unrelated) |
+| ũ_i, w̃_ℓ, w̄_ℓ | row i's normalised margin \|s_i − t\|/η_i; level ℓ's half-width over η_i; the geometric mean of w̃_ℓ over a level's entrants (the sources write u_i, w and w̄; u is chapter 4's exponent of the approximate law) |
 | c_e | the ratio of a level's half-width to the sd of its estimate's error: c at a randomised level, about √n_eff at a deterministic one |
 | J | the number of coded blocks at a level |
 | b_blk | the bytes charged per coded block in the layout programme (the source writes s) |
-| τ_rise, τ_lvl, τ_byte | the time of one (row, coded block, rise), of entering one level per row, and of decoding one byte of code per row (the source writes τ, τ_0, τ_byte; ⟪chapter 0⟫'s τ_k is unrelated) |
+| τ_rise, τ_lvl, τ_byte | the time of one (row, coded block, rise), of entering one level per row, and of decoding one byte of code per row (the source writes τ, τ_0, τ_byte; chapter 0's τ_k is unrelated) |
 | e_56, e_96 | the shares of N entering the levels at 56 B and at 96 B of code |
-| D, H_D, H_j | in §⟦5.1⟧, the coordinates a layout certifies deterministically, the nats of deterministic code on D and the nats of prefix on block T_j (⟪chapter 0⟫'s D, a level's weights, does not appear in this chapter) |
-| R, R_j, t(R) | a rate in bits per position (of block T_j), and t(R) = 1/(4^R − 1), the cap bound on tan²φ at rate R (⟪chapter 0⟫'s R_j, a rotation, appears only in the chapter's opening; the threshold t appears only in s_i − t) |
+| D, H_D, H_j | in §5.1, the coordinates a layout certifies deterministically, the nats of deterministic code on D and the nats of prefix on block T_j (chapter 0's D, a level's weights, does not appear in this chapter) |
+| R, R_j, t(R) | a rate in bits per position (of block T_j), and t(R) = 1/(4^R − 1), the cap bound on tan²φ at rate R (chapter 0's R_j, a rotation, appears only in the chapter's opening; the threshold t appears only in s_i − t) |
 | ρ_c(R) | the built block code's tan φ over the sphere bound at one rate R; the subscript is a label, not a cluster index |
-| B₀, B₁ | in §⟦5.2⟧, the bits at which a rotated block of T becomes narrower than its own zero-bit Cauchy–Schwarz bound, and than the same bits spent deterministically (the source writes B₀ and B*; B*(·) here is the inverse of h*) |
-| Ê, ξ², Θ | ⟪chapter 3⟫'s estimate of Δ·r, and ⟪Theorem 3.12⟫'s ξ² = c²/Θ with Θ = Σ_j d_j/tan²φ_j |
+| B₀, B₁ | in §5.2, the bits at which a rotated block of T becomes narrower than its own zero-bit Cauchy–Schwarz bound, and than the same bits spent deterministically (the source writes B₀ and B*; B*(·) here is the inverse of h*) |
+| Ê, ξ², Θ | chapter 3's estimate of Δ·r, and Theorem 3.6.3's ξ² = c²/Θ with Θ = Σ_j d_j/tan²φ_j |
 
 ### Concordance
 
@@ -508,16 +508,16 @@ numbered results or figures. The Content column gives the old titles.
 
 | Old | New | Content |
 |---|---|---|
-| §4.9 | chapter ⟦5⟧ | Spending a row's bytes: the hand-over, the rate–margin law and the price of a scalar (its opening opens the chapter) |
-| §4.9.1 | §⟦5.1⟧ | The model |
-| §4.9.2 | §⟦5.2⟧ | The hand-over from deterministic to randomised levels |
-| §4.9.3 | §⟦5.3⟧ | The rate–margin law for bytes read |
-| §4.9.4 | §⟦5.4⟧ | The price of a stored scalar |
-| §4.9.5 | §⟦5.5⟧ | The first randomised level with the scalars charged |
-| §4.9.6 | §⟦5.6⟧ | What survives as a candidate, and what is withdrawn |
-| Editor's query 21 | Editor's query ⟦1⟧ | Tags in §4.9 |
-| Editor's query 22 | Editor's query ⟦2⟧ | Two normalisations of η_i |
-| Editor's query 23 | Editor's query ⟦3⟧ | Builds, constants and sizes in §4.9 |
-| Editor's query 25 | Editor's query ⟦4⟧ | "4 to 6%" |
-| Editor's query 26 | Editor's query ⟦5⟧ | Where the source and the referee disagree on the first level |
-| Editor's query 27 | Editor's query ⟦6⟧ | The second factor in "131.7 × 1.68 × 1.24" |
+| §4.9 | chapter 5 | Spending a row's bytes: the hand-over, the rate–margin law and the price of a scalar (its opening opens the chapter) |
+| §4.9.1 | §5.1 | The model |
+| §4.9.2 | §5.2 | The hand-over from deterministic to randomised levels |
+| §4.9.3 | §5.3 | The rate–margin law for bytes read |
+| §4.9.4 | §5.4 | The price of a stored scalar |
+| §4.9.5 | §5.5 | The first randomised level with the scalars charged |
+| §4.9.6 | §5.6 | What survives as a candidate, and what is withdrawn |
+| Editor's query 21 | Editor's query 1 | Tags in §4.9 |
+| Editor's query 22 | Editor's query 2 | Two normalisations of η_i |
+| Editor's query 23 | Editor's query 3 | Builds, constants and sizes in §4.9 |
+| Editor's query 25 | Editor's query 4 | "4 to 6%" |
+| Editor's query 26 | Editor's query 5 | Where the source and the referee disagree on the first level |
+| Editor's query 27 | Editor's query 6 | The second factor in "131.7 × 1.68 × 1.24" |

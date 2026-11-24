@@ -1,5 +1,9 @@
 # Referee report: confidence track, lower bounds (CLAIMS.md C1 and C2)
 
+> Note added 24 November 2026: the chapters of `theory/` were reordered and renumbered after this file was written
+> (chapters 1 to 4 within themselves; old §4.9 became chapter 5; old chapters 5, 6 and 7 became 6, 7 and 8). Chapter,
+> section and result numbers here are the old ones; each chapter's concordance maps them to the new.
+
 Referee: independent agent, 21 November 2026. Source refereed: `theory/program/confidence/CLAIMS.md` as of 07:30.
 Not read: NOTEBOOK.md, DESIGN-CLAIMS.md, DESIGN-NOTEBOOK.md. Verdicts are appended as they are reached; a later
 entry may correct an earlier one and says so. "No error found" means I tried to break it and could not.

@@ -1,4 +1,4 @@
-# ⟪7⟫. What was tried and ruled out
+# 8. What was tried and ruled out
 
 The theory program of 21 November 2026 tested several proposals for changing the index or its theory that it did not
 adopt. This chapter records them, so that nobody repeats one without knowing what was found. Each section states the
@@ -12,57 +12,57 @@ corrected a statement the corrected form is given and the earlier one is marked 
 relative to `theory/program/` unless they say otherwise; paths that begin `crates/liminal/` are from the repository
 root.
 
-The bars are of three kinds: a margin fixed before the run (⟪§7.2⟫, ⟪§7.4⟫), a comparison at equal cost with what is built
-(⟪§7.1⟫, ⟪§7.3⟫, ⟪§7.6⟫), and a guarantee that must hold for any data (⟪§7.5⟫). ⟪§7.7⟫ and ⟪§7.8⟫ record statements tested for
+The bars are of three kinds: a margin fixed before the run (§8.2, §8.4), a comparison at equal cost with what is built
+(§8.1, §8.3, §8.6), and a guarantee that must hold for any data (§8.5). §8.7 and §8.8 record statements tested for
 truth, not proposals held to a bar.
 
 | | Proposal | Bar it was held to | Verdict |
 |---|---|---|---|
-| ⟪7.1⟫ | Block norms for OOD queries | bytes saved at an equal undecided share, against the bytes of the norms | Dropped: from four blocks up the norms cost more bytes than they save; the basis is the lever |
-| ⟪7.2⟫ | Nested lattice and trellis codes as a drop-in | 10% narrower last randomised level, schedule, nesting and decode kept | Closed: 8.2% of the last level's width against a 10% bar; the nesting loss is the result |
-| ⟪7.3⟫ | A stop on expected misses (a tail-fitted stop) | fewer rows than the built stop at equal mean recall, and a setting that delivers its recall | Dropped: no tail makes the setting a recall, and none beats the built stop beyond noise on yahoo or LAION; the per-query spread of A3 is kept as correct and nearly neutral |
-| ⟪7.4⟫ | Alternatives to k-means for the partition | drop rules fixed in advance: for the coding schemes a minimum gain (twice the seed spread for B, 3% for C16); for balanced k-means a ceiling on what it may cost | None adopted on the 200k sample: the coding schemes gain less than twice the seed spread, balanced k-means trades decisions for layout, the neighbour-graph partition was not run |
-| ⟪7.5⟫ | Structured rotations in place of dense Haar | the guarantee for any data, over the build's rotation, at today's constant | Sign–Hadamard rounds fail the guarantee at every block from 64 up, butterflies at 1,024; Kac walks and Kronecker forms have no proof of it; subgroup forms keep it and trade scalars |
-| ⟪7.6⟫ | A shared dither in place of a rotation | today's width at equal bits | The law is proved; the width is 2.0 to 2.65 times today's when nested from one bit |
-| ⟪7.7⟫ | Confidence: statements withdrawn | none: a statement tested for truth | A4 (⟪Proposition 3.46⟫) is R8 widened; R9 for every per-item rule is false; coding every block at 56 B withdrawn; code-size conditions only sufficient |
-| ⟪7.8⟫ | Stage 0: a numerical attack on the floor | none: a statement tested for truth | Nothing refuted; a code came within a factor 1.0026 of the floor |
-| ⟦8.9⟧ | Approximate mode: statements refuted or withdrawn | none: a statement tested for truth (the stop on expected misses was held to ⟪§7.3⟫'s bar) | The shared-component model does not give the slope; adding mean(e) and taking every quantity from the visible sample refuted; the Laplace reading of ψ_lev and its 4.4 refuted; three other repairs of A4; the dial formula not recommended; the hardness theorem is about the binary refinement, not model T |
+| 8.1 | Block norms for OOD queries | bytes saved at an equal undecided share, against the bytes of the norms | Dropped: from four blocks up the norms cost more bytes than they save; the basis is the lever |
+| 8.2 | Nested lattice and trellis codes as a drop-in | 10% narrower last randomised level, schedule, nesting and decode kept | Closed: 8.2% of the last level's width against a 10% bar; the nesting loss is the result |
+| 8.3 | A stop on expected misses (a tail-fitted stop) | fewer rows than the built stop at equal mean recall, and a setting that delivers its recall | Dropped: no tail makes the setting a recall, and none beats the built stop beyond noise on yahoo or LAION; the per-query spread of A3 is kept as correct and nearly neutral |
+| 8.4 | Alternatives to k-means for the partition | drop rules fixed in advance: for the coding schemes a minimum gain (twice the seed spread for B, 3% for C16); for balanced k-means a ceiling on what it may cost | None adopted on the 200k sample: the coding schemes gain less than twice the seed spread, balanced k-means trades decisions for layout, the neighbour-graph partition was not run |
+| 8.5 | Structured rotations in place of dense Haar | the guarantee for any data, over the build's rotation, at today's constant | Sign–Hadamard rounds fail the guarantee at every block from 64 up, butterflies at 1,024; Kac walks and Kronecker forms have no proof of it; subgroup forms keep it and trade scalars |
+| 8.6 | A shared dither in place of a rotation | today's width at equal bits | The law is proved; the width is 2.0 to 2.65 times today's when nested from one bit |
+| 8.7 | Confidence: statements withdrawn | none: a statement tested for truth | A4 (Proposition 3.15.1) is R8 widened; R9 for every per-item rule is false; coding every block at 56 B withdrawn; code-size conditions only sufficient |
+| 8.8 | Stage 0: a numerical attack on the floor | none: a statement tested for truth | Nothing refuted; a code came within a factor 1.0026 of the floor |
+| 8.9 | Approximate mode: statements refuted or withdrawn | none: a statement tested for truth (the stop on expected misses was held to §8.3's bar) | The shared-component model does not give the slope; adding mean(e) and taking every quantity from the visible sample refuted; the Laplace reading of ψ_lev and its 4.4 refuted; three other repairs of A4; the dial formula not recommended; the hardness theorem is about the binary refinement, not model T |
 
-## ⟪7.0⟫ Local symbols
+## 8.0 Local symbols
 
 Chapter 0's symbols hold, with these additions, each local to the section named. Labels such as A2.6, B4, G7 or C5.7
 name the numbered claims of the track file a section cites; they are sources, and where a claim enters an argument its
 content is stated.
 
-- **⟪7.2⟫.** "tan" is the root of the mean of tan²φ over items for one block and one rise. A **rise** is the bits a block
+- **8.2.** "tan" is the root of the mean of tan²φ over items for one block and one rise. A **rise** is the bits a block
   gains at one level; a schedule such as 2-3-4-7 lists a block's cumulative bits per position at its rises.
-- **⟪7.3⟫.** v_c is the number of visible rows of cluster c, and ζ_c(t) = (t − μ_c)/σ_c. G is here a shape (the tail of
+- **8.3.** v_c is the number of visible rows of cluster c, and ζ_c(t) = (t − μ_c)/σ_c. G is here a shape (the tail of
   the standardised within-cluster scores), not a number of groups. M = Σ over unread c of v_c·G(ζ_c(t̂)) is the
   expected number of unread rows above t̂ under the shape G, M̂ the same sum under an estimated shape Ĝ, X(t̂) the true
   number, and Miss the number of true neighbours not returned. r is a target recall, and κ_σ = M_σ/M̂_σ at a stopping
   time σ (unrelated to chapter 0's κ). ρ_ℓ(q, c) is the per-query spread of level ℓ for query q and cluster c, the
-  per-query form of chapter 0's ρ_{g,ℓ}. In the per-query spread (A3) the notation is ⟪chapter 5's (5.6)⟫ with v_i and Q_i
+  per-query form of chapter 0's ρ_{g,ℓ}. In the per-query spread (A3) the notation is chapter 6's (6.6) with v_i and Q_i
   written ν_i and π_i: ν_i is coordinate i's coding variance, a_i = √(ν_iπ_i), w = ‖DΔ‖, h the certified half-width's
   code term, κ the row's own scale, and E_ω[a] the mean of the a_i under the weights ω_i = D_i²Δ_i² (none of these is
   chapter 0's a_j, ω or κ_j).
-- **⟪7.4⟫.** S1d is the mean idealised half-width of a held-out row at the 16 B level, S1b the bytes a row needs at the
+- **8.4.** S1d is the mean idealised half-width of a held-out row at the 16 B level, S1b the bytes a row needs at the
   target width w* = 0.06. w is a target mean half-width, λ a price, and φ(u) the function of P1.1 (not an angle). The
   **seed spread** is the largest gap among three build seeds of the built rule.
-- **⟪7.5⟫, ⟪7.6⟫.** n_b is a block's size, y its item block, z = R·y, E = ŷ − y the error vector, A = ‖y‖·tan φ and Δ_⊥ the
+- **8.5, 8.6.** n_b is a block's size, y its item block, z = R·y, E = ŷ − y the error vector, A = ‖y‖·tan φ and Δ_⊥ the
   part of Δ orthogonal to y. "k rounds" is H·D_k ⋯ H·D₁, H the normalised Walsh–Hadamard matrix and D_i diagonals of
-  uniform signs. In ⟪7.5⟫, M is a bound on a conditional density against uniform. A block's crest factor is its largest
-  coordinate over its root mean square. In ⟪7.6⟫, s is an item's step, d_p the depth at which position p is coded,
+  uniform signs. In 8.5, M is a bound on a conditional density against uniform. A block's crest factor is its largest
+  coordinate over its root mean square. In 8.6, s is an item's step, d_p the depth at which position p is coded,
   Δ_p the query's weight on position p and V_p uniform on (−1, 1).
-- **⟪7.7⟫.** A bare d is a block's degrees of freedom, as in the sources (chapter 0's d_j). q = q_d(δ) is the
-  one-coordinate sphere quantile and k_φ = q²·tan²φ (⟪chapter 3⟫ writes ζ and ξ²). s is the query's latitude
+- **8.7.** A bare d is a block's degrees of freedom, as in the sources (chapter 0's d_j). q = q_d(δ) is the
+  one-coordinate sphere quantile and k_φ = q²·tan²φ (chapter 3 writes ζ and ξ²). s is the query's latitude
   Δ·y/(‖Δ‖‖y‖) and Ê its plain estimate from the message. R is a rate in bits per dimension, M the number of codewords,
   w* = q/√(4^R − 1 + q²), and 𝓛 the class of certificates whose estimate is linear in Δ and whose half-width is a
   multiple of ‖Δ‖. With b = ‖y‖‖Δ‖ and ξ = q·tan φ (so ξ² = k_φ), **R8** is the self-normalised interval of
-  ⟪Theorems 3.11 and 3.12⟫, with ends (Ê ± ξ√((1 + ξ²)b² − Ê²))/(1 + ξ²); the **plain rule** is Ê ± ξ·b; and **capped R8** is R8
-  with its upper end cut at b (⟪Theorem 3.11⟫'s repaired statement). A4 and A5 are the confidence track's claims that
-  ⟪chapter 3⟫ states as ⟪Propositions 3.46 and 3.48⟫.
+  Theorems 3.6.2 and 3.6.3, with ends (Ê ± ξ√((1 + ξ²)b² − Ê²))/(1 + ξ²); the **plain rule** is Ê ± ξ·b; and **capped R8** is R8
+  with its upper end cut at b (Theorem 3.6.2's repaired statement). A4 and A5 are the confidence track's claims that
+  chapter 3 states as Propositions 3.15.1 and 3.15.3.
 
-## ⟪7.1⟫ Block norms for OOD queries
+## 8.1 Block norms for OOD queries
 
 **Question.** A deterministic level bounds the unread part by |Δ·e| ≤ ‖DΔ‖·ν with one stored norm ν ≥ ‖D⁻¹e‖ and
 weights D fixed at build (Propositions 1.2.1 and 1.2.4). OOD queries do not follow the profile the weights were fitted
@@ -99,11 +99,11 @@ mixed basis) were not tested.
 *Status and sources.* `stage0-block-norms/REPORT.md`; `stage0-block-norms/work/report_measure.txt` and
 `report_quant.txt`.
 
-## ⟪7.2⟫ Better codes for the randomised levels
+## 8.2 Better codes for the randomised levels
 
 **Question.** A randomised level's half-width is proportional to tan φ, φ the angle between a rotated block and its
-codeword (⟪Lemma 3.1⟫), so a code whose codewords lie closer narrows it. The built code is nested: each rise refines the
-last (⟪§7.0⟫). Can nested lattice or trellis codes, decoded by today's one 16-entry lookup per nibble, narrow the last
+codeword (Lemma 3.2.1), so a code whose codewords lie closer narrows it. The built code is nested: each rise refines the
+last (§8.0). Can nested lattice or trellis codes, decoded by today's one 16-entry lookup per nibble, narrow the last
 randomised level by 10%?
 
 **What was tried.** Product codebooks per nibble, additive stream codes, E8 and D4 in their Hamming and parity forms, a
@@ -158,9 +158,9 @@ trellis for 1-3-4, the rate design with the new tan² table; `codes/NOTEBOOK.md`
 
 *Status and sources.* `codes/REPORT.md`; `codes/NOTEBOOK.md` entries 2 to 11 and the `out_*.txt` files.
 
-## ⟪7.3⟫ A stop on expected misses
+## 8.3 A stop on expected misses
 
-**Question.** The built stop of ⟪chapter 5⟫ is a heuristic with no guarantee. Can approximate search stop when M̂, the
+**Question.** The built stop of chapter 6 is a heuristic with no guarantee. Can approximate search stop when M̂, the
 expected number of true neighbours left in the unread clusters under a tail fitted from the rows read, falls below
 (1 − r)·k, so that r is a recall?
 
@@ -171,7 +171,7 @@ built stop and a fixed cluster count on yahoo, LAION text and glove, five visibl
 
 **What was found.**
 
-- *With a known tail* [proved, unrefereed; the referee found no error in items 1 to 3; A2.1]. In model M3 (⟪chapter 5⟫:
+- *With a known tail* [proved, unrefereed; the referee found no error in items 1 to 3; A2.1]. In model M3 (chapter 6:
   every cluster's scores follow one shape, shifted by μ_c and scaled by σ_c) with exact visible statistics and exact
   reads, Miss ≤ X(t̂), E[X(t̂) | everything read] = M, and E[recall | everything read up to σ] ≥ 1 − M_σ/k at any
   stopping time σ. It bounds a mean, not the share of queries below r: in the model at r = 0.9, 7% (normal) and 23%
@@ -199,17 +199,17 @@ built stop and a fixed cluster count on yahoo, LAION text and glove, five visibl
 - *A correction from the real reader.* A2.6 item 4 found the built stop losing to a fixed cluster count on LAION and
   glove. On the library's own stream the pooled stop wins on LAION (the fixed count reads 1.05 to 1.11 times its rows),
   so the LAION statement does not hold for the pooled stop; the glove statement does [measured, by the visit-order
-  session; `LOG-2026-11-21.md`, "The fixed-cluster-count replay"]. ⟪Chapter 5, section 5.8a⟫, carries the stop and this
+  session; `LOG-2026-11-21.md`, "The fixed-cluster-count replay"]. Chapter 6, section 6.9, carries the stop and this
   replay.
 
 **A related result kept: the per-query spread.** For a fixed offset, ρ_ℓ(q, c)² = E[(Δ·e)² | κ]/E[h² | κ] = E_ω[a]/‖a‖₁
-exactly, and averaged over offsets it returns ⟪chapter 5's (5.6)⟫ [proved, unrefereed; the referee found no error; A3.1].
+exactly, and averaged over offsets it returns chapter 6's (6.6) [proved, unrefereed; the referee found no error; A3.1].
 On OOD queries (LAION text queries) it removes 8.5 of the 13.5 points by which the derived width exceeds the measured
 one at 16 B, and for in-distribution queries it changes widths by under 1% [computed, with a stand-in allocation; A3.3].
 On one kind of query it buys nothing a retuned ψ does not, and the program records it as correct and nearly neutral
-(`LOG-2026-11-21.md`, "Tracks"). The width for OOD queries is now carried by the per-cluster sample of ⟪chapter 5 §5.9a⟫,
+(`LOG-2026-11-21.md`, "Tracks"). The width for OOD queries is now carried by the per-cluster sample of chapter 6 §6.13,
 which was unrefereed when A3 and A4 were revised (A4.9) and has since had a referee's report
-(`approximate/referee/referee-2.md`; ⟪chapter 5, section 5.9a⟫).
+(`approximate/referee/referee-2.md`; chapter 6, section 6.13).
 
 **Verdict and bar.** The stop on expected misses is dropped (`LOG-2026-11-21.md`, "Tracks"). It was held to rows at
 equal mean recall against the built stop, and to a setting that delivers its recall, and it met neither. The per-query
@@ -221,7 +221,7 @@ harness test of `approximate/REPLAY-SPEC.md` overturning A2.6's ranking, which A
 
 *Status and sources.* `approximate/CLAIMS.md` A2, A3 and "Changes after referee 1"; `approximate/referee/referee-1.md`.
 
-## ⟪7.4⟫ Alternatives to k-means for the partition
+## 8.4 Alternatives to k-means for the partition
 
 **Question.** LIMINAL groups rows by spherical k-means, and a cluster then serves three uses: its rows share a coding
 basis, its keys give the sorted range, and its statistics place it in the approximate order. Is k-means the right
@@ -235,7 +235,7 @@ for the decisions) with drop rules fixed in advance (`partition/EXPERIMENT-SPEC.
 **The objectives.** The coding cost of a Gaussian cell at a price λ, bits plus λ times the mean half-width, is at least
 D_λ = Σᵢ φ(λ²γᵢ), with φ(u) = √u for u ≤ 1 and 1 + ½ ln u above; D_λ/λ tends to F as λ → 0, and D_λ is the
 log-determinant up to a constant at high price [proved, unrefereed; P1.1, P1.2; the referee found no error]. P1.1 rests
-on the full floor, which ⟪chapter 2, section 2.9a⟫ proves as ⟪Theorem 2.24⟫. k-means minimises a trace, which is linear in
+on the full floor, which chapter 2, section 2.3 proves as Theorem 2.3.6. k-means minimises a trace, which is linear in
 the spectrum where the coding cost is concave. The two disagree when one cell is flat and the other small, and in a
 two-segment example the partition k-means prefers costs 2.00 bits a row more at w = 0.05
 [model; P1.3, confirmed by the referee]. The version the referee saw said that within a group k-means in the group's
@@ -302,10 +302,10 @@ order alone.
 *Status and sources.* `partition/CLAIMS.md` (with "What failed or was withdrawn"); `partition/referee/referee-1.md`;
 `partition/EXPERIMENT-SPEC.md`; `partition/experiment/RESULTS.md`; `library/partition.md`.
 
-## ⟪7.5⟫ Structured rotations in place of dense Haar rotations
+## 8.5 Structured rotations in place of dense Haar rotations
 
 **Question.** The randomised levels rotate each block by a dense Haar matrix, 9.9 MB in f64 at n = 2048 and about 1 ms
-per group setup. The error law every randomised certificate rests on (⟪Lemma 3.1⟫) assumes a Haar rotation. Can the
+per group setup. The error law every randomised certificate rests on (Lemma 3.2.1) assumes a Haar rotation. Can the
 certified bound be re-derived for a cheaper rotation?
 
 **What was tried.** Sign–Hadamard rounds, butterflies, Kac walks, Kronecker, unitary and symplectic forms, and
@@ -364,7 +364,7 @@ under Haar measure on subgroups (`rotations/CLAIMS.md` A to H; `library/rotation
   sub-blocks [computed; reproduced by the referee].
 
 A positive result came on the way: a rounded copy of the same rotation on the query side, the build unchanged, costs a
-deterministic allowance [proved, refereed; E1; ⟪chapter 3, section 3.2a, Proposition 3.25⟫]. In f32 the allowance is a few
+deterministic allowance [proved, refereed; E1; chapter 3, section 3.3, Proposition 3.3.1]. In f32 the allowance is a few
 thousandths of a percent of the random term at the rms tan φ [computed, reproduced by the referee; E2].
 
 **Verdict and bar.** The bar was the guarantee "for any data, over the build's rotation" at today's constant.
@@ -378,7 +378,7 @@ built codebook under structured rotations that covers the inputs constant on a s
 
 *Status and sources.* `rotations/CLAIMS.md` A to F and H; `rotations/referee/referee-1.md`; `library/rotations.md`.
 
-## ⟪7.6⟫ A shared dither in place of a rotation
+## 8.6 A shared dither in place of a rotation
 
 **Question.** Can a subtractive dither shared by every item, with no rotation, give the randomised levels an exact error
 law and save the rotation and the per-item κ and tan φ?
@@ -411,33 +411,33 @@ dithered code is 2.0 to 2.65 times wider when nested from one bit, and the first
 position, where the dither is no better than leaving the block uncoded; so it is not adopted.
 
 **What would reopen it.** A dither over a lattice cell in 8 to 24 dimensions with its range set by group norms, which
-would halve the crest factor [conjecture, G10], if such a code is table-decodable (⟪7.2⟫ closed E8 as a drop-in); or a
+would halve the crest factor [conjecture, G10], if such a code is table-decodable (8.2 closed E8 as a drop-in); or a
 schedule whose blocks are first coded at two bits or more, where the ratio is 1.3 to 1.8.
 
 *Status and sources.* `rotations/CLAIMS.md` G1 to G10; `rotations/referee/referee-1.md`; `library/rotations.md`
 section 6.
 
-## ⟪7.7⟫ Confidence: statements withdrawn
+## 8.7 Confidence: statements withdrawn
 
 The confidence track asked what the confidence constant (the multiple of sd at which a randomised level sets its
-half-width, ⟪chapter 3⟫) must cost and where randomised levels should take over. Its proved results go to ⟪chapter 3⟫;
+half-width, chapter 3) must cost and where randomised levels should take over. Its proved results go to chapter 3;
 this section records what it withdrew.
 
 **A4 as a new, narrower interval.** A4 centres at Ê/(1 + k_φ) with half-width q·tan φ/√(1 + k_φ), and was presented as a
 new interval narrower than the plain rule. The referee showed it is R8's interval with Ê² dropped under the root, so it
 contains R8's for every outcome: it is R8 with its half-width frozen at its value at Ê = 0
 (`confidence/referee/referee-lower-bounds.md` section 2). What is new is that A4 lies in 𝓛 and meets the lower bound of
-⟪Theorem 3.43⟫, inside the bit budget after the referee's repair (A4′) [proved, unrefereed; `confidence/CLAIMS.md`,
-"Changes after the referee"]. ⟪Chapter 3, section 3.7a⟫, gives A4 as ⟪Proposition 3.46⟫. "Narrower" holds of half-widths
+Theorem 3.14.5, inside the bit budget after the referee's repair (A4′) [proved, unrefereed; `confidence/CLAIMS.md`,
+"Changes after the referee"]. Chapter 3, §3.15, gives A4 as Proposition 3.15.1. "Narrower" holds of half-widths
 only, since A4's upper end is above the plain rule's in 13 to 22% of draws at s = 0
 [model, simulated by the referee at n ≤ 13]. One event serves the plain rule, A4 and capped R8 in one block, so their
-minimum may be used [proved, unrefereed; A5, the referee's; ⟪chapter 3, Proposition 3.48⟫].
+minimum may be used [proved, unrefereed; A5, the referee's; chapter 3, Proposition 3.15.3].
 
 **R9 "for any per-item rule".** That an answer exact with probability 1 − ε forces every per-item rule's mean failure
 probability below (ε/N)(1 + o(1)) is [refuted] (`confidence/CLAIMS.md` C2.0): a rule that excludes every item when the
 rotated query falls in a set of probability ε is per-item and has mean failure ε. What holds is Corollary Q: for every
 per-item rule and i.i.d. corpus of threshold items, Pr_ω[p(ω) ≥ x/N] ≤ ε/(1 − e^(−x)) [proved, unrefereed; the
-referee's statement]. This quantile form is ⟪chapter 3's Corollary 3.30, in section 3.6a⟫.
+referee's statement]. This quantile form is chapter 3's Corollary 3.17.3, in section 3.17.
 
 **Coding every block at the 56-byte level.** The recommendation to code every block at the first randomised level is
 withdrawn once the stored scalars are charged: in time coding three or four blocks there would pay only below 0.3 to
@@ -448,7 +448,7 @@ fewer entrants to 96 B against 2% measured). The referee
 restates what replaced it: in time at most one coded block, robust over 1.4 to 10 ns; one against none undecided; in
 stored bytes a near-tie, three blocks winning by 4 to 6% if |y| is not charged [model;
 `confidence/referee/referee-design.md` section 4.2]. The candidate left is one wider block at the same 24 B (C5.7, V1).
-This is in ⟪chapter 4, section 4.9⟫ (⟪4.9.5⟫ and ⟪4.9.6⟫).
+This is in chapter 5 (5.5 and 5.6).
 
 **Code-size conditions called necessary.** For one block, one level, the plain rule and a random shared code, the union
 over N is attained to 1% under a sufficient condition: 50 to 51 bits per block, or 30 to 41 bits by the referee's
@@ -456,7 +456,7 @@ refinement, at N = 10⁹ [proved, unrefereed; computed; `confidence/CLAIMS.md`, 
 "it fails with fewer codewords than items" are withdrawn as necessary conditions. The refined bound contradicts them at
 d = 95: at 29 bits, where M = 5.4·10⁸ is fewer than N = 10⁹, the union is attained within 2% [computed;
 `confidence/CLAIMS.md` C2.4; `confidence/referee/referee-lower-bounds.md` section 6, Claim E]. The brief's target, "the
-least half-width is q·(4^R − 1)^(−½)", is likewise withdrawn: it is an upper bound (⟪chapter 3, Theorem 3.38⟫) and the
+least half-width is q·(4^R − 1)^(−½)", is likewise withdrawn: it is an upper bound (chapter 3, Theorem 3.13.4) and the
 k_φ → 0 limit of w* [proved, unrefereed; `confidence/CLAIMS.md`, Corollary B4 and "What the track establishes"].
 
 **What would reopen these.** A lower bound outside 𝓛, for the built scalar code, or for several blocks and levels (gaps
@@ -465,9 +465,9 @@ G1, G3); and for the 56-byte level, the native test of C5.7 with block-rises cou
 *Status and sources.* `confidence/CLAIMS.md`, "Changes after the referee"; `confidence/referee/referee-lower-bounds.md`;
 `confidence/DESIGN-CLAIMS.md` C5; `confidence/referee/referee-design.md` sections 4 and 6.
 
-## ⟪7.8⟫ Stage 0: the numerical attack on the floor
+## 8.8 Stage 0: the numerical attack on the floor
 
-**Question.** Before the floor of ⟪Conjecture 2.14⟫ was proved, could a real code be found below it?
+**Question.** Before the floor of Conjecture 2.9.1 was proved, could a real code be found below it?
 
 **What was tried.** Exact mean half-widths of whole codes and single cells against the water-filling floor W (F1), the
 floor with κ_k on a head (F2), and the one-dimensional lemma and per-cell inequality the proof would use. The codes were
@@ -479,40 +479,40 @@ closest approach to F1 is a one-coordinate quantised head with a norm code on a 
 1.0026 of W; against F2 with S the head the same code reaches 1.0023, and that ratio falls roughly in inverse proportion
 to the tail's length. Three early ratios below 1 were a bug in the tail grid, fixed and rerun.
 
-**Verdict.** Nothing to rule out. The floor survived, and ⟪chapter 2, section 2.9a⟫ now proves it under the Gaussian model
-(⟪Theorem 2.24⟫). The attack shows it is close to tight on codes with a short head and a long norm-coded tail [computed;
+**Verdict.** Nothing to rule out. The floor survived, and chapter 2, section 2.3 now proves it under the Gaussian model
+(Theorem 2.3.6). The attack shows it is close to tight on codes with a short head and a long norm-coded tail [computed;
 same source].
 
 **What would reopen it.** The families not run: spherical-cap codes, lattices beyond D4, cells that couple head and
 tail, and F2 for heads of two and three coordinates at long tails.
 
-*Status and sources.* `stage0-floor-check/RESULTS.md` and its logs; ⟪chapter 2, section 2.9a⟫.
+*Status and sources.* `stage0-floor-check/RESULTS.md` and its logs; chapter 2, section 2.3.
 
-## ⟦8.9⟧ Approximate mode: statements refuted or withdrawn
+## 8.9 Approximate mode: statements refuted or withdrawn
 
 The approximate track (`program/approximate/`) asked how an approximate query should stop, how wide a level's
-statistical interval should be, and what a tree of centres buys. Chapter ⟦6⟧ gives what it proved and measured. This
+statistical interval should be, and what a tree of centres buys. Chapter 6 gives what it proved and measured. This
 section records the statements that a referee refuted or that the track withdrew, each with its tag, source and
-referee's verdict, and names the corrected statement it leaves, which chapter ⟦6⟧ states at the place given. Paths in
-this section keep chapter ⟦6⟧'s form: `program/` is the program directory of the rest of this chapter, and
+referee's verdict, and names the corrected statement it leaves, which chapter 6 states at the place given. Paths in
+this section keep chapter 6's form: `program/` is the program directory of the rest of this chapter, and
 `referee-1.md` to `referee-3.md`, `ref2_a44.txt` and the like are in `program/approximate/referee/`.
 
-**Local symbols.** The symbols are chapter ⟦6⟧'s: e = s − â a row's error at a deterministic level, σ̂ its spread over a
+**Local symbols.** The symbols are chapter 6's: e = s − â a row's error at a deterministic level, σ̂ its spread over a
 cluster's rows, ϑ the share of the cluster's score variance the level explains, z a row's height and ζ the threshold's,
 both in units of σ_c, m the neighbours' slope of e/σ̂ on z, g the scatter about that line, ρ_es the correlation of e
 with s, β_h the coefficient of the height in a width, ψ_lev the levels' dial and ψ_ord the order's multiplier (the
-sources write ψ0 and ψ_o), Ω, C_open, C_pass and φ_pass of chapter ⟦6⟧, §⟦6.18⟧, and for the tree x_*, x_s, Π,
-Π_step, Π̂, ent_j and N′ of chapter ⟦6⟧, §⟦6.20⟧. Only this section uses the following. In the track's model of a
+sources write ψ0 and ψ_o), Ω, C_open, C_pass and φ_pass of chapter 6, §6.18, and for the tree x_*, x_s, Π,
+Π_step, Π̂, ent_j and N′ of chapter 6, §6.20. Only this section uses the following. In the track's model of a
 shared component, X_q is the part of a row's score it shares with the query (the track writes R), with an exponential
 upper tail of rate χ_X (λ_R); a_G and e_G are the coded and left-out parts of a typical residual's score; κ_Δ is the
-share of the query offset's weight a level leaves out (κ_q, not chapter ⟦6⟧'s κ_q); s_res is the spread of the scatter
+share of the query offset's weight a level leaves out (κ_q, not chapter 6's κ_q); s_res is the spread of the scatter
 about the model's line; and c0 is the model's intercept far up. var_i, dist_i and left_i are a coordinate's variance in
 the group's basis, its distortion at the level and the variance the level leaves of it (Λ, D, Λ_left), and
 PR(x) = (Σx)²/Σx² is the participation ratio. In the dial's formula z̄_held is the median over the k held rows of their
 height ((t̂ − μ_c)/σ_c − δ_q)/ρ_q in their home clusters, s̄_held a term for their slack above t̂, φ̂_pass the running
 estimate of φ_pass (ū, s̄, φ̂), and χ_g and χ_ζ the tail rates of the scatter and of the height (θ_y, θ_u).
 
-**⟦8.9.1⟧ The stop on expected misses.** The stop predicts the true neighbours left in the unread clusters,
+**8.9.1 The stop on expected misses.** The stop predicts the true neighbours left in the unread clusters,
 Σ_{c unread} n_c^vis·Ĝ(ζ_c(t̂)) for an estimated tail Ĝ of the standardised within-cluster scores, and stops when that
 prediction falls under (1 − r)·k. Its guarantee is weak where it holds: with the tail known exactly the stop bounds
 the mean recall of the queries that share a set of statistics, and in the model at r = 0.9 still 7% (normal scores)
@@ -521,9 +521,9 @@ found no error in items 1 to 3; the figures model, `program/approximate/referee/
 is no guarantee to have, because a stop fed by the pooled sample that is valid for every shape needs about a tenth as
 many pooled rows as rows left unread for one expected miss [A2.2 proved, unrefereed, for a one-shot decision: revised
 after referee 1's two repairs; the sequential form a sketch]. In the replay it read no fewer rows than the built stop
-(chapter ⟦6⟧, §⟦6.9⟧, Measured), and it was dropped. ⟪§7.3⟫ gives the full record, without the proofs.
+(chapter 6, §6.9, Measured), and it was dropped. §8.3 gives the full record, without the proofs.
 
-**⟦8.9.2⟧ The model of a shared component (A4.4).** The width rule (⟦6.7⟧) of chapter ⟦6⟧ needs the neighbours' slope m
+**8.9.2 The model of a shared component (A4.4).** The width rule (6.7) of chapter 6 needs the neighbours' slope m
 near 1 and a centred scatter. The track's model of a component shared with the query writes
 s − μ_c = X_q + a_G + e_G, â − μ_c = (1 − κ_Δ)·X_q + a_G and e = κ_Δ·X_q + e_G. Here X_q ≥ 0 is the part of a row's
 score shared with the query, with an exponential upper tail at rate χ_X; a_G and e_G, independent and normal, are the
@@ -538,20 +538,20 @@ five settings, and at the stated tail rate it cannot reach iNaturalist's 1.2 [mo
 run it does not reproduce the figure the width rests on. The track's summary that the model fits the measurement "in
 kind, not to the point" (A4.9) is, in the referee's words, too kind, since a ray through the origin with slope near 1
 and a centred scatter, which the width needs, is what the model lacks (`referee-2.md` §3, item 1 and the closing
-paragraph). What it leaves: m near 1 is fitted, not derived (chapter ⟦6⟧, §⟦6.15⟧).
+paragraph). What it leaves: m near 1 is fitted, not derived (chapter 6, §6.15).
 
-**⟦8.9.3⟧ Adding mean(e), and every quantity from the visible sample (A4.9 item 1, A4.7).** Under a filter on score
-and a linear regression, the mean of e over the visible rows is ρ_es·σ̂·E[z | Vis], not zero (chapter ⟦6⟧, §⟦6.16⟧).
+**8.9.3 Adding mean(e), and every quantity from the visible sample (A4.9 item 1, A4.7).** Under a filter on score
+and a linear regression, the mean of e over the visible rows is ρ_es·σ̂·E[z | Vis], not zero (chapter 6, §6.16).
 Adding mean(e) to the midpoint, as the track recommended (A4.9 item 1), therefore counts the height twice once ζ is
 taken from the whole cluster; that recommendation is [refuted] (`referee-2.md` §6 item 3). The track's statement that
 "a visible set needs no separate treatment, as long as the sample is of visible rows" (A4.7) and its recommendation to
 take every quantity from the visible sample (A4.9 item 1) are [refuted] for filters that cut a cluster on score, by the
-measurement of chapter ⟦6⟧, §⟦6.15⟧ (`referee-2.md` §5, §7). What they leave: the quantity to add is the sample's mean
+measurement of chapter 6, §6.15 (`referee-2.md` §5, §7). What they leave: the quantity to add is the sample's mean
 of e − m·σ̂·(s − μ_c)/σ_c, the mean distance from the ray, and the whole-cluster height is the frame for a cut on score
-(chapter ⟦6⟧, Lemma ⟦6.16.1⟧ and §⟦6.16⟧).
+(chapter 6, Lemma 6.16.1 and §6.16).
 
-**⟦8.9.4⟧ What ψ_lev means: a Laplace scatter, and ψ_lev near 4.4 (A4.5 item 2, A4.8).** The recorded misses of the
-sample form of (⟦6.7⟧) of chapter ⟦6⟧ at ψ_lev = 2 / 3 are 0.024 / 0.008 (yahoo), 0.031 / 0.015 and 0.036 / 0.019 (LAION
+**8.9.4 What ψ_lev means: a Laplace scatter, and ψ_lev near 4.4 (A4.5 item 2, A4.8).** The recorded misses of the
+sample form of (6.7) of chapter 6 at ψ_lev = 2 / 3 are 0.024 / 0.008 (yahoo), 0.031 / 0.015 and 0.036 / 0.019 (LAION
 at 64 and 8), and 0.082 / 0.025 and 0.082 / 0.028 (iNaturalist at 12 and 1) [measured, by the visit-order session]. The
 track compared them with a Laplace scatter's chance of a miss at the threshold, ½·exp(−√2·ψ_lev) = 0.030 and 0.0072, and
 concluded that ψ_lev means about 1 − ½·exp(−√2·ψ_lev). That inference is [refuted] (`referee-2.md` §4 item 2): it sets
@@ -564,12 +564,12 @@ at ψ_lev = 3: the tail is heavier than Laplace [computed, by referee 2 from the
 unit of ψ_lev from 2 to 3 divides the recorded misses by 1.9 to 3.3, where a Laplace tail divides them by 4.1. Hence the
 track's "a recall of 0.999 a level needs ψ0 near 4.4" (A4.8) is [refuted] (`referee-2.md` §4 item 2, §7): the recorded
 99.9th percentile is 4.6 to 7.5, and the recorded decay from ψ_lev = 2 gives 4.9 to 7.6 for 0.999 of the ten. What
-survives is in chapter ⟦6⟧, §⟦6.15⟧: the tail is heavier than Laplace, ψ_lev is not a normal quantile, and 1 −
+survives is in chapter 6, §6.15: the tail is heavier than Laplace, ψ_lev is not a normal quantile, and 1 −
 ½·exp(−√2·ψ_lev) is an upper bound on what it means.
 
 The referee's other repairs of A4 follow (`referee-2.md` §3, §4, §7).
 
-**⟦8.9.5⟧ A4.4 item 2, the slope far up.** The track wrote the slope far up as √(PR(left)/PR(var)), with
+**8.9.5 A4.4 item 2, the slope far up.** The track wrote the slope far up as √(PR(left)/PR(var)), with
 PR(x) = (Σx)²/Σx² the participation ratio, var_i the variance of coordinate i of the group's basis and left_i what
 the level leaves of it, so that the slope is 1 when what is left out is as concentrated as the whole. That holds
 only when every coordinate is wholly coded or wholly left out, and is otherwise [refuted] (`referee-2.md` §3). With
@@ -583,7 +583,7 @@ form gives 1 and this one gives √p = √(1 − ϑ), the uncorrelated normal va
 iNaturalist survives: left-out variance spread over many low-variance coordinates gives a slope above 1. The gain
 dist_i/var_i is a small-shift statement and fails for a near-duplicate of the query.
 
-**⟦8.9.6⟧ A4.5 item 3, the third case.** The track stated that under the model of item ⟦8.9.2⟧ the efficient rule (a
+**8.9.6 A4.5 item 3, the third case.** The track stated that under the model of item 8.9.2 the efficient rule (a
 threshold on the chance of beating t, at one price across rows, clusters and queries) and the rule with a stable dial
 are the same rule; that is [refuted] as stated (`referee-2.md` §4 item 3). In the model's tail the law of s given â is
 normal about μ_c + (â − μ_c)/(1 − κ_Δ) − κ_Δ·Var(a_G)·χ_X/(1 − κ_Δ)², with spread s_res/(1 − κ_Δ), s_res the spread of
@@ -601,16 +601,16 @@ yahoo, LAION at 64) and 0.99, 0.97 and 0.96 at ψ_lev = 1; with the constant it 
 reached slowly: among the top 0.1% of rows by midpoint the constant is −1.31 where the limit is −1.43, and the spread
 0.46 where the limit is 0.54 (`ref2_a45b.txt`).
 
-**⟦8.9.7⟧ A4.5 item 5, one meaning for ψ_lev.** The track stated that under its model, with β_h = κ_Δ and ψ_lev on the
+**8.9.7 A4.5 item 5, one meaning for ψ_lev.** The track stated that under its model, with β_h = κ_Δ and ψ_lev on the
 scatter, the kept share is P(g ≤ ψ_lev) on every index. That is [refuted] by the track's own output (`referee-2.md` §4
 item 5): the ψ_lev needed for 0.9 kept is −0.91, −0.70, 0.03, 0.18 and 0.06 on the five settings with β_h = κ_Δ, and
 0.18, 0.71, −0.31, −0.14 and 0.10 with β_h = √(1 − ϑ) [model] (`program/approximate/out/a4_resemble.txt`). The cause is
 the omitted constant. The corrected statement is the last sentence of the previous item: in the model a dial with one
 meaning needs the width κ_Δ·(t − μ_c) + c0 + ψ_lev·s_res, with c0 the stable dial's constant above (the intercept of
-item ⟦8.9.2⟧), and that width keeps a row at the threshold with the probabilities of the previous item
+item 8.9.2), and that width keeps a row at the threshold with the probabilities of the previous item
 [model; referee 2's repair, unrefereed].
 
-**⟦8.9.8⟧ Two further statements withdrawn.** That a model of independent heavy tails for the midpoint and the error
+**8.9.8 Two further statements withdrawn.** That a model of independent heavy tails for the midpoint and the error
 "cannot reach ϑ above about 0.8" is [refuted]: it is an artefact of giving the two exponential parts one scale
 (`referee-2.md` §3). The conclusion stands on model-free facts: Cov(â, e) > 0, the slope of score on midpoint is
 1.04 to 1.09 and not 1, and the plain rule is 7 to 18% worse than β_h = 1 − ϑ on LAION [measured]. That "a width one
@@ -618,7 +618,7 @@ scatter too wide is 1.6 to 2 times the rows" (A4.9) is [refuted] as understated:
 √(ϑ(1 − ϑ)) is 0.27 to 0.47 of the score's spread, and the factor is 1.8 to 2.8 at a decay rate of 2.2 [computed, by
 referee 2] (`referee-2.md` §7).
 
-**⟦8.9.9⟧ The formula for the levels' dial, and why it is not recommended.** The criterion of chapter ⟦6⟧, §⟦6.18⟧
+**8.9.9 The formula for the levels' dial, and why it is not recommended.** The criterion of chapter 6, §6.18
 (equal risk per row declined, with the factor Ω) was turned into a formula. The derivation gives
 
     ψ_lev = max(0, ψ − z̄_held − s̄_held + (1/√2)·ln(1/(Ω·φ̂_pass))),
@@ -646,13 +646,13 @@ which is where the formula misses. And at the measured slopes m the frame lacks 
 (the source writes x), about 0.67 units of the dial on iNaturalist.
 
 What it leaves: the rule the evidence supports for the next timing is ψ_lev = max(0, ψ − c) with c ≈ 1.5, and c is
-fitted (chapter ⟦6⟧, §⟦6.18⟧). The derivation is `program/approximate/DIAL.md` §2.5 and §3, and the verdict is in
+fitted (chapter 6, §6.18). The derivation is `program/approximate/DIAL.md` §2.5 and §3, and the verdict is in
 `program/approximate/referee/referee-3.md`, "Verdicts in one place".
 
 Four statements of the first version of A1, on the tree as a random energy model, were withdrawn after referee 1
-(`program/approximate/referee/referee-1.md`). What each leaves is in chapter ⟦6⟧, §⟦6.20⟧, "What does not transfer".
+(`program/approximate/referee/referee-1.md`). What each leaves is in chapter 6, §6.20, "What does not transfer".
 
-**⟦8.9.10⟧ The hardness theorem.** Addario-Berry and Maillard (arXiv:1810.05129, Theorem 1.1) prove, for a continuous
+**8.9.10 The hardness theorem.** Addario-Berry and Maillard (arXiv:1810.05129, Theorem 1.1) prove, for a continuous
 random energy model on a binary tree of depth N′ with profile Π = ∫Π′, Π′ Riemann-integrable: (1) for x < x_* there is
 C(x) such that for every ε > 0 and all large N′ an algorithm stops within C(x)·N′ queries at a leaf of value at least
 x·N′ with probability above 1 − ε; (2) for x > x_* there is γ > 0 such that for N′ large, for every algorithm that
@@ -663,12 +663,12 @@ ground state is x_s, after Bovier and Kurkova as that paper quotes them [cited, 
 make every hierarchy of centres pay an exponential number of reads; that is [refuted] (`referee-1.md` A1.1 item 2). The
 theorem is about the binary refinement. Model T's own profile is Π_step, for which the formula gives x_* = 0, which is
 right in substance: under a flat fan-out of K_D^(ent_j − ent_{j−1}) children with no levels inside, every gain costs a
-power of K_D. For the index's tree, with two to four branching levels, the bounds that apply are Theorems ⟦6.20.2⟧ and
-⟦6.20.3⟧ of chapter ⟦6⟧ from below and the beam's count from (⟦6.8⟧) from above (`program/approximate/CLAIMS.md` A1.6
+power of K_D. For the index's tree, with two to four branching levels, the bounds that apply are Theorems 6.20.2 and
+6.20.3 of chapter 6 from below and the beam's count from (6.8) from above (`program/approximate/CLAIMS.md` A1.6
 [model]). The read is also an enumeration to a recall, not the finding of one leaf above a level, and its floors are
 present at a given D whatever the shape of the profile.
 
-**⟦8.9.11⟧ The measured profiles.** On yahoo, LAION text and glove the profile is not concave, the last segment, from
+**8.9.11 The measured profiles.** On yahoo, LAION text and glove the profile is not concave, the last segment, from
 cells of about 31 rows to the rows, being the steepest [measured] (`program/approximate/CLAIMS.md` A1.7 item 1;
 `program/approximate/scripts/replay_np.py`). So in the limit of a binary refinement x_* < x_s. The margin of 2.5 to 5%
 that the first version read from the hull sum Σ_j √((ϑ_j − ϑ_{j−1})(ent_j − ent_{j−1})) is [refuted] (`referee-1.md`
@@ -677,12 +677,12 @@ which L leaves are expected moves from 0.90 at L = 1 to 1.00 at L = 512, so the 
 level to better than about 0.05, which is the size of the margin [model]
 (`program/approximate/referee/ref1_a14_a15.txt`, part C).
 
-**⟦8.9.12⟧ Which dichotomy.** The first version identified model T's split (a subpolynomial beam when Π(t) ≥ t for every
+**8.9.12 Which dichotomy.** The first version identified model T's split (a subpolynomial beam when Π(t) ≥ t for every
 t) with Bovier and Kurkova's weak and strong correlation regimes; that is [refuted] (`referee-1.md` A1.5 item 3). Their
 weak regime is Π(t) ≤ t for every t, the other side of the diagonal: a profile that crosses the diagonal is on the bad
 side of both splits, and only Π(t) = t is on the good side of both.
 
-**⟦8.9.13⟧ Leaves of 125 rows.** The first version ranked designs by the exponents ent_j − ϑ_{j−1} of the beam's terms
+**8.9.13 Leaves of 125 rows.** The first version ranked designs by the exponents ent_j − ϑ_{j−1} of the beam's terms
 and concluded that leaves of about 125 rows bring the row term down to the centres' term on yahoo and LAION; that is
 [refuted] (`referee-1.md` A1.4 item 5). At N = 10⁶ term j ≥ 2 carries a factor exp(z_ε·z_T·√(ϑ_{j−1}(1 − ϑ_{j−1}))), two
 orders of magnitude at ϑ near ½, and by count the row term is the largest in all twelve designs on the three fits, by 20
@@ -690,10 +690,10 @@ to 100 times [computed] (`program/approximate/referee/ref1_a14_a15.txt`, part B)
 limit only. In the model finer leaves still lower the rows when the read is one knapsack over the leaves: the static
 optimum, as computed, falls 2.1 to 2.4 times from the clusters to 125-row leaves and a further 1.4 to 2.1 times to
 31-row leaves, against measured falls of 2.7 to 4.1 and 2.3 to 2.5 times [model] (`program/approximate/CLAIMS.md` A1.9),
-which agrees in direction with chapter ⟦6⟧, §⟦6.23⟧.
+which agrees in direction with chapter 6, §6.23.
 
 **What would reopen these.** None is a proposal; each is a statement found false or withdrawn. The questions they
-leave open are chapter ⟦6⟧'s: a fit of the slope m at build, the plain rule's rows at equal recall, the corrected shift
+leave open are chapter 6's: a fit of the slope m at build, the plain rule's rows at equal recall, the corrected shift
 under filters, and the tail rates χ_g and χ_ζ measured at build in place of the dial's fitted constant.
 
 *Status and sources.* `program/approximate/CLAIMS.md` A1, A2 and A4, and `program/approximate/DIAL.md`;
@@ -701,16 +701,16 @@ under filters, and the tail rates χ_g and χ_ζ measured at build in place of t
 
 ## Editor's queries
 
-1. The brief asked for "the recomputed rates in E7". The rotations claims have no E7; ⟪7.5⟫ gives the referee's recomputed
+1. The brief asked for "the recomputed rates in E7". The rotations claims have no E7; 8.5 gives the referee's recomputed
    B4 rates.
 2. `codes/REPORT.md` and `codes/NOTEBOOK.md` entry 10 tag their worth figures [estimate], which is outside the tag
-   scheme of `README.md`; ⟪7.2⟫ carries them as [model] with the word "estimate" kept, as ⟪chapter 4⟫ does.
+   scheme of `README.md`; 8.2 carries them as [model] with the word "estimate" kept, as chapter 4 does.
 3. The sources disagree on whether the 24 encoder scales are free. `codes/REPORT.md` ("Verdict" item 1) and the
    "Tracks" table of `LOG-2026-11-21.md` call them free; the same log's "Needs the machine" lists a fourfold encode
-   loop and an unchecked κ grid. ⟪7.2⟫ follows the second and does not use the word. The log's "one point" is consistent
+   loop and an unchecked κ grid. 8.2 follows the second and does not use the word. The log's "one point" is consistent
    with `codes/NOTEBOOK.md` entry 10's shares.
 4. `confidence/DESIGN-CLAIMS.md` C5.3 item 1, and `LOG-2026-11-21.md` "Needs the machine", still read "the optimum codes
-   one block"; ⟪7.7⟫ gives the referee's restatement (`confidence/referee/referee-design.md` sections 4.2 and 7), which
+   one block"; 8.7 gives the referee's restatement (`confidence/referee/referee-design.md` sections 4.2 and 7), which
    the design file has not taken in.
-5. ⟪7.6⟫'s "1.3 to 1.8" for blocks first coded at two bits is G7's table (1.30 to 1.77); the claims' prose says the PI's
+5. 8.6's "1.3 to 1.8" for blocks first coded at two bits is G7's table (1.30 to 1.77); the claims' prose says the PI's
    1.3 to 1.45 holds there.

@@ -1,5 +1,9 @@
 # Library report: are the four floors results published?
 
+> Note added 24 November 2026: the chapters of `theory/` were reordered and renumbered after this file was written
+> (chapters 1 to 4 within themselves; old §4.9 became chapter 5; old chapters 5, 6 and 7 became 6, 7 and 8). Chapter,
+> section and result numbers here are the old ones; each chapter's concordance maps them to the new.
+
 Written 21 November 2026 for the PI. It covers the results the floors theorist wants to call new: L1 and L2
 (`floors/CLAIMS.md` §1), F1 (§3), F2 (§4) and B2 (§10). It does not repeat `theory.md`. Notation is that of
 `00-notation.md` and `floors/CLAIMS.md` §0.

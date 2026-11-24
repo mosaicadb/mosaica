@@ -1,5 +1,9 @@
 # Referee report: floors track, extensions and task B
 
+> Note added 24 November 2026: the chapters of `theory/` were reordered and renumbered after this file was written
+> (chapters 1 to 4 within themselves; old §4.9 became chapter 5; old chapters 5, 6 and 7 became 6, 7 and 8). Chapter,
+> section and result numbers here are the old ones; each chapter's concordance maps them to the new.
+
 Scope: `CLAIMS.md` sections 5 (F3 to F6), 6 (prior art), 8 (D1), 10 to 13 (B2 to B5), and the attribution in
 section 9 (B1). Sections 1 to 4 (L1 to L5, A, F1, F2) are another referee's and are taken as given. `NOTEBOOK.md`
 was not read. Scripts are beside this file.

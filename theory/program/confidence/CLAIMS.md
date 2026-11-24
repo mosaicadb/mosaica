@@ -1,5 +1,9 @@
 # Confidence track: claims
 
+> Note added 24 November 2026: the chapters of `theory/` were reordered and renumbered after this file was written
+> (chapters 1 to 4 within themselves; old §4.9 became chapter 5; old chapters 5, 6 and 7 became 6, 7 and 8). Chapter,
+> section and result numbers here are the old ones; each chapter's concordance maps them to the new.
+
 Tags are those of `theory/README.md`. Symbols are those of `theory/00-notation.md`; local symbols are declared here.
 Nothing in this file is refereed. Each claim is saved when it is stated; a later section may correct an earlier one,
 and says so.

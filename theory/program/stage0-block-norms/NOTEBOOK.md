@@ -1,5 +1,9 @@
 # Stage 0: block norms for out-of-distribution queries (notebook)
 
+> Note added 24 November 2026: the chapters of `theory/` were reordered and renumbered after this file was written
+> (chapters 1 to 4 within themselves; old §4.9 became chapter 5; old chapters 5, 6 and 7 became 6, 7 and 8). Chapter,
+> section and result numbers here are the old ones; each chapter's concordance maps them to the new.
+
 Researcher: exact-path experimentalist. Reports to the PI. Everything here is working material; the tables for the PI
 are in `REPORT.md`.
 

@@ -1,10 +1,10 @@
 # Ledger of claims
 
-Every claim of chapters 1 to 5 and 7, in chapter order. A numbered result keeps its number in the chapter (1.3.1 is
+Every claim of chapters 1 to 6 and 8, in chapter order. A numbered result keeps its number in the chapter (1.3.1 is
 Proposition 1.3.1). A claim the chapter states without a number gets the chapter's number and a letter sequence
 (1.a, 1.b, …) in the order it appears; letters added after the ledger was first built continue each chapter's sequence
 after its last letter, so no earlier id changes, and a row sits at its place in the chapter whatever its letter.
-Chapter 7 has rows only for claims that are not already a row of chapters 1 to 5, and names the row it would repeat
+Chapter 8 has rows only for claims that are not already a row of chapters 1 to 6, and names the row it would repeat
 where it touches one. The status is the tag the chapter gives; where a row carries more than one tag, the first is the
 claim's main tag and the others are named in the claim. A bracket that begins with a tag of `README.md` and goes on only
 with its source, its scope (which form, at what size) or who did the work keeps that tag here; one whose words change
@@ -18,7 +18,7 @@ chapter cites them; paths are those of the chapter.
 | 1.a | Bounding Δ·r in place of q·e tightened bounds about threefold on BioCLIP-2 | [measured] | 1.1 | `research/origins/FINDINGS.md` §4 |
 | 1.1.2 | The key â gives m·r = ‖m‖â − ‖m‖² and ‖r‖² = 1 − 2‖m‖â + ‖m‖² | [proved, unrefereed] | 1.1 | `research/per-item-code/REPORT.md` "The code as kept" item 3; `research/embedding-entropy/REPORT.md` §4; `research/design-studies/surge/level0/REPORT.txt` §1 |
 | 1.b | Taking the item scale and residual norm from the key cut per-item bytes 1–8% | [measured] | 1.1 | `research/per-item-code/REPORT.md` (`run2.py`) |
-| 1.1.3a | With α = q·m/‖m‖², Δ ⟂ m and ‖Δ‖ = √(1 − (q·m̂)²) ≤ 1 (= 3.11 (i)) | [proved, refereed] | 1.1 | `research/design-studies/surge/level0/REPORT.txt` §1 Theorem B(i); `research/design-studies/surge/referee.txt` §3; `program/kernel/referee-range.md` |
+| 1.1.3a | With α = q·m/‖m‖², Δ ⟂ m and ‖Δ‖ = √(1 − (q·m̂)²) ≤ 1 (= 3.6.2 (i)) | [proved, refereed] | 1.1 | `research/design-studies/surge/level0/REPORT.txt` §1 Theorem B(i); `research/design-studies/surge/referee.txt` §3; `program/kernel/referee-range.md` |
 | 1.1.3b | For positive diagonal D with Dm ≠ 0, α* = ⟨Dq, Dm⟩/‖Dm‖² minimises ‖D(q − αm)‖ (the range referee's restatement) | [proved, unrefereed] | 1.1 | `research/text-queries/REPORT.md` "Fixes"; `research/combined-design/REPORT.md` item 3; `program/kernel/referee-range.md` |
 | 1.c | α* at every deterministic level cut bytes 9/7/4/2% (item) and 7/6/4/2% (text) | [measured] | 1.1 | `research/combined-design/REPORT.md` (`core.py`) |
 | 1.d | Sharing tables with α = 0 read 40–46% more bytes | [measured] | 1.1 | `research/native-prototype/REPORT2.md` via `integer-kernel.txt` §3 |
@@ -40,7 +40,7 @@ chapter cites them; paths are those of the chapter.
 | 1.t | Box ∩ ball, sign and Hölder bounds no better than weighted Cauchy–Schwarz | [conjecture] | 1.2 | `research/origins/FINDINGS.md` §7 |
 | 1.u | Deterministic width ≈ Σa_i, randomised ≈ c√(Σa_i²); gain ≈ √(coded coordinates)/c | [model] | 1.2 | `research/origins/FINDINGS.md` §5 |
 | 1.3.1 | tr(MΣ_Q)·tr(M⁻¹Σ_R) ≥ (Σ√γ_i)², equality at the geometric mean Σ_Q⁻¹ # Σ_R; published as Bhatia–Jain–Lim 2019, Theorem 2, eq. (16) [cited] | [proved, unrefereed] | 1.3 | `research/groupings/REPORT.md` §2.4 Proposition 3; `program/floors/referee/referee-extensions.md` B1 |
-| 1.3.2 | The zero-bit M-ball is within AM/GM of √γ_i of the best zero-bit certificate (uses 2.3 [proved, refereed], κ_k ≥ k [computed]) | [proved, unrefereed] | 1.3 | `research/groupings/REPORT.md` §2.4; `research/proofcheck/constants.py` |
+| 1.3.2 | The zero-bit M-ball is within AM/GM of √γ_i of the best zero-bit certificate (uses 2.2.2 [proved, refereed], κ_k ≥ k [computed]) | [proved, unrefereed] | 1.3 | `research/groupings/REPORT.md` §2.4; `research/proofcheck/constants.py` |
 | 1.v | Dual basis in exact coordinates cuts coordinates read (text and item) | [measured] | 1.3 | `research/groupings/REPORT.md` §3.3 |
 | 1.w | Native dual basis cuts bytes; mixed fit 20–22% more on OOD; 0 wrong | [measured] | 1.3 | `research/dual-basis-prototype/REPORT.md` §§2–3; `research/native-prototype/results/combined/s1/bytes_dual_vs_dualmix.log` |
 | 1.x | Dead-list entry overturned: dual pair narrows half-width 17–32%; why the per-group fit fails is [conjecture] | [measured] | 1.3 | `research/dual-basis-prototype/REPORT.md` §6 (`tools/clipcheck.py`) |
@@ -75,7 +75,7 @@ chapter cites them; paths are those of the chapter.
 | 1.7.1 | Cluster cut for any anchor p̂ and number β with ρ_⊥ ≥ ‖q − βp̂‖: β̲_c − ρ_⊥√x₂ ≤ q·x ≤ β̄_c + ρ_⊥√x₂ (the range referee's restatement) | [proved, unrefereed] | 1.7 | `design/system.md` §2.2; `research/origins/DESIGN.md` §3; `research/reading-less/REPORT.md` §2 C2; `program/kernel/referee-range.md` |
 | 1.7.2 | Two bounds from the key: the annulus \|q·x − (q·m̂)â\| ≤ ‖q_m‖√(R² − â²), and table plus remainder | [proved, unrefereed] | 1.7 | `research/reading-less/REPORT.md` §2 C1; `program/kernel/referee-range.md` |
 | 1.7.3 | Each bound is concave (upper) or convex (lower) in â, so {U ≥ t} and {L < t} are intervals; trigonometric forms | [proved, unrefereed] | 1.7 | `program/kernel/referee-range.md` |
-| 1.7.4 | For the stored key widened by δ_â: out rows score below t, in rows at least t, the undecided rows one contiguous range inside the not-out range, the ends not fixed; (d), exact keys, is the earlier lemma (= 4.10 in its annulus case) | [proved, unrefereed] | 1.7 | `research/reading-less/REPORT.md` §2 C1; `research/combined-design/REPORT.md` item 2; `research/origins/DESIGN.md` §3; `program/kernel/referee-range.md` |
+| 1.7.4 | For the stored key widened by δ_â: out rows score below t, in rows at least t, the undecided rows one contiguous range inside the not-out range, the ends not fixed; (d), exact keys, is the earlier lemma (= 4.4.1 in its annulus case) | [proved, unrefereed] | 1.7 | `research/reading-less/REPORT.md` §2 C1; `research/combined-design/REPORT.md` item 2; `research/origins/DESIGN.md` §3; `program/kernel/referee-range.md` |
 | 1.ao | Float64 model of the cut and range: closed forms match the bound; undecided set contiguous at true keys; all 1,729 wrong decisions are rows with \|x·m̂\| > 1 + DA; out and in rows occur at either end | [model] | 1.7 | `referee-range.md` F2, F7 (`closed_form_check.py`, `range_attack.py`) |
 | 1.ap | For the annulus bound alone, which end is out or in follows the angles ϑ and ϑ_t; the report gives the rule without proof | [sketch: gap named] | 1.7 | `referee-range.md` "Verdicts" |
 | 1.7.5 | Bounds from the stored basis and ν_x ≥ ‖z̃_x‖, for any α or the best of several, are monotone in ν_x, so a ν-sorted cluster decides a prefix and at most one prefix is non-empty | [proved, unrefereed] | 1.7 | `research/groupings/REPORT.md` §3.3; `research/origins/DESIGN.md` §9 item 2; `NuCut` in `crates/liminal/src/v2/q.rs`; `program/kernel/referee-range.md` |
@@ -87,10 +87,10 @@ chapter cites them; paths are those of the chapter.
 | 1.i | Rows touched depend on the anchor-to-cluster ratio | [measured] | 1.7 | `research/design-review/REPORT.md` §1.3 (`e1_anchors.py`) |
 | 1.j | 16–64 anchors is the regime comparable to 10⁹ rows | [conjecture] | 1.7 | `research/design-review/REPORT.md` §1.3 |
 | 1.k | Sorting by the norm of 1.7.5 leaves 61–97% (text), 13–84% (item) | [measured] | 1.7 | `research/groupings/REPORT.md` §3.3 |
-| 1.8.1 | Tightest interval from two angles to a representative is [cos(φ_q + φ_x), cos(φ_q − φ_x)], n ≥ 3 (= 2.7) | [proved, unrefereed] | 1.8 | `research/groupings/REPORT.md` §2.1 |
-| 1.8.2 | A K-way grouping is worth at most log₂K bits per item (= 2.8) | [proved, unrefereed] | 1.8 | `research/groupings/REPORT.md` §2.2 Proposition 1 |
-| 1.aa | B_s summary bits over N_g independent items worth B_s/N_g each (cites 2.4) | [proved, refereed] | 1.8 | `research/proofcheck/CONSOLIDATED_PROOFS.md` Corollary 2; `research/proofcheck/REFEREE.md` |
-| 1.8.3 | Query-chosen summaries gain at most ν√(2λ_max(Σ_Q) ln A) (= 2.9) | [proved, unrefereed] | 1.8 | `research/groupings/REPORT.md` §2.3 Proposition 2 |
+| 1.8.1 | Tightest interval from two angles to a representative is [cos(φ_q + φ_x), cos(φ_q − φ_x)], n ≥ 3 (= 2.5.1) | [proved, unrefereed] | 1.8 | `research/groupings/REPORT.md` §2.1 |
+| 1.8.2 | A K-way grouping is worth at most log₂K bits per item (= 2.5.2) | [proved, unrefereed] | 1.8 | `research/groupings/REPORT.md` §2.2 Proposition 1 |
+| 1.aa | B_s summary bits over N_g independent items worth B_s/N_g each (cites 2.2.3) | [proved, refereed] | 1.8 | `research/proofcheck/CONSOLIDATED_PROOFS.md` Corollary 2; `research/proofcheck/REFEREE.md` |
+| 1.8.3 | Query-chosen summaries gain at most ν√(2λ_max(Σ_Q) ln A) (= 2.5.3) | [proved, unrefereed] | 1.8 | `research/groupings/REPORT.md` §2.3 Proposition 2 |
 | 1.8.4 | Cluster extremes ask more precision than per-member decisions | [model] | 1.8 | `research/groupings/REPORT.md` §2.5 |
 | 1.ab | Group summaries leave 89–100% (text) undecided; finer groups do not pay; score sd and slack figures | [measured] | 1.8 | `research/groupings/REPORT.md` §§3.1–3.2 |
 | 1.bb | Defect 1, the key clamp: rows with x·m̂ > 1 + DA break the range, `NuCut` and the certificate (1,729 wrong in 872,256 checks; a constructed row decided out at score t); widening by √x₂ − 1 gave 0 wrong | [model] | 1.9 | `referee-range.md` F1, F2, F6, F7; `referee-kernel.md` §3e (b), K3 (`range_attack.py`, `range_corner.py`, `nucut_attack.py`, `k6_key.py`) |
@@ -126,16 +126,16 @@ chapter cites them; paths are those of the chapter.
 | 2.i | Correction ≈ slack·√(2 ln A/D) for offsets over D directions | [model] | 2.6 | `research/groupings/REPORT.md` §2.3 |
 | 2.j | λ_max(Σ_Q) is 18% of the trace for text | [measured] | 2.6 | `research/groupings/scripts/offsets.py` |
 | 2.k | 64 anchors of 2,000 lower undecided clusters only 25.8% → 22.1% | [measured] | 2.6 | `research/reading-less/pair.py` |
-| 2.10 | Summaries deciding cluster maxima need 1 − h₂(δ) bits per such item (= 4.3) | [proved, unrefereed] | 2.6 | `research/reading-less/REPORT.md` §2 |
+| 2.10 | Summaries deciding cluster maxima need 1 − h₂(δ) bits per such item (= 4.2.2) | [proved, unrefereed] | 2.6 | `research/reading-less/REPORT.md` §2 |
 | 2.l | 91% of items have e_i > 0.05, 66% > 0.1 | [measured] | 2.6 | `research/reading-less/REPORT.md` §2 |
 | 2.11 | A fixed-stream reader must read ℓ* levels; the in-order reader reads exactly ℓ* | [proved, refereed] | 2.7 | `CONSOLIDATED_PROOFS.md` §4 (Theorem 4); `REFEREE.md` "Theorem D" |
 | 2.12 | Byte-granular readers: level reader within max C_ℓ/(C_{ℓ−1} + 1) | [proved, refereed] | 2.7 | `CONSOLIDATED_PROOFS.md` §4; `REFEREE.md` |
 | 2.m | Exact box ∩ ellipsoid 3/7/14% narrower than weighted Cauchy–Schwarz | [measured] | 2.7 | `research/guarantees-per-bit/exp_c.py` E3 |
 | 2.n | The same range lowers bytes read by about 0.3% | [measured] | 2.7 | `research/per-item-code/REPORT.md` |
-| 2.13 | Entropy bound: E[bits read] ≥ H(S \| q) − h₂(ε) − εN (= 4.1) | [proved, unrefereed] | 2.8 | `research/reading-less/REPORT.md` §1 |
+| 2.13 | Entropy bound: E[bits read] ≥ H(S \| q) − h₂(ε) − εN (= 4.1.1) | [proved, unrefereed] | 2.8 | `research/reading-less/REPORT.md` §1 |
 | 2.o | Bound is 0.00028–0.0046% of the dataset on the 200k subsets | [computed] | 2.8 | `research/reading-less/stats.py`, `stats.log`, `stats1024.log` |
 | 2.p | Baseline code reads 0.564–5.336% at n = 768 | [measured] | 2.8 | `research/reading-less/base.py` |
-| 2.q | An unbounded index over finitely many queries attains the bound (4.c tags it [model]) | [sketch: gap named] | 2.8 | `research/reading-less/REPORT.md` §1 |
+| 2.q | An unbounded index over finitely many queries attains the bound (⟪L:4.c⟫ tags it [model]) | [sketch: gap named] | 2.8 | `research/reading-less/REPORT.md` §1 |
 | 2.r | Synthetic Gaussian residuals: certificate 1.36–7.4× the best proved bound | [measured] | 2.9 | `research/code-tightening/theory.py`, `theory.log` |
 | 2.s | Agent 3a's model ratios, corrected to count scalars: 1.49–2.11 | [model] | 2.9 | `research/guarantees-per-bit/exp_c.py` E4; `REFEREE.md` "Most important error" |
 | 2.t | Code track on real residuals: before → after against both floors; E8 7% is [conjecture] | [computed] | 2.9 | `research/per-item-code/floor2.py`; `quant/logs/floor_*.log` |
@@ -146,18 +146,18 @@ chapter cites them; paths are those of the chapter.
 | 2.22 | Convexity and bounds for Ψ, W and V_S (items 1–5); item 6, the sum bound, and the condition γ₁ > γ₂ in item 4 are [proved, unrefereed] | [proved, refereed] | 2.9a | `program/floors/CLAIMS.md` N.4; `referee-core.md` stages 2, 3 |
 | 2.23 | κ_k ≥ k for every k ≥ 1 | [proved, refereed] | 2.9a | `program/floors/CLAIMS.md` N.5; `referee-core.md` stage 2 |
 | 2.ad | κ_k − k ≥ 0.6487, least value √e − 1 at k = 1, over every k ≤ 5,000 and a logarithmic grid to 10⁷ only; no proof covers every k | [computed] | 2.9a | `referee-core.md` stage 3; `referee/core_f2_misc.log` (Editor's query 18) |
-| 2.24 | Full floor: E h ≥ W(I(z; c)) ≥ Σ√min(γ_i, θ) for Gaussian r and Δ, any n, non-commuting covariances (= 2.14); the case I = ∞ is [proved, unrefereed] | [proved, refereed] | 2.9a | `program/floors/CLAIMS.md` N.6; `referee-core.md` stage 1; `RESULTS.md` |
+| 2.24 | Full floor: E h ≥ W(I(z; c)) ≥ Σ√min(γ_i, θ) for Gaussian r and Δ, any n, non-commuting covariances (= 2.9.1); the case I = ∞ is [proved, unrefereed] | [proved, refereed] | 2.9a | `program/floors/CLAIMS.md` N.6; `referee-core.md` stage 1; `RESULTS.md` |
 | 2.25 | E h ≥ V_S(I(z; c)) for every head set S; k ≥ 1, empty T and I = ∞ are [proved, unrefereed] | [proved, refereed] | 2.9a | `program/floors/CLAIMS.md` N.7; `referee-core.md` stage 3; `RESULTS.md` |
 | 2.26 | With the water-filling head, E h ≥ κ_k√θ + Σ_{i>k}√γ_i; ties and k = n₊ in the proof are [proved, unrefereed] | [proved, refereed] | 2.9a | `program/floors/CLAIMS.md` N.7; `referee-core.md` stage 3; `RESULTS.md` §3 (head sets near the water level) |
-| 2.x | Tightness of 2.24: computed codes within 1.00055 and 1.0026 of W; Ingber–Courtade–Weissman's scheme tight in probability only [cited] | [computed] | 2.9a | `program/floors/CLAIMS.md` N.6; `referee/core_f2_misc.log`; `RESULTS.md`; `referee-extensions.md` P1 |
+| 2.x | Tightness of 2.3.6: computed codes within 1.00055 and 1.0026 of W; Ingber–Courtade–Weissman's scheme tight in probability only [cited] | [computed] | 2.9a | `program/floors/CLAIMS.md` N.6; `referee/core_f2_misc.log`; `RESULTS.md`; `referee-extensions.md` P1 |
 | 2.y | The water-filling head is not always the best (3.649 against 4.091 for γ = (4, 1, 1)); best head gains 1–2% over W on the measured spectra | [computed] | 2.9a | `program/floors/CLAIMS.md` N.7; `floors_eval.py`; `check_after_referees.log` line 2 |
 | 2.z | A seed shared by encoder and certificate: the floors hold at I(z; c \| ω) | [proved, unrefereed] | 2.9a | `program/floors/CLAIMS.md` N.7 |
-| 2.aa | Corollary 2.3 and Theorems 2.5 and 2.6 follow from 2.24–2.25; Theorem 2.2 does not | [proved, unrefereed] | 2.9a, 2.5 | `program/floors/CLAIMS.md` N.7; `referee-core.md` "Summary for the PI"; `check_after_referees.log` line 1 |
-| 2.ab | The formula was stated before (Wu–Wang–Flierl, no converse; isotropic converses by Ingber–Courtade–Weissman and Steiner–Dempfle–Ingber–Weissman); 2.24 is the first finite-n, non-commuting, mean-width converse as far as the search goes | [cited] | 2.9a, 2.11 | `program/library/floors-novelty.md` §3; `referee-extensions.md` P1–P2 |
+| 2.aa | Corollary 2.2.2 and Theorems 2.4.1 and 2.4.2 follow from 2.3.6–2.3.7; Theorem 2.2.1 does not | [proved, unrefereed] | 2.9a, 2.5 | `program/floors/CLAIMS.md` N.7; `referee-core.md` "Summary for the PI"; `check_after_referees.log` line 1 |
+| 2.ab | The formula was stated before (Wu–Wang–Flierl, no converse; isotropic converses by Ingber–Courtade–Weissman and Steiner–Dempfle–Ingber–Weissman); 2.3.6 is the first finite-n, non-commuting, mean-width converse as far as the search goes | [cited] | 2.9a, 2.11 | `program/library/floors-novelty.md` §3; `referee-extensions.md` P1–P2 |
 | 2.ac | Numerical checks by the author, the core referee and the falsifier: no code below the floors | [computed] | 2.9a | `check_schemes.py`; `check_chain1d.py`; `referee/core_*.py`; `RESULTS.md` |
-| 2.14 | Full floor E h ≥ Σ√min(γ_i, θ); settled by 2.24 (= 2.24) | [proved, refereed] | 2.10 | `CONSOLIDATED_PROOFS.md` §6; `program/floors/CLAIMS.md` N.6 |
+| 2.14 | Full floor E h ≥ Σ√min(γ_i, θ); settled by 2.3.6 (= 2.3.6) | [proved, refereed] | 2.10 | `CONSOLIDATED_PROOFS.md` §6; `program/floors/CLAIMS.md` N.6 |
 | 2.15 | Gaussian residuals are the worst case for the true optimum | [conjecture] | 2.10 | `CONSOLIDATED_PROOFS.md` §6 |
-| 2.16 | Theorem 2.2 holds for non-Gaussian offsets with covariance Σ_Q | [conjecture] | 2.10 | `CONSOLIDATED_PROOFS.md` §6 |
+| 2.16 | Theorem 2.2.1 holds for non-Gaussian offsets with covariance Σ_Q | [conjecture] | 2.10 | `CONSOLIDATED_PROOFS.md` §6 |
 | 2.17 | √k unavoidable for a class unknown at build | [conjecture] | 2.10 | `CONSOLIDATED_PROOFS.md` §6 |
 | 2.17′ | For a uniformly random W, E‖P_W(x − x̂)‖² = (k/n)‖x − x̂‖² | [proved, refereed] | 2.10 | `REFEREE.md` "T4" remark (Editor's query 15) |
 | 2.18 | Pr[\|U\| ≥ s] ≤ (1 − s²)^(d_j/2) for s ≤ 1/√2; grid check [computed] | [conjecture] | 2.10 | `CONSOLIDATED_PROOFS.md` §6; `research/proofcheck/constants.py` |
@@ -170,8 +170,8 @@ chapter cites them; paths are those of the chapter.
 | 3.ap | Encoding against R̃ breaks the exact law at a coarse grid (mean +0.046, 90 standard errors) | [model] | 3.2a | `referee-1.md` (`ref_e_build.py`) |
 | 3.aq | A guarantee at f32 encoding against R̃ costs a factor E[2^Q] on δ (E[Q] ≈ 0.35 at depth 8, [model]) plus slacks not worked out | [sketch: gap named] | 3.2a | `referee-1.md` "Is 'the build must not encode against R̃' necessary?" |
 | 3.ar | The codes from R·y and R̃·y differed for no item with f32 and for 1–62% with int16 | [model] | 3.2a | `referee-1.md` |
-| 3.as | The referee's ten repairs to the use of 3.25 (the factor 1 + dk_j in the slot, the product against x_j, the kernel's f32 bound, the centre tables, and others) | [proved, unrefereed] | 3.2a | `referee-1.md` items 1–10 |
-| 3.at | The slot form exceeds 3.25's form by √n_j/‖ō‖, 2.0 to 4.2; int16 through the slot costs 0.05–0.1 / 0.4–0.7 / 6–13% at depths 1 / 4 / 8 | [computed] | 3.2a | `ref_e.txt` |
+| 3.as | The referee's ten repairs to the use of 3.3.1 (the factor 1 + dk_j in the slot, the product against x_j, the kernel's f32 bound, the centre tables, and others) | [proved, unrefereed] | 3.2a | `referee-1.md` items 1–10 |
+| 3.at | The slot form exceeds 3.3.1's form by √n_j/‖ō‖, 2.0 to 4.2; int16 through the slot costs 0.05–0.1 / 0.4–0.7 / 6–13% at depths 1 / 4 / 8 | [computed] | 3.2a | `ref_e.txt` |
 | 3.au | E2: the allowance in f32 is at most 0.0024% of c·sd; int16 0.025–3.9%; int8 unusable from depth 4 | [computed] | 3.2a | `rotations/e_rounding.py`, `out_e.txt`; reproduced in part by the referee |
 | 3.b | Exact one-sided tail ½·I_{1−s²}((d − 1)/2, ½); d = n − 1 for one block | [proved, refereed] | 3.3 | `level0/REPORT.txt` §1; `referee.txt` §2 |
 | 3.2 | Pr[\|u₁\| ≥ s] ≤ 2(1 − s²)^(m/2) for s ≤ 1/√2 | [proved, refereed] | 3.3 | `CONSOLIDATED_PROOFS.md` §5 (Proposition 10); `REFEREE.md` "Exact tail" |
@@ -190,22 +190,22 @@ chapter cites them; paths are those of the chapter.
 | 3.9 | Union over a seed-free set 𝒰 of undecided pairs | [proved, refereed] | 3.4 | `CONSOLIDATED_PROOFS.md` §5 (Proposition 12); `REFEREE.md` "Other checks" |
 | 3.26 | The law holds for every codebook exactly when every orthonormal pair goes to a uniform point of V₂(ℝⁿ); a density ratio M costs a factor M (M^J over J blocks) | [proved, refereed] | 3.4 | `program/rotations/CLAIMS.md` A1; `referee-1.md` "A1" |
 | 3.27 | A rotation with finitely many values is a function of z for almost every y, and some codebook then puts the error at its Cauchy–Schwarz size | [proved, refereed] | 3.4 | `rotations/CLAIMS.md` A2; `referee-1.md` "A2" |
-| 3.av | 3.27 applies to the index's own seeded dense matrix, so it cannot be the reason to reject sign–Hadamard products | [proved, unrefereed] | 3.4 | `referee-1.md` "A2" |
+| 3.av | 3.11.2 applies to the index's own seeded dense matrix, so it cannot be the reason to reject sign–Hadamard products | [proved, unrefereed] | 3.4 | `referee-1.md` "A2" |
 | 3.28 | A rotation from B_s fair bits: δ < 2^(−B_s) forces no failure, and a half-width h(A, ‖Δ_⊥‖) that never fails is at least Cauchy–Schwarz | [proved, refereed] | 3.4 | `rotations/CLAIMS.md` C1; `referee-1.md` "C1" |
 | 3.aw | With a 64-bit seed the per-event budget at N = 10⁹ is 4.6 atoms, and falls below one atom at N = 2³³ | [computed] | 3.4 | `rotations/CLAIMS.md` C2; arithmetic checked by the referee |
 | 3.ax | The guarantee is ε at the answer level, 1.8·10¹⁰ atoms at every N, so a longer seed makes nothing provable; the advice to use one is withdrawn | [proved, unrefereed] | 3.4 | `referee-1.md` "C2" (a model of the generator as independent Haar draws) |
 | 3.10 | Exact k-NN fails with probability at most k·L·δ, for the stated algorithm class | [proved, refereed] | 3.5 | `level0/REPORT.txt` §1 Theorem A; `referee.txt` §1 |
-| 3.i | Monte Carlo confirms 3.10; the width without e_m is unsound (810 wrong) | [measured] | 3.5 | `research/design-studies/surge/referee_work/thmA_mc.py`; `referee.txt` §2 |
+| 3.i | Monte Carlo confirms 3.6.1; the width without e_m is unsound (810 wrong) | [measured] | 3.5 | `research/design-studies/surge/referee_work/thmA_mc.py`; `referee.txt` §2 |
 | 3.j | The union over k is tight | [model] | 3.5 | `research/design-studies/surge/bounds2.txt` §2 (`simcap.py`) |
 | 3.k | Drop events at different levels are disjoint; any fixed split of ε is sound | [proved, unrefereed] | 3.5 | `bounds2.txt` §2 |
 | 3.l | Gaps between neighbours give a constant | [refuted] | 3.5 | `bounds2.txt` §2 |
 | 3.m | Items' errors are independent under one rotation | [refuted] | 3.5 | `bounds2.txt` §2 (`pairdep.py`) |
-| 3.n | Theorem 3.11's upper end needs only the upper event (valid only with the cap at b; Editor's query 12) | [proved, unrefereed] | 3.5 | `bounds2.txt` §2 |
+| 3.n | Theorem 3.6.2's upper end needs only the upper event (valid only with the cap at b; Editor's query 12) | [proved, unrefereed] | 3.5 | `bounds2.txt` §2 |
 | 3.o | One-sided tail plus uneven split worth about 1% of bytes on glove | [model] | 3.5 | level-0 counts, `bounds2.txt` §2 |
 | 3.p | Constants for k-NN | [computed] | 3.5 | `level0/consts.py`; `referee.txt` §2; `bounds2/consts2.py` |
 | 3.11 | Centre-corrected, self-normalised interval (i), (ii) as repaired, (iii) | [proved, refereed] | 3.5 | `level0/REPORT.txt` §1 Theorem B; `referee.txt` §3 |
 | 3.q | Backstop q·x* < t̂ + (√d − c)‖Δ‖sd: holds for the plain width; [refuted] for the self-normalised width | [proved, refereed] | 3.5 | `referee.txt` §3 |
-| 3.r | Theorem 3.11 cuts glove survivors 1.2–2.2× at the same constant | [measured] | 3.5 | `level0/lvl0c.py` |
+| 3.r | Theorem 3.6.2 cuts glove survivors 1.2–2.2× at the same constant | [measured] | 3.5 | `level0/lvl0c.py` |
 | 3.12 | Theorem B for several blocks (R8) | [proved, refereed] | 3.5 | `research/design-studies/bounds3/REPORT.txt` §2 R8; `bounds3/referee/REFEREE.txt` item 10 |
 | 3.s | ξ² is 0.092/0.079/0.012/0.0008 at the four levels; saves 0.6% of bytes | [measured] | 3.5 | `bounds3/REPORT.txt` |
 | 3.13 | T1: Pr[R ≠ S] ≤ L(\|S∩U₀\|δ(c_ex) + \|U₀∖S\|δ(c_in)) (Editor's query 4) | [proved, refereed] | 3.6 | `bounds2.txt` T1; `bounds3/referee/REFEREE.txt` item 8; `referee.txt` §4 |
@@ -228,13 +228,13 @@ chapter cites them; paths are those of the chapter.
 | 3.31 | Random shared codebook, equator corpus: π₂ ≤ 2e^(−λ) + λ²δ² + M·δ·I*(θ), with step (c) or the referee's (c′) | [proved, unrefereed] | 3.6a | `CLAIMS.md` C2.2; `referee-lower-bounds.md` §6 |
 | 3.ba | One codeword's event was 0.83–0.96 of δ·I(θ) in four settings, never above | [model] | 3.6a | `c2_revision.py` |
 | 3.32 | Any code: Pr[F_1 ∩ F_2 \| z_1, z_2] ≤ T_{d−1}(ζ√(2/(1 + χ))) | [proved, unrefereed] | 3.6a | `CLAIMS.md` C2.2; `referee-lower-bounds.md` §6 |
-| 3.bb | The bound of 3.32 is below δ·10⁻¹¹ for χ ≤ χ₀ = 0.52 / 0.45 / 0.34 / 0.33 at d = 95 / 127 / 255 / 287 | [computed] | 3.6a | `c2_union.log` part 3; reproduced by the referee |
+| 3.bb | The bound of 3.17.5 is below δ·10⁻¹¹ for χ ≤ χ₀ = 0.52 / 0.45 / 0.34 / 0.33 at d = 95 / 127 / 255 / 287 | [computed] | 3.6a | `c2_union.log` part 3; reproduced by the referee |
 | 3.33 | One block, one level, the plain rule and a random shared codebook: some corpus fails with probability ≥ Nδ(1 − 0.01 − Nλ²δ/2), so δ ≤ (ε/N)(1 + 0.011) | [proved, unrefereed] | 3.6a | `CLAIMS.md` C2.3; `referee-lower-bounds.md` §6 |
 | 3.bc | Codebook sizes sufficient at N = 10⁹: 50–51 bits by step (c), 30–41 bits by (c′); at d = 95 and 29 bits the union is attained within 2% | [computed] | 3.6a | `c2_union.log` part 2; `c2_revision.log` part 1; `ref_num2b.py` |
 | 3.bd | The union needs M ≫ N·ln²(N/δ), and fails with fewer codewords than items | [refuted] | 3.6a | `referee-lower-bounds.md` §6 |
 | 3.be | With one codeword the union over N is not attained (π₂ of order δ) (the track's Claim E) | [proved, unrefereed] | 3.6a | `CLAIMS.md` C2; `referee-lower-bounds.md` §6 |
 | 3.bf | The excess Pr[F_2 \| F_1] − p̄ of a small random code depends on d and δ, not on M/N alone | [model] | 3.6a | `ref_sim_c.py` part D |
-| 3.bg | 3.33 does not cover the factor N·L over levels, other rules, several blocks or the built code (G3); k-NN not at all | [sketch: gap named] | 3.6a | `CLAIMS.md` C2; `referee-lower-bounds.md` §6 |
+| 3.bg | 3.17.6 does not cover the factor N·L over levels, other rules, several blocks or the built code (G3); k-NN not at all | [sketch: gap named] | 3.6a | `CLAIMS.md` C2; `referee-lower-bounds.md` §6 |
 | 3.ab | Chernoff with exact Λ over shares gives 9.086 (implementation unrefereed) | [computed] | 3.7 | `research/native-prototype/REPORT_BOUNDS.md` Part 2 |
 | 3.18 | R1: T(a; x) non-decreasing in every a_j | [proved, refereed] | 3.7 | `bounds3/REPORT.txt` R1; referee item 5 |
 | 3.19 | R2: any h ≥ H_δ(ā) from rounded-up scales is valid | [proved, refereed] | 3.7 | R2; referee item 3 |
@@ -248,7 +248,7 @@ chapter cites them; paths are those of the chapter.
 | 3.24 | R7: overlap of two levels' failures bounded by Pr[Z ≥ 2] | [proved, refereed] | 3.7 | R7; referee item 10 |
 | 3.af | Level correlations 0.22–0.47 [measured]; overlaps e^−31 to 7·10⁻⁷ [computed]; Brownian count [sketch: gap named]; conditioning as a saving [refuted] | [measured] | 3.7 | `level_corr.py`; `overlap01.py` |
 | 3.ag | Constants by split weight and by L | [computed] | 3.7 | `bounds3/REPORT.txt` |
-| 3.R9 | No per-item rule beats the item's own quantile with N items (R9 as worded; first tagged a sketch); replaced by Corollary 3.30, with Theorem 3.33 where the union is attained | [refuted] | 3.7, 3.6a | `bounds3/REPORT.txt` R9; `confidence/referee/referee-lower-bounds.md` §6 |
+| 3.R9 | No per-item rule beats the item's own quantile with N items (R9 as worded; first tagged a sketch); replaced by Corollary 3.17.3, with Theorem 3.17.6 where the union is attained | [refuted] | 3.7, 3.6a | `bounds3/REPORT.txt` R9; `confidence/referee/referee-lower-bounds.md` §6 |
 | 3.R10 | Block-wise splitting, Bernstein and Jensen routes | [refuted] | 3.7 | `bounds3/REPORT.txt` R10 |
 | 3.ah | Constants table | [computed] | 3.7 | `bounds3/consts.py`; `cert2.py` |
 | 3.34 | Cap measure: C_d·sin^dθ/d ≤ Ω_d(θ) ≤ C_d·sin^dθ/(d·cos θ) | [proved, refereed] | 3.7a | `program/confidence/CLAIMS.md` C1.1 (F1); `referee-lower-bounds.md` §8 |
@@ -265,23 +265,23 @@ chapter cites them; paths are those of the chapter.
 | 3.42 | Cap bound: σ{y : φ ≤ θ} ≤ M·Ω_d(θ) for every ω, with φ := π for ŷ = 0 (B3) | [proved, unrefereed] | 3.7a | `CLAIMS.md` C1.3 |
 | 3.43 | The converse in 𝓛, every d and δ: E h₁ ≥ cos ψ_m·W_{ζ₀}(θ)·(1 − mδ/T_d(ζ₀) − M·Ω_d(θ)) (Theorem B) | [proved, refereed] | 3.7a | `CLAIMS.md` C1.3; `referee-lower-bounds.md` §4 |
 | 3.44 | First order: E h₁ ≥ ζ/√(4^ν − 1 + ζ²)·(1 − o(1)) when ln(1/δ)/ln d → ∞ (B4) | [proved, unrefereed] | 3.7a | `CLAIMS.md` C1.3; `referee-lower-bounds.md` §4 |
-| 3.45 | Theorem 3.43 integrated over the quantile: E h₁ ≥ cos ψ_m·∫₀¹ W_{ζ(u)}(θ(u)) du (B6) | [proved, refereed] | 3.7a | `CLAIMS.md` C1.3; `referee-lower-bounds.md` §4 |
-| 3.46 | R8 with its half-width frozen at Ê = 0, h₁ = W_ζ(φ), is one-sided δ-valid and meets 3.43 (A4) | [proved, unrefereed] | 3.7a | `CLAIMS.md` C1.3; `referee-lower-bounds.md` §2 |
-| 3.bk | Over seven codes and 63 cells the one-sided rate of 3.46 never exceeded δ | [model] | 3.7a | `ref_sim_a4.py` |
-| 3.bl | 3.46's upper end lies above the plain end in 13–22% of draws at v = 0, 50–98% at v = −0.3, over 99% at −0.9 | [model] | 3.7a | `referee-lower-bounds.md` §2 |
-| 3.47 | 3.46 inside the bit budget: ĉ on a geometric grid and h₁ = W_ζ(φ̂) + η_g (A4′) | [proved, unrefereed] | 3.7a | `CLAIMS.md` C1.3; `referee-lower-bounds.md` §1(a) |
-| 3.48 | One event serves the plain end, 3.46's end and capped R8 in one block (A5) | [proved, unrefereed] | 3.7a | `CLAIMS.md` C1.3; `referee-lower-bounds.md` §2 (Editor's query 20) |
+| 3.45 | Theorem 3.14.5 integrated over the quantile: E h₁ ≥ cos ψ_m·∫₀¹ W_{ζ(u)}(θ(u)) du (B6) | [proved, refereed] | 3.7a | `CLAIMS.md` C1.3; `referee-lower-bounds.md` §4 |
+| 3.46 | R8 with its half-width frozen at Ê = 0, h₁ = W_ζ(φ), is one-sided δ-valid and meets 3.14.5 (A4) | [proved, unrefereed] | 3.7a | `CLAIMS.md` C1.3; `referee-lower-bounds.md` §2 |
+| 3.bk | Over seven codes and 63 cells the one-sided rate of 3.15.1 never exceeded δ | [model] | 3.7a | `ref_sim_a4.py` |
+| 3.bl | 3.15.1's upper end lies above the plain end in 13–22% of draws at v = 0, 50–98% at v = −0.3, over 99% at −0.9 | [model] | 3.7a | `referee-lower-bounds.md` §2 |
+| 3.47 | 3.15.1 inside the bit budget: ĉ on a geometric grid and h₁ = W_ζ(φ̂) + η_g (A4′) | [proved, unrefereed] | 3.7a | `CLAIMS.md` C1.3; `referee-lower-bounds.md` §1(a) |
+| 3.48 | One event serves the plain end, 3.15.1's end and capped R8 in one block (A5) | [proved, unrefereed] | 3.7a | `CLAIMS.md` C1.3; `referee-lower-bounds.md` §2 (Editor's query 20) |
 | 3.bm | The smallest of the three ends was exceeded at rates 0.0097–0.0102 against δ = 0.01 | [model] | 3.7a | `c1_revision.log` part 4 |
 | 3.bn | Without the cap, R8's upper end used one-sidedly fails up to 2δ for aligned queries; with it at most δ | [model] | 3.7a | `referee-lower-bounds.md` §2; reproduced by the theorist |
-| 3.49 | One side against two in 𝓛: a two-sided scheme satisfies 3.43; one side costs at most one halving of δ (B5) | [proved, unrefereed] | 3.7a | `CLAIMS.md` C1.3; `referee-lower-bounds.md` §4 |
-| 3.bo | The two tails of 3.46 sum to 1.0000·T_d(ζ) for ξ² ≥ 0.09, 1.035 at 0.018, 1.91 (referee 1.94) at 0.001 | [computed] | 3.7a | `c1_revision.log` part 3; `ref_num1.py` (Editor's query 18) |
+| 3.49 | One side against two in 𝓛: a two-sided scheme satisfies 3.14.5; one side costs at most one halving of δ (B5) | [proved, unrefereed] | 3.7a | `CLAIMS.md` C1.3; `referee-lower-bounds.md` §4 |
+| 3.bo | The two tails of 3.15.1 sum to 1.0000·T_d(ζ) for ξ² ≥ 0.09, 1.035 at 0.018, 1.91 (referee 1.94) at 0.001 | [computed] | 3.7a | `c1_revision.log` part 3; `ref_num1.py` (Editor's query 18) |
 | 3.bp | The optimum in 𝓛 for one block: w* = ζ/√(4^ν − 1 + ζ²) to first order | [proved, unrefereed] | 3.7a | combines 3.43, 3.44, 3.47, 3.37 |
 | 3.bq | Under the averaged requirement the shrunk estimate's error is exactly sin φ·U′, so such a converse proves at most ζ·E sin φ (the track's N2) | [proved, unrefereed] | 3.7a | `CLAIMS.md` N2; `referee-lower-bounds.md` §3 |
 | 3.br | The sin rule fails fixed queries: 1.8% at v = 0.3 to 78% at 0.99 for δ = 0.01 | [model] | 3.7a | `c1_revision.py` part 4; the referee's run |
 | 3.bs | TurboQuant's 4^(−b) against 1/(4^b − 1) | [cited, unchecked] | 3.7a | the librarian's summary |
 | 3.bt | At the index's block sizes the proved lower bound in 𝓛 is 4–6% below the proved upper bound and 1–5% below w*; plain exceeds w* by √(1 + ξ²) | [computed] | 3.7a | `c1_converse.py` part 3; `c1_revision.py` part 1; `ref_num1.py` |
-| 3.bu | Simulation at d = 12, 512 codewords: one-sided rates of plain, sin, 3.46, R8 with and without cap, and their minimum, by latitude | [model] | 3.7a | `c1_revision.py` part 4 |
-| 3.50 | The confidence tax: R_cert − R_sd = ½·log₂[(w² + ζ²(1 − w²))/(w² + 1/d)], tending to log₂ c for w ≪ 1/√d (given 3.47 and 3.43) | [proved, unrefereed] | 3.7a | `CLAIMS.md` C1.3; `referee-lower-bounds.md` §5 |
+| 3.bu | Simulation at d = 12, 512 codewords: one-sided rates of plain, sin, 3.15.1, R8 with and without cap, and their minimum, by latitude | [model] | 3.7a | `c1_revision.py` part 4 |
+| 3.50 | The confidence tax: R_cert − R_sd = ½·log₂[(w² + ζ²(1 − w²))/(w² + 1/d)], tending to log₂ c for w ≪ 1/√d (given 3.15.2 and 3.14.5) | [proved, unrefereed] | 3.7a | `CLAIMS.md` C1.3; `referee-lower-bounds.md` §5 |
 | 3.bv | Tax figures: limits 2.88 / 3.05 / 3.12 bits at d = 95 / 255 / 767 | [computed] | 3.7a | `c1_revision.log` part 2; reproduced in part by the referee |
 | 3.bw | G1: no lower bound outside 𝓛; a trimmed Urysohn inequality is missing | [sketch: gap named] | 3.7a | `CLAIMS.md` C1; `referee-lower-bounds.md` §7 |
 | 3.bx | The least mean half-width in the full model is R8's, ζ·tan θ_ν·√(1 + ξ² − v²)/(1 + ξ²) | [conjecture] | 3.7a | `CLAIMS.md` C1 |
@@ -294,17 +294,17 @@ chapter cites them; paths are those of the chapter.
 | 3.am | PQR-Search | [cited] | 3.10 | `research/design-studies/surge2/literature.txt` |
 | 3.an | ADSampling; RaBitQ | [cited, unchecked] | 3.10 | `research/design-studies/surge2/literature.txt` |
 | 4.a | Baseline share read at 1M by threshold and d | [measured] | 4.1 | `research/origins/FINDINGS.md` §1 |
-| 4.1 | Entropy bound: N·h₂(p) − h₂(ε) − εN bits (= 2.13) | [proved, unrefereed] | 4.1 | `research/reading-less/REPORT.md` §1 |
+| 4.1 | Entropy bound: N·h₂(p) − h₂(ε) − εN bits (= 2.7.1) | [proved, unrefereed] | 4.1 | `research/reading-less/REPORT.md` §1 |
 | 4.b | The baseline is 1,200–1,900× above the bound (baseline unnamed; Editor's query 16) | [measured] | 4.1 | `research/reading-less/REPORT.md` §1 |
-| 4.c | Theorem 4.1 is attained by an unbounded index (2.q tags it [sketch: gap named]) | [model] | 4.1 | `research/reading-less/REPORT.md` §1 |
+| 4.c | Theorem 4.1.1 is attained by an unbounded index (⟪L:2.q⟫ tags it [sketch: gap named]) | [model] | 4.1 | `research/reading-less/REPORT.md` §1 |
 | 4.d | Per-query fixed reads are as large as what the support table saves | [measured] | 4.1 | `research/reading-less/REPORT.md` headline |
 | 4.e | Pătraşcu–Thorup Ω(n/log(Sn/N)) probes; Rubinstein; Afshani–Cheng; ALRW hashing; Pestov; Chávez et al.; Weber–Schek–Blott; cover trees | [cited] | 4.2 | `research/sublinear/REPORT.md` §3, refs. 1, 7, 10, 12–15, 20 |
 | 4.f | Earlier cell-probe bounds; Williams; ARW; Chen; Alman–Williams; the hashing model; navigating nets; Matoušek; Chan | [cited, unchecked] | 4.2 | `research/sublinear/REPORT.md` §3, refs. 5, 6, 8, 9, 11, 16–19 |
 | 4.2 | A sublinear threshold index with polynomial build solves OV subquadratically (a lower bound conditional on the OV conjecture) | [proved, unrefereed] | 4.2 | `research/sublinear/REPORT.md` §3.3 Proposition 1 |
 | 4.g | Intrinsic dimension 279 (text), 92 (item); C_exp 4,050 and N/k; guarantees vacuous | [measured] | 4.2 | `research/sublinear/REPORT.md` §3.4 (`tail.py`) |
 | 4.h | Item exponents 0.49–0.64, text 0.91–0.93 | [measured] | 4.2 | `research/sublinear/REPORT.md` §3.4 |
-| 4.3 | Summaries cannot be small (given a measured property) (= 2.10) | [proved, unrefereed] | 4.2 | `research/reading-less/REPORT.md` §2 |
-| 4.i | 91% of rows have e_i > 0.05 (= 2.l) | [measured] | 4.2 | `research/reading-less/REPORT.md` §2 |
+| 4.3 | Summaries cannot be small (given a measured property) (= 2.5.4) | [proved, unrefereed] | 4.2 | `research/reading-less/REPORT.md` §2 |
+| 4.i | 91% of rows have e_i > 0.05 (= ⟪L:2.l⟫) | [measured] | 4.2 | `research/reading-less/REPORT.md` §2 |
 | 4.4 | Shell identity for staged reads | [proved, unrefereed] | 4.3 | `research/sublinear/REPORT.md` §4 Proposition 2 |
 | 4.5 | Exponent of a shell in terms of hazard rates | [proved, unrefereed] | 4.3 | `research/sublinear/REPORT.md` §4 Proposition 3 |
 | 4.6 | Three tails: 0, w/(w + s* − t_N), w/z_N to leading order | [proved, unrefereed] | 4.3 | `research/sublinear/REPORT.md` §4 |
@@ -345,7 +345,7 @@ chapter cites them; paths are those of the chapter.
 | 4.ao | The hand-over moves as c²: at c = 4 at most 4 B (ideal) and 8 B (built) | [model] | 4.9.2 | DESIGN-CLAIMS C3b.4 item 2 |
 | 4.ap | The best layout found is at least 1.4 / 2.1 / 2.7 times narrower than W at 32 / 96 / 256 B (ideal), 1.2 / 1.5 / 1.9 times than 1.19·W at 56 / 96 / 256 B (built) | [model] | 4.9.2 | DESIGN-CLAIMS C3b.3, C3b.4 |
 | 4.aq | In time, no coded block at the first level is between 3% wider and 11% narrower than one; crossover 1.7 ns, so one against none is undecided | [model] | 4.9.2 | DESIGN-CLAIMS C5.3 item 3; the referee §4.2 |
-| 4.ar | Under Theorem 3.11 at Ê = 0, B₀ disappears and a flat block with d_T > c² wins from its first bit (interval [proved, refereed] in chapter 3) | [model] | 4.9.2 | the referee §4.4 (restating DESIGN-CLAIMS C5.4) |
+| 4.ar | Under Theorem 3.6.2 at Ê = 0, B₀ disappears and a flat block with d_T > c² wins from its first bit (interval [proved, refereed] in chapter 3) | [model] | 4.9.2 | the referee §4.4 (restating DESIGN-CLAIMS C5.4) |
 | 4.as | The rate–margin law: an item's bytes depend on ũ_i alone, a query's bytes are a shell count in units of each item's scale, and each halving costs n_⋆(ũ) bits | [model] | 4.9.3 | DESIGN-CLAIMS C4.1 items 1–3; the referee §5 |
 | 4.at | At an optimum n_⋆ = Σ_j n_j cos²φ_j, holding along the computed frontier within 4% from 24 to 256 B | [model] | 4.9.3 | DESIGN-CLAIMS C3b.1 item 4, C3b.3 item 6; the referee §3 |
 | 4.au | Query type enters through ũ and the class's own w̄_ℓ; answer size only through ũ; the visible set untested | [measured] | 4.9.3 | RESULTS §2; the referee §5 (replacing DESIGN-CLAIMS C4.1 item 4) |
@@ -367,8 +367,8 @@ chapter cites them; paths are those of the chapter.
 | 4.bk | The likely cause is the model's block norms; the index's block 0 is about 1.5 times heavier | [model] | 4.9.5 | DESIGN-CLAIMS C5.2 item 4, C3 (c) item 4 |
 | 4.bl | Charging scalars per coded block: in time at most one coded block at the first level; in bytes a near-tie, three blocks winning by 3.6–5.9% at 1–1.5 B | [model] | 4.9.5 | DESIGN-CLAIMS C5.3 (`c5b.py`); `referee/rd_c5b_s.py`; the referee §4.2 |
 | 4.bm | Charged 2.5 B a coded block, the later levels still code three, four and two blocks | [model] | 4.9.5 | DESIGN-CLAIMS C5.3 item 4 |
-| 4.bn | Under Theorem 3.12 three blocks are 24% narrower but save time only below 0.5–1.5 ns; two blocks at about 1 and ¾ bit could pay | [model] | 4.9.5 | the referee §4.4 (`rd_c5c_r8.py`) |
-| 4.bo | The candidate, one wider block at the same 24 B: −19 to −20% (−14% with dump-like norms), −22 to −26% under 3.11 at Ê = 0 | [model] | 4.9.6 | DESIGN-CLAIMS C5.3 item 2, C5.7 V1 (`c5e.py`); the referee §4.4 |
+| 4.bn | Under Theorem 3.6.3 three blocks are 24% narrower but save time only below 0.5–1.5 ns; two blocks at about 1 and ¾ bit could pay | [model] | 4.9.5 | the referee §4.4 (`rd_c5c_r8.py`) |
+| 4.bo | The candidate, one wider block at the same 24 B: −19 to −20% (−14% with dump-like norms), −22 to −26% under 3.6.2 at Ê = 0 | [model] | 4.9.6 | DESIGN-CLAIMS C5.3 item 2, C5.7 V1 (`c5e.py`); the referee §4.4 |
 | 4.bp | Any change to the 56-byte level can save at most 31.5 B per item of N, 13% of the randomised bytes, at item 50% | [measured] | 4.9.6 | RESULTS §3.3, §4 (`step3.py`, `step3_levels.py`) |
 | 4.bq | The candidate's predicted time gain is about 1 ns per item, 1.3% of the query, against ±5% timing noise | [model] | 4.9.6 | DESIGN-CLAIMS C5.7 |
 | 4.br | The native trial of three coded blocks at 56 B cut entrants to 96 B by 2% and was 8–24% slower at 1M | [measured] | 4.9.6 | `research/native-prototype/REPORT_BOUNDS.md` Part 2, via DESIGN-CLAIMS C5.1 |
@@ -383,7 +383,7 @@ chapter cites them; paths are those of the chapter.
 | 5.a | Quake, LAET, DARTH are instances; min-sum set cover guarantees | [cited, unchecked] | 5.2 | `theory.md` §§2.4–2.5 |
 | 5.5 | Weitzman's reservation index gives a cluster order μ_c + ψ_cσ_c | [cited, unchecked] | 5.2 | `theory.md` §2.5 |
 | 5.6 | Exact Bayes index p_c = E[F̄_c(τ_k)], Σ n_c p_c = k (Editor's query 3) | [proved, unrefereed] | 5.3 | `theory.md` §3.1 |
-| 5.b | Plug-in and smoothed approximations of (5.1) | [proved, unrefereed] | 5.3 | `theory.md` §3.1 |
+| 5.b | Plug-in and smoothed approximations of (6.1) | [proved, unrefereed] | 5.3 | `theory.md` §3.1 |
 | 5.7 | Under M3 the order is by ζ_c for every shape | [proved, unrefereed] | 5.3 | `theory.md` §3.2 |
 | 5.8 | Cantelli count bound; Cantelli [cited, unchecked] | [proved, unrefereed] | 5.3 | `theory.md` §3.3 |
 | 5.9 | No model, no guarantee from first and second moments | [proved, unrefereed] | 5.3 | `theory.md` §3.3 |
@@ -419,9 +419,9 @@ chapter cites them; paths are those of the chapter.
 | 5.aj | A row with s ≥ t is kept by a width Y iff e ≤ Y + (s − t) | [proved, refereed] | 5.9a.2 | `CLAIMS.md` A4.3 item 1 |
 | 5.ak | ψσ̂ keeps 0.790–0.824 of the true ten at ψ = 4; a neighbour's e/σ̂ follows its height (slope 0.92–1.24); 0.24–0.35 lie beyond 4σ̂ | [measured] | 5.9a.2 | `pair_check.py` |
 | 5.30 | Under a linear normal regression of e on s, E[e \| s] = ρ_es·z·σ̂ and the plain rule keeps a threshold row with probability Φ((ψ − ρ_es·ζ)/√(1 − ρ_es²)); slope at most 1 (Editor's query 26) | [proved, refereed] | 5.9a.2 | `CLAIMS.md` A4.3; `referee-2.md` §2 |
-| 5.al | The uncorrelated normal account of the loss (Proposition 5.17's model) on these data | [refuted] | 5.9a.2 | `referee-2.md` §2 item 3 |
+| 5.al | The uncorrelated normal account of the loss (Model 6.12.2's model) on these data | [refuted] | 5.9a.2 | `referee-2.md` §2 item 3 |
 | 5.am | An uncentred slope through the origin is ρ_es + ē/(σ̂·z) | [proved, unrefereed] | 5.9a.2 | `referee-2.md` §2 |
-| 5.an | The rule (5.8): keep a row when â ≥ t̂ − (m·max(ζ_c, 0) + ψ0·√ϑ)·σ̂, with m = 1; fitted, not derived | [measured] | 5.9a.3 | `program/LOG-2026-11-21.md`, last section |
+| 5.an | The rule (6.7): keep a row when â ≥ t̂ − (m·max(ζ_c, 0) + ψ0·√ϑ)·σ̂, with m = 1; fitted, not derived | [measured] | 5.9a.3 | `program/LOG-2026-11-21.md`, last section |
 | 5.ao | Under the law e = m·z·σ̂ + √ϑ·σ̂·g, the width keeps a threshold neighbour iff g ≤ ψ0 − (m − 1)·ζ/√ϑ | [proved, refereed] | 5.9a.3 | `CLAIMS.md` A4.5 item 1; `referee-2.md` §4 |
 | 5.ap | Over a whole cluster that law would give Var(e) ≈ (m² + ϑ)·σ̂² | [model] | 5.9a.3 | `referee-2.md` §4 item 1 |
 | 5.aq | The shared-component model (A4.4) gives a median e/σ̂ of 0.67–0.80 where 0.89–1.21 was measured, and a negative intercept; a gap by the referee's verdict | [model] | 5.9a.3 | `CLAIMS.md` A4.4; `referee-2.md` §3; `ref2_a44.txt` |
@@ -469,13 +469,13 @@ chapter cites them; paths are those of the chapter.
 | 5.34 | The leaf floor at a fixed level: E\|𝒬\| ≥ K_D·P(A_{D−1} > θ_r), attained by a threshold on the parent's value (A1.2) | [proved, unrefereed] | 5.10.1a | `CLAIMS.md` A1.2; `referee-1.md` A1.2 |
 | 5.cb | The floor holds for any tree shape and side information, so it bounds the rows any hierarchy reads, and one level lower the stored vectors read | [proved, unrefereed] | 5.10.1a | `referee-1.md` A1.2; `CLAIMS.md` A1.2 remarks |
 | 5.cc | No leaf-query rule in 12,000 trees beat the floor; the two built to sit on it were within 0.05 targets | [model] | 5.10.1a | `referee/ref1_a12.txt` |
-| 5.35 | The leaf floor for the k best, (5.9) (A1.2b, the referee's) | [proved, unrefereed] | 5.10.1a | `CLAIMS.md` A1.2b; `referee-1.md` A1.2 remark (i) |
+| 5.35 | The leaf floor for the k best, (6.9) (A1.2b, the referee's) | [proved, unrefereed] | 5.10.1a | `CLAIMS.md` A1.2b; `referee-1.md` A1.2 remark (i) |
 | 5.cd | With a few hundred parents the floor for the k best is 1.05–3.1 times B_leaf, because τ_k does not concentrate; the static optimum lies 1–4% above | [computed] | 5.10.1a | `referee/ref1_a12c.py`; `ref1_a12.txt`; `scripts/topk_model.py check` |
 | 5.ce | On the three suite fits the static optimum is 1.19–1.88 times B_leaf(0.9) | [computed] | 5.10.1a | `out/topk_model_fits.txt` |
 | 5.cf | Addario-Berry–Maillard Theorem 1.1: easy below x_*, exponential above, for a continuous random energy model | [cited] | 5.10.1a | arXiv:1810.05129 |
 | 5.cg | The ground state x_s, after Bovier and Kurkova | [cited, unchecked] | 5.10.1a | through Addario-Berry and Maillard |
 | 5.ch | The hardness theorem applied to model T, so that a non-concave profile costs every hierarchy exponentially many reads | [refuted] | 5.10.1a | `referee-1.md` A1.1 item 2 |
-| 5.ci | For the index's tree the beam's count (5.7) bounds the read from above | [model] | 5.10.1a | `CLAIMS.md` A1.6 |
+| 5.ci | For the index's tree the beam's count (6.8) bounds the read from above | [model] | 5.10.1a | `CLAIMS.md` A1.6 |
 | 5.cj | On yahoo, LAION text and glove the profile is not concave, the last segment steepest | [measured] | 5.10.1a | `CLAIMS.md` A1.7 item 1 (`replay_np.py`) |
 | 5.ck | A margin of 2.5–5% read from the hull sum | [refuted] | 5.10.1a | `referee-1.md` A1.5 item 4 |
 | 5.cl | The realised level of the best L leaves moves from 0.90 to 1.00 of the expected, so the hull sum predicts to about 0.05 | [model] | 5.10.1a | `ref1_a14_a15.txt` part C |
@@ -505,11 +505,11 @@ chapter cites them; paths are those of the chapter.
 | 5.w | Threshold orders, sub-clusters, the library's threshold query timings; the share fix checked in simulation only | [measured] | 5.11 | `hierarchy/theory.md` §6.2; `hierarchy/policy.md` §11.3; `PLAN.md` |
 | 5.x | Random visible sets thin each cluster with the same table | [model] | 5.12 | `hierarchy/policy.md` §4.1 |
 | 5.y | Random visible set as a subsample; correlated sets read 35–48% | [measured] | 5.12 | `hierarchy/layered.md` §0; `hierarchy/theory.md` §7.1 |
-| 5.z | Shares cancel common miscalibration (by 5.27); drift measured | [proved, unrefereed] | 5.12 | `hierarchy/policy.md` §11.3 |
+| 5.z | Shares cancel common miscalibration (by 6.10.6); drift measured | [proved, unrefereed] | 5.12 | `hierarchy/policy.md` §11.3 |
 | 5.cs | A SOAR second assignment read 12–15% fewer items at the same recall and was no faster (glove 863 against 922 queries a second) | [measured] | 5.13 | `research/early-benchmarks/ann-benchmarks/REPORT.md` "What the numbers say" item (c) |
 | 5.aa | A sub-centre as a 20-byte coded row would not rank sub-centres | [conjecture] | Open | `hierarchy/theory.md` §5.2 |
 | 5.ct | With ψ0 = ψ the sampled width is too wide: time to recall 1.25–1.78 times the derived-ρ build on LAION, yahoo, BioCLIP; 0.57–0.88 on iNaturalist | [measured] | 5.9a.8 | `program/LOG-2026-11-21.md`, visit-order session |
-| 5.cu | The stop's ψ is roughly a quantile of the threshold's height in the neighbours' home clusters (median 2.8–3.6 spreads); (5.8) already pays for the height | [model] | 5.9a.8 | `program/approximate/DIAL.md`; `program/approximate/referee/referee-3.md` |
+| 5.cu | The stop's ψ is roughly a quantile of the threshold's height in the neighbours' home clusters (median 2.8–3.6 spreads); (6.7) already pays for the height | [model] | 5.9a.8 | `program/approximate/DIAL.md`; `program/approximate/referee/referee-3.md` |
 | 5.cv | Cost-optimal split of misses between stop and levels: equal risk per row declined, with κ = c₁/(c₀ + c₁φ); equal risk per neighbour would need κ near 80 | [model] | 5.9a.8 | `program/approximate/DIAL.md`; `program/approximate/referee/referee-3.md` |
 | 5.cw | The derived formula ψ0 = max(0, ψ − ū − s̄ + (1/√2)·ln(1/(κφ̂))) has nothing fitted | [refuted] | 5.9a.8 | `program/approximate/referee/referee-3.md` §4 |
 | 5.cx | The levels' dial must rise with ψ (0.72–0.85 per unit in replay); a constant caps LAION's recall at 0.970 / 0.989 for ψ0 = 2 / 3 | [model] | 5.9a.8 | `program/approximate/DIAL.md`; `program/approximate/referee/referee-3.md` |
@@ -520,12 +520,12 @@ chapter cites them; paths are those of the chapter.
 | 5.dc | A width from the cluster's error second moment in the 16 directions of σ_c(q), no sample and no query set: 0.9 kept at ψ 4.1–4.8 on five indexes; rows 13–21% below the stored ratio's (free form 4–15% below); the diagonal-only form fails on iNaturalist | [measured] | 5.9a.8 | `program/LOG-2026-11-21.md`, visit-order session (`sample-when-needed/w-rule-table.txt`); a replay, unfiltered, not timed |
 | 7.a | Block norms cut the text half-width by 10% or more only with J ≥ 8, and from J = 4 cost more bytes than they save; the mixed basis cuts text 21–33% and costs items 6–19%; 0 violations | [measured] | 7.1 | `stage0-block-norms/REPORT.md` "Verdict", "The numbers that decide it" |
 | 7.b | The best diagonal weighting per (query, item) pair sits at about 0.6 of the single norm for every kind of query | [measured] | 7.1 | `stage0-block-norms/REPORT.md` "What it shows" |
-| 7.c | The built code sits 1.31–1.77 times above the cap bound in tan (the bound is 3.bi, 4.ah); 1.31–1.42 where the variance sits, none of it nesting | [measured] | 7.2 | `codes/built.py`; `codes/REPORT.md` "Where the built code stands" |
+| 7.c | The built code sits 1.31–1.77 times above the cap bound in tan (the bound is ⟪L:3.bi⟫, ⟪L:4.ah⟫); 1.31–1.42 where the variance sits, none of it nesting | [measured] | 7.2 | `codes/built.py`; `codes/REPORT.md` "Where the built code stands" |
 | 7.d | At one rate, codes with today's decode gain 13–16% of width at 2 bits, 12% at 4 and 15–17% below one bit; E8 7–10%, D4 4–6% | [measured] | 7.2 | `codes/REPORT.md` "Verdict"; `codes/NOTEBOOK.md` entry 8 |
 | 7.e | Nested: residual stages lose (1.945 times built tan at the 7-bit rise), a trellis-coded last plane gains nothing, E8 loses 1–10% | [measured] | 7.2 | `codes/NOTEBOOK.md` entry 7 |
 | 7.f | Under the phased trellis κ and tan φ keep their meaning and today's tables fit as well (500 items) | [measured] | 7.2 | `codes/NOTEBOOK.md` entry 9 |
-| 7.g | The nesting loss: a table-additive trellis keeps 6–8% of the 13–16% it gains at one rate (as 4.bs), E8 nothing; each further 1% at the 2-bit rise costs about 3% at the 1-bit rise | [measured] | 7.2 | `codes/REPORT.md` "Verdict" item 2 |
-| 7.h | The best package narrows the last level 8.2% (6.6% with a 16-state encoder), below the 10% bar; as built about 7% fewer full-vector reads, 3% of bytes (as 4.ba), 1% of time (estimates) | [model] | 7.2 | `codes/REPORT.md` "Verdict", "What it would be worth, as built"; `codes/NOTEBOOK.md` entry 10 |
+| 7.g | The nesting loss: a table-additive trellis keeps 6–8% of the 13–16% it gains at one rate (as ⟪L:4.bs⟫), E8 nothing; each further 1% at the 2-bit rise costs about 3% at the 1-bit rise | [measured] | 7.2 | `codes/REPORT.md` "Verdict" item 2 |
+| 7.h | The best package narrows the last level 8.2% (6.6% with a 16-state encoder), below the 10% bar; as built about 7% fewer full-vector reads, 3% of bytes (as ⟪L:4.ba⟫), 1% of time (estimates) | [model] | 7.2 | `codes/REPORT.md` "Verdict", "What it would be worth, as built"; `codes/NOTEBOOK.md` entry 10 |
 | 7.i | 24 encoder scales in place of six narrow the 6- and 7-bit rises by 6–8% | [measured] | 7.2 | `codes/exp_encoder.py`; `codes/REPORT.md` "Verdict" item 1 |
 | 7.j | That change is worth about one point of the last level's width (an estimate) | [model] | 7.2 | `LOG-2026-11-21.md` "Needs the machine"; `codes/NOTEBOOK.md` entry 10 |
 | 7.k | A block whose last rise is its only rise can use the one-rate codes; the 16-word codebook below one bit is the cheapest | [measured] | 7.2 | `codes/REPORT.md` "Verdict" item 3; `codes/NOTEBOOK.md` entry 4 |
@@ -534,7 +534,7 @@ chapter cites them; paths are those of the chapter.
 | 7.n | With 1,300–4,000 pooled rows the prediction is off by a factor 2.2–4.0 at the decision | [measured] | 7.3 | `approximate/CLAIMS.md` A2.3 |
 | 7.o | One shape over-predicts at τ_k by 2.2–2.5 times, the first clusters over-predict the rest by 1.7–3.1 times, and the stop selects its own low estimates | [measured] | 7.3 | `approximate/CLAIMS.md` A2.5 |
 | 7.p | The stops on expected misses read 0.87–3.01 times the built stop's rows; at a nominal 0.9 the delivered mean recall is 0.65–0.99 | [measured] | 7.3 | `approximate/CLAIMS.md` A2.6 |
-| 7.q | The per-query spread: ρ_ℓ(q, c)² = E_ω[a]/‖a‖₁ exactly for a fixed offset, returning (5.6) on average | [proved, unrefereed] | 7.3 | `approximate/CLAIMS.md` A3.1 |
+| 7.q | The per-query spread: ρ_ℓ(q, c)² = E_ω[a]/‖a‖₁ exactly for a fixed offset, returning (6.6) on average | [proved, unrefereed] | 7.3 | `approximate/CLAIMS.md` A3.1 |
 | 7.r | It removes 8.5 of the 13.5 points of excess on LAION text at 16 B and changes in-distribution widths by under 1% | [computed] | 7.3 | `approximate/CLAIMS.md` A3.3 (a stand-in allocation) |
 | 7.s | The harness test will not overturn A2.6's ranking (A2.8) | [conjecture] | 7.3 | `approximate/CLAIMS.md` A2.8; `approximate/REPLAY-SPEC.md` |
 | 7.t | The coding cost of a Gaussian cell is at least D_λ = Σᵢ φ(λ²γᵢ), with D_λ/λ → F and a log-determinant at high price | [proved, unrefereed] | 7.4 | `partition/CLAIMS.md` P1.1, P1.2 |
@@ -550,14 +550,14 @@ chapter cites them; paths are those of the chapter.
 | 7.ad | Log-determinant coding length for segmentation (Ma et al.); coding-optimal partitions beating k-means (Archer and Leen); neighbour-graph partitions (Dong et al.) | [cited] | 7.4 | `library/partition.md` verdicts 1.6, 3.6, 6.1 |
 | 7.ae | The entropy-constrained encoder rule (Chou, Lookabaugh and Gray) | [cited, unchecked] | 7.4 | `library/partition.md` |
 | 7.af | Pair-uniformity is strictly weaker than Haar (H2) | [proved, unrefereed] | 7.5 | `rotations/CLAIMS.md` H2 |
-| 7.ag | A2 as the reason to reject sign–Hadamard products (see 3.av) | [refuted] | 7.5 | `rotations/referee/referee-1.md` "A2" |
+| 7.ag | A2 as the reason to reject sign–Hadamard products (see ⟪L:3.av⟫) | [refuted] | 7.5 | `rotations/referee/referee-1.md` "A2" |
 | 7.ah | One sign–Hadamard round fails outright, 16 sd at n_b = 256 with probability ½ per side (B1) | [proved, unrefereed] | 7.5 | `rotations/CLAIMS.md` B1; rebuilt by the referee |
 | 7.ai | Two to four rounds exceed the budget 2^(−60.8) on subgroup-constant inputs: 2^(−19.1) to 2^(−58.5) at 256, down to 2^(−31.9) at 1,024 | [computed] | 7.5 | `referee-1.md` (B4 recomputed) |
 | 7.aj | "At blocks of 64 and below the construction does not reach the constant" | [refuted] | 7.5 | `referee-1.md` "Addendum to B4" |
 | 7.ak | Sign–Hadamard rounds fail at blocks of 64 and 128 too, for one to four rounds | [computed] | 7.5 | `referee-1.md` "Addendum to B4" |
 | 7.al | Incoherence does not rescue them (B5) | [sketch: gap named] | 7.5 | `rotations/CLAIMS.md` B5 |
 | 7.am | An incoherence assumption with constant 4/√n_b, at 256 for two and three rounds | [refuted] | 7.5 | `referee-1.md` |
-| 7.an | A seed of 128 bits for N ≥ 2³³ (C2) (see 3.ax) | [refuted] | 7.5 | `referee-1.md` "C2" |
+| 7.an | A seed of 128 bits for N ≥ 2³³ (C2) (see ⟪L:3.ax⟫) | [refuted] | 7.5 | `referee-1.md` "C2" |
 | 7.ao | Butterflies: for y = e₀, Δ = e₁ and any codebook, \|Δ·E\| is a function of z alone and its sign a fair coin (D2, repaired) | [proved, unrefereed] | 7.5 | `rotations/CLAIMS.md` D2; `referee-1.md` "D1 to D4" |
 | 7.ap | That error's rms is 3.7–4.1 sd at n_b = 256, and it exceeds 7.8 sd on 20–37% of draws at 1,024 | [computed] | 7.5 | `rotations/CLAIMS.md` D4 |
 | 7.aq | A random-pair Kac walk needs at least 21.4·n_b steps to be within 2.5·10⁻¹⁹ of uniform | [proved, unrefereed] | 7.5 | `rotations/CLAIMS.md` D1 |
@@ -577,7 +577,7 @@ chapter cites them; paths are those of the chapter.
 | 7.be | One step and one norm per block, 8 bytes for four blocks against 15 to 20.5 (G6) | [proved, unrefereed] | 7.6 | `rotations/CLAIMS.md` G6 |
 | 7.bf | Nested from one bit the dither's spread is 2.0–2.65 times today's at every depth, 1.0–1.4 bits a position lost | [computed] | 7.6 | `rotations/g_dither.py`; `rotations/CLAIMS.md` G7 |
 | 7.bg | A dither over a lattice cell in 8 to 24 dimensions would halve the crest factor (G10) | [conjecture] | 7.6 | `rotations/CLAIMS.md` G10 |
-| 7.bh | Against F2 with the head as S a code reaches 1.0023, the ratio falling roughly in inverse proportion to the tail's length; the floor is close to tight for a short head and a long norm-coded tail (the 1.0026 against F1 is 2.x) | [computed] | 7.8 | `stage0-floor-check/RESULTS.md` "Verdicts" and appendix |
+| 7.bh | Against F2 with the head as S a code reaches 1.0023, the ratio falling roughly in inverse proportion to the tail's length; the floor is close to tight for a short head and a long norm-coded tail (the 1.0026 against F1 is ⟪L:2.x⟫) | [computed] | 7.8 | `stage0-floor-check/RESULTS.md` "Verdicts" and appendix |
 
 ## Counts by main tag
 
@@ -601,49 +601,49 @@ chapter cites them; paths are those of the chapter.
 | 2 | 59 |
 | 3 | 130 |
 | 4 | 83 |
-| 5 | 142 |
-| 7 | 60 |
+| 6 | 142 |
+| 8 | 60 |
 | total | 564 |
 
 Rows are claims as the chapters group them, so a measured row often holds several figures, and a row's secondary tags
 (a [conjecture] inside a [measured] row, for example) are not counted. Six results and one measurement appear in two
-chapters (1.7.4 (d) = 4.10, 1.8.1 = 2.7, 1.8.2 = 2.8, 1.8.3 = 2.9, 2.10 = 4.3, 2.13 = 4.1, and 2.l = 4.i), and each appearance
-has its own row; so do the cap bound of `codes/REPORT.md` (3.bi, 4.ah) and the nesting figure 6 to 8% (4.bs, inside
-7.g). Conjecture 2.14 and Theorem 2.24 are one statement within chapter 2, and each has its own row. The letters 2.x to
-2.ad follow 2.w although section 2.9a comes before section 2.10, and the letters added in chapters 1, 3, 4 and 5 follow
-each chapter's last letter in the same way, so that no earlier letter changes. Chapter 7's sections 7.7 and most of 7.3
-restate rows of chapters 3, 4 and 5 (3.R9, 3.30, 3.46 to 3.48, 3.bc, 3.bd, 4.bi to 4.bl, 5.ab to 5.af) and add no row
+chapters (1.7.4 (d) = 4.4.1, 1.8.1 = 2.5.1, 1.8.2 = 2.5.2, 1.8.3 = 2.5.3, 2.5.4 = 4.2.2, 2.7.1 = 4.1.1, and ⟪L:2.l⟫ = ⟪L:4.i⟫), and each appearance
+has its own row; so do the cap bound of `codes/REPORT.md` (⟪L:3.bi⟫, ⟪L:4.ah⟫) and the nesting figure 6 to 8% (⟪L:4.bs⟫, inside
+⟪L:7.g⟫). Conjecture 2.9.1 and Theorem 2.3.6 are one statement within chapter 2, and each has its own row. The letters ⟪L:2.x⟫ to
+⟪L:2.ad⟫ follow ⟪L:2.w⟫ although section 2.3 comes before section 2.9, and the letters added in chapters 1, 3, 4 and 6 follow
+each chapter's last letter in the same way, so that no earlier letter changes. Chapter 8's sections 8.7 and most of 8.3
+restate rows of chapters 3, 4 and 6 (3.R9, 3.17.3, 3.15.1 to 3.15.3, ⟪L:3.bc⟫, ⟪L:3.bd⟫, ⟪L:4.bi⟫ to ⟪L:4.bl⟫, ⟪L:5.ab⟫ to ⟪L:5.af⟫) and add no row
 of their own beyond those listed.
 
 ## Tags outside the scheme
 
-No row and no secondary tag of chapters 1 to 5 and 7 now carries a tag outside the scheme. The 31 rows that did were
+No row and no secondary tag of chapters 1 to 6 and 8 now carries a tag outside the scheme. The 31 rows that did were
 mapped to the weakest README tag that fits, with the qualifier moved into the chapter's sentence in words:
 
-- [measured, simulation] (3.ao, 3.ap, 3.ar, 3.ay, 3.ba, 3.bf, 3.bk, 3.bl, 3.bm, 3.bn, 3.br, 3.bu) became [model], since
+- [measured, simulation] (⟪L:3.ao⟫, ⟪L:3.ap⟫, ⟪L:3.ar⟫, ⟪L:3.ay⟫, ⟪L:3.ba⟫, ⟪L:3.bf⟫, ⟪L:3.bk⟫, ⟪L:3.bl⟫, ⟪L:3.bm⟫, ⟪L:3.bn⟫, ⟪L:3.br⟫, ⟪L:3.bu⟫) became [model], since
   README's [measured] is on real data; each sentence says the figures are by simulation and names the script.
-- [proved by example; measured] (3.j) became [model]: the example is argued, and the measurement is a toy simulation.
-- [refuted as a constant] (3.l) and [refuted as stated] (3.bd) became [refuted], with "as a constant" and "as stated" in
-  the sentence; so did [refuted as a saving] inside 3.af.
-- [measured and argued] inside 3.aa became [model], with "as measured and argued" in the sentence.
-- [measured on a proxy] (4.w) and [measured, share inferred] (4.ab) became [model], with the proxy and the inferred
+- [proved by example; measured] (⟪L:3.j⟫) became [model]: the example is argued, and the measurement is a toy simulation.
+- [refuted as a constant] (⟪L:3.l⟫) and [refuted as stated] (⟪L:3.bd⟫) became [refuted], with "as a constant" and "as stated" in
+  the sentence; so did [refuted as a saving] inside ⟪L:3.af⟫.
+- [measured and argued] inside ⟪L:3.aa⟫ became [model], with "as measured and argued" in the sentence.
+- [measured on a proxy] (⟪L:4.w⟫) and [measured, share inferred] (⟪L:4.ab⟫) became [model], with the proxy and the inferred
   share named in the sentence.
-- [computed in the model] (4.an, 4.ao, 4.ap, 4.av), [model and computed] (4.at), [model on measured sizes] (4.bc),
-  [model with measured costs] (4.bi, and chapter 7, §7.7) and [model against measured] (4.bj) became [model], with the
+- [computed in the model] (⟪L:4.an⟫, ⟪L:4.ao⟫, ⟪L:4.ap⟫, ⟪L:4.av⟫), [model and computed] (⟪L:4.at⟫), [model on measured sizes] (⟪L:4.bc⟫),
+  [model with measured costs] (⟪L:4.bi⟫, and chapter 8, §8.7) and [model against measured] (⟪L:4.bj⟫) became [model], with the
   computation or the measured inputs named in the sentence.
-- [proved, unrefereed; conditional on the OV conjecture] (4.2) and [proved, unrefereed; given a measured property]
-  (4.3) became [proved, unrefereed], with the condition stated after the tag.
-- [model, measured] (5.r), [computed and measured, unrefereed] (5.cp) and [checked by referee 2 in simulation] (5.bo)
-  became [model]; [computed, unrefereed] (5.ce) became [computed].
-- [proved as identities] (7.x) became [proved, unrefereed], with "as identities" in the sentence; section 7.4 records
+- [proved, unrefereed; conditional on the OV conjecture] (4.2.1) and [proved, unrefereed; given a measured property]
+  (4.2.2) became [proved, unrefereed], with the condition stated after the tag.
+- [model, measured] (⟪L:5.r⟫), [computed and measured, unrefereed] (⟪L:5.cp⟫) and [checked by referee 2 in simulation] (⟪L:5.bo⟫)
+  became [model]; [computed, unrefereed] (⟪L:5.ce⟫) became [computed].
+- [proved as identities] (⟪L:7.x⟫) became [proved, unrefereed], with "as identities" in the sentence; section 8.4 records
   no referee's check of P1.6 and P1.7.
-- [computed on measured counts] (7.n) became [measured], chapter 5's tag for the same figure (5.ad), with "computed
+- [computed on measured counts] (⟪L:7.n⟫) became [measured], chapter 6's tag for the same figure (⟪L:5.ad⟫), with "computed
   from measured counts" in the sentence.
 
-Rows that use a README tag outside its definition: 2.r is [measured] on synthetic data, and the grid check of 2.18 is
+Rows that use a README tag outside its definition: ⟪L:2.r⟫ is [measured] on synthetic data, and the grid check of 2.9.5 is
 [computed] although it evaluates no proved inequality. Defects 4 and 6 of §1.9 (1.be, 1.bg) are [model] although
-nothing was run, and defect 7 (1.bh) is an estimate with standard rounding bounds. Chapters 4 and 7 no longer use
-[estimate]: the figures the sources tag so enter as [model] with the word "estimate" kept (4.aj, 4.ba, 7.h, 7.j).
+nothing was run, and defect 7 (1.bh) is an estimate with standard rounding bounds. Chapters 4 and 8 no longer use
+[estimate]: the figures the sources tag so enter as [model] with the word "estimate" kept (⟪L:4.aj⟫, ⟪L:4.ba⟫, ⟪L:7.h⟫, ⟪L:7.j⟫).
 
 ## Unrefereed results that other chapters or the built index rely on
 
@@ -651,42 +651,42 @@ Each of these rests on one proof that nobody else has checked, or on a sketch, a
 
 - **1.7.1, 1.7.2, 1.7.3 and 1.7.4, the cluster cut and the contiguous range.** The index's `support_pre` and `sorted_range2`
   rely on them, and chapter 4's "range" exponents measure 1.7.4. The statements for the index as built are the range
-  referee's own; the earlier exact-key form, 1.7.4 (d) and 4.10, was found correct by that referee and its tag was not
+  referee's own; the earlier exact-key form, 1.7.4 (d) and 4.4.1, was found correct by that referee and its tag was not
   raised (chapter 1, Editor's query 17). Defects 1 and 2 (1.bb, 1.bc) break their hypotheses in the code.
 - **1.7.5, the ν-sort.** `NuCut` in `crates/liminal/src/v2/q.rs` implements it; the restatement is the range referee's own.
 - **1.2.1 and 1.2.2, weighted Cauchy–Schwarz and the quantised basis.** Every deterministic decision of the index uses
-  them, and chapter 5's rule 1 (5.16) takes 1.2.1's bound as its width. Both are one-line consequences of
+  them, and chapter 6's rule 1 (6.12.1) takes 1.2.1's bound as its width. Both are one-line consequences of
   Cauchy–Schwarz.
 - **1.2.3 and 1.ak, the floating-point allowances and the full-vector rounding bound.** The built certificate and the
   full-vector step use bounds that exist only in code comments; verify mode found no violation (1.l).
 - **1.6.2, 1.6.3, 1.6.4, 1.6.7, 1.6.8 and 1.at, the integer kernel as built.** The kernel referee's own proofs, with
   float constants counted by hand; Theorem 1.6.4 was refereed in its design form only. The compare above 64 units rests
   on the sketch 1.ax, and the default path does not assert the unit count (1.bd).
-- **1.8.2 (= 2.8) and 4.4–4.7.** Chapter 4's Claim 4.9 combines 2.8 with the refereed 2.4, and 4.7 is the basis of
+- **1.8.2 (= 2.5.2) and 4.3.1–4.3.4.** Chapter 4's Claim 4.3.6 combines 2.5.2 with the refereed 2.2.3, and 4.3.4 is the basis of
   "every fixed-slack level is asymptotically linear".
-- **2.13 (= 4.1), the entropy bound.** Chapter 4 uses it to set the metric; the source's proof is one sentence.
-- **3.n, the one-sided upper end of Theorem 3.11.** The one-sided k-NN constants (3.p) rest on it, and chapter 3's
-  Editor's query 12 doubts the argument for Ê > b. The R8 part of 3.48 rests on the same reading (chapter 3, Editor's
+- **2.7.1 (= 4.1.1), the entropy bound.** Chapter 4 uses it to set the metric; the source's proof is one sentence.
+- **⟪L:3.n⟫, the one-sided upper end of Theorem 3.6.2.** The one-sided k-NN constants (⟪L:3.p⟫) rest on it, and chapter 3's
+  Editor's query 12 doubts the argument for Ê > b. The R8 part of 3.15.3 rests on the same reading (chapter 3, Editor's
   query 20).
-- **3.as, the referee's repairs to the use of 3.25.** A rounded rotation on the query side through the kernel's slot is
+- **⟪L:3.as⟫, the referee's repairs to the use of 3.3.1.** A rounded rotation on the query side through the kernel's slot is
   sound only with repair 1's factor (1 + dk_j).
-- **5.2, 5.4 and 5.10.** The built order μ_c + 3σ_c(q) is justified in §5.8 by these results, and 5.14 by the stand-in
-  key's invariance. Rule 1 (§5.9) rests on 5.16, which is a model and not a proof; the visit-order session's build has
-  since taken the measured rule 5.an, which is fitted and not derived, and whose shift as built is not measured.
+- **6.2.2, 6.2.4 and 6.3.5.** The built order μ_c + 3σ_c(q) is justified in §6.8 by these results, and 6.6.1 by the stand-in
+  key's invariance. Rule 1 (§6.12) rests on 6.12.1, which is a model and not a proof; the visit-order session's build has
+  since taken the measured rule ⟪L:5.an⟫, which is fitted and not derived, and whose shift as built is not measured.
 
-The constants the index uses (chapter 3 §3.9) rest on refereed results (3.18–3.21, 3.23 (i), 3.al) and on computed
-values. Two computations behind them were not refereed line by line: the Chernoff fallback's implementation (3.ab) and
-`plane_cert.py` (3.22).
+The constants the index uses (chapter 3 §3.10) rest on refereed results (3.8.1–3.8.4, 3.8.6 (i), ⟪L:3.al⟫) and on computed
+values. Two computations behind them were not refereed line by line: the Chernoff fallback's implementation (⟪L:3.ab⟫) and
+`plane_cert.py` (3.8.5).
 
 ## Disagreements found while rebuilding
 
-Three found earlier are resolved by the mapping above: the estimate of the tail at the decision (5.ad and 7.n are both
-[measured]), Proposition 3.46's upper end against the plain end (3.bl and §7.7 are both [model]), and the hand-over
-budgets for group 6 (§4.9.2 now tags groups 12 and 6 alike [model]).
+Three found earlier are resolved by the mapping above: the estimate of the tail at the decision (⟪L:5.ad⟫ and ⟪L:7.n⟫ are both
+[measured]), Proposition 3.15.1's upper end against the plain end (⟪L:3.bl⟫ and §8.7 are both [model]), and the hand-over
+budgets for group 6 (§5.2 now tags groups 12 and 6 alike [model]).
 
-- **Tags of §3.7a, §3.2a and §3.4 against their tracks.** The confidence and rotations tracks mark every proof
-  unrefereed; chapter 3 tags [proved, refereed] the results whose text the referee read unchanged (3.25 to 3.28, 3.34
-  to 3.41, 3.43, 3.45), after an audit (chapter 3, Editor's queries 14 and 15). The chapter is consistent with itself,
+- **Tags of §§3.12–3.16, §3.3, §3.5 and §3.11 against their tracks.** The confidence and rotations tracks mark every proof
+  unrefereed; chapter 3 tags [proved, refereed] the results whose text the referee read unchanged (3.3.1 to 3.11.3, 3.12.1
+  to 3.14.3, 3.14.5, 3.14.7), after an audit (chapter 3, Editor's queries 14 and 15). The chapter is consistent with itself,
   so the ledger keeps its tags; the PI may downgrade them.
-- **Proposition 5.30's last clause.** Chapter 5 keeps it [proved, refereed] while its Editor's query 26 notes that
+- **Proposition 6.14.1's last clause.** Chapter 6 keeps it [proved, refereed] while its Editor's query 26 notes that
   slope 1 needs e to be an increasing linear function of s, not any linear function. The tag is the chapter's.

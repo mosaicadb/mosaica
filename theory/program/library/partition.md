@@ -1,5 +1,9 @@
 # Library: how to partition the vectors (stage 0, partition track)
 
+> Note added 24 November 2026: the chapters of `theory/` were reordered and renumbered after this file was written
+> (chapters 1 to 4 within themselves; old §4.9 became chapter 5; old chapters 5, 6 and 7 became 6, 7 and 8). Chapter,
+> section and result numbers here are the old ones; each chapter's concordance maps them to the new.
+
 Librarian's report for the track that asks whether k-means is the right partition for an index that certifies
 inner-product thresholds, written 21 November 2026. No computation was run. Symbols follow `theory/00-notation.md`:
 N rows, dimension n, K clusters, G groups. Local symbols are declared where used.
