@@ -35,7 +35,7 @@ without any change of tag (every tag below is still the one this track wrote):
 - *Its end-to-end model* (`referee/ref_theoremA.py`, which this track did not have): 0 of 69,432 intervals miss q·x.
 
 What was changed in answer, and so has been read by no one else: H3 split into H3a and H3b; the dust's query term
-δqv (R2, the referee's sketch written out); the count 28.1 for the encoder (R5); H4b as the straddle condition with
+δqv (R2, the referee's sketch written out); the count for the encoder (R5; 24.6 since the editor's correction, see Lemma A4 (b)); H4b as the straddle condition with
 the `qsum` argument; Lemma C1 for `dot_f16_x4`; Lemma E4; the sufficient form (S′).
 
 ## 0. Conventions and hypotheses
@@ -104,14 +104,14 @@ e_z = 2g_{n+2}·‖|V||X|‖_F (Lemma D1). Define, for a row and a level, the *d
     dust = g_n·‖q‖‖m‖                                                    (q·m in f64, mod.rs 1361)
          + M·η·Σ_c sig_c·(δqv_c + |α|·δmv_c)                             (the weights, Lemma A2)
          + Σ_c (δqv_c + |α|·δmv_c)·|E_c|                                 (the offset in the main term)
-         + dwa_ℓ·max(0, 28.1ū·η·‖sig/d_ℓ‖₂ − 0.99·10⁻¹²)                 (the encoder's f64 arithmetic, Lemma A4)
+         + dwa_ℓ·max(0, 24.6ū·η·‖sig/d_ℓ‖₂ − 0.99·10⁻¹²)                 (the encoder's f64 arithmetic, Lemma A4)
          + (‖q‖ + |α|‖m‖)·r_max·max(0, e_z + 6.1u·e_inv − 0.9·10⁻¹²)     (the rounding of z̃ and the cast, Lemmas D1, A6).
 
 **(S)**: dust ≤ 3.9·10⁻⁶. A sufficient form in quantities of the index and the query, for the first branch of the
 query's coordinates (δqv_c ≤ 2ū‖V_c‖‖q‖) and n ≥ 32:
 
 **(S′)**: (1 + |α|)·(n + 2)ū·(1.6 + 1.1·M·η·Σ_c sig_c‖V_c‖ + 1.1·‖V‖_F·‖E‖)
-          + dwa_ℓ·max(0, 28.1ū·η·‖sig/d_ℓ‖₂ − 0.99·10⁻¹²) + (‖q‖ + |α|‖m‖)·r_max·max(0, e_z + 6.1u·e_inv − 0.9·10⁻¹²) ≤ 3.9·10⁻⁶.
+          + dwa_ℓ·max(0, 24.6ū·η·‖sig/d_ℓ‖₂ − 0.99·10⁻¹²) + (‖q‖ + |α|‖m‖)·r_max·max(0, e_z + 6.1u·e_inv − 0.9·10⁻¹²) ≤ 3.9·10⁻⁶.
 
 ((S′) implies (S): g_n‖q‖‖m‖ ≤ 1.55(n + 2)ū; δmv_c ≤ 1.1(n + 2)ū‖V_c‖; Cauchy–Schwarz on the third term.) With
 n = 768, |α| ≤ 10, η·sig_c ≤ 1, ‖V_c‖ ≤ 10, the first line is below 10⁻¹⁰ and the last term is
@@ -292,7 +292,7 @@ part, 5u|α|Sa^m_j, is within 44.9u|α|Sa^m_j. The q part, c_j·u·Sa^q_j, is wi
 
 (a) dwa_ℓ ≥ (1 + 3.9·10⁻⁸)·‖D_ℓ(qv − α·mv)‖ for every α (q.rs 776–778);
 
-(b) rho ≥ (1 + 9.9·10⁻⁷)·ρ_e + 0.99·10⁻¹² − 28.1ū·η·‖sig/d_ℓ‖₂ (mod.rs 1712–1745);
+(b) rho ≥ (1 + 9.9·10⁻⁷)·ρ_e + 0.99·10⁻¹² − 24.6ū·η·‖sig/d_ℓ‖₂ (mod.rs 1712–1745);
 
 (c) N₃ ≤ dwa·rho·c₆·(1 − 5u) − 1.6·10⁻⁶·dwa·rho + (the third and fourth terms of the dust).
 
@@ -309,7 +309,7 @@ dw2 = cq − 2α·aqm + α²bm + 2|α|e√(bm·cq) loses at most 12.2ū(Cq + α�
 For x ≤ 2.4·10⁵ the bracket is positive. For larger x, W ≥ (x − 1)√Cq, so the deficit is at most 4.8·10⁻¹³·W². Either
 way √(max(dw2, 0) + 10⁻¹²cq) ≥ W(1 − 2.4·10⁻¹³), and the factor 1 + 10⁻⁷ followed by the f32 cast leaves
 (1 + 10⁻⁷)(1 − u − 2ū)(1 − 2.4·10⁻¹³) ≥ 1 + 3.9·10⁻⁸. (b) The encoder's e_c = fl(z_c − fl(fl(s·sig_c)·val_c)) has
-|e_c − E_c| ≤ ū|e_c| + 28.1ū·η·sig_c (two products, and val_c an f64 sum of at most seven f32 increments (H3b: six roundings, each on a partial sum that is a decoded value, at most M; 2.01·3.5 + 6·3.5 = 28.04. The referee's 24.6 counts one product)); the division by d, the squares, the sum and the root lose at most (n/2 + 4)ū relatively. The
+|e_c − E_c| ≤ ū|e_c| + 24.6ū·η·sig_c (one rounded product, and val_c an f64 sum of at most seven f32 increments (H3b: six roundings, each on a partial sum that is a decoded value, at most M; (1 + 6)·3.5·(1 + small) ≤ 24.6). *Correction, 24 November 2026 (chapter 1, Editor's query 30):* this count was 28.1 = 2.01·3.5 + 6·3.5, counting two products in `s * sig * val` (mod.rs 1712); s (the f32 item scale) and sig_c (an f32 scale) multiply exactly in f64 (§0), so only the product with val_c rounds, as the referee's 24.6 (R5) counts. 28.1 remains a valid, looser constant); the division by d, the squares, the sum and the root lose at most (n/2 + 4)ū relatively. The
 code stores a value v with (v as f64) ≥ fl(fl(ρ̂(1 + 10⁻⁶)) + 10⁻¹²) for its computed ρ̂ (mod.rs 1724, 1735–1745), and
 the query computes the same f32 number (H7). (c) |Δ_V*·E| ≤ ‖D(qv − α·mv)‖·ρ_e + Σ_c|δΔ_c||E_c| (Proposition 1.2.1),
 and c₆(1 − 5u) = 1 + 6.56·10⁻⁷, so dwa·rho·c₆(1 − 5u) − dwa·ρ_e ≥ dwa·rho·(1.6·10⁻⁶) − dwa·(the deficit of (b)). ∎

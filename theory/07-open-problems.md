@@ -429,7 +429,7 @@ that its chapter marks settled or answered says so, with the date.
     C7, C8, C9), and the second query branch, written after the referee and unchecked. `design/roadmap.md` has items
     for C4 and C5 (assertions at build), C8 (a clamp on α, with defect 7's repair) and C9 (an assertion that fields
     straddle zero), and none for C7, for which there is no evidence either way.
-30. The dust's encoder constant: the soundness track writes 28.1, its referee 24.6. The code's s·sig is a product of two
+30. The dust's encoder constant: the soundness track wrote 28.1, its referee 24.6. The code's s·sig is a product of two
     f32 values, exact in f64, so only one product rounds; the chapter states 24.6, and the track's files now carry it
     with a note.
 31. §1.2 carries Theorem A in outline; a section of its own with full proofs and numbered results is owed.

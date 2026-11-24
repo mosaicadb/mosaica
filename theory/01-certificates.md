@@ -437,13 +437,13 @@ which takes the bound of Proposition 1.2.1 as its h).
   extended the dust to the second branch of the query's coordinates from the referee's sketch; nobody else has read the
   restatement or the extension, and no check exercises that branch. So Theorem A is [proved, unrefereed]. The
   hypotheses e_inv ≤ 10⁻⁶ and r_max ≥ ‖r‖ of the track's first version are no longer needed.
-- *The dust's fourth constant* (Editor's query 30). The track writes 28.1 (`CLAIMS.md` Lemma A4 (b)), counting two
+- *The dust's fourth constant* (Editor's query 30). The track wrote 28.1 (`CLAIMS.md` Lemma A4 (b)), counting two
   rounded products in the encoder's `s * sig * val` and six roundings of the f64 sum of up to seven f32 fields; the
   referee writes 24.6 (R5), counting one product. The code computes e = z[c] − s·sig[c]·val[c] in f64
   (`crates/liminal/src/v2/mod.rs` line 1712) with s the f32 item scale and sig[c] an f32 group scale, so the first
   product is of two f32 values and exact in f64 (as the track's own §0 says), and only the product with val[c] rounds.
   This chapter states 24.6, the value the code supports. The track's 28.1 gives a larger dust, so Theorem A with it is
-  also true, and asks more of C8.
+  also true, and asks more of C8. `CLAIMS.md` and `PROPOSED-TEXT.md` now carry 24.6, with a note of the correction.
 - *Numerical checks of Theorem A* [model] (Python transcriptions of the named Rust lines with exact values in
   rationals, not the binary). The referee's end-to-end model (`referee/ref_theoremA.py`, seeds 7 and 11: 72 small
   indexes at n = 32 with three levels and 40 rows, int8 bases at conditions 1, 30 and 227, a third with tree tables
@@ -2404,7 +2404,7 @@ mean of §1.3 are used in the sources without a citation.
     item for C7. Which of these
     to turn into assertions is the owner's decision; until then the gap of 1.2.3 stays named.
 30. *The dust's encoder constant.* The soundness track and its referee disagree on the fourth term of the dust (§1.2):
-    the track writes 28.1·ū·η·‖(sig_c/d_ℓ,c)_c‖, counting two rounded products in the encoder's `s * sig * val`
+    the track wrote 28.1·ū·η·‖(sig_c/d_ℓ,c)_c‖, counting two rounded products in the encoder's `s * sig * val`
     (`crates/liminal/src/v2/mod.rs` line 1712) and six roundings of the sum of up to seven fields; the referee writes
     24.6 (R5), counting one product. In the code s is the f32 item scale and sig[c] an f32 group scale, both widened to
     f64, so s·sig[c] is a product of two f32 values and exact in f64, and only the product with val[c] rounds. The
