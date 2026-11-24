@@ -1,3 +1,5 @@
 thA 0.3 thB 0.15 r 0.9 h    2 N 1e+06 clumps sampled 3.0e+06 (expected targets 9.979, should be 10): static     86,590  myopic     84,762  scout     86,505 (kappa 0.3)  static/myopic  1.022  static/scout  1.001  bound h = 2
 thA 0.3 thB 0.15 r 0.9 h    3 N 1e+06 clumps sampled 2.0e+06 (expected targets 9.993, should be 10): static     85,448  myopic     82,193  scout     85,399 (kappa 0.3)  static/myopic  1.040  static/scout  1.001  bound h = 3
 thA 0.3 thB 0.15 r 0.9 h    8 N 1e+06 clumps sampled 7.5e+05 (expected targets 9.957, should be 10): static     88,321  myopic     77,791  scout     84,390 (kappa 0.3)  static/myopic  1.135  static/scout  1.047  bound h = 8
+thA 0.3 thB 0.3 r 0.9 h    2 N 1e+06 clumps sampled 3.0e+06 (expected targets 9.979, should be 10): static     86,590  myopic     81,169  scout     82,115 (kappa 0.3)  static/myopic  1.067  static/scout  1.054  bound h = 2
+thA 0.3 thB 0.3 r 0.9 h    8 N 1e+06 clumps sampled 7.5e+05 (expected targets 9.957, should be 10): static     88,321  myopic     62,741  scout     65,449 (kappa 0.3)  static/myopic  1.408  static/scout  1.349  bound h = 8

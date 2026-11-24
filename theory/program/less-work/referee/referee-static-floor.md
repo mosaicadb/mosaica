@@ -37,7 +37,8 @@ four digits, as they must.
 
 **What the theorem covers is much narrower than what the proposal draws from it.** It is a floor for a *static* rule
 on a partition *fixed independently of the answers*, with *equal* cells, in an *isotropic* pair model. Each of the
-four qualifications is needed, and I have a computed case for each:
+four qualifications matters, and I have a computed case for each (for the second, a shift of the count by 10 to 58%,
+not a breach of the floor):
 
 - *A reader that stops when it has found the answer is not covered, and beats the floor* (R1). Proposal 01's Remark
   (ii) says the floor holds for adaptive rules. It does not. In the proposal's own toy (D = 64, k-means, K = 256,
@@ -55,8 +56,8 @@ four qualifications is needed, and I have a computed case for each:
   (they read 0.79 of it).
 
 **The two floors are not the same theorem, and neither implies the other** (R3, §5). The information floor is
-dimension-aware and loses a factor 1/r; the Borell floor is exact in r and blind to the dimension. In dimension 1 at K
-= 4,096 the information floor is 29 times the stronger; at D ≫ ln K the Borell floor is 4 to 8 times the stronger at
+dimension-aware and loses a factor 1/r; the Borell floor is exact in r and blind to the dimension. In dimension 1 at
+K = 4,096 the information floor is 29 times the stronger; at D ≫ ln K the Borell floor is 4 to 8 times the stronger at
 recall 0.9 to 0.95, and more at lower recall. Both follow from one statement, the Neyman–Pearson form, which is §6's
 Theorem U.
 
@@ -138,7 +139,8 @@ share Σ_c η_c ξ_c and the recall Pr[Q ∈ R_{c(X)}]. The proof, line by line:
 
 **Stands**, for a deterministic static rule, a partition fixed before (Q, X) is drawn, rows with the law of X, and
 (second display) equal cells. Randomised routers are covered too, by concavity (Theorem U (i) does it once). Unequal
-cells, the sphere, unequal correlations and adaptive readers are R4, R11, R3 and R1. The floor values printed in the proposal's tables are 2 to 3% too high (R7).
+cells, the sphere, unequal correlations and adaptive readers are R4, R11, R3 and R1. The floor values printed in the
+proposal's tables are 2 to 3% too high (R7).
 
 *Remark (i)* ("the read regions are arbitrary, so the floor holds whatever summary of a cluster the router holds, of
 any size"). True if the summary is a function of the cell as a region of space, or of rows other than the answer.
@@ -165,7 +167,7 @@ floor and is not derived for k-means; its tag [model, fitted] is the right one.
    most about 1.5."* **Gap named.** What is established, in the model: a static rule whose data do not depend on the
    answer reads at least Sh_fl, and k-means with the centre score was 1.38 to 1.70 times that in four configurations
    at D ≥ 64 (the proposal's ratios, corrected by R7). What is not: (a) a reader that stops (R1), which in the same
-   toy reads 2.3 to 5.5 times *less* than the static floor; (b) a router whose summaries are functions of the realised
+   toy reads 2.1 to 5.8 times *less* than the static floor; (b) a router whose summaries are functions of the realised
    rows (R2); (c) data with unequal correlations, where the floor is at ρ₁ and far below every built partition (R3).
    The clairvoyant order uses the realisation, and a reader that stops also uses it, in part.
 2. *"Cell shape is closed in the isotropic case."* **Stands in the model, for static rules, when D ≫ ln K.** At lower
@@ -204,21 +206,22 @@ condition 2 to a nearest-centre rule stays the sketch's named gap.
 
 ### Proposal 02
 
-**Lemma 1.1.** The same inequality as 01's Proposition 1.2, with ln 2 in place of h(r) (weaker by at most 0.37 nats
-at r = 0.9, and never stronger). The setting states the hypothesis that 01 omits ("a partition … fixed independently
-of the particular rows and queries it is judged on"). One phrase needs the same care: a static rule "which may use any
-statistics of the cells" must mean statistics that do not depend on the answer; the author's own remark that for a
-fixed corpus the inequality becomes the clairvoyant bound shows the distinction is understood. **Stands.**
+**Lemma 1.1.** The same inequality as 01's Proposition 1.2, with ln 2 in place of h(r) (weaker by ln 2 − h(r), which
+is 0.37 nats at r = 0.9, and never stronger). The setting states the hypothesis that 01 omits ("a partition … fixed
+independently of the particular rows and queries it is judged on"). One phrase needs the same care: a static rule
+"which may use any statistics of the cells" must mean statistics that do not depend on the answer; the author's own
+remark that for a fixed corpus the inequality becomes the clairvoyant bound shows the distinction is understood.
+**Stands.**
 
 *Its two consequences.* Φ ≥ ½^(1/r)·K^(−η_ch/r): follows. η_ch = ϱ₁² for a Gaussian channel: now a corollary of
 Proposition W. **Stand.**
 
 **Model 1.2 (the Gaussian bottleneck).** The stationarity condition, the rates R_i = ½ ln⁺(ϱ_i²(1 − λ)/(λ(1 − ϱ_i²)))
-and dIB/dR = λ are right (I re-derived them). With their trade-off parameter b = 1/λ and their
-eigenvalues l_i = 1 − ϱ_i² they are Chechik et al.'s I(T; X) = ½ Σ ln((b − 1)(1 − l_i)/l_i) and
-I(T; Y) = I(T; X) − ½ Σ ln(b(1 − l_i)), their equation (14) [cited:
-read in the paper's text; agreement to 10⁻¹⁶ in `s7_misc.py`, (d)]. That paper does not prove that the best T is
-Gaussian: it cites an unpublished report of Globerson and Tishby. Proposition W proves it here. **Stands.**
+and dIB/dR = λ are right (I re-derived them). With their trade-off parameter b = 1/λ and their eigenvalues l_i = 1 −
+ϱ_i² they are Chechik et al.'s I(T; X) = ½ Σ ln((b − 1)(1 − l_i)/l_i) and I(T; Y) = I(T; X) − ½ Σ ln(b(1 − l_i)),
+their equation (14) [cited: read in the paper's text; agreement to 10⁻¹⁶ in `s7_misc.py`, (d)]. That paper does not
+prove that the best T is Gaussian: it cites an unpublished report of Globerson and Tishby. Proposition W proves it
+here. **Stands.**
 
 **Conjecture 1.3.** §7. In short: part 1 in its weak form (the exponent divided by r) is proved for every n and K;
 parts 1 and 2 to first order for coordinates in long i.i.d. blocks are published; the strong converse for Gaussian
@@ -306,19 +309,18 @@ in the theorem is a mass; in rows, Σ_c (n_c/N)·ξ_c ≥ min_c (n_c/(N·η_c))�
 1 − √(2 ln K/n̄) below. Proposal 02's toy of §9.2 has its answers in the fit at 125 to 2,000 rows a cell, so its
 "within 10% to 19%" carries the same margin.
 
-**R3. The two floors are different theorems; "D does not appear" is a weakness; and with a spectrum the ρ of the
-floor is ρ₁.** (i) *Not the same.* §5 gives a case each way. (ii) *Dimension.* Because the Borell floor has no D, it
-is attained only when K nearly-half-space cells exist, that is when ln K ≪ D. In dimension 1 the true optimum on 64
-slabs is 2.5 to 9.8 times the floor over recall 0.99 to 0.3 (ρ = 0.8; 4.4 at 0.9), and in dimension 2 on 32 sectors
-1.9 to 3.7 times. The first-order
-truth for ln K comparable to D is the bottleneck exponent, which is strictly smaller than ρ²·ln K. So "Theorem 1.3 is
-sharp" holds in the regime of the proposal's first four table rows and not in general. (iii) *Unequal correlations.*
-The theorem assumes E[QXᵀ] = ρ·I. For a jointly Gaussian pair with canonical correlations ρ₁ ≥ ρ₂ ≥ … the same floor
-holds with ρ = ρ₁ (Theorem U (iii), referee's), and with no smaller number: for (ρ₁, ρ₂) = (0.9, 0.3) eight slabs
-along the first direction read 0.79 to 0.87 of the "floor" at the root-mean-square correlation 0.671 at recall 0.9 to
-0.99 [computed] (`s3_lowdim_attack.py`, last block). A floor at ρ₁ is nearly empty on data whose leading correlation
-is close to 1, so on real spectra Theorem 1.3 cannot be what bounds the gain of proposal 01's own Direction 2; the
-information floor with Proposition W is.
+**R3. The two floors are different theorems; "D does not appear" is a weakness; and with a spectrum the ρ of the floor
+is ρ₁.** (i) *Not the same.* §5 gives a case each way. (ii) *Dimension.* Because the Borell floor has no D, it is
+attained only when K nearly-half-space cells exist, that is when ln K ≪ D. In dimension 1 the true optimum on 64 slabs
+is 2.5 to 9.8 times the floor over recall 0.99 to 0.3 (ρ = 0.8; 4.4 at 0.9), and in dimension 2 on 32 sectors 1.9 to
+3.7 times. The first-order truth for ln K comparable to D is the bottleneck exponent, which is strictly smaller than
+ρ²·ln K. So "Theorem 1.3 is sharp" holds in the regime of the proposal's first four table rows and not in general.
+(iii) *Unequal correlations.* The theorem assumes E[QXᵀ] = ρ·I. For a jointly Gaussian pair with canonical
+correlations ρ₁ ≥ ρ₂ ≥ … the same floor holds with ρ = ρ₁ (Theorem U (iii), referee's), and with no smaller number:
+for (ρ₁, ρ₂) = (0.9, 0.3) eight slabs along the first direction read 0.79 to 0.87 of the "floor" at the
+root-mean-square correlation 0.671 at recall 0.9 to 0.99 [computed] (`s3_lowdim_attack.py`, last block). A floor at ρ₁
+is nearly empty on data whose leading correlation is close to 1, so on real spectra Theorem 1.3 cannot be what bounds
+the gain of proposal 01's own Direction 2; the information floor with Proposition W is.
 
 **R4. Conjecture 1.4 (a) is false; the equal-cell floor is not a floor for unequal cells at low recall.** With two
 half-space cells of masses (η, 1 − η) and half-space read regions Borell's bound is attained, so the best share over
@@ -379,15 +381,15 @@ the tenth neighbour's angle and the other nine are closer, the answers are in th
 pair at a fixed angle on a 20-sphere is not the Gaussian pair (R11). But it shows that neither toy can referee the
 other at the 10 to 20% level, and that the gate's test on fresh data should carry both forms.
 
-**R7. The floor values printed in proposal 01 are 2.3 to 3.4% too high.** `pair_sim.py`'s `floor_share` evaluates the inner
-tail on every fiftieth grid point and repeats it, a left-endpoint rule that understates the conditional probability.
-By three quadratures that agree to 10⁻¹² (`s1_floor_values.py`, (a) and (f): Gauss–Legendre, scipy's bivariate normal
-and scipy's `quad`) the floor at
-K = 256, ρ = 0.8 is 0.0595 / 0.0914 at recall 0.9 / 0.95, not 0.0609 / 0.0934; at K = 1,024 it is 0.0294 / 0.0480,
-not 0.0301 / 0.0491; at K = 256, ρ = 0.9 it is 0.0207 / 0.0308, not 0.0214 / 0.0317. The proposal's own shares give
-a conditional probability of 0.9032 and 0.9519 where 0.9 and 0.95 are meant. The "k-means over floor" column becomes 1.42 / 1.40, 1.53 / 1.52,
-1.38 / 1.42, 1.70 / 1.69, 1.76 / 1.73 and 2.13 / 2.07. In §4.2, "copies read fall below the single-assignment floor
-(0.0611 against 0.0627)" becomes 0.0611 against 0.0613, which is no evidence either way. Nothing else changes.
+**R7. The floor values printed in proposal 01 are 2.3 to 3.4% too high.** `pair_sim.py`'s `floor_share` evaluates the
+inner tail on every fiftieth grid point and repeats it, a left-endpoint rule that understates the conditional
+probability. By three quadratures that agree to 10⁻¹² (`s1_floor_values.py`, (a) and (f): Gauss–Legendre, scipy's
+bivariate normal and scipy's `quad`) the floor at K = 256, ρ = 0.8 is 0.0595 / 0.0914 at recall 0.9 / 0.95, not 0.0609
+/ 0.0934; at K = 1,024 it is 0.0294 / 0.0480, not 0.0301 / 0.0491; at K = 256, ρ = 0.9 it is 0.0207 / 0.0308, not
+0.0214 / 0.0317. The proposal's own shares give a conditional probability of 0.9032 and 0.9519 where 0.9 and 0.95 are
+meant. The "k-means over floor" column becomes 1.42 / 1.40, 1.53 / 1.52, 1.38 / 1.42, 1.70 / 1.69, 1.76 / 1.73 and
+2.13 / 2.07. In §4.2, "copies read fall below the single-assignment floor (0.0611 against 0.0627)" becomes 0.0611
+against 0.0613, which is no evidence either way. Nothing else changes.
 
 **R8. Proposition 1.1's corollary uses the wrong constraint.** See §1. Repair (referee's): "the cost of a partition
 for a query law at mean recall r is β⁻¹(r), with β the Neyman–Pearson function of P_{CQ} against P_C^rows ⊗ P_Q
@@ -607,9 +609,10 @@ given Q, and average over j. ∎
 | Answers dependent given the query, so that one found answer points to others (05's model C); a row stored in several cells; part of a cell read | none | 05's Proposition 2.2 for the first, in its model |
 
 **What the parts buy.** (i) is the exact statement and is attained, so it is the definition of "the best any static
-router can do on this partition", computable from a sample of (query, neighbour) pairs. (ii) is the only part that
-holds on real data without a model. (iii, b) is 01's Theorem 1.3, extended to unequal correlations, randomised
-routers and the sphere; (iii, c) says what holds for uneven cells. (iv) is the statement for the built stop.
+router can do on this partition"; any router trained on (query, neighbour) pairs gives a point under β. (ii) is the
+only part that holds on real data without a model. (iii, b) is 01's Theorem 1.3, extended to unequal correlations,
+randomised routers and the sphere; (iii, c) says what holds for uneven cells. (iv) is the statement for the built
+stop.
 
 *Not proved:* that (iii) is attained for K ≥ 3 at any finite D (it is attained for K = 2); any bound that uses the
 dimension together with exactness in r; (iii) for a fixed-angle pair on the sphere.
@@ -790,11 +793,13 @@ Stop believing:
 
 Keep:
 
-1. Theorem U (i) as the definition of the best static router on a partition, and as a measurement: β can be
-   estimated from (query, neighbour) pairs and a built partition with no model, and the gap between β⁻¹(r) and the
-   built order's rows is exactly what a better key could gain.
+1. Theorem U (i) as the definition of the best static router on a partition, and as a measurement: β is the ceiling
+   for every key on that partition, any router trained on (query, neighbour) pairs gives a point under it, and the
+   gap between the built order and the best trained router on held-out pairs is a model-free lower estimate of what
+   a better key could gain. (β itself needs P(c | q), a regression in the query's dimension.)
 2. Theorem 1.3 as the floor for the fixed-count curve in the isotropic model, with ρ₁ in general.
-3. The information floor with Proposition W as the only model-free statement, and the only one that sees a spectrum.
+3. The information floor as the only model-free statement; with Proposition W it is the only one that sees a
+   spectrum, in the Gaussian model.
 4. The allocation ρ_i²/(1 − ρ_i²), on which the two proposals agree and which the product-quantiser computation
    supports; and the metric M_ch as the thing to test for out-of-distribution queries.
 5. Law (1.2) as a fitted description awaiting the gate.
