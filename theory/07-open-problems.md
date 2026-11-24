@@ -112,7 +112,8 @@ floating point and in integers, and which of the referees' own proofs a second r
   refereed], to every order. What stays open is the conditions the code does not assert: C4 (the sum of a coordinate's
   field maxima at most 8.3), C5 (row norms at most 41), C7 (no overflow), C8 (the dust, which grows with |α|, at most
   3.9·10⁻⁶) and C9 (every deterministic field straddles zero, integer path with own tables); `design/roadmap.md` holds
-  the code changes for C8 and C9 and none for C4 and C5 (chapter 1, query 29). The code's comment on `ewdet` overstates
+  the code changes for C4, C5, C8 and C9 and none for C7, for which there is no evidence either way (chapter 1, query
+  29). The code's comment on `ewdet` overstates
   its reach with own tables (3.003 against the asserted 3.5); no shipped index is affected. The track and its referee
   disagree on one constant of the dust (query 30). The rounding counts under the roots of the cut are proved (§1.9,
   defect 2), and so is the bound behind DA = 0.5/32767 + 5·10⁻⁷, which with centre norms at most 1.09 covers the f32
@@ -423,7 +424,8 @@ that its chapter marks settled or answered says so, with the date.
     it (a to-do in `design/roadmap.md`).
 29. The conditions of Theorem A and of the integer decisions against the score that the code does not assert (C4, C5,
     C7, C8, C9), and the second query branch, written after the referee and unchecked. `design/roadmap.md` has items
-    for C8 (a clamp on α, with defect 7's repair) and C9 (an assertion that fields straddle zero), and none for C4 or C5.
+    for C4 and C5 (assertions at build), C8 (a clamp on α, with defect 7's repair) and C9 (an assertion that fields
+    straddle zero), and none for C7, for which there is no evidence either way.
 30. The dust's encoder constant: the soundness track writes 28.1, its referee 24.6. The code's s·sig is a product of two
     f32 values, exact in f64, so only one product rounds; the chapter states 24.6.
 
