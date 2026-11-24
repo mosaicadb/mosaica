@@ -59,8 +59,11 @@ def main():
             if C.shape[1] > S.shape[1]:
                 sys.exit(f"centres have {C.shape[1]} columns, the fit's rows {S.shape[1]}")
             C = np.pad(C, ((0, 0), (0, S.shape[1] - C.shape[1])))
+            # rows not already unit are normalised; unit rows are left bit for bit as given (renormalising a fit's
+            # own centres moves their last bits and flips rows that are near-ties between two centres)
             nr = np.linalg.norm(C, axis=1, keepdims=True)
-            C = C / np.where(nr > 0, nr, 1)
+            off = np.abs(nr[:, 0] - 1) > 1e-5
+            C[off] = C[off] / np.where(nr[off] > 0, nr[off], 1)
             if state:
                 rng.bit_generator.state = json.load(open(state))
             fit.log(f"[fit_custom] {len(C)} centres from {centres}" + (f", generator state from {state}" if state else ""))

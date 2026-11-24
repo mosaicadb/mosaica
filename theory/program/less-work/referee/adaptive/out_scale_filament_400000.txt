@@ -1,0 +1,7 @@
+corpus filament seed 0: N 400000 n 64 K 400 (mean cluster 1000 rows), 200 queries a kind, classes per super-class 1600, k = 10, J = 32; set-up 86s
+own-cluster share of a row's 10 nearest rows 0.562
+=== filament / in-distribution: tau_k 0.818; clusters holding the answer 3.58; kappa_co 0.499
+    under independent placement by the static shares at tau_k: clusters holding the answer 5.51, kappa_co 0.344   [footprint / null 0.65]
+    answer pairs: mean cosine 0.819 (tau_k 0.818, product law tau_k^2 0.671); rank of one answer row among another's neighbours: median 9 = 0.9 k; share within its 8 nearest 0.431, within its 32 nearest 0.846
+    coverage of the answer's other clusters from the first answer row found, J = 8: its list names 2.83 clusters and covers 0.685; as many further static clusters cover 0.336; as many clusters by the centre key of the found row cover 0.280   [list/static 2.04]
+    coverage of the answer's other clusters from the first answer row found, J = 32: its list names 8.58 clusters and covers 0.944; as many further static clusters cover 0.603; as many clusters by the centre key of the found row cover 0.562   [list/static 1.57]

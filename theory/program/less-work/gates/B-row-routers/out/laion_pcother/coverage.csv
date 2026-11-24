@@ -1,0 +1,4 @@
+kind,per_cluster,seed,J,clusters_named,list_cov,static_cov,ratio,queries
+image,1000,0,8,1.8077,0.4227,0.4512,0.9368,801
+image,1000,0,16,2.8514,0.5358,0.5633,0.9511,801
+image,1000,0,32,4.5955,0.6417,0.6915,0.9280,801

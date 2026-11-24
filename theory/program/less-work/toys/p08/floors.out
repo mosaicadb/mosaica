@@ -1,0 +1,76 @@
+check against chapter 6, 6.20 (85,084 / 20,735 / 4,198 at theta .30/.45/.60, r=.9): [85066, 20732, 4197]
+
+A. B_leaf(r; theta), N=1e6, k=10
+ theta :   r=0.9     r=0.95    r=0.99
+  0.30 :    85066    143302    311476
+  0.36 :    49410     87330    209669
+  0.40 :    33857     61464    156339
+  0.45 :    20732     38692    104763
+  0.50 :    12440     23706     67553
+  0.55 :     7307     14123     41857
+  0.60 :     4197      8169     24860
+  0.65 :     2353      4575     14098
+  0.70 :     1283      2472      7595
+  0.80 :      346       633      1821
+  0.90 :       76       124       296
+
+B. profile theta(K)=1-K^(-2/kq); cells of b rows at N=1e6; B_leaf(0.9) and ratio to 2,000-row cells
+  kq=22.5 b= 8000 theta=0.349  B_leaf=   54717 
+  kq=22.5 b= 2000 theta=0.424  B_leaf=   26706 (x1.0 fewer than b=2000)
+  kq=22.5 b=  500 theta=0.491  B_leaf=   13636 (x2.0 fewer than b=2000)
+  kq=22.5 b=  125 theta=0.550  B_leaf=    7295 (x3.7 fewer than b=2000)
+  kq=22.5 b=   31 theta=0.603  B_leaf=    4076 (x6.6 fewer than b=2000)
+  kq=22.5 b=    8 theta=0.648  B_leaf=    2418 (x11.0 fewer than b=2000)
+  kq=30.7 b= 8000 theta=0.270  B_leaf=  110544 
+  kq=30.7 b= 2000 theta=0.333  B_leaf=   63354 (x1.0 fewer than b=2000)
+  kq=30.7 b=  500 theta=0.391  B_leaf=   37067 (x1.7 fewer than b=2000)
+  kq=30.7 b=  125 theta=0.443  B_leaf=   22193 (x2.9 fewer than b=2000)
+  kq=30.7 b=   31 theta=0.492  B_leaf=   13586 (x4.7 fewer than b=2000)
+  kq=30.7 b=    8 theta=0.534  B_leaf=    8640 (x7.3 fewer than b=2000)
+
+C. noisy key (Prop. 2.2): theta_c -> theta_f with lam = v_s/(v_s+v_e); B_leaf(0.9) and the part of the log-gain kept
+  theta_c=0.43 theta_f=0.61: parents  25287, exact fine   3746 (x6.8)
+      ve/vs=0 lam=1.00 rows=  3746 keeps 1.00
+      ve/vs=0.1 lam=0.91 rows=  4509 keeps 0.90
+      ve/vs=0.25 lam=0.80 rows=  5616 keeps 0.79
+      ve/vs=0.5 lam=0.67 rows=  7307 keeps 0.65
+      ve/vs=1 lam=0.50 rows= 10080 keeps 0.48
+      ve/vs=2 lam=0.33 rows= 13800 keeps 0.32
+      ve/vs=4 lam=0.20 rows= 17645 keeps 0.19
+  theta_c=0.36 theta_f=0.52: parents  49410, exact fine  10080 (x4.9)
+      ve/vs=0 lam=1.00 rows= 10080 keeps 1.00
+      ve/vs=0.1 lam=0.91 rows= 11750 keeps 0.90
+      ve/vs=0.25 lam=0.80 rows= 14088 keeps 0.79
+      ve/vs=0.5 lam=0.67 rows= 17524 keeps 0.65
+      ve/vs=1 lam=0.50 rows= 22902 keeps 0.48
+      ve/vs=2 lam=0.33 rows= 29760 keeps 0.32
+      ve/vs=4 lam=0.20 rows= 36553 keeps 0.19
+  theta_c=0.45 theta_f=0.60: parents  20732, exact fine   4197 (x4.9)
+      ve/vs=0 lam=1.00 rows=  4197 keeps 1.00
+      ve/vs=0.1 lam=0.91 rows=  4893 keeps 0.90
+      ve/vs=0.25 lam=0.80 rows=  5871 keeps 0.79
+      ve/vs=0.5 lam=0.67 rows=  7307 keeps 0.65
+      ve/vs=1 lam=0.50 rows=  9561 keeps 0.48
+      ve/vs=2 lam=0.33 rows= 12440 keeps 0.32
+      ve/vs=4 lam=0.20 rows= 15296 keeps 0.19
+  theta_c=0.30 theta_f=0.45: parents  85066, exact fine  20732 (x4.1)
+      ve/vs=0 lam=1.00 rows= 20732 keeps 1.00
+      ve/vs=0.1 lam=0.91 rows= 23746 keeps 0.90
+      ve/vs=0.25 lam=0.80 rows= 27889 keeps 0.79
+      ve/vs=0.5 lam=0.67 rows= 33857 keeps 0.65
+      ve/vs=1 lam=0.50 rows= 42938 keeps 0.48
+      ve/vs=2 lam=0.33 rows= 54201 keeps 0.32
+      ve/vs=4 lam=0.20 rows= 65061 keeps 0.19
+
+D. least bits for a description of a k-dim Gaussian offset to keep a share lam (rate-distortion)
+  k=10: lam=0.50: 5 bits, lam=0.75: 10 bits, lam=0.90: 17 bits, lam=0.97: 25 bits
+  k=20: lam=0.50: 10 bits, lam=0.75: 20 bits, lam=0.90: 33 bits, lam=0.97: 51 bits
+  k=30: lam=0.50: 15 bits, lam=0.75: 30 bits, lam=0.90: 50 bits, lam=0.97: 76 bits
+
+E. local exponent d ln B_leaf / d ln N at fixed cell size, profile kq=22.5 and 30.7, r=0.9 and 0.95
+  kq=22.5 b=2000: r=0.90 rows [26705, 33442, 31507, 24311] slopes ['0.10', '-0.03', '-0.11'] | r=0.95 rows [49180, 69544, 71146, 57744] slopes ['0.15', '0.01', '-0.09']
+  kq=22.5 b= 125: r=0.90 rows [7294, 8416, 7770, 6142] slopes ['0.06', '-0.03', '-0.10'] | r=0.95 rows [14100, 17681, 17225, 14028] slopes ['0.10', '-0.01', '-0.09']
+  kq=22.5 b=  31: r=0.90 rows [4075, 4567, 4200, 3369] slopes ['0.05', '-0.04', '-0.10'] | r=0.95 rows [7932, 9537, 9156, 7504] slopes ['0.08', '-0.02', '-0.09']
+  kq=30.7 b=2000: r=0.90 rows [63354, 123449, 179486, 206035] slopes ['0.29', '0.16', '0.06'] | r=0.95 rows [109714, 245219, 397919, 497034] slopes ['0.35', '0.21', '0.10']
+  kq=30.7 b= 125: r=0.90 rows [22193, 38156, 51186, 56295] slopes ['0.24', '0.13', '0.04'] | r=0.95 rows [41281, 79111, 115553, 135437] slopes ['0.28', '0.16', '0.07']
+  kq=30.7 b=  31: r=0.90 rows [13585, 22181, 28799, 31174] slopes ['0.21', '0.11', '0.03'] | r=0.95 rows [25812, 46439, 65022, 74377] slopes ['0.26', '0.15', '0.06']

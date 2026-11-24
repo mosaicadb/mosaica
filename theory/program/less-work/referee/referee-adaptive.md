@@ -6,12 +6,12 @@ Read: `theory/README.md`; `theory/00-notation.md`; chapter 6, §6.1 to §6.4, §
 to Law (1.2) and its consequences; the audit `00-headroom-audit.md`, §2.2; the toy scripts `coloc_sim2.py`,
 `conic_cert.py`, `sim_planted.py` and the outputs `out_*.txt` and `scale_*.txt` in `toys/`. Nothing outside
 `program/less-work/referee/` was edited, no git command was run, and no real data was read. Every computation ran on
-one core with numpy and scipy; the scripts and their outputs are in `referee/adaptive/` and are listed in §9.
+one core with numpy and scipy; the scripts and their outputs are in `referee/adaptive/` and are listed in §10.
 
 Tags are the README's. A statement or proof that this report writes is **[proved, unrefereed]** and is marked "the
 referee's"; nobody has read it. A number from a script here on synthetic data is [model]; a number from the
 evaluation of a formula is [computed]. Papers are [cited] where a line says what was read, and [cited, unchecked]
-otherwise. Local symbols are in §10.
+otherwise. Local symbols are in §11.
 
 ## Summary
 
@@ -28,26 +28,37 @@ otherwise. Local symbols are in §10.
    there, and it would need C = 3.0 at 10⁶ and C = 47 at 10¹⁴, so no constant serves. Separately, the first term of
    the display, B_leaf(r₁; ϑ_A), already has exponent 1 − ϑ_A, so "strictly below the static 1 − ϑ_A" was never a
    consequence of the display.
-2. **The toy's exponents (N^0.07 to N^0.14 against N^0.34 to N^0.39) compare different corpora, not one corpus at
-   different N** (R2). The toy grows N at a fixed number of classes, so a class grows from 21 or 28 rows to 333 or
-   444, and its own outputs show the regime moving: the own-cluster share rises from 0.58 to 0.82 and κ_co from 0.53
-   to 0.80 between 25k and 400k. Theorem A allows a gain that grows with the clump's size and with nothing else, and
-   a simulation of model C shows exactly that (1.07, 1.41, 3.8 and 11.1 times at h = 2, 8, 64 and 512). ‹SCALE›
+2. **The toy does not establish an exponent** (R2). Its figures (rows growing as N^0.34 to N^0.39 for the static
+   order and N^0.07 to N^0.14 for the lists) are two-point fits over a 16-fold range in which the corpus itself
+   changes: the toy grows N at a fixed number of classes, and its own outputs show the own-cluster share rising
+   from 0.58 to 0.82 and κ_co from 0.53 to 0.80. I re-ran the clumped model with the classes in proportion to N, so
+   that a class keeps its size: the three exponents become 0.85, 0.61 and 0.34 (static, lists, clairvoyant) in
+   place of 0.34, 0.07 and 0. The lists' advantage does grow over the range in both designs (1.1 to 2.2 times at
+   recall 0.95), and I withdraw my first explanation, that it is an artefact of the growing class. What is stable
+   in both designs is that the lists recover 0.4 to 0.6 of the logarithm of the clairvoyant gap; the gain grows
+   because that gap grows as K goes from 25 to 400. No model on the table turns this into a power of N: in model C
+   the gain is bounded by h, and in the duplicate model behind Conjecture 1.5 (3) it grows as exp(c·√ln N).
 3. **Conjecture 1.5** (R3): part 1 is true and is proved here with an additive cost of at most k lists; part 2 is
    not a cap (two exact counter-examples; the cap that holds for any dependence is R₁ ≤ h·R); part 3 is a correct
    computation in a model that is neither model T nor model C, and its gain grows as exp(c·√ln N), which is no
    change of exponent.
-4. **The two toys do not contradict each other** (R7, §6). Proposal 03's "steering" is proposal 05's reader F4, a
-   centre key recomputed with the found row as the query, and it loses or gains nothing in both toys, on both
-   corpora and both query laws. Proposal 05's stored lists gain on in-distribution queries of clumped corpora in
-   both toys and lose on OOD queries and on the unclumped control in both. ‹RECON›
-5. **Chapter 6 does not forbid the gain, and proposal 01's Theorem 1.3 does not either** (R6, R8). Identity (6.3)
+4. **The two toys do not contradict each other** (R4, §5). Proposal 03's "steering" is proposal 05's reader F4, a
+   key recomputed from the centres' statistics with the found row as the query. It gains nothing or loses in all
+   seven cells of corpus × query law that I ran (0.31 to 1.06 over both readers and their weights). Proposal 05's
+   stored lists gain on in-distribution queries of its two clumped corpora (1.34 to 1.69), do nothing on proposal
+   03's corpus in distribution, where the answer lies in 1.2 cells and there is nothing to gain, and lose on the
+   unclumped control and on OOD queries of all three corpora (0.74 to 0.95), proposal 03's included. Proposal 03 tested steering on OOD queries only. The
+   sign follows one property of the data: whether an answer row is among the nearest rows of another answer row.
+   The share of answer pairs within one another's 32 nearest rows is 0.65 to 0.87 where lists gain or have no room
+   and 0.15 to 0.31 where they lose. The cosine between answer rows does not show it: it exceeds τ_k² in all seven
+   cells, and by most where lists lose.
+5. **Chapter 6 does not forbid the gain, and proposal 01's Theorem 1.3 does not either** (R7, R8). Identity (6.3)
    holds for any law, as the proposal says (checked by exhaustive enumeration, largest error 7·10⁻¹⁶). The one
    hypothesis Theorem 6.4.2 uses beyond it is that a cluster's scores are independent of everything outside the
    cluster that the reader can see; the i.i.d. half of M1 is not used. A stored list breaks that hypothesis on
    every corpus, by the Lipschitz bound s(y) ≥ s(x) − ‖x − y‖. So the question is one of size, not of permission,
-   and Theorem A says the size is bounded by how many units one dependent block spans.
-6. **The gap to the clairvoyant order is not a measure of what an order can recover** (R5). In model T, where
+   and Theorem A bounds the size, in a model, by the number of leaves in one dependent block.
+6. **The gap to the clairvoyant order is not a measure of what an order can recover** (R6). In model T, where
    Theorem 6.20.2 proves that no reader beats the static rule, the clairvoyant order also reads at most k units at
    every N. Proposition 2.3 is true; its gloss "the whole growth is the order's" is true only as a definition.
 
@@ -69,7 +80,7 @@ In each entry: the statement, the proof, the attack, the verdict.
 **Proposition 0.1** (where independence enters). (1) is Lemma 6.2.1 and is right. (2) For a deterministic policy
 the trajectory up to the probe of c is a function of what was seen outside c, so 1[c ∈ V_π] is ℋ_c-measurable, and
 E[N_c·1[c ∈ V_π]] = E[1[c ∈ V_π]·E[N_c | ℋ_c]] is the tower property; no hypothesis on the law is used. Right, and it
-is also right that M1 enters Theorem 6.4.2 only at G_c(X_{−c}) ≤ n_c F̄_c(τ_{−c}). R6 sharpens which half of M1.
+is also right that M1 enters Theorem 6.4.2 only at G_c(X_{−c}) ≤ n_c F̄_c(τ_{−c}). R7 sharpens which half of M1.
 (3) The construction has ties (two clusters with one score multiset), so N_c′ = N_c only up to the tie-break, and
 with ℋ_c′ as defined ("everything a policy *can* have observed") the identity E[N_c′ | ℋ_c′] = N_c′ holds for every
 cluster, not half; "half" is right for what a policy *has* observed. Repair: make c′ a copy of c shifted down by
@@ -131,7 +142,7 @@ a reader told every B_g sits on the floor (20,606 leaves sampled against 20,735 
 A reader who must find them is bound by Theorem A, and in model C the two floors are far apart: 20,735 against
 75,420 at the proposal's own size (R1).
 
-**Proposition 2.3** (the clairvoyant order does not grow with N). Trivial and right. **Stands.** Its reading is R5.
+**Proposition 2.3** (the clairvoyant order does not grow with N). Trivial and right. **Stands.** Its reading is R6.
 
 **Conjecture 2.4.** **Refuted** (R1).
 
@@ -158,7 +169,7 @@ non-negative least squares): none disconnected. **Stands.**
 **Proposition 4.2.** The definition of W restated; exact to 10⁻¹⁷ on a small instance. **Stands.** It holds for W
 computed over all rows; the toy estimates W from a sample.
 
-**§0.1, "the proposals do not evade the bound (6.3); they leave M1".** **Right** (R6).
+**§0.1, "the proposals do not evade the bound (6.3); they leave M1".** **Right** (R7).
 
 ## 2. R1. Conjecture 2.4 is false: a floor for adaptive readers under block dependence
 
@@ -274,7 +285,8 @@ Local exponents between 10¹² and 10¹⁴: static 0.764, the best adaptive read
 against 1 − ϑ_A = 0.70 and 1 − ϑ_A − ϑ_B = 0.55 (the excess over the limit is the factor exp(O(√ln N)), as the
 proposal says of model T). With ϑ_B = 0.30 the gain at 10⁶ is 6.4% and at 10¹⁴ 0.2%; with ϑ_A = 0.45, ϑ_B = 0.15 and
 recall 0.95 it is 1.2% and 0.01% (`out_model_c_floor_*.txt`). The rule the conjecture names (re-rank by posterior
-chance) is within 0.05% of the optimum, so nothing was lost by the choice of rule: the information is not there.
+chance) is within 0.3% of the optimum in all three settings, so nothing was lost by the choice of rule: the
+information is not there.
 
 An independent simulation that samples clumps and integrates nothing (`model_c_sim.py`, N = 10⁶, recall 0.9, the
 conjecture's rule with a price) [model]:
@@ -285,16 +297,17 @@ conjecture's rule with a price) [model]:
 | 0.30, 0.30 | 1.067 | - | 1.41 | 3.8 | 11.1 |
 
 (static leaves over the rule's leaves; Theorem A's bound is h). The h = 2 cells agree with the quadrature (1.020 and
-1.064). Buying a first read for information below its own value ("scout" in the script) never helped at h ≤ 8.
+1.061 for the same rule). Buying a first read for information below its own value ("scout" in the script) never
+helped at h ≤ 8.
 
 **So, in model C: the adaptive reader's exponent is 1 − ϑ_A, the static one, and its gain over the static rule
-tends to 1.** At the proposal's own size the gain is 2 to 6% for clumps of two and 4 to 41% for clumps of three to
-eight, where the conjecture promised a factor of 2 to 4.
+tends to 1.** At the proposal's own size the gain is 2 to 7% for clumps of two and 4 to 41% for clumps of three to
+eight, where the conjecture's right side with C = 1 is 2.1 to 3.5 times below the static rule.
 
 ### 2.4 What would change the exponent
 
-Theorem A bounds the gain by the size of a block, and the second table shows the gain rising with it. That locates
-the only door: **dependence blocks whose size grows with N.**
+Theorem A bounds the gain by the size of a block, and the second table shows the gain rising with it. For a reader
+of leaves that locates the only door: **dependence blocks whose size grows with N.**
 
 **Proposition B** (floors at every scale). [proved, unrefereed: the referee's] Let the leaf's value be
 U_i = A_{c(i)} + Σ_{ℓ=1..L} B^ℓ_{g_ℓ(i)} + ε_i with independent centred normal terms of variance shares ϑ_A, ϑ_1, …,
@@ -309,9 +322,9 @@ Theorem A (3). ∎
 
 ℓ = L + 1 is Proposition 2.2 and ℓ = 1 is Corollary A1; the proposal had one end of a family.
 
-**Conjecture C** (one level of clumps of polynomial size). [conjecture: the referee's; lower bound proved, upper
-bound a sketch: gap named] In model C with clumps of h = N^γ leaves, the least cost of an adaptive reader has
-exponent
+**Conjecture C** (one level of clumps of polynomial size). [conjecture: the referee's. The lower bound is Corollary
+A1 with B_blk evaluated to leading order and not rigorously; the upper bound is a sketch: gap named] In model C with
+clumps of h = N^γ leaves, the least cost of an adaptive reader has exponent
 
     1 − ϑ_A                         if γ ≤ ϑ_A,
     max(1 − γ, 1 − ϑ_A − ϑ_B)       if γ ≥ ϑ_A.
@@ -324,21 +337,29 @@ Read O(1) leaves in every clump (N^(1 − γ) reads), keep the clumps whose mean
 in them the leaves under parents at the target's level. *The gap:* the count of clumps kept by error after m reads
 has exponent 1 − γ − ϑ_B²/(ϑ_B + (1 − ϑ_A − ϑ_B)/m), and it must be shown that a fixed m, or one growing as ln N,
 brings the second phase to exponent 1 − ϑ_A − ϑ_B. The simulated 11.1 times at h = 512 = N^0.45, where
-B_leaf(0.9; 0.60) = 4,198 and the rule read 8,128, is consistent with it.
+B_leaf(0.9; 0.60) = 4,198 and the rule read 8,128, does not contradict it; one size proves no exponent.
 
 In words: a clump helps the exponent only when it is larger than the reciprocal of the share of leaves the parents
 already single out, N^(ϑ_A). With ϑ_A of 0.36 to 0.45 (the shares the audit quotes at the cluster level) and
 N = 10⁶ that is 150 to 500 rows moving together in score for a reason no centre sees. Whether a corpus has such
-sets is a measurement, and §6.4 says which.
+sets is a measurement, and §5.5 says which.
+
+**Leaves and whole units.** Theorem A is about a reader of single leaves, and its benchmark B_st is the best static
+rule of single leaves, which may use the membership table. The index reads whole units. A reader of whole units is
+weaker than a reader of leaves, so Theorem A's floor holds for it, counted in rows. But a *static* rule of whole
+units is weaker still, and against that benchmark a list reader's gain is not bounded by h. The duplicate model of
+Conjecture 1.5 (3) shows it: h rows of one value in h units, a static rule that must reach each unit by its own key,
+and a list reader that needs to reach one; the gain is 4.6 at h = 2 and grows as exp(c·√ln N) (§4). So at the
+granularity of units the statement is: no power of N from bounded clumps in either model, a bounded factor in
+model C, and a slowly growing one in the duplicate model.
 
 **What this does to the proposal.** §2.5 ("The prize: an exponent … from 1M to 1B the gain multiplies by 6 to 15
-times") has no model under it. Directions 1 and 2 may still be worth a constant, bounded by the number of units a
-dependent set of answer rows spans.
+times") has no model under it. Directions 1 and 2 may still be worth a constant factor (R2, R4).
 
-## 3. R2. The toy's exponents compare different corpora
+## 3. R2. The toy does not establish an exponent
 
 The proposal reads from its scaling runs "the static order's rows grew as N^0.34 to N^0.39, the list-following
-order's as N^0.07 to N^0.14" and builds §1.5 and §2.5 on the difference. Four things are wrong with the reading.
+order's as N^0.07 to N^0.14" and builds §1.5 and §2.5 on the difference.
 
 1. *The corpus changes with N.* `scale.sh` and `scale2.sh` grow N from 25k to 400k with 1,200 and 900 classes
    fixed, so the mean class grows from 21 and 28 rows to 333 and 444. The runs' own first lines show the regime
@@ -352,19 +373,47 @@ order's as N^0.07 to N^0.14" and builds §1.5 and §2.5 on the difference. Four 
    | 200k | 0.725 / 0.663 / 0.842 | 0.724 / 0.676 / 0.777 |
    | 400k | 0.782 / 0.771 / 0.861 | 0.818 / 0.797 / 0.801 |
 
-   A class that grows sixteen-fold is a dependence block that grows sixteen-fold, which by Theorem A and the table
-   of §2.3 is the one thing that raises the gain. The proposal notes the change of regime for the clumped model
-   between 200k and 400k; it is present across the whole range in both models.
+   The proposal notes a change of regime for the clumped model between 200k and 400k; it is present across the
+   whole range in both models.
 2. *The static rows are not a power law.* At recall 0.90 they fall from 200k to 400k in both models (7,880 to
-   6,107; 8,620 to 4,323), and the fitted exponents are two-point fits through the end points.
-3. *One seed, 300 queries.* By the proposal's own account ratios within 0.85 to 1.15 are noise; the exponents are
-   differences of such ratios.
-4. ‹SCALE-DETAIL›
+   6,107; 8,620 to 4,323), and the exponents are fits through the end points, from one seed and 300 queries.
+3. *A second design gives other exponents.* I expected the growth of the gain to come from the growing class,
+   since Theorem A makes block size the one lever in model C. To test it I re-ran the clumped model with the
+   classes in proportion to N (75, 150, 300, 600 and 1,200 a super-class), so that a class keeps its 111 rows, τ_k
+   stays at 0.75 to 0.76 and the share of answer pairs within one another's 32 nearest rows stays at 0.61 to 0.66
+   (`reconcile.py clumped 0 N 200 CLASSES short`). Rows to mean recall 0.95, 200 in-distribution queries [model]:
 
-Nested random subsamples of a real corpus (replay A of §6.11) also keep the classes and grow them with N, so the
-toy's design is not unnatural. But then what it measures is how the gain depends on the density of a class at the
-scale of a cluster, and that is a statement about the corpus at one N, to be measured there, not an exponent to
-carry to 1B.
+   | N | static | row lists | clairvoyant | static over lists | clusters holding the answer | own-cluster share |
+   |---|---|---|---|---|---|---|
+   | 25k | 3,542 | 3,193 | 2,327 | 1.11 | 1.78 | 0.78 |
+   | 50k | 6,229 | 4,691 | 3,313 | 1.33 | 2.40 | 0.72 |
+   | 100k | 12,060 | 7,558 | 4,534 | 1.60 | 3.04 | 0.63 |
+   | 200k | 19,873 | 10,302 | 5,110 | 1.93 | 3.33 | 0.59 |
+   | 400k | 37,148 | 17,257 | 6,054 | 2.15 | 4.08 | 0.52 |
+
+   **The expectation failed**: the gain grows here too, so the growing class is not what makes it grow, and I
+   withdraw that explanation. But the end-point exponents are now 0.85 (static), 0.61 (lists) and 0.34
+   (clairvoyant), where the proposal's design gives 0.34, 0.07 and 0. The same reader on the same family of corpora
+   has an "exponent" of 0.07 or of 0.61 according to how the generator is scaled. In this design too the corpus
+   drifts with N (the last two columns), because the three super-classes stay while the classes multiply. The
+   generator has no scaling in which N alone changes.
+4. *What is stable.* In both designs, once N ≥ 50k, the lists recover a steady share of the logarithm of the
+   clairvoyant gap: 0.45, 0.48, 0.48, 0.42 in mine, and 0.44, 0.46, 0.52, 0.59 (clumped) and 0.31, 0.42, 0.49, 0.46
+   (filament) in the proposal's [my arithmetic]. The gain grows because the clairvoyant gap grows, and that gap
+   grows because the static order's rows grow with K while the answer stays in a few clusters. These runs have K
+   from 25 to 400; they are not near any limit.
+5. *What the models say about the limit.* In model C the gain is bounded by h (Theorem A). In the duplicate model
+   of Conjecture 1.5 (3), which is the kinder model and the closer one to a class of near rows, the gain is
+   exp(c·√ln N), with local exponent 0.08 to 0.12 at 10⁷ and falling (§4). A share of ln(clairvoyant gap) that
+   stayed at one half would be a change of exponent; in both models the share tends to 0. Over one decade at these
+   sizes the toy cannot tell a constant share from a falling one.
+
+So the statement "the gain grew with N" is true of the toy over its range, in two designs. The statements "the
+list-following order's rows grow as N^0.07 to N^0.14" and "the gain would grow by about 1.8 times a decade" (§1.5)
+are not supported: the first is an artefact of the design, and the second carries a decade's trend three decades
+beyond a regime that is still changing. Nested random subsamples of a real corpus (replay A of §6.11) keep the
+classes and grow them, as the proposal's design does, so the gate's scaling runs will have the same difficulty and
+should report the footprint and the own-cluster share at each N beside the rows.
 
 ## 4. R3. Conjecture 1.5
 
@@ -383,7 +432,7 @@ are followed. ∎
 
 So votes from rows that are not answers cost at most k·ℓ further units, an additive term and not a factor. This is
 for the two-phase reader. The toy's reader (static share plus β times votes, re-made after each read) has no such
-guarantee, and R4 shows it does not behave like one.
+guarantee, and R5 shows it does not behave like one.
 
 **Part 2 (the cap) is not a cap.** Two exact counter-examples (`prop_checks.py`):
 
@@ -422,29 +471,191 @@ times at h = 2 and 3 [computed] (the proposal: 4.5 and 10.7). Three things shoul
 **Status.** Part 1 proved (Proposition D). Part 2 replaced by Proposition E. Part 3 a [computed] figure in the
 duplicate model. Nothing in the conjecture changes an exponent.
 
-## 5. R4 to R6, and R8: what is and is not a ceiling or a floor
+## 5. R4. The two toys reconciled
 
-**R4. The "oracle router" is not the ceiling of list-following orders.** §1.7 item 2, §2.7 item 2 and §3.7 set
+### 5.1 The two models and the two readers, exactly
+
+*Proposal 03* (`sim_planted.py`). **Corpus**: unit rows in n = 48 with no component along one "gap" coordinate;
+2,000 classes in a three-level hierarchy (20 families of 10 genera of 10 species, offsets of scale 0.55, 0.45 and
+0.40 on a common mean of 0.9); class sizes log-normal about 80; within a class a rank-4 shape shared by the genus
+plus isotropic noise 0.38; and, added to every row, one of three global "view" offsets of scale 0.55, which cut
+across the classes. About 227k rows in K = 200 spherical k-means cells, which are not the classes. **Queries**:
+in-distribution, fresh rows of the same law; OOD, unit(0.45·unit(class mean) + 0.7·gap + isotropic noise).
+**Reader** ("steering"): read the two best cells by μ_c + 3σ_c; take the best row found, x_b; re-rank the other
+cells once by std(μ_c(q) + 3σ_c(q)) + w·std(μ_c(x_b) + 3σ_c(x_b)), each key standardised over cells. Nothing is
+stored with a row. It was run **on the OOD queries only**, and scored by recall at 1, 2 and 5% of the rows.
+
+*Proposal 05* (`coloc_sim2.py`). **Corpus**: unit rows in n = 64; 3 super-classes of 300 or 400 classes, each
+class a Gaussian sheet of dimension 2 ("filament") or 8 ("clumped") plus isotropic noise, class weights log-normal;
+or one anisotropic Gaussian ("smooth"); N = 100k in K = 100 cells. **Queries**: in-distribution, fresh rows; OOD,
+the class centre plus 1.5 times a random unit vector. **Readers**: *row lists*, in which each row stores the
+clusters of its J = 32 nearest rows and, after every read, the unread clusters are ranked by (static share + β·the
+votes of the lists of the k best rows held)/n_c; and *F4*, the same with the votes replaced by the static share
+computed with the best row held as the query. Scored by rows to a mean recall at a fixed cluster count.
+
+So the two toys differ in three things at once: the corpus, the query law on which the reader was tried, and the
+reader. Proposal 03's steering and proposal 05's F4 use the same statistic, the centres' means and spreads seen
+from a found row. Proposal 05's lists use a different one: which clusters hold the found row's realised
+neighbours. And two cells of proposal 05's own table already agree with proposal 03: F4 gains nothing on its
+filament corpus, and its lists lose on its OOD queries.
+
+### 5.2 Every cell
+
+`reconcile.py` transcribes both generators and both readers and runs each reader on each corpus and each query
+law. *list_once* is the stored list on proposal 03's schedule (one re-ranking after two cells), which separates
+the statistic from the schedule. One k-means fit and 200 queries a cell, k = 10, J = 32. The figures are the static
+order's rows over the reader's rows at mean recall 0.90 / 0.95 [model]; above 1 the reader reads fewer rows.
+
+| corpus, queries | clairvoyant | steering (03), w = 1 | F4 (05), β = 0.3 | list once | row lists (05) | oracle, β = 1,000 |
+|---|---|---|---|---|---|---|
+| filament, in-distribution | 2.43 / 2.97 | 1.03 / 1.06 | 0.95 / 0.98 | 1.41 / 1.47 | **1.34 / 1.69** | 1.60 / 1.90 |
+| clumped, in-distribution | 2.46 / 2.66 | 1.05 / 1.02 | 0.99 / 0.99 | 1.39 / 1.36 | **1.50 / 1.60** | 1.50 / 1.59 |
+| planted (03), in-distribution | 0.99 / 1.26 | 1.00 / 1.00 | 1.00 / 0.97 | 1.00 / 1.00 | 1.00 / 0.99 | 1.00 / 1.01 |
+| smooth, in-distribution | 1.80 / 2.19 | 0.83 / 0.85 | 0.82 / 0.72 | 0.88 / 0.87 | **0.84 / 0.85** | 0.68 / 0.74 |
+| filament, OOD | 2.92 / 3.26 | 0.90 / 0.96 | 0.77 / 0.79 | 0.91 / 0.96 | **0.89 / 0.95** | 0.87 / 0.95 |
+| clumped, OOD | 2.70 / 2.89 | 0.96 / 0.95 | 0.87 / 0.85 | 0.95 / 0.95 | **0.92 / 0.90** | 0.85 / 0.86 |
+| planted (03), OOD | 1.49 / 1.66 | 0.82 / 0.70 | 0.54 / 0.46 | 0.83 / 0.87 | **0.74 / 0.82** | 0.79 / 0.88 |
+
+The filament and clumped rows reproduce the proposal's own table within its noise (it has 1.44 / 1.63 and
+1.53 / 1.57 for the lists, 1.63 / 1.94 and 1.60 / 1.59 for the oracle, at 300 queries). The planted OOD row
+reproduces proposal 03's direction: steering loses at both weights (at w = 2: 0.64 / 0.56). By recall at 3% of the
+rows it loses 0.032 and 0.056; proposal 03 reports losses of 0.005 to 0.042 at 2% over its four settings, so the
+sign agrees and my losses are somewhat larger.
+
+Read down the columns:
+
+- **The recomputed key never gains.** Steering and F4 are within noise of 1 or below it in all seven cells, the
+  two clumped in-distribution cells included, where the lists gain 1.3 to 1.7 times on the same queries. So
+  proposal 03's negative result is about its statistic and would have been negative on proposal 05's corpus too.
+- **The stored list gains in two cells, is idle in one and loses in four.** It loses on proposal 03's OOD queries
+  as steering does. So proposal 05's positive result would have been negative on proposal 03's queries.
+- **The schedule is not the difference.** The list used once, after two cells, gains nearly what the list re-made
+  after every read gains (1.41 / 1.47 against 1.34 / 1.69; 1.39 / 1.36 against 1.50 / 1.60).
+- **Proposal 03's corpus has no room in distribution.** Its in-distribution answers lie in 1.22 cells (95% of a
+  row's 10 nearest rows are in its own cell), the static order reaches recall 0.95 in two cells, and the
+  clairvoyant order is no better. No reader can show a gain or a loss there.
+
+### 5.3 Why the recomputed key fails where the list works
+
+For each query take the answer row x that the static order reaches first, and ask which of three guides covers the
+clusters of the other answer rows best, each allowed the same number of clusters (the number x's list names):
+x's list; the static order continued; and the centre key μ_c(x) + 3σ_c(x) of the found row. Share of the answer's
+rows outside x's cluster that are covered, at J = 8 / 32 [model]:
+
+| corpus, queries | x's list | the static order continued | the centre key of x |
+|---|---|---|---|
+| filament, in-distribution | 0.75 / 0.97 | 0.49 / 0.77 | 0.40 / 0.73 |
+| clumped, in-distribution | 0.61 / 0.89 | 0.44 / 0.74 | 0.36 / 0.65 |
+| planted, in-distribution | 0.72 / 0.89 | 0.59 / 0.71 | 0.47 / 0.53 |
+| smooth, in-distribution | 0.37 / 0.64 | 0.60 / 0.82 | 0.37 / 0.65 |
+| filament, OOD | 0.19 / 0.30 | 0.18 / 0.33 | 0.13 / 0.23 |
+| clumped, OOD | 0.09 / 0.19 | 0.14 / 0.27 | 0.08 / 0.20 |
+| planted, OOD | 0.05 / 0.07 | 0.05 / 0.15 | 0.03 / 0.06 |
+
+The centre key of the found row is below the static order continued in every cell. That is the whole of proposal
+03's finding, and it has a reason: to the centres' statistics a found row is a blurred copy of the query. μ_c(x)
+and σ_c(x) say where clusters lie around x in the mean, which μ_c(q) and σ_c(q) already say around q, and q is the
+point the answer is defined by. Proposal 05 reports the same of its W and sub-W tables, and for the same reason.
+A list is not a function of the centres' statistics. It records where x's realised neighbours are, and it beats
+the static order exactly when those neighbours are the answer.
+
+### 5.4 The property that decides the sign
+
+**Whether an answer row is among the nearest rows of another answer row.** Write T_J for the share of ordered
+pairs (x, y) of distinct answer rows with y among the J nearest rows of x, and ρ̃ for the median, over such pairs,
+of the rank of y among x's neighbours. Both need the rows and the queries and no index.
+
+| corpus, queries | T_8 | T_32 | ρ̃ / k | list over static coverage, J = 8 / 32 | clusters holding the answer | row lists (§5.2) |
+|---|---|---|---|---|---|---|
+| filament, in-distribution | 0.43 | 0.87 | 0.9 | 1.55 / 1.25 | 2.58 | 1.34 / 1.69 |
+| planted, in-distribution | 0.35 | 0.77 | 1.3 | 1.22 / 1.24 | 1.22 | 1.00 / 0.99 (no room) |
+| clumped, in-distribution | 0.28 | 0.65 | 1.8 | 1.38 / 1.21 | 3.04 | 1.50 / 1.60 |
+| planted, OOD | 0.12 | 0.31 | 11.8 | 0.83 / 0.50 | 2.48 | 0.74 / 0.82 |
+| filament, OOD | 0.09 | 0.23 | 46 | 1.02 / 0.91 | 4.79 | 0.89 / 0.95 |
+| clumped, OOD | 0.08 | 0.18 | 63 | 0.64 / 0.69 | 4.75 | 0.92 / 0.90 |
+| smooth, in-distribution | 0.06 | 0.15 | 35 | 0.62 / 0.78 | 5.12 | 0.84 / 0.85 |
+
+The seven cells split cleanly: T_32 of 0.65 or more, with the list's coverage above the static order's at both
+depths, where the lists gain or have no room; T_32 of 0.31 or less, with coverage below the static order's at
+J = 32, where they lose. Three other statistics that one might have used do not split them.
+
+- *The cosine between answer rows.* It is above τ_k² in all seven cells and by most where lists lose: 0.84 against
+  τ_k² = 0.22 on the planted OOD queries, 0.64 against 0.33 on the filament OOD queries, 0.59 against 0.43 on the
+  smooth control, and 0.82 against 0.67 on the filament queries in distribution. On the planted OOD queries two
+  answer rows are far closer to each other (0.84) than either is to the query (τ_k = 0.47), and yet one is the
+  118th neighbour of the other. So the "pair statistic" of the proposal's §1.7 item 3 would have read the OOD
+  queries as the best regime for lists. It should be replaced by T_J.
+- *κ_co and the number of clusters holding the answer.* κ_co is 0.58 on the planted OOD queries, where lists
+  lose, and 0.60 on the clumped queries in distribution, where they gain most.
+- *The footprint against independent placement.* The clusters holding the answer are 0.64 to 0.82 of the number
+  that independent placement by the static shares at τ_k would give, in every cell.
+
+Why the rank and not the cosine. The rank of y among x's neighbours is the number of rows at least as near to x
+as y is: the size of the pool of rows that, from x, look as good as another answer row. A list of J rows names y's
+cluster when that pool is not much larger than J, or lies in the answer's few clusters anyway. For a query that is
+itself like a row, the answer is the query's own neighbourhood and the pool is about k·2^(D/2) for a local dimension
+D (Proposition 1.3 in its Euclidean limit): 0.9k on two-dimensional sheets, 1.8k in eight-dimensional blobs of 110
+rows, 35k in the smooth control. For an OOD query the answer rows are picked out of a larger pool by a direction
+in which the rows do not vary together; proposal 03's sentence for it is exact: "the found row's neighbours share
+its nuisance, which the query does not rank by". They can then be close in cosine and far in rank. Proposition
+1.3's remark says this for the smooth case; its claim that lists work "where cos φ is far above 0 for answer pairs"
+is the part the table refutes.
+
+A second condition is needed and is trivial: there must be room. The planted corpus in distribution has T_32 = 0.77
+and no gain, because the answer does not leave its cell.
+
+In the language of Theorem A, T_J measures whether the answer is one dependent block that a found member exposes,
+and the number of clusters the answer holds bounds how many units that block spans.
+
+### 5.5 What to measure on real embeddings to know the regime in advance
+
+The gate tests the lists; these are the cheaper measurements that say what to expect, in the order of their cost.
+
+1. **T_J at J = 8 and 32, and the median rank ρ̃ / k, per query law.** For 1,000 queries: the exact top k, then the
+   J nearest rows of each answer row by brute force (10⁴ rows against N). No partition and no index. For
+   in-distribution queries drawn from the corpus it is a property of the corpus alone, the transitivity of its
+   k-nearest-neighbour graph, and can be had at build time from a sample of rows used as queries. For OOD queries
+   it needs the OOD queries. *Reading, from the seven cells above and no more:* T_32 ≥ 0.65 is the regime in which
+   lists gained; T_32 ≤ 0.3 the regime in which they lost; between is untested.
+2. **Room**: the clusters holding the answer and the clairvoyant order's rows against the static order's, from the
+   same exact scores once a partition is fitted. If the answer lies in fewer than about 1.5 units nothing is to be
+   gained at that unit size.
+3. **The coverage ratio** of the proposal's §1.7 item 1, with one addition: report it at an equal number of
+   clusters, as here, and also for the centre key of the found row, which is the control that separates "the list
+   knows something" from "any second query helps".
+4. **The block's span**, for Proposition E and Theorem A: the mean number of answer rows in other units that one
+   answer row's list reaches. It bounds the gain of a first-hit reader (R₁ ≤ h·R) and is the h of the theory.
+
+I would drop from the gate's reading: the mean cosine between answer rows against τ_k², κ_co as a predictor of the
+lists (it remains the input of Proposition 3.1), and any bar set on the oracle router at one weight (R5).
+
+*Limits.* Seven cells, one fit and 200 queries each, three synthetic generators. The split is clean and the
+thresholds are not calibrated. On data where 0.3 < T_32 < 0.65 this report says nothing.
+
+## 6. R5 to R8: what is and is not a ceiling or a floor
+
+**R5. The "oracle router" is not the ceiling of list-following orders.** §1.7 item 2, §2.7 item 2 and §3.7 set
 bars on the oracle router as "the ceiling of every list-following order". It is one order, with votes from true
 answer rows weighted 1,000 times the static share, and the proposal's own tables have the plain row lists reading
-fewer rows than it in four cells: smooth (0.86 / 0.81 / 0.80 against 0.70 / 0.66 / 0.74), clumped at recall 0.99
-(1.69 against 1.62), OOD at 0.90 and 0.95 (0.86 and 0.88 against 0.85 and 0.87), and filament at 25k and recall
-0.95 and 0.99 (1.09 and 1.07 against 1.05 and 0.98). An oracle that reads worse than the static order on the
+fewer rows than it by a wide margin on the smooth control (0.86 / 0.81 / 0.80 against 0.70 / 0.66 / 0.74) and by
+small margins elsewhere: clumped at recall 0.99 (1.69 against 1.62), clumped at 25k and 50k, and filament at 25k
+and recall 0.95 and 0.99 (1.09 and 1.07 against 1.05 and 0.98). My runs repeat it (§5.2: smooth 0.84 / 0.85 against
+0.68 / 0.74; clumped OOD 0.92 / 0.90 against 0.85 / 0.86). An oracle that reads worse than the static order on the
 control is a reader with a wrong weight, not a ceiling. A bar set on it can pass or fail for reasons unrelated to
 the lists. *Repair:* the ceiling of a list reader at a given J is the best order that is a function of the static
 shares and of the lists of true answer rows found, which is a dynamic programme; a usable stand-in is the oracle at
 the best β of a grid, reported with the grid. The honest bar is the coverage ratio of §1.7 item 1, which has no
 weight in it.
 
-**R5. The gap to the clairvoyant order is not headroom.** §2.1 argues: model T proves nobody reads fewer than
+**R6. The gap to the clairvoyant order is not headroom.** §2.1 argues: model T proves nobody reads fewer than
 B_leaf; the clairvoyant order and graph indexes read far fewer on real data; "the model must be missing something
 that both use". The first half of the inference fails. In model T itself the clairvoyant order reads at most k
 units at every N (Proposition 2.3 needs no model), while Theorem 6.20.2 holds. The clairvoyant order is told the
 realisation, which the model's readers cannot know; its distance from them measures the noise, not a missing
-structure. Model C repeats the lesson: the clairvoyant order reads ≤ k units, Proposition 2.2's floor is at
-ϑ_A + ϑ_B, and no reader comes within a factor 3.6 of that floor at 10⁶ (§2.3). So "the whole growth N^v is order
-gap" is true as a definition and says nothing about what an order can recover; proposal 01 reaches the same
-reading from its side ("the clairvoyant gap is the realisation"). The "granularity gap" of §3.2,
+structure. Model C repeats the lesson: the clairvoyant order reads at most k units, Proposition 2.2's floor is at
+ϑ_A + ϑ_B, and with clumps of two no reader comes within a factor 4.0 of that floor at 10⁶ (§2.3). So "the whole
+growth N^v is order gap" is true as a definition and says nothing about what an order can recover; proposal 01
+reaches the same reading from its side ("the clairvoyant gap is the realisation"). The "granularity gap" of §3.2,
 n̄/(1 + (k − 1)κ_co), has the same defect in another form: it is a ratio of two lower bounds, and a ratio of lower
 bounds bounds nothing. A graph does not read r²k rows.
 
@@ -454,12 +665,12 @@ The figures are on record: the audit quotes ϑ of 0.36 to 0.45 at the cluster le
 measured, and at a fixed leaf size the share rises with N, so this is a pointer and not a finding; but as the
 proposal words its test, model T fails it.
 
-**R6. Theorem 6.4.2: exactly which hypothesis is dropped, and whether real data drops it.**
+**R7. Theorem 6.4.2: exactly which hypothesis is dropped, and whether real data drops it.**
 
 - *The identity and the first inequality of (6.3) hold for any law.* The proposal is right. Verified exhaustively
   (§1, Proposition 0.1).
 - *The second inequality, G_c(X_{−c}) ≤ n_c F̄_c(τ_{−c}), uses one thing:* that the expected number of rows of c
-  above a level t, given everything the reader can have seen outside c, is the unconditional n_c F̄_c(t). That is
+  above a level t, given the scores X_{−c} of the other clusters, is the unconditional n_c F̄_c(t). That is
   independence of cluster c's scores from the rest, given I. The i.i.d. half of M1 is not used, if F̄_c is read as
   the mean survival function of the rows of c (the 200 product laws of the enumeration are not i.i.d. within a
   cluster, and none passes the ceiling).
@@ -472,9 +683,9 @@ proposal words its test, model T fails it.
   So Theorem 6.4.2 never forbids a list reader, on any data. It also promises nothing: the question is whether the
   named units are worth more than the units the static order would read next, which is a matter of size.
 - *A remark on M1 itself.* I holds μ_c = q·m_c for K centres. When the centres span ℝⁿ (K ≥ n, as in the worked
-  example with K = 999 and n = 768), I determines q and so every score. "Given I" nothing is random, and Lemma
-  6.2.1's g_c = E[N_c | I] is N_c. M1 is therefore a statement about what an order chooses to ignore, not a property
-  a corpus has or lacks. A test of it must name the coarse statistic conditioned on (for instance ζ_c), and
+  example with K = 999 and n = 768), I determines q, and for a fixed corpus every score. If the query is the only
+  thing random, then "given I" nothing is, and Lemma 6.2.1's g_c = E[N_c | I] is N_c. M1 is therefore a statement
+  about what an order chooses to ignore, not a property a corpus has or lacks. A test of it must name the coarse statistic conditioned on (for instance ζ_c), and
   Proposition 0.1 (1) should say "depends on the law only through E[N_c | the statistics the order uses]". This
   touches chapter 6, not only the proposal, and I record it for the Editor.
 
@@ -505,23 +716,21 @@ models.**
   term B shared by leaves under different parents and hidden from the centres. With ϑ_B = 0 the two floors of
   Direction 2 coincide and adaptivity adds nothing, as in the pair model.
 
-The two proposals also agree in one place. In the pair model with several answers ρQ + √(1 − ρ²)·Z_j, two answers
-have cosine ρ², the product law of Proposition 1.3. Proposal 01's table sets that model's footprint beside the
-measured clairvoyant order: 6.8 to 7.0 cells at recall 0.9 against 6.3 measured on glove, 4.5 to 4.8 against 3.6 on
-yahoo, 5.7 to 5.9 against 4.3 on LAION text [the proposal's figures, unrefereed, not checked by me]. If those
-stand, glove's answers are spread over clusters about as independent placement spreads them, which is the regime
-in which §6 finds lists gain nothing.
-
-## 6. R7. The two toys reconciled
-
-‹RECONCILIATION›
+One caution on carrying proposal 01's model here. In the pair model with several answers ρQ + √(1 − ρ²)·Z_j, two
+answers have cosine ρ², the product law of Proposition 1.3, and it is tempting to read a corpus that the pair model
+fits as one where lists gain nothing. That does not follow. Whether one answer is in another's list is a matter of
+rank and not of cosine (§5.4), and the rank depends on how dense the other rows are near an answer, which the pair
+model does not fix. Nor does the answer's footprint decide it: in my runs the footprint relative to independent
+placement is 0.64 to 0.82 in all seven cells, those where lists gain and those where they lose.
 
 ## 7. Smaller findings
 
-**R9. §0.3's reading of its own tables.** Beyond R2 and R4: "(iii) The gain grows with N and with finer units"
-rests on R2's runs; "the lists recovered 40 to 60% of the logarithm of the clairvoyant gap" is then carried to
-glove, yahoo and LAION text in §1.5, where by R5 the clairvoyant gap is not a quantity a share of which is on
-offer.
+**R9. §1.5 carries a share measured in one regime to corpora whose regime is unknown.** "The lists recovered 40 to
+60% of the logarithm of the clairvoyant gap" is right of the toy's clumped cells in distribution (R2 item 4
+confirms it), and those are cells with T_32 of 0.65 to 0.87 (§5.4). §1.5 applies the share to the clairvoyant
+gaps of glove, yahoo and LAION text to get 2.2, 1.3 and 1.7 times. Where T_32 is low the share is negative, in the
+toy. So the three figures are conditional on a measurement nobody has made, and the bracket "1.2 to 2 times" should
+carry that condition in the same sentence.
 
 **R10. §0.4 (navigability).** Checked at the source where a line says so. Diwan, Gou, Musco, Musco and Suel
 (arXiv:2405.18680): a navigable graph of average degree O(√(N log N)) for any N points and any distance, and
@@ -580,7 +789,38 @@ query beside rows.
   single rows with the whole membership table for nothing still reads N^(1 − ϑ_A) rows. The proposal's sentence
   "its edges are the membership table" should go. Model C is not a model of a graph index.
 
-## 9. Computations
+## 9. What the track should stop believing, and what it may keep
+
+*Stop believing:*
+
+1. that an order can change the exponent v of §6.11 by following rows already found, on the strength of model C.
+   In model C it cannot (Theorem A), and Conjecture 2.4 is refuted. §2.5's "6 to 15 times from 1M to 1B" and the
+   brief answer's "the gain grew with N" as a law should go;
+2. that the toy measured exponents. It measured, over one decade and with the corpus drifting, lists that recover
+   about half of the logarithm of the clairvoyant gap on clumped synthetic data in distribution;
+3. that the gap to the clairvoyant order is room. It is room plus realisation, and in every model the notes have,
+   it is mostly realisation;
+4. that 1 − (1 − r)^(1/h) is the best a first-hit router can need. It is the independent, equal-chance case; the
+   bound is r/h;
+5. that proposals 03 and 05 disagree. They ran different readers on different query laws, and each result holds
+   on the other's corpus;
+6. that the cosine between answer rows, or κ_co, says whether lists will work. The rank does;
+7. that the oracle router at β = 1,000 is a ceiling;
+8. that Proposition 2.2 says what a partition index "can reach with lists". It says what a reader told every clump
+   value would pay.
+
+*Keep:*
+
+- Direction 1 as a mechanism worth the gate's measurement, for a constant: 1.3 to 1.7 times in rows in the two
+  synthetic cells where T_32 ≥ 0.65 and the answer straddles units, and 5 to 35% more rows elsewhere unless the
+  weight is fitted to zero. Whether any real corpus is in the first regime is what the gate decides; nothing in
+  this report bears on that;
+- Proposition 1.1 as the right form of a list's vote, with the repair to G_c;
+- Proposition 3.1 with its exact form, and Proposition D as the accounting for a two-phase reader;
+- Theorem A and Proposition B, if a second reader confirms them, as the statement of what dependence between
+  leaves is worth to a reader of leaves: at most the size of the dependent block.
+
+## 10. Computations
 
 All under `program/less-work/referee/adaptive/`, run as
 `taskset -c 2 env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python3 …`.
@@ -599,7 +839,7 @@ for the k best Theorem A′ is proved and not computed. `reconcile.py` uses one 
 fewer than the proposal's 300, and the leaves study's warning applies to it as to the proposal: a ratio between
 0.85 and 1.15 is noise. No statement in this report is about a real corpus.
 
-## 10. Symbols (local to this report)
+## 11. Symbols (local to this report)
 
 | Symbol | Meaning |
 |---|---|

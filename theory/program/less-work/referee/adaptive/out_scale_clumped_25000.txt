@@ -1,0 +1,23 @@
+corpus clumped seed 0: N 25000 n 64 K 25 (mean cluster 1000 rows), 200 queries a kind, classes per super-class 75, k = 10, J = 32; set-up 0s
+own-cluster share of a row's 10 nearest rows 0.782
+=== clumped / in-distribution: tau_k 0.755; clusters holding the answer 1.78; kappa_co 0.788
+    under independent placement by the static shares at tau_k: clusters holding the answer 1.93, kappa_co 0.769   [footprint / null 0.92]
+    answer pairs: mean cosine 0.731 (tau_k 0.755, product law tau_k^2 0.572); rank of one answer row among another's neighbours: median 19 = 1.9 k; share within its 8 nearest 0.277, within its 32 nearest 0.660
+    coverage of the answer's other clusters from the first answer row found, J = 8: its list names 1.45 clusters and covers 0.632; as many further static clusters cover 0.529; as many clusters by the centre key of the found row cover 0.559   [list/static 1.19]
+    coverage of the answer's other clusters from the first answer row found, J = 32: its list names 2.99 clusters and covers 0.944; as many further static clusters cover 0.855; as many clusters by the centre key of the found row cover 0.791   [list/static 1.10]
+    reader     par     rows to mean recall .90 / .95     static rows over this reader's     recall at 3% / 5% of rows (minus static)
+    static    0            2295      3542             1.00   1.00                 0.146 (+0.000)  0.465 (+0.000)
+    clair     0            1757      2327             1.31   1.52                 0.150 (+0.004)  0.472 (+0.008)
+    rowlist   1            2138      3193             1.07   1.11                 0.146 (+0.000)  0.465 (+0.000)
+    oracle    1000         2086      3114             1.10   1.14                 0.146 (+0.000)  0.465 (+0.000)
+=== clumped / OOD: tau_k 0.557; clusters holding the answer 2.81; kappa_co 0.572
+    under independent placement by the static shares at tau_k: clusters holding the answer 3.38, kappa_co 0.450   [footprint / null 0.83]
+    answer pairs: mean cosine 0.626 (tau_k 0.557, product law tau_k^2 0.313); rank of one answer row among another's neighbours: median 102 = 10.2 k; share within its 8 nearest 0.116, within its 32 nearest 0.297
+    coverage of the answer's other clusters from the first answer row found, J = 8: its list names 0.52 clusters and covers 0.171; as many further static clusters cover 0.158; as many clusters by the centre key of the found row cover 0.131   [list/static 1.08]
+    coverage of the answer's other clusters from the first answer row found, J = 32: its list names 1.26 clusters and covers 0.351; as many further static clusters cover 0.336; as many clusters by the centre key of the found row cover 0.316   [list/static 1.04]
+    reader     par     rows to mean recall .90 / .95     static rows over this reader's     recall at 3% / 5% of rows (minus static)
+    static    0            4249      5686             1.00   1.00                 0.112 (+0.000)  0.327 (+0.000)
+    clair     0            2867      3678             1.48   1.55                 0.118 (+0.006)  0.367 (+0.040)
+    rowlist   1            4782      6390             0.89   0.89                 0.112 (+0.000)  0.326 (-0.001)
+    oracle    1000         4962      6334             0.86   0.90                 0.112 (+0.000)  0.327 (+0.000)
+total 7s

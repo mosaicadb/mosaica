@@ -120,3 +120,23 @@ assignments equal argmax over their centres on 20,000 random rows (all seven: 1.
 scores reproduce to 8·10⁻⁷. Prep's own LAION partitions at 1,000 and 2,000 rows a cluster also leave clusters of 1 to
 21 rows, so seeds 3 to 5 are not unusual. `subcells.py`, `accum.py` and `analyse.py` on LAION started in sequence.
 `model_vs_data.py` written (the pair model's chance placement against the data, T4d).
+
+**23:38.** LAION `accum.py` (180 s) and `analyse.py` (300 s). One more GLM failure: on LAION text at 1,000 rows a
+cluster the learned orders read 9 to 49 times μ+ψσ's rows. Cause: clusters of one row have σ_c = 0 and log σ = −∞
+in a feature. Fixed by flooring σ at 10⁻⁶ inside the log; the LAION analysis was rerun (the glove and yahoo runs have
+no zero-spread clusters at seed 0, and their GLM rows were checked to be sane, 0.77 to 1.04 of μ+ψσ).
+
+**23:40.** `model_sim.py` on LAION at the fitted ρ of the μ order (images 0.878, text 0.786). `model_vs_data.py`
+extended to split the model-over-data gap into its μ side and its clairvoyant side: the excess is mostly the
+clairvoyant's (real answers clump).
+
+**23:45.** Tables rebuilt (`out/tables.md`, `out/model_vs_data.md`, `out/coverage.csv`, `out/counts.csv`,
+`out/rho_fits.csv`, the model's raw output `out/model_*.txt`). Ten-seed R² for Conjecture 1.5 (c) added to T5.
+`RESULTS.md` written; every range quoted in it was re-derived from the CSVs by script before it was written, and
+six ranges in the first draft were corrected that way (μ/μ+ψσ on LAION is 1.81 to 3.58, not "1.8 to 2.6"; s_Z > 1 in
+28 cells, not 26; footprint ratio to the model 0.52 to 0.74; best-of-ten seed saving 4% to 5%, not 6%).
+
+**Not done.** Proposal 02's bars (b) and (c) (nested corpus sizes) and its Direction 1 bar (canonical correlations,
+exp(IB − E_km)); the timing conversion (the harness's `READY` was absent at 23:45; counts in `out/counts.csv`).
+Duplicated code: `analyse_fns.py` repeats three closed forms of `analyse.py` so `tables.py` can import them without
+running the analysis; `model_sim.py` repeats `curves`/`at`.

@@ -315,6 +315,18 @@ if "laion" in DS:
                 rho_, p = spearmanr(fv, rows)
                 cells.append(f"{rho_:+.2f} ({p:.2f})")
         print(f"| {lab} ({'+' if sgn > 0 else '−'}) | {cells[0]} | {cells[1]} | {cells[2]} | {cells[3]} |")
+    print("\nConjecture 1.5 (c), second part, over the ten seeds: share of the variance of ln(rows at 0.95, μ+ψσ) "
+          "explained (R², least squares with an intercept) by (m_Z, s_Z) of the training pairs, and by the k-means objective\n")
+    print("| queries | R² on (m_Z, s_Z) | R² on SSE | R² on explained share (query metric) |")
+    print("|---|---|---|---|")
+    for kind in ("image", "text"):
+        y = np.log([get("laion", kind, 2000, "mupsi", seeds=(s,))[0][0] for s in seeds])
+        def r2(cols):
+            X = np.column_stack([np.ones(len(y))] + cols); b = np.linalg.lstsq(X, y, rcond=None)[0]
+            return 1 - ((y - X @ b) ** 2).sum() / ((y - y.mean()) ** 2).sum()
+        mz = [fval("laion", kind, 2000, s, "mZ") for s in seeds]; sz = [fval("laion", kind, 2000, s, "sZ") for s in seeds]
+        sse = [fval("laion", kind, 2000, s, "sse") for s in seeds]; eq = [fval("laion", kind, 2000, s, "expl_q") for s in seeds]
+        print(f"| {kind} | {r2([np.array(mz), np.array(sz)]):.2f} | {r2([np.array(sse)]):.2f} | {r2([np.array(eq)]):.2f} |")
     for k, v in spread.items():
         print(f"\nrows at 0.95, {k}: mean {v.mean():,.0f}, sd {100 * v.std() / v.mean():.1f}%, best/worst "
               f"{v.min() / v.max():.3f}")

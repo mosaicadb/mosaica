@@ -1,0 +1,37 @@
+# Small-cells gate notebook
+
+In order of doing. Times are wall-clock on the shared VM (UTC), every job on core 2 alone (`taskset -c 2`, one BLAS
+thread), which other agents' jobs also used throughout, so throughput was a third to a half of a core. Everything
+counted here is an **idealised reader** (whole cells, exact per-cell mean score and spread from every row, exact scores
+inside a read cell, the same number of cells for every query), not the library's reader.
+
+## 24 November 2026
+
+**23:25. Read** `theory/README.md`, `00-notation.md`, the leaves-study input, the audit §2.4 (rows per cluster read),
+proposal 04 Direction 2 (§2.0 to §2.4), gate A's notebook, tables and scripts, `gates/prep.py`. No
+`proposals/08-small-cells-TESTS.md` yet. `gates/harness/READY` does not exist and there is no `harness/RESULTS.md`, so
+measurement 2 uses a provisional cost model (stated in RESULTS.md).
+
+**What the audit's 21 to 36 times is.** `00-headroom-audit.md` §2.4: the clairvoyant order over 64 cells a 2,000-row
+cluster (about 31 rows; nested) needs 21 to 36 times fewer rows than the clairvoyant order over whole 2,000-row
+clusters, at recall 0.9, 100 queries, from `hierarchy/theory.md` §4.1 (another instrument, other builds). So the
+reproduction is: clairvoyant over nested 31-row cells against clairvoyant over the parent 2,000-row clusters, recall
+0.9, same instrument as gate A.
+
+**Definitions carried from gate A** (copied into `common.py`, not imported): `curves` (fixed count of cells for every
+query, mean rows and mean recall after m cells), `at` (linear interpolation to a mean recall), clairvoyant key
+N_c/n_c with ties by μ_c + 3σ_c, μ_c = q·m_c with m_c the cell's mean row, σ_c the exact sd of q·x over the cell,
+ψ grid 0 to 6, k = 10 against `truth_q_<kind>.npz`.
+
+**Plan of scripts.**
+
+- `fit_flat.py`: flat k-means at K = N/size for sizes 31, 62, 125, 250, 500 (prep's own partitions at 1,000 and
+  2,000). Departure from prep, stated: for K > 5,000 (sizes 31 and 62 on every dataset, 125 on glove and laion) the
+  fitting sample is min(N, 20·K) rows instead of 200,000, and 8 iterations instead of 12. prep's 200,000-row sample
+  would leave 5 to 9 sample rows a centre at 31-row cells.
+- `fit_nested.py`: each 2,000-row cluster of prep's partition (seeds 0 to 2) split by the same k-means (12
+  iterations, all its rows) into round(n_c/size) sub-cells, sizes 31 to 1,000.
+- `accum.py`: one pass per (dataset, seed): μ, σ for every cell and test query, and each cell's mean vector.
+- `analyse_m1.py`: measurement 1, with three nested routing policies (all sub-centres; lazy best-first opening of
+  parents; the best P parents).
+- `compose.py`: measurement 3.

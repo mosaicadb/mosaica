@@ -3,3 +3,7 @@ glove,item,mu,0.7745
 glove,item,mupsi,0.8105
 yahoo,item,mu,0.8960
 yahoo,item,mupsi,0.9120
+laion,image,mu,0.8780
+laion,image,mupsi,0.9330
+laion,text,mu,0.7855
+laion,text,mupsi,0.8690

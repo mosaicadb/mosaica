@@ -332,7 +332,7 @@ for f in accs:
             ys2 = (g(subkeys[2]) - sbar[:, None]) / np.sqrt(btw)[:, None]
             lnc = np.log(g(np.broadcast_to(nc, mu.shape)))
             gr = np.maximum(g(glr[4]) - lnc, -50); sr = np.maximum(g(srate[4]), -50)
-            basef = [y, y - ytop, np.log(s_), y * s_, (y - ytop) ** 2, lnc, gr]
+            basef = [y, y - ytop, np.log(np.maximum(s_, 1e-6)), y * s_, (y - ytop) ** 2, lnc, gr]
             variants = {"glm_mu_sigma": basef, "glm_+prop": basef + [g(np.broadcast_to(lp, mu.shape))],
                         "glm_+sub16": basef + [ys, ys2, ys - y, sr],
                         "glm_+prop+sub16": basef + [g(np.broadcast_to(lp, mu.shape)), ys, ys2, ys - y,

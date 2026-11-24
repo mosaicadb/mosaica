@@ -1175,3 +1175,1767 @@ yahoo,item,8000,2,mupsi,each query >= r,0.99,3,85,7.31,59890
 yahoo,item,8000,2,gauss_rate,fixed,0.9,,85,4.35,35468
 yahoo,item,8000,2,gauss_rate,fixed,0.95,,85,7.74,62770
 yahoo,item,8000,2,gauss_rate,fixed,0.99,,85,20.90,168716
+laion,image,1000,0,half_mupsi,fixed,0.9,2.5,999,6.96,7660
+laion,image,1000,0,half_split,fixed,0.9,2.5,999,7.27,8122
+laion,image,1000,0,half_clairvoyant,fixed,0.9,2.5,999,3.31,3680
+laion,image,1000,0,half_mupsi,fixed,0.95,2.5,999,13.75,15070
+laion,image,1000,0,half_split,fixed,0.95,2.5,999,12.94,14255
+laion,image,1000,0,half_clairvoyant,fixed,0.95,2.5,999,4.54,5053
+laion,image,1000,0,half_mupsi,fixed,0.99,2.5,999,47.33,51229
+laion,image,1000,0,half_split,fixed,0.99,2.5,999,44.10,47784
+laion,image,1000,0,half_clairvoyant,fixed,0.99,2.5,999,6.72,7508
+laion,image,1000,0,mu,fixed,0.9,,999,11.03,13542
+laion,image,1000,0,mu,per-query oracle,0.9,,999,4.09,4818
+laion,image,1000,0,mu,each query >= r,0.9,,999,12.88,15384
+laion,image,1000,0,mu,fixed,0.95,,999,22.71,27645
+laion,image,1000,0,mu,per-query oracle,0.95,,999,6.62,7896
+laion,image,1000,0,mu,each query >= r,0.95,,999,26.55,31089
+laion,image,1000,0,mu,fixed,0.99,,999,114.00,136613
+laion,image,1000,0,mu,per-query oracle,0.99,,999,14.96,17789
+laion,image,1000,0,mu,each query >= r,0.99,,999,26.55,31089
+laion,image,1000,0,clairvoyant,fixed,0.9,,999,3.03,3363
+laion,image,1000,0,clairvoyant,per-query oracle,0.9,,999,2.39,2533
+laion,image,1000,0,clairvoyant,each query >= r,0.9,,999,2.73,3035
+laion,image,1000,0,clairvoyant,fixed,0.95,,999,4.24,4679
+laion,image,1000,0,clairvoyant,per-query oracle,0.95,,999,2.87,3104
+laion,image,1000,0,clairvoyant,each query >= r,0.95,,999,3.37,3897
+laion,image,1000,0,clairvoyant,fixed,0.99,,999,6.46,7093
+laion,image,1000,0,clairvoyant,per-query oracle,0.99,,999,3.27,3692
+laion,image,1000,0,clairvoyant,each query >= r,0.99,,999,3.37,3897
+laion,image,1000,0,pseudo_rate_11_100,fixed,0.9,,999,5.76,6430
+laion,image,1000,0,pseudo_rate_11_100,fixed,0.95,,999,12.38,13580
+laion,image,1000,0,pseudo_rate_11_100,fixed,0.99,,999,43.62,46393
+laion,image,1000,0,mupsi,fixed,0.9,2.5,999,6.44,7103
+laion,image,1000,0,mupsi,per-query oracle,0.9,2.5,999,3.12,3386
+laion,image,1000,0,mupsi,each query >= r,0.9,2.5,999,6.92,7353
+laion,image,1000,0,mupsi,fixed,0.95,2.5,999,12.89,14130
+laion,image,1000,0,mupsi,per-query oracle,0.95,2.5,999,4.65,5024
+laion,image,1000,0,mupsi,each query >= r,0.95,2.5,999,14.54,15301
+laion,image,1000,0,mupsi,fixed,0.99,3,999,43.50,45931
+laion,image,1000,0,mupsi,per-query oracle,0.99,3,999,8.75,9089
+laion,image,1000,0,mupsi,each query >= r,0.99,3,999,14.74,15130
+laion,image,1000,0,gauss_rate,fixed,0.9,,999,6.48,7022
+laion,image,1000,0,gauss_rate,fixed,0.95,,999,13.27,14024
+laion,image,1000,0,gauss_rate,fixed,0.99,,999,47.00,46958
+laion,image,1000,0,sub16max,fixed,0.9,,15790,6.28,6902
+laion,image,1000,0,sub16max,fixed,0.95,,15790,12.72,13878
+laion,image,1000,0,sub16max,fixed,0.99,,15790,41.29,44414
+laion,image,1000,0,sub16_gauss_rate,fixed,0.9,,15790,5.50,5870
+laion,image,1000,0,sub16_gauss_rate,fixed,0.95,,15790,10.87,11285
+laion,image,1000,0,sub16_gauss_rate,fixed,0.99,,15790,32.20,32789
+laion,image,1000,0,glm_mu_sigma,fixed,0.9,,999,6.54,6999
+laion,image,1000,0,glm_mu_sigma,fixed,0.95,,999,13.41,14013
+laion,image,1000,0,glm_mu_sigma,fixed,0.99,,999,50.33,49682
+laion,image,1000,0,glm_+prop,fixed,0.9,,999,6.54,6991
+laion,image,1000,0,glm_+prop,fixed,0.95,,999,13.46,14042
+laion,image,1000,0,glm_+prop,fixed,0.99,,999,50.33,49665
+laion,image,1000,0,glm_+sub16,fixed,0.9,,15790,5.60,6086
+laion,image,1000,0,glm_+sub16,fixed,0.95,,15790,11.29,11990
+laion,image,1000,0,glm_+sub16,fixed,0.99,,15790,39.80,39786
+laion,image,1000,0,glm_+prop+sub16,fixed,0.9,,15790,5.59,6072
+laion,image,1000,0,glm_+prop+sub16,fixed,0.95,,15790,11.31,12014
+laion,image,1000,0,glm_+prop+sub16,fixed,0.99,,15790,39.75,39737
+laion,image,1000,0,mupsi+prop,fixed,0.9,2.5,999,6.44,7103
+laion,image,1000,0,mupsi+prop,fixed,0.95,2.5,999,12.89,14130
+laion,image,1000,0,mupsi+prop,fixed,0.99,3,999,43.00,46829
+laion,text,1000,0,half_mupsi,fixed,0.9,3.5,999,19.99,20392
+laion,text,1000,0,half_split,fixed,0.9,3.5,999,19.39,19947
+laion,text,1000,0,half_clairvoyant,fixed,0.9,3.5,999,4.89,5233
+laion,text,1000,0,half_mupsi,fixed,0.95,3.5,999,40.32,40733
+laion,text,1000,0,half_split,fixed,0.95,3.5,999,39.27,39778
+laion,text,1000,0,half_clairvoyant,fixed,0.95,3.5,999,6.03,6499
+laion,text,1000,0,half_mupsi,fixed,0.99,3.5,999,129.50,128682
+laion,text,1000,0,half_split,fixed,0.99,3.5,999,127.67,126923
+laion,text,1000,0,half_clairvoyant,fixed,0.99,3.5,999,7.85,8438
+laion,text,1000,0,mu,fixed,0.9,,999,37.05,42031
+laion,text,1000,0,mu,per-query oracle,0.9,,999,13.42,15117
+laion,text,1000,0,mu,each query >= r,0.9,,999,37.14,40241
+laion,text,1000,0,mu,fixed,0.95,,999,83.57,93283
+laion,text,1000,0,mu,per-query oracle,0.95,,999,24.23,26914
+laion,text,1000,0,mu,each query >= r,0.95,,999,82.67,87968
+laion,text,1000,0,mu,fixed,0.99,,999,299.00,318103
+laion,text,1000,0,mu,per-query oracle,0.99,,999,52.58,57046
+laion,text,1000,0,mu,each query >= r,0.99,,999,82.67,87968
+laion,text,1000,0,clairvoyant,fixed,0.9,,999,4.71,5062
+laion,text,1000,0,clairvoyant,per-query oracle,0.9,,999,3.80,3933
+laion,text,1000,0,clairvoyant,each query >= r,0.9,,999,3.96,4289
+laion,text,1000,0,clairvoyant,fixed,0.95,,999,5.89,6374
+laion,text,1000,0,clairvoyant,per-query oracle,0.95,,999,4.30,4599
+laion,text,1000,0,clairvoyant,each query >= r,0.95,,999,4.80,5465
+laion,text,1000,0,clairvoyant,fixed,0.99,,999,7.80,8435
+laion,text,1000,0,clairvoyant,per-query oracle,0.99,,999,4.70,5253
+laion,text,1000,0,clairvoyant,each query >= r,0.99,,999,4.80,5465
+laion,text,1000,0,pseudo_rate_11_100,fixed,0.9,,999,21.82,22934
+laion,text,1000,0,pseudo_rate_11_100,fixed,0.95,,999,42.63,44664
+laion,text,1000,0,pseudo_rate_11_100,fixed,0.99,,999,119.00,120422
+laion,text,1000,0,mupsi,fixed,0.9,4,999,19.02,19113
+laion,text,1000,0,mupsi,per-query oracle,0.9,4,999,8.41,8373
+laion,text,1000,0,mupsi,each query >= r,0.9,4,999,17.55,17197
+laion,text,1000,0,mupsi,fixed,0.95,3.5,999,36.88,37329
+laion,text,1000,0,mupsi,per-query oracle,0.95,3.5,999,13.24,13352
+laion,text,1000,0,mupsi,each query >= r,0.95,3.5,999,40.83,40102
+laion,text,1000,0,mupsi,fixed,0.99,4,999,118.00,115869
+laion,text,1000,0,mupsi,per-query oracle,0.99,4,999,26.72,26135
+laion,text,1000,0,mupsi,each query >= r,0.99,4,999,40.93,39684
+laion,text,1000,0,gauss_rate,fixed,0.9,,999,18.88,18768
+laion,text,1000,0,gauss_rate,fixed,0.95,,999,38.20,37707
+laion,text,1000,0,gauss_rate,fixed,0.99,,999,121.50,114825
+laion,text,1000,0,sub16max,fixed,0.9,,15790,21.08,21473
+laion,text,1000,0,sub16max,fixed,0.95,,15790,41.85,42138
+laion,text,1000,0,sub16max,fixed,0.99,,15790,124.33,118374
+laion,text,1000,0,sub16_gauss_rate,fixed,0.9,,15790,14.69,14640
+laion,text,1000,0,sub16_gauss_rate,fixed,0.95,,15790,30.33,29210
+laion,text,1000,0,sub16_gauss_rate,fixed,0.99,,15790,97.00,89146
+laion,text,1000,0,glm_mu_sigma,fixed,0.9,,999,18.84,18941
+laion,text,1000,0,glm_mu_sigma,fixed,0.95,,999,37.94,37297
+laion,text,1000,0,glm_mu_sigma,fixed,0.99,,999,122.00,116275
+laion,text,1000,0,glm_+prop,fixed,0.9,,999,18.91,19001
+laion,text,1000,0,glm_+prop,fixed,0.95,,999,38.30,37638
+laion,text,1000,0,glm_+prop,fixed,0.99,,999,122.00,116265
+laion,text,1000,0,glm_+sub16,fixed,0.9,,15790,15.13,15493
+laion,text,1000,0,glm_+sub16,fixed,0.95,,15790,30.07,29902
+laion,text,1000,0,glm_+sub16,fixed,0.99,,15790,95.50,90960
+laion,text,1000,0,glm_+prop+sub16,fixed,0.9,,15790,15.06,15427
+laion,text,1000,0,glm_+prop+sub16,fixed,0.95,,15790,30.00,29831
+laion,text,1000,0,glm_+prop+sub16,fixed,0.99,,15790,96.25,91675
+laion,text,1000,0,mupsi+prop,fixed,0.9,4,999,18.73,19121
+laion,text,1000,0,mupsi+prop,fixed,0.95,3.5,999,36.88,37329
+laion,text,1000,0,mupsi+prop,fixed,0.99,4,999,118.00,117473
+laion,image,1000,1,half_mupsi,fixed,0.9,2.5,999,6.97,7874
+laion,image,1000,1,half_split,fixed,0.9,2.5,999,7.22,8261
+laion,image,1000,1,half_clairvoyant,fixed,0.9,2.5,999,3.36,3868
+laion,image,1000,1,half_mupsi,fixed,0.95,2.5,999,13.84,15575
+laion,image,1000,1,half_split,fixed,0.95,2.5,999,12.70,14368
+laion,image,1000,1,half_clairvoyant,fixed,0.95,2.5,999,4.58,5253
+laion,image,1000,1,half_mupsi,fixed,0.99,2.5,999,49.13,54428
+laion,image,1000,1,half_split,fixed,0.99,2.5,999,46.54,51565
+laion,image,1000,1,half_clairvoyant,fixed,0.99,2.5,999,6.77,7750
+laion,image,1000,1,mu,fixed,0.9,,999,10.67,13506
+laion,image,1000,1,mu,per-query oracle,0.9,,999,4.17,5093
+laion,image,1000,1,mu,each query >= r,0.9,,999,13.40,16338
+laion,image,1000,1,mu,fixed,0.95,,999,24.27,30385
+laion,image,1000,1,mu,per-query oracle,0.95,,999,6.81,8310
+laion,image,1000,1,mu,each query >= r,0.95,,999,29.56,35433
+laion,image,1000,1,mu,fixed,0.99,,999,139.67,171963
+laion,image,1000,1,mu,per-query oracle,0.99,,999,16.20,19894
+laion,image,1000,1,mu,each query >= r,0.99,,999,29.56,35433
+laion,image,1000,1,clairvoyant,fixed,0.9,,999,3.09,3529
+laion,image,1000,1,clairvoyant,per-query oracle,0.9,,999,2.45,2674
+laion,image,1000,1,clairvoyant,each query >= r,0.9,,999,2.76,3174
+laion,image,1000,1,clairvoyant,fixed,0.95,,999,4.33,4909
+laion,image,1000,1,clairvoyant,per-query oracle,0.95,,999,2.93,3255
+laion,image,1000,1,clairvoyant,each query >= r,0.95,,999,3.42,4083
+laion,image,1000,1,clairvoyant,fixed,0.99,,999,6.62,7449
+laion,image,1000,1,clairvoyant,per-query oracle,0.99,,999,3.32,3861
+laion,image,1000,1,clairvoyant,each query >= r,0.99,,999,3.42,4083
+laion,image,1000,1,pseudo_rate_11_100,fixed,0.9,,999,5.95,6792
+laion,image,1000,1,pseudo_rate_11_100,fixed,0.95,,999,12.12,13587
+laion,image,1000,1,pseudo_rate_11_100,fixed,0.99,,999,41.50,45160
+laion,image,1000,1,mupsi,fixed,0.9,2.5,999,6.53,7381
+laion,image,1000,1,mupsi,per-query oracle,0.9,2.5,999,3.14,3518
+laion,image,1000,1,mupsi,each query >= r,0.9,2.5,999,7.03,7685
+laion,image,1000,1,mupsi,fixed,0.95,2.5,999,12.65,14234
+laion,image,1000,1,mupsi,per-query oracle,0.95,2.5,999,4.70,5223
+laion,image,1000,1,mupsi,each query >= r,0.95,2.5,999,14.96,16037
+laion,image,1000,1,mupsi,fixed,0.99,3,999,44.50,48082
+laion,image,1000,1,mupsi,per-query oracle,0.99,3,999,8.66,9258
+laion,image,1000,1,mupsi,each query >= r,0.99,3,999,14.88,15548
+laion,image,1000,1,gauss_rate,fixed,0.9,,999,6.56,7280
+laion,image,1000,1,gauss_rate,fixed,0.95,,999,13.16,14229
+laion,image,1000,1,gauss_rate,fixed,0.99,,999,47.13,48075
+laion,text,1000,1,half_mupsi,fixed,0.9,4,999,20.44,20648
+laion,text,1000,1,half_split,fixed,0.9,4,999,20.08,20468
+laion,text,1000,1,half_clairvoyant,fixed,0.9,4,999,4.89,5260
+laion,text,1000,1,half_mupsi,fixed,0.95,4,999,41.29,41301
+laion,text,1000,1,half_split,fixed,0.95,4,999,40.05,40151
+laion,text,1000,1,half_clairvoyant,fixed,0.95,4,999,6.06,6545
+laion,text,1000,1,half_mupsi,fixed,0.99,4,999,135.00,133659
+laion,text,1000,1,half_split,fixed,0.99,4,999,133.17,131876
+laion,text,1000,1,half_clairvoyant,fixed,0.99,4,999,7.90,8478
+laion,text,1000,1,mu,fixed,0.9,,999,33.25,38249
+laion,text,1000,1,mu,per-query oracle,0.9,,999,12.86,14731
+laion,text,1000,1,mu,each query >= r,0.9,,999,34.06,37540
+laion,text,1000,1,mu,fixed,0.95,,999,77.90,88125
+laion,text,1000,1,mu,per-query oracle,0.95,,999,23.31,26378
+laion,text,1000,1,mu,each query >= r,0.95,,999,81.51,88107
+laion,text,1000,1,mu,fixed,0.99,,999,283.50,306666
+laion,text,1000,1,mu,per-query oracle,0.99,,999,51.41,56870
+laion,text,1000,1,mu,each query >= r,0.99,,999,81.51,88107
+laion,text,1000,1,clairvoyant,fixed,0.9,,999,4.71,5125
+laion,text,1000,1,clairvoyant,per-query oracle,0.9,,999,3.83,3992
+laion,text,1000,1,clairvoyant,each query >= r,0.9,,999,3.96,4328
+laion,text,1000,1,clairvoyant,fixed,0.95,,999,5.88,6435
+laion,text,1000,1,clairvoyant,per-query oracle,0.95,,999,4.33,4665
+laion,text,1000,1,clairvoyant,each query >= r,0.95,,999,4.83,5567
+laion,text,1000,1,clairvoyant,fixed,0.99,,999,7.74,8492
+laion,text,1000,1,clairvoyant,per-query oracle,0.99,,999,4.72,5336
+laion,text,1000,1,clairvoyant,each query >= r,0.99,,999,4.83,5567
+laion,text,1000,1,pseudo_rate_11_100,fixed,0.9,,999,21.24,22540
+laion,text,1000,1,pseudo_rate_11_100,fixed,0.95,,999,41.61,43967
+laion,text,1000,1,pseudo_rate_11_100,fixed,0.99,,999,113.67,116349
+laion,text,1000,1,mupsi,fixed,0.9,3.5,999,18.11,18627
+laion,text,1000,1,mupsi,per-query oracle,0.9,3.5,999,8.19,8381
+laion,text,1000,1,mupsi,each query >= r,0.9,3.5,999,17.64,17628
+laion,text,1000,1,mupsi,fixed,0.95,4,999,38.21,38260
+laion,text,1000,1,mupsi,per-query oracle,0.95,4,999,13.80,13674
+laion,text,1000,1,mupsi,each query >= r,0.95,4,999,40.99,40139
+laion,text,1000,1,mupsi,fixed,0.99,4,999,119.40,118346
+laion,text,1000,1,mupsi,per-query oracle,0.99,4,999,27.06,26586
+laion,text,1000,1,mupsi,each query >= r,0.99,4,999,40.99,40139
+laion,text,1000,1,gauss_rate,fixed,0.9,,999,18.00,18358
+laion,text,1000,1,gauss_rate,fixed,0.95,,999,37.88,37662
+laion,text,1000,1,gauss_rate,fixed,0.99,,999,121.00,116552
+laion,image,1000,2,half_mupsi,fixed,0.9,2.5,999,7.14,7802
+laion,image,1000,2,half_split,fixed,0.9,2.5,999,7.57,8417
+laion,image,1000,2,half_clairvoyant,fixed,0.9,2.5,999,3.37,3766
+laion,image,1000,2,half_mupsi,fixed,0.95,2.5,999,14.31,15590
+laion,image,1000,2,half_split,fixed,0.95,2.5,999,13.20,14480
+laion,image,1000,2,half_clairvoyant,fixed,0.95,2.5,999,4.59,5122
+laion,image,1000,2,half_mupsi,fixed,0.99,2.5,999,49.08,53113
+laion,image,1000,2,half_split,fixed,0.99,2.5,999,44.50,48221
+laion,image,1000,2,half_clairvoyant,fixed,0.99,2.5,999,6.69,7456
+laion,image,1000,2,mu,fixed,0.9,,999,11.03,13287
+laion,image,1000,2,mu,per-query oracle,0.9,,999,4.30,5051
+laion,image,1000,2,mu,each query >= r,0.9,,999,14.81,17536
+laion,image,1000,2,mu,fixed,0.95,,999,26.76,32224
+laion,image,1000,2,mu,per-query oracle,0.95,,999,7.15,8463
+laion,image,1000,2,mu,each query >= r,0.95,,999,30.51,35440
+laion,image,1000,2,mu,fixed,0.99,,999,124.00,147425
+laion,image,1000,2,mu,per-query oracle,0.99,,999,16.61,19671
+laion,image,1000,2,mu,each query >= r,0.99,,999,30.51,35440
+laion,image,1000,2,clairvoyant,fixed,0.9,,999,3.18,3524
+laion,image,1000,2,clairvoyant,per-query oracle,0.9,,999,2.47,2651
+laion,image,1000,2,clairvoyant,each query >= r,0.9,,999,2.80,3147
+laion,image,1000,2,clairvoyant,fixed,0.95,,999,4.40,4856
+laion,image,1000,2,clairvoyant,per-query oracle,0.95,,999,2.96,3243
+laion,image,1000,2,clairvoyant,each query >= r,0.95,,999,3.46,4057
+laion,image,1000,2,clairvoyant,fixed,0.99,,999,6.62,7254
+laion,image,1000,2,clairvoyant,per-query oracle,0.99,,999,3.36,3843
+laion,image,1000,2,clairvoyant,each query >= r,0.99,,999,3.46,4057
+laion,image,1000,2,pseudo_rate_11_100,fixed,0.9,,999,5.94,6613
+laion,image,1000,2,pseudo_rate_11_100,fixed,0.95,,999,12.67,13837
+laion,image,1000,2,pseudo_rate_11_100,fixed,0.99,,999,43.00,45774
+laion,image,1000,2,mupsi,fixed,0.9,2.5,999,6.71,7337
+laion,image,1000,2,mupsi,per-query oracle,0.9,2.5,999,3.22,3544
+laion,image,1000,2,mupsi,each query >= r,0.9,2.5,999,7.16,7737
+laion,image,1000,2,mupsi,fixed,0.95,2.5,999,13.49,14708
+laion,image,1000,2,mupsi,per-query oracle,0.95,2.5,999,4.87,5313
+laion,image,1000,2,mupsi,each query >= r,0.95,2.5,999,15.22,16089
+laion,image,1000,2,mupsi,fixed,0.99,3,999,47.25,49927
+laion,image,1000,2,mupsi,per-query oracle,0.99,3,999,9.06,9516
+laion,image,1000,2,mupsi,each query >= r,0.99,3,999,15.13,15608
+laion,image,1000,2,gauss_rate,fixed,0.9,,999,6.75,7262
+laion,image,1000,2,gauss_rate,fixed,0.95,,999,13.97,14632
+laion,image,1000,2,gauss_rate,fixed,0.99,,999,50.00,50102
+laion,text,1000,2,half_mupsi,fixed,0.9,3.5,999,19.52,19784
+laion,text,1000,2,half_split,fixed,0.9,3.5,999,19.30,19724
+laion,text,1000,2,half_clairvoyant,fixed,0.9,3.5,999,4.95,5221
+laion,text,1000,2,half_mupsi,fixed,0.95,3.5,999,40.29,40713
+laion,text,1000,2,half_split,fixed,0.95,3.5,999,38.79,39293
+laion,text,1000,2,half_clairvoyant,fixed,0.95,3.5,999,6.12,6498
+laion,text,1000,2,half_mupsi,fixed,0.99,3.5,999,139.33,139595
+laion,text,1000,2,half_split,fixed,0.99,3.5,999,137.75,138058
+laion,text,1000,2,half_clairvoyant,fixed,0.99,3.5,999,7.87,8366
+laion,text,1000,2,mu,fixed,0.9,,999,35.32,39203
+laion,text,1000,2,mu,per-query oracle,0.9,,999,13.54,14842
+laion,text,1000,2,mu,each query >= r,0.9,,999,33.73,36429
+laion,text,1000,2,mu,fixed,0.95,,999,77.50,85531
+laion,text,1000,2,mu,per-query oracle,0.95,,999,23.54,25723
+laion,text,1000,2,mu,each query >= r,0.95,,999,80.20,85178
+laion,text,1000,2,mu,fixed,0.99,,999,260.00,277622
+laion,text,1000,2,mu,per-query oracle,0.99,,999,50.90,55007
+laion,text,1000,2,mu,each query >= r,0.99,,999,80.20,85178
+laion,text,1000,2,clairvoyant,fixed,0.9,,999,4.72,4991
+laion,text,1000,2,clairvoyant,per-query oracle,0.9,,999,3.85,3962
+laion,text,1000,2,clairvoyant,each query >= r,0.9,,999,3.99,4280
+laion,text,1000,2,clairvoyant,fixed,0.95,,999,5.85,6222
+laion,text,1000,2,clairvoyant,per-query oracle,0.95,,999,4.35,4634
+laion,text,1000,2,clairvoyant,each query >= r,0.95,,999,4.85,5496
+laion,text,1000,2,clairvoyant,fixed,0.99,,999,7.66,8170
+laion,text,1000,2,clairvoyant,per-query oracle,0.99,,999,4.75,5278
+laion,text,1000,2,clairvoyant,each query >= r,0.99,,999,4.85,5496
+laion,text,1000,2,pseudo_rate_11_100,fixed,0.9,,999,20.73,21627
+laion,text,1000,2,pseudo_rate_11_100,fixed,0.95,,999,40.15,42001
+laion,text,1000,2,pseudo_rate_11_100,fixed,0.99,,999,128.33,130625
+laion,text,1000,2,mupsi,fixed,0.9,3.5,999,17.12,17344
+laion,text,1000,2,mupsi,per-query oracle,0.9,3.5,999,7.92,8030
+laion,text,1000,2,mupsi,each query >= r,0.9,3.5,999,17.39,17325
+laion,text,1000,2,mupsi,fixed,0.95,3.5,999,35.81,36209
+laion,text,1000,2,mupsi,per-query oracle,0.95,3.5,999,12.87,12946
+laion,text,1000,2,mupsi,each query >= r,0.95,3.5,999,42.30,41909
+laion,text,1000,2,mupsi,fixed,0.99,3.5,999,125.00,125405
+laion,text,1000,2,mupsi,per-query oracle,0.99,3.5,999,26.89,26862
+laion,text,1000,2,mupsi,each query >= r,0.99,3.5,999,42.30,41909
+laion,text,1000,2,gauss_rate,fixed,0.9,,999,17.09,17198
+laion,text,1000,2,gauss_rate,fixed,0.95,,999,36.73,36375
+laion,text,1000,2,gauss_rate,fixed,0.99,,999,131.00,126572
+laion,image,2000,0,half_mupsi,fixed,0.9,2.5,500,5.16,11343
+laion,image,2000,0,half_split,fixed,0.9,2.5,500,5.63,12507
+laion,image,2000,0,half_clairvoyant,fixed,0.9,2.5,500,2.89,6382
+laion,image,2000,0,half_mupsi,fixed,0.95,2.5,500,9.81,21564
+laion,image,2000,0,half_split,fixed,0.95,2.5,500,9.39,20766
+laion,image,2000,0,half_clairvoyant,fixed,0.95,2.5,500,4.00,8847
+laion,image,2000,0,half_mupsi,fixed,0.99,2.5,500,34.42,74427
+laion,image,2000,0,half_split,fixed,0.99,2.5,500,32.63,70577
+laion,image,2000,0,half_clairvoyant,fixed,0.99,2.5,500,5.99,13315
+laion,image,2000,0,mu,fixed,0.9,,500,8.78,21315
+laion,image,2000,0,mu,per-query oracle,0.9,,500,3.38,7990
+laion,image,2000,0,mu,each query >= r,0.9,,500,9.26,22057
+laion,image,2000,0,mu,fixed,0.95,,500,19.58,47070
+laion,image,2000,0,mu,per-query oracle,0.95,,500,5.37,12817
+laion,image,2000,0,mu,each query >= r,0.95,,500,19.18,44850
+laion,image,2000,0,mu,fixed,0.99,,500,82.00,192252
+laion,image,2000,0,mu,per-query oracle,0.99,,500,10.90,26042
+laion,image,2000,0,mu,each query >= r,0.99,,500,19.18,44850
+laion,image,2000,0,clairvoyant,fixed,0.9,,500,2.75,6030
+laion,image,2000,0,clairvoyant,per-query oracle,0.9,,500,2.11,4495
+laion,image,2000,0,clairvoyant,each query >= r,0.9,,500,2.48,5542
+laion,image,2000,0,clairvoyant,fixed,0.95,,500,3.83,8372
+laion,image,2000,0,clairvoyant,per-query oracle,0.95,,500,2.58,5565
+laion,image,2000,0,clairvoyant,each query >= r,0.95,,500,3.08,7151
+laion,image,2000,0,clairvoyant,fixed,0.99,,500,5.81,12770
+laion,image,2000,0,clairvoyant,per-query oracle,0.99,,500,2.98,6743
+laion,image,2000,0,clairvoyant,each query >= r,0.99,,500,3.08,7151
+laion,image,2000,0,pseudo_rate_11_100,fixed,0.9,,500,4.43,9807
+laion,image,2000,0,pseudo_rate_11_100,fixed,0.95,,500,8.41,18407
+laion,image,2000,0,pseudo_rate_11_100,fixed,0.99,,500,27.44,58727
+laion,image,2000,0,mupsi,fixed,0.9,2.5,500,4.82,10615
+laion,image,2000,0,mupsi,per-query oracle,0.9,2.5,500,2.50,5479
+laion,image,2000,0,mupsi,each query >= r,0.9,2.5,500,5.14,11318
+laion,image,2000,0,mupsi,fixed,0.95,2.5,500,8.85,19420
+laion,image,2000,0,mupsi,per-query oracle,0.95,2.5,500,3.56,7852
+laion,image,2000,0,mupsi,each query >= r,0.95,2.5,500,10.16,22016
+laion,image,2000,0,mupsi,fixed,0.99,3,500,31.00,65591
+laion,image,2000,0,mupsi,per-query oracle,0.99,3,500,6.32,13517
+laion,image,2000,0,mupsi,each query >= r,0.99,3,500,10.11,21392
+laion,image,2000,0,gauss_rate,fixed,0.9,,500,4.89,10550
+laion,image,2000,0,gauss_rate,fixed,0.95,,500,9.24,19517
+laion,image,2000,0,gauss_rate,fixed,0.99,,500,32.80,65990
+laion,image,2000,0,sub16max,fixed,0.9,,7940,4.75,10468
+laion,image,2000,0,sub16max,fixed,0.95,,7940,8.54,18712
+laion,image,2000,0,sub16max,fixed,0.99,,7940,29.57,61055
+laion,image,2000,0,sub16_gauss_rate,fixed,0.9,,7940,4.23,9038
+laion,image,2000,0,sub16_gauss_rate,fixed,0.95,,7940,7.95,16656
+laion,image,2000,0,sub16_gauss_rate,fixed,0.99,,7940,24.43,50094
+laion,image,2000,0,glm_mu_sigma,fixed,0.9,,500,4.92,10580
+laion,image,2000,0,glm_mu_sigma,fixed,0.95,,500,9.37,19715
+laion,image,2000,0,glm_mu_sigma,fixed,0.99,,500,33.00,66079
+laion,image,2000,0,glm_+prop,fixed,0.9,,500,4.91,10543
+laion,image,2000,0,glm_+prop,fixed,0.95,,500,9.29,19586
+laion,image,2000,0,glm_+prop,fixed,0.99,,500,32.50,65146
+laion,image,2000,0,glm_+sub16,fixed,0.9,,7940,4.38,9466
+laion,image,2000,0,glm_+sub16,fixed,0.95,,7940,8.03,17040
+laion,image,2000,0,glm_+sub16,fixed,0.99,,7940,27.17,54725
+laion,image,2000,0,glm_+prop+sub16,fixed,0.9,,7940,4.36,9436
+laion,image,2000,0,glm_+prop+sub16,fixed,0.95,,7940,8.09,17170
+laion,image,2000,0,glm_+prop+sub16,fixed,0.99,,7940,27.43,55227
+laion,image,2000,0,mupsi+prop,fixed,0.9,2.5,500,4.82,10615
+laion,image,2000,0,mupsi+prop,fixed,0.95,2.5,500,8.85,19420
+laion,image,2000,0,mupsi+prop,fixed,0.99,3,500,31.67,68478
+laion,text,2000,0,half_mupsi,fixed,0.9,4,500,14.26,29651
+laion,text,2000,0,half_split,fixed,0.9,4,500,13.64,28673
+laion,text,2000,0,half_clairvoyant,fixed,0.9,4,500,4.37,9299
+laion,text,2000,0,half_mupsi,fixed,0.95,4,500,27.19,56545
+laion,text,2000,0,half_split,fixed,0.95,4,500,26.02,54290
+laion,text,2000,0,half_clairvoyant,fixed,0.95,4,500,5.53,11851
+laion,text,2000,0,half_mupsi,fixed,0.99,4,500,77.50,159847
+laion,text,2000,0,half_split,fixed,0.99,4,500,75.50,155845
+laion,text,2000,0,half_clairvoyant,fixed,0.99,4,500,7.38,15868
+laion,text,2000,0,mu,fixed,0.9,,500,25.20,59374
+laion,text,2000,0,mu,per-query oracle,0.9,,500,9.69,22518
+laion,text,2000,0,mu,each query >= r,0.9,,500,23.71,53210
+laion,text,2000,0,mu,fixed,0.95,,500,53.55,123589
+laion,text,2000,0,mu,per-query oracle,0.95,,500,16.49,38122
+laion,text,2000,0,mu,each query >= r,0.95,,500,50.81,111315
+laion,text,2000,0,mu,fixed,0.99,,500,197.00,426374
+laion,text,2000,0,mu,per-query oracle,0.99,,500,33.70,75751
+laion,text,2000,0,mu,each query >= r,0.99,,500,50.81,111315
+laion,text,2000,0,clairvoyant,fixed,0.9,,500,4.22,9002
+laion,text,2000,0,clairvoyant,per-query oracle,0.9,,500,3.39,6946
+laion,text,2000,0,clairvoyant,each query >= r,0.9,,500,3.58,7664
+laion,text,2000,0,clairvoyant,fixed,0.95,,500,5.35,11574
+laion,text,2000,0,clairvoyant,per-query oracle,0.95,,500,3.89,8224
+laion,text,2000,0,clairvoyant,each query >= r,0.95,,500,4.39,9943
+laion,text,2000,0,clairvoyant,fixed,0.99,,500,7.09,15445
+laion,text,2000,0,clairvoyant,per-query oracle,0.99,,500,4.29,9529
+laion,text,2000,0,clairvoyant,each query >= r,0.99,,500,4.39,9943
+laion,text,2000,0,pseudo_rate_11_100,fixed,0.9,,500,13.00,27793
+laion,text,2000,0,pseudo_rate_11_100,fixed,0.95,,500,26.95,58523
+laion,text,2000,0,pseudo_rate_11_100,fixed,0.99,,500,69.25,147121
+laion,text,2000,0,mupsi,fixed,0.9,3.5,500,12.71,26758
+laion,text,2000,0,mupsi,per-query oracle,0.9,3.5,500,6.03,12501
+laion,text,2000,0,mupsi,each query >= r,0.9,3.5,500,11.46,23673
+laion,text,2000,0,mupsi,fixed,0.95,4,500,25.25,52505
+laion,text,2000,0,mupsi,per-query oracle,0.95,4,500,9.51,19445
+laion,text,2000,0,mupsi,each query >= r,0.95,4,500,25.22,51346
+laion,text,2000,0,mupsi,fixed,0.99,4,500,68.20,141059
+laion,text,2000,0,mupsi,per-query oracle,0.99,4,500,17.52,35775
+laion,text,2000,0,mupsi,each query >= r,0.99,4,500,25.22,51346
+laion,text,2000,0,gauss_rate,fixed,0.9,,500,12.85,26756
+laion,text,2000,0,gauss_rate,fixed,0.95,,500,24.74,51745
+laion,text,2000,0,gauss_rate,fixed,0.99,,500,69.67,142244
+laion,text,2000,0,sub16max,fixed,0.9,,7940,14.00,28449
+laion,text,2000,0,sub16max,fixed,0.95,,7940,26.87,54542
+laion,text,2000,0,sub16max,fixed,0.99,,7940,75.75,153299
+laion,text,2000,0,sub16_gauss_rate,fixed,0.9,,7940,10.72,22119
+laion,text,2000,0,sub16_gauss_rate,fixed,0.95,,7940,21.74,43157
+laion,text,2000,0,sub16_gauss_rate,fixed,0.99,,7940,66.75,133863
+laion,text,2000,0,glm_mu_sigma,fixed,0.9,,500,13.19,27110
+laion,text,2000,0,glm_mu_sigma,fixed,0.95,,500,25.62,52362
+laion,text,2000,0,glm_mu_sigma,fixed,0.99,,500,72.00,144143
+laion,text,2000,0,glm_+prop,fixed,0.9,,500,13.22,27156
+laion,text,2000,0,glm_+prop,fixed,0.95,,500,25.72,52536
+laion,text,2000,0,glm_+prop,fixed,0.99,,500,72.00,144155
+laion,text,2000,0,glm_+sub16,fixed,0.9,,7940,11.05,22878
+laion,text,2000,0,glm_+sub16,fixed,0.95,,7940,22.13,45379
+laion,text,2000,0,glm_+sub16,fixed,0.99,,7940,65.29,130641
+laion,text,2000,0,glm_+prop+sub16,fixed,0.9,,7940,11.03,22839
+laion,text,2000,0,glm_+prop+sub16,fixed,0.95,,7940,22.23,45561
+laion,text,2000,0,glm_+prop+sub16,fixed,0.99,,7940,66.00,131976
+laion,text,2000,0,mupsi+prop,fixed,0.9,3.5,500,12.92,26834
+laion,text,2000,0,mupsi+prop,fixed,0.95,4,500,25.25,52505
+laion,text,2000,0,mupsi+prop,fixed,0.99,4,500,68.20,141059
+laion,image,2000,1,half_mupsi,fixed,0.9,2.5,500,5.08,11186
+laion,image,2000,1,half_split,fixed,0.9,2.5,500,5.49,12187
+laion,image,2000,1,half_clairvoyant,fixed,0.9,2.5,500,2.87,6304
+laion,image,2000,1,half_mupsi,fixed,0.95,2.5,500,9.79,21387
+laion,image,2000,1,half_split,fixed,0.95,2.5,500,9.48,20847
+laion,image,2000,1,half_clairvoyant,fixed,0.95,2.5,500,3.96,8740
+laion,image,2000,1,half_mupsi,fixed,0.99,2.5,500,32.67,70727
+laion,image,2000,1,half_split,fixed,0.99,2.5,500,29.60,64205
+laion,image,2000,1,half_clairvoyant,fixed,0.99,2.5,500,6.02,13340
+laion,image,2000,1,mu,fixed,0.9,,500,8.44,20175
+laion,image,2000,1,mu,per-query oracle,0.9,,500,3.33,7816
+laion,image,2000,1,mu,each query >= r,0.9,,500,9.64,22629
+laion,image,2000,1,mu,fixed,0.95,,500,18.15,43323
+laion,image,2000,1,mu,per-query oracle,0.95,,500,5.25,12431
+laion,image,2000,1,mu,each query >= r,0.95,,500,18.70,42980
+laion,image,2000,1,mu,fixed,0.99,,500,72.00,168413
+laion,image,2000,1,mu,per-query oracle,0.99,,500,10.68,25166
+laion,image,2000,1,mu,each query >= r,0.99,,500,18.70,42980
+laion,image,2000,1,clairvoyant,fixed,0.9,,500,2.71,5970
+laion,image,2000,1,clairvoyant,per-query oracle,0.9,,500,2.09,4484
+laion,image,2000,1,clairvoyant,each query >= r,0.9,,500,2.47,5518
+laion,image,2000,1,clairvoyant,fixed,0.95,,500,3.76,8247
+laion,image,2000,1,clairvoyant,per-query oracle,0.95,,500,2.57,5554
+laion,image,2000,1,clairvoyant,each query >= r,0.95,,500,3.07,7101
+laion,image,2000,1,clairvoyant,fixed,0.99,,500,5.84,12856
+laion,image,2000,1,clairvoyant,per-query oracle,0.99,,500,2.97,6706
+laion,image,2000,1,clairvoyant,each query >= r,0.99,,500,3.07,7101
+laion,image,2000,1,pseudo_rate_11_100,fixed,0.9,,500,4.32,9524
+laion,image,2000,1,pseudo_rate_11_100,fixed,0.95,,500,8.28,18042
+laion,image,2000,1,pseudo_rate_11_100,fixed,0.99,,500,26.14,56157
+laion,image,2000,1,mupsi,fixed,0.9,2,500,4.63,10371
+laion,image,2000,1,mupsi,per-query oracle,0.9,2,500,2.48,5480
+laion,image,2000,1,mupsi,each query >= r,0.9,2,500,5.29,11770
+laion,image,2000,1,mupsi,fixed,0.95,2.5,500,8.83,19331
+laion,image,2000,1,mupsi,per-query oracle,0.95,2.5,500,3.51,7696
+laion,image,2000,1,mupsi,each query >= r,0.95,2.5,500,9.91,21326
+laion,image,2000,1,mupsi,fixed,0.99,3.5,500,29.91,62323
+laion,image,2000,1,mupsi,per-query oracle,0.99,3.5,500,6.54,13792
+laion,image,2000,1,mupsi,each query >= r,0.99,3.5,500,10.37,21612
+laion,image,2000,1,gauss_rate,fixed,0.9,,500,4.76,10286
+laion,image,2000,1,gauss_rate,fixed,0.95,,500,9.16,19411
+laion,image,2000,1,gauss_rate,fixed,0.99,,500,29.92,60857
+laion,text,2000,1,half_mupsi,fixed,0.9,3.5,500,13.47,28399
+laion,text,2000,1,half_split,fixed,0.9,3.5,500,13.45,28591
+laion,text,2000,1,half_clairvoyant,fixed,0.9,3.5,500,4.39,9339
+laion,text,2000,1,half_mupsi,fixed,0.95,3.5,500,26.89,56388
+laion,text,2000,1,half_split,fixed,0.95,3.5,500,26.59,55887
+laion,text,2000,1,half_clairvoyant,fixed,0.95,3.5,500,5.57,12004
+laion,text,2000,1,half_mupsi,fixed,0.99,3.5,500,82.88,171081
+laion,text,2000,1,half_split,fixed,0.99,3.5,500,83.50,172338
+laion,text,2000,1,half_clairvoyant,fixed,0.99,3.5,500,7.43,16145
+laion,text,2000,1,mu,fixed,0.9,,500,26.30,59578
+laion,text,2000,1,mu,per-query oracle,0.9,,500,9.60,21554
+laion,text,2000,1,mu,each query >= r,0.9,,500,23.20,50819
+laion,text,2000,1,mu,fixed,0.95,,500,53.78,120119
+laion,text,2000,1,mu,per-query oracle,0.95,,500,16.22,36126
+laion,text,2000,1,mu,each query >= r,0.95,,500,50.66,109113
+laion,text,2000,1,mu,fixed,0.99,,500,178.00,381188
+laion,text,2000,1,mu,per-query oracle,0.99,,500,33.36,73127
+laion,text,2000,1,mu,each query >= r,0.99,,500,50.66,109113
+laion,text,2000,1,clairvoyant,fixed,0.9,,500,4.15,8824
+laion,text,2000,1,clairvoyant,per-query oracle,0.9,,500,3.39,6931
+laion,text,2000,1,clairvoyant,each query >= r,0.9,,500,3.58,7655
+laion,text,2000,1,clairvoyant,fixed,0.95,,500,5.31,11467
+laion,text,2000,1,clairvoyant,per-query oracle,0.95,,500,3.89,8234
+laion,text,2000,1,clairvoyant,each query >= r,0.95,,500,4.39,9885
+laion,text,2000,1,clairvoyant,fixed,0.99,,500,7.23,15755
+laion,text,2000,1,clairvoyant,per-query oracle,0.99,,500,4.29,9472
+laion,text,2000,1,clairvoyant,each query >= r,0.99,,500,4.39,9885
+laion,text,2000,1,pseudo_rate_11_100,fixed,0.9,,500,12.69,26839
+laion,text,2000,1,pseudo_rate_11_100,fixed,0.95,,500,26.96,57665
+laion,text,2000,1,pseudo_rate_11_100,fixed,0.99,,500,77.50,162176
+laion,text,2000,1,mupsi,fixed,0.9,4,500,12.37,25841
+laion,text,2000,1,mupsi,per-query oracle,0.9,4,500,5.85,12186
+laion,text,2000,1,mupsi,each query >= r,0.9,4,500,11.54,23756
+laion,text,2000,1,mupsi,fixed,0.95,3.5,500,23.94,50258
+laion,text,2000,1,mupsi,per-query oracle,0.95,3.5,500,9.07,19016
+laion,text,2000,1,mupsi,each query >= r,0.95,3.5,500,27.24,55946
+laion,text,2000,1,mupsi,fixed,0.99,3.5,500,74.88,154860
+laion,text,2000,1,mupsi,per-query oracle,0.99,3.5,500,17.94,37213
+laion,text,2000,1,mupsi,each query >= r,0.99,3.5,500,27.24,55946
+laion,text,2000,1,gauss_rate,fixed,0.9,,500,12.42,25778
+laion,text,2000,1,gauss_rate,fixed,0.95,,500,23.85,49793
+laion,text,2000,1,gauss_rate,fixed,0.99,,500,78.00,156640
+laion,image,2000,2,half_mupsi,fixed,0.9,2.5,500,5.34,11638
+laion,image,2000,2,half_split,fixed,0.9,2.5,500,5.77,12701
+laion,image,2000,2,half_clairvoyant,fixed,0.9,2.5,500,2.90,6375
+laion,image,2000,2,half_mupsi,fixed,0.95,2.5,500,10.38,22558
+laion,image,2000,2,half_split,fixed,0.95,2.5,500,9.78,21380
+laion,image,2000,2,half_clairvoyant,fixed,0.95,2.5,500,4.02,8805
+laion,image,2000,2,half_mupsi,fixed,0.99,2.5,500,34.05,73079
+laion,image,2000,2,half_split,fixed,0.99,2.5,500,32.17,69093
+laion,image,2000,2,half_clairvoyant,fixed,0.99,2.5,500,6.13,13490
+laion,image,2000,2,mu,fixed,0.9,,500,9.53,22574
+laion,image,2000,2,mu,per-query oracle,0.9,,500,3.51,8146
+laion,image,2000,2,mu,each query >= r,0.9,,500,9.82,22912
+laion,image,2000,2,mu,fixed,0.95,,500,20.52,48481
+laion,image,2000,2,mu,per-query oracle,0.95,,500,5.54,13001
+laion,image,2000,2,mu,each query >= r,0.95,,500,20.91,47823
+laion,image,2000,2,mu,fixed,0.99,,500,78.50,182431
+laion,image,2000,2,mu,per-query oracle,0.99,,500,11.73,27419
+laion,image,2000,2,mu,each query >= r,0.99,,500,20.91,47823
+laion,image,2000,2,clairvoyant,fixed,0.9,,500,2.78,6105
+laion,image,2000,2,clairvoyant,per-query oracle,0.9,,500,2.13,4566
+laion,image,2000,2,clairvoyant,each query >= r,0.9,,500,2.50,5555
+laion,image,2000,2,clairvoyant,fixed,0.95,,500,3.83,8376
+laion,image,2000,2,clairvoyant,per-query oracle,0.95,,500,2.60,5613
+laion,image,2000,2,clairvoyant,each query >= r,0.95,,500,3.10,7115
+laion,image,2000,2,clairvoyant,fixed,0.99,,500,6.05,13147
+laion,image,2000,2,clairvoyant,per-query oracle,0.99,,500,3.00,6721
+laion,image,2000,2,clairvoyant,each query >= r,0.99,,500,3.10,7115
+laion,image,2000,2,pseudo_rate_11_100,fixed,0.9,,500,4.36,9598
+laion,image,2000,2,pseudo_rate_11_100,fixed,0.95,,500,8.46,18379
+laion,image,2000,2,pseudo_rate_11_100,fixed,0.99,,500,27.67,58940
+laion,image,2000,2,mupsi,fixed,0.9,2.5,500,4.98,10840
+laion,image,2000,2,mupsi,per-query oracle,0.9,2.5,500,2.57,5595
+laion,image,2000,2,mupsi,each query >= r,0.9,2.5,500,5.30,11441
+laion,image,2000,2,mupsi,fixed,0.95,2.5,500,9.67,21021
+laion,image,2000,2,mupsi,per-query oracle,0.95,2.5,500,3.67,7975
+laion,image,2000,2,mupsi,each query >= r,0.95,2.5,500,10.85,23128
+laion,image,2000,2,mupsi,fixed,0.99,2.5,500,32.50,69771
+laion,image,2000,2,mupsi,per-query oracle,0.99,2.5,500,6.50,14043
+laion,image,2000,2,mupsi,each query >= r,0.99,2.5,500,10.85,23128
+laion,image,2000,2,gauss_rate,fixed,0.9,,500,4.98,10702
+laion,image,2000,2,gauss_rate,fixed,0.95,,500,10.02,21081
+laion,image,2000,2,gauss_rate,fixed,0.99,,500,36.50,73262
+laion,text,2000,2,half_mupsi,fixed,0.9,4,500,14.28,29389
+laion,text,2000,2,half_split,fixed,0.9,4,500,13.95,29028
+laion,text,2000,2,half_clairvoyant,fixed,0.9,4,500,4.39,9335
+laion,text,2000,2,half_mupsi,fixed,0.95,4,500,27.04,55429
+laion,text,2000,2,half_split,fixed,0.95,4,500,26.37,54224
+laion,text,2000,2,half_clairvoyant,fixed,0.95,4,500,5.59,11942
+laion,text,2000,2,half_mupsi,fixed,0.99,4,500,85.33,172696
+laion,text,2000,2,half_split,fixed,0.99,4,500,84.67,171396
+laion,text,2000,2,half_clairvoyant,fixed,0.99,4,500,7.48,15956
+laion,text,2000,2,mu,fixed,0.9,,500,27.04,59818
+laion,text,2000,2,mu,per-query oracle,0.9,,500,10.19,22319
+laion,text,2000,2,mu,each query >= r,0.9,,500,23.88,51409
+laion,text,2000,2,mu,fixed,0.95,,500,59.12,129929
+laion,text,2000,2,mu,per-query oracle,0.95,,500,17.69,38449
+laion,text,2000,2,mu,each query >= r,0.95,,500,52.56,111633
+laion,text,2000,2,mu,fixed,0.99,,500,176.00,372508
+laion,text,2000,2,mu,per-query oracle,0.99,,500,35.88,77237
+laion,text,2000,2,mu,each query >= r,0.99,,500,52.56,111633
+laion,text,2000,2,clairvoyant,fixed,0.9,,500,4.14,8841
+laion,text,2000,2,clairvoyant,per-query oracle,0.9,,500,3.39,6982
+laion,text,2000,2,clairvoyant,each query >= r,0.9,,500,3.55,7649
+laion,text,2000,2,clairvoyant,fixed,0.95,,500,5.32,11426
+laion,text,2000,2,clairvoyant,per-query oracle,0.95,,500,3.88,8219
+laion,text,2000,2,clairvoyant,each query >= r,0.95,,500,4.38,9877
+laion,text,2000,2,clairvoyant,fixed,0.99,,500,7.16,15405
+laion,text,2000,2,clairvoyant,per-query oracle,0.99,,500,4.28,9458
+laion,text,2000,2,clairvoyant,each query >= r,0.99,,500,4.38,9877
+laion,text,2000,2,pseudo_rate_11_100,fixed,0.9,,500,13.18,27840
+laion,text,2000,2,pseudo_rate_11_100,fixed,0.95,,500,26.86,56809
+laion,text,2000,2,pseudo_rate_11_100,fixed,0.99,,500,78.50,162247
+laion,text,2000,2,mupsi,fixed,0.9,3.5,500,12.61,26226
+laion,text,2000,2,mupsi,per-query oracle,0.9,3.5,500,5.97,12500
+laion,text,2000,2,mupsi,each query >= r,0.9,3.5,500,11.36,23327
+laion,text,2000,2,mupsi,fixed,0.95,4,500,24.70,50699
+laion,text,2000,2,mupsi,per-query oracle,0.95,4,500,9.41,19352
+laion,text,2000,2,mupsi,each query >= r,0.95,4,500,26.63,53512
+laion,text,2000,2,mupsi,fixed,0.99,4,500,75.67,153485
+laion,text,2000,2,mupsi,per-query oracle,0.99,4,500,17.91,36294
+laion,text,2000,2,mupsi,each query >= r,0.99,4,500,26.63,53512
+laion,text,2000,2,gauss_rate,fixed,0.9,,500,12.73,26235
+laion,text,2000,2,gauss_rate,fixed,0.95,,500,24.69,50349
+laion,text,2000,2,gauss_rate,fixed,0.99,,500,76.00,152678
+laion,image,2000,3,half_mupsi,fixed,0.9,2.5,500,5.36,12153
+laion,image,2000,3,half_split,fixed,0.9,2.5,500,5.74,13148
+laion,image,2000,3,half_clairvoyant,fixed,0.9,2.5,500,2.86,6543
+laion,image,2000,3,half_mupsi,fixed,0.95,2.5,500,9.36,21196
+laion,image,2000,3,half_split,fixed,0.95,2.5,500,9.43,21446
+laion,image,2000,3,half_clairvoyant,fixed,0.95,2.5,500,3.96,9040
+laion,image,2000,3,half_mupsi,fixed,0.99,2.5,500,31.70,71432
+laion,image,2000,3,half_split,fixed,0.99,2.5,500,30.03,67690
+laion,image,2000,3,half_clairvoyant,fixed,0.99,2.5,500,6.08,13931
+laion,image,2000,3,mu,fixed,0.9,,500,8.62,21576
+laion,image,2000,3,mu,per-query oracle,0.9,,500,3.40,8176
+laion,image,2000,3,mu,each query >= r,0.9,,500,8.74,21613
+laion,image,2000,3,mu,fixed,0.95,,500,18.03,45172
+laion,image,2000,3,mu,per-query oracle,0.95,,500,5.28,12821
+laion,image,2000,3,mu,each query >= r,0.95,,500,17.68,43039
+laion,image,2000,3,mu,fixed,0.99,,500,70.00,175658
+laion,image,2000,3,mu,per-query oracle,0.99,,500,10.54,25923
+laion,image,2000,3,mu,each query >= r,0.99,,500,17.68,43039
+laion,image,2000,3,clairvoyant,fixed,0.9,,500,2.69,6150
+laion,image,2000,3,clairvoyant,per-query oracle,0.9,,500,2.10,4544
+laion,image,2000,3,clairvoyant,each query >= r,0.9,,500,2.46,5601
+laion,image,2000,3,clairvoyant,fixed,0.95,,500,3.74,8499
+laion,image,2000,3,clairvoyant,per-query oracle,0.95,,500,2.56,5620
+laion,image,2000,3,clairvoyant,each query >= r,0.95,,500,3.06,7221
+laion,image,2000,3,clairvoyant,fixed,0.99,,500,5.83,13192
+laion,image,2000,3,clairvoyant,per-query oracle,0.99,,500,2.96,6803
+laion,image,2000,3,clairvoyant,each query >= r,0.99,,500,3.06,7221
+laion,image,2000,3,pseudo_rate_11_100,fixed,0.9,,500,4.48,10189
+laion,image,2000,3,pseudo_rate_11_100,fixed,0.95,,500,8.43,18965
+laion,image,2000,3,pseudo_rate_11_100,fixed,0.99,,500,25.67,57143
+laion,image,2000,3,mupsi,fixed,0.9,2.5,500,4.95,11249
+laion,image,2000,3,mupsi,per-query oracle,0.9,2.5,500,2.53,5620
+laion,image,2000,3,mupsi,each query >= r,0.9,2.5,500,4.94,11111
+laion,image,2000,3,mupsi,fixed,0.95,2.5,500,8.64,19593
+laion,image,2000,3,mupsi,per-query oracle,0.95,2.5,500,3.53,7924
+laion,image,2000,3,mupsi,each query >= r,0.95,2.5,500,9.27,20588
+laion,image,2000,3,mupsi,fixed,0.99,3,500,27.00,59462
+laion,image,2000,3,mupsi,per-query oracle,0.99,3,500,6.02,13259
+laion,image,2000,3,mupsi,each query >= r,0.99,3,500,9.30,20209
+laion,image,2000,3,gauss_rate,fixed,0.9,,500,4.90,10931
+laion,image,2000,3,gauss_rate,fixed,0.95,,500,8.93,19489
+laion,image,2000,3,gauss_rate,fixed,0.99,,500,30.00,62702
+laion,text,2000,3,half_mupsi,fixed,0.9,4,500,14.64,30752
+laion,text,2000,3,half_split,fixed,0.9,4,500,14.25,30318
+laion,text,2000,3,half_clairvoyant,fixed,0.9,4,500,4.32,9449
+laion,text,2000,3,half_mupsi,fixed,0.95,4,500,29.07,60638
+laion,text,2000,3,half_split,fixed,0.95,4,500,27.32,57217
+laion,text,2000,3,half_clairvoyant,fixed,0.95,4,500,5.51,12152
+laion,text,2000,3,half_mupsi,fixed,0.99,4,500,84.23,172400
+laion,text,2000,3,half_split,fixed,0.99,4,500,83.00,169996
+laion,text,2000,3,half_clairvoyant,fixed,0.99,4,500,7.42,16335
+laion,text,2000,3,mu,fixed,0.9,,500,26.08,61026
+laion,text,2000,3,mu,per-query oracle,0.9,,500,9.75,22403
+laion,text,2000,3,mu,each query >= r,0.9,,500,23.30,51974
+laion,text,2000,3,mu,fixed,0.95,,500,54.94,126229
+laion,text,2000,3,mu,per-query oracle,0.95,,500,16.92,38500
+laion,text,2000,3,mu,each query >= r,0.95,,500,52.14,114019
+laion,text,2000,3,mu,fixed,0.99,,500,183.50,398069
+laion,text,2000,3,mu,per-query oracle,0.99,,500,35.11,78129
+laion,text,2000,3,mu,each query >= r,0.99,,500,52.14,114019
+laion,text,2000,3,clairvoyant,fixed,0.9,,500,4.13,9048
+laion,text,2000,3,clairvoyant,per-query oracle,0.9,,500,3.40,7040
+laion,text,2000,3,clairvoyant,each query >= r,0.9,,500,3.57,7801
+laion,text,2000,3,clairvoyant,fixed,0.95,,500,5.32,11764
+laion,text,2000,3,clairvoyant,per-query oracle,0.95,,500,3.89,8347
+laion,text,2000,3,clairvoyant,each query >= r,0.95,,500,4.39,10106
+laion,text,2000,3,clairvoyant,fixed,0.99,,500,7.23,16069
+laion,text,2000,3,clairvoyant,per-query oracle,0.99,,500,4.29,9653
+laion,text,2000,3,clairvoyant,each query >= r,0.99,,500,4.39,10106
+laion,text,2000,3,pseudo_rate_11_100,fixed,0.9,,500,13.84,30024
+laion,text,2000,3,pseudo_rate_11_100,fixed,0.95,,500,28.43,61982
+laion,text,2000,3,pseudo_rate_11_100,fixed,0.99,,500,73.00,154218
+laion,text,2000,3,mupsi,fixed,0.9,3.5,500,13.43,28654
+laion,text,2000,3,mupsi,per-query oracle,0.9,3.5,500,6.16,12957
+laion,text,2000,3,mupsi,each query >= r,0.9,3.5,500,12.35,25610
+laion,text,2000,3,mupsi,fixed,0.95,4,500,26.11,54520
+laion,text,2000,3,mupsi,per-query oracle,0.95,4,500,10.00,20735
+laion,text,2000,3,mupsi,each query >= r,0.95,4,500,27.50,55803
+laion,text,2000,3,mupsi,fixed,0.99,5,500,79.00,158612
+laion,text,2000,3,mupsi,per-query oracle,0.99,5,500,19.89,39734
+laion,text,2000,3,mupsi,each query >= r,0.99,5,500,28.48,56708
+laion,text,2000,3,gauss_rate,fixed,0.9,,500,13.35,28540
+laion,text,2000,3,gauss_rate,fixed,0.95,,500,26.47,54736
+laion,text,2000,3,gauss_rate,fixed,0.99,,500,77.67,155229
+laion,image,2000,4,half_mupsi,fixed,0.9,2.5,500,5.53,12246
+laion,image,2000,4,half_split,fixed,0.9,2.5,500,5.92,13184
+laion,image,2000,4,half_clairvoyant,fixed,0.9,2.5,500,2.90,6437
+laion,image,2000,4,half_mupsi,fixed,0.95,2.5,500,10.47,22866
+laion,image,2000,4,half_split,fixed,0.95,2.5,500,10.13,22229
+laion,image,2000,4,half_clairvoyant,fixed,0.95,2.5,500,4.04,8951
+laion,image,2000,4,half_mupsi,fixed,0.99,2.5,500,33.43,72327
+laion,image,2000,4,half_split,fixed,0.99,2.5,500,31.95,69156
+laion,image,2000,4,half_clairvoyant,fixed,0.99,2.5,500,6.06,13490
+laion,image,2000,4,mu,fixed,0.9,,500,9.20,22174
+laion,image,2000,4,mu,per-query oracle,0.9,,500,3.58,8481
+laion,image,2000,4,mu,each query >= r,0.9,,500,9.86,23408
+laion,image,2000,4,mu,fixed,0.95,,500,19.82,47265
+laion,image,2000,4,mu,per-query oracle,0.95,,500,5.69,13537
+laion,image,2000,4,mu,each query >= r,0.95,,500,20.57,47635
+laion,image,2000,4,mu,fixed,0.99,,500,85.14,198958
+laion,image,2000,4,mu,per-query oracle,0.99,,500,11.91,28270
+laion,image,2000,4,mu,each query >= r,0.99,,500,20.57,47635
+laion,image,2000,4,clairvoyant,fixed,0.9,,500,2.86,6282
+laion,image,2000,4,clairvoyant,per-query oracle,0.9,,500,2.21,4713
+laion,image,2000,4,clairvoyant,each query >= r,0.9,,500,2.57,5693
+laion,image,2000,4,clairvoyant,fixed,0.95,,500,3.98,8707
+laion,image,2000,4,clairvoyant,per-query oracle,0.95,,500,2.70,5795
+laion,image,2000,4,clairvoyant,each query >= r,0.95,,500,3.20,7319
+laion,image,2000,4,clairvoyant,fixed,0.99,,500,6.05,13248
+laion,image,2000,4,clairvoyant,per-query oracle,0.99,,500,3.10,6948
+laion,image,2000,4,clairvoyant,each query >= r,0.99,,500,3.20,7319
+laion,image,2000,4,pseudo_rate_11_100,fixed,0.9,,500,4.85,10694
+laion,image,2000,4,pseudo_rate_11_100,fixed,0.95,,500,9.10,19887
+laion,image,2000,4,pseudo_rate_11_100,fixed,0.99,,500,27.78,59459
+laion,image,2000,4,mupsi,fixed,0.9,2.5,500,5.22,11558
+laion,image,2000,4,mupsi,per-query oracle,0.9,2.5,500,2.68,5902
+laion,image,2000,4,mupsi,each query >= r,0.9,2.5,500,5.39,11831
+laion,image,2000,4,mupsi,fixed,0.95,2.5,500,9.79,21402
+laion,image,2000,4,mupsi,per-query oracle,0.95,2.5,500,3.83,8438
+laion,image,2000,4,mupsi,each query >= r,0.95,2.5,500,11.10,23799
+laion,image,2000,4,mupsi,fixed,0.99,3,500,33.67,71325
+laion,image,2000,4,mupsi,per-query oracle,0.99,3,500,6.76,14453
+laion,image,2000,4,mupsi,each query >= r,0.99,3,500,11.11,23321
+laion,image,2000,4,gauss_rate,fixed,0.9,,500,5.33,11536
+laion,image,2000,4,gauss_rate,fixed,0.95,,500,10.37,21876
+laion,image,2000,4,gauss_rate,fixed,0.99,,500,37.00,74267
+laion,text,2000,4,half_mupsi,fixed,0.9,3.5,500,13.78,29501
+laion,text,2000,4,half_split,fixed,0.9,3.5,500,13.64,29453
+laion,text,2000,4,half_clairvoyant,fixed,0.9,3.5,500,4.43,9539
+laion,text,2000,4,half_mupsi,fixed,0.95,3.5,500,27.60,58497
+laion,text,2000,4,half_split,fixed,0.95,3.5,500,26.58,56513
+laion,text,2000,4,half_clairvoyant,fixed,0.95,3.5,500,5.60,12234
+laion,text,2000,4,half_mupsi,fixed,0.99,3.5,500,81.54,168101
+laion,text,2000,4,half_split,fixed,0.99,3.5,500,81.07,167206
+laion,text,2000,4,half_clairvoyant,fixed,0.99,3.5,500,7.51,16537
+laion,text,2000,4,mu,fixed,0.9,,500,26.57,60897
+laion,text,2000,4,mu,per-query oracle,0.9,,500,9.81,22117
+laion,text,2000,4,mu,each query >= r,0.9,,500,23.90,52166
+laion,text,2000,4,mu,fixed,0.95,,500,56.56,127347
+laion,text,2000,4,mu,per-query oracle,0.95,,500,17.04,38043
+laion,text,2000,4,mu,each query >= r,0.95,,500,53.22,114019
+laion,text,2000,4,mu,fixed,0.99,,500,192.00,408882
+laion,text,2000,4,mu,per-query oracle,0.99,,500,34.93,76405
+laion,text,2000,4,mu,each query >= r,0.99,,500,53.22,114019
+laion,text,2000,4,clairvoyant,fixed,0.9,,500,4.21,9066
+laion,text,2000,4,clairvoyant,per-query oracle,0.9,,500,3.42,6978
+laion,text,2000,4,clairvoyant,each query >= r,0.9,,500,3.60,7684
+laion,text,2000,4,clairvoyant,fixed,0.95,,500,5.38,11724
+laion,text,2000,4,clairvoyant,per-query oracle,0.95,,500,3.92,8236
+laion,text,2000,4,clairvoyant,each query >= r,0.95,,500,4.42,9895
+laion,text,2000,4,clairvoyant,fixed,0.99,,500,7.30,16069
+laion,text,2000,4,clairvoyant,per-query oracle,0.99,,500,4.32,9506
+laion,text,2000,4,clairvoyant,each query >= r,0.99,,500,4.42,9895
+laion,text,2000,4,pseudo_rate_11_100,fixed,0.9,,500,13.83,29705
+laion,text,2000,4,pseudo_rate_11_100,fixed,0.95,,500,27.96,60465
+laion,text,2000,4,pseudo_rate_11_100,fixed,0.99,,500,70.50,148059
+laion,text,2000,4,mupsi,fixed,0.9,3.5,500,13.03,27879
+laion,text,2000,4,mupsi,per-query oracle,0.9,3.5,500,5.94,12644
+laion,text,2000,4,mupsi,each query >= r,0.9,3.5,500,11.45,23858
+laion,text,2000,4,mupsi,fixed,0.95,3.5,500,25.36,53864
+laion,text,2000,4,mupsi,per-query oracle,0.95,3.5,500,9.39,19761
+laion,text,2000,4,mupsi,each query >= r,0.95,3.5,500,27.01,55274
+laion,text,2000,4,mupsi,fixed,0.99,4,500,69.33,142179
+laion,text,2000,4,mupsi,per-query oracle,0.99,4,500,17.86,36766
+laion,text,2000,4,mupsi,each query >= r,0.99,4,500,26.90,54631
+laion,text,2000,4,gauss_rate,fixed,0.9,,500,12.96,27810
+laion,text,2000,4,gauss_rate,fixed,0.95,,500,25.52,53853
+laion,text,2000,4,gauss_rate,fixed,0.99,,500,68.67,139344
+laion,image,2000,5,half_mupsi,fixed,0.9,2.5,500,5.10,11299
+laion,image,2000,5,half_split,fixed,0.9,2.5,500,5.71,12779
+laion,image,2000,5,half_clairvoyant,fixed,0.9,2.5,500,2.87,6376
+laion,image,2000,5,half_mupsi,fixed,0.95,2.5,500,9.82,21785
+laion,image,2000,5,half_split,fixed,0.95,2.5,500,9.41,21007
+laion,image,2000,5,half_clairvoyant,fixed,0.95,2.5,500,3.95,8801
+laion,image,2000,5,half_mupsi,fixed,0.99,2.5,500,31.11,69172
+laion,image,2000,5,half_split,fixed,0.99,2.5,500,28.25,62832
+laion,image,2000,5,half_clairvoyant,fixed,0.99,2.5,500,6.05,13538
+laion,image,2000,5,mu,fixed,0.9,,500,8.27,20570
+laion,image,2000,5,mu,per-query oracle,0.9,,500,3.33,7976
+laion,image,2000,5,mu,each query >= r,0.9,,500,9.12,22563
+laion,image,2000,5,mu,fixed,0.95,,500,18.82,47081
+laion,image,2000,5,mu,per-query oracle,0.95,,500,5.33,13002
+laion,image,2000,5,mu,each query >= r,0.95,,500,18.71,45224
+laion,image,2000,5,mu,fixed,0.99,,500,74.20,183784
+laion,image,2000,5,mu,per-query oracle,0.99,,500,10.98,27025
+laion,image,2000,5,mu,each query >= r,0.99,,500,18.71,45224
+laion,image,2000,5,clairvoyant,fixed,0.9,,500,2.75,6100
+laion,image,2000,5,clairvoyant,per-query oracle,0.9,,500,2.13,4545
+laion,image,2000,5,clairvoyant,each query >= r,0.9,,500,2.50,5574
+laion,image,2000,5,clairvoyant,fixed,0.95,,500,3.84,8480
+laion,image,2000,5,clairvoyant,per-query oracle,0.95,,500,2.60,5590
+laion,image,2000,5,clairvoyant,each query >= r,0.95,,500,3.10,7142
+laion,image,2000,5,clairvoyant,fixed,0.99,,500,5.87,12937
+laion,image,2000,5,clairvoyant,per-query oracle,0.99,,500,3.00,6747
+laion,image,2000,5,clairvoyant,each query >= r,0.99,,500,3.10,7142
+laion,image,2000,5,pseudo_rate_11_100,fixed,0.9,,500,4.32,9614
+laion,image,2000,5,pseudo_rate_11_100,fixed,0.95,,500,8.39,18496
+laion,image,2000,5,pseudo_rate_11_100,fixed,0.99,,500,28.40,62136
+laion,image,2000,5,mupsi,fixed,0.9,2.5,500,4.81,10655
+laion,image,2000,5,mupsi,per-query oracle,0.9,2.5,500,2.54,5538
+laion,image,2000,5,mupsi,each query >= r,0.9,2.5,500,5.14,11272
+laion,image,2000,5,mupsi,fixed,0.95,2.5,500,9.06,20088
+laion,image,2000,5,mupsi,per-query oracle,0.95,2.5,500,3.64,7965
+laion,image,2000,5,mupsi,each query >= r,0.95,2.5,500,10.03,21674
+laion,image,2000,5,mupsi,fixed,0.99,2.5,500,27.38,60865
+laion,image,2000,5,mupsi,per-query oracle,0.99,2.5,500,6.31,13783
+laion,image,2000,5,mupsi,each query >= r,0.99,2.5,500,10.03,21674
+laion,image,2000,5,gauss_rate,fixed,0.9,,500,4.90,10636
+laion,image,2000,5,gauss_rate,fixed,0.95,,500,9.68,20577
+laion,image,2000,5,gauss_rate,fixed,0.99,,500,33.22,67851
+laion,text,2000,5,half_mupsi,fixed,0.9,4,500,14.69,30994
+laion,text,2000,5,half_split,fixed,0.9,4,500,14.13,30136
+laion,text,2000,5,half_clairvoyant,fixed,0.9,4,500,4.39,9388
+laion,text,2000,5,half_mupsi,fixed,0.95,4,500,28.36,59410
+laion,text,2000,5,half_split,fixed,0.95,4,500,27.39,57558
+laion,text,2000,5,half_clairvoyant,fixed,0.95,4,500,5.55,12018
+laion,text,2000,5,half_mupsi,fixed,0.99,4,500,81.50,166172
+laion,text,2000,5,half_split,fixed,0.99,4,500,79.83,162927
+laion,text,2000,5,half_clairvoyant,fixed,0.99,4,500,7.41,16203
+laion,text,2000,5,mu,fixed,0.9,,500,25.06,59061
+laion,text,2000,5,mu,per-query oracle,0.9,,500,9.43,21518
+laion,text,2000,5,mu,each query >= r,0.9,,500,23.27,51299
+laion,text,2000,5,mu,fixed,0.95,,500,52.31,120333
+laion,text,2000,5,mu,per-query oracle,0.95,,500,16.25,36740
+laion,text,2000,5,mu,each query >= r,0.95,,500,48.41,105758
+laion,text,2000,5,mu,fixed,0.99,,500,170.00,369957
+laion,text,2000,5,mu,per-query oracle,0.99,,500,33.10,73569
+laion,text,2000,5,mu,each query >= r,0.99,,500,48.41,105758
+laion,text,2000,5,clairvoyant,fixed,0.9,,500,4.18,8928
+laion,text,2000,5,clairvoyant,per-query oracle,0.9,,500,3.41,6847
+laion,text,2000,5,clairvoyant,each query >= r,0.9,,500,3.59,7631
+laion,text,2000,5,clairvoyant,fixed,0.95,,500,5.38,11661
+laion,text,2000,5,clairvoyant,per-query oracle,0.95,,500,3.90,8163
+laion,text,2000,5,clairvoyant,each query >= r,0.95,,500,4.40,9827
+laion,text,2000,5,clairvoyant,fixed,0.99,,500,7.34,16135
+laion,text,2000,5,clairvoyant,per-query oracle,0.99,,500,4.30,9414
+laion,text,2000,5,clairvoyant,each query >= r,0.99,,500,4.40,9827
+laion,text,2000,5,pseudo_rate_11_100,fixed,0.9,,500,12.89,27567
+laion,text,2000,5,pseudo_rate_11_100,fixed,0.95,,500,27.17,58981
+laion,text,2000,5,pseudo_rate_11_100,fixed,0.99,,500,69.50,146435
+laion,text,2000,5,mupsi,fixed,0.9,3,500,12.66,27403
+laion,text,2000,5,mupsi,per-query oracle,0.9,3,500,5.85,12344
+laion,text,2000,5,mupsi,each query >= r,0.9,3,500,11.41,23794
+laion,text,2000,5,mupsi,fixed,0.95,4,500,25.40,53264
+laion,text,2000,5,mupsi,per-query oracle,0.95,4,500,9.52,19548
+laion,text,2000,5,mupsi,each query >= r,0.95,4,500,26.17,52702
+laion,text,2000,5,mupsi,fixed,0.99,4,500,70.75,144928
+laion,text,2000,5,mupsi,per-query oracle,0.99,4,500,17.93,36477
+laion,text,2000,5,mupsi,each query >= r,0.99,4,500,26.17,52702
+laion,text,2000,5,gauss_rate,fixed,0.9,,500,12.78,27412
+laion,text,2000,5,gauss_rate,fixed,0.95,,500,25.74,53535
+laion,text,2000,5,gauss_rate,fixed,0.99,,500,72.00,145469
+laion,image,2000,6,half_mupsi,fixed,0.9,2.5,500,5.11,11306
+laion,image,2000,6,half_split,fixed,0.9,2.5,500,5.73,12747
+laion,image,2000,6,half_clairvoyant,fixed,0.9,2.5,500,2.87,6360
+laion,image,2000,6,half_mupsi,fixed,0.95,2.5,500,9.46,20903
+laion,image,2000,6,half_split,fixed,0.95,2.5,500,9.38,20827
+laion,image,2000,6,half_clairvoyant,fixed,0.95,2.5,500,3.98,8813
+laion,image,2000,6,half_mupsi,fixed,0.99,2.5,500,30.36,66923
+laion,image,2000,6,half_split,fixed,0.99,2.5,500,29.53,65103
+laion,image,2000,6,half_clairvoyant,fixed,0.99,2.5,500,6.16,13698
+laion,image,2000,6,mu,fixed,0.9,,500,8.56,21049
+laion,image,2000,6,mu,per-query oracle,0.9,,500,3.36,7880
+laion,image,2000,6,mu,each query >= r,0.9,,500,8.73,21262
+laion,image,2000,6,mu,fixed,0.95,,500,17.36,42825
+laion,image,2000,6,mu,per-query oracle,0.95,,500,5.12,12232
+laion,image,2000,6,mu,each query >= r,0.95,,500,18.26,43607
+laion,image,2000,6,mu,fixed,0.99,,500,65.50,161272
+laion,image,2000,6,mu,per-query oracle,0.99,,500,10.94,26430
+laion,image,2000,6,mu,each query >= r,0.99,,500,18.26,43607
+laion,image,2000,6,clairvoyant,fixed,0.9,,500,2.76,6101
+laion,image,2000,6,clairvoyant,per-query oracle,0.9,,500,2.14,4534
+laion,image,2000,6,clairvoyant,each query >= r,0.9,,500,2.52,5585
+laion,image,2000,6,clairvoyant,fixed,0.95,,500,3.84,8459
+laion,image,2000,6,clairvoyant,per-query oracle,0.95,,500,2.62,5604
+laion,image,2000,6,clairvoyant,each query >= r,0.95,,500,3.12,7154
+laion,image,2000,6,clairvoyant,fixed,0.99,,500,5.97,13121
+laion,image,2000,6,clairvoyant,per-query oracle,0.99,,500,3.02,6764
+laion,image,2000,6,clairvoyant,each query >= r,0.99,,500,3.12,7154
+laion,image,2000,6,pseudo_rate_11_100,fixed,0.9,,500,4.31,9632
+laion,image,2000,6,pseudo_rate_11_100,fixed,0.95,,500,8.69,19104
+laion,image,2000,6,pseudo_rate_11_100,fixed,0.99,,500,26.40,57444
+laion,image,2000,6,mupsi,fixed,0.9,2.5,500,4.80,10632
+laion,image,2000,6,mupsi,per-query oracle,0.9,2.5,500,2.58,5566
+laion,image,2000,6,mupsi,each query >= r,0.9,2.5,500,5.09,11087
+laion,image,2000,6,mupsi,fixed,0.95,2.5,500,8.81,19467
+laion,image,2000,6,mupsi,per-query oracle,0.95,2.5,500,3.60,7866
+laion,image,2000,6,mupsi,each query >= r,0.95,2.5,500,9.93,21439
+laion,image,2000,6,mupsi,fixed,0.99,3,500,29.00,62473
+laion,image,2000,6,mupsi,per-query oracle,0.99,3,500,6.22,13277
+laion,image,2000,6,mupsi,each query >= r,0.99,3,500,9.86,20803
+laion,image,2000,6,gauss_rate,fixed,0.9,,500,4.81,10475
+laion,image,2000,6,gauss_rate,fixed,0.95,,500,8.94,19071
+laion,image,2000,6,gauss_rate,fixed,0.99,,500,31.22,63761
+laion,text,2000,6,half_mupsi,fixed,0.9,4,500,14.96,31527
+laion,text,2000,6,half_split,fixed,0.9,4,500,14.25,30336
+laion,text,2000,6,half_clairvoyant,fixed,0.9,4,500,4.41,9434
+laion,text,2000,6,half_mupsi,fixed,0.95,4,500,29.05,60858
+laion,text,2000,6,half_split,fixed,0.95,4,500,28.14,59063
+laion,text,2000,6,half_clairvoyant,fixed,0.95,4,500,5.55,12027
+laion,text,2000,6,half_mupsi,fixed,0.99,4,500,84.08,171717
+laion,text,2000,6,half_split,fixed,0.99,4,500,82.98,169545
+laion,text,2000,6,half_clairvoyant,fixed,0.99,4,500,7.42,16126
+laion,text,2000,6,mu,fixed,0.9,,500,25.94,60902
+laion,text,2000,6,mu,per-query oracle,0.9,,500,9.82,22498
+laion,text,2000,6,mu,each query >= r,0.9,,500,22.56,50384
+laion,text,2000,6,mu,fixed,0.95,,500,54.15,124798
+laion,text,2000,6,mu,per-query oracle,0.95,,500,16.96,38538
+laion,text,2000,6,mu,each query >= r,0.95,,500,49.98,108961
+laion,text,2000,6,mu,fixed,0.99,,500,167.25,364650
+laion,text,2000,6,mu,per-query oracle,0.99,,500,33.11,73842
+laion,text,2000,6,mu,each query >= r,0.99,,500,49.98,108961
+laion,text,2000,6,clairvoyant,fixed,0.9,,500,4.23,9064
+laion,text,2000,6,clairvoyant,per-query oracle,0.9,,500,3.45,7001
+laion,text,2000,6,clairvoyant,each query >= r,0.9,,500,3.63,7761
+laion,text,2000,6,clairvoyant,fixed,0.95,,500,5.38,11692
+laion,text,2000,6,clairvoyant,per-query oracle,0.95,,500,3.94,8284
+laion,text,2000,6,clairvoyant,each query >= r,0.95,,500,4.44,9971
+laion,text,2000,6,clairvoyant,fixed,0.99,,500,7.26,15919
+laion,text,2000,6,clairvoyant,per-query oracle,0.99,,500,4.34,9564
+laion,text,2000,6,clairvoyant,each query >= r,0.99,,500,4.44,9971
+laion,text,2000,6,pseudo_rate_11_100,fixed,0.9,,500,13.98,29976
+laion,text,2000,6,pseudo_rate_11_100,fixed,0.95,,500,29.14,63212
+laion,text,2000,6,pseudo_rate_11_100,fixed,0.99,,500,81.00,169912
+laion,text,2000,6,mupsi,fixed,0.9,3.5,500,13.49,28748
+laion,text,2000,6,mupsi,per-query oracle,0.9,3.5,500,6.17,12902
+laion,text,2000,6,mupsi,each query >= r,0.9,3.5,500,12.64,25980
+laion,text,2000,6,mupsi,fixed,0.95,4,500,26.93,56404
+laion,text,2000,6,mupsi,per-query oracle,0.95,4,500,10.04,20634
+laion,text,2000,6,mupsi,each query >= r,0.95,4,500,27.06,54802
+laion,text,2000,6,mupsi,fixed,0.99,4,500,76.00,155723
+laion,text,2000,6,mupsi,per-query oracle,0.99,4,500,19.04,38760
+laion,text,2000,6,mupsi,each query >= r,0.99,4,500,27.06,54802
+laion,text,2000,6,gauss_rate,fixed,0.9,,500,13.48,28782
+laion,text,2000,6,gauss_rate,fixed,0.95,,500,26.62,55965
+laion,text,2000,6,gauss_rate,fixed,0.99,,500,77.25,156165
+laion,image,2000,7,half_mupsi,fixed,0.9,2.5,500,5.30,11597
+laion,image,2000,7,half_split,fixed,0.9,2.5,500,5.45,12084
+laion,image,2000,7,half_clairvoyant,fixed,0.9,2.5,500,2.89,6408
+laion,image,2000,7,half_mupsi,fixed,0.95,2.5,500,10.11,22025
+laion,image,2000,7,half_split,fixed,0.95,2.5,500,9.73,21338
+laion,image,2000,7,half_clairvoyant,fixed,0.95,2.5,500,3.98,8814
+laion,image,2000,7,half_mupsi,fixed,0.99,2.5,500,35.54,76225
+laion,image,2000,7,half_split,fixed,0.99,2.5,500,33.38,71679
+laion,image,2000,7,half_clairvoyant,fixed,0.99,2.5,500,6.15,13586
+laion,image,2000,7,mu,fixed,0.9,,500,9.53,22584
+laion,image,2000,7,mu,per-query oracle,0.9,,500,3.59,8203
+laion,image,2000,7,mu,each query >= r,0.9,,500,9.89,22824
+laion,image,2000,7,mu,fixed,0.95,,500,21.29,50220
+laion,image,2000,7,mu,per-query oracle,0.95,,500,5.65,13084
+laion,image,2000,7,mu,each query >= r,0.95,,500,19.18,43746
+laion,image,2000,7,mu,fixed,0.99,,500,83.75,195387
+laion,image,2000,7,mu,per-query oracle,0.99,,500,11.67,26914
+laion,image,2000,7,mu,each query >= r,0.99,,500,19.18,43746
+laion,image,2000,7,clairvoyant,fixed,0.9,,500,2.76,6137
+laion,image,2000,7,clairvoyant,per-query oracle,0.9,,500,2.12,4561
+laion,image,2000,7,clairvoyant,each query >= r,0.9,,500,2.50,5566
+laion,image,2000,7,clairvoyant,fixed,0.95,,500,3.82,8422
+laion,image,2000,7,clairvoyant,per-query oracle,0.95,,500,2.60,5632
+laion,image,2000,7,clairvoyant,each query >= r,0.95,,500,3.10,7128
+laion,image,2000,7,clairvoyant,fixed,0.99,,500,5.91,12917
+laion,image,2000,7,clairvoyant,per-query oracle,0.99,,500,3.00,6760
+laion,image,2000,7,clairvoyant,each query >= r,0.99,,500,3.10,7128
+laion,image,2000,7,pseudo_rate_11_100,fixed,0.9,,500,4.39,9761
+laion,image,2000,7,pseudo_rate_11_100,fixed,0.95,,500,8.67,18999
+laion,image,2000,7,pseudo_rate_11_100,fixed,0.99,,500,28.64,61061
+laion,image,2000,7,mupsi,fixed,0.9,2.5,500,5.03,11015
+laion,image,2000,7,mupsi,per-query oracle,0.9,2.5,500,2.57,5611
+laion,image,2000,7,mupsi,each query >= r,0.9,2.5,500,5.60,12044
+laion,image,2000,7,mupsi,fixed,0.95,2.5,500,9.60,20922
+laion,image,2000,7,mupsi,per-query oracle,0.95,2.5,500,3.70,8051
+laion,image,2000,7,mupsi,each query >= r,0.95,2.5,500,10.83,22971
+laion,image,2000,7,mupsi,fixed,0.99,3,500,35.50,74726
+laion,image,2000,7,mupsi,per-query oracle,0.99,3,500,6.80,14321
+laion,image,2000,7,mupsi,each query >= r,0.99,3,500,10.91,22720
+laion,image,2000,7,gauss_rate,fixed,0.9,,500,5.04,10866
+laion,image,2000,7,gauss_rate,fixed,0.95,,500,10.16,21376
+laion,image,2000,7,gauss_rate,fixed,0.99,,500,38.86,77662
+laion,text,2000,7,half_mupsi,fixed,0.9,4,500,13.28,27697
+laion,text,2000,7,half_split,fixed,0.9,4,500,13.26,27912
+laion,text,2000,7,half_clairvoyant,fixed,0.9,4,500,4.34,9285
+laion,text,2000,7,half_mupsi,fixed,0.95,4,500,26.77,55209
+laion,text,2000,7,half_split,fixed,0.95,4,500,26.24,54269
+laion,text,2000,7,half_clairvoyant,fixed,0.95,4,500,5.52,11905
+laion,text,2000,7,half_mupsi,fixed,0.99,4,500,80.29,163038
+laion,text,2000,7,half_split,fixed,0.99,4,500,78.11,158696
+laion,text,2000,7,half_clairvoyant,fixed,0.99,4,500,7.34,15884
+laion,text,2000,7,mu,fixed,0.9,,500,24.24,54068
+laion,text,2000,7,mu,per-query oracle,0.9,,500,9.43,20513
+laion,text,2000,7,mu,each query >= r,0.9,,500,23.06,49411
+laion,text,2000,7,mu,fixed,0.95,,500,50.78,112430
+laion,text,2000,7,mu,per-query oracle,0.95,,500,15.93,34704
+laion,text,2000,7,mu,each query >= r,0.95,,500,51.51,109331
+laion,text,2000,7,mu,fixed,0.99,,500,190.00,403409
+laion,text,2000,7,mu,per-query oracle,0.99,,500,32.92,70966
+laion,text,2000,7,mu,each query >= r,0.99,,500,51.51,109331
+laion,text,2000,7,clairvoyant,fixed,0.9,,500,4.17,8891
+laion,text,2000,7,clairvoyant,per-query oracle,0.9,,500,3.38,6911
+laion,text,2000,7,clairvoyant,each query >= r,0.9,,500,3.55,7594
+laion,text,2000,7,clairvoyant,fixed,0.95,,500,5.33,11466
+laion,text,2000,7,clairvoyant,per-query oracle,0.95,,500,3.87,8176
+laion,text,2000,7,clairvoyant,each query >= r,0.95,,500,4.37,9823
+laion,text,2000,7,clairvoyant,fixed,0.99,,500,7.18,15529
+laion,text,2000,7,clairvoyant,per-query oracle,0.99,,500,4.27,9417
+laion,text,2000,7,clairvoyant,each query >= r,0.99,,500,4.37,9823
+laion,text,2000,7,pseudo_rate_11_100,fixed,0.9,,500,12.86,27239
+laion,text,2000,7,pseudo_rate_11_100,fixed,0.95,,500,26.87,57113
+laion,text,2000,7,pseudo_rate_11_100,fixed,0.99,,500,68.67,142958
+laion,text,2000,7,mupsi,fixed,0.9,3.5,500,12.03,25258
+laion,text,2000,7,mupsi,per-query oracle,0.9,3.5,500,5.66,11853
+laion,text,2000,7,mupsi,each query >= r,0.9,3.5,500,11.14,22911
+laion,text,2000,7,mupsi,fixed,0.95,4,500,24.50,50620
+laion,text,2000,7,mupsi,per-query oracle,0.95,4,500,9.04,18650
+laion,text,2000,7,mupsi,each query >= r,0.95,4,500,26.02,52537
+laion,text,2000,7,mupsi,fixed,0.99,4,500,74.80,152053
+laion,text,2000,7,mupsi,per-query oracle,0.99,4,500,17.24,35143
+laion,text,2000,7,mupsi,each query >= r,0.99,4,500,26.02,52537
+laion,text,2000,7,gauss_rate,fixed,0.9,,500,12.12,25355
+laion,text,2000,7,gauss_rate,fixed,0.95,,500,24.42,50208
+laion,text,2000,7,gauss_rate,fixed,0.99,,500,77.67,154327
+laion,image,2000,8,half_mupsi,fixed,0.9,2.5,500,5.30,11582
+laion,image,2000,8,half_split,fixed,0.9,2.5,500,5.73,12610
+laion,image,2000,8,half_clairvoyant,fixed,0.9,2.5,500,2.90,6342
+laion,image,2000,8,half_mupsi,fixed,0.95,2.5,500,10.04,21899
+laion,image,2000,8,half_split,fixed,0.95,2.5,500,9.62,21100
+laion,image,2000,8,half_clairvoyant,fixed,0.95,2.5,500,3.98,8721
+laion,image,2000,8,half_mupsi,fixed,0.99,2.5,500,34.79,75674
+laion,image,2000,8,half_split,fixed,0.99,2.5,500,33.25,72294
+laion,image,2000,8,half_clairvoyant,fixed,0.99,2.5,500,6.15,13554
+laion,image,2000,8,mu,fixed,0.9,,500,8.71,20981
+laion,image,2000,8,mu,per-query oracle,0.9,,500,3.38,7890
+laion,image,2000,8,mu,each query >= r,0.9,,500,9.76,23359
+laion,image,2000,8,mu,fixed,0.95,,500,18.69,45162
+laion,image,2000,8,mu,per-query oracle,0.95,,500,5.42,12851
+laion,image,2000,8,mu,each query >= r,0.95,,500,19.18,44961
+laion,image,2000,8,mu,fixed,0.99,,500,83.00,198235
+laion,image,2000,8,mu,per-query oracle,0.99,,500,11.07,26587
+laion,image,2000,8,mu,each query >= r,0.99,,500,19.18,44961
+laion,image,2000,8,clairvoyant,fixed,0.9,,500,2.76,6005
+laion,image,2000,8,clairvoyant,per-query oracle,0.9,,500,2.12,4455
+laion,image,2000,8,clairvoyant,each query >= r,0.9,,500,2.48,5426
+laion,image,2000,8,clairvoyant,fixed,0.95,,500,3.82,8297
+laion,image,2000,8,clairvoyant,per-query oracle,0.95,,500,2.59,5500
+laion,image,2000,8,clairvoyant,each query >= r,0.95,,500,3.09,6991
+laion,image,2000,8,clairvoyant,fixed,0.99,,500,5.91,12828
+laion,image,2000,8,clairvoyant,per-query oracle,0.99,,500,2.99,6607
+laion,image,2000,8,clairvoyant,each query >= r,0.99,,500,3.09,6991
+laion,image,2000,8,pseudo_rate_11_100,fixed,0.9,,500,4.46,9770
+laion,image,2000,8,pseudo_rate_11_100,fixed,0.95,,500,8.51,18484
+laion,image,2000,8,pseudo_rate_11_100,fixed,0.99,,500,30.20,64686
+laion,image,2000,8,mupsi,fixed,0.9,2.5,500,4.93,10776
+laion,image,2000,8,mupsi,per-query oracle,0.9,2.5,500,2.55,5528
+laion,image,2000,8,mupsi,each query >= r,0.9,2.5,500,5.21,11315
+laion,image,2000,8,mupsi,fixed,0.95,2.5,500,9.05,19753
+laion,image,2000,8,mupsi,per-query oracle,0.95,2.5,500,3.64,7820
+laion,image,2000,8,mupsi,each query >= r,0.95,2.5,500,10.37,22175
+laion,image,2000,8,mupsi,fixed,0.99,3,500,31.71,67435
+laion,image,2000,8,mupsi,per-query oracle,0.99,3,500,6.38,13478
+laion,image,2000,8,mupsi,each query >= r,0.99,3,500,10.35,21667
+laion,image,2000,8,gauss_rate,fixed,0.9,,500,5.01,10779
+laion,image,2000,8,gauss_rate,fixed,0.95,,500,9.47,20012
+laion,image,2000,8,gauss_rate,fixed,0.99,,500,36.00,72303
+laion,text,2000,8,half_mupsi,fixed,0.9,4,500,14.34,30109
+laion,text,2000,8,half_split,fixed,0.9,4,500,13.86,29460
+laion,text,2000,8,half_clairvoyant,fixed,0.9,4,500,4.44,9559
+laion,text,2000,8,half_mupsi,fixed,0.95,4,500,27.78,57774
+laion,text,2000,8,half_split,fixed,0.95,4,500,26.96,56273
+laion,text,2000,8,half_clairvoyant,fixed,0.95,4,500,5.61,12202
+laion,text,2000,8,half_mupsi,fixed,0.99,4,500,80.92,164296
+laion,text,2000,8,half_split,fixed,0.99,4,500,79.50,161537
+laion,text,2000,8,half_clairvoyant,fixed,0.99,4,500,7.50,16357
+laion,text,2000,8,mu,fixed,0.9,,500,25.54,59950
+laion,text,2000,8,mu,per-query oracle,0.9,,500,9.77,22529
+laion,text,2000,8,mu,each query >= r,0.9,,500,22.44,50072
+laion,text,2000,8,mu,fixed,0.95,,500,55.67,127930
+laion,text,2000,8,mu,per-query oracle,0.95,,500,16.71,38167
+laion,text,2000,8,mu,each query >= r,0.95,,500,50.97,111111
+laion,text,2000,8,mu,fixed,0.99,,500,165.50,359990
+laion,text,2000,8,mu,per-query oracle,0.99,,500,34.16,76189
+laion,text,2000,8,mu,each query >= r,0.99,,500,50.97,111111
+laion,text,2000,8,clairvoyant,fixed,0.9,,500,4.25,9174
+laion,text,2000,8,clairvoyant,per-query oracle,0.9,,500,3.45,7059
+laion,text,2000,8,clairvoyant,each query >= r,0.9,,500,3.61,7746
+laion,text,2000,8,clairvoyant,fixed,0.95,,500,5.44,11865
+laion,text,2000,8,clairvoyant,per-query oracle,0.95,,500,3.95,8317
+laion,text,2000,8,clairvoyant,each query >= r,0.95,,500,4.45,10017
+laion,text,2000,8,clairvoyant,fixed,0.99,,500,7.29,16026
+laion,text,2000,8,clairvoyant,per-query oracle,0.99,,500,4.35,9616
+laion,text,2000,8,clairvoyant,each query >= r,0.99,,500,4.45,10017
+laion,text,2000,8,pseudo_rate_11_100,fixed,0.9,,500,13.63,29149
+laion,text,2000,8,pseudo_rate_11_100,fixed,0.95,,500,28.27,60901
+laion,text,2000,8,pseudo_rate_11_100,fixed,0.99,,500,74.00,154887
+laion,text,2000,8,mupsi,fixed,0.9,3.5,500,12.98,27604
+laion,text,2000,8,mupsi,per-query oracle,0.9,3.5,500,6.07,12729
+laion,text,2000,8,mupsi,each query >= r,0.9,3.5,500,11.72,24100
+laion,text,2000,8,mupsi,fixed,0.95,4,500,26.16,54506
+laion,text,2000,8,mupsi,per-query oracle,0.95,4,500,9.89,20330
+laion,text,2000,8,mupsi,each query >= r,0.95,4,500,26.26,52918
+laion,text,2000,8,mupsi,fixed,0.99,4,500,71.00,144691
+laion,text,2000,8,mupsi,per-query oracle,0.99,4,500,18.21,37068
+laion,text,2000,8,mupsi,each query >= r,0.99,4,500,26.26,52918
+laion,text,2000,8,gauss_rate,fixed,0.9,,500,13.16,27728
+laion,text,2000,8,gauss_rate,fixed,0.95,,500,25.92,54229
+laion,text,2000,8,gauss_rate,fixed,0.99,,500,72.50,145704
+laion,image,2000,9,half_mupsi,fixed,0.9,2.5,500,5.30,11436
+laion,image,2000,9,half_split,fixed,0.9,2.5,500,5.86,12769
+laion,image,2000,9,half_clairvoyant,fixed,0.9,2.5,500,2.93,6314
+laion,image,2000,9,half_mupsi,fixed,0.95,2.5,500,10.12,21829
+laion,image,2000,9,half_split,fixed,0.95,2.5,500,9.69,20994
+laion,image,2000,9,half_clairvoyant,fixed,0.95,2.5,500,4.09,8829
+laion,image,2000,9,half_mupsi,fixed,0.99,2.5,500,32.87,70592
+laion,image,2000,9,half_split,fixed,0.99,2.5,500,28.91,62079
+laion,image,2000,9,half_clairvoyant,fixed,0.99,2.5,500,6.21,13530
+laion,image,2000,9,mu,fixed,0.9,,500,9.38,22015
+laion,image,2000,9,mu,per-query oracle,0.9,,500,3.57,8108
+laion,image,2000,9,mu,each query >= r,0.9,,500,10.07,23376
+laion,image,2000,9,mu,fixed,0.95,,500,19.42,45689
+laion,image,2000,9,mu,per-query oracle,0.95,,500,5.66,13011
+laion,image,2000,9,mu,each query >= r,0.95,,500,19.04,43692
+laion,image,2000,9,mu,fixed,0.99,,500,83.33,194592
+laion,image,2000,9,mu,per-query oracle,0.99,,500,11.47,26724
+laion,image,2000,9,mu,each query >= r,0.99,,500,19.04,43692
+laion,image,2000,9,clairvoyant,fixed,0.9,,500,2.79,6015
+laion,image,2000,9,clairvoyant,per-query oracle,0.9,,500,2.15,4503
+laion,image,2000,9,clairvoyant,each query >= r,0.9,,500,2.53,5470
+laion,image,2000,9,clairvoyant,fixed,0.95,,500,3.87,8308
+laion,image,2000,9,clairvoyant,per-query oracle,0.95,,500,2.64,5541
+laion,image,2000,9,clairvoyant,each query >= r,0.95,,500,3.14,7009
+laion,image,2000,9,clairvoyant,fixed,0.99,,500,6.03,12945
+laion,image,2000,9,clairvoyant,per-query oracle,0.99,,500,3.04,6636
+laion,image,2000,9,clairvoyant,each query >= r,0.99,,500,3.14,7009
+laion,image,2000,9,pseudo_rate_11_100,fixed,0.9,,500,4.47,9677
+laion,image,2000,9,pseudo_rate_11_100,fixed,0.95,,500,8.72,18778
+laion,image,2000,9,pseudo_rate_11_100,fixed,0.99,,500,27.64,58648
+laion,image,2000,9,mupsi,fixed,0.9,2.5,500,4.90,10571
+laion,image,2000,9,mupsi,per-query oracle,0.9,2.5,500,2.60,5570
+laion,image,2000,9,mupsi,each query >= r,0.9,2.5,500,5.31,11307
+laion,image,2000,9,mupsi,fixed,0.95,2.5,500,9.33,20104
+laion,image,2000,9,mupsi,per-query oracle,0.95,2.5,500,3.72,7935
+laion,image,2000,9,mupsi,each query >= r,0.95,2.5,500,9.92,20925
+laion,image,2000,9,mupsi,fixed,0.99,3.5,500,31.33,64649
+laion,image,2000,9,mupsi,per-query oracle,0.99,3.5,500,6.76,13949
+laion,image,2000,9,mupsi,each query >= r,0.99,3.5,500,10.18,20753
+laion,image,2000,9,gauss_rate,fixed,0.9,,500,4.91,10417
+laion,image,2000,9,gauss_rate,fixed,0.95,,500,9.62,20132
+laion,image,2000,9,gauss_rate,fixed,0.99,,500,30.50,61501
+laion,text,2000,9,half_mupsi,fixed,0.9,4,500,13.96,29094
+laion,text,2000,9,half_split,fixed,0.9,4,500,13.75,28906
+laion,text,2000,9,half_clairvoyant,fixed,0.9,4,500,4.34,9188
+laion,text,2000,9,half_mupsi,fixed,0.95,4,500,27.16,56046
+laion,text,2000,9,half_split,fixed,0.95,4,500,26.76,55344
+laion,text,2000,9,half_clairvoyant,fixed,0.95,4,500,5.51,11755
+laion,text,2000,9,half_mupsi,fixed,0.99,4,500,78.54,159167
+laion,text,2000,9,half_split,fixed,0.99,4,500,76.71,155532
+laion,text,2000,9,half_clairvoyant,fixed,0.99,4,500,7.38,15818
+laion,text,2000,9,mu,fixed,0.9,,500,24.64,55699
+laion,text,2000,9,mu,per-query oracle,0.9,,500,9.61,21442
+laion,text,2000,9,mu,each query >= r,0.9,,500,22.79,49531
+laion,text,2000,9,mu,fixed,0.95,,500,54.27,121007
+laion,text,2000,9,mu,per-query oracle,0.95,,500,16.24,35988
+laion,text,2000,9,mu,each query >= r,0.95,,500,50.40,107996
+laion,text,2000,9,mu,fixed,0.99,,500,165.00,353497
+laion,text,2000,9,mu,per-query oracle,0.99,,500,33.04,72050
+laion,text,2000,9,mu,each query >= r,0.99,,500,50.40,107996
+laion,text,2000,9,clairvoyant,fixed,0.9,,500,4.23,8908
+laion,text,2000,9,clairvoyant,per-query oracle,0.9,,500,3.42,6861
+laion,text,2000,9,clairvoyant,each query >= r,0.9,,500,3.60,7561
+laion,text,2000,9,clairvoyant,fixed,0.95,,500,5.43,11592
+laion,text,2000,9,clairvoyant,per-query oracle,0.95,,500,3.91,8095
+laion,text,2000,9,clairvoyant,each query >= r,0.95,,500,4.41,9707
+laion,text,2000,9,clairvoyant,fixed,0.99,,500,7.33,15783
+laion,text,2000,9,clairvoyant,per-query oracle,0.99,,500,4.31,9314
+laion,text,2000,9,clairvoyant,each query >= r,0.99,,500,4.41,9707
+laion,text,2000,9,pseudo_rate_11_100,fixed,0.9,,500,13.68,28808
+laion,text,2000,9,pseudo_rate_11_100,fixed,0.95,,500,27.96,59328
+laion,text,2000,9,pseudo_rate_11_100,fixed,0.99,,500,67.00,139364
+laion,text,2000,9,mupsi,fixed,0.9,3.5,500,12.73,26821
+laion,text,2000,9,mupsi,per-query oracle,0.9,3.5,500,5.93,12404
+laion,text,2000,9,mupsi,each query >= r,0.9,3.5,500,11.73,24147
+laion,text,2000,9,mupsi,fixed,0.95,4,500,25.09,51825
+laion,text,2000,9,mupsi,per-query oracle,0.95,4,500,9.49,19548
+laion,text,2000,9,mupsi,each query >= r,0.95,4,500,24.86,50203
+laion,text,2000,9,mupsi,fixed,0.99,4,500,69.00,140205
+laion,text,2000,9,mupsi,per-query oracle,0.99,4,500,17.54,35660
+laion,text,2000,9,mupsi,each query >= r,0.99,4,500,24.86,50203
+laion,text,2000,9,gauss_rate,fixed,0.9,,500,12.70,26792
+laion,text,2000,9,gauss_rate,fixed,0.95,,500,25.00,51306
+laion,text,2000,9,gauss_rate,fixed,0.99,,500,71.00,142734
+laion,image,4000,0,half_mupsi,fixed,0.9,2.5,250,4.20,18475
+laion,image,4000,0,half_split,fixed,0.9,2.5,250,4.49,19794
+laion,image,4000,0,half_clairvoyant,fixed,0.9,2.5,250,2.59,11392
+laion,image,4000,0,half_mupsi,fixed,0.95,2.5,250,7.93,34784
+laion,image,4000,0,half_split,fixed,0.95,2.5,250,7.30,32195
+laion,image,4000,0,half_clairvoyant,fixed,0.95,2.5,250,3.60,15839
+laion,image,4000,0,half_mupsi,fixed,0.99,2.5,250,22.33,98134
+laion,image,4000,0,half_split,fixed,0.99,2.5,250,20.74,91124
+laion,image,4000,0,half_clairvoyant,fixed,0.99,2.5,250,5.59,24647
+laion,image,4000,0,mu,fixed,0.9,,250,7.46,35534
+laion,image,4000,0,mu,per-query oracle,0.9,,250,2.84,13203
+laion,image,4000,0,mu,each query >= r,0.9,,250,7.03,33759
+laion,image,4000,0,mu,fixed,0.95,,250,16.30,78446
+laion,image,4000,0,mu,per-query oracle,0.95,,250,4.44,21072
+laion,image,4000,0,mu,each query >= r,0.95,,250,13.35,63244
+laion,image,4000,0,mu,fixed,0.99,,250,56.29,268477
+laion,image,4000,0,mu,per-query oracle,0.99,,250,8.69,41789
+laion,image,4000,0,mu,each query >= r,0.99,,250,13.35,63244
+laion,image,4000,0,clairvoyant,fixed,0.9,,250,2.42,10615
+laion,image,4000,0,clairvoyant,per-query oracle,0.9,,250,1.87,8018
+laion,image,4000,0,clairvoyant,each query >= r,0.9,,250,2.26,9998
+laion,image,4000,0,clairvoyant,fixed,0.95,,250,3.35,14653
+laion,image,4000,0,clairvoyant,per-query oracle,0.95,,250,2.33,9947
+laion,image,4000,0,clairvoyant,each query >= r,0.95,,250,2.83,12960
+laion,image,4000,0,clairvoyant,fixed,0.99,,250,5.30,23069
+laion,image,4000,0,clairvoyant,per-query oracle,0.99,,250,2.73,12204
+laion,image,4000,0,clairvoyant,each query >= r,0.99,,250,2.83,12960
+laion,image,4000,0,pseudo_rate_11_100,fixed,0.9,,250,3.50,15420
+laion,image,4000,0,pseudo_rate_11_100,fixed,0.95,,250,6.21,27124
+laion,image,4000,0,pseudo_rate_11_100,fixed,0.99,,250,18.13,78905
+laion,image,4000,0,mupsi,fixed,0.9,2.5,250,3.95,17402
+laion,image,4000,0,mupsi,per-query oracle,0.9,2.5,250,2.19,9557
+laion,image,4000,0,mupsi,each query >= r,0.9,2.5,250,3.93,17420
+laion,image,4000,0,mupsi,fixed,0.95,2.5,250,7.46,32685
+laion,image,4000,0,mupsi,per-query oracle,0.95,2.5,250,2.98,13093
+laion,image,4000,0,mupsi,each query >= r,0.95,2.5,250,7.29,31923
+laion,image,4000,0,mupsi,fixed,0.99,3,250,20.44,88020
+laion,image,4000,0,mupsi,per-query oracle,0.99,3,250,4.99,21588
+laion,image,4000,0,mupsi,each query >= r,0.99,3,250,7.33,31561
+laion,image,4000,0,gauss_rate,fixed,0.9,,250,4.02,17256
+laion,image,4000,0,gauss_rate,fixed,0.95,,250,7.92,33374
+laion,image,4000,0,gauss_rate,fixed,0.99,,250,21.33,87360
+laion,image,4000,0,sub16max,fixed,0.9,,4000,3.89,17058
+laion,image,4000,0,sub16max,fixed,0.95,,4000,6.89,30261
+laion,image,4000,0,sub16max,fixed,0.99,,4000,20.09,84845
+laion,image,4000,0,sub16_gauss_rate,fixed,0.9,,4000,3.49,15182
+laion,image,4000,0,sub16_gauss_rate,fixed,0.95,,4000,6.39,27510
+laion,image,4000,0,sub16_gauss_rate,fixed,0.99,,4000,18.71,77898
+laion,image,4000,0,glm_mu_sigma,fixed,0.9,,250,4.04,17240
+laion,image,4000,0,glm_mu_sigma,fixed,0.95,,250,7.85,32927
+laion,image,4000,0,glm_mu_sigma,fixed,0.99,,250,21.40,87250
+laion,image,4000,0,glm_+prop,fixed,0.9,,250,3.99,17044
+laion,image,4000,0,glm_+prop,fixed,0.95,,250,7.78,32637
+laion,image,4000,0,glm_+prop,fixed,0.99,,250,21.33,86971
+laion,image,4000,0,glm_+sub16,fixed,0.9,,4000,3.65,15709
+laion,image,4000,0,glm_+sub16,fixed,0.95,,4000,6.76,28647
+laion,image,4000,0,glm_+sub16,fixed,0.99,,4000,20.18,82478
+laion,image,4000,0,glm_+prop+sub16,fixed,0.9,,4000,3.63,15622
+laion,image,4000,0,glm_+prop+sub16,fixed,0.95,,4000,6.80,28812
+laion,image,4000,0,glm_+prop+sub16,fixed,0.99,,4000,20.40,83358
+laion,image,4000,0,mupsi+prop,fixed,0.9,2.5,250,3.95,17402
+laion,image,4000,0,mupsi+prop,fixed,0.95,2.5,250,7.42,32611
+laion,image,4000,0,mupsi+prop,fixed,0.99,3,250,20.38,89481
+laion,text,4000,0,half_mupsi,fixed,0.9,3.5,250,9.75,42501
+laion,text,4000,0,half_split,fixed,0.9,3.5,250,9.61,42510
+laion,text,4000,0,half_clairvoyant,fixed,0.9,3.5,250,3.83,16654
+laion,text,4000,0,half_mupsi,fixed,0.95,3.5,250,18.79,81462
+laion,text,4000,0,half_split,fixed,0.95,3.5,250,17.91,77919
+laion,text,4000,0,half_clairvoyant,fixed,0.95,3.5,250,4.93,21664
+laion,text,4000,0,half_mupsi,fixed,0.99,3.5,250,52.71,222403
+laion,text,4000,0,half_split,fixed,0.99,3.5,250,52.03,219734
+laion,text,4000,0,half_clairvoyant,fixed,0.99,3.5,250,6.78,30158
+laion,text,4000,0,mu,fixed,0.9,,250,18.04,84622
+laion,text,4000,0,mu,per-query oracle,0.9,,250,7.00,32616
+laion,text,4000,0,mu,each query >= r,0.9,,250,15.51,70116
+laion,text,4000,0,mu,fixed,0.95,,250,34.48,158924
+laion,text,4000,0,mu,per-query oracle,0.95,,250,11.44,52689
+laion,text,4000,0,mu,each query >= r,0.95,,250,31.32,138020
+laion,text,4000,0,mu,fixed,0.99,,250,100.83,438966
+laion,text,4000,0,mu,per-query oracle,0.99,,250,22.12,99743
+laion,text,4000,0,mu,each query >= r,0.99,,250,31.32,138020
+laion,text,4000,0,clairvoyant,fixed,0.9,,250,3.67,15907
+laion,text,4000,0,clairvoyant,per-query oracle,0.9,,250,2.99,12401
+laion,text,4000,0,clairvoyant,each query >= r,0.9,,250,3.21,14017
+laion,text,4000,0,clairvoyant,fixed,0.95,,250,4.72,20755
+laion,text,4000,0,clairvoyant,per-query oracle,0.95,,250,3.48,14902
+laion,text,4000,0,clairvoyant,each query >= r,0.95,,250,3.98,18208
+laion,text,4000,0,clairvoyant,fixed,0.99,,250,6.52,29076
+laion,text,4000,0,clairvoyant,per-query oracle,0.99,,250,3.88,17434
+laion,text,4000,0,clairvoyant,each query >= r,0.99,,250,3.98,18208
+laion,text,4000,0,pseudo_rate_11_100,fixed,0.9,,250,8.30,36328
+laion,text,4000,0,pseudo_rate_11_100,fixed,0.95,,250,17.36,76238
+laion,text,4000,0,pseudo_rate_11_100,fixed,0.99,,250,45.78,196956
+laion,text,4000,0,mupsi,fixed,0.9,3.5,250,9.05,39550
+laion,text,4000,0,mupsi,per-query oracle,0.9,3.5,250,4.45,19271
+laion,text,4000,0,mupsi,each query >= r,0.9,3.5,250,8.02,34432
+laion,text,4000,0,mupsi,fixed,0.95,3.5,250,16.57,71866
+laion,text,4000,0,mupsi,per-query oracle,0.95,3.5,250,6.74,29007
+laion,text,4000,0,mupsi,each query >= r,0.95,3.5,250,17.57,74049
+laion,text,4000,0,mupsi,fixed,0.99,4,250,48.67,204277
+laion,text,4000,0,mupsi,per-query oracle,0.99,4,250,12.14,51314
+laion,text,4000,0,mupsi,each query >= r,0.99,4,250,17.57,73467
+laion,text,4000,0,gauss_rate,fixed,0.9,,250,9.13,39489
+laion,text,4000,0,gauss_rate,fixed,0.95,,250,16.81,71576
+laion,text,4000,0,gauss_rate,fixed,0.99,,250,48.60,201927
+laion,text,4000,0,sub16max,fixed,0.9,,4000,9.63,41151
+laion,text,4000,0,sub16max,fixed,0.95,,4000,17.89,75921
+laion,text,4000,0,sub16max,fixed,0.99,,4000,50.71,211741
+laion,text,4000,0,sub16_gauss_rate,fixed,0.9,,4000,7.98,34366
+laion,text,4000,0,sub16_gauss_rate,fixed,0.95,,4000,15.00,63704
+laion,text,4000,0,sub16_gauss_rate,fixed,0.99,,4000,42.83,177904
+laion,text,4000,0,glm_mu_sigma,fixed,0.9,,250,9.17,39520
+laion,text,4000,0,glm_mu_sigma,fixed,0.95,,250,16.98,72070
+laion,text,4000,0,glm_mu_sigma,fixed,0.99,,250,50.00,205399
+laion,text,4000,0,glm_+prop,fixed,0.9,,250,9.16,39524
+laion,text,4000,0,glm_+prop,fixed,0.95,,250,16.80,71363
+laion,text,4000,0,glm_+prop,fixed,0.99,,250,49.33,202821
+laion,text,4000,0,glm_+sub16,fixed,0.9,,4000,8.01,34602
+laion,text,4000,0,glm_+sub16,fixed,0.95,,4000,15.48,65952
+laion,text,4000,0,glm_+sub16,fixed,0.99,,4000,44.50,183845
+laion,text,4000,0,glm_+prop+sub16,fixed,0.9,,4000,7.98,34525
+laion,text,4000,0,glm_+prop+sub16,fixed,0.95,,4000,15.33,65381
+laion,text,4000,0,glm_+prop+sub16,fixed,0.99,,4000,44.25,182891
+laion,text,4000,0,mupsi+prop,fixed,0.9,3.5,250,9.05,39550
+laion,text,4000,0,mupsi+prop,fixed,0.95,3.5,250,16.57,71866
+laion,text,4000,0,mupsi+prop,fixed,0.99,4,250,48.33,204737
+laion,image,4000,1,half_mupsi,fixed,0.9,2.5,250,4.50,19622
+laion,image,4000,1,half_split,fixed,0.9,2.5,250,4.64,20309
+laion,image,4000,1,half_clairvoyant,fixed,0.9,2.5,250,2.62,11511
+laion,image,4000,1,half_mupsi,fixed,0.95,2.5,250,7.96,34518
+laion,image,4000,1,half_split,fixed,0.95,2.5,250,7.61,33232
+laion,image,4000,1,half_clairvoyant,fixed,0.95,2.5,250,3.62,15849
+laion,image,4000,1,half_mupsi,fixed,0.99,2.5,250,22.92,98876
+laion,image,4000,1,half_split,fixed,0.99,2.5,250,21.00,90640
+laion,image,4000,1,half_clairvoyant,fixed,0.99,2.5,250,5.62,24589
+laion,image,4000,1,mu,fixed,0.9,,250,7.77,36331
+laion,image,4000,1,mu,per-query oracle,0.9,,250,3.01,13791
+laion,image,4000,1,mu,each query >= r,0.9,,250,7.29,33909
+laion,image,4000,1,mu,fixed,0.95,,250,16.17,75833
+laion,image,4000,1,mu,per-query oracle,0.95,,250,4.56,21093
+laion,image,4000,1,mu,each query >= r,0.95,,250,13.57,62550
+laion,image,4000,1,mu,fixed,0.99,,250,53.00,246220
+laion,image,4000,1,mu,per-query oracle,0.99,,250,8.58,39996
+laion,image,4000,1,mu,each query >= r,0.99,,250,13.57,62550
+laion,image,4000,1,clairvoyant,fixed,0.9,,250,2.53,11075
+laion,image,4000,1,clairvoyant,per-query oracle,0.9,,250,1.91,8180
+laion,image,4000,1,clairvoyant,each query >= r,0.9,,250,2.34,10261
+laion,image,4000,1,clairvoyant,fixed,0.95,,250,3.55,15431
+laion,image,4000,1,clairvoyant,per-query oracle,0.95,,250,2.38,10141
+laion,image,4000,1,clairvoyant,each query >= r,0.95,,250,2.88,13006
+laion,image,4000,1,clairvoyant,fixed,0.99,,250,5.63,24316
+laion,image,4000,1,clairvoyant,per-query oracle,0.99,,250,2.78,12276
+laion,image,4000,1,clairvoyant,each query >= r,0.99,,250,2.88,13006
+laion,image,4000,1,pseudo_rate_11_100,fixed,0.9,,250,3.71,16256
+laion,image,4000,1,pseudo_rate_11_100,fixed,0.95,,250,6.70,28963
+laion,image,4000,1,pseudo_rate_11_100,fixed,0.99,,250,19.22,82172
+laion,image,4000,1,mupsi,fixed,0.9,3,250,4.32,18522
+laion,image,4000,1,mupsi,per-query oracle,0.9,3,250,2.26,9724
+laion,image,4000,1,mupsi,each query >= r,0.9,3,250,4.19,18044
+laion,image,4000,1,mupsi,fixed,0.95,2.5,250,7.55,32749
+laion,image,4000,1,mupsi,per-query oracle,0.95,2.5,250,3.04,13244
+laion,image,4000,1,mupsi,each query >= r,0.95,2.5,250,7.18,31120
+laion,image,4000,1,mupsi,fixed,0.99,3,250,20.73,87790
+laion,image,4000,1,mupsi,per-query oracle,0.99,3,250,4.87,20933
+laion,image,4000,1,mupsi,each query >= r,0.99,3,250,7.14,30514
+laion,image,4000,1,gauss_rate,fixed,0.9,,250,4.27,18248
+laion,image,4000,1,gauss_rate,fixed,0.95,,250,7.85,32883
+laion,image,4000,1,gauss_rate,fixed,0.99,,250,22.91,92138
+laion,text,4000,1,half_mupsi,fixed,0.9,4,250,10.73,44881
+laion,text,4000,1,half_split,fixed,0.9,4,250,10.57,44749
+laion,text,4000,1,half_clairvoyant,fixed,0.9,4,250,3.87,16340
+laion,text,4000,1,half_mupsi,fixed,0.95,4,250,19.49,81024
+laion,text,4000,1,half_split,fixed,0.95,4,250,19.00,79334
+laion,text,4000,1,half_clairvoyant,fixed,0.95,4,250,4.99,21254
+laion,text,4000,1,half_mupsi,fixed,0.99,4,250,51.50,210312
+laion,text,4000,1,half_split,fixed,0.99,4,250,49.50,202398
+laion,text,4000,1,half_clairvoyant,fixed,0.99,4,250,6.86,29399
+laion,text,4000,1,mu,fixed,0.9,,250,19.37,86710
+laion,text,4000,1,mu,per-query oracle,0.9,,250,7.57,33632
+laion,text,4000,1,mu,each query >= r,0.9,,250,16.52,71935
+laion,text,4000,1,mu,fixed,0.95,,250,38.64,170780
+laion,text,4000,1,mu,per-query oracle,0.95,,250,12.16,53845
+laion,text,4000,1,mu,each query >= r,0.95,,250,31.38,134804
+laion,text,4000,1,mu,fixed,0.99,,250,103.83,442863
+laion,text,4000,1,mu,per-query oracle,0.99,,250,22.46,97944
+laion,text,4000,1,mu,each query >= r,0.99,,250,31.38,134804
+laion,text,4000,1,clairvoyant,fixed,0.9,,250,3.72,15767
+laion,text,4000,1,clairvoyant,per-query oracle,0.9,,250,3.02,12188
+laion,text,4000,1,clairvoyant,each query >= r,0.9,,250,3.23,13666
+laion,text,4000,1,clairvoyant,fixed,0.95,,250,4.86,20789
+laion,text,4000,1,clairvoyant,per-query oracle,0.95,,250,3.51,14569
+laion,text,4000,1,clairvoyant,each query >= r,0.95,,250,4.01,17741
+laion,text,4000,1,clairvoyant,fixed,0.99,,250,6.83,29489
+laion,text,4000,1,clairvoyant,per-query oracle,0.99,,250,3.91,16963
+laion,text,4000,1,clairvoyant,each query >= r,0.99,,250,4.01,17741
+laion,text,4000,1,pseudo_rate_11_100,fixed,0.9,,250,8.73,36980
+laion,text,4000,1,pseudo_rate_11_100,fixed,0.95,,250,18.06,76756
+laion,text,4000,1,pseudo_rate_11_100,fixed,0.99,,250,46.75,195520
+laion,text,4000,1,mupsi,fixed,0.9,3.5,250,9.60,40555
+laion,text,4000,1,mupsi,per-query oracle,0.9,3.5,250,4.57,19239
+laion,text,4000,1,mupsi,each query >= r,0.9,3.5,250,8.37,34788
+laion,text,4000,1,mupsi,fixed,0.95,4,250,17.93,74602
+laion,text,4000,1,mupsi,per-query oracle,0.95,4,250,7.04,29306
+laion,text,4000,1,mupsi,each query >= r,0.95,4,250,17.85,72873
+laion,text,4000,1,mupsi,fixed,0.99,4,250,46.80,191500
+laion,text,4000,1,mupsi,per-query oracle,0.99,4,250,12.61,52027
+laion,text,4000,1,mupsi,each query >= r,0.99,4,250,17.85,72873
+laion,text,4000,1,gauss_rate,fixed,0.9,,250,9.59,40491
+laion,text,4000,1,gauss_rate,fixed,0.95,,250,18.07,75306
+laion,text,4000,1,gauss_rate,fixed,0.99,,250,47.20,189523
+laion,image,4000,2,half_mupsi,fixed,0.9,2.5,250,4.36,19005
+laion,image,4000,2,half_split,fixed,0.9,2.5,250,4.63,20281
+laion,image,4000,2,half_clairvoyant,fixed,0.9,2.5,250,2.64,11553
+laion,image,4000,2,half_mupsi,fixed,0.95,2.5,250,7.70,33602
+laion,image,4000,2,half_split,fixed,0.95,2.5,250,7.47,32841
+laion,image,4000,2,half_clairvoyant,fixed,0.95,2.5,250,3.67,16060
+laion,image,4000,2,half_mupsi,fixed,0.99,2.5,250,23.89,104659
+laion,image,4000,2,half_split,fixed,0.99,2.5,250,20.85,91343
+laion,image,4000,2,half_clairvoyant,fixed,0.99,2.5,250,5.63,24780
+laion,image,4000,2,mu,fixed,0.9,,250,7.81,37236
+laion,image,4000,2,mu,per-query oracle,0.9,,250,2.93,13587
+laion,image,4000,2,mu,each query >= r,0.9,,250,7.55,36172
+laion,image,4000,2,mu,fixed,0.95,,250,16.88,80919
+laion,image,4000,2,mu,per-query oracle,0.95,,250,4.56,21611
+laion,image,4000,2,mu,each query >= r,0.95,,250,13.94,65532
+laion,image,4000,2,mu,fixed,0.99,,250,53.25,254659
+laion,image,4000,2,mu,per-query oracle,0.99,,250,8.99,43031
+laion,image,4000,2,mu,each query >= r,0.99,,250,13.94,65532
+laion,image,4000,2,clairvoyant,fixed,0.9,,250,2.49,10832
+laion,image,4000,2,clairvoyant,per-query oracle,0.9,,250,1.87,7977
+laion,image,4000,2,clairvoyant,each query >= r,0.9,,250,2.27,10088
+laion,image,4000,2,clairvoyant,fixed,0.95,,250,3.46,14985
+laion,image,4000,2,clairvoyant,per-query oracle,0.95,,250,2.31,9929
+laion,image,4000,2,clairvoyant,each query >= r,0.95,,250,2.81,12869
+laion,image,4000,2,clairvoyant,fixed,0.99,,250,5.48,23725
+laion,image,4000,2,clairvoyant,per-query oracle,0.99,,250,2.71,12085
+laion,image,4000,2,clairvoyant,each query >= r,0.99,,250,2.81,12869
+laion,image,4000,2,pseudo_rate_11_100,fixed,0.9,,250,3.62,15921
+laion,image,4000,2,pseudo_rate_11_100,fixed,0.95,,250,6.45,28215
+laion,image,4000,2,pseudo_rate_11_100,fixed,0.99,,250,19.33,83599
+laion,image,4000,2,mupsi,fixed,0.9,2.5,250,4.10,17878
+laion,image,4000,2,mupsi,per-query oracle,0.9,2.5,250,2.18,9452
+laion,image,4000,2,mupsi,each query >= r,0.9,2.5,250,4.22,18656
+laion,image,4000,2,mupsi,fixed,0.95,2.5,250,7.35,32051
+laion,image,4000,2,mupsi,per-query oracle,0.95,2.5,250,2.98,13012
+laion,image,4000,2,mupsi,each query >= r,0.95,2.5,250,7.60,33051
+laion,image,4000,2,mupsi,fixed,0.99,3,250,22.88,97930
+laion,image,4000,2,mupsi,per-query oracle,0.99,3,250,5.12,22052
+laion,image,4000,2,mupsi,each query >= r,0.99,3,250,7.60,32451
+laion,image,4000,2,gauss_rate,fixed,0.9,,250,4.22,17921
+laion,image,4000,2,gauss_rate,fixed,0.95,,250,7.97,33323
+laion,image,4000,2,gauss_rate,fixed,0.99,,250,26.00,104253
+laion,text,4000,2,half_mupsi,fixed,0.9,4,250,10.32,44338
+laion,text,4000,2,half_split,fixed,0.9,4,250,10.02,43602
+laion,text,4000,2,half_clairvoyant,fixed,0.9,4,250,3.87,16742
+laion,text,4000,2,half_mupsi,fixed,0.95,4,250,18.81,80683
+laion,text,4000,2,half_split,fixed,0.95,4,250,18.32,78858
+laion,text,4000,2,half_clairvoyant,fixed,0.95,4,250,4.99,21753
+laion,text,4000,2,half_mupsi,fixed,0.99,4,250,52.50,220866
+laion,text,4000,2,half_split,fixed,0.99,4,250,50.26,211862
+laion,text,4000,2,half_clairvoyant,fixed,0.99,4,250,6.84,29983
+laion,text,4000,2,mu,fixed,0.9,,250,19.62,91764
+laion,text,4000,2,mu,per-query oracle,0.9,,250,7.54,34731
+laion,text,4000,2,mu,each query >= r,0.9,,250,16.67,74644
+laion,text,4000,2,mu,fixed,0.95,,250,37.75,173798
+laion,text,4000,2,mu,per-query oracle,0.95,,250,12.17,55778
+laion,text,4000,2,mu,each query >= r,0.95,,250,31.95,140801
+laion,text,4000,2,mu,fixed,0.99,,250,113.50,492108
+laion,text,4000,2,mu,per-query oracle,0.99,,250,23.01,103243
+laion,text,4000,2,mu,each query >= r,0.99,,250,31.95,140801
+laion,text,4000,2,clairvoyant,fixed,0.9,,250,3.71,16113
+laion,text,4000,2,clairvoyant,per-query oracle,0.9,,250,3.00,12448
+laion,text,4000,2,clairvoyant,each query >= r,0.9,,250,3.20,13906
+laion,text,4000,2,clairvoyant,fixed,0.95,,250,4.79,21040
+laion,text,4000,2,clairvoyant,per-query oracle,0.95,,250,3.48,14871
+laion,text,4000,2,clairvoyant,each query >= r,0.95,,250,3.98,18183
+laion,text,4000,2,clairvoyant,fixed,0.99,,250,6.70,29613
+laion,text,4000,2,clairvoyant,per-query oracle,0.99,,250,3.88,17360
+laion,text,4000,2,clairvoyant,each query >= r,0.99,,250,3.98,18183
+laion,text,4000,2,pseudo_rate_11_100,fixed,0.9,,250,8.67,37810
+laion,text,4000,2,pseudo_rate_11_100,fixed,0.95,,250,17.54,76839
+laion,text,4000,2,pseudo_rate_11_100,fixed,0.99,,250,44.50,192868
+laion,text,4000,2,mupsi,fixed,0.9,3.5,250,9.57,41616
+laion,text,4000,2,mupsi,per-query oracle,0.9,3.5,250,4.61,19717
+laion,text,4000,2,mupsi,each query >= r,0.9,3.5,250,8.74,37204
+laion,text,4000,2,mupsi,fixed,0.95,4,250,17.78,76238
+laion,text,4000,2,mupsi,per-query oracle,0.95,4,250,7.05,29753
+laion,text,4000,2,mupsi,each query >= r,0.95,4,250,17.15,71813
+laion,text,4000,2,mupsi,fixed,0.99,4,250,46.00,194504
+laion,text,4000,2,mupsi,per-query oracle,0.99,4,250,12.16,51253
+laion,text,4000,2,mupsi,each query >= r,0.99,4,250,17.15,71813
+laion,text,4000,2,gauss_rate,fixed,0.9,,250,9.51,41256
+laion,text,4000,2,gauss_rate,fixed,0.95,,250,17.74,75350
+laion,text,4000,2,gauss_rate,fixed,0.99,,250,47.00,196356
+laion,image,8000,0,half_mupsi,fixed,0.9,3,125,3.79,33186
+laion,image,8000,0,half_split,fixed,0.9,3,125,3.56,31710
+laion,image,8000,0,half_clairvoyant,fixed,0.9,3,125,2.31,20569
+laion,image,8000,0,half_mupsi,fixed,0.95,3,125,6.38,55747
+laion,image,8000,0,half_split,fixed,0.95,3,125,5.89,52143
+laion,image,8000,0,half_clairvoyant,fixed,0.95,3,125,3.23,28785
+laion,image,8000,0,half_mupsi,fixed,0.99,3,125,16.06,139629
+laion,image,8000,0,half_split,fixed,0.99,3,125,15.44,134222
+laion,image,8000,0,half_clairvoyant,fixed,0.99,3,125,5.05,44819
+laion,image,8000,0,mu,fixed,0.9,,125,6.66,66032
+laion,image,8000,0,mu,per-query oracle,0.9,,125,2.50,24036
+laion,image,8000,0,mu,each query >= r,0.9,,125,5.79,56473
+laion,image,8000,0,mu,fixed,0.95,,125,13.23,130834
+laion,image,8000,0,mu,per-query oracle,0.95,,125,3.67,35838
+laion,image,8000,0,mu,each query >= r,0.95,,125,9.54,91088
+laion,image,8000,0,mu,fixed,0.99,,125,39.50,372458
+laion,image,8000,0,mu,per-query oracle,0.99,,125,6.52,63451
+laion,image,8000,0,mu,each query >= r,0.99,,125,9.54,91088
+laion,image,8000,0,clairvoyant,fixed,0.9,,125,2.12,18927
+laion,image,8000,0,clairvoyant,per-query oracle,0.9,,125,1.66,14586
+laion,image,8000,0,clairvoyant,each query >= r,0.9,,125,2.09,18958
+laion,image,8000,0,clairvoyant,fixed,0.95,,125,3.00,26845
+laion,image,8000,0,clairvoyant,per-query oracle,0.95,,125,2.07,18035
+laion,image,8000,0,clairvoyant,each query >= r,0.95,,125,2.55,23798
+laion,image,8000,0,clairvoyant,fixed,0.99,,125,4.83,42856
+laion,image,8000,0,clairvoyant,per-query oracle,0.99,,125,2.45,22216
+laion,image,8000,0,clairvoyant,each query >= r,0.99,,125,2.55,23798
+laion,image,8000,0,pseudo_rate_11_100,fixed,0.9,,125,2.96,26699
+laion,image,8000,0,pseudo_rate_11_100,fixed,0.95,,125,4.93,44060
+laion,image,8000,0,pseudo_rate_11_100,fixed,0.99,,125,12.43,109273
+laion,image,8000,0,mupsi,fixed,0.9,2.5,125,3.42,30649
+laion,image,8000,0,mupsi,per-query oracle,0.9,2.5,125,1.90,16835
+laion,image,8000,0,mupsi,each query >= r,0.9,2.5,125,3.17,28786
+laion,image,8000,0,mupsi,fixed,0.95,3,125,5.81,50877
+laion,image,8000,0,mupsi,per-query oracle,0.95,3,125,2.53,22466
+laion,image,8000,0,mupsi,each query >= r,0.95,3,125,5.31,46666
+laion,image,8000,0,mupsi,fixed,0.99,3,125,15.00,130287
+laion,image,8000,0,mupsi,per-query oracle,0.99,3,125,3.78,33535
+laion,image,8000,0,mupsi,each query >= r,0.99,3,125,5.31,46666
+laion,image,8000,0,gauss_rate,fixed,0.9,,125,3.58,30960
+laion,image,8000,0,gauss_rate,fixed,0.95,,125,5.97,50686
+laion,image,8000,0,gauss_rate,fixed,0.99,,125,16.75,137863
+laion,image,8000,0,sub16max,fixed,0.9,,2000,3.30,29727
+laion,image,8000,0,sub16max,fixed,0.95,,2000,5.63,49012
+laion,image,8000,0,sub16max,fixed,0.99,,2000,13.77,118322
+laion,image,8000,0,sub16_gauss_rate,fixed,0.9,,2000,3.09,27404
+laion,image,8000,0,sub16_gauss_rate,fixed,0.95,,2000,5.14,44981
+laion,image,8000,0,sub16_gauss_rate,fixed,0.99,,2000,13.08,110285
+laion,image,8000,0,glm_mu_sigma,fixed,0.9,,125,3.52,30561
+laion,image,8000,0,glm_mu_sigma,fixed,0.95,,125,5.91,50396
+laion,image,8000,0,glm_mu_sigma,fixed,0.99,,125,16.50,136361
+laion,image,8000,0,glm_+prop,fixed,0.9,,125,3.52,30548
+laion,image,8000,0,glm_+prop,fixed,0.95,,125,5.92,50473
+laion,image,8000,0,glm_+prop,fixed,0.99,,125,16.50,136357
+laion,image,8000,0,glm_+sub16,fixed,0.9,,2000,3.17,27854
+laion,image,8000,0,glm_+sub16,fixed,0.95,,2000,5.12,44311
+laion,image,8000,0,glm_+sub16,fixed,0.99,,2000,14.10,117235
+laion,image,8000,0,glm_+prop+sub16,fixed,0.9,,2000,3.17,27888
+laion,image,8000,0,glm_+prop+sub16,fixed,0.95,,2000,5.14,44422
+laion,image,8000,0,glm_+prop+sub16,fixed,0.99,,2000,14.10,117227
+laion,image,8000,0,mupsi+prop,fixed,0.9,2.5,125,3.55,31306
+laion,image,8000,0,mupsi+prop,fixed,0.95,3,125,5.80,50848
+laion,image,8000,0,mupsi+prop,fixed,0.99,3,125,15.00,130287
+laion,text,8000,0,half_mupsi,fixed,0.9,4,125,7.69,67914
+laion,text,8000,0,half_split,fixed,0.9,4,125,7.71,68903
+laion,text,8000,0,half_clairvoyant,fixed,0.9,4,125,3.44,30213
+laion,text,8000,0,half_mupsi,fixed,0.95,4,125,13.71,120612
+laion,text,8000,0,half_split,fixed,0.95,4,125,12.84,113511
+laion,text,8000,0,half_clairvoyant,fixed,0.95,4,125,4.52,40049
+laion,text,8000,0,half_mupsi,fixed,0.99,4,125,32.62,278228
+laion,text,8000,0,half_split,fixed,0.99,4,125,31.58,269719
+laion,text,8000,0,half_clairvoyant,fixed,0.99,4,125,6.38,57124
+laion,text,8000,0,mu,fixed,0.9,,125,13.74,133109
+laion,text,8000,0,mu,per-query oracle,0.9,,125,5.48,52270
+laion,text,8000,0,mu,each query >= r,0.9,,125,11.14,102170
+laion,text,8000,0,mu,fixed,0.95,,125,26.36,246146
+laion,text,8000,0,mu,per-query oracle,0.95,,125,8.52,80194
+laion,text,8000,0,mu,each query >= r,0.95,,125,20.23,180883
+laion,text,8000,0,mu,fixed,0.99,,125,69.00,598700
+laion,text,8000,0,mu,per-query oracle,0.99,,125,15.24,139068
+laion,text,8000,0,mu,each query >= r,0.99,,125,20.23,180883
+laion,text,8000,0,clairvoyant,fixed,0.9,,125,3.31,29057
+laion,text,8000,0,clairvoyant,per-query oracle,0.9,,125,2.68,22212
+laion,text,8000,0,clairvoyant,each query >= r,0.9,,125,2.94,25772
+laion,text,8000,0,clairvoyant,fixed,0.95,,125,4.41,39096
+laion,text,8000,0,clairvoyant,per-query oracle,0.95,,125,3.15,26997
+laion,text,8000,0,clairvoyant,each query >= r,0.95,,125,3.65,33565
+laion,text,8000,0,clairvoyant,fixed,0.99,,125,6.14,55209
+laion,text,8000,0,clairvoyant,per-query oracle,0.99,,125,3.55,31864
+laion,text,8000,0,clairvoyant,each query >= r,0.99,,125,3.65,33565
+laion,text,8000,0,pseudo_rate_11_100,fixed,0.9,,125,5.99,53042
+laion,text,8000,0,pseudo_rate_11_100,fixed,0.95,,125,11.60,103653
+laion,text,8000,0,pseudo_rate_11_100,fixed,0.99,,125,29.44,258256
+laion,text,8000,0,mupsi,fixed,0.9,3.5,125,6.96,62081
+laion,text,8000,0,mupsi,per-query oracle,0.9,3.5,125,3.55,31338
+laion,text,8000,0,mupsi,each query >= r,0.9,3.5,125,6.15,54242
+laion,text,8000,0,mupsi,fixed,0.95,4,125,12.65,111301
+laion,text,8000,0,mupsi,per-query oracle,0.95,4,125,5.25,46061
+laion,text,8000,0,mupsi,each query >= r,0.95,4,125,11.57,99491
+laion,text,8000,0,mupsi,fixed,0.99,4,125,30.00,256942
+laion,text,8000,0,mupsi,per-query oracle,0.99,4,125,8.71,75792
+laion,text,8000,0,mupsi,each query >= r,0.99,4,125,11.57,99491
+laion,text,8000,0,gauss_rate,fixed,0.9,,125,6.95,61884
+laion,text,8000,0,gauss_rate,fixed,0.95,,125,12.76,110876
+laion,text,8000,0,gauss_rate,fixed,0.99,,125,30.30,256241
+laion,text,8000,0,sub16max,fixed,0.9,,2000,6.99,61037
+laion,text,8000,0,sub16max,fixed,0.95,,2000,12.31,104949
+laion,text,8000,0,sub16max,fixed,0.99,,2000,31.08,261975
+laion,text,8000,0,sub16_gauss_rate,fixed,0.9,,2000,6.37,55451
+laion,text,8000,0,sub16_gauss_rate,fixed,0.95,,2000,11.36,96730
+laion,text,8000,0,sub16_gauss_rate,fixed,0.99,,2000,29.20,247189
+laion,text,8000,0,glm_mu_sigma,fixed,0.9,,125,7.19,62285
+laion,text,8000,0,glm_mu_sigma,fixed,0.95,,125,12.88,110751
+laion,text,8000,0,glm_mu_sigma,fixed,0.99,,125,30.54,254573
+laion,text,8000,0,glm_+prop,fixed,0.9,,125,7.13,61787
+laion,text,8000,0,glm_+prop,fixed,0.95,,125,12.67,108976
+laion,text,8000,0,glm_+prop,fixed,0.99,,125,30.75,256289
+laion,text,8000,0,glm_+sub16,fixed,0.9,,2000,6.59,57428
+laion,text,8000,0,glm_+sub16,fixed,0.95,,2000,11.62,100268
+laion,text,8000,0,glm_+sub16,fixed,0.99,,2000,28.22,237522
+laion,text,8000,0,glm_+prop+sub16,fixed,0.9,,2000,6.55,57082
+laion,text,8000,0,glm_+prop+sub16,fixed,0.95,,2000,11.26,97305
+laion,text,8000,0,glm_+prop+sub16,fixed,0.99,,2000,28.25,237890
+laion,text,8000,0,mupsi+prop,fixed,0.9,3.5,125,7.24,63950
+laion,text,8000,0,mupsi+prop,fixed,0.95,4,125,12.65,111301
+laion,text,8000,0,mupsi+prop,fixed,0.99,4,125,30.00,256942
+laion,image,8000,1,half_mupsi,fixed,0.9,3,125,3.75,34351
+laion,image,8000,1,half_split,fixed,0.9,3,125,3.73,34543
+laion,image,8000,1,half_clairvoyant,fixed,0.9,3,125,2.27,21316
+laion,image,8000,1,half_mupsi,fixed,0.95,3,125,6.34,58072
+laion,image,8000,1,half_split,fixed,0.95,3,125,6.04,55933
+laion,image,8000,1,half_clairvoyant,fixed,0.95,3,125,3.21,29875
+laion,image,8000,1,half_mupsi,fixed,0.99,3,125,16.77,154682
+laion,image,8000,1,half_split,fixed,0.99,3,125,15.44,142665
+laion,image,8000,1,half_clairvoyant,fixed,0.99,3,125,5.31,49190
+laion,image,8000,1,mu,fixed,0.9,,125,6.02,66352
+laion,image,8000,1,mu,per-query oracle,0.9,,125,2.38,23885
+laion,image,8000,1,mu,each query >= r,0.9,,125,5.07,52813
+laion,image,8000,1,mu,fixed,0.95,,125,11.13,124166
+laion,image,8000,1,mu,per-query oracle,0.95,,125,3.42,35026
+laion,image,8000,1,mu,each query >= r,0.95,,125,8.48,86904
+laion,image,8000,1,mu,fixed,0.99,,125,32.00,341667
+laion,image,8000,1,mu,per-query oracle,0.99,,125,5.91,61378
+laion,image,8000,1,mu,each query >= r,0.99,,125,8.48,86904
+laion,image,8000,1,clairvoyant,fixed,0.9,,125,2.13,20015
+laion,image,8000,1,clairvoyant,per-query oracle,0.9,,125,1.69,14818
+laion,image,8000,1,clairvoyant,each query >= r,0.9,,125,2.07,19016
+laion,image,8000,1,clairvoyant,fixed,0.95,,125,2.97,27731
+laion,image,8000,1,clairvoyant,per-query oracle,0.95,,125,2.07,18077
+laion,image,8000,1,clairvoyant,each query >= r,0.95,,125,2.55,23941
+laion,image,8000,1,clairvoyant,fixed,0.99,,125,4.94,45710
+laion,image,8000,1,clairvoyant,per-query oracle,0.99,,125,2.45,22211
+laion,image,8000,1,clairvoyant,each query >= r,0.99,,125,2.55,23941
+laion,image,8000,1,pseudo_rate_11_100,fixed,0.9,,125,2.90,27532
+laion,image,8000,1,pseudo_rate_11_100,fixed,0.95,,125,5.03,47022
+laion,image,8000,1,pseudo_rate_11_100,fixed,0.99,,125,13.82,128331
+laion,image,8000,1,mupsi,fixed,0.9,2.5,125,3.37,31911
+laion,image,8000,1,mupsi,per-query oracle,0.9,2.5,125,1.89,16849
+laion,image,8000,1,mupsi,each query >= r,0.9,2.5,125,3.15,28961
+laion,image,8000,1,mupsi,fixed,0.95,3,125,5.98,54682
+laion,image,8000,1,mupsi,per-query oracle,0.95,3,125,2.55,22664
+laion,image,8000,1,mupsi,each query >= r,0.95,3,125,5.29,46580
+laion,image,8000,1,mupsi,fixed,0.99,3,125,15.88,146565
+laion,image,8000,1,mupsi,per-query oracle,0.99,3,125,3.82,34003
+laion,image,8000,1,mupsi,each query >= r,0.99,3,125,5.29,46580
+laion,image,8000,1,gauss_rate,fixed,0.9,,125,3.48,31252
+laion,image,8000,1,gauss_rate,fixed,0.95,,125,6.21,54285
+laion,image,8000,1,gauss_rate,fixed,0.99,,125,17.31,144604
+laion,text,8000,1,half_mupsi,fixed,0.9,4,125,7.55,67354
+laion,text,8000,1,half_split,fixed,0.9,4,125,7.38,66790
+laion,text,8000,1,half_clairvoyant,fixed,0.9,4,125,3.44,31061
+laion,text,8000,1,half_mupsi,fixed,0.95,4,125,13.57,118884
+laion,text,8000,1,half_split,fixed,0.95,4,125,12.58,111020
+laion,text,8000,1,half_clairvoyant,fixed,0.95,4,125,4.53,41146
+laion,text,8000,1,half_mupsi,fixed,0.99,4,125,34.73,286641
+laion,text,8000,1,half_split,fixed,0.99,4,125,33.46,277172
+laion,text,8000,1,half_clairvoyant,fixed,0.99,4,125,6.43,58507
+laion,text,8000,1,mu,fixed,0.9,,125,13.30,129877
+laion,text,8000,1,mu,per-query oracle,0.9,,125,5.45,51191
+laion,text,8000,1,mu,each query >= r,0.9,,125,10.49,96044
+laion,text,8000,1,mu,fixed,0.95,,125,25.17,236847
+laion,text,8000,1,mu,per-query oracle,0.95,,125,8.23,76708
+laion,text,8000,1,mu,each query >= r,0.95,,125,18.95,169108
+laion,text,8000,1,mu,fixed,0.99,,125,64.20,563089
+laion,text,8000,1,mu,per-query oracle,0.99,,125,14.15,128424
+laion,text,8000,1,mu,each query >= r,0.99,,125,18.95,169108
+laion,text,8000,1,clairvoyant,fixed,0.9,,125,3.23,29318
+laion,text,8000,1,clairvoyant,per-query oracle,0.9,,125,2.63,21509
+laion,text,8000,1,clairvoyant,each query >= r,0.9,,125,2.86,25157
+laion,text,8000,1,clairvoyant,fixed,0.95,,125,4.31,39271
+laion,text,8000,1,clairvoyant,per-query oracle,0.95,,125,3.09,25967
+laion,text,8000,1,clairvoyant,each query >= r,0.95,,125,3.58,33026
+laion,text,8000,1,clairvoyant,fixed,0.99,,125,6.18,56696
+laion,text,8000,1,clairvoyant,per-query oracle,0.99,,125,3.48,31152
+laion,text,8000,1,clairvoyant,each query >= r,0.99,,125,3.58,33026
+laion,text,8000,1,pseudo_rate_11_100,fixed,0.9,,125,5.94,53641
+laion,text,8000,1,pseudo_rate_11_100,fixed,0.95,,125,10.89,97554
+laion,text,8000,1,pseudo_rate_11_100,fixed,0.99,,125,30.20,259361
+laion,text,8000,1,mupsi,fixed,0.9,4,125,6.91,61746
+laion,text,8000,1,mupsi,per-query oracle,0.9,4,125,3.53,30422
+laion,text,8000,1,mupsi,each query >= r,0.9,4,125,6.03,51156
+laion,text,8000,1,mupsi,fixed,0.95,4,125,12.15,106933
+laion,text,8000,1,mupsi,per-query oracle,0.95,4,125,5.04,43060
+laion,text,8000,1,mupsi,each query >= r,0.95,4,125,11.60,95975
+laion,text,8000,1,mupsi,fixed,0.99,5,125,30.89,252124
+laion,text,8000,1,mupsi,per-query oracle,0.99,5,125,8.67,71613
+laion,text,8000,1,mupsi,each query >= r,0.99,5,125,11.85,96129
+laion,text,8000,1,gauss_rate,fixed,0.9,,125,6.97,61609
+laion,text,8000,1,gauss_rate,fixed,0.95,,125,12.13,106712
+laion,text,8000,1,gauss_rate,fixed,0.99,,125,31.64,253625
+laion,image,8000,2,half_mupsi,fixed,0.9,3,125,3.83,34831
+laion,image,8000,2,half_split,fixed,0.9,3,125,3.66,33744
+laion,image,8000,2,half_clairvoyant,fixed,0.9,3,125,2.38,21858
+laion,image,8000,2,half_mupsi,fixed,0.95,3,125,6.38,58266
+laion,image,8000,2,half_split,fixed,0.95,3,125,5.89,54484
+laion,image,8000,2,half_clairvoyant,fixed,0.95,3,125,3.28,30138
+laion,image,8000,2,half_mupsi,fixed,0.99,3,125,16.34,149206
+laion,image,8000,2,half_split,fixed,0.99,3,125,14.62,133442
+laion,image,8000,2,half_clairvoyant,fixed,0.99,3,125,5.08,46869
+laion,image,8000,2,mu,fixed,0.9,,125,6.16,66248
+laion,image,8000,2,mu,per-query oracle,0.9,,125,2.50,24906
+laion,image,8000,2,mu,each query >= r,0.9,,125,5.35,55352
+laion,image,8000,2,mu,fixed,0.95,,125,12.11,131200
+laion,image,8000,2,mu,per-query oracle,0.95,,125,3.58,36885
+laion,image,8000,2,mu,each query >= r,0.95,,125,8.89,89846
+laion,image,8000,2,mu,fixed,0.99,,125,35.50,358705
+laion,image,8000,2,mu,per-query oracle,0.99,,125,6.21,64337
+laion,image,8000,2,mu,each query >= r,0.99,,125,8.89,89846
+laion,image,8000,2,clairvoyant,fixed,0.9,,125,2.22,20416
+laion,image,8000,2,clairvoyant,per-query oracle,0.9,,125,1.74,14977
+laion,image,8000,2,clairvoyant,each query >= r,0.9,,125,2.11,19424
+laion,image,8000,2,clairvoyant,fixed,0.95,,125,3.08,28309
+laion,image,8000,2,clairvoyant,per-query oracle,0.95,,125,2.13,18473
+laion,image,8000,2,clairvoyant,each query >= r,0.95,,125,2.60,24712
+laion,image,8000,2,clairvoyant,fixed,0.99,,125,4.86,44669
+laion,image,8000,2,clairvoyant,per-query oracle,0.99,,125,2.49,22901
+laion,image,8000,2,clairvoyant,each query >= r,0.99,,125,2.60,24712
+laion,image,8000,2,pseudo_rate_11_100,fixed,0.9,,125,2.95,27450
+laion,image,8000,2,pseudo_rate_11_100,fixed,0.95,,125,4.92,45709
+laion,image,8000,2,pseudo_rate_11_100,fixed,0.99,,125,12.15,111400
+laion,image,8000,2,mupsi,fixed,0.9,2.5,125,3.59,33557
+laion,image,8000,2,mupsi,per-query oracle,0.9,2.5,125,1.96,17426
+laion,image,8000,2,mupsi,each query >= r,0.9,2.5,125,3.21,29923
+laion,image,8000,2,mupsi,fixed,0.95,3,125,6.00,54769
+laion,image,8000,2,mupsi,per-query oracle,0.95,3,125,2.62,23323
+laion,image,8000,2,mupsi,each query >= r,0.95,3,125,5.21,46976
+laion,image,8000,2,mupsi,fixed,0.99,3.5,125,15.94,141544
+laion,image,8000,2,mupsi,per-query oracle,0.99,3.5,125,4.02,35724
+laion,image,8000,2,mupsi,each query >= r,0.99,3.5,125,5.41,47779
+laion,image,8000,2,gauss_rate,fixed,0.9,,125,3.71,32999
+laion,image,8000,2,gauss_rate,fixed,0.95,,125,6.35,55443
+laion,image,8000,2,gauss_rate,fixed,0.99,,125,16.79,141388
+laion,text,8000,2,half_mupsi,fixed,0.9,3.5,125,7.19,66471
+laion,text,8000,2,half_split,fixed,0.9,3.5,125,7.35,68595
+laion,text,8000,2,half_clairvoyant,fixed,0.9,3.5,125,3.44,31113
+laion,text,8000,2,half_mupsi,fixed,0.95,3.5,125,13.24,120922
+laion,text,8000,2,half_split,fixed,0.95,3.5,125,12.45,114330
+laion,text,8000,2,half_clairvoyant,fixed,0.95,3.5,125,4.51,41333
+laion,text,8000,2,half_mupsi,fixed,0.99,3.5,125,31.66,273276
+laion,text,8000,2,half_split,fixed,0.99,3.5,125,31.48,271944
+laion,text,8000,2,half_clairvoyant,fixed,0.99,3.5,125,6.28,58520
+laion,text,8000,2,mu,fixed,0.9,,125,13.75,135490
+laion,text,8000,2,mu,per-query oracle,0.9,,125,5.41,51678
+laion,text,8000,2,mu,each query >= r,0.9,,125,10.85,100153
+laion,text,8000,2,mu,fixed,0.95,,125,24.60,233707
+laion,text,8000,2,mu,per-query oracle,0.95,,125,8.19,77292
+laion,text,8000,2,mu,each query >= r,0.95,,125,19.09,171638
+laion,text,8000,2,mu,fixed,0.99,,125,64.50,566421
+laion,text,8000,2,mu,per-query oracle,0.99,,125,14.22,130619
+laion,text,8000,2,mu,each query >= r,0.99,,125,19.09,171638
+laion,text,8000,2,clairvoyant,fixed,0.9,,125,3.26,29528
+laion,text,8000,2,clairvoyant,per-query oracle,0.9,,125,2.68,22223
+laion,text,8000,2,clairvoyant,each query >= r,0.9,,125,2.89,25840
+laion,text,8000,2,clairvoyant,fixed,0.95,,125,4.25,39110
+laion,text,8000,2,clairvoyant,per-query oracle,0.95,,125,3.10,26671
+laion,text,8000,2,clairvoyant,each query >= r,0.95,,125,3.60,34087
+laion,text,8000,2,clairvoyant,fixed,0.99,,125,6.08,56677
+laion,text,8000,2,clairvoyant,per-query oracle,0.99,,125,3.50,32165
+laion,text,8000,2,clairvoyant,each query >= r,0.99,,125,3.60,34087
+laion,text,8000,2,pseudo_rate_11_100,fixed,0.9,,125,5.88,53515
+laion,text,8000,2,pseudo_rate_11_100,fixed,0.95,,125,11.69,106732
+laion,text,8000,2,pseudo_rate_11_100,fixed,0.99,,125,29.17,257152
+laion,text,8000,2,mupsi,fixed,0.9,4,125,6.77,61973
+laion,text,8000,2,mupsi,per-query oracle,0.9,4,125,3.55,31291
+laion,text,8000,2,mupsi,each query >= r,0.9,4,125,6.00,52633
+laion,text,8000,2,mupsi,fixed,0.95,3.5,125,12.23,111911
+laion,text,8000,2,mupsi,per-query oracle,0.95,3.5,125,5.00,44496
+laion,text,8000,2,mupsi,each query >= r,0.95,3.5,125,11.05,95465
+laion,text,8000,2,mupsi,fixed,0.99,4,125,29.50,254083
+laion,text,8000,2,mupsi,per-query oracle,0.99,4,125,8.30,72673
+laion,text,8000,2,mupsi,each query >= r,0.99,4,125,11.09,95139
+laion,text,8000,2,gauss_rate,fixed,0.9,,125,6.68,61535
+laion,text,8000,2,gauss_rate,fixed,0.95,,125,12.57,113766
+laion,text,8000,2,gauss_rate,fixed,0.99,,125,29.83,253909
