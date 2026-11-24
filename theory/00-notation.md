@@ -18,11 +18,14 @@ depends on the chapter.
   chapter 3), and the probability is over ω alone, for a fixed corpus and query.
 
 **Two kinds of query.** A query is **in-distribution** if it is drawn from the same distribution as the rows, and
-**out-of-distribution (OOD)** if it is not. OOD queries are where the bounds are widest and the index reads most. In
-the experiments, in-distribution queries are rows of the corpus ("item queries" in the sources). The OOD queries are
-embeddings of species prompts searched against image embeddings ("text queries" in the sources), so all the evidence
-on OOD queries comes from one kind of OOD: the gap between text and image embeddings. The chapters speak of
-in-distribution and OOD queries in their arguments, and name the query set in their measurements.
+**out-of-distribution (OOD)** if it is not. OOD queries are where the bounds are widest and the index reads most. In the
+experiments, in-distribution queries are embeddings from the same collection as the rows ("item queries" in the
+sources). In some experiments they are rows left in the corpus, so each query matches itself at cosine 1; in others they
+are held out of it. Measurements say which, as "item queries (in the corpus)" or "item queries (held out)", or "item
+queries" where the source does not say. The OOD queries are embeddings of species prompts searched against image
+embeddings ("text queries" in the sources), so all the evidence on OOD queries comes from one kind of OOD: the gap
+between text and image embeddings. The chapters speak of in-distribution and OOD queries in their arguments, and name
+the query set in their measurements.
 
 ## 0.2 The index in outline
 
