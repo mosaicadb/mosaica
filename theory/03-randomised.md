@@ -927,7 +927,7 @@ and the depth of the last level matter more.
 
 - Verifying every admitted item cost 0.89–1.17 exact reads per match against 0.08–0.37 for the mixed rule (`thr768.py`).
 - On the 50k BioCLIP-2 dump, OOD queries (text prompts) have N₀ at 64–99% of N, so choosing the constant from N₀ gains
-  them nothing, and in-distribution queries (corpus rows) at tight thresholds would gain 3–6%
+  them nothing, and item queries at tight thresholds would gain 3–6%
   (`research/design-studies/bounds3/REPORT.txt` section 6).
 - Theorem 3.15 in a toy (`simcap.py`, n = 16, ε = 0.1, 40,000 seeds): the failure rate was at most 0.046 for independent
   matches sitting at t and 0.003 for duplicates; without the factor 2.1 it sat at ε (0.098–0.102 at |S| = M₀ and
@@ -937,7 +937,7 @@ and the depth of the last level matter more.
   all-items 3.71 and failed at 0.087 with 100 independent items at the threshold, 0.040 with half of them duplicates and
   0.090 with every item at the threshold, never above ε.
 - Exact reads per true match after the 6-bit level (`thr768.py`: BioCLIP-2 200k, flat global-rotation codes of 1, 2, 4
-  and 6 bits (96 / 192 / 384 / 576 B cumulative), 40 in-distribution queries (corpus rows), constants as if N = 10⁹ at
+  and 6 bits (96 / 192 / 384 / 576 B cumulative), 40 item queries (in the corpus), constants as if N = 10⁹ at
   the same answer share, Theorem 3.11's interval; no match lost and no non-match admitted in any row). The band row uses
   Theorem 3.11's interval and no bracket, so it shows the size of T4's effect, not a run of the proved rule.
 
@@ -1898,11 +1898,11 @@ constant on a 50k dump, then in the native index. It also traces an excess in th
 the native index most of the gain comes from taking N from the index's own size. No step made a wrong decision.
 
 **On the 50k dump** (`research/design-studies/bounds3/final_sim.py`: the regenerated 50k BioCLIP-2 dump, 10
-in-distribution queries (corpus rows) and 10 OOD queries (text prompts) × 7 answer sizes, 9.7 million records; a record
+item queries and 10 OOD queries (text prompts) × 7 answer sizes, 9.7 million records; a record
 exists while the 9.33 bound keeps an item, and every row is at most as wide, so every row is replayed exactly). Change
 against the committed constants (7.413 / 9.086); bytes are from the first randomised level on, full vector 1,536 B.
 
-| Row | Constants | in-distribution: exact reads / bytes | OOD: exact reads / bytes |
+| Row | Constants | item queries: exact reads / bytes | OOD (text prompts): exact reads / bytes |
 |---|---|---|---|
 | A | 9.330 everywhere | +2.6% / +2.4% | +2.6% / +2.2% |
 | S | harmful side only, committed method (7.373 / 9.018) | −0.8% / −0.6% | −0.7% / −0.6% |
@@ -1944,7 +1944,7 @@ counts):
 | 4 refitted tan table | −14.1% | −15.9% | −16.2% |
 
 Steps 1 and 2 match rows C and D above. At 1M, start to final, bytes fell 6.5–8.5% and full-vector reads 12–13% at
-answers of 10–75%, and bytes fell 0–4% at 0.01–1%. Time moved −1% to −3% for in-distribution queries (corpus rows) and
+answers of 10–75%, and bytes fell 0–4% at 0.01–1%. Time moved −1% to −3% for item queries and
 0 to +1% for OOD queries (text prompts), within the ±5% noise of runs on a shared machine, so the time gain is not yet
 measured. Every step gave no wrong item, no
 violation in 42.2–44.1 million interval checks and exact k-NN on 400 of 400 queries, and the largest randomised error
@@ -1952,7 +1952,7 @@ stayed at 5.47 sd, 2.17 sd inside the final 50k constant of 7.64.
 
 The earlier step from 9.33 to the exact-law constants (7.413 / 9.086) cut items entering 96 / 160 / 256 B by 2.7 /
 2.2 / 2.5% and full vectors by 2.6% at 50k, and saved 1–2% of time at 1M (`research/native-prototype/REPORT_BOUNDS.md`
-Part 2). On the same dump, against c = 9.33 and for in-distribution queries (corpus rows), the one-sided union alone
+Part 2). On the same dump, against c = 9.33 and for item queries, the one-sided union alone
 (c = 9.256) saved under 1% at every level, and the several-block self-normalised interval of Theorem 3.12, at the
 one-sided constant, saved 1.5 / 4.4 / 1.5% of entrants and 0.9% of full reads.
 

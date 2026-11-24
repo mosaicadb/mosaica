@@ -4,11 +4,11 @@ Chapters 1 and 3 give the certificates: after reading part of a row, a query hol
 it stops reading the row once the interval lies wholly on one side of the threshold t. This chapter asks what that rule
 costs, and how the cost grows with the number of rows N.
 
-The central idea is simple. Call the distance from a row's score to the edge of its interval on the threshold's side
-the **slack**. A row whose score lies a distance Δs below t is decided at the first level whose slack is less than Δs.
-So a row far from the threshold is decided cheaply, and a row close to it must be read deeply. The rows a level leaves undecided are those
-within its slack of t, a thin **shell** around the threshold (figure 4.1), and the bytes a query reads are a sum over
-levels of the level's bytes times the number of rows in the previous level's shell (Lemma 4.4).
+The central idea is simple. Call the distance from a row's score to the edge of its interval on the threshold's side the
+**slack**. A row whose score lies a distance Δs below t is decided at the first level whose slack is less than Δs. So a
+row far from the threshold is decided cheaply, and a row close to it must be read deeply. The rows a level leaves
+undecided are those within its slack of t, a thin **shell** around the threshold (figure 4.1), and the bytes a query
+reads are a sum over levels of the level's bytes times the number of rows in the previous level's shell (Lemma 4.4).
 
 ![Figure 4.1: a query's score density (top) and the levels a row reads against its score (bottom), schematic. Each level leaves undecided only the rows within its slack w_ℓ of t, so each deeper level is read by a thinner shell.](fig/4-shells.svg)
 
@@ -119,14 +119,14 @@ cluster) are as large as what the support table saves (research/reading-less/REP
 
 Could any index make exact search grow slowly? Unconditional cell-probe bounds are too weak to tell. A bound conditional
 on SETH (Proposition 4.2) says a sublinear index with a polynomial build would refute a standard conjecture, and the
-bounds for restricted models matching the families tried say or suggest that those families are near-linear on OOD queries. A last
-result bounds storage, not reads.
+bounds for restricted models matching the families tried say or suggest that those families are near-linear on OOD
+queries. A last result bounds storage, not reads.
 
 #### Unconditional bounds
 
 The strongest cell-probe bound is Pătraşcu and Thorup's: a randomised index of S cells for exact near-neighbour search
-over N points in {0,1}^n makes Ω(n / log(S·n/N)) probes, which is Ω(n / log n) with near-linear space, and the same holds
-for partial match [cited]. The earlier bounds were Ω(log n) (Borodin, Ostrovsky, Rabani) and Ω(n / log N) for
+over N points in {0,1}^n makes Ω(n / log(S·n/N)) probes, which is Ω(n / log n) with near-linear space, and the same
+holds for partial match [cited]. The earlier bounds were Ω(log n) (Borodin, Ostrovsky, Rabani) and Ω(n / log N) for
 polynomial space (Barkol, Rabani; Jayram et al. for partial match) [cited, unchecked]. At n = 768 with 16-bit
 coordinates these bounds are of the order of a thousand probes, so nothing unconditional separates polylogarithmic from
 linear work for exact search with a near-linear index.
@@ -207,9 +207,9 @@ secondary sources. Abboud–Rubinstein–Williams: ref. 6, arXiv listing. Rubins
 Alman–Williams: ref. 9, search summary; c₀ ≥ 25: §3.2. Proposition 4.2: Proposition 1 of §3.3, with the remark on hard
 instances (Editor's query 1). Hashing: ref. 10, abstract read; the model as summarised from ref. 11 [cited, unchecked];
 the exponent for OOD queries: §3.4 (Editor's query 10). Pestov: ref. 12, abstract only, partly paraphrased. Chávez et
-al.: ref. 13, Definition 9 and §7.2 read. Weber, Schek and Blott: ref. 14, read in `theory/related-work.md`. Cover trees:
-ref. 15, abstract read; navigating nets: refs. 16, 17, as described in ref. 15. Range searching: refs. 18, 19 [cited,
-unchecked]; Afshani and Cheng: ref. 20, abstract and §1.2 read; the caveat of analogy: §3.4. Proposition 4.3:
+al.: ref. 13, Definition 9 and §7.2 read. Weber, Schek and Blott: ref. 14, read in `theory/related-work.md`. Cover
+trees: ref. 15, abstract read; navigating nets: refs. 16, 17, as described in ref. 15. Range searching: refs. 18, 19
+[cited, unchecked]; Afshani and Cheng: ref. 20, abstract and §1.2 read; the caveat of analogy: §3.4. Proposition 4.3:
 research/reading-less/REPORT.md §2 (Editor's query 7); chapter 2's Proposition 2.10 is the same result from the same
 source.
 
@@ -284,8 +284,8 @@ touched tends to a constant of the order C₁^(n_int) for some constant C₁, wh
 the manifold, as OOD queries are, the slack shrinks as N^(−1/n_int) and the exponent tends to 1 − ν/n_int.
 
 **Proposition 4.8** (k-NN). [proved, unrefereed; in the interval model, where what has been read about a row is a set of
-scores consistent with it] An algorithm that returns the exact k best rows must hold, for every other row, an upper bound
-below τ_k. Its reads on the non-answers are therefore at least those of the threshold query at t = τ_k.
+scores consistent with it] An algorithm that returns the exact k best rows must hold, for every other row, an upper
+bound below τ_k. Its reads on the non-answers are therefore at least those of the threshold query at t = τ_k.
 
 *Proof.* If some non-answer's upper bound is at least τ_k, its score can be raised above τ_k inside the set consistent
 with what was read. That changes the answer without changing anything read, so the algorithm cannot yet return. ∎
@@ -301,9 +301,9 @@ linear in N at fixed k once t_N has reached the top of the score range.
 
 *Argument.* Chapter 2's Corollary 2.4 says that a shared summary of B_s bits over N_g members is worth B_s/N_g bits a
 member, and its Proposition 2.8 (chapter 1's Proposition 1.8.2) that a grouping into K clusters is worth at most log₂K
-bits a row. Reading it costs the query B_s bits, so
-shared structure does not lower the bits read per decided member. *Gap, named by the source:* the floors are stated for
-mean widths under a distribution, not row by row, so the sum over rows is not yet a theorem.
+bits a row. Reading it costs the query B_s bits, so shared structure does not lower the bits read per decided member.
+*Gap, named by the source:* the floors are stated for mean widths under a distribution, not row by row, so the sum over
+rows is not yet a theorem.
 
 *Status and sources.* All from research/sublinear/REPORT.md §4. Lemma 4.4: Proposition 2 there (Editor's query 2).
 Proposition 4.5: Proposition 3 (Editor's query 3). Corollary 4.6: stated after Proposition 3 without proof; the proof
@@ -342,8 +342,8 @@ which is an interval, and the rows with lower bound below t form a sublevel set 
 interval. The undecided rows are their intersection. ∎
 
 Chapter 1's Lemma 1.7.4 is the current statement for the index: the same result for the stored key with a widening δ_â,
-and for the support table's bound as well; it adds that the out rows and the in rows can each lie at either end of the
-range. The bound above is chapter 1's annulus bound (§1.7, item 1) at x₂ = 1.
+and for the support table's bound as well. It does not say at which end of the range the out rows or the in rows lie.
+The bound above is chapter 1's Lemma 1.7.2 (i) at R = 1.
 
 The **support table** stores, for anchor directions a′_j (here the K centres), the maximum and minimum over cluster c of
 a′_j·x. For q = a′_j + (q − a′_j) the cluster's maximum of q·x is at most the stored maximum plus a bound on the maximum
@@ -357,17 +357,17 @@ delete.
 blocks until it is decided, and coordinates stand in for bytes. One series grows the number of local bases with N
 (12, 12, 12, 16, 32, 64) and the other keeps 12 bases at every N.
 
-**What the measurements show** (figure 4.2, Measured). Work at fixed k grows as N^0.79 to N^0.93 for OOD queries and
-N^0.49 to N^0.64 for in-distribution ones. Deeper levels have lower exponents, as Proposition 4.5 predicts, because
-their smaller slack puts their shells higher in the tail, and each standard deviation of slack removed lowers a level's
-exponent by about 0.05. As p falls the local exponents rise, which is Theorem 4.7 arriving. In-distribution queries are
-already there: their sublinearity in the first pass comes entirely from slack that shrinks as clusters tighten around
-the query. Only knowing the query's own cluster extremes changed the exponent by much; the other levers changed it by a
-few hundredths or only the constant. Knowing the extremes is reachable for a repeated query direction, as one cached row
-of two bytes a cluster per query (2 MB a query at 10⁹), valid for every threshold and every viewer through the viewer's
-mask, but not for a fresh query. Large answers cost nearly a scan.
+**What the measurements show** (figure 4.2, Measured). At k = 10 the range and table cuts and the per-row read grow as
+N^0.79 to N^0.93 for OOD queries and N^0.49 to N^0.64 for in-distribution ones; the rest of the chapter refers to these
+ranges. Deeper levels have lower exponents, as Proposition 4.5 predicts, because their smaller slack puts their shells
+higher in the tail. As p falls the local exponents rise, which is Theorem 4.7 arriving. In-distribution queries are
+already there: at any fixed width their shells grow as N^0.92 to N^0.95 (Measured), so their sublinearity in the first
+pass comes entirely from slack that shrinks as clusters tighten around the query. Only knowing the query's own cluster
+extremes changed the exponent by much. That is reachable for a repeated query direction, as one cached row of two bytes
+a cluster per query (2 MB a query at 10⁹), valid for every threshold and every viewer through the viewer's mask, but
+not for a fresh query.
 
-![Figure 4.2: work at k = 10 against N, each series relative to its value at N = 31,250, log–log; the dotted lines have slopes 1 and 0.5. Computed from the first-pass and per-row tables below [measured].](fig/4-work-vs-N.svg)
+![Figure 4.2: work at k = 10 against N, each series relative to its value at N = 31,250, log–log: the rows left by the range and table cuts, and the coordinates read with 12 bases. The dotted lines have slopes 1 and 0.5. Computed from the first-pass and per-row tables below [measured].](fig/4-work-vs-N.svg)
 
 **Extrapolation to 10⁹.** [conjecture] Carrying two readings of each exponent (the fitted one, and the last doubling's)
 from 1M to 10⁹ gives, for OOD queries at k = 10: 45% to 46% of rows undecided by the range (75% at 1M), 35% to 37% by
@@ -378,26 +378,25 @@ queries, and the first pass still touches a third to a half of the rows. If the 
 table suggests is close, the true figures are nearer the upper ends.
 
 *Status and sources.* Lemma 4.10: research/reading-less/REPORT.md §2, "C1", without a status label; the tag is the
-editor's (Editor's query 8). Chapter 1's Lemma 1.7.4 restates it for the stored key; its statement and proof are the
-range referee's own (`program/kernel/referee-range.md`), so chapter 1 tags it [proved, unrefereed]. The exact-key
-statement above is that lemma's part (d) in its annulus case, which the same referee found correct; whether its tag is
-raised is chapter 1's Editor's query 17. The support table: research/reading-less/REPORT.md §2. The runs and findings:
-research/sublinear/REPORT.md §5.1 to §5.6 and §9; the extrapolation: §5.7, `extrap.py` → `extrap.txt`. The timed cost:
-design/system.md §4 and §4.2 (Editor's queries 12 and 24).
+editor's (Editor's query 8). It is part (d) of Lemma 1.7.4 in its annulus case, which the range referee
+(`program/kernel/referee-range.md`) found correct; whether its tag is raised is chapter 1's Editor's query 17. The
+support table: research/reading-less/REPORT.md §2. The runs and findings: research/sublinear/REPORT.md §5.1 to §5.6 and
+§9; the extrapolation: §5.7, `extrap.py` → `extrap.txt`. The timed cost: design/system.md §4, §4.1 and §4.2 (Editor's
+queries 12 and 24).
 
-*Measured* [measured]. Work at fixed k grows as N^0.79 to N^0.93 for OOD queries and N^0.49 to N^0.64 for
-in-distribution ones, and only cached cluster extremes change that much.
+*Measured* [measured]. The exponents of §4.4's main text come from the tables below, and only cached cluster extremes
+change them much.
 
 *Setup* (research/sublinear/REPORT.md §5.1). The 1M BioCLIP-2 sample (n = 768), with 369 OOD queries (text prompts) and
-100 in-distribution queries (corpus rows). The 100 in-distribution query rows are removed, so those queries are held out
-and the full set has 999,900 rows. `prep_sub.py` scores all 469 queries exactly and draws nested random subsamples of
-31,250, 62,500, 125,000, 250,000, 500,000 and 999,900 rows. Each subsample has its own spherical k-means with N/1,000
-clusters, its own support table with the centres as anchors, and its own local PCA bases. The rms residual falls with N
-as 0.507, 0.471, 0.441, 0.416, 0.394, 0.377 (N^(−0.086) overall, N^(−0.066) over the last doubling). Exponents are
-least-squares slopes of log(mean over queries) on log N over the six sizes, with 95% bootstrap intervals over queries,
-and "last doubling" is the slope from 500k to 1M. Everything is counted and nothing is timed. Every bound was checked
-against the exact score wherever it was used, with 0 violations in 1.85·10⁹ interval checks in the zero-read run,
-9.95·10⁹ in the two per-member runs and 7.5·10⁷ cluster-bound checks in the hierarchy.
+100 item queries (held out: their rows are removed, so the full set has 999,900 rows). `prep_sub.py` scores all 469
+queries exactly and draws nested random subsamples of 31,250, 62,500, 125,000, 250,000, 500,000 and 999,900 rows. Each
+subsample has its own spherical k-means with N/1,000 clusters, its own support table with the centres as anchors, and
+its own local PCA bases. The rms residual falls with N as 0.507, 0.471, 0.441, 0.416, 0.394, 0.377 (N^(−0.086) overall,
+N^(−0.066) over the last doubling). Exponents are least-squares slopes of log(mean over queries) on log N over the six
+sizes, with 95% bootstrap intervals over queries, and "last doubling" is the slope from 500k to 1M. Everything is
+counted and nothing is timed. Every bound was checked against the exact score wherever it was used, with 0 violations in
+1.85·10⁹ interval checks in the zero-read run, 9.95·10⁹ in the two per-member runs and 7.5·10⁷ cluster-bound checks in
+the hierarchy.
 
 *The first pass*: the share of rows not decided with nothing read per row (§5.2, `zero.py` → `fit.txt`; 0 violations
 in 1,848,439,684 interval checks).
@@ -412,19 +411,19 @@ in 1,848,439,684 interval checks).
 | Oracle | 6.3% | 2.0% | 0.64% | 0.30% | 0.115 [0.090, 0.138] | −0.09 |
 | Oracle ±0.02 | 11.0% | 4.7% | 2.0% | 1.2% | 0.337 [0.309, 0.368] | 0.24 |
 | **OOD, k = 1,000**: range and table | 100% | 97.0% | 87.7% | 82.7% | 0.944 [0.940, 0.949] | 0.91 |
-| **In-distribution, k = 10**: t_N, sd above the median | 4.86 | 5.20 | 5.48 | 5.59 | | |
+| **Item (held out), k = 10**: t_N, sd above the median | 4.86 | 5.20 | 5.48 | 5.59 | | |
 | Ball | 100% | 96.6% | 83.2% | 73.8% | 0.914 [0.900, 0.929] | 0.83 |
 | Range | 76.8% | 48.6% | 29.0% | 22.2% | 0.643 [0.613, 0.678] | 0.62 |
 | Range and table | 54.5% | 26.6% | 12.7% | 9.3% | 0.488 [0.421, 0.556] | 0.56 |
 | Centres read under the table | 81% | 66% | 53% | 47% | 0.848 [0.798, 0.889] | 0.84 |
 | Oracle | 4.6% | 1.6% | 0.54% | 0.32% | 0.223 [0.175, 0.268] | 0.27 |
-| **In-distribution, k = 1,000**: range and table | 91.5% | 60.3% | 32.5% | 23.2% | 0.599 [0.537, 0.654] | 0.51 |
+| **Item (held out), k = 1,000**: range and table | 91.5% | 60.3% | 32.5% | 23.2% | 0.599 [0.537, 0.654] | 0.51 |
 
 A thousandfold more data costs about 600 times more first-pass work for OOD queries at k = 10. Every centre is read at
-every N for OOD queries, because the support table's anchors are never near them. The oracle count is nearly flat because
-at k = 10 the matches sit in 2 or 3 clusters of 1,000 at every N. The support table here has as many anchors as clusters
-at every N, which cannot hold at 10⁹; with 16 to 64 anchors the in-distribution exponent would sit between the "range"
-and "table" rows (§5.2).
+every N for OOD queries, because the support table's anchors are never near them. The oracle count is nearly flat
+because at k = 10 the matches sit in 2 or 3 clusters of 1,000 at every N. The support table here has as many anchors as
+clusters at every N, which cannot hold at 10⁹; with 16 to 64 anchors the item-query exponent would sit between the
+"range" and "table" rows (§5.2).
 
 *The per-row read* (§5.3, `ladder.py` → `lfit.txt`, `lfit_g.txt`; 0 violations in 5,268,107,400 and 4,682,732,400
 interval checks).
@@ -434,15 +433,14 @@ interval checks).
 | OOD, k = 10, 12 bases | 74.4 | 66.8 | 55.1 | 47.3 | 0.873 [0.862, 0.882] | 0.78 |
 | OOD, k = 10, bases growing | 74.4 | 66.8 | 46.3 | 35.9 | 0.793 [0.781, 0.805] | 0.63 |
 | OOD, k = 1,000, 12 bases / growing | 190 | 139 | 99.9 / 87.8 | 83.5 / 67.0 | 0.766 / 0.703 | 0.74 / 0.61 |
-| In-distribution, k = 10, 12 bases | 11.7 | 7.8 | 4.2 | 2.9 | 0.597 [0.566, 0.624] | 0.46 |
-| In-distribution, k = 10, bases growing | 11.7 | 7.8 | 3.3 | 2.0 | 0.493 [0.461, 0.520] | 0.29 |
-| In-distribution, k = 1,000, 12 bases / growing | 91.9 | 44.4 | 20.8 / 17.7 | 13.6 / 10.5 | 0.453 / 0.378 | 0.39 / 0.25 |
+| Item (held out), k = 10, 12 bases | 11.7 | 7.8 | 4.2 | 2.9 | 0.597 [0.566, 0.624] | 0.46 |
+| Item (held out), k = 10, bases growing | 11.7 | 7.8 | 3.3 | 2.0 | 0.493 [0.461, 0.520] | 0.29 |
+| Item (held out), k = 1,000, 12 bases / growing | 91.9 | 44.4 | 20.8 / 17.7 | 13.6 / 10.5 | 0.453 / 0.378 | 0.39 / 0.25 |
 
 For OOD queries at k = 10 with 12 bases, the share undecided after 0, 32 and 128 coordinates has exponents 0.930, 0.890
-and 0.824. Deep levels of in-distribution queries reach the constant regime, since about 200 rows need more than 128
-coordinates at every N. The bases are fitted on the rows
-they code, which flatters the small-N costs (a group holds about 2,600 rows in 768 dimensions at 31k) and biases the
-fitted exponents upward, so the last-doubling column is the safer guide (§5.3).
+and 0.824. Deep levels of item queries reach the constant regime, since about 200 rows need more than 128 coordinates at
+every N. The bases are fitted on the rows they code, which flatters the small-N costs (a group holds about 2,600 rows in
+768 dimensions at 31k) and biases the fitted exponents upward, so the last-doubling column is the safer guide (§5.3).
 
 *The score tail* (§5.4, OOD queries (text prompts) at the full 1M, `tail.py` → `tail.txt`). Under densification a fixed
 k at a larger N is a smaller p, so reading the table left to right is reading N upward at fixed certificates.
@@ -455,37 +453,38 @@ k at a larger N is a smaller p, so reading the table left to right is reading N 
 | Local exponent of the 3 sd shell in N | 0.47 | 0.69 | 0.74 | 0.79 | 0.77 |
 | Local exponent of the 6 sd shell in N | 0.99 | 0.93 | 0.91 | 0.92 | 0.90 |
 
-Each standard deviation of slack removed from a certificate cuts the rows it leaves by a factor of 3 to 4. At p near
-10⁻⁵ the OOD shells hold 65% at 6 sd, 14% at 4 sd, 4.5% at 3 sd and 1.1% at 2 sd, with exponents at k = 10
-of 0.91, 0.79, 0.74 and 0.68 (Editor's query 11). The tail is heavier than Gaussian in position (5.5 sd where a Gaussian
-has 4.3) but steep at its top, since the 10th best of 1M is 0.4 sd below the best. The 1 sd shell's local exponent rises
-from 0.26 at 10⁻² to 0.83 at 10⁻⁶. In-distribution shells shrink only as N^0.92 to N^0.95 at any width. The score sd is 0.040 (OOD) and 0.068 (in-distribution), and the best score is 5.9
-and 6.0 sd above the median. The intrinsic dimension seen from in-distribution queries is 21.6, 20.2 and 15.7 by the
-Levina–Bickel estimator at 20, 100 and 1,000 neighbours, 20.1 from the 10th-neighbour distance (which falls as
-N^(−0.050)), and 19 from the cluster radius law of `research/groupings/REPORT.md`; seen from OOD queries it is 52 to 89.
+Each standard deviation of slack removed from a certificate cuts the rows it leaves by a factor of 3 to 4 and lowers its
+exponent by about 0.05. At p near 10⁻⁵ the OOD shells hold 65% at 6 sd, 14% at 4 sd, 4.5% at 3 sd and 1.1% at 2 sd, with
+exponents at k = 10 of 0.91, 0.79, 0.74 and 0.68 (Editor's query 11). The tail is heavier than Gaussian in position (5.5
+sd where a Gaussian has 4.3) but steep at its top, since the 10th best of 1M is 0.4 sd below the best. The 1 sd shell's
+local exponent rises from 0.26 at 10⁻² to 0.83 at 10⁻⁶. Item queries' shells grow as N^0.92 to N^0.95 at any fixed
+width. The score sd is 0.040 (OOD) and 0.068 (item), and the best score is 5.9 and 6.0 sd above the median. The
+intrinsic dimension seen from item queries is 21.6, 20.2 and 15.7 by the Levina–Bickel estimator at 20, 100 and 1,000
+neighbours, 20.1 from the 10th-neighbour distance (which falls as N^(−0.050)), and 19 from the cluster radius law of
+`research/groupings/REPORT.md`; seen from OOD queries it is 52 to 89.
 
-*What changed the exponent.* Cached cluster extremes, the oracle rows: 0.12 (OOD) and 0.22 (in-distribution) with exact
-extremes, 0.34 (OOD) and 0.49 (in-distribution) with extremes to ±0.02; how often query directions repeat was not
-measured (§1, §5.2, §9). The other levers, at k = 10
+*What changed the exponent.* Cached cluster extremes, the oracle rows: 0.12 (OOD) and 0.22 (item) with exact extremes,
+0.34 (OOD) and 0.49 (item) with extremes to ±0.02; how often query directions repeat was not measured (§1, §5.2, §9).
+The other levers changed the exponent by a few hundredths or only the constant; at k = 10, measured unless stated
 (§5.2, §5.3, §5.6, §6; Editor's query 10):
 
-| Candidate | Effect at k = 10 (OOD / in-distribution) |
+| Candidate | Effect at k = 10 (OOD / item) |
 |---|---|
 | Clusters kept at 1,000 rows as N grows (K ∝ N) | about −0.04 of OOD exponent (inferred: at the fixed 1M clustering the range leaves 75.3% at k = 10 and 80.2% at k = 100, an exponent of 0.97 in k/N alone, against 0.93 with clusters that track N) |
 | More local bases as N grows (12 → 64) | −0.06 to −0.10 of exponent; −24% / −31% coordinates at 1M; 64,000 bases at 10⁹ would take 150 GB as float32 |
-| Tighter first certificate | about −0.05 of exponent per sd of slack removed (from the shell table; the M-norm key itself not re-run across N) |
+| Tighter first certificate | about −0.05 of exponent per sd of slack removed (from the shell table; the M-norm key, which sorts a cluster's rows by ‖r‖ in the M⁻¹ norm of `research/groupings/REPORT.md` §3.3, not re-run across N) |
 | Hierarchy over centres (fan-out about 4, 58,750 leaves, `tree.py`) | reads 129% / 66.5% of the leaf centres; rows under undecided leaves 82.3% / 22.5%; worse than a flat list for OOD queries |
-| Idealised cap-filter hashing (`lsf.py`, an analytic expectation tuned per query) | OOD: 61% of N at 1M (exponent 0.89) with 256 table entries a row, 34% (0.81) with 4,096 entries (16 KB a row); in-distribution: 3.5% (0.45) and 1.6% (0.46) |
+| Idealised cap-filter hashing (`lsf.py`, an analytic expectation tuned per query) | OOD: 61% of N at 1M (exponent 0.89) with 256 table entries a row, 34% (0.81) with 4,096 entries (16 KB a row); item: 3.5% (0.45) and 1.6% (0.46) |
 | Finer clusters, anchors for fresh OOD queries, group summaries, trees over rows | none; ruled out in earlier reports (finer clusters: radius ∝ K^(−0.053)) |
 | Batched scans, result caches | constant only [model] |
 
 The hierarchy fails because its cut is the ball bound and a ball's radius barely depends on the level. Hashing for OOD
 queries matches the theory of §4.2 and does no better than the design's own first pass, at far greater storage. The
-in-distribution optimum of the hash family sits at caps of about 10 to 11, which means of the order of 10²⁵
-filters, so it is a bound on the family and no design. With 16 entries a row no query gains over a scan (§5.6).
+item-query optimum of the hash family sits at caps of about 10 to 11, which means of the order of 10²⁵ filters, so it is
+a bound on the family and no design. With 16 entries a row no query gains over a scan (§5.6).
 
 *Fixed thresholds on 200,000-row subsets* (denser than the 1M sample; research/reading-less/REPORT.md, headline,
-`base.py`, `pair.py`; 200 in-distribution queries (corpus rows); 0 violations). The sorted range and the support table
+`base.py`, `pair.py`; 200 item queries (in the corpus); 0 violations). The sorted range and the support table
 cut the share of the dataset read and the share of rows touched:
 
 | n = 768, threshold | 0.95 | 0.9 | 0.8 | 0.7 |
@@ -502,37 +501,37 @@ need reading, which places the weakness of cluster pruning in the bound rather t
 
 *Timed cost at 1M* (design/system.md §4; 999,000 BioCLIP-2 rows, n = 768, f16; one pinned thread of a Ryzen 9 5900X
 under WSL2, about ±5% noise from shared cores; `research/native-prototype/results/const/cmp.py` on
-`rust/results/system/t_s4_{2,3,4}.out`; in-distribution queries (corpus rows) and OOD queries (text prompts)):
+`rust/results/system/t_s4_{2,3,4}.out`; item queries (held out) and OOD queries (text prompts)):
 
-| Answer | In-dist ms | In-dist B/row | In-dist full | OOD ms | OOD B/row | OOD full |
+| Answer | Item ms | Item B/row | Item full | OOD ms | OOD B/row | OOD full |
 |---|---|---|---|---|---|---|
 | 0.01% | 2.48 | 2.9 | 0.11% | 20.2 | 20.6 | 0.55% |
 | 1% | 8.06 | 18.6 | 0.71% | 39.6 | 67.0 | 0.78% |
 | 10% | 53.2 | 133.2 | 2.85% | 61.1 | 184.5 | 4.80% |
 | 50% | 72.9 | 276.2 | 8.43% | 80.6 | 322.8 | 10.38% |
 
-A plain f16 scan of every row takes 86 to 89 ms on the same machine, so the index is 35 times faster for in-distribution
-queries at 0.01% and 1.1 to 1.2 times faster at 50%. Large answers cost nearly a scan because almost every row must be
-read deep enough to be decided. At a 50% in-distribution answer 91% of rows enter the first
-randomised level and 20% the last, and at a 1% OOD answer 95% enter the first level and 46% reach 56 bytes. The fixed
-cost of 6 to 7 ms once most groups are open is about 3 ms for 37.7 MB of int8 basis products, 1.8 to 1.9 ms for the cut
-over 6 MB of float64 centres, and 0.8 ms for the rotations (design/system.md §4.2,
-`research/native-prototype/results/system/bd_p2c.out`). These are the fixed reads §4.1 says the metric must count.
+A plain f16 scan of every row takes 86 to 89 ms on the same machine, so the index is 35 times faster for item queries at
+0.01% and 1.1 to 1.2 times faster at 50%. Large answers cost nearly a scan because almost every row must be read deep
+enough to be decided: at a 50% item answer 91% of rows enter the first randomised level and 20% the last, and at a 1%
+OOD answer 95% enter the first level and 46% reach 56 bytes. The fixed cost of 6 to 7 ms once most groups are open is
+about 3 ms for 37.7 MB of int8 basis products, 1.8 to 1.9 ms for the cut over 6 MB of float64 centres, and 0.8 ms for
+the rotations (design/system.md §4.2, `research/native-prototype/results/system/bd_p2c.out`). These are the fixed reads
+§4.1 says the metric must count.
 
 ### 4.5 The visible set
 
-How does the work grow with the size of a viewer's visible set V, for a fixed corpus and clustering? In the same weak
-sense as in N, on top of the centres. Work per visible row rises as the set thins, because the k-th best visible score is
-lower, so total work is sublinear in |V| only weakly, on top of min(K, about |V|) centres (Measured). Visible sets
+How does the work grow with the size of a viewer's visible set V, for a fixed corpus and clustering? It is sublinear in
+|V| only in the same weak sense as in N, on top of min(K, about |V|) centres (Measured), because work per visible row
+rises as the set thins: the k-th best visible score is lower. Visible sets
 contiguous in id order (taxonomic slices) read only the centres of the clusters they meet. An index built on a random
 visible set alone is no better than the shared clustering, and below roughly 10⁴ to 10⁵ visible rows a scan of the
 visible set is the better plan. The approximate path finds the same subsample property in its own units (§4.7).
 
 *Status and sources.* research/sublinear/REPORT.md §5.5 and §1 (Editor's query 19).
 
-*Measured* [measured]. Work grows as |V|^0.84 (OOD) and |V|^0.59 (in-distribution) in coordinates, and rows touched as
-|V|^0.96 and |V|^0.81. Random visible subsets of the 1M clustering, with k = 10 inside the subset and cluster extremes
-over all rows; 369 OOD queries (text prompts) and 100 in-distribution ones (corpus rows) (research/sublinear/REPORT.md
+*Measured* [measured]. Work grows as |V|^0.84 (OOD) and |V|^0.59 (item) in coordinates, and rows touched as |V|^0.96
+and |V|^0.81. Random visible subsets of the 1M clustering, with k = 10 inside the subset and cluster extremes over all
+rows; 369 OOD queries (text prompts) and 100 item queries (held out) (research/sublinear/REPORT.md
 §5.5, `zero.py`, `ladder.py`):
 
 | Visible rows | 977 | 15,625 | 62,500 | 250,000 | 999,900 | Exponent in \|V\| |
@@ -541,13 +540,13 @@ over all rows; 369 OOD queries (text prompts) and 100 in-distribution ones (corp
 | OOD: not decided by range | 94.7% | 85.4% | 81.5% | 78.1% | 75.3% | 0.97 |
 | OOD: coordinates per visible row | 115 | 61.8 | 50.3 | 42.1 | 35.9 | 0.836 [0.822, 0.847] |
 | OOD: oracle with extremes over all rows (rows) | 150 | 413 | 786 | 1,502 | 3,026 | 0.47 |
-| In-distribution: not decided by range and table | 46.7% | 20.6% | 14.9% | 11.8% | 9.3% | 0.81 |
-| In-distribution: coordinates per visible row | 36.0 | 8.6 | 4.9 | 3.2 | 2.0 | 0.593 [0.560, 0.623] |
+| Item: not decided by range and table | 46.7% | 20.6% | 14.9% | 11.8% | 9.3% | 0.81 |
+| Item: coordinates per visible row | 36.0 | 8.6 | 4.9 | 3.2 | 2.0 | 0.593 [0.560, 0.623] |
 
 Contiguous visible sets read the centres of 10, 44, 144 and 375 clusters for 977, 15,625, 62,500 and 250,000 visible
-rows, and their coordinates grow as |V|^0.67 for OOD queries at k = 10. At 31,250 visible rows, an index built on the set
-alone, with its own 31 clusters, leaves 97.1% undecided by range and reads 74.4 coordinates a row, while the shared 999
-centres leave 83.3% and read 55.6; counting a centre as 768 coordinates, the totals are 2.35M and 2.51M.
+rows, and their coordinates grow as |V|^0.67 for OOD queries at k = 10. At 31,250 visible rows, an index built on the
+set alone, with its own 31 clusters, leaves 97.1% undecided by range and reads 74.4 coordinates a row, while the shared
+999 centres leave 83.3% and read 55.6; counting a centre as 768 coordinates, the totals are 2.35M and 2.51M.
 
 ### 4.6 Dimension
 
@@ -563,7 +562,7 @@ so bytes a row scale with n and the share of the vector read stays roughly const
 **Fewer dimensions leave less room in the tail** [model], as computed on a proxy that projects corpus and queries on the
 top n principal directions and renormalises, which is a truncation of one model rather than another model:
 
-| n | OOD: t_N at p = 10⁻⁵, sd above the median | OOD: within 3 sd | OOD: within 6 sd | In-distribution: local dimension (20 neighbours) | In-distribution: C_exp |
+| n | OOD: t_N at p = 10⁻⁵, sd above the median | OOD: within 3 sd | OOD: within 6 sd | Item (held out): local dimension (20 neighbours) | Item (held out): C_exp |
 |---|---|---|---|---|---|
 | 32 | 3.76 | 25.1% | 99.6% | 15.2 | 962 |
 | 96 | 4.98 | 6.3% | 85.2% | 18.6 | 1,857 |
@@ -580,8 +579,8 @@ not on n. No second embedding model and no native large dimension were run.
 *Status and sources.* research/sublinear/REPORT.md §7, where the slack is "argued" and the proxy is `dims.py`,
 `tail_32.txt`, `tail_96.txt`, `tail_256.txt`.
 
-*Measured* [measured]. At n = 1,024 (BioCLIP-2.5 ViT-H/14, 200,000 rows, `agent3b/data1024/`, in-distribution queries
-(corpus rows)) the range and table read 0.159% to 0.419% of the dataset at thresholds 0.95 to 0.7 and touch 5.0% to
+*Measured* [measured]. At n = 1,024 (BioCLIP-2.5 ViT-H/14, 200,000 rows, `agent3b/data1024/`, item queries (in
+the corpus)) the range and table read 0.159% to 0.419% of the dataset at thresholds 0.95 to 0.7 and touch 5.0% to
 12.8% of rows (research/reading-less/REPORT.md, headline).
 
 ### 4.7 The approximate mode: the law of the read
@@ -592,16 +591,16 @@ the clusters read, with search inside a read cluster exact), carries the law to 
 with the exact path's. Chapter 5 gives the theory of the cluster order and the stop that this law measures.
 
 **The law** (Measured). With n̄ = N/K rows per cluster and clusters read in decreasing μ_c + 3σ_c (chapter 0, §0.7), the
-rows read to a fixed recall fit rows ∝ n̄^u·N^v within a factor 1.04 to 1.3 of every point. Equivalently, the share of
-the corpus read depends on K and hardly on N, Φ(K) ∝ K^(−u), and u + v is 0.9 to 1. So the clusters read, K·Φ(K), grow
-as K^(0.3 to 0.6) rather than staying constant. Under the build rule n̄ ∝ √N the rows read grow as N^(u/2+v), which is
-N^0.60 to N^0.72 at recall 0.95 and N^0.71 to N^0.85 at 0.99, faster than the √N the design had assumed; by this law a
-glove-like corpus of 1B rows in 15,625 clusters reads about 2% of its rows to recall 0.95. With leaves of a fixed size
-the rows grow as N^v, with v = 0.2 to 0.5 at recall 0.9 to 0.95 and 0.5 to 0.7 at 0.99, and the centres scored on the
-way grow at least as fast as the leaves read. The spread term in the key is worth 1.2 to 1.9 times in rows over the
-centre score alone, at every size and N. A random visible set behaves as a subsample: the query reads Φ(K) of the
-visible rows, spread over the same share of the clusters, which is why per-cluster overhead and the centre scan
-dominate under sparse sets.
+rows read to a fixed recall fit rows ∝ n̄^u·N^v within a factor 1.04 to 1.3 of every point. Since u + v is 0.9 to 1, the
+share of the corpus read depends on K and hardly on N: Φ(K) ∝ K^(−u). So the clusters read, K·Φ(K), grow as K^(0.3 to
+0.6) rather than staying constant. Under the build rule n̄ ∝ √N the rows read grow as N^(u/2+v), which is N^0.60 to
+N^0.72 at recall 0.95 and N^0.71 to N^0.85 at 0.99, faster than the √N the design had assumed; by this law a glove-like
+corpus of 1B rows in 15,625 clusters reads about 2% of its rows to recall 0.95 [model]. With leaves of a fixed size the
+rows grow as N^v, with v = 0.2 to 0.5 at recall 0.9 to 0.95 and 0.5 to 0.7 at 0.99, and the centres scored on the way
+grow at least as fast as the leaves read. The spread term in the key is worth 1.2 to 1.9 times in rows over the centre
+score alone, at every size and N. A random visible set behaves as a subsample: the query reads Φ(K) of the visible rows,
+spread over the same share of the clusters, which is why per-cluster overhead and the centre scan dominate under sparse
+sets.
 
 **At 100M and 1B** [model]. `layered/extrapolate.py` carries the law, fitted per dataset on 62k to 1.2M rows, to larger
 N with the byte cost of each structure, treating a random visible share as a subsample and taking a few ratios from
@@ -630,19 +629,17 @@ but not subtracted.
   fixed k, on BioCLIP-2 (n = 768) with in-distribution and OOD queries. The approximate law counts every row of every
   cluster read, to a mean recall, on glove, yahoo, LAION text and sift. Both use nested random subsamples, so both model
   densifying growth.
-- **Exponents.** At fixed cluster size (K ∝ N) the exact path's first pass grows as N^0.91 to N^0.93 for OOD queries and
-  N^0.49 to N^0.64 for in-distribution ones, and its per-row read as N^0.79 to N^0.87 and N^0.49 to N^0.60. The
-  approximate read at a fixed cluster size grows as N^v, with v = 0.2 to 0.5 at recall 0.9 to 0.95 and 0.5 to 0.7 at
-  0.99. On LAION's text queries, the approximate path's OOD case, v is 0.39 at recall 0.95 and 0.60 at 0.99.
+- **Exponents.** At fixed cluster size (K ∝ N) the exact path's range and table cuts and per-row read grow at k = 10
+  with the exponents of §4.4, and the approximate read with N^v as above. On LAION's text queries, the approximate
+  path's OOD case, v is 0.39 at recall 0.95 and 0.60 at 0.99.
 - **Asymptotics.** The exact path has a theorem: every fixed-slack level is asymptotically linear (Theorem 4.7), and
   k-NN costs at least the threshold query at τ_k (Proposition 4.8). The approximate path has no such result in the
   sources. Its fitted v rises with the recall target on every dataset, but no source fits an exponent at recall 1.
 - **Where the sublinearity comes from.** In both, much of it comes from a partition that refines as N grows. At the
   fixed 1M clustering the exact path's range cut has an exponent of 0.97 in k/N, against 0.93 with clusters that track N
   (§4.4), and the approximate share Φ(K) depends on K and hardly on N.
-- **Visible sets.** Both find that a random visible set behaves as a smaller corpus with the same partition: the exact
-  path's work grows as |V|^0.84 (OOD) and |V|^0.59 (in-distribution) on top of the centres, and the approximate path
-  reads Φ(K) of the visible rows in the same share of clusters.
+- **Visible sets.** Both find that a random visible set behaves as a smaller corpus with the same partition (§4.5 and
+  above).
 
 *Status and sources.* `vexact-visitorder: research/visit-order/hierarchy/layered.md` (`layered.md` below): §0, §1 and
 §2 for the law (it writes γ and η for u and v, and S for n̄); §8.1 for the model at 100M and 1B. Whether N^v is a floor
@@ -651,7 +648,8 @@ for centre-keyed hierarchies is Editor's query 14.
 *Measured* [measured]. On four datasets the approximate read grows as n̄^u·N^v, and its share of the corpus depends on
 K and hardly on N.
 
-- *Reads at 1M* (replay B, §1). Per query, unfiltered, to recall 0.95 at k = 10, the approximate path reads glove 47 MB
+- *Reads at 1M* (replay B, §1: the library's own cluster order and stop, replayed on dumps of the suite's 100 queries,
+  `layered/cascade.py`). Per query, unfiltered, to recall 0.95 at k = 10, the approximate path reads glove 47 MB
   (181k vectors in 75 clusters), yahoo 23 MB (30k in 15) and LAION 64 MB (61k in 29), of which the centres are 0.08 to
   0.26 MB, so the rows read are most of its cost.
 - *Replay A* (`layered/scaling.py`, §2). Nested random subsamples of N, N/4 and N/16 rows of glove-100-angular (1.18M
@@ -706,13 +704,14 @@ their radius falls only as K^(−0.053). This source recommends keeping clusters
 prunes less and part of the saving goes back to per-row work, so small in-distribution answers lose (Measured). From the
 profiled phases the source models an OOD query as G × 0.12 ms for groups, K × (3 + 8 to 17) µs for clusters, 11 ns a
 row-level and the full vectors, so at fixed rows a cluster the cluster and row terms grow linearly in N [model]. It
-recommends about 4,000 rows a cluster with 64 groups and the 16/32 deterministic schedule (OOD −18% to −33%,
-in-distribution −10% to −23%). At 200,000 rows the support table's rows touched rise with cluster size (Measured).
+recommends about 4,000 rows a cluster with 64 groups and the 16/32 deterministic schedule, two deterministic levels
+ending at 16 and 32 B in place of six (OOD −18% to −33%, in-distribution −10% to −23%). At 200,000 rows the support
+table's rows touched rise with cluster size (Measured).
 
 **The approximate path.** Rows read grow as n̄^u with u = 0.2 to 0.7 across the fits of §4.7 (0.41 to 0.62 at k = 10,
 recall 0.95), so a larger cluster costs reads, while a smaller one costs centres. The build rule
-(`fit::per_cluster_by_n`) sets n̄ ∝ √N: 2,000 rows a cluster at 1M, 16,000 at 100M and 64,000 at 1B, under which the
-read grows as N^(u/2+v). `layered.md` proposes leaves of 2,000 rows under clusters larger than that from 8M rows on,
+(`fit::per_cluster_by_n`) sets n̄ ∝ √N, 2,000 rows a cluster at 1M (§4.7 gives 100M and 1B), under which the read
+grows as N^(u/2+v). `layered.md` proposes leaves of 2,000 rows under clusters larger than that from 8M rows on,
 which is the only candidate there that changes the exponent, from N^(u/2+v) to N^v. The approximate path would read
 leaves while the exact path keeps its large clusters, and the leaves need exact queries timed on such a build before
 adoption. Their gain is [model] at 100M and 1B, and was measured in that shape at 1M as 4 to 9 times fewer rows than
@@ -726,12 +725,12 @@ at 200,000 rows: research/reading-less/REPORT.md §2. The approximate path: `lay
 answers; at 200,000 rows larger clusters touch more rows.
 
 - On 999,000 BioCLIP-2 rows, one pinned core of a 4-core AVX-512 Xeon VM, median over 3 runs of the median over 20
-  queries, two repeats with 0% to 7% spread on the baseline; OOD queries (text prompts) and in-distribution ones (corpus
-  rows) (research/native-prototype/REPORT_CLUSTERSIZE.md; `results/clustersize/`, `tools/fit.py`, `src/run2.rs`). All
+  queries, two repeats with 0% to 7% spread on the baseline; OOD queries (text prompts) and item queries
+  (research/native-prototype/REPORT_CLUSTERSIZE.md; `results/clustersize/`, `tools/fit.py`, `src/run2.rs`). All
   fits gave 0 wrong rows against brute force. At OOD 0.01%, P16 removes 8.4 ms of per-cluster work and adds 4.8 ms of
   per-row work, with 32% more rows entering the first level.
 
-  | Fit | rows a cluster | K | groups | OOD 0.01% | OOD 1% | OOD 50% | in-dist 0.01% | in-dist 1% | in-dist 50% |
+  | Fit | rows a cluster | K | groups | OOD 0.01% | OOD 1% | OOD 50% | item 0.01% | item 1% | item 50% |
   |---|---|---|---|---|---|---|---|---|---|
   | base | 1,000 | 999 | 64 | 31.8 ms | 62.6 | 122.4 | 2.5 | 13.8 | 113.5 |
   | P4 | 4,000 | 250 | 64 | −17% | −13% | −8% | −9% | +16% | −8% |
@@ -739,7 +738,7 @@ answers; at 200,000 rows larger clusters touch more rows.
 
 - At 200,000 rows and thresholds 0.95, 0.9, 0.8 and 0.7, the support table's rows touched are 17.5%, 26.7%, 57.8% and
   85.8% with 4,000 rows a cluster, 12.6%, 17.8%, 39.4% and 76.4% with 1,000, and 9.4%, 13.4%, 27.1% and 64.5% with 250
-  (research/reading-less/REPORT.md §2; in-distribution queries (corpus rows)).
+  (research/reading-less/REPORT.md §2; item queries (in the corpus)).
 
 ## Part II: how one row's bytes are spent
 
@@ -751,23 +750,27 @@ a randomised level starts to beat a deterministic one (§4.9.2), how many bytes 
 come from one model of the data (§4.9.1), tested where possible on a dump of a 50k index's decisions. The shell idea of
 Part I returns: a row reads until a level's half-width, in units of the row's own scale, falls below its margin.
 
-**What a row's stream holds**, as the sources describe it. Six deterministic levels at 4, 8, 12, 16, 24 and 32 B of
-code, which together are the 256-bit prefix; then four randomised levels, named by their cumulative code bytes 56, 96,
-160 and 256 B (chapter 3 §3.1). The first randomised level codes block 0 (96 positions) at 2 bits and leaves the other
-three blocks to their Cauchy–Schwarz bounds. A row entering it reads 29.5 B: 24 B of code and 5.5 B of scalars, which
-are ‖y_j‖ in 8 bits for each of the four blocks, coded or not, and κ in 8 bits and tan φ in 4 bits for the one coded
-block (§4.9.4). A coded block **rises** at a level when it is newly coded there or its rate grows, and each rise makes
-the row read and decode that block's κ and tan φ again.
+**What a row's stream holds**, as the sources describe it (chapter 3 §3.1). Six deterministic levels at 4, 8, 12, 16, 24
+and 32 B of code, which together are the 256-bit prefix; then four randomised levels, named 56, 96, 160 and 256 B. The
+names are nominal: they count code bytes only, and what a row stores by each level, with the key, the norm codes and the
+scalars, is more (§4.9.4). The randomised levels split what the prefix leaves into four blocks of 96, 128, 256 and 288
+positions. Block j's part y_j is rotated by a random R_j and coded, and the row stores ‖y_j‖, the estimator's scale κ_j
+and tan φ_j, with φ_j the angle between the codeword and R_j y_j. A survivor's half-width is c·sd plus deterministic
+terms, with sd² = Σ_j (‖y_j‖·tan φ_j·‖Δ_j‖)²/d_j over the coded blocks; an uncoded block adds its Cauchy–Schwarz bound
+‖y_j‖·‖Δ_j‖. This is chapter 3's **plain rule**. c is the confidence constant: at 1M, 6.931 at a level with one block
+coded and 7.963 with several (chapter 3 §3.9). The first randomised level codes block 0 at 2 bits and leaves the other
+three blocks uncoded. A row entering it reads 29.5 B: 24 B of code and 5.5 B of scalars, which are ‖y_j‖ in 8 bits for
+each of the four blocks and κ_j in 8 bits and tan φ_j in 4 bits for the one coded block (§4.9.4). A coded block
+**rises** at a level when it is newly coded there or its rate grows, and each rise makes the row read and decode that
+block's κ_j and tan φ_j again.
 
 *Sources for the whole of §4.9.* Under `theory/program/`: `confidence/DESIGN-CLAIMS.md` (claims C3 to C5, cited as
 DESIGN-CLAIMS), the dump test `confidence/dump-test/RESULTS.md` (RESULTS), the referee's report
 `confidence/referee/referee-design.md` (the referee), and `codes/REPORT.md` for the nesting figures. The referee checked
-the derivations, reran the programme and corrected several readings; it refereed nothing as proved, so no statement here
-is [proved, refereed] except where it quotes chapter 3's Theorems 3.11 and 3.12. Where the referee corrected a figure,
-the corrected figure is given and sourced to the referee. DESIGN-CLAIMS tags some numbers [estimate], which is not a tag
-of these notes; they enter as [model], with the model named (Editor's query 21). Builds and constants differ across
-sources (Editor's query 23). Cells are named by query class and answer size: "in-dist 50%" is in-distribution queries
-(corpus rows) at a 50% answer, "OOD 1%" OOD queries (text prompts) at 1%.
+the derivations, reran the programme and corrected several readings; where it corrected a figure, the corrected figure
+is given and sourced to the referee. Editor's query 21 covers the status tags, and query 23 the builds and constants.
+Cells are named by query class and answer size: "item 50%" is item queries (held out) at a 50% answer, "OOD 1%" OOD
+queries (text prompts) at 1%.
 
 #### 4.9.1 The model
 
@@ -808,7 +811,8 @@ the model's D carries one 0.5 B norm. (4) The scale η_i of a row is 1.28 to 1.5
 #### 4.9.2 The hand-over from deterministic to randomised levels
 
 At which budget should a row's stream switch to rotated coding? A rotated block must beat first its own zero-bit bound,
-then the same bits spent deterministically. The first randomised level sits just on the losing side of the second margin.
+then the same bits spent deterministically. The first randomised level sits just on the losing side of the second
+margin.
 
 A rotated block T of n_T positions at R bits a position is narrower than its own zero-bit Cauchy–Schwarz bound exactly
 when c²·tan²φ < d_T, with d_T = n_T − 1. At the sphere bound this needs B₀ = (n_T/2)·log₂(1 + c²/d_T) bits, which tends
@@ -824,10 +828,10 @@ so a flat block wins iff d_T > c² and B > B₁ = (n_T/2)·log₂(d_T/(d_T − c
 [model]. At high rate the condition becomes d_T·(GM/AM)² > c², with AM and GM the arithmetic and geometric means of the
 block's amplitudes: a rotation pays the block's spread of amplitudes and a deterministic code does not [model].
 
-With built codes the block of 96 at 2 bits wins when c·(tan φ over the sphere bound)·1.0245/1.19 <
-√(d_T·(1 − 4^(−2))) = 9.44. With its own constant 6.931 and the measured nested code (1.625) the left side is 9.70, 3% on
-the losing side; with a one-rate code it would win by 11% [model; Editor's query 26]. The nesting of §4.9.1 is
-therefore what puts the first level on the wrong side.
+With built codes the block of 96 at 2 bits wins when c·(tan φ over the sphere bound)·1.0245/1.19 < √(d_T·(1 − 4^(−2))) =
+9.44. With its own constant 6.931 and the measured nested code (1.625) the left side is 9.70, 3% on the losing side;
+with a one-rate code it would win by 11% [model; Editor's query 26]. The nesting of §4.9.1 is therefore what puts the
+first level on the wrong side.
 
 **Over the whole frontier** [model]. With ideal curves a layout found by the search first beats the deterministic code
 at 16 B, and none found does at 12 B. With the built codes the first such budget is 40 B, by 3%, and none found does at
@@ -851,26 +855,27 @@ so B₀ disappears; and a flat block with d_T > c² beats the same bits spent de
 one with d_T ≤ c² never does [model]. On the built layout this is worth little, because chapter 3 records ξ² = 0.092 at
 56 B on the dump and 0.6% of bytes (ξ² as in Theorem 3.12, §4.9.5).
 
-*Status and sources.* B₀ and the sign code: DESIGN-CLAIMS C3a.1; B₁ and the high-rate condition: C3a.2; both
-recomputed by the referee §2. The first level's margin: the referee §2, E1, correcting C3a.2. The frontier: C3b.3,
+*Status and sources.* B₀ and the sign code: DESIGN-CLAIMS C3a.1; B₁ and the high-rate condition: C3a.2; both recomputed
+by the referee §2. The first level's margin: the referee §2, its error E1, correcting C3a.2. The frontier: C3b.3,
 `c3b_g12_c8_ideal.log`, `c3b_g12_c8_built.log`; the wider search: the referee §3, §3a; group 6: `c3_tables.log`,
 `c3b_g6_c8_*.log`, `c3c_g6_c8.log`; c = 4: C3b.4 item 2 with the referee's "at most", and item 4 for the approximate
-mode; the narrowing ratios: C3b.3, C3b.4. In time: C5.3 item 3; the referee §4.2. Under R8: the referee §4.4,
-restating C5.4.
+mode; the narrowing ratios: C3b.3, C3b.4. In time: C5.3 item 3; the referee §4.2. Under R8: the referee §4.4, restating
+C5.4.
 
 #### 4.9.3 The rate–margin law for bytes read
 
 How many bytes must a row read? As many as it takes for a level's half-width, in units of the row's own scale, to fall
-below the row's margin. A dump of the 50k index confirms this per query, and shows the model's inputs wrong in two places.
+below the row's margin. A dump of the 50k index confirms this per query, and shows the model's inputs wrong in two
+places.
 
 **The law** [model]. Row i has margin |s_i − t|, a scale η_i and normalised margin ũ_i = |s_i − t|/η_i. Write w̃_ℓ for
 level ℓ's half-width over η_i, w̄_ℓ for the geometric mean of w̃_ℓ over the level's entrants, and c_e for the ratio of a
 level's half-width to the sd of its estimate's error (c at a randomised level, about √n_eff at a deterministic one).
 
-1. *Per row.* A row is decided at the first level whose half-width is below its margin, up to the error of the
-   estimate: it survives a level of normalised width w̃ exactly when |ũ_i + (w̃/c_e)·Z| ≤ w̃, with Z the standardised
-   error. So the bytes a row reads are a function of ũ_i alone, a staircase that steps at the level widths (figure 4.1,
-   bottom, in these units).
+1. *Per row.* A row is decided at the first level whose half-width is below its margin, up to the error of the estimate:
+   it survives a level of normalised width w̃ exactly when |ũ_i + (w̃/c_e)·Z| ≤ w̃, with Z the standardised error. So
+   the bytes a row reads are a function of ũ_i and the estimate's error, a staircase that steps at the level widths
+   (figure 4.1, bottom, in these units).
 2. *Per query.* bytes = Σ_ℓ b_ℓ·#{i : ũ_i < w̃_(ℓ−1)}, which is Lemma 4.4's shell count with the margin measured in
    units of each row's own scale.
 3. *Local form.* With n_⋆(ũ), the dimension in play, defined as the bits that halve the width along the frontier at
@@ -892,17 +897,18 @@ bytes are out of its reach.
 **Where the model's inputs are wrong** (Measured). DESIGN-CLAIMS C4.2 evaluated the law with Gaussian scores and one
 scale per group, and under-predicted in-distribution queries at large answers by a factor of 2. That is the model's
 error, not the index's: given each row's margin and scale, the index's randomised levels read what the law says. Its
-**Gaussian margins** are wrong by a factor 1.68 at in-dist 50%, a term specific to in-distribution queries at large
+**Gaussian margins** are wrong by a factor 1.68 at item 50%, a term specific to in-distribution queries at large
 answers, whose scores are denser near the median threshold than a Gaussian's. Its **scale η** is wrong by a factor 1.28
 in bytes, a term common to both classes; and for in-distribution queries η_i falls with the answer size, which refutes
-in direction the cause C4.2 had suggested. If both terms carried to 1M, the model's 131.7 B at in-dist 50% would become
+in direction the cause C4.2 had suggested. If both terms carried to 1M, the model's 131.7 B at item 50% would become
 131.7 × 1.68 × 1.24 = 274 B against the 276.2 B measured there; that is arithmetic on two factors, not a measurement
 [model; the second factor is not the scale term's 1.28 (Editor's query 27)].
 
 DESIGN-CLAIMS C4.3 splits the model's bytes into floor, level spacing, layout, code distance, and scalars and key. That
 is a split of the model's bytes, not of what the index reads, and its "code distance" column understates the first
 level, whose block is nested (§4.9.1). The code distance is a distance to the sphere bound and not a recoverable
-saving: the codes track puts the best package that keeps the decode at about 3% of bytes [model].
+saving: the codes track estimates that the best code that stays table-decodable would save about 3% of bytes at large
+answers [model].
 
 *Status and sources.* The law, items 1 to 3: DESIGN-CLAIMS C4.1, the algebra checked by the referee §5; the identity
 for n_⋆: C3b.1 item 4 and C3b.3 item 6, checked by the referee §3. Item 4: RESULTS §2 and the referee §5, replacing
@@ -910,44 +916,44 @@ C4.1 item 4. The frontier figures: C4.1; the referee §3 and §5 make them upper
 The dump tests the law with η_i the blockwise Cauchy–Schwarz bound after the 32-byte prefix, not in the zero-bit
 normalisation of the frontier (the referee §5; Editor's query 22); its limits: RESULTS §5, DESIGN-CLAIMS C4.4. The wrong
 inputs: RESULTS §3.2, the referee §5; the carry to 1M: RESULTS §5. C4.3: the referee §5 and §7. The 3%: an estimate in
-`codes/REPORT.md`; the referee §6 item 7.
+`codes/REPORT.md`, "What it would be worth"; the referee §6 item 7.
 
 *Measured* [measured]. The law predicts each query's randomised bytes on the dump, and the model's misses come from two
 of its inputs.
 
-- *The dump* (RESULTS §1, §2). 9,736,897 index-plan records from 10 in-distribution queries (corpus rows) and 10 OOD
-  queries (text prompts) at seven answer sizes (0.01% to 75%) over 49,500 BioCLIP-2 rows (n = 768); scripts
-  `c4_dump_test.py`, `c4_dump_test_replay.py`, `t2_criteria.py` and `t5.py`. Recorded at the constant 9.33; smaller
-  constants are replays in which a record counts only if its row survived every earlier level (without the replay T3
-  reads 0.957 at today's constants, with it 1.000). The verdicts are the same at every constant tested.
+- *The dump* (RESULTS §1, §2). 9,736,897 index-plan records from 10 item queries (held out) and 10 OOD queries (text
+  prompts) at seven answer sizes (0.01% to 75%) over 49,500 BioCLIP-2 rows (n = 768); scripts `c4_dump_test.py`,
+  `c4_dump_test_replay.py`, `t2_criteria.py` and `t5.py`. Recorded at the constant 9.33; smaller constants are replays
+  in which a record counts only if its row survived every earlier level (without the replay test T3, below, reads 0.957
+  at today's constants, with it 1.000). The verdicts are the same at every constant tested.
   - The sd of ln w̃ is 0.061 to 0.146 in every (class, level) cell, against a refutation threshold of 0.3.
   - The half-survival point is at 0.990 to 1.005 of w̄_ℓ in all 24 cells, and the 10–90 span is 0.67 to 1.13 of the
     predicted one.
-  - **T3.** Predicted over actual bytes of the randomised levels and full vectors is 1.001 pooled at 9.33 and at 8, and
-    1.000 at 6.724/7.639; the rms relative error per (query, size) is 0.049 to 0.051, the worst 0.17 to 0.18 at in-dist
-    0.01%, where the answer is 5 rows. T3 uses each class's own w̄_ℓ.
-  - In-distribution and OOD survival differ by up to 28, 14, 20 and 40 points at the same ũ at the four levels (at
+  - **Test T3, bytes per query.** Predicted over actual bytes of the randomised levels and full vectors is 1.001 pooled
+    at 9.33 and at 8, and 1.000 at 6.724/7.639; the rms relative error per (query, size) is 0.049 to 0.051, the worst
+    0.17 to 0.18 at item 0.01%, where the answer is 5 rows. T3 uses each class's own w̄_ℓ.
+  - Item and OOD survival differ by up to 28, 14, 20 and 40 points at the same ũ at the four levels (at
     9.33; 27, 12, 19 and 35 at 6.724/7.639), because OOD queries' w̄_ℓ is 5% to 19% larger; with ũ divided by each
     class's w̄_ℓ they agree within 2.4 to 6.1 points.
-  - **T5.** The bits added per halving of w̄_ℓ are 0.92 to 1.23 of Σ_j n_j cos²φ_j at the level entered (at 9.33 and
-    8), and the one step below 1 is within the scalars' share of that step.
+  - **Test T5, bits per halving.** The bits added per halving of w̄_ℓ are 0.92 to 1.23 of Σ_j n_j cos²φ_j at the level
+    entered (at 9.33 and 8), and the one step below 1 is within the scalars' share of that step.
   - The estimate's error costs nothing net: decided on true margins with the same half-widths the law reads 238.0 B
-    per row of N at in-dist 50% (c = 8) and the index 237.9 (RESULTS §3.1).
+    per row of N at item 50% (c = 8) and the index 237.9 (RESULTS §3.1).
 - *The chain of substitutions* (RESULTS §3.2, `step3.py`, `chain_table.py`, `step3_c8.log`, `chain_table.log`, 50k
-  dump, c = 8). From the model (130.8 B per row of N at in-dist 50%) to the index (272.0 B), one input changes at a
+  dump, c = 8). From the model (130.8 B per row of N at item 50%) to the index (272.0 B), one input changes at a
   time, so the factors multiply to the whole:
 
   | Cell | Model | Index | Factor | Margins | Deterministic levels | Scale η | Normalised widths | Estimate |
   |---|---|---|---|---|---|---|---|---|
-  | in-dist 10% | 67.5 | 69.6 | 1.03 | 0.69 | 1.27 | 1.27 | 0.92 | 1.00 |
-  | in-dist 50% | 130.8 | 272.0 | 2.08 | 1.68 | 1.035 | 1.28 | 0.935 | 1.000 |
+  | item 10% | 67.5 | 69.6 | 1.03 | 0.69 | 1.27 | 1.27 | 0.92 | 1.00 |
+  | item 50% | 130.8 | 272.0 | 2.08 | 1.68 | 1.035 | 1.28 | 0.935 | 1.000 |
   | OOD 50% | 297.6 | 398.2 | 1.34 | 1.10 | 1.01 | 1.17 | 1.03 | 1.00 |
 
-  The index's normalised widths are 0.81 to 1.03 of the model's built schedule. In-distribution scores are 1.5 to 2.1
+  The index's normalised widths are 0.81 to 1.03 of the model's built schedule. Item queries' scores are 1.5 to 2.1
   times as dense within 0.0025 to 0.04 of the median threshold as a Gaussian of the same sd. Each entrant's scale after
-  the prefix averages 0.0796 at in-dist 50% against the model's equivalent 0.0524, 1.52 times, which makes the absolute
+  the prefix averages 0.0796 at item 50% against the model's equivalent 0.0524, 1.52 times, which makes the absolute
   half-widths 1.23 to 1.59 times the model's. The scale term is 1.16 to 1.23 for OOD queries, where the scale factor
-  1.742 fitted in DESIGN-CLAIMS C4.2 (the source's κ) had absorbed it at 1M. For in-distribution queries η_i is 0.103 at
+  1.742 fitted in DESIGN-CLAIMS C4.2 (the source's κ) had absorbed it at 1M. For item queries η_i is 0.103 at
   0.01% and 0.080 at 30% to 75%. The dump holds only the product Σ_j ‖y_j‖‖Δ_j‖, so the η term cannot be split between
   the offset, the residual and the 50k index's three-group basis.
 
@@ -958,25 +964,26 @@ in time they are not.
 
 **In bytes.** One (row, coded block, rise) costs 1 to 1.5 B (κ at 4 or 8 bits and tan φ at 4 bits), and each block
 costs 1 B of ‖y‖ once (Measured). That is about 1% of what a row reaching 256 B stores, and the scalars are 4% to 5% of
-what a query reads at in-dist 50% (about 14 of 301 B), on the measured sizes [model].
+what a query reads at item 50% (about 14 of 301 B), on the measured sizes [model].
 
 **In time.** The randomised scalars' decode is 4.5% to 12.4% of a query's profiled time at 1M (Measured). Turning that
 phase into a cost per rise needs the number of rises decoded, which the profile does not print. Inferring it from the
-shares entering each level gives 5.4 to 6.0 rises per row of N at in-dist 50%, and so **about 1.4 to 2.8 ns per (row,
-coded block, rise)** for the decode alone [model: a measured phase over inferred counts]. **This figure is uncertain by a
+shares entering each level gives 5.4 to 6.0 rises per row of N at item 50%, and so **about 1.4 to 2.8 ns per (row, coded
+block, rise)** for the decode alone [model: a measured phase over inferred counts]. **This figure is uncertain by a
 factor of 2 and biased high**: the entering shares come from the final build (constants 6.931/7.963) and the phases from
-the p2c build (7.413/9.086), which sends more rows deeper, so the inferred count is low and the time per rise high. The
-dump test's count of rises agrees with the inferred count, on a different index (Measured). The all-in figure, 3 to
-10 ns per extra (row, coded block) at the first level, rests on one sentence that names no cell or build, about a trial
-that changed every level's rates as well as the number of blocks, so it is uncertain by a factor 3.3 and confounded.
+the earlier p2c build of `research/native-prototype/REPORT_BOUNDS.md` (7.413/9.086), which sends more rows deeper, so
+the inferred count is low and the time per rise high. The dump test's count of rises agrees with the inferred count, on
+a different index (Measured). The all-in figure, 3 to 10 ns per extra (row, coded block) at the first level, rests on
+one sentence that names no cell or build, about a trial that changed every level's rates as well as the number of
+blocks, so it is uncertain by a factor 3.3 and confounded.
 
-For scale, from measured phases over inferred counts at in-dist 50% [model]: τ_byte, the time to decode one byte of code
+For scale, from measured phases over inferred counts at item 50% [model]: τ_byte, the time to decode one byte of code
 per row, is about 0.133 ns; τ_lvl, the time of entering one level per row, about 3.2 ns (2.4 to 3.6 ns depending on
 which phases are counted); and a full vector about 104 ns. So one block-rise costs 1 to 1.5 B but as much time as
 decoding 11 to 21 B of code at the decode-alone figure. By 256 B a row has paid 11 block-rises, 15 to 110 ns, against
 about 34 ns to decode its 253 B of code [model]. The direction this points is fewer rises per row, not more blocks per
-level. The constant is a second cost of a coded block: it is 6.931 with one block coded and 7.963 with several at 1M
-(chapter 3 §3.9), so a level that codes a second block pays 15% on its whole random term [computed].
+level. The constant is a second cost of a coded block: a level that codes a second block moves from 6.931 to 7.963 and
+pays 15% on its whole random term [computed].
 
 **The design rule that follows.** A proposal that changes the codes or the schedule is costed twice: in bytes, and in
 time per stored scalar read and decoded, with each (row, coded block, rise) and each level entered counted. The
@@ -997,7 +1004,7 @@ the referee §7. The design rule: C5 and the measurements below (Editor's query 
 - The profiled phases (design/system.md §4.2 = `bd_p2c.out`, 999,000 BioCLIP-2 rows, one thread; as in §4.4's timed
   cost):
 
-  | ms per query at 1M | In-dist 1% | In-dist 50% | OOD 1% | OOD 50% |
+  | ms per query at 1M | Item 1% | Item 50% | OOD 1% | OOD 50% |
   |---|---|---|---|---|
   | Level decode | 1.24 | 18.23 | 7.36 | 19.55 |
   | Bounds and decisions | 1.19 | 21.23 | 8.23 | 22.66 |
@@ -1007,7 +1014,7 @@ the referee §7. The design rule: C5 and the measurements below (Editor's query 
   | Profiled wall | 12.79 | 87.69 | 47.97 | 93.34 |
   | Scalars' decode, share of the wall | 4.5% | 12.3% | 8.8% | 12.4% |
 
-- The dump test counts 5.60 rises per row of N at in-dist 50% (5.73 at c = 8) (RESULTS §4).
+- The dump test counts 5.60 rises per row of N at item 50% (5.73 at c = 8) (RESULTS §4).
 
 #### 4.9.5 The first randomised level with the scalars charged
 
@@ -1046,16 +1053,15 @@ others). In time, b_blk = τ_rise/τ_byte turns the time objective into bytes of
 | 14 (1.9 ns) | 0.172 | 0.1755 | 0.235 | 0.343 | 0.645 | none |
 | 23 (3 ns) | 0.151 | 0.1755 | 0.299 | 0.716 | | none |
 
-Three readings, as the referee corrected them:
+Two readings, as the referee corrected them (one block against none in time is undecided, §4.9.2):
 
 1. **In time, at most one coded block at the first randomised level.** From b_blk ≈ 10.5 (1.4 ns) on, two blocks are at
    least 24% wider than one (0.218 against 0.1755 at 11), and the native trial lost on time. This holds over the whole
-   range 1.4 to 10 ns, and the model's over-predicted gain only widens the margin.
+   range 1.4 to 10 ns.
 2. **In bytes, a near-tie.** One block wins above about 2.3 B per coded block and three blocks below it. The index
    stores ‖y_j‖ for every block whether coded or not, so the marginal stored cost of one more coded block is κ and tan φ
    only, 1 to 1.5 B, at which three blocks win by 3.6% to 5.9% (the referee's "4 to 6%"; Editor's query 25) in the
    model. Every margin here is a few percent, below the model's known errors.
-3. One block against none in time is undecided (§4.9.2).
 
 The later levels are not affected in the same way. Charged 2.5 B per coded block in stored bytes, at the budgets of
 104.9, 174.8 and 274.3 B, the programme codes three, four and two blocks (0.0726, 0.0282 and 0.0100 of F), so charging
@@ -1066,7 +1072,7 @@ there): at Ê = 0 its half-width is c·sd/√(1 + ξ²), with one pooled ξ² = 
 the finest-coded block, so the shrink is small. The referee recomputed the first-level alternatives with it, in
 DESIGN-CLAIMS C5.4's model, against the built level under Theorem 3.11 at Ê = 0 (0.2394·F):
 
-| First level | ξ² | h/F | Against built | Saves time below (four cells) | Bytes per row of N (in-dist 1%, in-dist 50%, OOD 1%, OOD 50%) |
+| First level | ξ² | h/F | Against built | Saves time below (four cells) | Bytes per row of N (item 1%, item 50%, OOD 1%, OOD 50%) |
 |---|---|---|---|---|---|
 | Three blocks at 1, ½, ⅛ bit | 0.27 | 0.1825 | −23.8% | 0.5 to 1.5 ns | −0.3, −2.0, −3.3, −1.1 |
 | Four blocks at ½, ½, ⅛, ⅛ | 0.43 | 0.1981 | −17.3% | 0.2 to 0.6 ns | −0.1, −0.2, −1.3, +1.5 |
@@ -1075,13 +1081,13 @@ DESIGN-CLAIMS C5.4's model, against the built level under Theorem 3.11 at Ê = 0
 
 Three blocks are about 24% narrower in the model, but they save time only below 0.5 to 1.5 ns a block-rise, which is
 under the decode-alone 1.4 to 2.8 ns in every cell but OOD 1%. Two blocks at about 1 and ¾ bit at free rates remain the
-one multi-block first level that could pay in time, more at 1% answers than at 50%. All of these figures carry two
-cautions: the model's first-level block is about 15% too good in tan φ, because it uses the one-rate code figure where
-the built block is nested (§4.9.1), and the model's gain at this level was several times the trial's.
+one multi-block first level that could pay in time, more at 1% answers than at 50%. All of these figures carry the two
+cautions above: the model's first-level block is too good in tan φ (§4.9.1, omission 1), and its gain over-predicts the
+trial's.
 
 *Status and sources.* The cost formula: DESIGN-CLAIMS C5.2, `c5a.py`, `c5a.log`; the over-prediction: C5.2 item 4,
 kept by the referee §4.1; its likely cause: C5.2 item 4 and C3 (c) item 4. The programme: C5.3, `c5b.py`, `c5b.log`;
-the rows at 1 and 2 B are the referee's rerun of the same code, `referee/rd_c5b_s.py`, `rd_c5b_s.log`; the three
+the rows at 1 and 2 B are the referee's rerun of the same code, `referee/rd_c5b_s.py`, `rd_c5b_s.log`; the
 readings: the referee §4.2, replacing C5.3 item 1; the later levels: C5.3 item 4. Several blocks: the referee §4.4,
 `referee/rd_c5c_r8.py`, `rd_c5c_r8.log`; these figures replace C5.4's two brackets, an unproved per-block approximation
 and a sketch, neither of which enters.
@@ -1093,24 +1099,21 @@ any change could save, and the earlier recommendation to code every block is wit
 
 **The candidate: one wider block at the same 24 B** [model]. Keep the 256-bit prefix and the 24 B of code, and widen
 block 0: 192 positions at 1 bit give 0.194·F (−19% against the built level's 0.2405·F under the plain rule), 224
-positions at 0.86 bit 0.192 (−20%), and 256 at ¾ bit 0.192. With the norms rescaled so that block 0 holds 48% of the
-sum after the prefix, as the dump's level-0 means suggest (the model has 38%), the three give −14%, −14% and −13%. Under
+positions at 0.86 bit 0.192 (−20%), and 256 at ¾ bit 0.192. With the norms rescaled so that block 0 holds 48% of the sum
+after the prefix, as the dump's level-0 means suggest (the model has 38%), the three give −14%, −14% and −13%. Under
 Theorem 3.11 at Ê = 0 the first and last give −22% and −26%, and −17% and −19% with the dump-like norms. The candidate
 has one block-rise, the same code bytes and the same scalars as the built level, so it survives the scalars. Its source
-expects a few percent rather than 14, because the model over-predicted the trial's gain several times. Two later facts
-pull in opposite directions. Nesting favours it: in a 1-2-3-4 schedule the 1-bit first rise has no nesting loss, while
-the built 2-bit rise carries 1.157. The dump caps it: **any change to the first randomised level can save at most
-31.5 B per row of N, 13% of the randomised bytes, at in-dist 50%** (Measured). The test that would decide the candidate
-must rest on exact entrant counts multiplied by per-unit costs from the phases, because its predicted time gain at
-in-dist 50% is about 1 ns per row (1.3% of the query) against ±5% timing noise [model].
+expects a few percent rather than 14, for the reason of §4.9.5. Two later facts pull in opposite directions. Nesting
+favours it: in a 1-2-3-4 schedule the 1-bit first rise has no nesting loss, while the built 2-bit rise carries 1.157.
+The dump caps it: **any change to the first randomised level can save at most 31.5 B per row of N, 13% of the randomised
+bytes, at item 50%** (Measured). The test that would decide the candidate must rest on exact entrant counts multiplied
+by per-unit costs from the phases, because its predicted time gain at item 50% is about 1 ns per row (1.3% of the query)
+against ±5% timing noise [model].
 
-**Withdrawn: coding every block at the 56-byte level.** DESIGN-CLAIMS C3 (c) item 1 recommended coding all four blocks
-there, since the uncoded blocks dominate its width, and a sub-bit code where it would pay most. On time it loses at
+**Withdrawn: coding every block at the 56-byte level**, as DESIGN-CLAIMS C3 (c) item 1 recommended. It loses on time at
 every block-rise cost the sources allow (§4.9.5), and the native trial of three coded blocks at 56 B (`--design-exact`)
-cut the rows entering 96 B by 2% and was 8% to 24% slower at 1M (Measured). In bytes it is the near-tie of §4.9.5. The
-codes track closed the code change as well: the one-rate gains do not survive nesting, and a one-rate sub-bit code
-applies only to a block whose last rise is its only rise, which no block at 56 B is (Measured). Chapter 7, §7.7 records
-the withdrawal.
+cut the rows entering 96 B by 2% and was 8% to 24% slower at 1M (Measured). Chapter 7, §7.7 gives the case, with the
+codes track's verdict.
 
 Other conclusions of DESIGN-CLAIMS C3 and C4 that the scalars change [model]:
 
@@ -1121,76 +1124,64 @@ Other conclusions of DESIGN-CLAIMS C3 and C4 that the scalars change [model]:
 - More levels lower the spacing loss in bytes; in time each level entered costs about 3.2 ns per entrant and its rises,
   and it is the largest component in every cell only for τ_rise ≤ 3 ns. Going from 14 levels to 4 was measured faster at
   every cell for 3% to 11% more bytes (Measured).
-- For an interval narrower than the plain rule, implement R8 (chapter 3's Theorems 3.11 and 3.12); the one-block
-  shrunk-centre interval (A4) alone is not a better one-sided bound.
+- For an interval narrower than the plain rule, implement R8 (chapter 3's Theorems 3.11 and 3.12). The confidence
+  track's claim A4, a one-block shrunk-centre interval (chapter 7, §7.7), is not on its own a better one-sided bound,
+  because its upper end can lie above the plain one.
 
 *Status and sources.* The candidate: DESIGN-CLAIMS C5.3 item 2, `c5e.py`, `c5e.log`, C5.7 V1; under Theorem 3.11, the
 referee §4.4; the two later facts, the referee §6 item 6, with the nesting 1.157 from `codes/REPORT.md`. The time test:
 C5.7. The withdrawal: C3 (c) item 1; the codes track's verdict, the referee §6 item 1. The other conclusions: C5.6,
-with the referee §4.1 and §7; τ_rise ≤ 3 ns: the referee §4.1, E4; R8 and A4: the referee §4.4 and §6 item 5.
+with the referee §4.1 and §7; τ_rise ≤ 3 ns: the referee §4.1, its error E4; R8 and A4: the referee §4.4 and §6 item 5.
 
 *Measured* [measured]. The dump caps any change to the first randomised level, and the native trial of more blocks there
 was slower.
 
-- At 56 B the uncoded blocks' Cauchy–Schwarz term is 76% of the mean half-width over entrants for in-distribution
-  queries and 81% for OOD ones (79% and 84% at 6.724/7.639), where the model has 84%. Setting that term to zero cuts
-  the randomised bytes at in-dist 50% from 238.0 to 206.5 B per row of N (RESULTS §3.3 and §4, `step3.py`,
+- At 56 B the uncoded blocks' Cauchy–Schwarz term is 76% of the mean half-width over entrants for item queries
+  and 81% for OOD ones (79% and 84% at 6.724/7.639), where the model has 84%. Setting that term to zero cuts
+  the randomised bytes at item 50% from 238.0 to 206.5 B per row of N (RESULTS §3.3 and §4, `step3.py`,
   `step3_levels.py`, 50k dump, c = 8).
 - The native trial of three coded blocks at 56 B: `research/native-prototype/REPORT_BOUNDS.md` Part 2, one sentence, as
-  read in DESIGN-CLAIMS C5.1. Nested, table-decodable codes keep 6% to 8% (`codes/REPORT.md`; the referee §6 item 1).
-  Going from 14 levels to 4: `research/native-prototype/REPORT_RAND.md`, as read in DESIGN-CLAIMS C5.5.
+  read in DESIGN-CLAIMS C5.1. The codes track: nested, table-decodable codes keep 6% to 8%, the one-rate gains do not
+  survive nesting, and a one-rate sub-bit code applies only to a block whose last rise is its only rise, which no block
+  at 56 B is (`codes/REPORT.md`; the referee §6 item 1). Going from 14 levels to 4:
+  `research/native-prototype/REPORT_RAND.md`, as read in DESIGN-CLAIMS C5.5.
 
 ## After the two parts
 
 ### Open
 
-- **Row-by-row floors.** Claim 4.9, that shared summaries cannot lift a fixed-k query off linear growth in the family of
-  per-row streams plus shared structure, needs floors stated row by row rather than for mean widths under a
-  distribution [research/sublinear/REPORT.md §4, §10].
-- **Unconditional separation.** Nothing known separates polylogarithmic from linear work for exact search with a
-  near-linear index [cited; research/sublinear/REPORT.md §3.1].
-- **Exponents beyond 1M.** Every exact-path exponent comes from 1.5 decades of nested subsamples of one sample of 20
-  dense taxonomic slices, so the 10⁹ figures are a conjecture and growth by unrelated content is untested
-  [research/sublinear/REPORT.md §10]. The M-norm key was not re-run across N.
-- **Cached cluster extremes.** Their value depends on how often query directions repeat, which no query log has
-  measured [research/sublinear/REPORT.md §9].
-- **The approximate law at 100M and beyond.** u and v at 100M on Deep1B or BigANN/SIFT1B slices at 10M and 100M, and on
-  LAION-100M or MS-Turing 100M for a high-dimensional, partly OOD case, decide whether leaves matter more (v under 0.3)
-  or less (u under 0.3) than the model says [`layered.md` §8.1].
-- **A floor for centre-keyed hierarchies.** `layered.md` §0 and §2 state that N^v is the best exponent a hierarchy of
-  clusters keyed by centre and spread reaches on these data, and call it a property of the data. The source files this
-  under its [measured] heading; it is an inference from fits on four datasets over a 16-fold range of N, and stays open
-  until the PI rules on its status (Editor's query 14).
-- **The approximate exponent as recall rises.** Whether v tends to one as the recall target tends to 1, as Theorem 4.7
-  forces for the exact path at fixed slack, is not addressed by any source.
-- **Dimension.** No second embedding model and no native large dimension were run; the dimension evidence is a PCA
-  truncation of one model [research/sublinear/REPORT.md §7].
-- **Cluster size for the exact path at scale.** The linear-in-N time model of research/native-prototype/REPORT_CLUSTERSIZE.md
-  is fitted to profiled phases at 1M and was not measured at larger N; no sizes between 1,000 and 4,000 or 4,000 and
-  16,000 were timed.
-- **The cost of a block-rise, measured.** τ_rise is inferred, 1.4 to 2.8 ns for the decode and 3 to 10 ns all-in, with
-  the uncertainties of §4.9.4. One build that prints the block-rises decoded per query and the entrants per level,
-  beside its phases, fixes it (DESIGN-CLAIMS C5.7 item 4; the referee §4.1). Whether the first level should code one
-  block or none in time waits on it (§4.9.2).
-- **A native test of the 56-byte level.** One index, one set of queries and one binary differing only in the first
-  level: V0 as built, V1 one wider block at the same 24 B, V2 two blocks, V3 the `--design-exact` layout, with exact
-  entrant counts at every level, the level's half-width and its parts from a verify dump, bytes split into code,
-  scalars and full vectors, and time by phase. The model is believed only if the count entering 96 B alone moves, its
-  change is within a factor 1.5 of the prediction recomputed from the measured block norms, and the time difference
-  matches the cost formula of §4.9.5; on the earlier trial it fails the second test (DESIGN-CLAIMS C5.7).
-- **The hand-over and the deterministic staircase on data.** The dump has no record below 56 B, so the hand-over of
-  §4.9.2, the law's deterministic steps and a query's absolute bytes are untested; a dump extended to the six
-  deterministic levels would test them (RESULTS §5; DESIGN-CLAIMS C4.4).
-- **The rate–margin law under a visible set**, and with the zero-bit normalisation of its frontier table: both untested
-  (the referee §5).
-- **The two wrong inputs at 1M.** Whether the margins term (×1.68) and the scale term (×1.28) carry from the 50k dump
-  to the 1M index, what the scale term is made of (offset, residual or the 50k index's three-group basis), and why the
-  1M index reads 133.2 B at in-dist 10% where the 50k index reads 69.6 B and the model 67.5 (RESULTS §3.2, §5).
-- **A lower bound on h*(B) over all layouts.** The frontier is a local search and an upper bound; no lower bound over
-  all layouts was found, and a continuous relaxation does not give one (DESIGN-CLAIMS, "What failed"; the referee §3).
-- **The built rates at 96 and 160 B.** With the 50k build's rates, blocks 0 and 1 carry about twice block 2's share of
-  the variance per unit of n_j cos²φ_j at 96 B, and block 0 about twice at 160 B, which is indicative of a misallocation
-  and is not a finding (the referee §4.3).
+- **Row-by-row floors** for Claim 4.9, in place of floors for mean widths [research/sublinear/REPORT.md §4, §10].
+- **Unconditional separation** of polylogarithmic from linear exact search [cited; research/sublinear/REPORT.md §3.1].
+- **Exponents beyond 1M**: one sample of 20 dense taxonomic slices over 1.5 decades; growth by unrelated content and
+  the M-norm key across N untested [research/sublinear/REPORT.md §10].
+- **Cached cluster extremes**: how often query directions repeat [research/sublinear/REPORT.md §9].
+- **The approximate law at 100M and beyond**: u and v on Deep1B or BigANN/SIFT1B slices at 10M and 100M, and on
+  LAION-100M or MS-Turing 100M, decide whether leaves matter more (v under 0.3) or less (u under 0.3)
+  [`layered.md` §8.1].
+- **A floor for centre-keyed hierarchies**: `layered.md` §0 and §2 file "N^v is the best exponent" under [measured]; it
+  is an inference from fits, open until the PI rules (Editor's query 14).
+- **The approximate exponent as recall rises**: whether v tends to one as recall tends to 1; no source addresses it.
+- **Dimension**: no second embedding model or native large dimension; only a PCA truncation of one model
+  [research/sublinear/REPORT.md §7].
+- **Cluster size for the exact path at scale**: the linear-in-N time model of
+  research/native-prototype/REPORT_CLUSTERSIZE.md is unmeasured beyond 1M; sizes between 1,000 and 4,000 or 4,000 and
+  16,000 were not timed.
+- **The cost of a block-rise, measured**: one build printing block-rises decoded and entrants per level beside its
+  phases (DESIGN-CLAIMS C5.7 item 4; the referee §4.1); one block or none at the first level waits on it (§4.9.2).
+- **A native test of the 56-byte level**: one index, queries and binary for V0 as built, V1 one wider block at the same
+  24 B, V2 two blocks and V3 the `--design-exact` layout, with exact entrant counts, half-widths from a verify dump,
+  bytes split into code, scalars and full vectors, and time by phase. The model is believed only if the count entering
+  96 B alone moves, within a factor 1.5 of the prediction from the measured block norms, and the time difference matches
+  §4.9.5's formula; the earlier trial fails the second test (DESIGN-CLAIMS C5.7).
+- **The hand-over and the deterministic staircase on data**: a dump extended below 56 B (RESULTS §5; DESIGN-CLAIMS
+  C4.4).
+- **The rate–margin law under a visible set and in the zero-bit normalisation**: untested (the referee §5).
+- **The two wrong inputs at 1M**: whether ×1.68 and ×1.28 carry to the 1M index, what the scale term is made of, and why
+  the 1M index reads 133.2 B at item 10% where the 50k index reads 69.6 B and the model 67.5 (RESULTS §3.2, §5).
+- **A lower bound on h*(B) over all layouts**: none found; a continuous relaxation does not give one (DESIGN-CLAIMS,
+  "What failed"; the referee §3).
+- **The built rates at 96 and 160 B**: blocks 0 and 1 carry about twice block 2's variance per unit of n_j cos²φ_j at
+  96 B, and block 0 about twice at 160 B, indicative of a misallocation and not a finding (the referee §4.3).
 
 ### Editor's queries
 
@@ -1256,12 +1247,10 @@ was slower.
     ratio without naming the baseline. Read against its own 200,000-row table (baseline replica 0.564% to 5.336%, bound
     0.00044% to 0.0046%), the ratios are about 670 to 1,280. The 1,200 to 1,900 agrees roughly with the
     research/origins/FINDINGS.md 1M baseline against h₂(p)/(16n) at that table's match shares, but the source does not
-    say so. An earlier draft of this chapter attributed the ratio to the 200,000-row subsets; that attribution was
-    removed.
+    say so.
 17. **Dimension slack: "whatever the model".** research/sublinear/REPORT.md §7 marks the √n_eff slack "argued" and says
     it holds "whatever the model", yet gives no derivation of the 1/√n_eff factor. The tag [model] (from "argued")
-    needs a stated model, which the source does not give; [sketch: gap named] may fit better. An earlier draft supplied
-    a model ("a projection spread over n_eff directions") that is not in the source; it was removed.
+    needs a stated model, which the source does not give; [sketch: gap named] may fit better.
 18. **Which term leads under 1% visible sets.** `layered.md` §8.1's summary table says the centre scan is the largest
     term of "levels" at 1% visible (55 to 70% at 100M for n ≥ 384, 50 to 80% at 1B), but its own rows for glove
     (n = 128) give tables 1.6 MB against centres 0.8 MB at 100M, and codes 4.4 MB and tables 2.3 MB at 1B with centres
@@ -1270,8 +1259,8 @@ was slower.
     for the share not decided by the range. The chapter quotes both where the source does; the source does not say
     whether they are different fits.
 20. **Pestov's status.** research/sublinear/REPORT.md §3.4 marks ref. 12 **cited** ("abstract only"), and its reference
-    list says "abstract, partly paraphrased". An earlier draft downgraded it to [cited, unchecked]; the chapter now
-    keeps the source's [cited], and the PI may wish to have stage 0's library check it.
+    list says "abstract, partly paraphrased". The chapter keeps the source's [cited], and the PI may wish to have stage
+    0's library check it.
 21. **Tags in §4.9.** DESIGN-CLAIMS labels the time per block-rise, the all-in cost, the per-level and per-byte times,
     the 11 block-rises by 256 B, the codes track's 3%, the "one or none" comparison in time (C5.3 item 3) and the
     deterministic factor's ramp (C3b.2) [estimate], which is not a tag of these notes. They enter as [model], each with
@@ -1283,14 +1272,14 @@ was slower.
     the dump test measures η_i as Σ_j ‖y_j‖‖Δ_j‖ after the 32-byte prefix. The dump therefore confirms the law in the
     second normalisation, and the frontier table is untested (the referee §5). The two are not converted anywhere in
     the sources.
-23. **Builds, constants and sizes in §4.9.** The model uses c = 8; the dump was recorded at 9.33 (build p1c) and
-    replayed at 8 and at the 50k index's 6.724/7.639; the 1M index's constants are 6.931/7.963 and the profiled
-    breakdown's build p2c used 7.413/9.086. The 50k build codes all four blocks from 96 B, the 1M build blocks 0–2 at
-    96 and 160 B, so its stored bytes differ (107.5 and 175.2 against 106.9 and 176.8 B). DESIGN-CLAIMS C5.1 also
-    corrected its own stored-bytes list for C3 (c) and C4 at four levels; the C4.2 figures quoted in §4.9.3 used the
-    older list, and the totals move by under 2%.
+23. **Builds, constants and sizes in §4.9.** The model uses c = 8; the dump was recorded at 9.33 (build p1c, which
+    predates the per-level exact constants) and replayed at 8 and at the 50k index's 6.724/7.639; the 1M index's
+    constants are 6.931/7.963 and the profiled breakdown's build p2c used 7.413/9.086. The 50k build codes all four
+    blocks from 96 B, the 1M build blocks 0–2 at 96 and 160 B, so its stored bytes differ (107.5 and 175.2 against 106.9
+    and 176.8 B). DESIGN-CLAIMS C5.1 also corrected its own stored-bytes list for C3 (c) and C4 at four levels; the C4.2
+    figures quoted in §4.9.3 used the older list, and the totals move by under 2%.
 24. **§4.4's timed cost and the mixed builds.** §4.4 quotes design/system.md §4.1's entering shares (91% and 20% at
-    in-dist 50%) beside the fixed costs from `bd_p2c.out`. The referee (§4.1) finds that §4.1 is the final build and
+    item 50%) beside the fixed costs from `bd_p2c.out`. The referee (§4.1) finds that §4.1 is the final build and
     `bd_p2c.out` the p2c build, which sends more rows deeper, so any per-row cost derived from the two together is
     biased; §4.4 does not divide one by the other, but a reader may. The OOD 1% sentence of §4.4 ("95% enter the first
     level and 46% reach 56 bytes") uses "first level" for the candidate share, where §4.9 uses "first randomised level"
