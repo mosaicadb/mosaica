@@ -45,7 +45,7 @@ throughout is 1M BioCLIP-2 image embeddings with n = 768, K = 999 clusters and G
     after a random rotation drawn from ω, together with a few stored scalars (chapter 3);
   - the full vector in f16, read only for rows still undecided at the end.
 
-![Figure 0.1: what a row stores, in the order a query reads it](fig/0-row-layout.svg)
+![Figure 0.1: what a row stores, in the order a query reads it (not to scale)](fig/0-row-layout.svg)
 
 **What a query does.** For each cluster, the query first tries to decide the whole cluster, and then each end of it,
 from the support table and the keys, without reading any row's code (chapter 1, Part II). It then reads the
@@ -72,18 +72,19 @@ obeys.
   interval always contains Δ·r. It is **δ-valid** if, on the side that could lead to a wrong decision, it fails with
   probability at most δ over ω.
 - h_A(y) = sup over a ∈ A of y·a is the support function of a set A (always subscripted by the set).
-- A deterministic level's certificate is |Δ·e| ≤ ‖DΔ‖·‖D⁻¹e‖, with e the coding error and D the level's weights.
+- A deterministic level's certificate is |Δ_V·e| ≤ ‖DΔ_V‖·‖D⁻¹e‖, with Δ_V the offset in the group's coordinates, e the
+  coding error and D the level's weights (chapter 1, §1.2).
 - B is a number of bits, H(·) an entropy in nats.
 
 ## 0.5 Randomised levels
 
 - L randomised levels, indexed ℓ. Block j has n_j positions and d_j = n_j − 1 degrees of freedom (always subscripted;
   the sources also write m_b).
-- y_j is the item's block, R_j its Haar rotation, φ_j the angle between the code and R_j y_j, A_j = ‖y_j‖ tan φ_j the
+- y_j is the row's block, R_j its Haar rotation, φ_j the angle between the code and R_j y_j, A_j = ‖y_j‖ tan φ_j the
   stored error scale, a_j = A_j ‖Δ_j‖.
 - sd² = Σ_j a_j² / d_j. U_j is one coordinate of a uniform unit vector in ℝ^(d_j).
 - T(a; x) = Pr[Σ_j a_j U_j ≥ x]. H_δ(a) is the x with T(a; x) = δ. c* is the largest H_δ(a)/sd over all block shares.
-- ε is the failure probability of a whole answer and δ (bare) that of one (item, level) event: δ = ε/(N·L) one-sided.
+- ε is the failure probability of a whole answer and δ (bare) that of one (row, level) event: δ = ε/(N·L) one-sided.
 - c, c_ℓ, c* are confidence constants in units of sd.
 
 ## 0.6 Cost laws
@@ -112,6 +113,7 @@ obeys.
 | λ | a price or Lagrange multiplier, declared where used |
 | w | a slack (4); a cost in rows (5) |
 | g | a standard Gaussian vector (2); g_c above (5) |
+| ψ | the caller's dial on a deterministic half-width (1); the caller's multiplier on a spread (5) |
 
 The first pass of the theory program renamed these letters of its tracks and referees, because each source letter already
 has another meaning in these notes. Each chapter declares them in its symbol table.
