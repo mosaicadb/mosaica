@@ -1,0 +1,6 @@
+own tables, per entry: 1204736 entries; above scale/2 + 10.01 u Sa_u: 0; largest |error| / that bound: 0.9999
+own, a step per part, f32 path        : 7500 (part, code) cases; above the proved bound: 0; above the code's err: 0; largest error / err 0.9081; largest error / proved bound 0.9651; entries clamped at 65535: 2630
+own, common step, integer path        : 7500 (part, code) cases; above the proved bound: 0; above the code's err: 0; largest error / err 0.9684; largest error / proved bound 0.9759; entries clamped at 65535: 0
+combined, a step per part, f32 path   : 7500 (part, code) cases; above the proved bound: 0; above the code's err: 0; largest error / err 0.9258; largest error / proved bound 0.9412; entries clamped at 65535: 0
+combined, common step, integer path   : 7500 (part, code) cases; above the proved bound: 0; above the code's err: 0; largest error / err 0.9494; largest error / proved bound 0.9520; entries clamped at 65535: 0
+own tables, common step: largest entry before rounding 65407.3 (clamp at 65535)

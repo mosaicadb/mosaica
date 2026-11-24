@@ -1,0 +1,55 @@
+eps_Q(m) = sqrt(m) (exp((2 m^2 + 8 m) 2^-53) - 1), eps_P(m) = gamma_m sqrt(m) (1 + eps_Q), need(m) = (3 eps_Q + 2 eps_P) sqrt(m), spare = 0.95 u (own tables) / 2.9 u (combined)
+   m =    16: eps_Q = 2.842e-13  eps_P = 7.105e-15  need = 3.467e-12 = 0.0001 u   covered a priori: own True, combined True;  uncoded block: eps_Q + eps_P = 2.91e-13 against 9.9e-8: True
+   m =    96: eps_Q = 2.089e-11  eps_P = 1.044e-13  need = 6.160e-10 = 0.0103 u   covered a priori: own True, combined True;  uncoded block: eps_Q + eps_P = 2.10e-11 against 9.9e-8: True
+   m =   128: eps_Q = 4.245e-11  eps_P = 1.608e-13  need = 1.444e-09 = 0.0242 u   covered a priori: own True, combined True;  uncoded block: eps_Q + eps_P = 4.26e-11 against 9.9e-8: True
+   m =   256: eps_Q = 2.365e-10  eps_P = 4.547e-13  need = 1.137e-08 = 0.1907 u   covered a priori: own True, combined True;  uncoded block: eps_Q + eps_P = 2.37e-10 against 9.9e-8: True
+   m =   288: eps_Q = 3.169e-10  eps_P = 5.426e-13  need = 1.615e-08 = 0.2710 u   covered a priori: own True, combined True;  uncoded block: eps_Q + eps_P = 3.17e-10 against 9.9e-8: True
+   m =   400: eps_Q = 7.176e-10  eps_P = 8.882e-13  need = 4.309e-08 = 0.7230 u   covered a priori: own True, combined True;  uncoded block: eps_Q + eps_P = 7.19e-10 against 9.9e-8: True
+   m =   430: eps_Q = 8.593e-10  eps_P = 9.899e-13  need = 5.350e-08 = 0.8975 u   covered a priori: own True, combined True;  uncoded block: eps_Q + eps_P = 8.60e-10 against 9.9e-8: True
+   m =   512: eps_Q = 1.327e-09  eps_P = 1.286e-12  need = 9.016e-08 = 1.5127 u   covered a priori: own False, combined True;  uncoded block: eps_Q + eps_P = 1.33e-09 against 9.9e-8: True
+   m =   620: eps_Q = 2.139e-09  eps_P = 1.714e-12  need = 1.599e-07 = 2.6821 u   covered a priori: own False, combined True;  uncoded block: eps_Q + eps_P = 2.14e-09 against 9.9e-8: True
+   m =  1024: eps_Q = 7.480e-09  eps_P = 3.638e-12  need = 7.183e-07 = 12.0508 u   covered a priori: own False, combined False;  uncoded block: eps_Q + eps_P = 7.48e-09 against 9.9e-8: True
+   m =  4096: eps_Q = 2.387e-07  eps_P = 2.910e-11  need = 4.582e-05 = 768.8125 u   covered a priori: own False, combined False;  uncoded block: eps_Q + eps_P = 2.39e-07 against 9.9e-8: False
+
+     m  matrix G                    worst step / beta_n   |Q~^T Q~ - I|_2   / (2 eps_Q + eps_Q^2)   prod err / (gamma_m |R|_F |x|): sequential, numpy   identity defect / (|D||w|): random, singular pair   / bound   in u/sqrt(m)
+    16  Gaussian                         0.0447          1.981e-15        3.484e-03                 0.0294  0.0193                           4.387e-16  2.027e-15        3.52e-03   1.36e-07
+    16  Gaussian                         0.0484          1.567e-15        2.757e-03                 0.0420  0.0263                           1.765e-16  1.534e-15        2.67e-03   1.03e-07
+    16  nearly rank one                  0.0506          1.102e-15        1.938e-03                 0.0306  0.0169                           3.877e-16  1.122e-15        1.95e-03   7.53e-08
+    16  columns over 200 decades         0.0514          1.264e-15        2.223e-03                 0.0230  0.0145                           4.039e-16  1.255e-15        2.18e-03   8.42e-08
+    16  two zero columns                 0.0709          2.135e-15        3.757e-03                 0.0263  0.0157                           6.122e-16  2.098e-15        3.65e-03   1.41e-07
+    16  upper triangular                 0.0357          8.882e-16        1.562e-03                 0.0055  0.0055                           1.635e-16  8.882e-16        1.54e-03   5.96e-08
+    16  all ones                         0.0057          1.042e-16        1.833e-04                 0.0238  0.0241                           1.189e-16  1.370e-16        2.38e-04   9.20e-09
+    16  identity                         0.0000          0.000e+00        0.000e+00                 0.0000  0.0000                           0.000e+00  0.000e+00        0.00e+00   0.00e+00
+    96  Gaussian                         0.0174          5.331e-15        1.276e-04                 0.0044  0.0025                           2.911e-16  5.067e-15        1.21e-04   8.33e-07
+    96  Gaussian                         0.0152          4.855e-15        1.162e-04                 0.0041  0.0019                           4.080e-16  4.774e-15        1.14e-04   7.85e-07
+    96  nearly rank one                  0.0178          4.144e-15        9.921e-05                 0.0037  0.0020                           1.636e-16  4.021e-15        9.60e-05   6.61e-07
+    96  columns over 200 decades         0.0187          6.830e-15        1.635e-04                 0.0041  0.0021                           4.432e-16  7.046e-15        1.68e-04   1.16e-06
+    96  two zero columns                 0.0122          5.202e-15        1.245e-04                 0.0037  0.0024                           2.443e-16  5.195e-15        1.24e-04   8.54e-07
+    96  upper triangular                 0.0204          8.882e-16        2.126e-05                 0.0002  0.0002                           3.400e-17  8.882e-16        2.12e-05   1.46e-07
+    96  all ones                         0.0223          1.287e-14        3.082e-04                 0.0074  0.0046                           3.445e-16  1.241e-14        2.96e-04   2.04e-06
+    96  identity                         0.0000          0.000e+00        0.000e+00                 0.0000  0.0000                           0.000e+00  0.000e+00        0.00e+00   0.00e+00
+   128  Gaussian                         0.0191          4.825e-15        5.684e-05                 0.0031  0.0015                           2.517e-16  4.805e-15        5.65e-05   9.12e-07
+   128  Gaussian                         0.0141          5.144e-15        6.059e-05                 0.0029  0.0015                           2.500e-16  5.147e-15        6.05e-05   9.77e-07
+   128  nearly rank one                  0.0209          5.601e-15        6.598e-05                 0.0032  0.0015                           2.966e-16  5.574e-15        6.55e-05   1.06e-06
+   128  columns over 200 decades         0.0168          5.450e-15        6.420e-05                 0.0033  0.0014                           2.544e-16  5.617e-15        6.60e-05   1.07e-06
+   128  two zero columns                 0.0157          4.903e-15        5.776e-05                 0.0030  0.0016                           2.758e-16  4.688e-15        5.51e-05   8.90e-07
+   128  upper triangular                 0.0196          8.882e-16        1.046e-05                 0.0003  0.0003                           6.352e-17  8.882e-16        1.04e-05   1.69e-07
+   128  all ones                         0.0007          1.800e-16        2.121e-06                 0.0038  0.0014                           6.397e-17  3.443e-16        4.05e-06   6.54e-08
+   128  identity                         0.0000          0.000e+00        0.000e+00                 0.0000  0.0000                           0.000e+00  0.000e+00        0.00e+00   0.00e+00
+   256  Gaussian                         0.0126          7.832e-15        1.656e-05                 0.0013  0.0007                           4.576e-16  7.542e-15        1.59e-05   2.02e-06
+   256  Gaussian                         0.0107          1.041e-14        2.201e-05                 0.0013  0.0007                           2.164e-16  1.051e-14        2.22e-05   2.82e-06
+   256  nearly rank one                  -               6.474e-15        1.369e-05                 0.0013  0.0007                           4.861e-16  6.506e-15        1.37e-05   1.75e-06
+   256  columns over 200 decades         -               7.682e-15        1.624e-05                 0.0013  0.0007                           2.435e-16  7.785e-15        1.64e-05   2.09e-06
+   256  two zero columns                 -               7.896e-15        1.670e-05                 0.0013  0.0007                           1.686e-16  7.652e-15        1.62e-05   2.05e-06
+   256  upper triangular                 -               8.882e-16        1.878e-06                 0.0001  0.0001                           3.352e-17  8.882e-16        1.88e-06   2.38e-07
+   256  all ones                         -               2.624e-17        5.549e-08                 0.0018  0.0008                           6.636e-17  5.421e-18        1.40e-07   1.78e-08
+   256  identity                         -               0.000e+00        0.000e+00                 0.0000  0.0000                           0.000e+00  0.000e+00        0.00e+00   0.00e+00
+   288  Gaussian                         0.0109          8.664e-15        1.367e-05                 0.0012  0.0006                           1.840e-16  8.893e-15        1.40e-05   2.53e-06
+   288  Gaussian                         0.0121          7.567e-15        1.194e-05                 0.0013  0.0007                           1.857e-16  7.156e-15        1.13e-05   2.04e-06
+   288  nearly rank one                  -               8.204e-15        1.294e-05                 0.0012  0.0006                           2.498e-16  8.138e-15        1.28e-05   2.32e-06
+   288  columns over 200 decades         -               7.813e-15        1.233e-05                 0.0012  0.0006                           2.888e-16  7.857e-15        1.24e-05   2.24e-06
+   288  two zero columns                 -               8.843e-15        1.395e-05                 0.0013  0.0006                           2.658e-16  8.402e-15        1.32e-05   2.39e-06
+   288  upper triangular                 -               8.882e-16        1.401e-06                 0.0001  0.0001                           4.216e-17  8.882e-16        1.40e-06   2.53e-07
+   288  all ones                         -               1.790e-14        2.824e-05                 0.0045  0.0008                           1.377e-16  1.762e-14        2.78e-05   5.02e-06
+   288  identity                         -               0.000e+00        0.000e+00                 0.0000  0.0000                           0.000e+00  0.000e+00        0.00e+00   0.00e+00
+counts: {'matrices': 40, 'steps_bad': 0, 'defect_bad': 0, 'prod': 960, 'prod_bad': 0, 'ident': 480, 'ident_bad': 0}

@@ -5,7 +5,8 @@ Own transcription of the encoder (ref_lib.py; mod.rs:390-445, 1662-1669, 1785-18
 
 Parts:
   A  the track's breaking inputs (hex doubles of t5_scalars.out and of the referee's re-run) through this encoder
-  B  rows near a point of the code: the stored tan by the escape path, by the tightest table a fit could hold
+  B  rows near a point of the code: the stored tan with an all-zero table (the escape path, except that a computed
+     tan of exactly 0 takes the table's first value, 0), by the tightest table a fit could hold
      (first value = fl32-up of tanf (1 + 1e-7)), and by a table whose first value is tau0(n_j)
   C  the clamp: a sub-bit rise whose coded coordinates carry almost nothing
   D  uniform directions at the index's block sizes: |y|, tan, kappa
@@ -126,7 +127,7 @@ if __name__ == "__main__":
               f"stored < true: {Fr(stored) ** 2 < tan2}, shortfall {1 - stored / math.sqrt(float(tan2)):.4%}, tau0 = {tau0(len(y)):.2e}")
 
     print("B. rows within eps of a point of the code (eps 1e-8 .. 1e-2), one rise at depth D")
-    T = dict(rows=0, esc_low=0, tight_low=0, tau_tab_low=0, low_above_tau0=0, max_tan_low=0.0, worst=0.0, tanf0=0, kap_off=0, y_low=0, clamp=0)
+    T = dict(rows=0, esc_low=0, tight_low=0, tau_tab_low=0, low_above_tau0=0, max_tan_low=0.0, max_tan_abs=(0.0, 0), worst=0.0, tanf0=0, kap_off=0, y_low=0, clamp=0)
     example = None
     for it in range(nrows):
         m = rng.choice([16, 16, 32, 96])
@@ -151,6 +152,7 @@ if __name__ == "__main__":
         T['tau_tab_low'] += low_tau
         if low_e or low_t:
             T['max_tan_low'] = max(T['max_tan_low'], tt / tau0(m))
+            T['max_tan_abs'] = max(T['max_tan_abs'], (tt, m))
             if tt >= tau0(m):
                 T['low_above_tau0'] += 1
             sh = 1 - min(esc if low_e else 9e9, tight if low_t else 9e9) / tt
@@ -169,12 +171,12 @@ if __name__ == "__main__":
         k0 = math.log2(kap64 / ybar) - 3.0 / ks
         kdec, eta, _ = enc_kappa(dot, yn, ybar, [f32c(2.0 ** (k0 + c / ks)) for c in range(256)], ks, 14)
         T['kap_off'] += abs(Fr(kdec) / (yn2x / dotx) - 1) > Fr(eta)
-    print(f"   rows {T['rows']}: stored tan below the true one: escape path {T['esc_low']}, tightest table {T['tight_low']}, table with first value tau0 {T['tau_tab_low']};")
-    print(f"   of the failures, with true tan >= tau0(n_j): {T['low_above_tau0']}; largest true tan among failures {T['max_tan_low']:.3e} tau0; largest shortfall {T['worst']:.3%};")
+    print(f"   rows {T['rows']}: stored tan below the true one: all-zero table (escape path) {T['esc_low']}, tightest table {T['tight_low']}, table with first value tau0 {T['tau_tab_low']};")
+    print(f"   of the failures, with true tan >= tau0(n_j): {T['low_above_tau0']}; largest true tan among failures {T['max_tan_low']:.3e} tau0 (in absolute terms {T['max_tan_abs'][0]:.3e}, at {T['max_tan_abs'][1]} positions); largest shortfall {T['worst']:.3%};")
     print(f"   computed tan exactly 0 (cos rounded to >= 1) in {T['tanf0']} rows; cos clamped below in {T['clamp']}; ybar < |y|: {T['y_low']}; kappa-hat outside eta: {T['kap_off']}")
     if example:
         m, D, tt, tanf, esc, tight, hx = example
-        print(f"   worst case: {m} positions, depth {D}: true tan {tt!r}, computed tanf {tanf!r}, stored by escape {esc!r}, by tightest table {tight!r}")
+        print(f"   worst case: {m} positions, depth {D}: true tan {tt!r}, computed tanf {tanf!r}, stored with an all-zero table {esc!r}, by tightest table {tight!r}")
         print("   y (hex doubles):", hx)
 
     print("C. the clamp: 16 coded positions (depth 1) carrying 1e-13 .. 1e-9 of |y|, the rest uncoded")

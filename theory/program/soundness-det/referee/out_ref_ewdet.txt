@@ -1,0 +1,10 @@
+claimed counterexample (CLAIMS.md, Finding A2):
+  wq = 6.710927635822372e-08  wm = -0.003909878898411989  fl(alr*wm) = 0.12520426511764526  w = -0.1252041906118393
+  exact weight D = -0.1252042198440818;  |w - D| = 2.923224e-08 = 3.9171 u |alr wm|
+  3.5 |w - D| / A = 1.141341   (claimed 1.1413; > 1 means ewdet's share is short at |v_c| = 3.5)
+  largest |v_c| this coordinate's share covers: 3.0666   (comment assumes 3.5)
+  combined tables, same inputs: 3.5 |wq - alr wm - D| / A = 0.567250
+referee's search: 300000 coordinates; ratio above 1 in 111; largest own-table ratio 1.099351 at ('0x1.bc8ac7f3563b6p-12', '0x1.000f7714a329ep+6', '0x1.0053d60000000p-3', '0x1.0040820000000p+4')
+  largest combined-table ratio in the same search 0.580850;  bound from the count 4u: 14/12.012 = 1.1655; from 2u: 7/12.012 = 0.5828
+vector of 64 such coordinates under one alr = -32.021873474121094 (2673275 draws), v_c = +-3.4999 signed with the error:
+  sum |D_c - w_c| |v_c| / ewdet (as coded, with its casts) = 1.094344   (> 1: the comment's inequality fails for the vector)

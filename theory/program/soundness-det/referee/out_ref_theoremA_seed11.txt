@@ -1,0 +1,16 @@
+seed 11, 36 indexes (n = 32, 3 deterministic levels of 8 units, 40 rows; a third with tree tables stretched to a decoded maximum of 3.49; conditions 1, 30, 227)
+regime: (cases (row, level, table kind, alpha), largest N3/G3): {'ordinary': (17280, 0.4631911), 'large alpha': (12096, 0.5804998), 'query near alpha m': (4320, 0.1563864), 'aligned, tight norm code': (1032, 0.999998)}
+rows with a clamped key: 193; escape norm codes used: 8854
+(T) q.x outside [lb, ub]: 0 of 34728
+(I) decomposition not an identity: 0
+(A4a) dwa below |D(qv - a mv)|: 0; least dwa/W - 1 = 4.395e-08
+(A4b) rho below rho_e: 0; least rho/rho_e - 1 = 1.002e-06
+(N) largest N1/T1 (key, m.r)             0.992693   cases above 1: 0
+(N) largest N2/T2 (basis)                0.002494   cases above 1: 0
+(N) largest N3/G3 (main)                 0.999998   cases above 1: 0
+(N) largest N4/(s ewdet) (weights)       0.094172   cases above 1: 0
+(N) largest N5/(s edet) (tables)         0.631700   cases above 1: 0
+(N) largest N6/4e-6 (q.m cast)           0.014652   cases above 1: 0
+(B1, B2) integer path, common step: |sigma Theta + B_l - s_l| above delta0_l = delta_l/(1+1e-6)^2: 0 of 34728; largest ratio to delta0_l 0.587865; entries at the clamp 65535: 0; largest entry 65407
+(N) largest (N4 + N5)/(s (ewdet + edet)) 0.622659
+largest |q.x - est*| / G = 0.99998759;  largest |q.x - est| / hh = 0.99998603

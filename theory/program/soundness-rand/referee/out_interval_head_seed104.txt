@@ -1,0 +1,9 @@
+mutant=None configs=4000 seed=104: interval ends checked 512000, violations 0, least slack 12.840 u*hh
+   comb  generic  ends    65792  violations      0  least slack       12.840 u*hh
+   comb  near     ends   126208  violations      0  least slack       13.307 u*hh
+   comb  tight    ends    62336  violations      0  least slack       13.056 u*hh
+   own   generic  ends    65280  violations      0  least slack       13.180 u*hh
+   own   near     ends   124928  violations      0  least slack       13.668 u*hh
+   own   tight    ends    67456  violations      0  least slack       13.774 u*hh
+   encoder rows 32000 rises 310656 : ybar < |y|: 0  tbar < tan phi: 0 (of which outside C2 (b)'s exclusions: 0 )  kappa-hat outside eta: 0  cos clamped: 0
+   hypothesis (T) |A-hat - A^W| <= e_tab (1 - 11u) violated: 0 (largest ratio to e_tab 0.9127); (W) |A^W - A*| <= 0.76 / 0.26 e_w violated: 0 (largest ratio to e_w 0.1310)

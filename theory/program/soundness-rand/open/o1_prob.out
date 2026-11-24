@@ -1,0 +1,37 @@
+(i) log10 of the bound on Pr[cos(phi) < 1e-9 (1 + 1e-6)], depths up to 8 (r = 1/255)
+      m      k' = 16       32       96      m-1    largest over 16 <= k' < m (at k')
+      17      -96.6     -        -       -96.6      -96.57 (16)
+      32      -92.1     -        -      -182.1      -92.05 (16)
+      96      -87.4   -174.7     -      -533.5      -87.36 (16)
+     128      -86.3   -172.3   -523.7   -704.9      -86.27 (16)
+     256      -83.7   -167.0   -502.4  -1375.8      -83.74 (16)
+     288      -83.3   -166.1   -499.3  -1540.9      -83.31 (16)
+    1024      -78.8   -157.0   -469.9  -5207.2      -78.82 (16)
+    4096      -74.0   -147.3   -440.2 -19606.0      -73.98 (16)
+   largest over 17 <= m <= 4096, 16 <= k' < m: 10^-73.98 at m = 4096, k' = 16
+   k' = m: cos(phi) >= r_8 / sqrt(m) = 6.127450980392157e-05 at m = 4096: no event
+   sub-bit rises as built have depth 1 (r = 1): largest over the same range: 10^-112.49
+(ii) log10 of the bound on Pr[tan(phi) < tau0(m)], tau0 = sqrt(1e7 (2m + 8) 2^-53), every position at depth D
+      m     tau0        D = 1        2        4        6        8      CLAIMS.md's 10^(3 - 0.59 m)
+      16  2.107e-04      -51.3     -46.5     -36.9     -27.2     -17.6            -6.4
+      32  2.827e-04     -101.5     -91.9     -72.6     -53.4     -34.1           -15.9
+      64  3.886e-04     -196.9    -177.6    -139.1    -100.6     -62.0           -34.8
+      96  4.712e-04     -288.5    -259.6    -201.8    -144.0     -86.2           -53.6
+     128  5.414e-04     -377.8    -339.2    -262.2    -185.1    -108.0           -72.5
+     256  7.598e-04     -720.0    -642.9    -488.8    -334.6    -180.5          -148.0
+     288  8.052e-04     -802.9    -716.2    -542.8    -369.5    -196.1          -166.9
+    1024  1.511e-03    -2579.3   -2271.1   -1654.5   -1038.0    -421.5          -601.2
+    4096  3.017e-03    -9090.2   -7857.2   -5391.1   -2925.1    -459.1         -2413.6
+   the breaking input's shape (16 positions at depth 6, tan = 3.05e-7): 10^-69.8
+checks
+   k' = 2, closed form 1 - (1 - x)^b against the bound: 985 cases, bound below the closed form in 0
+   m = 24, k' = 16, depth 1, c = 0.15: simulated Pr[cos < c] = 0.000e+00 (0 of 4000000); Pr[Beta < 16 c^2] = 1.471e-02 (58825); bound 4.655e-02
+   m = 24, k' = 16, depth 1, c = 0.1: simulated Pr[cos < c] = 0.000e+00 (0 of 4000000); Pr[Beta < 16 c^2] = 4.700e-05 (188); bound 7.087e-05
+   m = 48, k' = 16, depth 1, c = 0.08: simulated Pr[cos < c] = 0.000e+00 (0 of 4000000); Pr[Beta < 16 c^2] = 1.425e-03 (5701); bound 5.928e-03
+   m = 96, k' = 16, depth 1, c = 0.05: simulated Pr[cos < c] = 0.000e+00 (0 of 4000000); Pr[Beta < 16 c^2] = 5.158e-04 (2063); bound 2.061e-03
+   m = 20, k' = 16, depth 1, c = 0.2: simulated Pr[cos < c] = 0.000e+00 (0 of 4000000); Pr[Beta < 16 c^2] = 1.093e-01 (437113); bound 2.533e-01
+   cap measure by Simpson's rule against the bound: 36 cases, bound below the integral in 0 ; largest integral / bound 1.0000
+   m = 6, depth 1, tau = 0.3: simulated 2.1915e-02 (87661 of 4000000); 2^m x exact cap 2.1944e-02; bound 2.2222e-02
+   m = 6, depth 1, tau = 0.2: simulated 3.1932e-03 (12773 of 4000000); 2^m x exact cap 3.1964e-03; bound 3.2145e-03
+   m = 8, depth 1, tau = 0.25: simulated 1.8513e-03 (7405 of 4000000); 2^m x exact cap 1.8826e-03; bound 1.8956e-03
+   m = 10, depth 1, tau = 0.25: simulated 3.8925e-04 (1557 of 4000000); 2^m x exact cap 3.9423e-04; bound 3.9645e-04

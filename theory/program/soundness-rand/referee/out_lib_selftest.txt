@@ -1,0 +1,2 @@
+ONE6 = 1 + 16u: True  U16 = 16u: True
+f32 self-test (cases, mismatches): (240000, 0)

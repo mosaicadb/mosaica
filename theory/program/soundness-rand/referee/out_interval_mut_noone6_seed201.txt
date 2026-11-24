@@ -1,0 +1,10 @@
+mutant=noone6 configs=1500 seed=201: interval ends checked 192000, violations 1005, least slack -7.228 u*hh
+   comb  generic  ends    25344  violations    180  least slack       -3.558 u*hh
+   comb  near     ends    49920  violations    249  least slack       -6.548 u*hh
+   comb  tight    ends    22656  violations     57  least slack       -3.362 u*hh
+   own   generic  ends    20480  violations    151  least slack       -7.228 u*hh
+   own   near     ends    50432  violations    232  least slack       -5.462 u*hh
+   own   tight    ends    23168  violations    136  least slack       -6.561 u*hh
+   encoder rows 12000 rises 117096 : ybar < |y|: 0  tbar < tan phi: 0 (of which outside C2 (b)'s exclusions: 0 )  kappa-hat outside eta: 0  cos clamped: 0
+   hypothesis (T) |A-hat - A^W| <= e_tab (1 - 11u) violated: 0 (largest ratio to e_tab 0.8936); (W) |A^W - A*| <= 0.76 / 0.26 e_w violated: 0 (largest ratio to e_w 0.1339)
+first violation: {'path': 'own', 'regime': 'near', 'kind': 'enc', 'level': 0, 'end': 'lb', 'slack_in_u_hh': -0.3573999660079209, 'hh': 117.64318084716797, 'lb': -117.45304107666016, 'ub': 117.83332061767578, 'dial': 1.0}

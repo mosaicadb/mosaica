@@ -1,0 +1,6 @@
+check_weights exit 0 8s
+check_eval exit 0 7s
+check_full exit 0 3s
+check_int2 exit 0 54s
+check_basis exit 0 17s
+check_tables exit 0 10s

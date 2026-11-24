@@ -1,0 +1,23 @@
+cent[1] = [-0.7978686690330505, 0.7979004979133606]
+cent[2] = [-1.5103586912155151, -0.45273807644844055, 0.4527842104434967, 1.5103986263275146]
+cent[4] = [-2.6182, -1.9303, -1.4833, -1.1352, -0.845, -0.5915, -0.3503, -0.116, 0.1161, 0.3504, 0.5915, 0.845, 1.1352, 1.4834, 1.9303, 2.6183]
+delta[1] = [0.48262, 0.26844, 0.15967, 0.10134]
+delta[2] = [0.2753, 0.14759, 0.08411, 0.05215]
+delta[4] = [0.07644, 0.04212, 0.02556, 0.01588]
+asserted quantity top = 2.778251  (< DECODED_MAX = 3.5: True);  12.012/4 = 3.003 (own tables, Finding A2): top is below it
+tree field 0 -> 1: values in [-0.7979, +0.7979], largest |value| 0.7979, range/largest = 2.000
+tree field 0 -> 2: values in [-1.5104, +1.5104], largest |value| 1.5104, range/largest = 2.000
+tree field 0 -> 4: values in [-2.6182, +2.6183], largest |value| 2.6183, range/largest = 2.000
+tree field 1 -> 2: values in [-0.7125, +0.7125], largest |value| 0.7125, range/largest = 2.000
+tree field 1 -> 4: values in [-1.8203, +1.8203], largest |value| 1.8203, range/largest = 2.000
+tree field 2 -> 4: values in [-1.1078, +1.1079], largest |value| 1.1079, range/largest = 2.000
+history 0 -> 1 + 4 stages: sum of the fields' largest |value| = 1.809981; largest |decoded value| = 1.809981; fields 5
+history 0 -> 2 + 4 stages: sum of the fields' largest |value| = 2.069552; largest |decoded value| = 2.069552; fields 5
+history 0 -> 4 + 4 stages: sum of the fields' largest |value| = 2.778251; largest |decoded value| = 2.778251; fields 5
+history 0 -> 1 -> 2 + 4 stages: sum of the fields' largest |value| = 2.069552; largest |decoded value| = 2.069552; fields 6
+history 0 -> 1 -> 4 + 4 stages: sum of the fields' largest |value| = 2.778251; largest |decoded value| = 2.778251; fields 6
+history 0 -> 2 -> 4 + 4 stages: sum of the fields' largest |value| = 2.778251; largest |decoded value| = 2.778251; fields 6
+history 0 -> 1 -> 2 -> 4 + 4 stages: sum of the fields' largest |value| = 2.778251; largest |decoded value| = 2.778251; fields 7
+M' (sum of field maxima, the quantity CLAIMS' H3 and Lemma A3 (c) use) = 2.778251; the code asserts top = 2.778251 < 3.5, not M'
+every tree field straddles zero: True [] ; a stage field is (-delta, +delta) and always does
+most fields one coordinate can have: 3 tree moves + 4 stages = 7 (CLAIMS, Lemma A4 (b), counts 'at most five f32 increments')

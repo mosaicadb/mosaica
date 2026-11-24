@@ -1,0 +1,23 @@
+    n     cond      e_inv   worst |eps|/(e_inv |r|)   rows > e_inv   rows > Lemma D1      chi     chi <= 1e-12
+    16        1  1.002e-12   0.0008                       0              0           4.067e-14   True
+    16       30  1.003e-12   0.0020                       0              0           2.069e-13   True
+    16      227  1.016e-12   0.0107                       0              0           1.125e-12   False
+    16    10000  1.551e-12   0.2980                       0              0           3.707e-11   False
+    16  1000000  1.686e-12   0.2819                       0              0           3.456e-11   False
+    32        1  1.003e-12   0.0018                       0              0           1.530e-13   True
+    32       30  1.008e-12   0.0027                       0              0           6.901e-13   True
+    32      227  1.031e-12   0.0150                       0              0           3.616e-12   False
+    32    10000  2.633e-12   0.4844                       0              0           1.570e-10   False
+    32  1000000  1.320e-11   0.7873                       0              0           2.037e-09   False
+    64        1  1.009e-12   0.0044                       0              0           5.916e-13   True
+    64       30  1.022e-12   0.0050                       0              0           2.748e-12   False
+    64      227  1.082e-12   0.0220                       0              0           1.378e-11   False
+    64    10000  2.774e-12   0.2258                       0              0           3.938e-10   False
+    64  1000000  5.906e-12   0.4313                       0              0           1.022e-09   False
+   128        1  1.030e-12   0.0143                       0              0           2.346e-12   False
+   128       30  1.065e-12   0.0080                       0              0           1.048e-11   False
+   128      227  1.119e-12   0.0161                       0              0           5.124e-11   False
+   128    10000  4.653e-12   0.1592                       0              0           1.536e-09   False
+   128  1000000  1.469e-11   0.2694                       0              0           5.596e-09   False
+2000 rows in exact rationals; |eps| above e_inv |r|: 0; above the bound of Lemma D1: 0
+for scale: at n = 768 and condition 227 the prior run's replica (out_basis.txt, not re-run) has (n+2) ub | |V||X| |_F = 8.9e-10, so chi = 1.8e-9

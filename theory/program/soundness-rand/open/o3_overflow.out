@@ -1,0 +1,18 @@
+Part 1: constructed rows (c0 = 0.3, h0 = 1e-5, two coded blocks, |y| = |Delta| = 1, |o| = 2, eta = 0)
+   cos = 4e-39, A* > 0                head  : eb = 2.250e+38, e = inf, hh = 1.129e+33, lb = inf, ub = inf   DECISION AT OVERFLOW
+   cos = 4e-39, A* > 0                repair: eb = 0.000e+00, e = 3.000e-01, hh = inf, lb = -inf, ub = inf   no decision forced
+   cos = 4e-39, A* < 0                head  : eb = -2.250e+38, e = -inf, hh = 1.129e+33, lb = -inf, ub = -inf   DECISION AT OVERFLOW
+   cos = 4e-39, A* < 0                repair: eb = -0.000e+00, e = 3.000e-01, hh = inf, lb = -inf, ub = inf   no decision forced
+   cos = 1e-12                        head  : eb = 9.000e+11, e = 1.800e+12, hh = 5.889e+08, lb = 1799411990528.0, ub = 1800589803520.0   no decision forced
+   cos = 1e-12                        repair: eb = 0.000e+00, e = 3.000e-01, hh = inf, lb = -inf, ub = inf   no decision forced
+   cos = 1e-50 (kappa overflows f32)  head  : eb = inf, e = inf, hh = inf, lb = nan, ub = inf   no decision forced
+   cos = 1e-50 (kappa overflows f32)  repair: eb = 0.000e+00, e = 3.000e-01, hh = inf, lb = -inf, ub = inf   no decision forced
+   repair, the query's block norm 0 (nd = 0): lb = nan, ub = nan: neither compare holds for a NaN
+   HEAD, one block alone, eb = 2.2500e+38: e = 2.2500e+38, lb = 2.249995440581156e+38: one block cannot overflow e unless |c0| >= 2^103
+   repair, regular rows of magnitude |y||Delta| = 9e28, cos = 0.9, four blocks: eb = 9.000e+28, e = 3.6000016408860166e+29, hh = inf, lb = -inf
+   repair, |y| = 1e25, |Delta| = 1e13, y on a code point (tan = 0), four blocks: eb = 1.000e+38, e = inf, hh = 7.815e+32, lb = inf   DECISION AT OVERFLOW: magnitudes of 1e38, outside condition (M)
+Part 2: random rows
+   head  : rows 200000, decisions at overflow 1405 (with two or more of |c0|, |eb_j| above 2^100: 1405), necessary conditions violated 0, rows with a NaN bound 112148
+   repair: rows 200000, decisions at overflow 1295 (with two or more of |c0|, |eb_j| above 2^100: 1295), necessary conditions violated 0, rows with a NaN bound 8131
+   HEAD: largest over the decisions of [the smallest cos / (|y||Delta|) among the row's blocks]: 7.93e-39
+   repair: decisions at overflow under condition (M) (every |y||Delta| <= 1e37, kap ekw <= 1e37, |c0| <= 1e38): 0;  smallest max(|y||Delta|, |c0|/1e9) among the decisions: 1.26e+38

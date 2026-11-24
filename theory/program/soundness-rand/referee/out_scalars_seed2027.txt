@@ -1,0 +1,14 @@
+A. the track's breaking inputs, through the referee's encoder (escape path: no table value reaches tneed)
+   t5_scalars.out (16 positions, depth 6): computed cos - 1 = -4.607e-14, tanf = 3.035597322503373e-07, stored = 3.0387892024918983e-07 (escape), true tan = 3.0469550090765573e-07, stored < true: True, shortfall 0.2680%, tau0 = 2.11e-04
+B. rows within eps of a point of the code (eps 1e-8 .. 1e-2), one rise at depth D
+   rows 3000: stored tan below the true one: all-zero table (escape path) 151, tightest table 779, table with first value tau0 0;
+   of the failures, with true tan >= tau0(n_j): 0; largest true tan among failures 2.378e-01 tau0 (in absolute terms 6.187e-05, at 96 positions); largest shortfall 100.000%;
+   computed tan exactly 0 (cos rounded to >= 1) in 17 rows; cos clamped below in 0; ybar < |y|: 0; kappa-hat outside eta: 0
+   worst case: 32 positions, depth 6: true tan 2.4141086074193752e-08, computed tanf 0.0, stored with an all-zero table 0.0, by tightest table 1.401298464324817e-45
+   y (hex doubles): ['-0x1.c05346ff78a8fp-6', '0x1.e91506877e1e6p-8', '-0x1.04d808395bf0bp-11', '0x1.1d4c4515221e3p-6', '-0x1.1d4c44dae8134p-6', '0x1.04d80881ad448p-11', '-0x1.c053462ab89eep-6', '-0x1.e0ee47204f7b0p-6', '0x1.460e07a04831ap-9', '0x1.76f6859c1efc8p-7', '-0x1.7f1d463ee82a7p-6', '-0x1.1d4c44abb4fabp-6', '0x1.04d80f0191e95p-11', '0x1.f9628788bac58p-7', '-0x1.2d99c439dfb3ap-6', '0x1.9fb84633a7a47p-6', '-0x1.9fb845e62c68dp-6', '-0x1.565b84f427751p-7', '-0x1.d8c78590da00bp-7', '0x1.460e05eb27a28p-9', '0x1.a7df0672ba43ep-8', '-0x1.152584daca913p-7', '0x1.a7df043f5c262p-8', '0x1.c87a0e245d620p-9', '0x1.04d804085a8d2p-11', '-0x1.04d7ed16342f2p-11', '0x1.4e34c4b774475p-6', '-0x1.4e34c57eddd59p-6', '-0x1.0cfec45acf717p-6', '0x1.6ecfc5e5127cdp-6', '-0x1.76f6858d1c8b4p-7', '0x1.c87a027f80892p-9']
+C. the clamp: 16 coded positions (depth 1) carrying 1e-13 .. 1e-9 of |y|, the rest uncoded
+   rows 3000: cos below 1e-9 in 3000; stored tan below the true one in 3000; least stored / true 1.110e-05
+D. uniform directions, blocks of 96 .. 288, rises at depths 1, 2, 4, 6 and a sub-bit rise (16 positions)
+   rises 1500: ybar < |y| 0; stored tan < true 0; kappa-hat outside eta 0; cos clamped 0; least true tan 28.0 tau0
+E. C3: nd (q.rs:782-783) against the exact |Delta_j|, n = 768, dot32 in both lane layouts
+   blocks 240: nd < |Delta_j| in 0; least nd / |Delta_j| - 1 = 4.402e-07; largest nd / |Delta_j| = 2.225e+06
