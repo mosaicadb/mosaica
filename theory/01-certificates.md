@@ -2344,6 +2344,12 @@ mean of §1.3 are used in the sources without a citation.
     Theorem A (§1.2) proves its allowances under C1–C8, [proved, unrefereed]. Its gap is re-examined and narrowed to the
     conditions the code does not assert, C4, C5, C7 and C8 (query 29), and it keeps [sketch: gap named]. e_inv ≤ 10⁻⁶
     and r_max ≥ ‖r‖, hypotheses of the track's first version, are not needed.
+27. §1.6's conventions call ψ_ℓ "the caller's dial", and 1.2.3 says a caller may set it. At 041729cf3 the dial is held
+    per (query, cluster), and approximate k-NN sets it from its level-width rule, to a value in [0, 1] (§1.6, As
+    built). Theorem 1.6.4 is stated for any dial with ψ_ℓ ≤ ψ_max, so the integer decisions are still those the real
+    bound at that dial implies, and an OUT at ψ_ℓ < 1 is a statistical exclusion, as the theorem says. What the
+    level-width rule's exclusions guarantee is not this chapter's question (chapter 6). The wording "the caller's" is
+    narrower than the build; the statements are unchanged.
 28. *Hypothesis (R).* The full-vector bound on AVX-512 assumes that `_mm512_reduce_add_ps` adds its 16 lanes as a tree
     of depth at most 4 (§1.6, Full vectors). For `dot_f16_x4`, which makes the bulk full-vector decisions, the coded
     count has two rounding units to spare, so a lowering deeper than 6 would break the bound at every n; for `dot_f16`
@@ -2371,12 +2377,6 @@ mean of §1.3 are used in the sources without a citation.
     chapter states 24.6, which the code supports; the track's `CLAIMS.md` and `PROPOSED-TEXT.md` keep 28.1. The
     difference changes only the dust: with 28.1 the dust is larger, so C8 asks more and Theorem A with it is also true.
     The track should record the correction in its claims, or show a second rounded product the editor missed.
-27. §1.6's conventions call ψ_ℓ "the caller's dial", and 1.2.3 says a caller may set it. At 041729cf3 the dial is held
-    per (query, cluster), and approximate k-NN sets it from its level-width rule, to a value in [0, 1] (§1.6, As
-    built). Theorem 1.6.4 is stated for any dial with ψ_ℓ ≤ ψ_max, so the integer decisions are still those the real
-    bound at that dial implies, and an OUT at ψ_ℓ < 1 is a statistical exclusion, as the theorem says. What the
-    level-width rule's exclusions guarantee is not this chapter's question (chapter 6). The wording "the caller's" is
-    narrower than the build; the statements are unchanged.
 
 ### Symbols
 
