@@ -26,6 +26,7 @@ truth, not proposals held to a bar.
 | 7.6 | A shared dither in place of a rotation | today's width at equal bits | The law is proved; the width is 2.0 to 2.65 times today's when nested from one bit |
 | 7.7 | Confidence: statements withdrawn | none: a statement tested for truth | A4 (Proposition 3.46) is R8 widened; R9 for every per-item rule is false; coding every block at 56 B withdrawn; code-size conditions only sufficient |
 | 7.8 | Stage 0: a numerical attack on the floor | none: a statement tested for truth | Nothing refuted; a code came within a factor 1.0026 of the floor |
+| ⟦8.9⟧ | Approximate mode: statements refuted or withdrawn | none: a statement tested for truth (the stop on expected misses was held to ⟪§7.3⟫'s bar) | The shared-component model does not give the slope; adding mean(e) and taking every quantity from the visible sample refuted; the Laplace reading of ψ_lev and its 4.4 refuted; three other repairs of A4; the dial formula not recommended; the hardness theorem is about the binary refinement, not model T |
 
 ## 7.0 Local symbols
 
@@ -486,6 +487,217 @@ same source].
 tail, and F2 for heads of two and three coordinates at long tails.
 
 *Status and sources.* `stage0-floor-check/RESULTS.md` and its logs; chapter 2, section 2.9a.
+
+## ⟦8.9⟧ Approximate mode: statements refuted or withdrawn
+
+The approximate track (`program/approximate/`) asked how an approximate query should stop, how wide a level's
+statistical interval should be, and what a tree of centres buys. Chapter ⟦6⟧ gives what it proved and measured. This
+section records the statements that a referee refuted or that the track withdrew, each with its tag, source and
+referee's verdict, and names the corrected statement it leaves, which chapter ⟦6⟧ states at the place given. Paths in
+this section keep chapter ⟦6⟧'s form: `program/` is the program directory of the rest of this chapter, and
+`referee-1.md` to `referee-3.md`, `ref2_a44.txt` and the like are in `program/approximate/referee/`.
+
+**Local symbols.** The symbols are chapter ⟦6⟧'s: e = s − â a row's error at a deterministic level, σ̂ its spread over a
+cluster's rows, ϑ the share of the cluster's score variance the level explains, z a row's height and ζ the threshold's,
+both in units of σ_c, m the neighbours' slope of e/σ̂ on z, g the scatter about that line, ρ_es the correlation of e
+with s, β_h the coefficient of the height in a width, ψ_lev the levels' dial and ψ_ord the order's multiplier (the
+sources write ψ0 and ψ_o), Ω, C_open, C_pass and φ_pass of chapter ⟦6⟧, §⟦6.18⟧, and for the tree x_*, x_s, Π,
+Π_step, Π̂, ent_j and N′ of chapter ⟦6⟧, §⟦6.20⟧. Only this section uses the following. In the track's model of a
+shared component, X_q is the part of a row's score it shares with the query (the track writes R), with an exponential
+upper tail of rate χ_X (λ_R); a_G and e_G are the coded and left-out parts of a typical residual's score; κ_Δ is the
+share of the query offset's weight a level leaves out (κ_q, not chapter ⟦6⟧'s κ_q); s_res is the spread of the scatter
+about the model's line; and c0 is the model's intercept far up. var_i, dist_i and left_i are a coordinate's variance in
+the group's basis, its distortion at the level and the variance the level leaves of it (Λ, D, Λ_left), and
+PR(x) = (Σx)²/Σx² is the participation ratio. In the dial's formula z̄_held is the median over the k held rows of their
+height ((t̂ − μ_c)/σ_c − δ_q)/ρ_q in their home clusters, s̄_held a term for their slack above t̂, φ̂_pass the running
+estimate of φ_pass (ū, s̄, φ̂), and χ_g and χ_ζ the tail rates of the scatter and of the height (θ_y, θ_u).
+
+**⟦8.9.1⟧ The stop on expected misses.** The stop predicts the true neighbours left in the unread clusters,
+Σ_{c unread} n_c^vis·Ĝ(ζ_c(t̂)) for an estimated tail Ĝ of the standardised within-cluster scores, and stops when that
+prediction falls under (1 − r)·k. Its guarantee is weak where it holds: with the tail known exactly the stop bounds
+the mean recall of the queries that share a set of statistics, and in the model at r = 0.9 still 7% (normal scores)
+and 23% (Student-t, 5 degrees) of the queries fall below r [A2.1 proved, unrefereed: revised after referee 1, which
+found no error in items 1 to 3; the figures model, `program/approximate/referee/ref1_a2.py`]. Without the tail there
+is no guarantee to have, because a stop fed by the pooled sample that is valid for every shape needs about a tenth as
+many pooled rows as rows left unread for one expected miss [A2.2 proved, unrefereed, for a one-shot decision: revised
+after referee 1's two repairs; the sequential form a sketch]. In the replay it read no fewer rows than the built stop
+(chapter ⟦6⟧, §⟦6.9⟧, Measured), and it was dropped. ⟪§7.3⟫ gives the full record, without the proofs.
+
+**⟦8.9.2⟧ The model of a shared component (A4.4).** The width rule (⟦6.7⟧) of chapter ⟦6⟧ needs the neighbours' slope m
+near 1 and a centred scatter. The track's model of a component shared with the query writes
+s − μ_c = X_q + a_G + e_G, â − μ_c = (1 − κ_Δ)·X_q + a_G and e = κ_Δ·X_q + e_G. Here X_q ≥ 0 is the part of a row's
+score shared with the query, with an exponential upper tail at rate χ_X; a_G and e_G, independent and normal, are the
+coded and left-out parts of a typical residual's score; and κ_Δ is the share of the query offset's weight the level
+leaves out [model]. Its algebra checks, but as run it gives a median e/σ̂ over z of 0.74, 0.80, 0.67, 0.74 and 0.78
+for neighbours at z between 3 and 4, where 0.89 to 1.21 was measured. It matched the headline figure, a median e/σ̂ of
+about 3, by two errors that cancel: its neighbours sit a spread higher than the data's (ζ = 4.1 against about 3) and
+its ratio is 12 to 27% lower. Far up its regression is a line with a negative intercept,
+E[e | s] → κ_Δ·(s − μ_c) + c0 with c0 = ((1 − κ_Δ)·Var(e_G) − κ_Δ·Var(a_G))·χ_X, which is −0.65σ̂ to −1.81σ̂ in the
+five settings, and at the stated tail rate it cannot reach iNaturalist's 1.2 [model] (`referee-2.md` §3,
+`program/approximate/referee/ref2_a44.txt`). Referee 2's verdict on the model is a gap: its algebra is right, and as
+run it does not reproduce the figure the width rests on. The track's summary that the model fits the measurement "in
+kind, not to the point" (A4.9) is, in the referee's words, too kind, since a ray through the origin with slope near 1
+and a centred scatter, which the width needs, is what the model lacks (`referee-2.md` §3, item 1 and the closing
+paragraph). What it leaves: m near 1 is fitted, not derived (chapter ⟦6⟧, §⟦6.15⟧).
+
+**⟦8.9.3⟧ Adding mean(e), and every quantity from the visible sample (A4.9 item 1, A4.7).** Under a filter on score
+and a linear regression, the mean of e over the visible rows is ρ_es·σ̂·E[z | Vis], not zero (chapter ⟦6⟧, §⟦6.16⟧).
+Adding mean(e) to the midpoint, as the track recommended (A4.9 item 1), therefore counts the height twice once ζ is
+taken from the whole cluster; that recommendation is [refuted] (`referee-2.md` §6 item 3). The track's statement that
+"a visible set needs no separate treatment, as long as the sample is of visible rows" (A4.7) and its recommendation to
+take every quantity from the visible sample (A4.9 item 1) are [refuted] for filters that cut a cluster on score, by the
+measurement of chapter ⟦6⟧, §⟦6.15⟧ (`referee-2.md` §5, §7). What they leave: the quantity to add is the sample's mean
+of e − m·σ̂·(s − μ_c)/σ_c, the mean distance from the ray, and the whole-cluster height is the frame for a cut on score
+(chapter ⟦6⟧, Lemma ⟦6.16.1⟧ and §⟦6.16⟧).
+
+**⟦8.9.4⟧ What ψ_lev means: a Laplace scatter, and ψ_lev near 4.4 (A4.5 item 2, A4.8).** The recorded misses of the
+sample form of (⟦6.7⟧) of chapter ⟦6⟧ at ψ_lev = 2 / 3 are 0.024 / 0.008 (yahoo), 0.031 / 0.015 and 0.036 / 0.019 (LAION
+at 64 and 8), and 0.082 / 0.025 and 0.082 / 0.028 (iNaturalist at 12 and 1) [measured, by the visit-order session]. The
+track compared them with a Laplace scatter's chance of a miss at the threshold, ½·exp(−√2·ψ_lev) = 0.030 and 0.0072, and
+concluded that ψ_lev means about 1 − ½·exp(−√2·ψ_lev). That inference is [refuted] (`referee-2.md` §4 item 2): it sets
+the chance at the threshold against a share over all ten neighbours, nine of which lie above the threshold and have
+slack. With the slack counted and the measured slopes, a Laplace scatter misses 0.012 to 0.049 at ψ_lev = 2 and 0.003 to
+0.012 at ψ_lev = 3 [model, an exponential excess of rate 2.2] (`program/approximate/referee/ref2_a45.txt`), and sampled
+statistics add a factor of about 1.2 and 1.3 [computed] (`program/approximate/out/a4_width_noise.txt`, as `referee-2.md`
+§4 item 2 reads it). So the recorded misses are 1.3 to 2.1 times a Laplace scatter's at ψ_lev = 2 and 1.6 to 3.8 times
+at ψ_lev = 3: the tail is heavier than Laplace [computed, by referee 2 from the record]. Independently of any model, one
+unit of ψ_lev from 2 to 3 divides the recorded misses by 1.9 to 3.3, where a Laplace tail divides them by 4.1. Hence the
+track's "a recall of 0.999 a level needs ψ0 near 4.4" (A4.8) is [refuted] (`referee-2.md` §4 item 2, §7): the recorded
+99.9th percentile is 4.6 to 7.5, and the recorded decay from ψ_lev = 2 gives 4.9 to 7.6 for 0.999 of the ten. What
+survives is in chapter ⟦6⟧, §⟦6.15⟧: the tail is heavier than Laplace, ψ_lev is not a normal quantile, and 1 −
+½·exp(−√2·ψ_lev) is an upper bound on what it means.
+
+The referee's other repairs of A4 follow (`referee-2.md` §3, §4, §7).
+
+**⟦8.9.5⟧ A4.4 item 2, the slope far up.** The track wrote the slope far up as √(PR(left)/PR(var)), with
+PR(x) = (Σx)²/Σx² the participation ratio, var_i the variance of coordinate i of the group's basis and left_i what
+the level leaves of it, so that the slope is 1 when what is left out is as concentrated as the whole. That holds
+only when every coordinate is wholly coded or wholly left out, and is otherwise [refuted] (`referee-2.md` §3). With
+quantisation error uncorrelated with the reconstruction, a distortion dist_i on coordinate i,
+
+    κ_Δ ≈ Σ dist_i / Σ var_i,      1 − ϑ ≈ Σ dist_i·var_i / Σ var_i²,
+    slope far up ≈ (Σ dist_i / Σ var_i)·√(Σ var_i² / Σ dist_i·var_i)
+
+[model; referee 2's repair, unrefereed]. For a level that leaves the same share p of every coordinate the track's
+form gives 1 and this one gives √p = √(1 − ϑ), the uncorrelated normal value. The direction the track drew for
+iNaturalist survives: left-out variance spread over many low-variance coordinates gives a slope above 1. The gain
+dist_i/var_i is a small-shift statement and fails for a near-duplicate of the query.
+
+**⟦8.9.6⟧ A4.5 item 3, the third case.** The track stated that under the model of item ⟦8.9.2⟧ the efficient rule (a
+threshold on the chance of beating t, at one price across rows, clusters and queries) and the rule with a stable dial
+are the same rule; that is [refuted] as stated (`referee-2.md` §4 item 3). In the model's tail the law of s given â is
+normal about μ_c + (â − μ_c)/(1 − κ_Δ) − κ_Δ·Var(a_G)·χ_X/(1 − κ_Δ)², with spread s_res/(1 − κ_Δ), s_res the spread of
+the scatter about the model's line. So
+
+    efficient rule:            Y = κ_Δ·(t − μ_c) − κ_Δ·Var(a_G)·χ_X/(1 − κ_Δ) + ψ·s_res,
+    stable dial (row at s = t): Y = κ_Δ·(t − μ_c) + ((1 − κ_Δ)·Var(e_G) − κ_Δ·Var(a_G))·χ_X + ψ_lev·s_res.
+
+Both have the coefficient κ_Δ on the height, as the track said, and both carry a constant it omitted; the two dials
+differ by s_res·χ_X/(1 − κ_Δ), which depends on the cluster. So the two rules agree within a cluster and not at one
+price across clusters [model; referee 2's repair, unrefereed]. In population, Y = κ_Δ·(t − μ_c) + ψ_lev·s_res without
+the constant keeps a row at the threshold with probability 0.93, 0.80 and 0.76 at ψ_lev = 0 (iNaturalist at 12 groups,
+yahoo, LAION at 64) and 0.99, 0.97 and 0.96 at ψ_lev = 1; with the constant it keeps 0.46 to 0.49, 0.82 to 0.84 and
+0.97 to 0.98 at ψ_lev = 0, 1 and 2 in every setting and at both heights tried [model] (`ref2_a44.txt`). The limit is
+reached slowly: among the top 0.1% of rows by midpoint the constant is −1.31 where the limit is −1.43, and the spread
+0.46 where the limit is 0.54 (`ref2_a45b.txt`).
+
+**⟦8.9.7⟧ A4.5 item 5, one meaning for ψ_lev.** The track stated that under its model, with β_h = κ_Δ and ψ_lev on the
+scatter, the kept share is P(g ≤ ψ_lev) on every index. That is [refuted] by the track's own output (`referee-2.md` §4
+item 5): the ψ_lev needed for 0.9 kept is −0.91, −0.70, 0.03, 0.18 and 0.06 on the five settings with β_h = κ_Δ, and
+0.18, 0.71, −0.31, −0.14 and 0.10 with β_h = √(1 − ϑ) [model] (`program/approximate/out/a4_resemble.txt`). The cause is
+the omitted constant. The corrected statement is the last sentence of the previous item: in the model a dial with one
+meaning needs the width κ_Δ·(t − μ_c) + c0 + ψ_lev·s_res, with c0 the stable dial's constant above (the intercept of
+item ⟦8.9.2⟧), and that width keeps a row at the threshold with the probabilities of the previous item
+[model; referee 2's repair, unrefereed].
+
+**⟦8.9.8⟧ Two further statements withdrawn.** That a model of independent heavy tails for the midpoint and the error
+"cannot reach ϑ above about 0.8" is [refuted]: it is an artefact of giving the two exponential parts one scale
+(`referee-2.md` §3). The conclusion stands on model-free facts: Cov(â, e) > 0, the slope of score on midpoint is
+1.04 to 1.09 and not 1, and the plain rule is 7 to 18% worse than β_h = 1 − ϑ on LAION [measured]. That "a width one
+scatter too wide is 1.6 to 2 times the rows" (A4.9) is [refuted] as understated: with the recorded ϑ the scatter
+√(ϑ(1 − ϑ)) is 0.27 to 0.47 of the score's spread, and the factor is 1.8 to 2.8 at a decay rate of 2.2 [computed, by
+referee 2] (`referee-2.md` §7).
+
+**⟦8.9.9⟧ The formula for the levels' dial, and why it is not recommended.** The criterion of chapter ⟦6⟧, §⟦6.18⟧
+(equal risk per row declined, with the factor Ω) was turned into a formula. The derivation gives
+
+    ψ_lev = max(0, ψ − z̄_held − s̄_held + (1/√2)·ln(1/(Ω·φ̂_pass))),
+
+with z̄_held the median over the k held rows of ((t̂ − μ_c)/σ_c − δ_q)/ρ_q in each row's home cluster, s̄_held a term
+for the held rows' slack above t̂, and φ̂_pass the share of sampled clusters' rows that the levels have passed so far
+(the source writes ū, s̄ and φ̂) [model]. The
+referee's verdict is that it should not be built, for three reasons.
+
+- It is never better than a constant dial in the replay. At its own mean dial a constant passes fewer rows and drops
+  fewer neighbours on all three datasets, and the formula's spread of 0.6 to 0.8 between clusters is what costs it
+  [measured, by simulation: a causal replay on the three dumps that uses the running threshold at each read,
+  `dial_replay*`, re-run in `ref3_replay.py`].
+- The 1/√2 is the tail rate of a Laplace law of unit spread, used as a stand-in. It is a tuning constant in effect. With
+  the measured tail rates χ_g of the scatter and χ_ζ of the height (the source writes θ_y and θ_u) the rule is
+  −s̄_held + (χ_g/χ_ζ)·(ψ − z̄_held) + χ_g·ln(χ_ζ/(χ_g·Ω·φ̂_pass)), which is 0.7 to 1.2 units wider and dearer, and is
+  then fitted [model] (`referee-3.md` §4). The statement that the formula has nothing fitted is [refuted].
+- The replay's proxy for time is wrong on LAION. It prices the sample at about 8% of the cost where the timing puts
+  it near a third (about 800 µs a query), and it leaves out the first cluster, which is read before k rows are held
+  and is 80% of yahoo's rows past the levels at ψ = 5 (`referee-3.md` §5 and §7).
+
+Two further corrections by the referee. The statement that unfiltered δ_q and ρ_q sit on their priors holds for yahoo
+(0.0 to 0.6 clusters read directly a query) and roughly for LAION, and is [refuted] for iNaturalist (3 to 10 a query),
+which is where the formula misses. And at the measured slopes m the frame lacks a term −(m − 1)·z/√ϑ, z the row's height
+(the source writes x), about 0.67 units of the dial on iNaturalist.
+
+What it leaves: the rule the evidence supports for the next timing is ψ_lev = max(0, ψ − c) with c ≈ 1.5, and c is
+fitted (chapter ⟦6⟧, §⟦6.18⟧). The derivation is `program/approximate/DIAL.md` §2.5 and §3, and the verdict is in
+`program/approximate/referee/referee-3.md`, "Verdicts in one place".
+
+Four statements of the first version of A1, on the tree as a random energy model, were withdrawn after referee 1
+(`program/approximate/referee/referee-1.md`). What each leaves is in chapter ⟦6⟧, §⟦6.20⟧, "What does not transfer".
+
+**⟦8.9.10⟧ The hardness theorem.** Addario-Berry and Maillard (arXiv:1810.05129, Theorem 1.1) prove, for a continuous
+random energy model on a binary tree of depth N′ with profile Π = ∫Π′, Π′ Riemann-integrable: (1) for x < x_* there is
+C(x) such that for every ε > 0 and all large N′ an algorithm stops within C(x)·N′ queries at a leaf of value at least
+x·N′ with probability above 1 − ε; (2) for x > x_* there is γ > 0 such that for N′ large, for every algorithm that
+queries node values, the number of queries before such a leaf is found dominates a Geometric(e^(−γN′)) variable [cited:
+the track read the statement and the proof; referee 1 checked the statement through a summary of the paper's HTML]. The
+ground state is x_s, after Bovier and Kurkova as that paper quotes them [cited, unchecked], and x_* = x_s if and only if
+Π is concave. The track's first version applied the theorem to model T, so that a non-concave measured profile would
+make every hierarchy of centres pay an exponential number of reads; that is [refuted] (`referee-1.md` A1.1 item 2). The
+theorem is about the binary refinement. Model T's own profile is Π_step, for which the formula gives x_* = 0, which is
+right in substance: under a flat fan-out of K_D^(ent_j − ent_{j−1}) children with no levels inside, every gain costs a
+power of K_D. For the index's tree, with two to four branching levels, the bounds that apply are Theorems ⟦6.20.2⟧ and
+⟦6.20.3⟧ of chapter ⟦6⟧ from below and the beam's count from (⟦6.8⟧) from above (`program/approximate/CLAIMS.md` A1.6
+[model]). The read is also an enumeration to a recall, not the finding of one leaf above a level, and its floors are
+present at a given D whatever the shape of the profile.
+
+**⟦8.9.11⟧ The measured profiles.** On yahoo, LAION text and glove the profile is not concave, the last segment, from
+cells of about 31 rows to the rows, being the steepest [measured] (`program/approximate/CLAIMS.md` A1.7 item 1;
+`program/approximate/scripts/replay_np.py`). So in the limit of a binary refinement x_* < x_s. The margin of 2.5 to 5%
+that the first version read from the hull sum Σ_j √((ϑ_j − ϑ_{j−1})(ent_j − ent_{j−1})) is [refuted] (`referee-1.md`
+A1.5 item 4): at 21,952 leaves and shares (0.6, 0.25, 0.15), the realised level of the best L leaves over the level at
+which L leaves are expected moves from 0.90 at L = 1 to 1.00 at L = 512, so the hull sum does not predict a realised
+level to better than about 0.05, which is the size of the margin [model]
+(`program/approximate/referee/ref1_a14_a15.txt`, part C).
+
+**⟦8.9.12⟧ Which dichotomy.** The first version identified model T's split (a subpolynomial beam when Π(t) ≥ t for every
+t) with Bovier and Kurkova's weak and strong correlation regimes; that is [refuted] (`referee-1.md` A1.5 item 3). Their
+weak regime is Π(t) ≤ t for every t, the other side of the diagonal: a profile that crosses the diagonal is on the bad
+side of both splits, and only Π(t) = t is on the good side of both.
+
+**⟦8.9.13⟧ Leaves of 125 rows.** The first version ranked designs by the exponents ent_j − ϑ_{j−1} of the beam's terms
+and concluded that leaves of about 125 rows bring the row term down to the centres' term on yahoo and LAION; that is
+[refuted] (`referee-1.md` A1.4 item 5). At N = 10⁶ term j ≥ 2 carries a factor exp(z_ε·z_T·√(ϑ_{j−1}(1 − ϑ_{j−1}))), two
+orders of magnitude at ϑ near ½, and by count the row term is the largest in all twelve designs on the three fits, by 20
+to 100 times [computed] (`program/approximate/referee/ref1_a14_a15.txt`, part B). The exponent is a statement about the
+limit only. In the model finer leaves still lower the rows when the read is one knapsack over the leaves: the static
+optimum, as computed, falls 2.1 to 2.4 times from the clusters to 125-row leaves and a further 1.4 to 2.1 times to
+31-row leaves, against measured falls of 2.7 to 4.1 and 2.3 to 2.5 times [model] (`program/approximate/CLAIMS.md` A1.9),
+which agrees in direction with chapter ⟦6⟧, §⟦6.23⟧.
+
+**What would reopen these.** None is a proposal; each is a statement found false or withdrawn. The questions they
+leave open are chapter ⟦6⟧'s: a fit of the slope m at build, the plain rule's rows at equal recall, the corrected shift
+under filters, and the tail rates χ_g and χ_ζ measured at build in place of the dial's fitted constant.
+
+*Status and sources.* `program/approximate/CLAIMS.md` A1, A2 and A4, and `program/approximate/DIAL.md`;
+`program/approximate/referee/referee-1.md` (A1 to A3), `referee-2.md` (A4) and `referee-3.md` (the dial).
 
 ## Editor's queries
 

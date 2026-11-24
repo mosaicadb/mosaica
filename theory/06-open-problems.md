@@ -91,16 +91,23 @@ Chapter 1's certificates are proved in exact arithmetic. What is open is mostly 
 floating point and in integers, and which of the referees' own proofs a second reader has checked.
 
 - **The defects of the build.** Chapter 1 §1.9 lists eight defects found by the referees of the kernel and of the
-  sorted range and by the partition experiment, with what would settle each on a binary. They are open at commit
-  8c0b316f9 and are not repeated here. The code at the head of the branch on 24 November 2026 has changed (a wider DA,
-  a per-cluster key-clamp excess in the fixed term, an asserted largest decoded coordinate), so defects 1 and 5 may be
-  repaired there; chapter 1 has not been re-read against it (chapter 1, query 22). Chapter 1 §1.9 and Open.
+  sorted range and by the partition experiment, with what would settle each on a binary. All eight were open at commit
+  8c0b316f9, which the referees read. At commit 041729cf3 defects 1–6 (the key clamp, the root of a cancelling
+  difference, the unit-count guard, the NaN threshold, the m·r allowance, the table cache) are repaired by the merge
+  a351f13 of 21 November 2026; defect 7 (e_inv does not bound the rounding of z̃) is open; and defect 8 (groups with
+  fewer rows than the dimension) has changed: the default grouping rule now gives about 0.5n² rows a group, but no
+  floor on a group's size was added. Chapter 1 §1.9 gives the commits and evidence; query 22 there is settled, and
+  query 26 asks whether 1.2.3 should be restated with the cluster's clamp excess. The end-to-end tests of the repairs
+  were not run. Chapter 1 §1.9 and Open.
 - **The floating-point allowances** of the f32 certificate (§1.2 item 1.2.3, whose half-width η·(w_ℓ + e_fl) + h_fix
   contains e_fl and, in h_fix, the constant 4·10⁻⁶, and to which the f32 evaluation adds `edet` and `fl`; all four are
   justified only in code comments) still need written proofs. The f64 threshold slack, which this entry also listed, is
   argued since 21 November 2026 in Lemma 1.6.2 [proved, unrefereed; first order in the rounding unit, query 19], and
-  chapter 1's query 7 is settled. Parts of e_fl and h_fix are argued after 1.2.3 under conditions the code at 8c0b316f9
-  does not assert; the condition on e_fl may be met at the branch head (query 22). Chapter 1 §1.2, §1.6 and Open.
+  chapter 1's query 7 is settled. Parts of e_fl and h_fix are argued after 1.2.3 under conditions that the code at
+  8c0b316f9 did not assert and the code at 041729cf3 asserts or covers: the largest decoded coordinate is asserted
+  below 3.5, and DA = 0.5/32767 + 5·10⁻⁷ with centre norms at most 1.09 covers the f32 evaluation of m·r for every α.
+  The bounds that these repairs and the repair of the root in the cut rest on (the f32 error of m·r, the rounding
+  under the roots) are likewise counted only in code comments. Chapter 1 §1.2, §1.6 and Open.
 - **The full-vector rounding bound** (`full_err_qn`, [sketch: gap named]): the f32 rounding allowance when the full
   vector is read. Stated in code only. Chapter 1 §1.6 and Open.
 - **The two-norm bound** (Proposition 1.2.5, [sketch: gap named]: a row that stores a ≥ ‖e‖² and ν ≥ ‖W⁻¹e‖ has
@@ -373,14 +380,16 @@ that its chapter marks settled or answered says so, with the date.
 19. Lemma 1.6.2's proof is first order in ū, and the float constants and mag_u are the referee's count by hand.
 20. Proposition 1.6.7 is proved for 64 units; the ranges for up to 127 are the editor's, [sketch: gap named].
 21. Defect 8's account of the grouping rule gives no line numbers in `fit.py` and no size for the eigenvalue floor.
-22. The As-built blocks and §1.9 describe commit 8c0b316f9. At the head of the branch on 24 November 2026 DA, the fixed
-    term and an assertion on the largest decoded coordinate have changed, so defects 1 and 5 and the condition on e_fl
-    may be repaired; the chapter has not been re-read against that head.
+22. The As-built blocks and §1.9 described commit 8c0b316f9. Settled on 24 November 2026: they now describe 041729cf3;
+    defects 1–6 are repaired, 7 is open and 8 has changed; the kernel's arithmetic in §1.6 is unchanged; 1.2.3's
+    conditions are asserted or covered.
 23. Proposition 1.3.1 needs Σ_Q positive definite and Σ_R non-singular, which neither source nor statement says; the
     fit's ridge makes Σ_Q positive definite in the build.
 24. Lemma 1.6.1 asks for B_ℓ = Σ b_u, while the built B_ℓ is rounded to f32 per part. The code's δ_ℓ covers the
     rounding; the one-line repair is δ_ℓ ≥ Σ δ_u + |B_ℓ − Σ b_u|.
 25. Folded into query 16.
+26. 1.2.3's h_fix is stated with DA alone, the code at 8c0b316f9; the build at 041729cf3 allows DA plus the cluster's
+    key-clamp excess. Whether to restate 1.2.3, and re-examine its gap, is for the next referee.
 
 ### Chapter 2
 
@@ -569,14 +578,15 @@ This section records what the first pass of the program left in progress, owed o
 
 | Item | Purpose |
 |---|---|
-| The build defects of chapter 1 §1.9: a count at build of rows with \|x·m̂\| > 1 + DA, the range referee's two unit tests, and the kernel tests on AVX-512 and on AVX2 alone | to settle the defects on a binary, with the implementing session |
+| The build defects of chapter 1 §1.9: the end-to-end tests of the repairs of defects 1, 2, 4 and 5 (they need the uncommitted `testdata/synth4k` arrays); the kernel tests passed on AVX-512 and on AVX2 alone at 041729cf3 | to confirm the repairs on a binary |
 | The first randomised level: one wider block at the same 24 B, two blocks, and the `--design-exact` layout with phases recorded | to measure the cost of a scalar read rather than infer it (chapter 4 §4.9) |
 | A fit with the text training prompts at a share of 0.2, against the shipped mixed fit (floors B4d) | the share of text prompts the single fit should use |
 | The 24-scale encoder | low priority: about one point of the last level's width, at an encode loop four times longer (chapter 7 §7.2) |
 
-**Decisions that are the owner's.** How to proceed on the build defects, the key clamp and the root in the cut first;
-whether the seed is drawn at build and stored, where as built it is a public constant; a basis per query family, or a
-lower share of text training prompts in the single fit; and whether to redesign the first randomised level.
+**Decisions that are the owner's.** How to proceed on the build defects still open, e_inv (defect 7) and a floor on a
+group's size (defect 8); whether the seed is drawn at build and stored, where as built it is a public constant; a basis
+per query family, or a lower share of text training prompts in the single fit; and whether to redesign the first
+randomised level.
 
 ## 6.4 Prior art found by the program's librarians (21 November 2026)
 
