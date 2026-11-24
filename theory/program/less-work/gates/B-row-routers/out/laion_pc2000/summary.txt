@@ -1,0 +1,36 @@
+rows as routers: summary (idealised reader: whole clusters, exact scores; not the library's reader)
+
+coverage test (bar: list / static >= 1.3 at J = 8 and J = 32, in-distribution queries)
+  image pc 2000 J 8: list 0.411 static 0.445 ratio 0.93 (seeds 0.90-0.94) -> fail
+  image pc 2000 J 16: ratio 0.93
+  image pc 2000 J 32: list 0.644 static 0.696 ratio 0.93 (seeds 0.92-0.93) -> fail
+
+replay at recall 0.95: static best rows / arm rows per seed (bar: >= 1.25 on every seed)
+  image pc 2000 clair            rows       8332  gain 2.37 2.39 2.57  
+  image pc 2000 list_J16         rows      22195  gain 0.84 0.91 1.01  fail
+  image pc 2000 list_J32         rows      22882  gain 0.82 0.89 0.96  fail
+  image pc 2000 list_J32_E2      rows      24607  gain 0.77 0.82 0.90  fail
+  image pc 2000 list_J32_alt     rows      18632  gain 1.04 1.06 1.17  fail
+  image pc 2000 list_J32_m1      rows      21890  gain 0.87 0.93 0.99  fail
+  image pc 2000 list_J32_m3      rows      23752  gain 0.82 0.87 0.87  fail
+  image pc 2000 list_J32_mixb1   rows      19908  gain 1.00 1.00 1.07  fail
+  image pc 2000 list_J32_mixb3   rows      21890  gain 0.89 0.94 0.96  fail
+  image pc 2000 list_J32_v2      rows      22791  gain 0.82 0.90 0.96  fail
+  image pc 2000 list_J32_v3      rows      22513  gain 0.83 0.90 0.98  fail
+  image pc 2000 list_J8          rows      21544  gain 0.87 0.93 1.05  fail
+  image pc 2000 list_J8_E2       rows      22421  gain 0.85 0.88 1.00  fail
+  image pc 2000 oracle_J16       rows      21451  gain 0.92 0.91 1.02  fail
+  image pc 2000 oracle_J32       rows      22404  gain 0.87 0.89 0.96  fail
+  image pc 2000 oracle_J8        rows      21072  gain 0.91 0.96 1.03  fail
+  image pc 2000 static_best      rows      20334  gain 1.00 1.00 1.00  
+  image pc 2000 static_mu        rows      46291  gain 0.42 0.45 0.44  
+
+reference-reader time / static best (median over passes; min-max) -- NOT the library
+  image pc 2000 recall 0.9 static_best      1.00 (1.00-1.00)
+  image pc 2000 recall 0.9 list_J32         1.24 (0.49-1.26)
+  image pc 2000 recall 0.9 oracle_J32       1.08 (0.39-1.11)
+  image pc 2000 recall 0.9 clair            0.53 (0.17-0.55)
+  image pc 2000 recall 0.95 static_best      1.00 (1.00-1.00)
+  image pc 2000 recall 0.95 list_J32         1.06 (1.05-1.17)
+  image pc 2000 recall 0.95 oracle_J32       1.09 (1.06-1.23)
+  image pc 2000 recall 0.95 clair            0.42 (0.39-0.54)

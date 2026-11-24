@@ -1,0 +1,7 @@
+corpus clumped seed 0: N 100000 n 64 K 100 (mean cluster 1000 rows), 200 queries a kind, classes per super-class default, k = 10, J = 32; set-up 2s
+own-cluster share of a row's 10 nearest rows 0.625
+=== clumped / in-distribution: tau_k 0.755; clusters holding the answer 3.04; kappa_co 0.597
+    under independent placement by the static shares at tau_k: clusters holding the answer 3.80, kappa_co 0.506   [footprint / null 0.80]
+    answer pairs: mean cosine 0.733 (tau_k 0.755, product law tau_k^2 0.573); rank of one answer row among another's neighbours: median 18 = 1.8 k; share within its 8 nearest 0.279, within its 32 nearest 0.649
+    coverage of the answer's other clusters from the first answer row found, J = 8: its list names 2.58 clusters and covers 0.611; as many further static clusters cover 0.444; as many clusters by the centre key of the found row cover 0.361   [list/static 1.38]
+    coverage of the answer's other clusters from the first answer row found, J = 32: its list names 6.65 clusters and covers 0.893; as many further static clusters cover 0.738; as many clusters by the centre key of the found row cover 0.645   [list/static 1.21]

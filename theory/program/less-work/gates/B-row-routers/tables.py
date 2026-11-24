@@ -13,6 +13,8 @@ def read(fn):
         tag = os.path.basename(os.path.dirname(f))
         for r in csv.DictReader(open(f)):
             r["dataset"] = ds; r["run"] = tag
+            if "recall" in r:
+                r["recall"] = f"{float(r['recall']):g}"
             rows.append(r)
     return rows
 
