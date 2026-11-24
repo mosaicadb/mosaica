@@ -1,0 +1,9 @@
+rustc -O (release defaults, no overflow checks):
+base = -9223372036854775808
+-9223372036854775808
+9223372036854775807
+-9223372036854775807
+rustc (debug defaults, overflow checks):
+base = -9223372036854775808
+
+thread 'main' (17420) panicked at t.rs:6:24:

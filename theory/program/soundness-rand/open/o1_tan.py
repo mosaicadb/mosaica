@@ -93,7 +93,7 @@ def one(y, maxd, rises, ttab, T, pop, keep=None):
     yn = math.sqrt(s)
     yx = [F(v) for v in y]
     yn2x = sum(v * v for v in yx)
-    a = T.setdefault(pop, dict(rises=0, head_bad=0, head_worst=0.0, rep_bad=0, zero=0, degen=0, regular=0, nofma_bad=0,
+    a = T.setdefault(pop, dict(head_need_bad=0, head_zero=0, head_maxtan=0.0, rises=0, head_bad=0, head_worst=0.0, rep_bad=0, zero=0, degen=0, regular=0, nofma_bad=0,
                                noabs_bad=0, rep_need_bad=0, nofma_need_bad=0, noabs_need_bad=0, nofma_worst=0.0, ratio_max=0.0, ratio_min=INF, kap_bad=0, head_clamped=0, undefined=0))
     for k, r in enumerate(rises):
         a['rises'] += 1
@@ -120,6 +120,12 @@ def one(y, maxd, rises, ttab, T, pop, keep=None):
                     if keep is not None and not keep:
                         keep.append((float(t), tan2))
                     break
+            # HEAD's need itself (the tightest table a fit could hold), a computed tan of exactly 0, the largest failing tan
+            if tan2 is not None and F(th) ** 2 < tan2:
+                a['head_need_bad'] += 1
+                a['head_zero'] += th == 0.0
+                if cosr >= 1e-9 and yn >= 1e-30:
+                    a['head_maxtan'] = max(a['head_maxtan'], math.sqrt(float(tan2)))
         # repair
         if cls == 'regular':
             for t in store(tn, ttab):
@@ -203,6 +209,11 @@ if __name__ == "__main__":
             D = int(rng.choice([4, 6, 8]))
             yy, _ = near_point(rng, m2, D, pr, 10.0 ** rng.uniform(lo, hi))
             one(yy, [D] * m2, [[D] * m2], ttab, T, pop)
+        # the referee's shape (referee-1.md section 3.3): 96 positions, depths 4, 6, 8, within 1e-9..1e-3
+        if it % 3 == 0:
+            D = int(rng.choice([4, 6, 8]))
+            yy, _ = near_point(rng, 96, D, pr, 10.0 ** rng.uniform(-9, -3))
+            one(yy, [D] * 96, [[D] * 96], ttab, T, 'near, 96 positions, 1e-9..1e-3')
         # exactly on a code point, and one or two ulps off it in a few coordinates
         m2 = int(rng.choice([16, 64]))
         D = int(rng.choice([1, 4, 8]))
@@ -245,4 +256,8 @@ if __name__ == "__main__":
         print(f"{p:36s} {a['rises']:6d} {a['head_bad']:10d}            {a['head_worst']:.3e}     {a['head_clamped']:6d} | {a['zero']:6d} {a['degen']:8d} {a['regular']:9d} {a['rep_bad']:8d} {a['rep_need_bad']:10d} {a['kap_bad']:10d}        | {a['ratio_min']:.9f} {a['ratio_max']:.9f} | {a['nofma_bad']:5d} / {a['nofma_need_bad']:5d} ({a['nofma_worst']:.2e})  {a['noabs_bad']:5d} / {a['noabs_need_bad']:5d}")
     tot = {k: sum(a[k] for a in T.values()) for k in ('rises', 'head_bad', 'rep_bad', 'rep_need_bad', 'nofma_bad', 'nofma_need_bad', 'noabs_need_bad', 'zero', 'degen', 'regular', 'undefined')}
     print("total", tot)
+    print("HEAD, the need tneed itself below the true tan (the tightest table): population, rows, of which computed tan = 0, largest true tan among them (cos >= 1e-9, |y| >= 1e-30)")
+    for p, a in T.items():
+        if a['head_need_bad']:
+            print(f"   {p:36s} {a['head_need_bad']:6d} {a['head_zero']:6d}   {a['head_maxtan']:.3e}")
     print("rows for which rand_choose at HEAD accepts no scale (objective +inf or NaN six times) and keeps a stale code:", STALE[0])

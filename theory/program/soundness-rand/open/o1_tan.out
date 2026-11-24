@@ -1,19 +1,31 @@
 the breaking input of t5_scalars.out: true tan 3.0469550091e-07, HEAD stores 3.0387892025e-07, the repair stores 3.1459521210e-07 (regular)
 population                            rises   HEAD: stored < true  (largest shortfall)  cos<1e-9 | repair: zero  degenerate  regular  stored < true  need < true  kappa not f32 | tneed/tan: min, max where tan > 1e-9 | mutants, stored < true / need < true: nofma (largest shortfall of the need), noabs
 t5 input                                  1          1            2.680e-03          0 |      0        0         1        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
-haar                                   3226          0            0.000e+00          0 |      0        0      3226        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
+haar                                   3201          0            0.000e+00          0 |      0        0      3201        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
 subbit                                 2250          0            0.000e+00          0 |      0        0      2250        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
-near 1e-7..1e-2                        3000          6            5.121e-03          0 |      0        0      3000        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
-near 1e-17..1e-7                       3000        914            1.000e+00          0 |      0        0      3000        0          0          0        | 1.000000100 1.000000100 |     0 /   561 (4.77e-02)      0 /     0
+near 1e-7..1e-2                        3000          9            9.152e-03          0 |      0        0      3000        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
+near 1e-17..1e-7                       3000        886            1.000e+00          0 |      0        0      3000        0          0          0        | 1.000000100 1.000000100 |     0 /   565 (3.98e-02)      0 /     0
+near, 96 positions, 1e-9..1e-3         1000        137            1.000e+00          0 |      0        0      1000        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
 on a code point                        3000          0            0.000e+00          0 |      0        0      3000        0          0          0        | inf 0.000000000 |     0 /     0 (0.00e+00)      0 /     0
 ulps off a code point                  3000          0            0.000e+00          0 |      0        0      3000        0          0          0        | 1.000000100 0.000000000 |     0 /     0 (0.00e+00)      0 /     0
 clamp (t5)                             3000       3000            1.000e+00       3000 |      0     3000         0        0          0          0        | inf 0.000000000 |     0 /     0 (0.00e+00)      0 /     0
-cos 1e-9..1e-5                         3000        715            9.648e-01        715 |      0      715      2285        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
-cos at 1e-9 +- 1e-15                   3000          0            0.000e+00       1538 |      0     1538      1462        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
-|y| at and beyond 1e-30, 1e25         42000       6208            9.991e-01          0 |      0    35950      6050        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
+cos 1e-9..1e-5                         3000        680            9.598e-01        680 |      0      680      2320        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
+cos at 1e-9 +- 1e-15                   3000          0            0.000e+00       1473 |      0     1473      1527        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
+|y| at and beyond 1e-30, 1e25         42000       6179            9.990e-01          0 |      0    35992      6008        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
 zero block                             6000          0            0.000e+00       6000 |   6000        0         0        0          0          0        | inf 0.000000000 |     0 /     0 (0.00e+00)      0 /     0
-one non-zero coordinate                6000       3339            9.997e-01       1618 |      0     5329       671        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
+one non-zero coordinate                6000       3397            9.997e-01       1670 |      0     5348       652        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
 outliers, tiny and -0 coordinates      9000          0            0.000e+00          0 |      0        0      9000        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
 4,096 positions                         120          0            0.000e+00          0 |      0        0       120        0          0          0        | 1.000000100 1.000000100 |     0 /     0 (0.00e+00)      0 /     0
-total {'rises': 89597, 'head_bad': 14183, 'rep_bad': 0, 'rep_need_bad': 0, 'nofma_bad': 0, 'nofma_need_bad': 561, 'noabs_need_bad': 0, 'zero': 6000, 'degen': 46532, 'regular': 37065, 'undefined': 7486}
-rows for which rand_choose at HEAD accepts no scale (objective +inf or NaN six times) and keeps a stale code: 71
+total {'rises': 90572, 'head_bad': 14289, 'rep_bad': 0, 'rep_need_bad': 0, 'nofma_bad': 0, 'nofma_need_bad': 565, 'noabs_need_bad': 0, 'zero': 6000, 'degen': 46493, 'regular': 38079, 'undefined': 7542}
+HEAD, the need tneed itself below the true tan (the tightest table): population, rows, of which computed tan = 0, largest true tan among them (cos >= 1e-9, |y| >= 1e-30)
+   t5 input                                  1      0   3.047e-07
+   near 1e-7..1e-2                         680      0   8.392e-05
+   near 1e-17..1e-7                       1941   1788   2.107e-07
+   near, 96 positions, 1e-9..1e-3          335     82   6.827e-05
+   ulps off a code point                  2454   2454   1.467e-16
+   clamp (t5)                             3000      0   0.000e+00
+   cos 1e-9..1e-5                          680      0   0.000e+00
+   cos at 1e-9 +- 1e-15                   1324      0   0.000e+00
+   |y| at and beyond 1e-30, 1e25          9982   6000   0.000e+00
+   one non-zero coordinate                1879   1848   0.000e+00
+rows for which rand_choose at HEAD accepts no scale (objective +inf or NaN six times) and keeps a stale code: 66
