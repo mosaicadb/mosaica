@@ -92,13 +92,15 @@ floating point and in integers, and which of the referees' own proofs a second r
 
 - **The defects of the build.** Chapter 1 §1.9 lists eight defects found by the referees of the kernel and of the
   sorted range and by the partition experiment, with what would settle each on a binary. They are open at commit
-  8c0b316f9 and are not repeated here. Chapter 1 §1.9 and Open.
+  8c0b316f9 and are not repeated here. The code at the head of the branch on 24 November 2026 has changed (a wider DA,
+  a per-cluster key-clamp excess in the fixed term, an asserted largest decoded coordinate), so defects 1 and 5 may be
+  repaired there; chapter 1 has not been re-read against it (chapter 1, query 22). Chapter 1 §1.9 and Open.
 - **The floating-point allowances** of the f32 certificate (§1.2 item 1.2.3, whose half-width η·(w_ℓ + e_fl) + h_fix
   contains e_fl and, in h_fix, the constant 4·10⁻⁶, and to which the f32 evaluation adds `edet` and `fl`; all four are
-  justified only in code comments) still need written proofs. The f64 threshold
-  slack, which this entry also listed, is argued since 21 November 2026 in Lemma 1.6.2 [proved, unrefereed; first order
-  in the rounding unit, query 19], and chapter 1's query 7 is settled. Parts of e_fl and h_fix are argued after 1.2.3
-  under conditions the code does not assert. Chapter 1 §1.2, §1.6 and Open.
+  justified only in code comments) still need written proofs. The f64 threshold slack, which this entry also listed, is
+  argued since 21 November 2026 in Lemma 1.6.2 [proved, unrefereed; first order in the rounding unit, query 19], and
+  chapter 1's query 7 is settled. Parts of e_fl and h_fix are argued after 1.2.3 under conditions the code at 8c0b316f9
+  does not assert; the condition on e_fl may be met at the branch head (query 22). Chapter 1 §1.2, §1.6 and Open.
 - **The full-vector rounding bound** (`full_err_qn`, [sketch: gap named]): the f32 rounding allowance when the full
   vector is read. Stated in code only. Chapter 1 §1.6 and Open.
 - **The two-norm bound** (Proposition 1.2.5, [sketch: gap named]: a row that stores a ≥ ‖e‖² and ν ≥ ‖W⁻¹e‖ has
@@ -193,7 +195,9 @@ constants.
   several slacks that were not worked out; the present rule, encoding against f64, avoids it. Chapter 3 Open.
 - **The `ewj` term when ‖x_j‖ ≫ ‖Δ_j‖.** The rotations referee observed, without checking, that today's allowance for
   the f32 cast sits inside the kernel's 10⁻⁶ only while ‖x_j‖ is within about ten times ‖Δ_j‖. Chapter 3 Open assigns
-  it to chapter 1's deterministic terms, where it is not yet listed.
+  it to chapter 1's deterministic terms, where it is not yet listed. At the head of the branch on 24 November 2026 the
+  slot `ekw` carries the factor (1 + dmxj[j]), which looks like §3.2a's repair 1, so this entry may be out of date
+  (chapter 3, query 21).
 - **A drawn seed.** As built the seed is a public constant (§3.4), so no probability over ω exists outside the model.
   Whether to draw it at build is a design question, and it is the owner's (§6.3). Chapter 3 §3.4 and Open.
 - **Concavity of F.** Theorem 3.22 [proved, refereed] makes per-block constants valid whenever the linear function they
@@ -360,7 +364,8 @@ that its chapter marks settled or answered says so, with the date.
     and Theorem 1.6.4 is stated as built, [proved, unrefereed].
 15. The support table's lo_c and hi_c are f32 in memory, not 2 bytes each; their size on disk is unknown.
 16. Lemma 1.6.3 (ii) is argued only for B_ℓ < 0, and the slack δ°_ℓ is not written; Theorem 1.6.4 takes both as
-    hypotheses.
+    hypotheses. One unit, not eight, gives δ_ℓ the slack the proof needs; the open point is that the same slack is also
+    spent on the `as f32` rounding.
 17. Whether the statements the range referee read and found correct (Lemmas 1.1.1, 1.1.2, the earlier Proposition 1.7.1
     and Lemma 1.7.4, and Lemma 4.10) now enter as [proved, refereed]; for the PI.
 18. Other chapters still described the kernel's allowances and departures as unargued. This chapter's §6.1 is revised
@@ -368,6 +373,14 @@ that its chapter marks settled or answered says so, with the date.
 19. Lemma 1.6.2's proof is first order in ū, and the float constants and mag_u are the referee's count by hand.
 20. Proposition 1.6.7 is proved for 64 units; the ranges for up to 127 are the editor's, [sketch: gap named].
 21. Defect 8's account of the grouping rule gives no line numbers in `fit.py` and no size for the eigenvalue floor.
+22. The As-built blocks and §1.9 describe commit 8c0b316f9. At the head of the branch on 24 November 2026 DA, the fixed
+    term and an assertion on the largest decoded coordinate have changed, so defects 1 and 5 and the condition on e_fl
+    may be repaired; the chapter has not been re-read against that head.
+23. Proposition 1.3.1 needs Σ_Q positive definite and Σ_R non-singular, which neither source nor statement says; the
+    fit's ridge makes Σ_Q positive definite in the build.
+24. Lemma 1.6.1 asks for B_ℓ = Σ b_u, while the built B_ℓ is rounded to f32 per part. The code's δ_ℓ covers the
+    rounding; the one-line repair is δ_ℓ ≥ Σ δ_u + |B_ℓ − Σ b_u|.
+25. Folded into query 16.
 
 ### Chapter 2
 
@@ -392,6 +405,9 @@ that its chapter marks settled or answered says so, with the date.
 16. Which of three points are the referee's "two small fixes".
 17. `floor2.py`'s "before" differs from the bytes-read "before" of `research/per-item-code/REPORT.md`.
 18. That κ_k − k is least at k = 1 (√e − 1) is stated without a tag or proof; see §6.1, "The least value of κ_k − k".
+19. "No cell has such a law" (§2.9a, "How tight") is too strong as a bare claim. The editor's unrefereed argument:
+    equality in Theorem 2.24's proof needs a continuum of messages at positive rate, so no code with countably many
+    messages has such cells; a referee should confirm it.
 
 ### Chapter 3
 
@@ -421,6 +437,9 @@ that its chapter marks settled or answered says so, with the date.
 19. Lemma 3.49's last figure: 0.5% as quoted, 0.93% by the track's formula, 0.73% by direct evaluation.
 20. Proposition 3.48 uses Theorem 3.11's repaired upper end on a one-sided event, while §3.5 states it on the two-sided
     event; whether a one-sided proof of the capped end exists is for the PI.
+21. At the head of the branch on 24 November 2026 the slot `ekw` carries the factor (1 + dmxj[j]), which looks like
+    §3.2a's repair 1; repair 1's "shortfall" and the Open item on the `ewj` term may be out of date, for the PI to check
+    against the code.
 
 ### Chapter 4
 
@@ -481,11 +500,16 @@ that its chapter marks settled or answered says so, with the date.
 19. LAION's derived ρ: 15% above the measured in §5.9, 0.94 of it in §5.9a.1; different statistics, both reported.
 20. "A4.4's identity" in the log is A4.7's in the claims.
 21. Lemma 5.31's converse holds almost everywhere and needs P(Vis | s) > 0; stated beside the proof.
-22. The proofs of the dropped stop are summarised, not transcribed; chapter 7 §7.3 carries the summary.
+22. The proofs of the dropped stop: chapter 7, §7.3 states A2.1 and A2.2 without their proofs.
 23. Which build is the stop `f528836`.
 24. Proposition 5.33 and Theorems 5.34 and 5.35 stay [proved, unrefereed] until a referee reads the revision.
 25. "The best rule for each case" in the 18-case measurement is not named.
 26. Proposition 5.30's last clause needs an increasing linear function for the slope to be 1.
+27. σ̄ and ζ̄, used for the spread of τ_k about τ* (§5.3) and the size of the adaptivity gap (§5.4), are not defined in
+    `theory.md`; by the delta method the exact form is v = √k/|Λ′(τ*)|. The chapter glosses them as typical values of
+    σ_c and ζ_c near τ*.
+28. [computed] is used outside the README's meaning (for a simulation and for arithmetic on measured figures) and is
+    kept as the sources give it.
 
 ### Chapter 7
 
@@ -521,7 +545,8 @@ that its chapter marks settled or answered says so, with the date.
 8. **Lemma 2.23 in the ledger.** `LEDGER.md` gives one tag, [proved, refereed], to a row that holds both κ_k ≥ k and the
    least value √e − 1 at k = 1; the second is [computed] only (chapter 2, query 18).
 9. **The `ewj` term.** Chapter 3's Open list assigns it to chapter 1's deterministic terms, and chapter 1 does not list
-   it (§6.1, "The `ewj` term when ‖x_j‖ ≫ ‖Δ_j‖").
+   it (§6.1, "The `ewj` term when ‖x_j‖ ≫ ‖Δ_j‖"); chapter 3's query 21 suggests it may be out of date at the branch
+   head.
 
 ## 6.3 In progress and owed
 
