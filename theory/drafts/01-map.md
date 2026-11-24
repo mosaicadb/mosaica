@@ -24,6 +24,14 @@ in or out, that is true for every query and every row, without exception. Chapte
 code each row after a random rotation chosen when the index is built. Their certificates are **randomised**: for a
 given query they can be wrong, but only with a small probability ε, taken over that random choice.
 
+**Two kinds of query.** A query is **in-distribution** if it is drawn from the same distribution as the stored rows,
+and **out-of-distribution (OOD)** if it is not. The distinction matters throughout, because OOD queries are where the
+bounds are widest and the index reads most. In the experiments, in-distribution queries are rows drawn from the corpus
+("item queries" in the sources). The OOD queries are embeddings of species prompts searched against image embeddings
+("text queries" in the sources). All the evidence on OOD queries therefore comes from one kind of OOD, the gap between
+text and image embeddings. The chapter's arguments speak of in-distribution and OOD queries, and its measurements name
+the query set they used.
+
 ## 2. Two ways to decide a row
 
 The chapter has two parts, because there are two sources of information a certificate can draw on.
@@ -44,8 +52,20 @@ filter that the query runs first. It answers two questions:
 - Why can it never do much more?
 
 The second answer is the link between the parts. Information shared across a cluster is provably worth only a few
-bits per row (§1.8), so the real investment has to go into per-row codes. The measurements agree: for text queries,
-the Part II steps leave about 95% of rows undecided.
+bits per row (§1.8), so the real investment has to go into per-row codes. The measurements agree. At a 1% answer, the
+Part II steps leave about 95% of rows undecided for OOD queries (the text prompts) and 22% for in-distribution ones.
+
+OOD queries are hard for both parts, for different reasons, and only one of those reasons can be fixed:
+
+- **Part I.** The weights and the basis are fitted at build time to a profile of query offsets, and a query cannot
+  re-weight afterwards (Proposition 1.7). An OOD query's offsets fall outside a profile fitted to the rows, so its
+  bound is wider. Fitting the profile to include a sample of the expected queries recovers much of the loss.
+- **Part II.** The cut and the range depend on how close the query is to some centre or anchor (Proposition 1.24). An
+  OOD query is far from all of them. No fit changes that: the measured share of rows undecided is the same in every
+  basis.
+
+So, with a fitted profile, an OOD query can be in-distribution as far as Part I is concerned while staying OOD as far
+as Part II is concerned.
 
 Part I comes first even though the query runs Part II first. The per-row certificate is the central idea, and the
 cluster-level steps make most sense once the reader knows what they save. The two parts share one stored quantity,
@@ -74,7 +94,7 @@ it leaves.
   algebra is proved. Its floating-point allowances are justified only in code comments, so it is tagged
   [sketch: gap named].
 - *Proposition 1.7 [1.11].* With one stored norm, the weights are fixed when the index is built, and a query cannot
-  change them afterwards. This is why the fit of the weights to likely queries matters.
+  change them afterwards. This is why the fit of the weights to likely queries matters, above all for OOD queries.
 - *Proposition 1.8 [1.12].* Storing a second norm narrows the bound by only a few per cent, which does not repay its
   bytes.
 - *A model at the end of §1.2.* Deterministic bounds add per-coordinate errors linearly, and randomised ones add them
@@ -136,7 +156,8 @@ proof [sketch: gap named].
 **§1.8 Why cluster-level information cannot do much more [old §1.5, with old Proposition 1.7].**
 
 - *Proposition 1.24 [1.7].* Any bound that knows only the angles of q and of x to one representative direction has
-  width 2 sin φ_q sin φ_x. That width is small only when both the query and the row are close to the representative.
+  width 2 sin φ_q sin φ_x. That width is small only when both the query and the row are close to the representative,
+  which an OOD query never is.
 - *Proposition 1.25 [1.15].* Knowing which of K cells a row lies in is worth at most log₂K bits of that row's code,
   however the cells are chosen. B_s bits shared by N_g rows with independent residuals are worth at most B_s/N_g bits
   per row (from Corollary 2.4).
@@ -233,6 +254,14 @@ These are the cited statements, each in one line. In the rewrite, each will be s
    kept in full.
 10. **§1.9** gains a summary table at its head: each defect, what it can break, and whether it was seen on a real
     index. The entries stay as they are.
+11. **Query kinds.** "Text" and "item" are replaced in chapter 1 as follows:
+    - Where the text is an argument or a statement, they become "OOD" and "in-distribution".
+    - Where it reports a measurement, the query set is named, e.g. "OOD (text prompts)" and "in-distribution (corpus
+      rows)".
+    - Where "text" names data rather than a kind of query, it stays, e.g. "the text training prompts" of the mixed
+      fit.
+
+    The definition goes into chapter 0, so that the other chapters can follow the same rule when their turn comes.
 
 **Proposed order of work:**
 
