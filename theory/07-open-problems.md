@@ -12,17 +12,17 @@ ambiguous, which the editor did not repair.
 
 | Section | Contents |
 |---|---|
-| §7.1 | Floors and lower bounds; deterministic certificates and the built index; codes; randomised levels and constants; cost laws; approximate search; what chapter 8 ruled out |
-| §7.2 | Editor's queries of chapters 1, 2, 3, 4, 6 and 8, and nine queries from comparing the chapters |
+| §7.1 | Floors and lower bounds (chapters 2 and 4); deterministic certificates and the built index (chapter 1); codes; randomised levels and constants (chapter 3); cost laws (chapter 4); how a row's bytes are spent (chapter 5); approximate search (chapter 6); what chapter 8 ruled out |
+| §7.2 | Editor's queries of chapters 1 to 6 and 8, and nine queries from comparing the chapters |
 | §7.3 | Work owed to the notes, work that needs the machine or a binary, and the owner's decisions (`program/STATE.md`) |
 | §7.4 | Prior art found after the chapters were written, correcting what chapters 1, 2 and 6 say about novelty |
 
 ## 7.1 Conjectures and named gaps
 
 The chapters prove their results under stated models: Gaussian residuals and offsets for the floors, one block and a
-restricted class of schemes for the randomised lower bounds, nested subsamples up to 1M rows for the cost laws. Most of
-what is open is how far those results extend beyond their models, and which proofs of the build's arithmetic a second
-reader has checked.
+restricted class of schemes for the randomised lower bounds, nested subsamples up to 1M rows for the cost laws, and one
+model tested on a 50k dump for how a row's bytes are spent. Most of what is open is how far those results extend beyond
+their models, and which proofs of the build's arithmetic a second reader has checked.
 
 ### Floors and lower bounds
 
@@ -239,54 +239,54 @@ constants.
 
 ### Cost laws
 
-Chapter 4 fits how bytes and rows read grow with N. Its exponents come from subsamples up to 1M, and its design laws
-(chapter 5) from one 50k dump.
+Chapter 4 fits how bytes and rows read grow with N. Its exponents come from subsamples up to 1M.
 
 - **Exponents beyond 1M.** Every exact-path exponent comes from 1.5 decades of nested subsamples of one sample; the 10⁹
   extrapolation is a [conjecture], and growth by unrelated content is untested. Chapter 4 §4.4 and Open.
 - **Cached cluster extremes.** Their value depends on how often query directions repeat, which no log has measured.
   Chapter 4 §4.4 and Open.
-- **The approximate law at 100M and beyond.** Rows read to a recall grow as n̄^u·N^v (n̄ the mean cluster size); u and v
-  on 10M–100M slices decide whether leaves matter. Chapter 6 §.11 and Open (`layered.md` §8.1).
-- **A floor for centre-keyed hierarchies.** `layered.md` states N^v as the best exponent such a hierarchy reaches, under
-  a [measured] heading; it is an inference from fits. Chapter 6 Open (query 29).
-- **The approximate exponent as recall rises.** Whether v tends to one as recall tends to 1, as Theorem 4.3.4 forces for
-  the exact path at fixed slack, is not addressed. Chapter 6 Open.
 - **Dimension.** One embedding model and a PCA truncation only; the √n_eff slack has no stated model (query 17).
   Chapter 4 §4.6 and Open.
 - **Cluster size for the exact path at scale.** The linear-in-N time model is fitted at 1M, and three sources recommend
   three cluster sizes (query 13). Chapter 4 §4.8 and Open.
+
+### How a row's bytes are spent
+
+Chapter 5 holds N fixed and looks inside one row's stream: the hand-over, the rate–margin law and the price of a stored
+scalar. Its laws come from one model of the data, tested on one 50k dump.
+
 - **The cost of a block-rise, measured.** τ_rise, the time to decode one coded block's rise for one item, is inferred,
   1.4 to 2.8 ns for the decode and 3 to 10 ns all-in, uncertain by factors of 2 and 3.3. Whether the first level should
-  code one block or none in time waits on it. Chapter 5 §.2 and Open.
+  code one block or none in time waits on it. Chapter 5 §5.2 and Open.
 - **A native test of the 56-byte level.** One index and one binary differing only in the first randomised level (as
   built, one wider block at the same 24 B, two blocks, the `--design-exact` layout), with exact entrant counts and time
-  by phase. The cap on any change there is 31.5 B per item of N at item 50% [measured]. Chapter 5 §.6 and Open.
+  by phase. The cap on any change there is 31.5 B per item of N at item 50% [measured]. Chapter 5 §5.6 and Open.
 - **The hand-over and the deterministic staircase on data.** The dump has no record below 56 B, so the hand-over from
   deterministic to randomised levels, the law's deterministic steps and a query's absolute bytes are untested. Chapter 5
-  §.2 and Open.
+  §5.2 and Open.
 - **The rate–margin law under a visible set**, and with the zero-bit normalisation of its frontier table: both
-  untested (chapter 5's query 2). Chapter 5 §.3 and Open.
+  untested (chapter 5's query 2). Chapter 5 §5.3 and Open.
 - **The two wrong inputs at 1M.** On the 50k dump the rate–margin law's model is wrong in two inputs: its Gaussian
   margins (scores are denser near the threshold than a Gaussian) and the scale η of an entrant after the prefix. Whether
   the margins term (×1.68) and the scale term (×1.28) carry from the 50k dump to the 1M index, and why the 1M index
-  reads 133.2 B at item 10% where the 50k index reads 69.6 B. Chapter 5 §.3 and Open.
+  reads 133.2 B at item 10% where the 50k index reads 69.6 B. Chapter 5 §5.3 and Open.
 - **A lower bound on h*(B) over all layouts.** h*(B) is the least half-width, as a share of F = Σᵢ √γᵢ (chapter 0), over
   the layouts at B bits. The frontier is a local search and an upper bound, and a continuous relaxation does not give a
-  lower one. Chapter 5 and Open.
+  lower one. Chapter 5 §5.1 and Open.
 - **The built rates at 96 and 160 B** (how the built index splits those levels' bits among blocks) are indicative of a
-  misallocation and are not a finding. Chapter 4 Open.
+  misallocation and are not a finding. Chapter 5 Open.
 
 ### Approximate search
 
-Chapter 6's approximate mode visits clusters in an order and stops early. Its stop has no guarantee, and several of its
-widths are fitted rather than derived.
+Chapter 6's approximate mode visits clusters in an order and stops early. Its stop has no guarantee, its law of the read
+is measured on four datasets and carried to 100M and 1B only in a model, and several of its widths are fitted rather
+than derived.
 
 - **A stop with a guarantee.** The window stop is a heuristic (11 of 878 stops on synth4k), and the exact lazy stop
-  costs too much. In part settled on 21 November 2026 (chapter 6 §6.9; chapter 8 §8.3): a stop fed by the pooled sample
-  cannot be valid for every shape of the within-cluster tail, a Cantelli stop valid for every standardised shape is
-  useless in size, and the stop on expected misses was dropped. A guarantee for a restricted class of tails is still
-  open. Chapter 6 §6.8 and Open, item 1.
+  costs too much. In part settled on 21 November 2026 (chapter 6 §6.9; chapter 8 §8.3 and §8.9, item 8.9.1): a stop fed
+  by the pooled sample cannot be valid for every shape of the within-cluster tail, a Cantelli stop valid for every
+  standardised shape is useless in size, and the stop on expected misses was dropped. A guarantee for a restricted
+  class of tails is still open. Chapter 6 §6.8 and Open, item 1.
 - **The stop at high recall unfiltered.** On arxiv, iNaturalist, glove and SIFT a fixed cluster count reads fewer rows
   than the pooled stop. Chapter 6 §6.9 and Open, item 15.
 - **The size of the adaptivity gap** on real data ([sketch: gap named] after Theorem 6.4.2, which bounds the recall of
@@ -303,6 +303,12 @@ widths are fitted rather than derived.
   extremes, and what is already found; `hierarchy/policy.md` §11.5) close part of the gap to the clairvoyant order, the
   order that knows each cluster's true count. Chapter 6 Open.
 - **Per-cluster visible centres**: measured in rows, not built or timed. Chapter 6 §6.8 and Open.
+- **The approximate law at 100M and beyond.** Rows read to a recall grow as n̄^u·N^v (n̄ the mean cluster size); u and v
+  on 10M–100M slices decide whether leaves matter. Chapter 6 §6.11 and Open, item 17 (`layered.md` §8.1).
+- **A floor for centre-keyed hierarchies.** `layered.md` states N^v as the best exponent such a hierarchy reaches, under
+  a [measured] heading; it is an inference from fits. Chapter 6 Open, item 18 (query 29).
+- **The approximate exponent as recall rises.** Whether v tends to one as recall tends to 1, as Theorem 4.3.4 forces for
+  the exact path at fixed slack, is not addressed. Chapter 6 §6.11 and Open, item 19.
 - **Rule 1 in time** (rule 1 reads a unit further when â + ψσ̂ ≥ t̂, with σ̂ a level's statistical width ρ_{g,ℓ}·h): the
   build at `370580d8e` is untimed. Its width (Model 6.12.1) is a [model] whose product step
   assumes uncorrelated norms (query 5, in part answered on 21 November 2026 by an exact statement for a fixed offset,
@@ -310,7 +316,8 @@ widths are fitted rather than derived.
   rule. Chapter 6 §6.12 and Open.
 - **The slope of the level width** (the slope m of (6.7), the rule that keeps a row at a deterministic level when
   â ≥ t̂ − (m·max(ζ_c(t̂), 0) + ψ0·√ϑ)·σ̂). It is fitted (m = 1), not derived: the track's model gives 0.67 to 0.80
-  where 0.89 to 1.21 was measured. A derivation and a fit at build are open. Chapter 6 §6.15 and Open, item 11.
+  where 0.89 to 1.21 was measured. A derivation and a fit at build are open. Chapter 6 §6.15 and Open, item 11; the
+  track's model is in chapter 8 §8.9, item 8.9.2.
 - **Filters that select on the coded or the left-out part of a row.** Lemma 6.16.1 (a filter leaves a row's error law
   given its score unchanged exactly when visibility given the score does not depend on the error) fails for them, and
   the size of the effect on real attribute and region filters is not bounded. Chapter 6 §6.16 and Open, item 12.
@@ -319,7 +326,8 @@ widths are fitted rather than derived.
   whole-cluster and the sample height. It is referee 2's observation, not a result. Chapter 6 Open, item 14.
 - **The width's corrected shift and the narrower σ̂ under a cut on score.** The build's shift is not yet measured, and
   σ̂ from a visible sample is 13 to 21% too narrow under a quarter cut on score in the linear model. Chapter 6 §6.16
-  and Open, item 16.
+  and Open, item 16; the refuted recommendations (add mean(e); take every quantity from the visible sample) are in
+  chapter 8 §8.9, item 8.9.3.
 - **The group count** G = N/(κn²) (one basis per κn² rows, balancing a basis's setup cost against what its tightness
   saves): re-applied in `037653e01`, not yet timed. Chapter 6 §6.24 and Open.
 - **Scale**: the leaf, basis and sketch rules of `layered.md` §§8.6–8.7, and sub-clusters at 8,000 rows a cluster.
@@ -380,7 +388,7 @@ that its chapter marks settled or answered says so, with the date.
 21. Defect 8's account of the grouping rule gives no line numbers in `fit.py` and no size for the eigenvalue floor.
 22. The As-built blocks and §1.9 described commit 8c0b316f9. Settled on 24 November 2026: they now describe 041729cf3;
     defects 1–6 are repaired, 7 is open and 8 has changed; the kernel's arithmetic in §1.6 is unchanged; 1.2.3's
-    conditions are asserted or covered.
+    conditions are asserted or covered. Two points are carried to queries 26 and 27.
 23. Proposition 1.3.1 needs Σ_Q positive definite and Σ_R non-singular, which neither source nor statement says; the
     fit's ridge makes Σ_Q positive definite in the build.
 24. Lemma 1.6.1 asks for B_ℓ = Σ b_u, while the built B_ℓ is rounded to f32 per part. The code's δ_ℓ covers the
@@ -388,6 +396,9 @@ that its chapter marks settled or answered says so, with the date.
 25. Folded into query 16.
 26. 1.2.3's h_fix is stated with DA alone, the code at 8c0b316f9; the build at 041729cf3 allows DA plus the cluster's
     key-clamp excess. Whether to restate 1.2.3, and re-examine its gap, is for the next referee.
+27. §1.6 calls ψ_ℓ "the caller's dial", and 1.2.3 says a caller may set it; at 041729cf3 it is held per (query,
+    cluster), and approximate k-NN sets it from its level-width rule, to a value in [0, 1]. Theorem 1.6.4 holds for any
+    dial up to ψ_max, so only the wording is narrower than the build; the statements are unchanged.
 
 ### Chapter 2
 
@@ -464,21 +475,30 @@ that its chapter marks settled or answered says so, with the date.
 11. The 3 sd shell exponent disagrees within §5.4 of the same report.
 12. Different row counts and machines across the sources.
 13. Three cluster-size rules are not reconciled.
-14. A floor stated under a [measured] heading in `layered.md`.
+14. Moved to chapter 6, query 29.
 15. Where the overshoot figure of Proposition 4.3.5 comes from.
 16. Which baseline is 1,200–1,900× above the entropy bound.
 17. The √n_eff slack is "argued" with no model; [sketch: gap named] may fit better.
-18. `layered.md` §8.1's summary of the leading term conflicts with its glove rows.
+18. Moved to chapter 6, query 30.
 19. The exponent of rows touched in |V| for OOD queries (text prompts) is 0.96 in one place and 0.97 in another.
 20. Pestov's status, [cited] from an abstract.
-21. DESIGN-CLAIMS's [estimate] labels in chapter 5 enter as [model]; the design rule of §5.4 carries no tag.
-22. Two normalisations of η_i: the dump confirms the law in one, and the frontier table is untested in the other.
-23. Builds, constants and stored sizes differ across the sources of chapter 5.
+21. Moved to chapter 5, query 1.
+22. Moved to chapter 5, query 2.
+23. Moved to chapter 5, query 3.
 24. §4.4's entering shares and fixed costs come from different builds, so a per-item cost from the two is biased.
-25. "4 to 6%" against the referee's own table, 5.9% at 1 B and 3.6% at 1.5 B.
-26. The source puts the first randomised level 11% on the winning side and the referee 3% on the losing side; §5.2
-    follows the referee.
-27. The second factor in "131.7 × 1.68 × 1.24" is 1.28 for η alone; the source does not say which it meant.
+25. Moved to chapter 5, query 4.
+26. Moved to chapter 5, query 5.
+27. Moved to chapter 5, query 6.
+
+### Chapter 5
+
+1. DESIGN-CLAIMS's [estimate] labels in this chapter enter as [model]; the design rule of §5.4 carries no tag.
+2. Two normalisations of η_i: the dump confirms the law in one, and the frontier table is untested in the other.
+3. Builds, constants and stored sizes differ across the sources of this chapter.
+4. "4 to 6%" against the referee's own table, 5.9% at 1 B and 3.6% at 1.5 B.
+5. The source puts the first randomised level 11% on the winning side and the referee 3% on the losing side; §5.2
+   follows the referee.
+6. The second factor in "131.7 × 1.68 × 1.24" is 1.28 for η alone; the source does not say which it meant.
 
 ### Chapter 6
 
@@ -517,6 +537,8 @@ that its chapter marks settled or answered says so, with the date.
     σ_c and ζ_c near τ*.
 28. [computed] is used outside the README's meaning (for a simulation and for arithmetic on measured figures) and is
     kept as the sources give it.
+29. A floor stated under a [measured] heading in `layered.md`.
+30. `layered.md` §8.1's summary of the leading term conflicts with its glove rows.
 
 ### Chapter 8
 
@@ -567,7 +589,7 @@ This section records what the first pass of the program left in progress, owed o
 | A second reader for the referee-written proofs of chapter 1 (§1.7 and §1.6) | [proved, unrefereed]; no second reader |
 | A second reader for the twelve unrefereed results of chapter 3 among 3.3.1 to 3.16.1 | [proved, unrefereed] |
 | A referee for the revised tree model and leaf floors of chapter 6 §6.20 | revised after referee 1, not re-read |
-| The Editor's queries opened in the first pass | chapter 1, 15 to 21; chapter 3, 13 to 20; chapter 4, 21 to 27; chapter 6, 14 to 26 |
+| The Editor's queries opened in the first pass | chapter 1, 15 to 21; chapter 3, 13 to 20; chapter 4, 24; chapter 5, 1 to 6; chapter 6, 14 to 26 |
 | Floors: the extensions and the transport claims | a referee's report (`floors/referee/referee-extensions.md`); not in the chapters |
 | Confidence: G1, G2, G3, the factor L, the union for other rules and for several blocks, k-NN | open (§7.1) |
 | Level width: a derivation of the slope; filters that select on the coded part of a row; the plain rule at equal rows | open (§7.1) |

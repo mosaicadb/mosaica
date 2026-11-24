@@ -704,7 +704,7 @@ under filters, and the tail rates χ_g and χ_ζ measured at build in place of t
 1. The brief asked for "the recomputed rates in E7". The rotations claims have no E7; 8.5 gives the referee's recomputed
    B4 rates.
 2. `codes/REPORT.md` and `codes/NOTEBOOK.md` entry 10 tag their worth figures [estimate], which is outside the tag
-   scheme of `README.md`; 8.2 carries them as [model] with the word "estimate" kept, as chapter 4 does.
+   scheme of `README.md`; 8.2 carries them as [model] with the word "estimate" kept, as chapter 5 does (its query 1).
 3. The sources disagree on whether the 24 encoder scales are free. `codes/REPORT.md` ("Verdict" item 1) and the
    "Tracks" table of `LOG-2026-11-21.md` call them free; the same log's "Needs the machine" lists a fourfold encode
    loop and an unchecked κ grid. 8.2 follows the second and does not use the word. The log's "one point" is consistent

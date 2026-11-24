@@ -15,11 +15,11 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
 | 3, §3.3, §3.5, §3.11 | The rounded-rotation allowance; what a seed promises; the seed as built | 3.3.1 to 3.11.3 |
 | 3, §3.17 | R9 as worded refuted; the quantile form; the union over N attained for the plain rule, one block, a random code | 3.17.2 to 3.17.6 |
 | 3, §§3.12–3.16 | A lower bound for the confidence constant in a restricted class; the confidence tax | 3.12.1 to 3.16.1; of 3.3.1 to 3.16.1, 14 refereed and 12 unrefereed |
-| 4, chapter 5 | The hand-over, the rate–margin law and its dump test, the price of a stored scalar, the optimum with scalars charged | [model], [computed], [measured] |
-| 5, §6.9 | The stop on expected misses dropped; the fixed-cluster-count replay | [measured] |
-| 5, §6.13 | The level width as a measured rule with a stated condition | [measured]; one lemma [proved, unrefereed] |
-| 5, §6.18 | The levels' dial against the stop's: the shape and the criterion stand; the derived formula is not to be built | [model], [measured]; one statement [refuted] |
-| 5, §6.20 | The tree as a random energy model; two leaf floors | revised after a referee, not re-read |
+| 5 | The hand-over, the rate–margin law and its dump test, the price of a stored scalar, the optimum with scalars charged | [model], [computed], [measured] |
+| 6, §6.9 | The stop on expected misses dropped; the fixed-cluster-count replay | [measured] |
+| 6, §6.13 | The level width as a measured rule with a stated condition | [measured]; one lemma [proved, unrefereed] |
+| 6, §6.18 | The levels' dial against the stop's: the shape and the criterion stand; the derived formula is not to be built | [model], [measured]; one statement [refuted] |
+| 6, §6.20 | The tree as a random energy model; two leaf floors | revised after a referee, not re-read |
 | 8 | Eight things tried and ruled out | carried from the tracks |
 
 ## Owed

@@ -51,11 +51,11 @@ throughout is 1M BioCLIP-2 image embeddings with n = 768, K = 999 clusters and G
 ![Figure 0.1: what a row stores, in the order a query reads it (not to scale)](fig/0-row-layout.svg)
 
 **What a query does.** For each cluster, the query first tries to decide the whole cluster, and then each end of it,
-from the support table and the keys, without reading any row's code (chapter 1, Part II). It then reads the
-undecided rows level by level, stopping for each row as soon as an interval for its score clears t on one side.
-Chapter 1, Part I covers the deterministic levels and chapter 3 the randomised ones. Chapter 4 covers what a query
-must read, chapter 6 the approximate mode, which stops earlier, and chapter 2 the lower bounds every such scheme
-obeys.
+from the support table and the keys, without reading any row's code (chapter 1, Part II). It then reads the undecided
+rows level by level, stopping for each row as soon as an interval for its score clears t on one side. Chapter 1, Part I
+covers the deterministic levels and chapter 3 the randomised ones. Chapter 4 covers what a query must read, chapter 5
+how a row's bytes are spent, chapter 6 the approximate mode, which stops earlier, and chapter 2 the lower bounds every
+such scheme obeys.
 
 ## 0.3 Clusters, residuals, offsets
 
