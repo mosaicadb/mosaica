@@ -80,7 +80,7 @@
 <text x="529.0" y="68.0" text-anchor="start" fill="#333" font-size="11">(τ_k, 0); the order by ζ_c ascending</text>
 <line x1="495" y1="98" x2="521" y2="98" stroke="#2F5D8A" stroke-dasharray="6 4"/>
 <text x="529.0" y="102.0" text-anchor="start" fill="#333" font-size="11">visit order: decreasing μ + 3σ,</text>
-<text x="529.0" y="116.0" text-anchor="start" fill="#333" font-size="11">parallel lines (Prop. 5.10)</text>
+<text x="529.0" y="116.0" text-anchor="start" fill="#333" font-size="11">parallel lines (Prop. 6.3.5)</text>
 <line x1="495" y1="146" x2="521" y2="146" stroke="#9A5B1E" stroke-width="2"/>
 <text x="529.0" y="150.0" text-anchor="start" fill="#333" font-size="11">stop line at the caller’s ψ (here</text>
 <text x="529.0" y="164.0" text-anchor="start" fill="#333" font-size="11">ψ = 5, δ_q = 0, ρ_q = 1 and t̂ = τ_k)</text>
