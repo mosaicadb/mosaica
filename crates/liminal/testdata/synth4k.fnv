@@ -1,0 +1,15 @@
+# synth4k's arrays as make_synth.py wrote them (numpy 2.5.3, scipy 1.18.1, Python 3.13.18); FNV-1a of type, shape and bytes
+V.npy 12a9d55efe6d8dc7
+Xs.npy 3b323c9a736d5b63
+cstart.npy d069ca346facce24
+grp.npy 9c87e451c46a0fa4
+gtree.npy 4976798f596fe135
+lam.npy e5834c565a01ffba
+mq8.npy 0331e62cfb326cf0
+msc.npy 949b7f18962a9b3e
+perm.npy 12239cceceb4e09c
+profile.npy e8473f76997fd9a9
+qi.npy bfb16ef70010cc2b
+r2.npy 9c734f1cbcb63736
+tree_cent.npy 3fe058bd5a1fe728
+tree_edges.npy 37f38ec7384b5a9c

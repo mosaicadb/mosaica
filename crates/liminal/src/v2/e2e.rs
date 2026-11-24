@@ -562,14 +562,18 @@ fn fewer_deterministic_levels_and_decisions_answer_exactly() {
 /// codes) and its store hash (a fixed hash, `Fx`, over the order state too, which is the same bits whatever the
 /// instruction set): the values the library had before the approximate process's calibration was added and taken
 /// out. The default since the levels-clusters decision has two deterministic levels (`DLV`); the fit's own six
-/// (`dlv: None`, the earlier default) give the other reference.
+/// (`dlv: None`, the earlier default) give the other reference. The code hashes have not moved since; the store
+/// hashes move with what the store holds: first at 30510af (21 November 2026, store format 11: each cluster's key
+/// clamp excess in its record; from 45b898e83a7e9b86 and 899ea7d7e812932c), then with the stored level ratio and the
+/// W2 forms that replaced it.
 #[test]
 fn synth4k_reference_hashes() {
+    assert_reference_fixture();
     let ix = &fixture().ix;
-    assert_eq!(format!("{:016x} {:016x}", ix.code_hash(), ix.store_hash()), "165fef0c0d6b5659 45b898e83a7e9b86");
+    assert_eq!(format!("{:016x} {:016x}", ix.code_hash(), ix.store_hash()), "165fef0c0d6b5659 93506b936510284e");
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
     let (_, six) = build(dir, &BuildOptions { dlv: None, ..BuildOptions::default() }, &mut |_| {}).unwrap();
-    assert_eq!(format!("{:016x} {:016x}", six.code_hash(), six.store_hash()), "7ac80b6c54101fa9 899ea7d7e812932c");
+    assert_eq!(format!("{:016x} {:016x}", six.code_hash(), six.store_hash()), "7ac80b6c54101fa9 56373e65ab14eddd");
 }
 
 /// Which deterministic levels decide, chosen per query (`Plan::ddec`) on one index: threshold answers equal brute force
@@ -2287,11 +2291,61 @@ fn fnv_lines(lines: &[String]) -> u64 {
     h
 }
 
+/// synth4k's arrays as `testdata/make_synth.py` records them in `testdata/synth4k.fnv`: per .npy file, FNV-1a over
+/// its type and shape as "<f2 [4000, 64]\n" and then its bytes. Wrong file names come back as differing.
+fn fixture_sums() -> Vec<(String, String)> {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let mut names: Vec<String> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).filter(|f| f.ends_with(".npy")).collect();
+    names.sort();
+    names
+        .into_iter()
+        .map(|f| {
+            let a = crate::util::read_npy(&format!("{dir}/{f}"));
+            let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+            for &b in format!("{} {:?}\n", a.descr, a.shape).as_bytes().iter().chain(&a.data) {
+                h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
+            }
+            (f, format!("{h:016x}"))
+        })
+        .collect()
+}
+
+/// The tests that compare against values recorded on synth4k (hashes of codes, of the store and of the exact paths'
+/// answers and counters) hold only for the arrays they were recorded on. The arrays are not committed: make_synth.py
+/// writes them, and another numpy or scipy can write others (the visit-order runs of 20-22 November 2026 had arrays
+/// whose exact-path and knn2_fast hashes at 5caf1d0 were f1f482ad11b64d9e and 90d7892d504ef425, where these arrays
+/// give f89e1481e5e9b6ed and 633927c897bfbe7b, and took these tests' failures as known, which hid the three library
+/// changes that moved their values). Such a test first
+/// checks the arrays against `testdata/synth4k.fnv` and, when they differ, fails saying so instead of with a hash.
+fn assert_reference_fixture() {
+    const RECORDED: &str = include_str!("../../testdata/synth4k.fnv");
+    let made = RECORDED.lines().next().unwrap_or("").trim_start_matches("# ");
+    let want: Vec<(String, String)> = RECORDED
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+        .map(|l| {
+            let (f, h) = l.split_once(' ').unwrap();
+            (f.to_string(), h.trim().to_string())
+        })
+        .collect();
+    let got = fixture_sums();
+    if got != want {
+        let differ: std::collections::BTreeSet<&str> = got.iter().chain(&want).filter(|x| !(got.contains(x) && want.contains(x))).map(|x| x.0.as_str()).collect();
+        panic!(
+            "testdata/synth4k is not the fixture this test's values were recorded on (differing: {}; recorded: {made}). \
+             Regenerate it with python3 -I testdata/make_synth.py under those versions (it says whether the arrays \
+             match); the recorded values cannot be compared on other arrays",
+            differ.into_iter().collect::<Vec<_>>().join(", ")
+        );
+    }
+}
+
 /// knn2_fast answers and works as the library did before the orders other than `spread` and the approximate process
 /// were taken out (the lines' hash without the scores' bits, which follow the instruction set's f32 sums; with them
 /// the lines were checked byte for byte against that library's on AVX-512).
 #[test]
 fn knn2_fast_is_unchanged() {
+    assert_reference_fixture();
     assert_eq!(format!("{:016x}", fnv_lines(&knn2_fast_lines(false))), "633927c897bfbe7b");
 }
 
@@ -3238,10 +3292,17 @@ fn approximate_thresholds_read_exactly_the_clusters_whose_key_reaches_t() {
     assert!(probes > 0);
 }
 
-/// The answers do not depend on the measured constants but through k-NN's choice of a sigma and its order's moments
-/// (taken from the clusters read directly while fewer than k items are held): with the index path cheap or dear (and
-/// sigmas cheaper than any read), k-NN reads the same clusters and returns the same items whenever its estimates come
-/// out the same, and a threshold query returns the same rows.
+/// The answers do not depend on the measured constants but through k-NN's choice of a sigma and its order's moments:
+/// with the index path cheap or dear (and sigmas cheaper than any read), k-NN reads the same clusters at the same
+/// lambdas until their lambdas first part, reads the same clusters and returns the same items whenever its estimates
+/// come out the same, and a threshold query returns the same rows.
+///
+/// Since b87f151 (21 November 2026) the moments are pooled over every cluster of the window read directly, not frozen
+/// after the clusters read while fewer than k items are held, so a cluster the cheap index path reads on that path
+/// leaves the two runs' moments apart from then on: no run that takes the index path ends with the dear run's
+/// estimates (0 of 216 on synth4k), and the earlier check that compared only runs with equal estimates and counted
+/// their index-path reads could no longer find one. The index path is now covered by the common prefix: up to and
+/// including the cheap run's first index-path read both runs hold the same moments, so the same lambdas and reads.
 #[test]
 fn the_constants_change_the_answer_only_through_a_sigma_and_the_moments() {
     let f = fixture();
@@ -3257,11 +3318,19 @@ fn the_constants_change_the_answer_only_through_a_sigma_and_the_moments() {
                 for psi in PSIS {
                     let what = format!("query {qi}, set {sname}, k {kk}, psi {psi}");
                     let ((x, xi), (y, yi)) = (a.knn(ix, q, kk, vis.as_ref(), psi, probe_plan()), b.knn(ix, q, kk, vis.as_ref(), psi, probe_plan()));
+                    assert_eq!(yi.index, 0, "{what}: the dear index path taken");
+                    // the same reads while the lambdas agree (one lambda per read)
+                    let p = xi.lam_read.iter().zip(&yi.lam_read).take_while(|(u, v)| u == v).count();
+                    assert_eq!(&xi.read[..p], &yi.read[..p], "{what}: reads apart at equal lambdas");
+                    if xi.index > 0 {
+                        // at least the first read is chosen at ORDER_C by both
+                        assert!(p > 0, "{what}: the first lambdas apart");
+                        index += 1;
+                    }
                     if (xi.delta, xi.rho) != (yi.delta, yi.rho) {
                         continue;
                     }
                     both += (xi.path == "probe") as usize;
-                    index += xi.index;
                     // the same clusters and items; their f32 products may round apart on the two paths
                     assert_eq!((xi.path, &xi.read), (yi.path, &yi.read), "{what}");
                     assert_eq!(x.ents.iter().map(|e| e.1).collect::<Vec<_>>(), y.ents.iter().map(|e| e.1).collect::<Vec<_>>(), "{what}");
@@ -3276,7 +3345,7 @@ fn the_constants_change_the_answer_only_through_a_sigma_and_the_moments() {
             }
         }
     }
-    assert!(both > 0 && index > 0, "{both} probes compared, {index} clusters on the index path");
+    assert!(both > 0 && index > 0, "{both} probes compared whole, {index} runs with index-path reads compared to the lambdas' parting");
 }
 
 /// A group's rotations wait until one of its clusters first reaches a randomised level, and are then done for every
@@ -3419,14 +3488,17 @@ fn exact_lines() -> Vec<String> {
 }
 
 /// The exact paths answer and work, counters included, as the library did before the approximate queries were
-/// rebuilt (commit 99854a4; the lines' hash).
+/// rebuilt (commit 99854a4; the lines' hash), but for a99c883 (21 November 2026), which widened DA by 4e-7 to cover
+/// the f32 evaluation of m.r: that moved the counters (rows touched, full reads, range out, the levels' entries and
+/// decisions, table counts, flat items) of 22 of the 8,520 lines and no answer, and this value from 8ce77501d8d48630.
 #[test]
 fn the_exact_paths_are_unchanged() {
+    assert_reference_fixture();
     let lines = exact_lines();
     if let Ok(p) = std::env::var("VEXACT_EXACT_LINES") {
         std::fs::write(p, lines.join("\n") + "\n").unwrap();
     }
-    assert_eq!(format!("{:016x}", fnv_lines(&lines)), "8ce77501d8d48630");
+    assert_eq!(format!("{:016x}", fnv_lines(&lines)), "f89e1481e5e9b6ed");
 }
 /// Study (ignored; run by hand on a built index): rows to recall 0.9, 0.95, 0.98, 0.99 and 0.995 for cluster orders,
 /// each read whole and the same number of clusters for every query, a query reading nothing more once it holds its

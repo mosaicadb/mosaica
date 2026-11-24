@@ -22,10 +22,28 @@ python3 -I testdata/make_synth.py   # once: the test fixture's arrays (not commi
 cargo test --release      # includes the end-to-end test on testdata/synth4k
 ```
 
-Three tests compare against hashes or counts recorded on the machine that wrote them (`synth4k_reference_hashes`,
-`the_exact_paths_are_unchanged`, `the_constants_change_the_answer_only_through_a_sigma_and_the_moments`). With the
-fixture regenerated on an AVX2 machine (24 November 2026) they fail, identically before and after the workspace split;
-the cause has not been diagnosed.
+Three tests compare against values recorded on the fixture (`synth4k_reference_hashes`, `knn2_fast_is_unchanged`,
+`the_exact_paths_are_unchanged`). They hold only for the arrays they were recorded on, and the arrays are not
+committed: `make_synth.py` writes them, and another numpy or scipy can write others. Their checksums are committed
+(`testdata/synth4k.fnv`, with the versions that wrote them); `make_synth.py` says whether the arrays it wrote match,
+and the three tests check them first and fail naming the arrays that differ rather than with a hash.
+
+Until 24 November 2026 these tests, and `the_constants_change_the_answer_only_through_a_sigma_and_the_moments`, failed
+on a fresh checkout. The cause was neither the fixture nor the instruction set: the fixture regenerated with numpy 2.5.3
+and scipy 1.18.1 matches the recorded one (at 4db1d8d, where the values were recorded, all of them pass on it, on AVX2
+and AVX-512 alike). Three deliberate library changes of 21 November moved them, and the expected values were not
+updated, because the machine that ran the tests then had a different fixture and took these failures as known:
+
+- 30510af (store format 11: each cluster's key clamp excess in its record) moved the store hashes, and later changes to
+  what the store holds moved them again. The code hashes have not moved.
+- a99c883 (DA widened to cover the f32 evaluation of m.r) moved the counters of 22 of the 8,520 exact-path lines and
+  no answer.
+- b87f151 (k-NN pools delta and rho over every cluster read directly) made the constants test's coverage check
+  unsatisfiable: a run that reads a cluster on the index path no longer ends with the same estimates as one that
+  reads it directly, so the test found no index-path run to compare. It now compares the two runs' reads up to the
+  point where their lambdas part.
+
+The tests' comments name the earlier values.
 
 ## Making an index
 
