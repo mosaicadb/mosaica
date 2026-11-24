@@ -1,362 +1,439 @@
-# 1. Deterministic certificates, the dual basis, the cluster-level steps, the codes
+# 1. Deterministic certificates
 
-An exact query decides most items by bounds that hold for every draw of the seed ω, and only the items these bounds
-leave undecided reach the randomised levels of chapter 3. This chapter sets out the deterministic part. It shows how
-the score splits into known and unknown terms, how whole clusters and the two ends of each cluster are decided from a
-table and a sort key, how a level's stored error norm bounds the unread part of the score, which metric makes that
-bound tightest, what a grouping of clusters can and cannot buy, what the codes are and how far they sit from the floors
-of chapter 2, and why the integer kernel's decisions are implied by the real-valued bounds. Results of the theory
-program's new tracks are left out because none of them has been refereed.
+A query is a unit vector q and a threshold t. For every visible row x the index must decide whether q·x ≥ t, and it
+must never decide wrongly. Each row is stored as a sequence of progressively finer descriptions (chapter 0, §0.2), and
+reading each one costs bytes. The aim is to decide each row after reading as little of it as possible.
 
-Unless a passage says otherwise, "the index" is the native prototype described in `design/system.md` (1M BioCLIP-2 image
-embeddings, n = 768, f16 rows, K = 999 clusters, G = 64 groups), and "text" or "OOD" queries are embeddings of species
-prompts searched against the image embeddings.
+Every step of a query works in the same way. From what it has read, the query computes an interval that is guaranteed
+to contain q·x, called a **certificate**. If the whole interval is at or above t, the row is **in**. If the whole
+interval is below t, the row is **out**. Otherwise the row is **undecided**, and the query reads more of it
+(figure 1.1). With a tolerance d > 0 (chapter 0), the test for in is against t − d.
 
-*Numbering.* On 24 November 2026 the chapter was reordered into two parts, Part I on the per-row certificate
-(§1.1–1.6) and Part II on deciding rows without reading their codes (§1.5–1.8), and its results were
-renumbered within their sections (Lemma 1.1.1, Proposition 1.7.1, …). Files written before that date use the old
-numbers; the concordance at the end of the chapter maps them to the new ones.
+![Figure 1.1: a certificate and the three outcomes](fig/1-certificate.svg)
 
-## Local symbols
+The certificates of this chapter are **deterministic**: an in or out decision is correct for every query and every
+row, whatever the build's seed ω. Chapter 3 covers the later levels, whose certificates are **randomised**. Each of
+those can be wrong, but only with a small probability over ω.
 
-The symbols of chapter 0 apply. This chapter adds the following.
+**Two parts.** A certificate can draw on two sources of information, and the chapter has a part for each.
 
-| Symbol | Meaning |
-|---|---|
-| m̂ | m/‖m‖, the direction of the cluster's stored centre |
-| â, ã | the key x·m̂ of a row, and the value stored for it in 16 bits; rows are sorted by ã |
-| DA | the bound the index assumes on \|ã − â\|: DA = 0.5/32767 + 10⁻⁷, half the key's quantum plus 10⁻⁷ (`crates/liminal/src/index.rs` line 4) |
-| δ_â | the widening of the sorted range, which Lemma 1.7.4 needs to be at least \|ã − â\|; the index takes δ_â = DA + 10⁻⁹ (the referee of §1.7 writes δ, which chapter 0 keeps for a failure probability) |
-| p̂, β | the anchor nearest the query, and β = q·p̂ as computed (Proposition 1.7.1 allows any number) |
-| q_⊥, ρ_⊥ | q_⊥ = q − βp̂, and ρ_⊥ a number at least ‖q_⊥‖ (the cut's remainder norm of chapter 0) |
-| v_m | v − (v·m̂)m̂ for any vector v, the part orthogonal to m̂ (so q_m and x_m below) |
-| lo_c, hi_c | the stored extremes of p̂·x over cluster c, rounded outward |
-| x₂, R | x₂ is a bound on ‖x‖² for every stored row (1 up to f16 rounding); R = √x₂ (§1.7 only) |
-| a, U, L (§1.7 only) | a is a key value in [−R, R]; U(a) and L(a) are an upper and a lower bound on q·x for a row with key a, and U₁, U₂, L₁, L₂ the two pairs of Lemma 1.7.2 |
-| ϱ, φ (Lemma 1.7.3 only) | the polar form of a bound's coefficients |
-| ϑ, ϑ_t (§1.7 only) | the angle of q to m̂, and arccos(t/(‖q‖√x₂)); the referee writes φ and ψ |
-| E_α (Proposition 1.7.5) | the basis-rounding term of the norm sort for a given α |
-| ε_r (§1.9 only) | the absolute rounding error of a computed difference of squares before its square root |
-| I_U, I_L, J_U, J_L, J⁺ (§1.7 only) | the key intervals of Lemma 1.7.4, the intervals the index computes in their place, and J⁺ the set of points within δ_â of an interval J |
-| D, D_ℓ | the positive diagonal weights of a deterministic level ℓ |
-| e, e_ℓ | the coding error a level leaves, in the coded coordinates |
-| ν_ℓ | the stored, rounded-up value of ‖D_ℓ⁻¹e_ℓ‖ |
-| V_q, z | a group's query-side basis and the item's coded coordinates z = V_q⁻¹r |
-| η | the item scale derived from the key (the sources write s, which chapter 0 keeps for the score) |
-| ŝ_ℓ(x) | the decoded partial score of x through level ℓ, a sum of table entries |
-| ψ | the caller's dial on the deterministic half-width; ψ = 1 gives the guarantee |
-| σ | the integer kernel's table step (unsubscripted; chapter 5's σ_c does not appear here) |
-| **c** | the message an encoder stores for one item, as in chapter 2 |
-| N_g, B_s | the number of items that share a summary and the summary's bits, as in chapter 2's Corollary 2.4 (the sources write M and S, which chapter 0 keeps for the metric and the answer set) |
-| j (Proposition 1.8.2 only) | the label of the cell of a partition, as in chapter 2's Proposition 2.8 (the source writes ℓ, which this chapter keeps for a level) |
-| φ_q, φ_x (Proposition 1.8.1 only) | the angles of q and x to a representative p, as in chapter 2's Lemma 2.7 |
-| ν (Propositions 1.2.4, 1.2.5) | a stored value of ‖W⁻¹e‖ for weights W, as ν_ℓ is of ‖D_ℓ⁻¹e_ℓ‖ (the source writes s, which chapter 0 keeps for the score) |
-| g(b), g_tree(b) | the distortion of a b-bit uniform or tree quantiser on a unit Gaussian (§1.2, §1.4); g in §1.6 is a word of the compare |
-| B (§1.3 only) | the matrix Σ_Q^½ Σ_R Σ_Q^½, as in `research/groupings/REPORT.md` §2.4; elsewhere B is a number of bits, as in chapter 0 |
-| k | in Proposition 1.2.5 the free parameter of the two-norm bound, as in the sources; in Corollary 1.3.2 and Proposition 1.8.2 the dimension of a subspace, as in chapter 2; elsewhere the number of neighbours, as in chapter 0 |
-| K_in, K_out, T_in, T_out, R_ℓ, B_ℓ, Θ, U, h, d, g (§1.6 only) | the integer kernel's thresholds, margins, sum of table offsets, accumulator, unit count, high-part width and the two words of its compare, as in `research/design-studies/surge/integer-kernel.txt`; they do not carry chapter 0's meanings there |
-| Rin_ℓ(n), Rout_ℓ(n), X_ℓ(n), up(·) (§1.6 only) | the built kernel's IN and OUT margins for norm code n, the half-width in table units they carry, and the outward rounding of a margin, as in `program/kernel/referee-kernel.md` §1 |
-| Hs, Ls, TH, TL, RH, RL (§1.6 only) | the high and low words of the accumulator, of a threshold and of a margin |
-| ψ_ℓ, ψ_max (§1.6 only) | the dial of level ℓ (`Prep2::dial[ℓ]`) and its largest value over the deterministic levels; the referee writes D_ℓ and D_max, which this chapter keeps for weights |
-| tol (§1.6 only) | the tolerance d of chapter 0 as the kernel receives it; d in §1.6 is a word of the compare |
-| est, hh, e°_ℓ (§1.6 only) | the estimate q·m + α·m·r + η·ŝ_ℓ, the half-width η·X_ℓ(n) + h_fix, and e_ℓ less its multiplicative slack |
-| n (as the argument of X_ℓ, Rin_ℓ, Rout_ℓ, ν_ℓ, w_ℓ) | a 4-bit norm code; elsewhere n is the dimension, as in chapter 0 |
-| δ_u, mag_u (§1.6 only) | a bound on the error of unit u's table entries (Lemma 1.6.1), and the per-unit magnitude of Proposition 1.6.8 |
-| ū, ρ_e (§1.6 only) | the f64 rounding unit 2⁻⁵³ (the report writes u, which §1.6 keeps as a unit's index), and an item's true weighted error norm at a level (the report writes ρ) |
-| THETA_MAX, TMIN, TMAX, RIN_MIN, ROUT_MIN, RSENT, IHMAX (§1.6 only) | the kernel's range constants in `crates/liminal/src/v2/kern.rs` lines 406–412 |
-| w_q, w_m, σ_m, n_p (§1.6 only) | a group's query weights, a cluster's centre weights, the step of the stored centre tables, and the number of units in a part |
+- **Part I, the per-row certificate (§1.1–1.6).** The query reads a row's own code, a few bytes at a time, and bounds
+  the part of the score it has not yet read. Almost all the work is done here. Part I asks how a few stored numbers can
+  bound the unread part at all, which coordinates make the bound tightest, and whether the index can evaluate the bound
+  in integer arithmetic without losing soundness.
+- **Part II, deciding rows without reading their codes (§1.7–1.8).** The query uses data stored once per cluster,
+  together with each row's 16-bit key, to decide some rows before reading any of their code. Part II asks what can be
+  decided this cheaply, and why it can never do much more.
+
+§1.8 links the two parts. Information shared across a cluster is provably worth only a few bits per row, so the
+investment has to go into per-row codes. The measurements agree. At a 1% answer, the Part II steps leave about 95% of
+rows undecided for OOD queries (text prompts) and about half for in-distribution ones (corpus rows; Editor's query 3
+records a source that gives 22%). Part I comes first, although a query runs Part II first, because the per-row
+certificate is the central idea and the cluster-level steps make most sense once the reader knows what they save
+(figure 1.2).
+
+![Figure 1.2: the path of a query through the steps of chapters 1 and 3](fig/1-query-path.svg)
+
+OOD queries are hard for both parts, for different reasons. In Part I, the weights and the basis are fitted at build
+time to a profile of query offsets, and a query cannot re-weight afterwards (Proposition 1.2.4). An OOD query's offsets
+fall outside a profile fitted to the rows, so its interval is wider. Adding a sample of the expected queries to the
+profile recovers much of the loss (§1.3). In Part II, the steps work only when the query is close to some centre or
+anchor (Proposition 1.8.1), and an OOD query is close to none. No fit changes that.
+
+**Map of results.**
+
+| Section | Question | Results |
+|---|---|---|
+| §1.1 | Which part of the score is unknown once the key is read? | Lemmas 1.1.1, 1.1.2; Proposition 1.1.3 |
+| §1.2 | How does one stored number per level bound that part? | Propositions 1.2.1, 1.2.4, 1.2.5; Lemma 1.2.2; the certificate as built, 1.2.3 |
+| §1.3 | Which coordinates make the bound tightest? | Proposition 1.3.1; Corollary 1.3.2 |
+| §1.4 | What are the codes? | a description |
+| §1.5 | How far are they from chapter 2's floors? | comparisons |
+| §1.6 | Is the integer evaluation sound? | Theorem 1.6.4, with Lemmas 1.6.1–1.6.5 and Propositions 1.6.7–1.6.8 |
+| §1.7 | What can be decided from cluster data and the key? | Proposition 1.7.1; Lemmas 1.7.2–1.7.4; Proposition 1.7.5 |
+| §1.8 | What can cluster-level information buy at most? | Propositions 1.8.1–1.8.3; Remark 1.8.4 |
+| §1.9 | What is wrong in the build? | eight open defects |
+| §1.10 | Prior work | |
+
+Unless a passage says otherwise, "the index" is the one described in chapter 0, §0.2 (1M BioCLIP-2 image embeddings,
+n = 768, f16 rows, K = 999 clusters, G = 64 groups). Results of the theory program's new tracks are left out until
+refereed. The symbols this chapter adds are listed at its end.
+
+*Numbering.* On 24 November 2026 the chapter was reordered into its two parts and its results renumbered within their
+sections (Lemma 1.1.1, Proposition 1.7.1, …). Files written before that date use the old numbers; the concordance at
+the end of the chapter maps them to the new ones.
 
 ## Part I: the per-row certificate
 
-### 1.1 The decomposition of the score
+**What a row stores.** A row x of a cluster with centre m is written x = m + r, with r its **residual**. The centre is
+stored at 8 bits per dimension and r is taken against the stored centre, so x = m + r holds exactly. Besides its
+cluster, the row stores:
 
-Each row x belongs to one cluster, whose centre m is stored at 8 bits per dimension. The residual r = x − m is taken
-against the stored centre, so the identity q·x = q·m + q·r holds exactly (`design/system.md` §2.1).
+- its **key** â = x·m̂, with m̂ = m/‖m‖, in 16 bits (the stored value is written ã);
+- six deterministic levels, ending at 4, 8, 12, 16, 24 and 32 bytes. They code z̃, the coordinates of r in the
+  group's stored basis V, divided by an **item scale** η that is computed from the key (§1.4). After level ℓ the query
+  knows an approximation ẑ_ℓ of z̃/η, and the **coding error** e_ℓ = z̃/η − ẑ_ℓ is unknown;
+- for each level, a 4-bit code for a number ν_ℓ ≥ ‖D_ℓ⁻¹e_ℓ‖, the error's length under the level's diagonal
+  **weights** D_ℓ (§1.2).
 
-**Lemma 1.1.1** (the Δ decomposition; `research/origins/FINDINGS.md` §4 item 2 for α = 1, `research/text-queries/REPORT.md` "Fixes" and
-`research/design-studies/surge/integer-kernel.txt` §0 for general α). [proved, unrefereed]
-For every real α, with Δ = q − αm,
+§1.4 describes the code itself. In short, each coded coordinate is a sign followed by 1-bit refinements, and each
+level's bits go where they narrow the bound most.
+
+### 1.1 Known and unknown parts of the score
+
+The score splits into a part the query knows once it has read the key and a part, Δ·r, that the levels must bound. A
+free number α decides how the two parts share the score, and it is chosen to make the unknown part small.
+
+**Lemma 1.1.1** (the Δ decomposition). [proved, unrefereed] For every real α, with Δ = q − αm,
 
     q·x = q·m + α·m·r + Δ·r.
 
 *Proof.* Δ·r = q·r − α·m·r. Adding q·m + α·m·r gives q·m + q·r, which is q·x. ∎
 
-The first term is one number per (query, cluster), and Lemma 1.1.2 shows that the second is known once the item's key is
-read, so only Δ·r is uncertain. The identity holds for every α, which means α affects the width of a bound and never its
-soundness. At a randomised level α must also be fixed independently of ω, because the error law of chapter 3 is stated
-for a direction chosen without knowledge of the rotation.
+The first term is one number per query and cluster. Because the identity holds for every α, α can change the width of
+a bound and never its soundness. At a randomised level α must also be fixed independently of ω. Chapter 3's error law
+(Lemma 3.1: after a random rotation, a block's coding error points in a uniformly random direction) holds only for
+query directions chosen without knowledge of the rotation.
 
-Bounding Δ·r in place of the full coding error q·e tightened the bounds about threefold [measured] on the BioCLIP-2
-sample of `research/origins/FINDINGS.md` §4, which names no script for this figure.
-
-**Lemma 1.1.2** (the key gives m·r and ‖r‖; `research/per-item-code/REPORT.md` "The code as kept" item 3, `research/embedding-entropy/REPORT.md` §4,
-`research/design-studies/surge/level0/REPORT.txt` §1). [proved, unrefereed] For a unit row x with key â = x·m̂,
+**Lemma 1.1.2** (the key gives m·r and ‖r‖). [proved, unrefereed] For a unit row x with key â = x·m̂,
 
     m·r = ‖m‖â − ‖m‖²,    ‖r‖² = 1 − 2‖m‖â + ‖m‖².
 
 *Proof.* m·x = ‖m‖â, so m·r = m·x − ‖m‖². Expanding ‖x − m‖² with ‖x‖ = 1 gives the second identity. ∎
 
-The two identities together give m·r = (1 − ‖m‖² − ‖r‖²)/2, the form used in `research/design-studies/surge/level0/REPORT.txt`, so a
-separately stored m·r scalar or residual norm carries no information the key does not. Taking the item scale and the
-residual norm from the key in this way cut per-item bytes by 1–8% [measured] in `research/per-item-code/REPORT.md` (BioCLIP-2 1M with
-200 item and 369 text queries, and four other datasets; `run2.py`). The key is stored in 16 bits, so the m·r it gives
-is off by at most ‖m‖·DA, and the built certificate adds |α|·‖m‖·DA to its fixed term (§1.2). The identity needs
-‖x‖ = 1; the index covers f16 rounding of the norm through x₂.
+So the key gives the second term of Lemma 1.1.1 exactly, and once it is read only Δ·r is unknown. Together the two
+identities give m·r = (1 − ‖m‖² − ‖r‖²)/2, so a separately stored m·r or residual norm would carry nothing the key
+does not.
 
-The referee of the cluster cut (`program/kernel/referee-range.md`, "Verdicts") read Lemmas 1.1.1 and 1.1.2 as stated here
-and found no error. It adds that the first identity of Lemma 1.1.2 needs no unit norm, and that in general
-‖r‖² = ‖x‖² − 2‖m‖â + ‖m‖². The error bound ‖m‖·DA on the m·r that the stored key gives holds only when
-|x·m̂| ≤ 1 + DA, because the build clamps the key to [−1, 1] (§1.9, defect 1). The kernel referee adds that the f32
-evaluation of m·r from the key is covered by the fixed term only while |α|·‖m‖ ≤ 23 (§1.9, defect 5).
+**Proposition 1.1.3** (choosing α).
 
-**Proposition 1.1.3** (the centre correction).
-
-(a) (Theorem B(i) of `research/design-studies/surge/level0/REPORT.txt` §1.) [proved, refereed] For unit q and α = q·m/‖m‖², the
-offset Δ = q − αm is orthogonal to m and ‖Δ‖ = √(1 − (q·m̂)²) ≤ 1. Because α depends only on q and the centre, Δ is
-fixed independently of ω.
+(a) [proved, refereed] For unit q and α = q·m/‖m‖², the offset Δ = q − αm is orthogonal to m and
+‖Δ‖ = √(1 − (q·m̂)²) ≤ 1. Because α depends only on q and the centre, Δ is fixed independently of ω.
 
 *Proof.* Δ·m = q·m − α‖m‖² = 0. Then ‖Δ‖² = ‖q‖² − 2α·q·m + α²‖m‖² = 1 − (q·m)²/‖m‖² = 1 − (q·m̂)². ∎
 
-The referee (`research/design-studies/surge/referee.txt` §3) found (a) correct, and added that the stored scalar of the source's
-estimator is a cached function of the code, the centre and the rotation, so it adds no information. Part (a) is
-Theorem 3.11 (i) of chapter 3, where it is used with the randomised level's estimator. The referee of the cluster cut
-(`program/kernel/referee-range.md`, "Verdicts" and "The statements and proofs as they should stand") read (a) again,
-found no error, and restates it with the same content and the same proof ("for unit q and α = q·m/‖m‖², Δ = q − αm is
-orthogonal to m and ‖Δ‖² = 1 − (q·m̂)²"). Because the restatement adds nothing, the refereed wording above is kept. That
-referee also notes that α plays no part in the cluster cut or in the sorted range on the key; it enters only `NuCut`
-(Proposition 1.7.5) and the levels.
-
-(b) (`research/text-queries/REPORT.md` "Fixes", `research/combined-design/REPORT.md` item 3; statement and proof as restated in
-`program/kernel/referee-range.md`, "The statements and proofs as they should stand".) [proved, unrefereed] For
-positive diagonal D with Dm ≠ 0, ‖D(q − αm)‖ is least at α* = ⟨Dq, Dm⟩/‖Dm‖².
+(b) [proved, unrefereed] For positive diagonal D with Dm ≠ 0, ‖D(q − αm)‖ is least at α* = ⟨Dq, Dm⟩/‖Dm‖².
 
 *Proof.* The square is ‖Dq‖² − 2α⟨Dq, Dm⟩ + α²‖Dm‖², a convex quadratic in α with vertex α*, because ‖Dm‖² > 0. ∎
 
-The referee found no error in the chapter's earlier statement of (b), and its restatement adds the hypothesis Dm ≠ 0,
-without which α* is undefined. The restatement is the referee's own, so it is tagged unrefereed.
+Part (a) is the choice chapter 3 uses (Theorem 3.11 (i)). Part (b) minimises ‖DΔ‖, the factor that sets each
+deterministic level's half-width in §1.2. The index uses a choice of this kind (As built).
 
-A deterministic level's margin is proportional to ‖D_ℓΔ‖ (Proposition 1.2.1), so α* minimises that level's margin. The
-index computes one α per (query, cluster) in floating point from the weighted query and centre coordinates, uses it at
-every level, and evaluates each level's ‖D_ℓΔ‖ at that α with an allowance for f32 rounding (`crates/liminal/src/v2/q.rs`,
-cluster setup).
+*Status and sources.*
 
-Measured effects [measured]:
+- Lemma 1.1.1: `research/origins/FINDINGS.md` §4 item 2 for α = 1; `research/text-queries/REPORT.md` "Fixes" and
+  `research/design-studies/surge/integer-kernel.txt` §0 for general α. The referee of the cluster cut
+  (`program/kernel/referee-range.md`, "Verdicts") read it and found no error.
+- Lemma 1.1.2: `research/per-item-code/REPORT.md` "The code as kept" item 3, `research/embedding-entropy/REPORT.md`
+  §4, and `research/design-studies/surge/level0/REPORT.txt` §1, which uses the combined form. The same referee found no
+  error, and adds that the first identity needs no unit norm and that in general ‖r‖² = ‖x‖² − 2‖m‖â + ‖m‖².
+- Proposition 1.1.3 (a): Theorem B(i) of `research/design-studies/surge/level0/REPORT.txt` §1. Refereed in
+  `research/design-studies/surge/referee.txt` §3, which adds that the source estimator's stored scalar is a cached
+  function of the code, the centre and the rotation, and so adds no information. The referee of the cluster cut read
+  (a) again, found no error, and restated it with the same content and proof; the refereed wording is kept. It is
+  Theorem 3.11 (i) of chapter 3.
+- Proposition 1.1.3 (b): `research/text-queries/REPORT.md` "Fixes" and `research/combined-design/REPORT.md` item 3,
+  with the statement and proof as restated in `program/kernel/referee-range.md`, "The statements and proofs as they
+  should stand". The referee found no error in the earlier statement and added the hypothesis Dm ≠ 0, without which α*
+  is undefined. The restatement is the referee's own, so it is unrefereed.
 
-- In the ablation of `research/combined-design/REPORT.md` (numpy prototype `core.py`, 1M BioCLIP-2, 200 item and 369 text queries),
-  adding α* to every deterministic level cut per-item bytes by 9 / 7 / 4 / 2% for item queries and 7 / 6 / 4 / 2% for
-  text queries at answers of 0.01 / 0.1 / 1 / 5%.
+*As built.*
+
+- The index computes one α per (query, cluster) in floating point, from the weighted query and centre coordinates, and
+  uses it at every level. It evaluates each level's ‖D_ℓΔ‖ at that α with an allowance for f32 rounding
+  (`crates/liminal/src/v2/q.rs`, cluster setup). Whether one α is used consistently at every randomised level is
+  Editor's query 11.
+- The key is stored in 16 bits, so the m·r it gives is off by at most ‖m‖·DA, with DA = 0.5/32767 + 10⁻⁷ (half the
+  key's quantum plus 10⁻⁷; `crates/liminal/src/index.rs` line 4). The certificate adds |α|·‖m‖·DA to its fixed term
+  (§1.2). That bound holds only when |x·m̂| ≤ 1 + DA, because the build clamps the key to [−1, 1] (§1.9, defect 1).
+  The f32 evaluation of m·r from the key is covered by the fixed term only while |α|·‖m‖ ≤ 23 (§1.9, defect 5).
+- Lemma 1.1.2 needs ‖x‖ = 1. The index covers the f16 rounding of the norm through the bound x₂ on ‖x‖² (§1.7).
+- α plays no part in the cluster cut or the sorted range. It enters only the norm sort (Proposition 1.7.5) and the
+  levels.
+
+*Measured* [measured]. Splitting off the known terms, and choosing α well, each save a measurable share of the bytes read.
+
+- Bounding Δ·r in place of the full coding error q·e tightened the bounds about threefold on the BioCLIP-2 sample of
+  `research/origins/FINDINGS.md` §4, which names no script for this figure.
+- Taking the item scale and the residual norm from the key cut per-row bytes by 1–8% (`research/per-item-code/REPORT.md`,
+  `run2.py`; BioCLIP-2 1M with 200 in-distribution queries (corpus rows) and 369 OOD ones (text prompts), and four
+  other datasets).
+- Using α* at every deterministic level cut per-row bytes by 9 / 7 / 4 / 2% for in-distribution queries (corpus rows)
+  and 7 / 6 / 4 / 2% for OOD queries (text prompts) at answers of 0.01 / 0.1 / 1 / 5%
+  (`research/combined-design/REPORT.md`, numpy prototype `core.py`, 1M BioCLIP-2, 200 and 369 queries).
 - A native variant that shared tables across clusters by setting α = 0 read 40–46% more bytes
   (`research/native-prototype/REPORT2.md`, as reported in `research/design-studies/surge/integer-kernel.txt` §3).
 - With α = q·m/‖m‖², ‖Δ‖ over true neighbours was 0.80–0.81 on GloVe (n = 100, K = 4,096) and 0.93 on NYTimes
-  (n = 256, K = 1,024) at k = 10 (`research/design-studies/surge/level0/REPORT.txt` §1, Theorem B(i); scripts `lvl0*.py` in that
-  directory).
+  (n = 256, K = 1,024) at k = 10 (`research/design-studies/surge/level0/REPORT.txt` §1; scripts `lvl0*.py` there).
 
-### 1.2 Weighted Cauchy–Schwarz with a stored norm
+### 1.2 Bounding the unread part
 
-A deterministic level ℓ codes the item's coordinates z, scaled by 1/η, and leaves an error e_ℓ. The unread part of the
-score is then Δ·e_ℓ in the coded coordinates, and the level bounds it from one stored scalar.
+After reading level ℓ the query must bound what it has not read. This section shows that one number per level, stored
+by the row, bounds the whole unread part. It then assembles the interval the index uses, and shows why the weights in
+that bound must be fixed when the index is built.
 
-**Proposition 1.2.1** (weighted Cauchy–Schwarz; `research/origins/FINDINGS.md` §4 item 5, `design/system.md` §2.1). [proved, unrefereed] For
-positive diagonal D and any vectors Δ and e, |Δ·e| ≤ ‖DΔ‖·‖D⁻¹e‖. If ν ≥ ‖D⁻¹e‖, then Δ·e ∈ [−‖DΔ‖ν, ‖DΔ‖ν].
+Write Δ_V = VᵀΔ for the query offset in the group's coordinates. Lemma 1.2.2 below gives Δ·r = Δ_V·z̃ + Δ·ε, where ε is
+the small error of the int8 basis. Since z̃ = η(ẑ_ℓ + e_ℓ),
 
-*Proof.* Δ·e = (DΔ)·(D⁻¹e), and Cauchy–Schwarz applies. ∎
+    Δ·r = η·(Δ_V·ẑ_ℓ) + η·(Δ_V·e_ℓ) + Δ·ε.
 
-Proposition 5.16 of chapter 5 takes this bound as h and models the spread of Δ·e within it as a share ρ_{g,ℓ} of h,
-which the approximate mode uses in place of the certified width.
+The first term is known: it is a sum of table lookups, written ŝ_ℓ = Δ_V·ẑ_ℓ. The second is the unread part, which
+Proposition 1.2.1 bounds. The third comes from storing the basis in int8, and Lemma 1.2.2 bounds it.
 
-The bound holds for any code, because it uses nothing about the quantiser except that ν is at least the true weighted
-error norm. A coordinate outside the quantiser's range therefore lands in ν and widens the interval without making it
-unsound (`research/design-studies/surge/stage2-design.txt` §1.7). In the index each item stores, per deterministic level, a 4-bit code
-for ν on a grid of ratio 2^(1/16) relative to the item scale, rounded up, and code 15 escapes to an exact float in a side
-table (`design/system.md` §2.1, `research/per-item-code/REPORT.md` item 5). The weights come from a profile, the mean square of V_qᵀ(q − m)
-for 5,000 corpus items against their four nearest centres. `research/origins/FINDINGS.md` §4 item 5 gives the per-coordinate weights as
-D_i = (error variance_i / Q_i)^(1/4), with Q_i the query-offset energy in coordinate i. (Editor's note, not in the
-sources: these are the weights at which the Cauchy–Schwarz step in the proof of Proposition 1.3.1 becomes an equality
-when the metric is restricted to diagonal matrices.)
+**Proposition 1.2.1** (weighted Cauchy–Schwarz). [proved, unrefereed] For positive diagonal D and any vectors Δ and e,
+|Δ·e| ≤ ‖DΔ‖·‖D⁻¹e‖. If ν ≥ ‖D⁻¹e‖, then Δ·e ∈ [−‖DΔ‖ν, ‖DΔ‖ν].
 
-**Lemma 1.2.2** (a quantised basis; `research/design-review/REPORT.md` §2 item 4, `design/system.md` §2.1). [proved, unrefereed] Let V be the
-stored basis, z̃ any vector the encoder stores for r, ε = r − Vz̃, and e_inv ≥ ‖ε‖/‖r‖. Then for every vector u,
+*Proof.* Δ·e = (DΔ)·(D⁻¹e), and Cauchy–Schwarz (|u·v| ≤ ‖u‖‖v‖) applies. ∎
+
+Applied to the unread part, |Δ_V·e_ℓ| ≤ ‖D_ℓΔ_V‖·ν_ℓ. The query computes ‖D_ℓΔ_V‖ once per cluster and level, and the row
+supplies ν_ℓ. The bound uses nothing about the code except ν_ℓ ≥ ‖D_ℓ⁻¹e_ℓ‖. A coordinate that the code cannot reach
+therefore only makes ν_ℓ larger: it widens the interval and never makes it wrong.
+
+**The weights.** D_ℓ is fixed when the index is built. Its entries are D_i = (v_i/Q_i)^(1/4), with v_i the variance of
+the level's coding error in coordinate i and Q_i the mean square of the query offset Δ_V in that coordinate, taken over
+a profile of queries (As built). Among diagonal weights these minimise E‖DΔ_V‖²·E‖D⁻¹e‖² = (Σ_i D_i²Q_i)·(Σ_i v_i/D_i²).
+By Cauchy–Schwarz the product is at least (Σ_i √(Q_i v_i))², with equality when D_i²Q_i is proportional to v_i/D_i²,
+that is, when D_i⁴ is proportional to v_i/Q_i. (The sources give the formula. The argument is the editor's, and it is
+the diagonal case of Proposition 1.3.1.)
+
+**Lemma 1.2.2** (a quantised basis). [proved, unrefereed] Let V be the stored basis, z̃ any vector the encoder stores
+for r, ε = r − Vz̃, and e_inv ≥ ‖ε‖/‖r‖. Then for every vector u,
 
     u·r = (Vᵀu)·z̃ + u·ε,    |u·ε| ≤ e_inv·‖u‖·‖r‖.
 
 *Proof.* Substitute r = Vz̃ + ε and apply Cauchy–Schwarz to u·ε. ∎
 
-The basis is stored in int8 with one scale per vector, the build encodes z = V_q⁻¹r for that int8 V_q, and e_inv is
-the measured defect of the computed inverse. The query computes V_qᵀq exactly, as int8 entries times the query split
-into two 13-bit halves, summed in 32-bit integers and rounded once (`design/system.md` §2.2). For the non-orthogonal dual basis
-the inverse is started from a Gauss–Jordan inverse and polished by Newton steps; the largest condition number of the
-int8 basis was 209–227 and the largest defect 1.0·10⁻¹² (`research/dual-basis-prototype/REPORT.md` §4).
+**1.2.3 The certificate as built.** [sketch: gap named] Combining Lemma 1.1.1, Proposition 1.2.1 and Lemma 1.2.2, the
+index decides row x of cluster c at deterministic level ℓ by
 
-**1.2.3 The certificate as built** (`research/design-studies/surge/integer-kernel.txt` §0 (A0), `crates/liminal/src/v2/q.rs`).
-[sketch: gap named] Combining Lemma 1.1.1, Proposition 1.2.1 and Lemma 1.2.2, the index decides item x of cluster c at
-deterministic level ℓ by
+    |q·x − (q·m + α·m·r + η·ŝ_ℓ(x))| ≤ ψ·(η·(w_ℓ(c_ν) + e_fl) + h_fix).
 
-    |q·x − (q·m + α·m·r + η·ŝ_ℓ(x))| ≤ ψ·(η·(w_ℓ(n_x) + e_fl) + h_fix),
+The left side is the distance of the score from the interval's centre, which the query knows after level ℓ. On the
+right:
 
-where ŝ_ℓ(x) is the sum of the table entries for the 4-bit units read through level ℓ, built from the weights V_qᵀΔ;
-w_ℓ(n) = ‖D_ℓΔ‖·ν_ℓ(n)·(1 + 10⁻⁶) with ν_ℓ(n) the decoded value of norm code n; e_fl bounds the effect of rounding the
-weights to f32 (`ewdet` in the source and the code, "weight-rounding bound"); and
-h_fix = |α|·‖m‖·DA + e_inv·(‖q‖ + |α|·‖m‖)·r_max + 4·10⁻⁶ (`crates/liminal/src/v2/q.rs` line 574) covers the key's
-rounding and the basis defect, with r_max the largest residual norm in the cluster. This is (A0) of the source. When the index evaluates it in f32, it also adds
-a bound on the tables' quantisation (`edet`) and one on the f32 evaluation (`fl`); the integer kernel of §1.6 replaces
-both by the term e_ℓ of (1). The gap: the algebra follows from the three results above, but the floating-point
-allowances (e_fl, `edet`, `fl` and the constant 4·10⁻⁶) are justified in code comments and checked in verify mode, and
-no written source proves them. Verify mode recomputes every decision in float64; it found
-0 deterministic violations in 731M, 605M and 512M interval checks on the three basis variants (`research/dual-basis-prototype/REPORT.md`
-§2), and 0 of 10.6M integer decisions that the float64 bound did not imply (`research/native-prototype/REPORT_BOUNDS.md`, correctness table)
-[measured].
+- w_ℓ(c_ν) = ‖D_ℓΔ_V‖·ν_ℓ(c_ν)·(1 + 10⁻⁶) bounds the unread part, with ν_ℓ(c_ν) the value decoded from the row's 4-bit
+  norm code c_ν;
+- e_fl bounds the effect of rounding the weights to f32 (`ewdet` in the source and the code);
+- h_fix = |α|·‖m‖·DA + e_inv·(‖q‖ + |α|·‖m‖)·r_max + 4·10⁻⁶ covers the key's rounding (§1.1) and the basis term
+  |Δ·ε| of Lemma 1.2.2, since ‖Δ‖ ≤ ‖q‖ + |α|·‖m‖ and ‖r‖ ≤ r_max, the largest residual norm in the cluster
+  (`crates/liminal/src/v2/q.rs` line 574);
+- ψ is the caller's dial on the half-width. ψ = 1 gives the guarantee.
 
-The kernel referee (`program/kernel/referee-kernel.md` §3e) examined three of the inputs (A0) takes from the key and
-the weights, which the f32 path and the integer kernel share, and the gap stays named because each holds only under a
-condition that the code does not assert.
+When the index evaluates this in f32, it also adds a bound on the tables' quantisation (`edet`) and one on the f32
+evaluation (`fl`). The integer kernel of §1.6 replaces both by its own error term (Lemma 1.6.1).
 
-- *The item scale η.* The encoder (`item_scale`, `crates/liminal/src/index.rs` line 11) and the query (q.rs lines 1286–1289)
-  apply the same f32 operations in the same order to the same key, the stored norm code is relative to that η, and
-  verify mode asserts the equality. η ≥ √(10⁻¹²/Σλ) > 0, with Σλ the denominator of η in §1.4. No rounding question arises, and the referee found no error.
-- *The query weights.* w_q = fl32(qv·sig), with qv exact to one f64 rounding, so the weights are rounded to nearest. The
-  term η·e_fl = η·12·2⁻²⁴·(Σ|w_q| + |α|Σ|w_m|) covers them while the largest decoded coordinate value is below about 6
-  on the path with own tables and 24 on the path with combined tables. The referee's count needs (1 to 2)·2⁻²⁴ per
-  weight times that value. A code comment puts the value below 3.5, and the referee found no assertion of it. No error
-  found within that condition.
-- *m·r.* m·r is computed in f32 from the key, and its allowance in h_fix is |α|·‖m‖·DA + 4·10⁻⁶. The f32 evaluation
-  differs from ‖m‖ã − ‖m‖² by up to 2.7·10⁻⁷·‖m‖ over every key and 404 centre norms [model], which is more than the
-  10⁻⁷ in DA; the rest must come out of the absolute 4·10⁻⁶, which suffices while |α|·‖m‖ ≤ 23 (§1.9, defect 5). The
-  clamp of the key is a separate loss (§1.9, defect 1).
+The gap is in the floating-point allowances. The algebra follows from the three results above. But e_fl, `edet`, `fl`
+and the constant 4·10⁻⁶ are justified only in code comments and checked in verify mode, and no written source proves
+them (As built). Verify mode has found no violation (Measured).
 
-The certificate is loose for the typical item and tight only for the worst pairs. At 96 B the actual |Δ·e| was 29
-times below the certified bound for text and 21 times below it for items (`research/text-queries/REPORT.md`, 1M) [measured]. With
-nothing read, the interval spans ±6.1 score standard deviations for text and ±4.5 for items (`research/groupings/REPORT.md` §3.5,
-`margin.py`, 200k sample) [measured]. `research/origins/FINDINGS.md` §5 reports that typical errors are 5–10% of the deterministic bound
-while the worst pairs reach it, and that these pairs are near-duplicates of the query whose offset points along the
-item's own error [measured].
-
-**Proposition 1.2.4** (one stored norm fixes the weights; `research/design-studies/surge/ood/REPORT.txt` item 6). [proved, unrefereed]
-Let an item store ν = ‖W⁻¹e‖ for a positive diagonal W. The errors consistent with ν form the ellipsoid
-{e : ‖W⁻¹e‖ ≤ ν}, whose support function in direction Δ is ν‖WΔ‖, so Proposition 1.2.1 with D = W is the exact range for
-that information. If a query uses other positive diagonal weights W′ with the same stored ν, its bound
-‖W′Δ‖·max_i(W_i/W′_i)·ν is at least ν‖WΔ‖.
+**Proposition 1.2.4** (one stored norm fixes the weights). [proved, unrefereed] Let a row store ν = ‖W⁻¹e‖ for a
+positive diagonal W. The errors consistent with ν form the ellipsoid {e : ‖W⁻¹e‖ ≤ ν}, whose support function in
+direction Δ is ν‖WΔ‖, so Proposition 1.2.1 with D = W is the exact range for that information. If a query uses other
+positive diagonal weights W′ with the same stored ν, its bound ‖W′Δ‖·max_i(W_i/W′_i)·ν is at least ν‖WΔ‖.
 
 *Proof.* Substituting e = Wf, the support function is sup over ‖f‖ ≤ ν of (WΔ)·f = ν‖WΔ‖. For W′, each coordinate
 satisfies |e_i/W′_i| = |e_i/W_i|·(W_i/W′_i), so ‖W′⁻¹e‖ ≤ max_i(W_i/W′_i)·ν, and the bound of Proposition 1.2.1 is
 ‖W′Δ‖·max_i(W_i/W′_i)·ν. Coordinatewise, W′_i·max_j(W_j/W′_j)·|Δ_i| ≥ W_i·|Δ_i|, so this is at least ν‖WΔ‖. ∎
 
-The weights are therefore a build decision. A query whose offsets differ from the profile cannot re-weight the bound
-after the fact, which is why the fit of the profile and the basis (§1.3) matters for OOD queries.
+So the weights are a build decision. A query whose offsets differ from the profile cannot re-weight the bound after
+the fact, which is why the fit of the profile and the basis (§1.3) matters for OOD queries.
 
-**Proposition 1.2.5** (two stored norms; `research/design-studies/surge/ood/REPORT.txt` item 6, `research/per-item-code/REPORT.md` "The code as kept"
-item 4). [sketch: gap named] If an item stores a ≥ ‖e‖² and ν ≥ ‖W⁻¹e‖, then for every k ≥ 0,
+**Proposition 1.2.5** (two stored norms). [sketch: gap named] If a row stores a ≥ ‖e‖² and ν ≥ ‖W⁻¹e‖, then for every
+k ≥ 0,
 
     |Δ·e|² ≤ (a + k ν²) · Σ_i Δ_i² / (1 + k W_i⁻²).
 
-The gap: both sources assert this ("valid for every k", "sound by weak duality") without writing the step. The editor's
-reading of the step: every e satisfying both constraints satisfies Σ_i (1 + k W_i⁻²) e_i² ≤ a + k ν², which is an
-ellipsoid whose support function in direction Δ is the square root of the right side. `research/per-item-code/REPORT.md` applies the same
-device to the intersection of the error ellipsoid with a ball whose radius comes from the key, with a closed form at five
-values of k. The gain is small [measured]: 2–10% over the better of the plain and weighted bounds for text-like
-stand-in queries under the item profile and 0–2% under the hedged profile H25 (`research/design-studies/surge/ood/twonorm.py`, 200k
-BioCLIP-2, stand-ins in place of real text), and about 0.3% for the exact box ∩ ellipsoid range (`research/per-item-code/REPORT.md`).
-Storing two norms was worse overall once the second norm's bytes were charged (`research/design-review/REPORT.md` §2 item 1,
-`e4_detprofile.py`, 524k items) [measured].
+The gap: both sources assert this ("valid for every k", "sound by weak duality") without writing the step. The
+editor's reading of the step is that every e satisfying both constraints satisfies Σ_i (1 + k W_i⁻²) e_i² ≤ a + k ν².
+That is an ellipsoid whose support function in direction Δ is the square root of the right side. The gain is small,
+and storing the second norm does not repay its bytes (Measured).
 
 Other refinements in the sources, none of them built:
 
-- *Offset orthogonal to the code* (`research/origins/FINDINGS.md` §4 item 5, `research/design-studies/surge/ood/REPORT.txt` item 5). [sketch: gap named]
-  If r = γ·code + e with e orthogonal to the code, Δ may be replaced by its component orthogonal to the code. The gap is
-  the hypothesis: e ⟂ code holds for a least-squares scale γ, and the built tree code has no such scale (Editor's query
-  5). Its gain is put at "a few per cent" [conjecture].
-- *A stored exact scalar along a fixed direction* (`research/design-studies/surge/ood/REPORT.txt` item 2). For a fixed unit g with g·r
-  stored exactly, Δ·r = (Δ·g)(g·r) + Δ′·r with Δ′ = Δ − (Δ·g)g, so the certificate may use Δ′ in place of Δ. The
-  identity is elementary; the predicted saving of 10–25% of text bytes after charging one byte per item, with g learnt
-  from a query log, is [conjecture].
+- *An offset orthogonal to the code.* [sketch: gap named] If r = γ·code + e with e orthogonal to the code, Δ may be
+  replaced by its component orthogonal to the code. The gap is the hypothesis: e ⟂ code holds for a least-squares
+  scale γ, and the built tree code has no such scale (Editor's query 5). Its gain is put at "a few per cent"
+  [conjecture].
+- *A stored exact scalar along a fixed direction.* For a fixed unit g′ with g′·r stored exactly,
+  Δ·r = (Δ·g′)(g′·r) + Δ″·r with Δ″ = Δ − (Δ·g′)g′, so the certificate may use Δ″ in place of Δ. The identity is
+  elementary. The predicted saving, 10–25% of OOD bytes after charging one byte per row with g′ learnt from a query
+  log, is [conjecture].
 - *Box ∩ ball bounds, one-sided sign bounds and Hölder variants* are argued to be no better than weighted
-  Cauchy–Schwarz for spread errors (`research/origins/FINDINGS.md` §7) [conjecture].
+  Cauchy–Schwarz for spread errors [conjecture].
 
-**Deterministic and randomised widths** (`research/origins/FINDINGS.md` §5). [model] With per-coordinate contributions
-a_i = √(Q_i·λ_i·g(b_i)), where λ_i is the residual variance and g(b) the distortion of a b-bit uniform quantiser on a
-unit Gaussian (`research/origins/FINDINGS.md` §4 item 4), the best deterministic bound is about Σ_i a_i and the randomised one about
-c·√(Σ_i a_i²). The randomised gain is then about √(number of coded coordinates)/c, which is nothing for short codes.
-The same per-coordinate terms a_i give the statistical width ρ_{g,ℓ} = ‖a‖₂/‖a‖₁ of chapter 5's Proposition 5.16.
-`research/origins/FINDINGS.md` tags this "[argued, consistent with measurement]". It is the sources' reason for keeping short prefixes
-deterministic.
+**A model: deterministic against randomised widths.** [model] Write a_i = √(Q_i·λ_i·g(b_i)) for coordinate i's
+contribution, with λ_i the residual variance and g(b) the distortion of a b-bit uniform quantiser on a unit Gaussian.
+The best deterministic bound is then about Σ_i a_i, and a randomised one about c·√(Σ_i a_i²). The randomised gain is
+about √(number of coded coordinates)/c, which is nothing for short codes. This is the sources' reason for keeping the
+first levels deterministic. The same a_i give chapter 5's statistical width ρ_{g,ℓ} = ‖a‖₂/‖a‖₁ (Proposition 5.16,
+which takes the bound of Proposition 1.2.1 as its h).
 
-### 1.3 The best norm: the dual basis
+*Status and sources.*
 
-For any positive definite M, |Δ·r| ≤ ‖Δ‖_M·‖r‖_{M⁻¹} with ‖v‖²_M = vᵀMv. The question is which M makes this bound
-tightest on average.
+- Proposition 1.2.1: `research/origins/FINDINGS.md` §4 item 5; `design/system.md` §2.1. That it holds for any code is
+  from `research/design-studies/surge/stage2-design.txt` §1.7.
+- The weights: the formula is in `research/origins/FINDINGS.md` §4 item 5; the minimising argument is the editor's.
+- Lemma 1.2.2: `research/design-review/REPORT.md` §2 item 4; `design/system.md` §2.1.
+- 1.2.3: (A0) of `research/design-studies/surge/integer-kernel.txt` §0; `crates/liminal/src/v2/q.rs`. The kernel
+  referee (`program/kernel/referee-kernel.md` §3e) examined three of its inputs and the gap stays named (As built).
+- Proposition 1.2.4: `research/design-studies/surge/ood/REPORT.txt` item 6.
+- Proposition 1.2.5: `research/design-studies/surge/ood/REPORT.txt` item 6; `research/per-item-code/REPORT.md` "The
+  code as kept" item 4, which applies the same device to the error ellipsoid intersected with a ball whose radius comes
+  from the key, with a closed form at five values of k.
+- The refinements: `research/origins/FINDINGS.md` §4 item 5 and `research/design-studies/surge/ood/REPORT.txt` item 5
+  (the orthogonal offset); `research/design-studies/surge/ood/REPORT.txt` item 2 (the stored scalar, where the
+  direction is written g); `research/origins/FINDINGS.md` §7 (box, sign and Hölder bounds).
+- The model: `research/origins/FINDINGS.md` §5, which tags it "[argued, consistent with measurement]"; g(b) is from
+  §4 item 4 there.
 
-**Proposition 1.3.1** (the best norm for a representative bound; Proposition 3 of `research/groupings/REPORT.md` §2.4).
-[proved, unrefereed] Let Σ_Q and Σ_R be the second-moment matrices of Δ and r (Editor's query 2), and γ₁ ≥ … ≥ γₙ the
-eigenvalues of B = Σ_Q^½ Σ_R Σ_Q^½. For every positive definite M,
+*As built.*
+
+- Each row stores, per deterministic level, a 4-bit code for ν_ℓ on a grid of ratio 2^(1/16) relative to the item
+  scale, rounded up. Code 15 escapes to an exact float in a side table (`design/system.md` §2.1,
+  `research/per-item-code/REPORT.md` item 5).
+- The weights come from a profile: the mean square of Vᵀ(q − m) for 5,000 corpus rows against their four nearest
+  centres.
+- The basis is stored in int8 with one scale per vector. The build encodes z̃ = V⁻¹r for that int8 V, and e_inv is the
+  measured defect of the computed inverse, which is started from a Gauss–Jordan inverse and polished by Newton steps.
+  The largest condition number of the int8 basis was 209–227 and the largest defect 1.0·10⁻¹²
+  (`research/dual-basis-prototype/REPORT.md` §4). That e_inv does not bound the rounding of z̃ itself is §1.9, defect 7.
+- The query computes Vᵀq exactly, as int8 entries times the query split into two 13-bit halves, summed in 32-bit
+  integers and rounded once (`design/system.md` §2.2).
+- The kernel referee examined three inputs of 1.2.3 that the f32 path and the integer kernel share. Each holds only
+  under a condition the code does not assert, which is why the gap stays named.
+  - *The item scale η.* The encoder (`item_scale`, `crates/liminal/src/index.rs` line 11) and the query (q.rs lines
+    1286–1289) apply the same f32 operations in the same order to the same key. The stored norm code is relative to
+    that η, and verify mode asserts the equality. η ≥ √(10⁻¹²/Σλ) > 0, with Σλ the denominator of η in §1.4. No
+    rounding question arises, and the referee found no error.
+  - *The query weights.* w_q = fl32(qv·sig), with qv exact to one f64 rounding, so the weights are rounded to nearest.
+    The term η·e_fl = η·12·2⁻²⁴·(Σ|w_q| + |α|Σ|w_m|) covers them while the largest decoded coordinate value is below
+    about 6 on the path with own tables and 24 on the path with combined tables. The referee's count needs
+    (1 to 2)·2⁻²⁴ per weight times that value. A code comment puts the value below 3.5, and the referee found no
+    assertion of it. No error found within that condition.
+  - *m·r.* m·r is computed in f32 from the key, and its allowance in h_fix is |α|·‖m‖·DA + 4·10⁻⁶. The f32 evaluation
+    differs from ‖m‖ã − ‖m‖² by up to 2.7·10⁻⁷·‖m‖ over every key and 404 centre norms [model], which is more than the
+    10⁻⁷ in DA. The rest must come out of the absolute 4·10⁻⁶, which suffices while |α|·‖m‖ ≤ 23 (§1.9, defect 5).
+    The clamp of the key is a separate loss (§1.9, defect 1).
+
+*Measured* [measured]. The certificate held in every check, and it is loose for the typical row and tight only for the worst
+pairs.
+
+- Verify mode recomputes every decision in float64. It found 0 deterministic violations in 731M, 605M and 512M
+  interval checks on the three basis variants (`research/dual-basis-prototype/REPORT.md` §2), and 0 of 10.6M integer
+  decisions that the float64 bound did not imply (`research/native-prototype/REPORT_BOUNDS.md`, correctness table).
+- At 96 B the actual |Δ·e| was 29 times below the certified bound for OOD queries (text prompts) and 21 times below it
+  for in-distribution ones (`research/text-queries/REPORT.md`, 1M).
+- With nothing read, the interval spans ±6.1 score standard deviations for OOD queries (text prompts) and ±4.5 for
+  in-distribution ones (`research/groupings/REPORT.md` §3.5, `margin.py`, 200k sample).
+- Typical errors are 5–10% of the deterministic bound while the worst pairs reach it. Those pairs are near-duplicates of
+  the query whose offset points along the row's own error (`research/origins/FINDINGS.md` §5).
+- A second stored norm (Proposition 1.2.5) gained 2–10% over the better of the plain and weighted bounds for OOD
+  stand-in queries under the in-distribution profile, and 0–2% under the hedged profile H25
+  (`research/design-studies/surge/ood/twonorm.py`, 200k BioCLIP-2, stand-ins in place of real text prompts). The exact
+  box ∩ ellipsoid range gained about 0.3% (`research/per-item-code/REPORT.md`). Storing two norms was worse overall once
+  the second norm's bytes were charged (`research/design-review/REPORT.md` §2 item 1, `e4_detprofile.py`, 524k rows).
+
+### 1.3 The best coordinates: the dual basis
+
+Proposition 1.2.1 can be applied in any coordinates. For any positive definite M, |Δ·r| ≤ ‖Δ‖_M·‖r‖_{M⁻¹}, with
+‖v‖²_M = vᵀMv; this is Cauchy–Schwarz after the change of variables v ↦ M^½v. Choosing M is the same as choosing the
+basis that residuals are coded in, and it decides how tight the bound is on average. This section finds the best M
+and compares the result with the best possible certificate.
+
+**Proposition 1.3.1** (the best norm for a representative bound). [proved, unrefereed] Let Σ_Q and Σ_R be the
+second-moment matrices of Δ and r (Editor's query 2), and γ₁ ≥ … ≥ γₙ the eigenvalues of B = Σ_Q^½ Σ_R Σ_Q^½. For every
+positive definite M,
 
     E‖Δ‖²_M · E‖r‖²_{M⁻¹} = tr(MΣ_Q)·tr(M⁻¹Σ_R) ≥ (Σ_i √γ_i)²,
 
 with equality at M = Σ_Q^(−½) B^½ Σ_Q^(−½) = Σ_Q⁻¹ # Σ_R, the matrix geometric mean (and at its positive multiples).
 
 *Proof.* Put P = Σ_Q^½ M Σ_Q^½. Then tr(MΣ_Q) = tr P, and P⁻¹B = Σ_Q^(−½) M⁻¹ Σ_R Σ_Q^½, so
-tr(M⁻¹Σ_R) = tr(P⁻¹B). By Cauchy–Schwarz for the Frobenius inner product,
+tr(M⁻¹Σ_R) = tr(P⁻¹B). Cauchy–Schwarz for the trace inner product, tr(XᵀY) ≤ √tr(XᵀX)·√tr(YᵀY), gives
 tr B^½ = tr(P^½ · P^(−½)B^½) ≤ √(tr P)·√(tr(P⁻¹B)), with equality when P is a multiple of B^½. Finally
 tr B^½ = Σ_i √γ_i. ∎
 
-Proposition 1.3.1 is Theorem 2 of Bhatia, Jain and Lim (Expo. Math. 2019; arXiv:1712.01504), eq. (16), minimiser
-included, as a referee confirmed from the paper's source (**[cited]**; `program/floors/referee/referee-extensions.md`,
-B1).
+The minimiser is a published result: Theorem 2 of Bhatia, Jain and Lim [cited].
 
-*Coordinates.* Let B = VΓVᵀ with V orthogonal and Γ = diag(γ_i), and put V_q = Σ_Q^(−½)VΓ^¼. The pair
-g″ = V_qᵀΔ = Γ^¼VᵀΣ_Q^(−½)Δ and r″ = V_q⁻¹r = Γ^(−¼)VᵀΣ_Q^½r satisfies g″·r″ = Δ·r, ‖g″‖ = ‖Δ‖_M and
-‖r″‖ = ‖r‖_{M⁻¹} at the optimal M, and E g″g″ᵀ = E r″r″ᵀ = Γ^½. Both sides therefore have uncorrelated coordinates with
-equal second moments √γ_i. (The source states these facts; the editor checked them by substitution:
-g″·r″ = ΔᵀΣ_Q^(−½)VΓ^¼Γ^(−¼)VᵀΣ_Q^½r = Δ·r, and E r″r″ᵀ = Γ^(−¼)VᵀBVΓ^(−¼) = Γ^½.) Any certificate written for an
-orthonormal basis, such as prefix codes, block norms or sorted ranges, carries over unchanged, because it uses only the
-identity g″·r″ = Δ·r and Cauchy–Schwarz. The index's query side is V_qᵀq with the centre removed in the same
-coordinates, and its item side is z = r″ (`design/system.md` §2.1, `research/dual-basis-prototype/REPORT.md` §4).
+**The dual basis.** Diagonalise B = OΓOᵀ, with O orthogonal and Γ = diag(γ_i), and put V = Σ_Q^(−½)OΓ^¼. The pair
 
-**Corollary 1.3.2** (the zero-bit ball against the floor; `research/groupings/REPORT.md` §2.4). [proved, unrefereed] Let r be
-Gaussian and Δ Gaussian and independent of r. With no bits read, every sound certificate has
-E h ≥ κ_k·(γ₁⋯γ_k)^(1/2k) for each k (Corollary 1 of the consolidated proofs, which is Corollary 2.3 of chapter 2 at
-B = 0, [proved, refereed]), which is at least k times the geometric mean of √γ₁, …, √γ_k because κ_k ≥ k for
-k ≤ 200,000 ([computed], `research/proofcheck/constants.py`; the remarks on Corollary 2.3).
-The M-ball certificate has mean half-width E‖Δ‖_M·E‖r‖_{M⁻¹} ≤ Σ_i √γ_i by Proposition 1.3.1 and Jensen's inequality
-(the source states the rms form, "an rms slack of Σ √γᵢ"). So at
-k = n the ball is within the ratio of the arithmetic to the geometric mean of the √γ_i of the best zero-bit certificate.
+    Δ_V = VᵀΔ = Γ^¼OᵀΣ_Q^(−½)Δ,    r″ = V⁻¹r = Γ^(−¼)OᵀΣ_Q^½r
+
+satisfies Δ_V·r″ = Δ·r, ‖Δ_V‖ = ‖Δ‖_M and ‖r″‖ = ‖r‖_{M⁻¹} at the optimal M, and E Δ_VΔ_Vᵀ = E r″r″ᵀ = Γ^½. In these
+coordinates, the **dual basis**, the query side and the residual side both have uncorrelated coordinates with equal
+second moments √γ_i. Any certificate written for an orthonormal basis (prefix codes, block norms, sorted ranges)
+carries over unchanged, because it uses only the identity Δ_V·r″ = Δ·r and Cauchy–Schwarz. The index codes in this basis, stored in int8
+(Lemma 1.2.2): its query side is Vᵀq with the centre removed in the same coordinates, and its row side z̃ is r″ up to
+that rounding (§1.2).
+
+**Corollary 1.3.2** (the zero-bit ball against the floor). [proved, unrefereed] Let r be Gaussian, and Δ Gaussian and
+independent of r. With no bits read, every sound certificate has E h ≥ κ_k·(γ₁⋯γ_k)^(1/2k) for each k, which is at
+least k times the geometric mean of √γ₁, …, √γ_k. The M-ball certificate has mean half-width
+E‖Δ‖_M·E‖r‖_{M⁻¹} ≤ Σ_i √γ_i. So, at k = n, the ball is within the ratio of the arithmetic to the geometric mean of
+the √γ_i of the best zero-bit certificate.
+
+*Proof.* The floor is chapter 2's Corollary 2.3 at B = 0 [proved, refereed]: for Gaussian r and a code of at most B
+bits, every sound certificate has E h ≥ κ_k·(γ₁⋯γ_k)^(1/2k)·2^(−B/k). κ_k ≥ k for k ≤ 200,000 [computed]. The ball's
+bound is Proposition 1.3.1 with Jensen's inequality, E‖Δ‖_M·E‖r‖_{M⁻¹} ≤ √(E‖Δ‖²_M·E‖r‖²_{M⁻¹}). ∎
 
 A design whose weights are diagonal in the eigenbasis of Σ_R, as the earlier PCA design was, reaches these coordinates
-only when Σ_Q and Σ_R commute (`research/groupings/REPORT.md` §2.4).
+only when Σ_Q and Σ_R commute.
 
-**The fit as built** (`design/system.md` §2.1, `research/dual-basis-prototype/REPORT.md` §1). Clusters are grouped by k-means on their centre
-directions, and each group gets its own basis. Σ_Q is fitted once for all groups from 3,000 corpus items used as
-pseudo-queries, with offsets Δ = q − (q·m̂)m̂ to 40 clusters drawn by size and a ridge of 0.1·tr(Σ_Q)/n; an optional
-sample of expected queries can be mixed in. The fit affects cost only, because every bound in this chapter holds for any
-basis.
+*Status and sources.*
 
-Measured effects [measured]:
+- Proposition 1.3.1: Proposition 3 of `research/groupings/REPORT.md` §2.4, a short proof no referee has checked. It
+  is Theorem 2 of Bhatia, Jain and Lim (Expo. Math. 2019; arXiv:1712.01504), eq. (16), minimiser included, as a referee
+  confirmed from the paper's source ([cited]; `program/floors/referee/referee-extensions.md`, B1).
+- The dual basis: the source states these facts. The editor checked them by substitution:
+  Δ_V·r″ = ΔᵀΣ_Q^(−½)OΓ^¼Γ^(−¼)OᵀΣ_Q^½r = Δ·r, and E r″r″ᵀ = Γ^(−¼)OᵀBOΓ^(−¼) = Γ^½. (The source writes V for O, V_q for V
+  and g″ for Δ_V.)
+- Corollary 1.3.2: `research/groupings/REPORT.md` §2.4, which states the rms form ("an rms slack of Σ √γᵢ"). The floor
+  is Corollary 1 of the consolidated proofs; κ_k ≥ k is from `research/proofcheck/constants.py` and the remarks on
+  Corollary 2.3. The remark on the PCA design is from the same section.
+- Editor's query 1 asks what `design/system.md` means by the dual pair minimising "the expected width".
 
-- *Exact coordinates* (`research/groupings/REPORT.md` §3.3, numpy, 1M, K = 1,000, 369 text and 100 item queries, a per-member read
-  in dyadic blocks). Coordinates read per item at answers of 0.01 / 0.1 / 1 / 5% fell, for text, from
-  44.9 / 64.9 / 116.7 / 202.0 in the PCA basis to 37.7 / 54.9 / 99.9 / 175.9 with the geometric mean fitted on data
-  only and 25.3 / 38.8 / 75.8 / 142.1 with the mixed fit; for items they fell from 4.2 / 10.5 / 37.0 / 112.3 to
-  2.8 / 6.8 / 23.0 / 68.8 (data only) and 3.0 / 7.3 / 24.9 / 74.6 (mixed). The best diagonal weights in the PCA basis,
-  fitted to text, reached only 43.2 / 62.7 / 113.6 / 197.9 for text.
-- *Native quantised code* (`research/dual-basis-prototype/REPORT.md` §§2–3, Rust version 2 prototype, 1M, 200 item and 369 text queries,
-  `bytesq`). Against the PCA basis, the data-only fit cut bytes per item by 9 / 17 / 24 / 30% for items and
-  10 / 9 / 7 / 6% for text; the fit mixing items with 2,206 held-out prompts cut them by 6 / 13 / 19 / 25% and
-  34 / 32 / 28 / 25%. Every variant gave 0 wrong answers, 0 deterministic and 0 randomised violations, and exact k-NN on
-  569 of 569 queries. On the index of `design/system.md`, supplying the text training prompts cut OOD bytes by a further
-  20–22% at answers of 1–75% (`research/native-prototype/results/combined/s1/bytes_dual_vs_dualmix.log`).
-- *The dead-list entry overturned* (`research/dual-basis-prototype/REPORT.md` §6, `tools/clipcheck.py`, 12 groups, 220,263 items, 569
-  queries). `research/origins/FINDINGS.md` §7 had recorded simultaneous diagonalisation as hurting beyond 16 B. Re-run in the same
-  quantiser, the loss came from fitting Σ_Q per group to nearest-cluster offsets; with the global fit above, the dual
-  pair narrowed the mean certified half-width against PCA by 19% at 4 B and 32% at 96 B for items, and by 17% at 96 B for
-  text. Clip rates were 2.0–2.6% in every basis, so clipping was not the cause. Why the per-group fit fails (it gives no
-  bits to directions where real offsets still carry energy) is [conjecture].
-- *Zero-bit slack.* With nothing read, the plain M-ball in the dual basis barely beats PCA (items 0.149 against 0.152,
-  text 0.228 against 0.232; the mixed fit gains 9% on text), so the byte gains come from compacting energy across levels
-  (`research/dual-basis-prototype/REPORT.md` §6, `tools/diag_sq.py`). The block-by-block bound in exact coordinates of `research/groupings/REPORT.md`
-  §3.3 (`tables/bases.txt`) falls further: for text from 0.250 in the PCA basis to 0.213 with the data-only fit and
-  0.190 with the mixed fit, and for items from 0.248 to 0.181 and 0.188. `research/dual-basis-prototype/REPORT.md` quotes only the
-  0.250 → 0.190 pair, which is the mixed fit. The two measures have not been reconciled (Open, Editor's query 12).
+*As built.* Clusters are grouped by k-means on their centre directions, and each group gets its own basis. Σ_Q is
+fitted once for all groups from 3,000 corpus rows used as pseudo-queries, with offsets Δ = q − (q·m̂)m̂ to 40 clusters
+drawn by size and a ridge of 0.1·tr(Σ_Q)/n. An optional sample of expected queries can be mixed in (the **mixed
+fit**). The fit affects cost only, because every bound in this chapter holds for any basis (`design/system.md` §2.1,
+`research/dual-basis-prototype/REPORT.md` §1). Groups with fewer rows than n are §1.9, defect 8.
+
+*Measured* [measured]. The dual basis cuts what a query reads, most of all for OOD queries when a sample of them is mixed into
+the fit. With nothing read it barely beats the earlier PCA basis, so its gains come from how it spreads energy across
+the levels.
+
+- *Exact coordinates* (`research/groupings/REPORT.md` §3.3, numpy, 1M, K = 1,000, 369 OOD queries (text prompts) and
+  100 in-distribution ones, a per-member read in dyadic blocks). Coordinates read per row at answers of
+  0.01 / 0.1 / 1 / 5% fell, for OOD queries, from 44.9 / 64.9 / 116.7 / 202.0 in the PCA basis to
+  37.7 / 54.9 / 99.9 / 175.9 with the geometric mean fitted on data only and 25.3 / 38.8 / 75.8 / 142.1 with the mixed
+  fit. For in-distribution queries they fell from 4.2 / 10.5 / 37.0 / 112.3 to 2.8 / 6.8 / 23.0 / 68.8 (data only)
+  and 3.0 / 7.3 / 24.9 / 74.6 (mixed). The best diagonal weights in the PCA basis, fitted to the OOD queries, reached
+  only 43.2 / 62.7 / 113.6 / 197.9 for them.
+- *Native quantised code* (`research/dual-basis-prototype/REPORT.md` §§2–3, Rust version 2 prototype, 1M, 200
+  in-distribution and 369 OOD queries (text prompts), `bytesq`). Against the PCA basis, the data-only fit cut bytes per
+  row by 9 / 17 / 24 / 30% for in-distribution queries and 10 / 9 / 7 / 6% for OOD ones. The fit mixing corpus rows
+  with 2,206 held-out prompts cut them by 6 / 13 / 19 / 25% and 34 / 32 / 28 / 25%. Every variant gave 0 wrong
+  answers, 0 deterministic and 0 randomised violations, and exact k-NN on 569 of 569 queries. On the index of
+  `design/system.md`, supplying the text training prompts cut OOD bytes by a further 20–22% at answers of 1–75%
+  (`research/native-prototype/results/combined/s1/bytes_dual_vs_dualmix.log`).
+- *The dead-list entry overturned* (`research/dual-basis-prototype/REPORT.md` §6, `tools/clipcheck.py`, 12 groups,
+  220,263 rows, 569 queries). `research/origins/FINDINGS.md` §7 had recorded simultaneous diagonalisation as hurting
+  beyond 16 B. Re-run in the same quantiser, the loss came from fitting Σ_Q per group to nearest-cluster offsets. With
+  the global fit above, the dual pair narrowed the mean certified half-width against PCA by 19% at 4 B and 32% at 96 B
+  for in-distribution queries, and by 17% at 96 B for OOD ones. Clip rates were 2.0–2.6% in every basis, so clipping
+  was not the cause. Why the per-group fit fails (it gives no bits to directions where real offsets still carry energy)
+  is [conjecture].
+- *Zero-bit slack.* With nothing read, the plain M-ball in the dual basis barely beats PCA (in-distribution 0.149
+  against 0.152, OOD 0.228 against 0.232; the mixed fit gains 9% on OOD queries), so the byte gains come from compacting
+  energy across levels (`research/dual-basis-prototype/REPORT.md` §6, `tools/diag_sq.py`). The block-by-block bound in
+  exact coordinates of `research/groupings/REPORT.md` §3.3 (`tables/bases.txt`) falls further: for OOD queries from
+  0.250 in the PCA basis to 0.213 with the data-only fit and 0.190 with the mixed fit, and for in-distribution ones from
+  0.248 to 0.181 and 0.188. `research/dual-basis-prototype/REPORT.md` quotes only the 0.250 → 0.190 pair, which is the
+  mixed fit. The two measures have not been reconciled (Open, Editor's query 12).
 - *Grouping in the same metric.* Assigning rows to the centre nearest in the M⁻¹ norm instead of by cosine changed
-  coordinates read by at most 0.7 per item (under 1% for text; 0.1 per item, up to 4%, for items) and moved only the
-  group-ball bound, which the sorted range already beats (`research/groupings/REPORT.md` §3.4, `prep_m.py`).
+  coordinates read by at most 0.7 per row (under 1% for OOD queries; 0.1 per row, up to 4%, for in-distribution ones)
+  and moved only the group-ball bound, which the sorted range already beats (`research/groupings/REPORT.md` §3.4,
+  `prep_m.py`).
 
 ### 1.4 The codes as built
 
@@ -1494,6 +1571,57 @@ citation.
     (`program/partition/NOTEBOOK.md`) and from `RESULTS.md`. Neither gives line numbers for `fit.py` or
     `crates/liminal/tools/rules.py`, nor the size of the eigenvalue floor in the build's fit (the experiment's own model floors
     at 10⁻¹² of the largest, `EXPERIMENT-SPEC.md`), so this chapter gives neither.
+
+### Symbols
+
+The symbols of chapter 0 apply. This chapter adds the following, each defined where it is first used.
+
+| Symbol | Meaning |
+|---|---|
+| m̂ | m/‖m‖, the direction of the cluster's stored centre |
+| â, ã | the key x·m̂ of a row, and the value stored for it in 16 bits; rows are sorted by ã |
+| DA | the bound the index assumes on \|ã − â\|: DA = 0.5/32767 + 10⁻⁷, half the key's quantum plus 10⁻⁷ (`crates/liminal/src/index.rs` line 4) |
+| δ_â | the widening of the sorted range, which Lemma 1.7.4 needs to be at least \|ã − â\|; the index takes δ_â = DA + 10⁻⁹ (the referee of §1.7 writes δ, which chapter 0 keeps for a failure probability) |
+| p̂, β | the anchor nearest the query, and β = q·p̂ as computed (Proposition 1.7.1 allows any number) |
+| q_⊥, ρ_⊥ | q_⊥ = q − βp̂, and ρ_⊥ a number at least ‖q_⊥‖ (the cut's remainder norm of chapter 0) |
+| v_m | v − (v·m̂)m̂ for any vector v, the part orthogonal to m̂ (so q_m and x_m below) |
+| lo_c, hi_c | the stored extremes of p̂·x over cluster c, rounded outward |
+| x₂, R | x₂ is a bound on ‖x‖² for every stored row (1 up to f16 rounding); R = √x₂ (§1.7 only) |
+| a, U, L (§1.7 only) | a is a key value in [−R, R]; U(a) and L(a) are an upper and a lower bound on q·x for a row with key a, and U₁, U₂, L₁, L₂ the two pairs of Lemma 1.7.2 |
+| ϱ, φ (Lemma 1.7.3 only) | the polar form of a bound's coefficients |
+| ϑ, ϑ_t (§1.7 only) | the angle of q to m̂, and arccos(t/(‖q‖√x₂)); the referee writes φ and ψ |
+| E_α (Proposition 1.7.5) | the basis-rounding term of the norm sort for a given α |
+| ε_r (§1.9 only) | the absolute rounding error of a computed difference of squares before its square root |
+| I_U, I_L, J_U, J_L, J⁺ (§1.7 only) | the key intervals of Lemma 1.7.4, the intervals the index computes in their place, and J⁺ the set of points within δ_â of an interval J |
+| D, D_ℓ | the positive diagonal weights of a deterministic level ℓ |
+| e, e_ℓ | the coding error a level leaves, e_ℓ = z̃/η − ẑ_ℓ |
+| ν_ℓ | the stored, rounded-up value of ‖D_ℓ⁻¹e_ℓ‖ |
+| V, z̃, Δ_V | a group's stored basis (int8), the coordinates the encoder stores for r (z̃ ≈ V⁻¹r), and VᵀΔ, the query offset in those coordinates |
+| ẑ_ℓ, c_ν | the approximation of z̃/η known after level ℓ, and a row's 4-bit norm code |
+| O, r″ (§1.3 only) | the orthogonal eigenvectors of B, and V⁻¹r in the exact dual basis |
+| η | the item scale derived from the key (the sources write s, which chapter 0 keeps for the score) |
+| ŝ_ℓ(x) | the decoded partial score of x through level ℓ, a sum of table entries |
+| ψ | the caller's dial on the deterministic half-width; ψ = 1 gives the guarantee |
+| σ | the integer kernel's table step (unsubscripted; chapter 5's σ_c does not appear here) |
+| **c** | the message an encoder stores for one item, as in chapter 2 |
+| N_g, B_s | the number of items that share a summary and the summary's bits, as in chapter 2's Corollary 2.4 (the sources write M and S, which chapter 0 keeps for the metric and the answer set) |
+| j (Proposition 1.8.2 only) | the label of the cell of a partition, as in chapter 2's Proposition 2.8 (the source writes ℓ, which this chapter keeps for a level) |
+| φ_q, φ_x (Proposition 1.8.1 only) | the angles of q and x to a representative p, as in chapter 2's Lemma 2.7 |
+| ν (Propositions 1.2.4, 1.2.5) | a stored value of ‖W⁻¹e‖ for weights W, as ν_ℓ is of ‖D_ℓ⁻¹e_ℓ‖ (the source writes s, which chapter 0 keeps for the score) |
+| g(b), g_tree(b) | the distortion of a b-bit uniform or tree quantiser on a unit Gaussian (§1.2, §1.4); g in §1.6 is a word of the compare |
+| B (§1.3 only) | the matrix Σ_Q^½ Σ_R Σ_Q^½, as in `research/groupings/REPORT.md` §2.4; elsewhere B is a number of bits, as in chapter 0 |
+| k | in Proposition 1.2.5 the free parameter of the two-norm bound, as in the sources; in Corollary 1.3.2 and Proposition 1.8.2 the dimension of a subspace, as in chapter 2; elsewhere the number of neighbours, as in chapter 0 |
+| K_in, K_out, T_in, T_out, R_ℓ, B_ℓ, Θ, U, h, d, g (§1.6 only) | the integer kernel's thresholds, margins, sum of table offsets, accumulator, unit count, high-part width and the two words of its compare, as in `research/design-studies/surge/integer-kernel.txt`; they do not carry chapter 0's meanings there |
+| Rin_ℓ(n), Rout_ℓ(n), X_ℓ(n), up(·) (§1.6 only) | the built kernel's IN and OUT margins for norm code n, the half-width in table units they carry, and the outward rounding of a margin, as in `program/kernel/referee-kernel.md` §1 |
+| Hs, Ls, TH, TL, RH, RL (§1.6 only) | the high and low words of the accumulator, of a threshold and of a margin |
+| ψ_ℓ, ψ_max (§1.6 only) | the dial of level ℓ (`Prep2::dial[ℓ]`) and its largest value over the deterministic levels; the referee writes D_ℓ and D_max, which this chapter keeps for weights |
+| tol (§1.6 only) | the tolerance d of chapter 0 as the kernel receives it; d in §1.6 is a word of the compare |
+| est, hh, e°_ℓ (§1.6 only) | the estimate q·m + α·m·r + η·ŝ_ℓ, the half-width η·X_ℓ(n) + h_fix, and e_ℓ less its multiplicative slack |
+| n (as the argument of X_ℓ, Rin_ℓ, Rout_ℓ, ν_ℓ, w_ℓ) | a 4-bit norm code; elsewhere n is the dimension, as in chapter 0 |
+| δ_u, mag_u (§1.6 only) | a bound on the error of unit u's table entries (Lemma 1.6.1), and the per-unit magnitude of Proposition 1.6.8 |
+| ū, ρ_e (§1.6 only) | the f64 rounding unit 2⁻⁵³ (the report writes u, which §1.6 keeps as a unit's index), and an item's true weighted error norm at a level (the report writes ρ) |
+| THETA_MAX, TMIN, TMAX, RIN_MIN, ROUT_MIN, RSENT, IHMAX (§1.6 only) | the kernel's range constants in `crates/liminal/src/v2/kern.rs` lines 406–412 |
+| w_q, w_m, σ_m, n_p (§1.6 only) | a group's query weights, a cluster's centre weights, the step of the stored centre tables, and the number of units in a part |
 
 ### Concordance
 

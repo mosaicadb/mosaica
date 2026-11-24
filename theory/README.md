@@ -75,7 +75,8 @@ each chapter without its sources.
    history of restatements.
 3. *As built*: where the code departs from the statements, its floating-point allowances, and file and line
    references.
-4. *Measured*: a one-sentence summary first, then the figures, each with its dataset, size and script.
+4. *Measured* [measured]: a one-sentence summary first, then the figures, each with its dataset, size and script.
+   A figure from a model or a computation carries its own tag.
 
 Blocks 2–4 are omitted when a section has nothing for them.
 
