@@ -1,0 +1,189 @@
+generic (uniform direction)
+    compared with HEAD (need > 1e-3)                                   2000
+    max |repair need / HEAD need - 1| (HEAD need > 1e-3)               1.479e-13
+    repair max need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair min need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair regular                                                     2000
+    rises                                                              2000
+O3.1 clamp
+    HEAD clamp acts                                                    2997
+    HEAD escape < true                                                 2996
+    HEAD largest shortfall of the escape                               1.000e+00
+    HEAD need < true                                                   2997
+    HEAD table < true                                                  2996
+    compared with HEAD (need > 1e-3)                                   3
+    max |repair need / HEAD need - 1| (HEAD need > 1e-3)               2.220e-16
+    repair degenerate                                                  2997
+    repair max need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair min need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair regular                                                     3
+    rises                                                              3000
+O3.2 near a code point, eps 1e-17..1e-7
+    HEAD computed tan = 0, true > 0                                    1188
+    HEAD escape < true                                                 648
+    HEAD largest failing tan / tau0 (cos>=1e-9)                        1.142e-03
+    HEAD largest shortfall of the escape                               1.000e+00
+    HEAD need < true                                                   1292
+    HEAD table < true                                                  1252
+    mutant (no fused op): need < true                                  382
+    repair max need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair min need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair regular                                                     2060
+    rises                                                              2060
+on a code point times a real factor
+    HEAD computed tan = 0, true > 0                                    1771
+    HEAD largest failing tan / tau0 (cos>=1e-9)                        3.651e-13
+    HEAD need < true                                                   1771
+    HEAD table < true                                                  1771
+    mutant (no fused op): need < true                                  553
+    repair regular                                                     3000
+    rises                                                              3000
+ulps off a code point
+    HEAD computed tan = 0, true > 0                                    1818
+    HEAD largest failing tan / tau0 (cos>=1e-9)                        7.697e-13
+    HEAD need < true                                                   1818
+    HEAD table < true                                                  1818
+    mutant (no fused op): need < true                                  490
+    repair regular                                                     3000
+    rises                                                              3000
+ulps off a code point, |y| near 1e-30
+    HEAD computed tan = 0, true > 0                                    2298
+    HEAD largest failing tan / tau0 (cos>=1e-9)                        3.630e-13
+    HEAD need < true                                                   2298
+    HEAD table < true                                                  2298
+    repair regular                                                     3000
+    rises                                                              3000
+O3.3 |y| below 1e-162
+    HEAD computed tan = 0, true > 0                                    6000
+    HEAD escape < true                                                 6000
+    HEAD kappa off the stored code by > 1e-6                           6000
+    HEAD largest shortfall of the escape                               1.000e+00
+    HEAD need < true                                                   6000
+    HEAD table < true                                                  6000
+    repair degenerate                                                  6000
+    rises                                                              6000
+row before the stale one
+    compared with HEAD (need > 1e-3)                                   6000
+    max |repair need / HEAD need - 1| (HEAD need > 1e-3)               7.550e-15
+    repair max need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair min need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair regular                                                     6000
+    rises                                                              6000
+O3.4 stale code
+    HEAD escape < true                                                 4446
+    HEAD kappa off the stored code by > 1e-6                           1554
+    HEAD need < true                                                   4446
+    HEAD no kappa exists (<o,y> <= 0)                                  4446
+    HEAD table < true                                                  4446
+    HEAD: no scale taken (stale code)                                  3000
+    compared with HEAD (need > 1e-3)                                   3000
+    max |repair need / HEAD need - 1| (HEAD need > 1e-3)               1.332e-15
+    repair degenerate                                                  3000
+    repair max need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair min need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair regular                                                     3000
+    rises                                                              6000
+cos within 1e-16..1e-5 of 1e-9
+    HEAD clamp acts                                                    1509
+    HEAD need < true                                                   294
+    compared with HEAD (need > 1e-3)                                   1491
+    max |repair need / HEAD need - 1| (HEAD need > 1e-3)               4.441e-16
+    repair degenerate                                                  1509
+    repair max need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair min need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair regular                                                     1491
+    rises                                                              3000
+|y| within 1e-16..1e-5 of 1e-30 or 1e25
+    compared with HEAD (need > 1e-3)                                   6134
+    max |repair need / HEAD need - 1| (HEAD need > 1e-3)               8.549e-15
+    repair degenerate                                                  5866
+    repair max need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair min need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair regular                                                     6134
+    rises                                                              12000
+|y| far outside [1e-30, 1e25]
+    HEAD clamp acts                                                    18000
+    HEAD escape < true                                                 6060
+    HEAD kappa off the stored code by > 1e-6                           12000
+    HEAD largest shortfall of the escape                               1.186e-02
+    HEAD need < true                                                   9822
+    HEAD no kappa exists (<o,y> <= 0)                                  5852
+    HEAD table < true                                                  5862
+    repair degenerate                                                  54000
+    rises                                                              54000
+zero block
+    repair zero                                                        1200
+    rises                                                              1200
+one non-zero coordinate
+    HEAD clamp acts                                                    1743
+    HEAD computed tan = 0, true > 0                                    1788
+    HEAD escape < true                                                 3356
+    HEAD kappa off the stored code by > 1e-6                           2080
+    HEAD largest shortfall of the escape                               1.000e+00
+    HEAD need < true                                                   3374
+    HEAD no kappa exists (<o,y> <= 0)                                  1555
+    HEAD table < true                                                  3354
+    HEAD: no scale taken (stale code)                                  85
+    compared with HEAD (need > 1e-3)                                   712
+    max |repair need / HEAD need - 1| (HEAD need > 1e-3)               8.882e-16
+    repair degenerate                                                  5288
+    repair max need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair min need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair regular                                                     712
+    rises                                                              6000
+exact code on 16 positions, the rest 1e-200..1e-165, |y| = 3e-30
+    HEAD computed tan = 0, true > 0                                    3000
+    HEAD largest failing tan / tau0 (cos>=1e-9)                        2.860e-132
+    HEAD need < true                                                   3000
+    HEAD table < true                                                  3000
+    mutant (no 1e-100): need < true                                    3000
+    repair regular                                                     3000
+    rises                                                              3000
+random depths 0..8, outliers, tiny, -0
+    HEAD clamp acts                                                    14
+    HEAD escape < true                                                 14
+    HEAD largest shortfall of the escape                               9.852e-01
+    HEAD need < true                                                   14
+    HEAD table < true                                                  14
+    compared with HEAD (need > 1e-3)                                   8986
+    max |repair need / HEAD need - 1| (HEAD need > 1e-3)               1.998e-15
+    repair degenerate                                                  14
+    repair max need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair min need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair regular                                                     8986
+    rises                                                              9000
+4,096 positions
+    compared with HEAD (need > 1e-3)                                   40
+    max |repair need / HEAD need - 1| (HEAD need > 1e-3)               6.883e-15
+    repair max need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair min need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair regular                                                     40
+    rises                                                              40
+O3.2 near a code point, eps 1e-7..1e-2
+    HEAD escape < true                                                 2
+    HEAD largest failing tan / tau0 (cos>=1e-9)                        1.819e-01
+    HEAD largest shortfall of the escape                               5.367e-04
+    HEAD need < true                                                   184
+    HEAD table < true                                                  2
+    compared with HEAD (need > 1e-3)                                   268
+    max |repair need / HEAD need - 1| (HEAD need > 1e-3)               6.994e-10
+    repair max need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair min need/tan - 1 (tan > 1e-9)                               1.000e-07
+    repair regular                                                     940
+    rises                                                              940
+TOTAL
+    HEAD clamp acts                                                    24263
+    HEAD computed tan = 0, true > 0                                    17863
+    HEAD escape < true                                                 23522
+    HEAD kappa off the stored code by > 1e-6                           21634
+    HEAD need < true                                                   37310
+    HEAD no kappa exists (<o,y> <= 0)                                  11853
+    HEAD table < true                                                  32813
+    HEAD: no scale taken (stale code)                                  3085
+    compared with HEAD (need > 1e-3)                                   28634
+    mutant (no 1e-100): need < true                                    3000
+    mutant (no fused op): need < true                                  1425
+    repair degenerate                                                  78674
+    repair regular                                                     43366
+    repair zero                                                        1200
+    rises                                                              123240

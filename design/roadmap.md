@@ -3,6 +3,37 @@
 What is open on LIMINAL as of 17 November 2026, in rough order. design/system.md describes the index as it stands; each item
 names the branch or report that holds its evidence.
 
+## Soundness: code changes the proofs point to (added 24 November 2026)
+
+The theory program's soundness tracks (theory/program/soundness-det/ for chapter 1's deterministic levels,
+theory/program/soundness-rand/ for chapter 3's randomised levels) prove the build's floating-point allowances under
+conditions the code does not all assert. Each item below would turn such a condition into a guarantee, or fix a defect
+the tracks found. None is applied; the chapters record each as an open condition until it is decided.
+
+- **The tan φ encoder repair** (theory/program/soundness-rand/open/CODE-REPAIR.md; uncompiled, its Python transcription
+  tested; under referee). Stored tan φ can fall below the true value at HEAD in four ways: the clamp of cos φ at 10⁻⁹,
+  cancellation in 1 − cos² for tan φ below about 10⁻³, ‖y‖² underflowing, and `rand_choose` (mod.rs ~437) keeping the
+  previous row's code when its objective is +∞ or NaN. The repair computes tan φ without cancellation and classes
+  degenerate rises so the query decides nothing for them. It also removes an `i64::MIN − 1` that panics with overflow
+  checks for a zero block (mod.rs ~1861). Under the Haar model the failures are below 10⁻⁷⁴, but the code does not rule
+  them out.
+- **Clamp α** (`alr`), which nothing bounds today: any α is sound, and a clamp secures the size condition (S) the
+  f32 certificate 1.2.3 needs (soundness-det, Theorem A).
+- **Assert that every deterministic table field straddles zero** on the integer path with own tables, which the
+  no-clamp argument of Lemma 1.6.1 and Proposition 1.6.7 needs. The shipped `tree_tables.json` has it; nothing asserts it.
+- **Correct the comment on `ewdet`** (q.rs ~790): with own tables it covers the weights' rounding only for decoded
+  values up to 3.003 (6.006 with combined tables), not 6 and 24. Shipped tables decode to at most 2.778, so no shipped
+  index is affected; the asserted limit is 3.5. Either lower the limit or widen `ewdet`.
+- **Defect 7:** add the rounding of z̃ = fl(X·r) to e_inv at build. The 10⁻⁹ margin of `NuCut` is not proved to cover it.
+- **Guard `select_knn` against a NaN bound** (q.rs ~4293): it panics on one, and a degenerate rise meeting a query block
+  of norm exactly 0 produces one.
+- **Check how `_mm512_reduce_add_ps` is lowered** in the AVX-512 build (hypothesis (R) of soundness-det's Lemma C1): the
+  full-vector bound of `dot_f16_x4` has two rounding units to spare and needs a reduction of depth 4.
+- **Optional:** a query-side guard against overflow at magnitudes above about 10³⁷ (soundness-rand/open, O7).
+
+Theory work still open on the same tracks: the referee of the open items O1–O8 is running; once it reports, the refereed
+results enter chapters 1 and 3, with a final review of each chapter.
+
 ## Checks the consolidation could not run
 
 research/native-prototype/REPORT_CONSOLIDATION.md records what was checked; these were not.

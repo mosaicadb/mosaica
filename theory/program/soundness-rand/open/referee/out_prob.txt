@@ -1,0 +1,25 @@
+O1: log10 of the bound on Pr[cos phi < 1e-9 (1 + 1e-6)]
+  r_8 = 1/255 (any depths up to 8)                 pairs 8325240  largest -73.9849 = 1.0353e-74 at (m, k') = (4096, 16); over k' multiples of 16: -73.9849 at (4096, 16)
+  r = 2^-8 (the parent's)                          pairs 8325240  largest -73.9577 = 1.1023e-74 at (m, k') = (4096, 16); over k' multiples of 16: -73.9577 at (4096, 16)
+  r_1 = 1 (a part-block rise as built: depth 1)    pairs 8325240  largest -112.4896 = 3.2392e-113 at (m, k') = (4096, 16); over k' multiples of 16: -112.4896 at (4096, 16)
+  table, r = 1/255:
+    m =    96: k' = 16: -87.36  32: -174.73  96: -
+    m =   288: k' = 16: -83.31  32: -166.12  96: -499.35
+    m =  1024: k' = 16: -78.82  32: -157.00  96: -469.90
+    m =  4096: k' = 16: -73.98  32: -147.28  96: -440.22
+  at (4096, 16): x = 1.0404e-12; exact log10 I_x(8, 2040) by quadrature -73.9849; bound -73.9849
+  whole block: cos phi >= r_8 / sqrt(m) = 6.1275e-05 at m = 4096 (> 1e-9: the event is empty)
+  closed form k' = 2: 2280 cases, bound below the truth in 0
+  simulation m = 24, k' = 16, c = 0.10: {Beta < k'c^2} 93 of 2000000 (bound gives 141.7), {cos < c} 0, inclusion violated 0
+  simulation m = 40, k' = 16, c = 0.08: {Beta < k'c^2} 640 of 2000000 (bound gives 1827.5), {cos < c} 0, inclusion violated 0
+  simulation m = 64, k' = 16, c = 0.06: {Beta < k'c^2} 541 of 2000000 (bound gives 1911.7), {cos < c} 0, inclusion violated 0
+O2: log10 of 2^B tau0^(m-1) (1 + tau0^2)^(1 - m/2) / ((m - 1) W_m), B = D m
+  m =    16  tau0 = 2.1073e-04  D = 1: -51.3  2: -46.5  4: -36.9  6: -27.2  8: -17.6   | 3 - 0.59 m = -6.4 | exact union of 2^(8m) caps: -17.61
+  m =    96  tau0 = 4.7122e-04  D = 1: -288.5  2: -259.6  4: -201.8  6: -144.0  8: -86.2   | 3 - 0.59 m = -53.6 | exact union of 2^(8m) caps: -86.24
+  m =   288  tau0 = 8.0521e-04  D = 1: -802.9  2: -716.2  4: -542.8  6: -369.5  8: -196.1   | 3 - 0.59 m = -166.9 | exact union of 2^(8m) caps: -196.06
+  m =  4096  tau0 = 3.0173e-03  D = 1: -9090.2  2: -7857.2  4: -5391.1  6: -2925.1  8: -459.1   | 3 - 0.59 m = -2413.6 | exact union of 2^(8m) caps: -459.05
+  the breaking input's shape, m = 16, D = 6, tau = 3.05e-7: -69.8
+  cap bound against quadrature: 49 cases, bound below the measure in 0
+  simulation m = 6, depth 1, tau = 0.30: 87926 of 4000000; 2^m x exact cap 87777.9; bound 88887.8
+  simulation m = 8, depth 1, tau = 0.25: 7546 of 4000000; 2^m x exact cap 7530.4; bound 7582.2
+  simulation m = 10, depth 1, tau = 0.25: 1496 of 4000000; 2^m x exact cap 1576.9; bound 1585.8
