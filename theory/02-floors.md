@@ -555,7 +555,7 @@ unbounded indexes and the suggestions (Editor's query 5). The proof steps are th
 sentence. Theorem 4.1 of chapter 4 states the same bound from the same source and uses it to fix what "sublinear" can
 mean.
 
-*Measured* [measured]. On the 200k subsets with 200 in-distribution queries (corpus rows), the baseline code reads
+*Measured* [measured]. On the 200k subsets with 200 in-distribution item queries (in the corpus), the baseline code reads
 several hundred to over a thousand times the entropy bound (Editor's query 4).
 
 - The bound averaged over queries is 0.00044, 0.0013, 0.0027 and 0.0046% of the dataset at thresholds 0.95, 0.9, 0.8 and
