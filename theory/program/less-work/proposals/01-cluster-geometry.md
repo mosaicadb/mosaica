@@ -29,11 +29,21 @@ in part, §6.19 to §6.27 and Open; `01-certificates.md` §1.7, §1.8; `04-cost-
 `program/floors/CLAIMS.md` B2c to B3f; `less-work/inputs/cluster-size-2026-11-24.md` ("the leaves study" below);
 and, of this phase, `00-headroom-audit.md` §2.1 to §2.3, `06-moments-tails.md` §1, `07-other-metrics.md` §4.1.
 
-**Overlaps with sibling proposals.** The scratch directory is shared, and two siblings reached nearby ideas
+**Overlaps with sibling proposals.** The scratch directory is shared, and three siblings reached nearby ideas
 independently. Proposal 02 (its file was not written when I finished; its scripts are `sim1_ib.py`, `sim2_law.py`)
 tests an information-bottleneck exponent for the read in the same planted Gaussian model. `06-moments-tails.md`,
-Direction 1, states a per-row scale law. I say at each point what this file adds; the owner should read the three
-together.
+Direction 1, and `03-embedding-structure.md`, D1, state a per-row scale law (my Direction 3).
+`03-embedding-structure.md`, D2, proposes k-means in the queries' metric (the build change of my Direction 2), with
+measured evidence I cite in §2.5. I read only the headings and that one section of 03. So Directions 2 and 3 are
+corroborated more than they are new; what this file alone has is Direction 1 (the floor, the split, the fitted law
+and its footprint check), the variational form and the allocation law of Direction 2, the choice of norm in
+Direction 3, Direction 4 and Lemma 5.1. I say at each point what is added.
+
+**Noise, and how the bars are set.** The leaves study finds that rows read differ by 2 to 9% between k-means seeds
+and are identical within a build, and that times need 3 seeds and 1,000 queries to resolve 8 to 15%. So every test
+below is on counts, uses 1,000 queries, and is of one of three kinds: no build at all (dumps, matrices); paired on
+one build, where the seed cancels (Direction 3); or between builds, with at least 3 seeds an arm and a bar of 1.25
+(Direction 2), or 10 seeds where a correlation is wanted (§1.7, test 3).
 
 **Web searches** (three, and one page fetched): the list-of-points lower bound of Andoni, Laarhoven, Razenshteyn and
 Waingarten; inverted-file partitions with "noise stability", "Borell" or "information bottleneck"; hubness with
@@ -167,7 +177,7 @@ answers, 12 Lloyd passes, key q·m̂_c). Share of rows at recall 0.9 / 0.95:
 | 16, 1,024, 0.8 | 0.0625 / 0.0994 | 0.0301 / 0.0491 | 0.0437 / 0.0680 | 2.08 / 2.02 |
 
 No cell of the simulation is below the floor once the answers are held out of the fit (with the answer among the
-fitted rows its own row leaks into its centre, and two cells dipped below). k-means with the centre score is 1.35 to
+fitted rows its own row leaks into its centre, and two configurations dipped below). k-means with the centre score is 1.35 to
 1.65 times the floor when ln K is small against D, and about 2 times in 16 dimensions. Law (1.2) is within 10% of
 k-means in the first four rows.
 
@@ -187,7 +197,7 @@ sift, where the score is q·x − ‖x‖²/2 on vectors of unequal norm. Three 
 - *The exponent's fall with recall.* With ρ fixed at the value fitted at recall 0.95, the log–log slope u of (1.2)
   over the same range of K is 0.46 / 0.41 / 0.33 (glove), 0.67 / 0.63 / 0.55 (yahoo), 0.58 / 0.54 / 0.46 (LAION text)
   at recall 0.9 / 0.95 / 0.99. §6.11 measured 0.47 / 0.41 / 0.29, 0.69 / 0.62 / 0.47 and 0.62 / 0.54 / 0.40. The
-  law has the measured fall from 0.9 to 0.95 and about two thirds of the fall to 0.99.
+  law has the measured fall from 0.9 to 0.95 and a half to two thirds of the fall to 0.99.
 - *The trend with N.* On the N/16 subsamples the fitted ρ is 0.742, 0.865 and 0.821, lower by 0.03 on each. So the
   weak dependence on N at fixed K (§6.11, "the share depends on K") reads as neighbours growing more correlated with
   the query as the corpus densifies. The exponent v is then not a separate law.
@@ -202,7 +212,7 @@ sift, where the score is q·x − ‖x‖²/2 on vectors of unequal norm. Three 
 
   (Ranges are D = 32 and 128. "Measured" clairvoyant cells are the audit's rows divided by 2,000.) The model with
   the ρ fitted on one replay predicts the clairvoyant order of another within 10 to 35%, and the size of the gap
-  between the (μ, σ) orders and the clairvoyant order within 20%.
+  between the (μ, σ) orders and the clairvoyant order within 30% (within 10% at recall 0.95).
 
 **What follows if the pair model is the right description** [model].
 
@@ -253,7 +263,11 @@ that needs no neighbours is the share of score variance the cells explain in the
 tr(B_P Σ_qq)/tr(T Σ_qq) (P1.7), which two builds of equal tr W_P need not share. The sensitivity is large: by (1.2),
 d ln Sh/dρ is −11 to −19 for K from 480 to 4,823 and ρ from 0.85 to 0.90, so the study's 2 to 9% spread of rows
 between seeds is a spread of ρ̂ of 0.001 to 0.008 [computed, `p01/size_pred.py`]. Two partitions of equal k-means
-objective can differ by that.
+objective can differ by that. One figure on record bears on the proxy: on the 200k sample the seed spread of the
+explained share is 0.0015 (text prompts) and 0.0019 (items) (`program/partition/experiment/RESULTS.md`, S4a)
+[measured], which by this sensitivity is 1 to 2% of rows [computed, taking ρ² proportional to the explained share].
+That is the low end of the study's 2 to 9%, so the explained share may not carry all of the spread, and M_r is the
+fuller functional.
 
 *Why new.* §1.6.
 
@@ -445,8 +459,11 @@ cost: cells cease to be caps about their centre in the ambient metric, so keys f
   These numbers show the scale of what is at stake and nothing about real spectra.
 - *Toy* [model] (`p01/ib_sim.py`, D = 64, N = 120,000, K = 256 and 1,024). With 16 directions at ρ_i = 0.95 and 48
   at 0.30, ambient k-means reads 38 to 46% of the rows at recall 0.9 and k-means in the metric of Sketch 2.2 reads
-  0.8 to 2.3%; with ρ_i falling geometrically from 0.97 to 0.20, 36 to 41% against 2.5 to 4.4%; with equal ρ_i the
-  two agree within 4%. The toy is built to show the effect. Proposal 02's `sim1_ib.py` has the same finding.
+  0.8 to 2.3%; with ρ_i falling geometrically from 0.97 to 0.20, 36 to 41% against 8 to 9% with the centre score as
+  key and 2.5 to 4.4% with a key that also weights the directions; with equal ρ_i the two agree within 4%. The toy is built to show the effect. Proposal 02's `sim1_ib.py` has the same finding.
+- *The precondition is measured.* On the 200k BioCLIP-2 sample at K = 200 the cells explain 0.58 of the score
+  variance for held-out text prompts and 0.87 for items (`program/partition/experiment/RESULTS.md`, S4a) [measured;
+  found through `03-embedding-structure.md`, D2]. The built partition serves the OOD family markedly less well.
 - *On real data* the measured chain is: a doubling of K raises the explained share by about 0.03 (P2.4) and cuts
   rows by a factor 2^u = 1.3 to 1.5 (§6.11). So each 0.03 of explained share in the queries' metric gained at fixed
   K is worth about one doubling of K without its routing cost. My guess is under 0.02 for in-distribution queries
@@ -454,6 +471,10 @@ cost: cells cease to be caps about their centre in the ambient metric, so keys f
 
 ### 2.6 Prior art, and the ruled-out chapter
 
+- **`03-embedding-structure.md`, D2** proposes the same build change, from the tree model's floor, with a rule for
+  mixing query families. What this section adds: Problem V and its two conditions, which do not go through a
+  variance; the weight ρ_i²/(1 − ρ_i²); the allocation of cell masses; and, from Direction 1, that in the isotropic
+  case nothing is to be had.
 - **§8.4 did not run this.** It tested coding schemes B and C16 and balanced k-means on the 200k sample. "k-means in
   the queries' metric" is row 6 of P4.8, size "unknown", not run. §8.4's list of what would reopen the question
   names a partition for the approximate order alone. What differs here: a derivation from the read, a prediction of
@@ -505,9 +526,9 @@ the norm enters the assignment, as in norm-ranged partitions for maximum inner p
 
 ## 3. Direction 3: propensity shells
 
-`06-moments-tails.md`, Direction 1, proposes the same mechanism from the key: a row's score has a scale that
-belongs to the row, so a cluster's tail is populated by its rows of large scale. I keep this section short and state
-only what the partition view adds.
+`06-moments-tails.md`, Direction 1, and `03-embedding-structure.md`, D1, propose the same mechanism: a row's score
+has a scale that belongs to the row, so a cluster's tail is populated by its rows of large scale. I keep this
+section short and state only what the partition view adds.
 
 ### 3.1 The idea
 
@@ -524,16 +545,19 @@ direction gains only slowly, because by Theorem 1.3 direction is expensive (a la
 model] Let the offset Δ be normal with second moment Σ_Q and independent of the gap g = t − q·m − α·m·r. Then for a
 row with residual r, Pr_Δ[s(x) ≥ t | r, g] = Φ̄(g/υ(x)), with υ(x) = √(rᵀΣ_Q r). No assumption is made on the rows.
 Consequently, among rules that choose rows of a cluster from row-side data and g alone, the Neyman–Pearson set at
-every price is {x : υ(x) ≥ g/ψ} for a multiplier ψ: a suffix of the cluster sorted by υ.
+every price is {x : υ(x) ≥ g/ψ} for a multiplier ψ. With g taken at the cluster's mean, as the order does, it is a
+suffix of the cluster sorted by υ.
 
 *Proof.* s(x) − (q·m + α·m·r) = Δ·r (chapter 0, §0.3), and Δ·r is normal with variance rᵀΣ_Q r given r. The
 likelihood ratio of "answer" against "row" is increasing in Φ̄(g/υ), which increases with υ for g > 0. ∎
 
 So the right scalar is neither the ambient residual length (the key's √(1 − â²)), which weights all n directions
-alike, nor the dual norm ‖r‖_{M⁻¹} of Proposition 1.7.5, which is the geometric mean of this norm and the Mahalanobis
-norm. In the dual coordinates υ(x)² = Σ_i √γ_i·(r″_i)², a weighted energy of the leading coded coordinates. For
-normal rows its logarithm has spread about (2n_γ)^(−½) with n_γ = (Σγ_i)²/Σγ_i², which is at most n_eff, so the
-spread is at least the 0.08 measured for the dual norm (`program/partition/CLAIMS.md` P1.6, item 3).
+alike, nor the dual norm ‖r‖_{M⁻¹} of Proposition 1.7.5, whose metric is the geometric mean of Σ_Q and Σ_R⁻¹. In
+coordinates that diagonalise the dual pair, υ(x)² = Σ_i √γ_i·(r″_i)², a weighted energy of the leading coded
+coordinates [sketch: gap named: read off the defining property of the dual basis, not checked against §1.3's
+conventions]. For normal rows its logarithm has spread about (2n_γ)^(−½) with n_γ = (Σγ_i)²/Σγ_i², and n_γ ≤ n_eff by
+Hölder's inequality, so the spread is at least the 0.08 measured for the dual norm (`program/partition/CLAIMS.md`
+P1.6, item 3) [model: normal rows].
 
 **Target 3.2** (the gain of shells). [model, to be made a theorem under the scale-mixture law] Split every cluster
 into J shells of equal mass by υ and treat (cluster, shell) as the unit, with key μ_c + ψ·σ_c(q)·υ̂_j/ῡ_c (υ̂_j and ῡ_c
@@ -570,7 +594,8 @@ unchanged to first order.
 ### 3.5 The prize
 
 1.2 to 1.7 times fewer rows of the read clusters if s is 0.05 to 0.08, more if it is larger [model]. A caution from
-the toy itself: with s ≥ 0.12 its whole-cluster share at ϑ = 0.45 is 6 to 13%, above LAION text's measured 3.9%, so
+the toy itself: with s from 0.12 to 0.17 its whole-cluster share at ϑ = 0.45 and recall 0.95 is 11 to 22%, against LAION text's
+measured 3.9% at K = 1,000, so
 either s is small or the threshold sits higher than a normal law puts it. `06-moments-tails.md` §1.5 fits pooled
 tails with a scale spread of 0.20 to 0.25 and notes that this need not be a per-row scale. The decisive number, the
 spread of ln υ within a cluster, is not on record.
@@ -642,7 +667,7 @@ assignment over rows read without, same K, at recall 0.9 / 0.95 / 0.99):
 
 So 6 to 28% fewer copies at recall 0.9 to 0.95 for K up to 4,096. That brackets the index's measured 12 to 15% and
 SOAR's 1.14 times on GloVe. The residuals of the two cells have a mean cosine of 0.8 to 0.96 in this model, and
-SOAR's rule lowers it by only 0.01 to 0.03, because most of a residual is the part no centre explains. At recall
+SOAR's rule lowers it by at most 0.03, because most of a residual is the part no centre explains. At recall
 0.99 and K = 4,096 the copies read fall below the single-assignment floor of Theorem 1.3 (0.0611 against 0.0627), as
 they may: a second copy leaves the class of partitions.
 
@@ -651,8 +676,8 @@ they may: a second copy leaves the class of partitions.
 - *Mechanism.* Approximate k-NN at high recall and large K only.
 - *Store.* A reference of 4 B a row, or a second copy of the first-level code (16 to 18.5 B a row); the cells double.
 - *Prize.* At K of 500 to 5,000: 1.1 to 1.4 times in copies read, which the scattered reads consumed when measured.
-  At K of 10⁵ to 10⁶ (2,000-row cells at 0.2 to 2 billion rows) the leading-order form with g_s = 0 gives 2 to 2.6
-  times at recall 0.95, and the toy suggests that is optimistic by about a quarter. A guess.
+  At K of 10⁵ to 10⁶ (2,000-row cells at 0.2 to 2 billion rows) the leading-order form with g_s = 0 and ρ = 0.85
+  gives 2.3 to 2.8 times at recall 0.95 [computed], and the toy suggests that is optimistic by about a fifth. A guess.
 - *Prior art.* SOAR's Theorem 3.1 and Lemma 3.2 are about a loss, not about rows read; SPANN's closure is a rule.
 - *Falsification.* Extend the toy to K = 65,536 (an hour). *Bar*: the form of Target 4.1 with one fitted g_s
   predicts the three published SOAR ratios and the toy's table within 25%. If it cannot give 3 times at 7.2M cells
@@ -706,9 +731,11 @@ they may: a second copy leaves the class of partitions.
    test on dumps that exist. Its direct saving is small (seed choice); its value is that it tells the owner which of
    the other proposals of this phase can pay.
 2. **Direction 2.** The only one that could move the OOD case by a large factor, and its size is a computation on
-   two matrices. It carries the most risk for the exact path.
+   two matrices. It carries the most risk for the exact path. `03-embedding-structure.md`, D2, proposes the same
+   build change; the two should be merged, with Problem V as the statement of what is being minimised.
 3. **Direction 3.** A modest, cheap gain with a bonus for the exact modes at large K; one number decides it.
-   `06-moments-tails.md` argues it in more depth.
+   `06-moments-tails.md` and `03-embedding-structure.md` argue it in more depth, and three independent arrivals at
+   it are a reason to run its one-day test early.
 4. **Direction 4.** A law that mostly confirms a ruling-out, and says at what scale to look again.
 
 **First.** Falsification tests 1 and 2 of §1.7 (m_Z and s_Z on the replay dumps; one ρ across the leaves study's six
@@ -733,7 +760,8 @@ leaves study, which has the builds.
 
 ## 8. Checks run
 
-All numpy, in `…/scratchpad/p01/` of this session.
+All numpy, in `/tmp/claude-0/-home-user-liminal/1ee09fe3-a599-5a8e-883c-07d4696f1d4e/scratchpad/p01/` (a session
+scratch directory; the scripts are short and would need copying under `program/less-work/` to be kept).
 
 | Script | What | Result |
 |---|---|---|
