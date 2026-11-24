@@ -12,12 +12,15 @@ rule is 5 to 9% away in bytes [model] (§3). So the reader's only large lever is
 pick the bits. That is Direction 1, and a paper of 17 October 2026 has its minimax form (§1.6). Deciding rows
 collectively splits by mode. For certificates the chapters' floors already close it (§5). For the approximate mode it
 is a budget of bits: an arrangement of a cluster's rows is worth at most log₂(n_c!)/n_c bits a row, and the 64-cell
-split already measured spends 6 of the 9.5 (Direction 2).
+split already measured spends 6 of the 9.5 (Direction 2). The leaves study of 24 November 2026
+(`inputs/cluster-size-2026-11-24.md`, not checked by this track) found that 2,000-row leaves only tie in time with
+plain 2,000-row clusters. The budget predicts that tie, and §2.0 says what is left of Direction 2 after it: a bound
+and one cheap test, not a design.
 
 | | Direction | Target statement | Prize | Cheapest test |
 |---|---|---|---|---|
 | 1 | Read where the query has energy | Lemma 1.1 (proved): the error law survives a query-chosen set of rotated coordinates, with tan²φ_S = (1 − E_S)/E_S; Propositions 1.2, 1.3: E_S follows a Lorenz curve, and the gain at high rate is the factor e^(−γ)/2 in variance; Conjecture 1.4: a δ-valid interval for coded coordinates | first randomised level: half-width −17 to −21% with what is proved, −55 to −59% under Conjecture 1.4 [model], capped at 13% of randomised bytes [measured]; first-level codes of the approximate mode: a guess of 0.5 to 0.7 of their bytes | from an existing dump, the Lorenz curve of each query's energy over the units of a level, in build order and in query order |
-| 2 | The positional budget | Proposition 2.1 (proved from Corollary 2.2.3): an arrangement is worth ≤ log₂(n_c!)/n_c bits a row; Model 2.2: the rows a positional scheme must touch; Conjecture 2.3: the Gaussian leaf floor is extremal at equal bits | 2 to 3 times fewer rows beyond 64 cells from position alone, 4 to 6 times more with one byte a row of cell summaries [model]; 16 and 64 cells are measured at 2.1 to 8.3 times | the share of within-cluster score variance explained by tree depth, on exact scores |
+| 2 | The positional budget | Proposition 2.1 (proved from Corollary 2.2.3): an arrangement is worth ≤ log₂(n_c!)/n_c bits a row; Model 2.2: the rows a positional scheme must touch; Conjecture 2.3: the Gaussian leaf floor is extremal at equal bits | mostly negative knowledge: leaves and smaller clusters buy the same bits, and stored centres cannot pay below about 100-row cells; 2 to 3 times in rows is left in position beyond 64 cells [model], reachable only by a summary that costs like a row | whether a 16 to 20 B code of a 31-row cell's mean ranks cells, paired within one build |
 | 3 | The reader's floor | Theorem 3.1 (proved): with equal costs, reading in decreasing information is optimal among all data-adaptive orders; Proposition 3.3: a bytes–margin floor | 5 to 9% of bytes [model]; closes the question | the Neyman–Pearson frontier on the per-row dumps against rule (6.7) |
 | 4 | Floors for selective readers | Proposition 4.1 (proved): choices that depend on bits read but not on the query are worth nothing; Conjecture 4.2: the finite-rate curve D^ad(W, R) | none direct; decides how far Direction 1 can go | the simulation of §8 at aligned pairs, with a response-inverting decoder |
 
@@ -26,11 +29,19 @@ split already measured spends 6 of the 9.5 (Direction 2).
 **Read.** `theory/README.md`, `00-notation.md`; chapter 1 §1.2, §1.7, §1.8; chapter 2 §2.5 to §2.7; chapter 3 §3.1,
 §3.2, §3.19; chapter 4 §4.3, §4.4, §4.7; chapter 5 opening to §5.3 and §5.6; chapter 6 opening, §6.4, §6.8 to §6.18,
 §6.19 to §6.27; chapter 7 §7.1, §7.3, §7.4; chapter 8 table, §8.1, §8.9; `related-work.md`;
-`program/library/codes-and-search.md`; `program/STATE.md`; and `proposals/00-headroom-audit.md` §1 to §3, whose
-byte split I use for the prizes.
+`program/library/codes-and-search.md`; `program/STATE.md`; `proposals/00-headroom-audit.md` §1 to §3, whose byte
+split I use for the prizes; and `inputs/cluster-size-2026-11-24.md` (the leaves study, on LAION 9.65M; its figures
+are that session's and unchecked here), which arrived while this file was being written and is folded into §1.4,
+§1.7, §2 and §6.
 
-**Web.** Three searches. They found one paper that bears directly on Direction 1 (§1.6), of which I read pages 1 to
-14 of 40-odd.
+**The noise floor, for every bar below.** The leaves study finds that rows read vary 2 to 9% between k-means seeds,
+and that three seeds and 1,000 queries resolve about 8 to 15%. The bars in this file are of two kinds. A **paired**
+bar compares two readings of the same rows in one build with the same queries, so the partition does not enter; I
+set those at 15% or more of the quantity, and they need one build. A bar that compares two partitions or two builds
+is marked as needing three seeds and 1,000 queries, and is set at the 15% such a comparison resolves, or above.
+
+**Web.** Three searches. They found one paper that bears directly on Direction 1 (§1.6), of which I read the first
+14 pages.
 
 **Local symbols** (also in the table at the end). For a randomised block j with rotation R_j (chapter 0, §0.5):
 z = R_j y_j is the row's rotated block and û = R_j Δ_j/‖Δ_j‖ the query's rotated direction, a unit vector the reader
@@ -95,7 +106,8 @@ As n_j → ∞, almost surely
 
     E_S → Ξ(f) = 2·(z_f·φ(z_f) + Φ̄(z_f)),        with 2·Φ̄(z_f) = f,
 
-φ the standard normal density. As f → 0, Ξ(f) = f·(1 + z_f²)·(1 + o(1)), which is about 2f·ln(1/f).
+φ the standard normal density. As f → 0, Ξ(f) = f·z_f²·(1 + o(1)) with z_f² ~ 2·ln(1/f), so the captured share is
+about 2f·ln(1/f).
 
 *Proof.* û has the law of g/‖g‖ with g standard Gaussian. Σ g_i²/n_j → 1, the empirical f-quantile of |g_i| tends to
 z_f, and the trimmed mean of g_i² over |g_i| ≥ z_f tends to E[g²; |g| ≥ z_f] by the law of large numbers and
@@ -143,7 +155,7 @@ At low rates and with real scalar codes the gain is smaller [model] (`wf.py`, `q
 
 "Normalised error" is d_j·E(T − v)²/‖y‖², the tan²φ of chapter 3. The simulated rows are for pairs at cosine 0 to 0.3
 with a linear decoder; the model [(1 − E_S) + tan²φ_b]/E_S, with tan²φ_b the scalar code's own value, matches them
-within 4%. The unit matters: if the reader can only choose units of k coordinates, the top half of the units holds
+within 5% at cosine 0. The unit matters: if the reader can only choose units of k coordinates, the top half of the units holds
 0.93, 0.85, 0.76 and 0.69 of the energy for k = 1, 2, 4 and 8, and the high-rate gain falls from 0.92 bit to 0.42,
 0.20 and 0.09 [model]. So the choice must be made per coordinate, or per pair.
 
@@ -155,9 +167,9 @@ a radial term of the kind chapter 3 §3.2 repairs. So the level's half-width is 
 with no union over the sets S.
 
 What is proved today is weaker: the second term is at most ‖ẑ_S − z_S‖/√E_S by Cauchy–Schwarz, so
-(c·tan φ_S/√d_j + ‖ẑ_S − z_S‖/(‖y‖·√E_S))·‖y_j‖·‖Δ_j‖ is a δ-valid half-width [proved, unrefereed: Lemma 1.1 and
-Cauchy–Schwarz]. The gap between the two is the price of treating the coding error of the coordinates read as
-adversarial. The conjecture's missing steps are the dependence between the coordinates of a uniform vector, and the
+(c·tan φ_S/√d_j + ε̄/√E_S)·‖y_j‖·‖Δ_j‖ is a δ-valid half-width for one block, for any ε̄ ≥ ‖ẑ_S − z_S‖/‖y_j‖ that the
+reader holds: a stored norm, or √|S|·χ/‖y_j‖ for a bounded code [proved, unrefereed: Lemma 1.1 and Cauchy–Schwarz].
+The gap between the two is the price of treating the coding error of the coordinates read as adversarial. The conjecture's missing steps are the dependence between the coordinates of a uniform vector, and the
 mean of the coding error for a row aligned with the query.
 
 **Why this would be new, and what is not.** The mechanism, and a minimax separation between readers that use the
@@ -171,9 +183,10 @@ with deterministic remainders and no law for the gain.
 - **First randomised level, exact modes.** Today that level codes block 0 at 2 bits and bounds blocks 1 to 3 by
   Cauchy–Schwarz, and the uncoded blocks' term is 76% of the mean half-width over entrants for item queries and 81%
   for OOD ones (chapter 5 §5.6) [measured]. A fixed subset of an uncoded block is worse than nothing, which is why it
-  stays uncoded: at an eighth of the coordinates tan²φ is 8. A query-chosen eighth has tan²φ near 1.3, below the
-  break-even d_j/c² of chapter 5 §5.2 for every block. So the same 192 bits, spread over the largest |û_i| of all four
-  blocks, replace three Cauchy–Schwarz terms by one term in quadrature.
+  stays uncoded: at an eighth of the coordinates and 2 bits, tan²φ is 8. A query-chosen eighth has tan²φ near 1.3,
+  below the break-even d_j/c² of chapter 5 §5.2 for every block (1.5 for block 0 at c = 8, 2.0 to 4.5 for the
+  others). So the same 192 bits, spread over the largest |û_i| of all four blocks, replace three Cauchy–Schwarz terms
+  by one term in quadrature.
 - **Deeper randomised levels.** The same bytes buy a half-width 0.58 to 0.66 times today's at 1 to 2 bits a position
   [model], if Conjecture 1.4 holds.
 - **First deterministic level, approximate mode.** The statistical spread of a partly read level is the root of
@@ -200,7 +213,10 @@ with deterministic remainders and no law for the gain.
   survive. It changes the on-disk format of the levels it touches.
 - **Computed.** Per query and cluster, û per block (the rotation of Δ_j is already computed), a selection in O(n), and
   tables only for the chosen coordinates. No per-block scalars are decoded, which is what made coding every block at
-  56 B slower (chapter 8 §8.7).
+  56 B slower (chapter 8 §8.7). The selection is a cost per cluster opened, of the order of one to three centre
+  scores. It is not routing in the leaves study's sense, which is paid for every centre (14 to 34% of a query at
+  9.65M with 2,000-row clusters), but it grows as clusters shrink: at 1,000 rows a cluster it is n operations
+  against 1,000 rows' work, a few per cent, and it must be counted in any timing.
 - **Build.** A transposition of existing codes. No new fit.
 
 ### 1.5 The prize
@@ -215,8 +231,8 @@ with deterministic remainders and no law for the gain.
   rate–margin law's bits per halving (chapter 5 §5.3, test T5). Not computed.
 - **Approximate mode.** The codes of the first levels are 75%, 26% and 23% of a query's bytes at recall 0.95 on glove,
   yahoo and LAION text (`00-headroom-audit.md` §1.3, from `hierarchy/layered.md` §5.2 [measured]). If query order
-  reaches the same spread with 0.5 to 0.7 of the units, as the model with a decaying profile suggests, the prize is 8
-  to 35% of the bytes. This is a guess: it rests on a profile nobody has measured for this purpose and on the layout.
+  reaches the same spread with 0.5 to 0.7 of the units, as the model with a decaying profile suggests, the prize is 7
+  to 37% of the bytes. This is a guess: it rests on a profile nobody has measured for this purpose and on the layout.
 - **Stored vectors.** Not a prize. A query-ordered partial read of the f16 vector decides most candidates after a
   tenth to a half of the coordinates [model], but the coordinates read are scattered over all 24 cache lines of the
   row, and a choice by line of 32 coordinates captures only 0.60 of the energy in half the lines.
@@ -224,8 +240,8 @@ with deterministic remainders and no law for the gain.
 ### 1.6 Prior art, and the ruled-out chapter
 
 - **Balasubramanian, Bhandari and Kasiviswanathan, "Query-Dependent Reading for Quantized Inner-Product Estimation: A
-  Minimax Separation", arXiv:2610.24890, 17 October 2026** [cited: pages 1 to 14 read; its §6 and appendices not
-  read]. An encoder stores W·d bits about x in the unit ball; a reader probes R·d of them to estimate x·y; the risk is
+  Minimax Separation", arXiv:2610.24890, 17 October 2026** [cited: pages 1 to 14 read, that is the model, §4 and §5
+  to Theorem 5.2; its §6 and appendices not read]. An encoder stores W·d bits about x in the unit ball; a reader probes R·d of them to estimate x·y; the risk is
   d times the worst-case mean-squared error. Its Theorem 4.1: a reader whose addresses do not depend on the query,
   even if they depend on bits already returned, is equivalent to reading an R·d-bit message in full. Its Theorem 4.3
   and Corollary 4.4: that risk tends to 1/(4^R − 1) whatever W is, which is chapter 5's sphere bound t(R). Its
@@ -237,7 +253,7 @@ with deterministic remainders and no law for the gain.
   a risk near 2.8 at W/R = 4 and near 1.2 at W/R = 32 (read off the figure). The coordinate read of §1.2 gives 1.21
   at W/R = 4 for pairs that are not aligned [model], which is where an index's rows are; for aligned pairs a linear
   decoder is biased and theirs is not. They treat estimation only: no law for one row, no interval, no stop, no
-  search. The log(W/R) of their rates is Ξ(f) ≈ 2f·ln(1/f) at small f.
+  search. The log(W/R) of their rates is, in my reading, the 2f·ln(1/f) of Proposition 1.2 at small f.
 - **BOND** (de Vries et al., SIGMOD 2002) reads dimensions in decreasing query value with deterministic remainders, and
   **PDX-BOND** (Kuffo, Krippner, Boncz, 2025; [9] of `related-work.md`) orders them by the query's distance from the
   dimension's mean, in a vertical layout, and reports that a query-aware order can lose to sequential access on some
@@ -259,7 +275,8 @@ with deterministic remainders and no law for the gain.
 
 ### 1.7 Cheapest falsification
 
-No data is needed that the owner does not have, and no build.
+No data is needed that the owner does not have, and no build. All three bars are paired within one build (§0), so
+the 2 to 9% between seeds does not enter; a later claim in time would need three seeds and 1,000 queries.
 
 1. *One hour.* From any dump with Δ_V per (query, cluster) and the group's per-coordinate tables, compute for the
    16 B level the energy ι_u of each 4-bit unit for each query, and the share of Σ ι_u held by the first half of the
@@ -269,7 +286,8 @@ No data is needed that the owner does not have, and no build.
    GM/AM is above 0.75, the direction is dead for the deterministic levels.
 2. *Half a day.* On the 50k dump of chapter 5, recompute each entrant's half-width at the first randomised level under
    the proved interval with 192 query-chosen bits. **Bar:** the mean half-width falls by at least 15%, and the count
-   entering 96 B falls by at least the 2% that the three-block trial achieved (chapter 5 §5.6), without block scalars.
+   entering 96 B, on the same rows, falls by at least 10%. The three-block trial of chapter 5 §5.6 moved that count
+   by 2%, which no comparison across builds could have resolved.
 3. *The same dump.* The left-out share κ_Δ per (query, cluster) in build order and in query order, against the
    neighbours' measured slope. **Bar:** the slope falls with κ_Δ across pairs. If it does not, the fourth mechanism of
    §1.3 is dropped.
@@ -292,6 +310,30 @@ stored norm. The sound remainder uses ‖y‖² − ‖z_S‖², which needs the
 - The seed. As in chapter 3, the query must not depend on ω; the set S depends on ω through û, which the lemma allows.
 
 ## 2. Direction 2: the positional budget
+
+### 2.0 What the leaves study changes
+
+The leaves study (24 November 2026, LAION 9.65M, 1,000 queries, three builds an arm) reports that 2,000-row leaves
+inside 8,000-row clusters take 0.69 to 0.95 of today's rule's time at recall 0.9 to 0.95, tie with plain 2,000-row
+clusters on text queries, lose to them by 1.11 on image queries at recall 0.99, and cost exact k-NN 5 to 11%; that
+an earlier win for leaves from 100 queries and one build did not survive; and that with small clusters routing is 14
+to 34% of a query. Its author judged leaves not worth pursuing now. Three consequences for this direction.
+
+- **The tie is what the budget predicts.** In Model 2.2 a leaf and a smaller cluster buy the same label bits:
+  log₂ of the number of cells, however the cells are reached. They differ only in who pays. Flat small clusters score
+  every centre; leaves score the centres of opened parents and pay in layout. Nothing in the budget favours either,
+  so this direction does not propose leaves, and it has no argument that a cell beats a smaller cluster in rows.
+- **A summary read at query time is routing, and stored centres stop paying near 100-row cells.** A centre at 8 bits
+  a dimension costs as much as n/18.5 first-level rows: 28 rows at n = 512 and 42 at n = 768. A cell must hold
+  several times that for its centre to cost less than the rows it saves. So with centres, the usable part of the
+  budget ends near 4 to 5 bits (cells of 100 to 125 rows), which is where the study's small clusters and leaves
+  already are; the 2 to 3 times that Model 2.2 leaves beyond 64 cells cannot be reached that way.
+- **What remains is a bound and one test.** The bound: no arrangement inside a cluster is worth more than 9.5 bits a
+  row, and none helps a certificate (Proposition 2.1). The test: a cell summary that costs like a row, not like a
+  centre. A 16 to 20 B coded summary at the head of each block of b rows is scored by the row kernel from the tables
+  the cluster already has, with no centre product and no entry in the order. Its cost is 18.5/b B per row of every
+  opened cluster, 0.6 B at b = 31, and it must be charged in full. Chapter 6's open item 10 conjectures that such a
+  code cannot rank cells. If that conjecture holds, Direction 2 is closed for the approximate mode as well.
 
 ### 2.1 The idea
 
@@ -326,7 +368,7 @@ Theorem 6.20.2 gives the expected rows touched for recall r as at least
 
 with β_s the bits per row of any summaries read before a row is touched.
 
-Evaluated at N = 10⁶, k = 10 targets, r = 0.9, dimension 20 and clusters of 2,000 rows [computed] (`leaf.py`,
+Evaluated at N = 10⁶ with ten targets, r = 0.9, residual dimension k = 20 and clusters of 2,000 rows [computed] (`leaf.py`,
 `leaf2.py`; the first column reproduces chapter 6 §6.20's B_leaf of 85,084, 20,735 and 4,198 to within 0.03%):
 
 | ϑ_c | no positional information | 16 cells (4 bits) | 64 cells (6 bits) | all of position (9.5 bits) | position and 8 bits a row |
@@ -339,7 +381,7 @@ The measured factors are 2.1 to 3.8 for 16 cells and 5.1 to 8.3 for 64 cells wit
 (`00-headroom-audit.md` §2.4, from `hierarchy/theory.md` §4.1 [measured]). The model is within a factor 1.5 of both
 with nothing fitted but the dimension 20. Read with that caution, it says two things. **Position alone has 2 to 3
 times left beyond 64 cells**, so a finer tree is not where the remaining factor is. And **summary bits are worth more
-than position bits already spent**: one byte a row of cell-level information is a further 4 to 6 times in the model,
+than position bits already spent**: one byte a row of cell-level information is a further 4 to 7 times in the model,
 which is the direction of the measured gain from a cell's own spread (1.4 to 3.4 times, chapter 6 §6.23).
 
 **Conjecture 2.3** (the Gaussian leaf floor is extremal at equal bits). [conjecture] In the model of 2.2, among all
@@ -369,12 +411,13 @@ The undecided rows are runs, one per kept cell. The exact modes gain nothing (Pr
 
 ### 2.4 What the index would store and compute
 
-Cells of b rows cost one summary per cell. A centre at 8 bits a dimension is n/b bytes a row, 12 B at n = 768 and 64
-cells of 31 rows, which is most of a first-level row. A summary coded as a row (16 to 20 B) is about 0.6 B a row, and
-chapter 6's open item 10 conjectures that such a code cannot rank cells; that conjecture was made for a 20 B code
-whose error was measured on rows, whose residuals are about twice as long as a cell centre's offset, so it is worth
-one measurement. The build adds one small k-means per band. The layout changes the order of rows inside a cluster
-and nothing in a row's stream.
+Cells of b rows cost one summary per cell. A centre at 8 bits a dimension is n/b bytes a row: 25 B at n = 768 and
+cells of 31 rows, more than a first-level row, and 6 B at cells of 125 rows. A summary coded as a row (16 to 20 B) is
+about 0.6 B a row at cells of 31 rows, and chapter 6's open item 10 conjectures that such a code cannot rank cells.
+That conjecture was made for a 20 B code whose error was measured on rows, whose residuals are about twice as long
+as a cell centre's offset in Model 2.2 [model], so it is worth one measurement. The build adds one small k-means per
+band. The layout changes the order of rows inside a cluster and adds one pseudo-row per block; the leaves study's 5
+to 11% on exact k-NN is the cost to expect from any such reordering until the band-major form is shown to avoid it.
 
 ### 2.5 The prize
 
@@ -383,6 +426,12 @@ position alone is 11 to 32 times in the model, so 2 to 3 times is left; the clai
 to 36 times (`00-headroom-audit.md` §2.4), which includes the realisation that nothing stored can know. The audit
 ranks this lever first by ceiling, and it grows with N because n̄ ∝ √N. In bytes at 1M the first-level codes are 23 to
 75% of a query (§1.5), so a factor 5 in rows is at most 18 to 60% of the bytes.
+
+**In time the demonstrated prize is nil against smaller clusters** (leaves study, §2.0): the rows saved by cells are
+also saved by clusters of the same size, down to about 1,000 rows, where routing takes over. So the only prize this
+direction can still claim is the 2 to 3 times in rows that the model leaves below 64 cells, less the block heads'
+0.6 B a row (3% of a first-level row), and only if a coded head ranks cells. That is a guess resting on a model
+that is optimistic one level below the clusters (chapter 6 §6.19).
 
 ### 2.6 Prior art, and the ruled-out chapter
 
@@ -396,11 +445,21 @@ were rejected for the exact path's per-cluster work; cells have none.
 
 ### 2.7 Cheapest falsification
 
-On exact scores of one dataset, in numpy: for the first 30 clusters a query, split each cluster into 4, 16 and 64
-cells (a) freely and (b) inside 8 key bands, and record the share of within-cluster score variance the cell means
-explain, and the rows to recall 0.9 with the cell key μ + 3σ. **Bars:** the explained shares follow 1 − 4^(−b/k) for
-one k within 20%, which tests Model 2.2; and (b) reads at most 1.15 times the rows of (a), which tests the band-major
-layout. If (b) fails, the direction returns to §6.23's verdict.
+In numpy, on exact scores and the stored codes of one build, for the first 30 clusters a query.
+
+1. *The block head (paired, one build).* Split each cluster into cells of about 31 rows, code each cell's mean
+   residual with the group's 16 B level, and compare the coded estimate of q·(cell mean − m_c) with its exact value.
+   **Bar:** the code explains at least 0.7 of the variance of the cell means' scores over the cells of a cluster, on
+   OOD queries as well. Below 0.5 the open item 10 of chapter 6 stands and the direction is closed.
+2. *The model (paired, one build).* The share of within-cluster score variance that cell means explain at 4, 16 and
+   64 cells. **Bar:** the shares follow 1 − 4^(−b/k) for one k within 20%.
+3. *The band-major layout (two partitions).* Cells cut freely against cells cut inside 8 key bands, rows to recall
+   0.9 with the cell key μ + 3σ. This compares partitions, so it needs three seeds and 1,000 queries; **bar:** the
+   banded cells read no more than 1.15 times the free cells' rows in the mean over seeds, which is the resolution.
+
+Only if all three pass is a build worth asking for, and its bar is set by the leaves study: at least 20% less time
+than plain clusters of the best size, on three seeds and 1,000 queries of each kind, with exact k-NN no slower than
+3%.
 
 ### 2.8 Other metrics
 
@@ -411,8 +470,9 @@ tree's levels, which holds for inner products and, with the row's norm in the ke
 
 The model matches two measured points and is otherwise unverified, and chapter 6 §6.19 found the tree law optimistic
 by 1.5 to 4 times one level below the clusters. The summaries' cost may eat the gain at 1M, as the centres did. The
-remaining factor from position is small. And the lever is another lens's main subject; this section adds the budget,
-not the hierarchy.
+remaining factor from position is small. The leaves study has already found the nearest built relative of this
+design level with smaller clusters in time and worse for exact k-NN, and a first win for leaves there was noise. And
+the lever is another lens's main subject; this section adds the budget, not the hierarchy.
 
 ## 3. Direction 3: the reader's floor
 
@@ -453,14 +513,15 @@ memory].
 after level ℓ exactly when its posterior chance P(s ≥ t | read) is below a level p*_ℓ(λ), found by backward
 recursion; in the notes' terms ψ becomes ψ_ℓ = Φ̄⁻¹(p*_ℓ). The gap: that the continuation set is an interval of the
 posterior mean is observed in every computed case and not proved. Computed for the stream of chapter 0 (2 B key,
-levels to 256 B, then 1,536 B) with an assumed schedule of explained shares, ψ_ℓ is flat over the early levels and
-falls by about one unit before the 160 B and 256 B levels and by two before the stored vector [model]. That is the
-shape of the offset dial of chapter 6 §6.18, here derived from the cost to go.
+levels to 256 B, then 1,536 B) with an assumed schedule of explained shares, ψ_ℓ is flat over the first four
+deterministic levels, falls by half a unit to one unit over the randomised levels, and by about two before the stored
+vector [model] (`seqtest.py`). That is the direction of the offset dial of chapter 6 §6.18, here from the cost to go.
 
 **Proposition 3.3** (a bytes–margin floor). [sketch: gap named] Let a reader drop rows with score t with probability
 at most β. A row at margin u below t that is dropped with probability at least ½ has, at its stopping time, read
 information T with E[T/(V(V − T))] ≥ (ln(1/β) − ln 4)/u², V = Σ ι_i. So its bytes are at least those at which the
-query-ordered information curve leaves a variance of about u²/(2·ln(1/β)). The argument is Wald's inequality between
+query-ordered information curve leaves a variance of about u²/ln(1/β), and u²/(2·ln(1/β)) for a row that is dropped
+almost surely, which is the built rule's u ≥ ψ·σ̂ at ψ² = 2·ln(1/β). The argument is Wald's inequality between
 a bridge to t and a bridge to t − u, whose divergence up to information T is u²T/(2V(V − T)). The gap: Jensen's step
 needs the cost as a convex function of T/(V − T), and the statement is per row where the notes' miss rate is per
 query. It is the rate–margin law of chapter 5 §5.3 as a lower bound, and the built rule's shape meets it.
@@ -473,8 +534,8 @@ That reader is computable from a dump, which gives the built rule a measured dis
 
 ### 3.3 to 3.9 in brief
 
-- *Mechanism.* None new at the reader. One ψ against the optimal ψ_ℓ: 5.2 to 8.5% more bytes at equal misses with the
-  bar 3 spreads above the cluster mean, and no difference within the grid's 1% at 4 spreads [model] (`seqtest.py`).
+- *Mechanism.* None new at the reader. Against one ψ, the optimal ψ_ℓ reads 5.2 to 8.5% fewer bytes at equal misses
+  with the bar 3 spreads above the cluster mean, and the same within the grid's 1% at 4 spreads [model] (`seqtest.py`).
   §6.12 measured one ψ within 0 to 4% of the best pair on glove and yahoo and 14 to 17% on LAION text.
 - *Store and compute.* Nothing stored. One table of ψ_ℓ per query class.
 - *Prize.* 5 to 9% of bytes in the model; the measured LAION figure suggests up to 15% on OOD queries. The larger
@@ -485,8 +546,10 @@ That reader is computable from a dump, which gives the built rule a measured dis
   Theorem 2.6.1 is the exact-mode counterpart.
 - *Cheapest falsification.* On the per-row dumps of chapter 6 Part II, bin rows by level, (t̂ − â)/σ̂ and ζ_c, estimate
   the neighbour share of each bin, and compute the frontier of rows passed against neighbours kept. **Bar:** rule
-  (6.7) is within 10% of the frontier on all five indexes. If it is, the reader is closed; if not, the frontier is
-  the new rule.
+  (6.7) passes no more than 1.15 times the frontier's rows at equal neighbours kept, on all five indexes. The
+  comparison is paired within a build, but the dumps hold 100 queries, about 1,000 neighbours, so a gap under 15%
+  is not resolved and the frontier must be fitted on half the queries and scored on the other half. If the bar is
+  met, the reader is closed; if not, the frontier is the new rule, to be confirmed on 1,000 queries.
 - *Other metrics.* The model is about a sum of independent parts and does not see the metric.
 - *Risks.* The data are not Gaussian and a neighbour's error is not a typical row's, so the theorem may describe a
   reader nobody runs. The frontier test does not depend on the model.
@@ -505,9 +568,9 @@ rest become one question with two rates.
 **Proposition 4.1** (choices that do not use the query are worth nothing). [proved, unrefereed; the argument is
 Theorem 4.1 of arXiv:2610.24890 [cited], moved from mean-squared error to sound certificates] Let a reader read at
 most B bits of a row's stored record, choosing each address from the bits already returned and not from the query.
-Then there is an encoder with a B-bit message, read in full, for which the set of rows consistent with what was read
-is the same for every row. So every floor of chapter 2 at B bits holds for such a reader, whatever the size of the
-record.
+Then there is an encoder with a B-bit message, read in full, that gives the reader the same transcript for every row,
+and hence the same set of rows consistent with it. So every floor of chapter 2 at B bits holds for such a reader,
+whatever the size of the record.
 
 *Proof.* The reader's addresses form a decision tree that does not involve the query. The encoder runs the tree on
 its own record and stores the B bits returned. A reader of that message holds the same transcript, and the set of
@@ -569,24 +632,27 @@ Proposition 1.8.3 is vacuous for large families of read sets (§1.6).
   rejected for that reason (chapter 6 §6.27).
 - **Moment bounds on a block's maximum** (max ≤ the ℓ_p norm of the block's scores). Sound, within a factor b^(1/p) of
   the maximum for b rows, and they need the block's p-th moment tensor, which is larger than the block.
-- **A near-duplicate leader with followers coded by difference.** At cosine 0.95 the difference has norm 0.32, so its
-  Cauchy–Schwarz term is wider than a cluster's.
+- **A near-duplicate leader with followers coded by difference.** At cosine 0.95 the difference has norm 0.32, about
+  a cluster's rms residual (0.38 at 1M, chapter 4 §4.4), so its Cauchy–Schwarz term is no narrower than a cluster's.
 
 ## 6. Ranking, and what I would do first
 
 1. **Direction 1.** The only reader-side lever that is not closed, with one lemma proved, a universal constant, a
    mechanism in both exact and approximate modes, and a published neighbour that confirms the idea and leaves the
    index's regime open. Its prize is moderate and capped where measured, and its cost is a layout change.
-2. **Direction 2.** The largest prize in rows, but the lever is known and mostly spent at 64 cells; the new part is
-   the budget, which says where not to dig, and one layout.
-3. **Direction 3.** Small prize, low cost, and it ends a line of questions with a theorem and one measurement.
+2. **Direction 3.** Small prize, low cost, and it ends a line of questions with a theorem and one measurement.
+3. **Direction 2.** Before the leaves study I had this second, for the size of its prize in rows. After it, the design
+   has no case against smaller clusters, and what the direction offers is a bound (position is worth 9.5 bits and
+   nothing to a certificate), an explanation of the tie, and one paired test of a summary that costs like a row.
 4. **Direction 4.** Pure theory in support of 1, with a competitor.
 
-First, three computations on dumps the owner already has, about a day together: the Lorenz curves and GM/AM of §1.7
-item 1, the explained share by cell depth with and without key bands of §2.7, and the frontier of §3.3. Each has a bar
-that kills or keeps its direction, and none needs a build. If §1.7 item 1 clears its bar on OOD queries, the next step
-is §1.7 item 2 on the 50k dump and a referee for Lemma 1.1, which is short enough to check in an hour. I would not
-start Direction 4 until Direction 1 has cleared its first bar.
+First, three paired computations on dumps and codes the owner already has, about a day together and with no build:
+the Lorenz curves and GM/AM of §1.7 item 1, the frontier of §3.3, and the block-head test of §2.7 item 1. Each has a
+bar that kills or keeps its direction, and each compares two readings of the same rows, so the 2 to 9% between
+k-means seeds does not blur it. If §1.7 item 1 clears its bar on OOD queries, the next step is §1.7 item 2 on the
+50k dump and a referee for Lemma 1.1, which is short enough to check in an hour. I would not start Direction 4
+until Direction 1 has cleared its first bar, and I would not ask for any build under Direction 2 unless all three
+items of §2.7 pass.
 
 ## 7. Outside the lens
 
