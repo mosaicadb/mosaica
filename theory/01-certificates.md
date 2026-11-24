@@ -29,7 +29,7 @@ those can be wrong, but only with a small probability over ω.
 §1.8 links the two parts. Knowing a row's cluster is worth at most log₂K ≈ 10 bits of that row's code (Proposition
 1.8.2), and a summary shared by N_g rows at most its size over N_g bits per row, so the investment has to go into
 per-row codes. The measurements agree. At a 1% answer, the Part II steps leave about 90–95% of rows undecided for OOD
-queries (text prompts) and about half for in-distribution ones (corpus rows; Editor's query 3 records the spread, and
+queries (text prompts) and about half for in-distribution ones (item queries; Editor's query 3 records the spread, and
 one source that gives 22%). Part I comes first, although a query runs Part II first, because the per-row
 certificate is the central idea and the cluster-level steps make most sense once the reader knows what they save
 (figure 1.2).
@@ -163,9 +163,9 @@ read.
 - Bounding Δ·r in place of the full coding error q·e tightened the bounds about threefold on the BioCLIP-2 sample of
   `research/origins/FINDINGS.md` §4, which names no script for this figure.
 - Taking the item scale and the residual norm from the key cut per-row bytes by 1–8%
-  (`research/per-item-code/REPORT.md`, `run2.py`; BioCLIP-2 1M with 200 in-distribution queries (corpus rows) and 369
+  (`research/per-item-code/REPORT.md`, `run2.py`; BioCLIP-2 1M with 200 in-distribution item queries and 369
   OOD ones (text prompts), and four other datasets).
-- Using α* at every deterministic level cut per-row bytes by 9 / 7 / 4 / 2% for in-distribution queries (corpus rows)
+- Using α* at every deterministic level cut per-row bytes by 9 / 7 / 4 / 2% for in-distribution item queries
   and 7 / 6 / 4 / 2% for OOD queries (text prompts) at answers of 0.01 / 0.1 / 1 / 5%
   (`research/combined-design/REPORT.md`, numpy prototype `core.py`, 1M BioCLIP-2, 200 and 369 queries).
 - A native variant that shared tables across clusters by setting α = 0 read 40–46% more bytes
@@ -455,8 +455,8 @@ energy across the levels.
 The bounds of §1.2 hold for any code that stores ν_ℓ ≥ ‖D_ℓ⁻¹e_ℓ‖. This section describes the codes the index uses:
 the deterministic levels, the randomised levels of chapter 3, and the scalars stored with them.
 
-**The deterministic levels.** The first six levels end at 4, 8, 12, 16, 24 and 32 bytes per row. They code z̃/η, the
-row's stored coordinates divided by the **item scale**
+**The deterministic levels.** The six deterministic levels code z̃/η, the row's stored coordinates divided by the
+**item scale**
 
     η = ‖r‖/√(Σλ),
 
@@ -485,11 +485,12 @@ rotation, a block's coding error is orthogonal to the block y_j, has length ‖y
 random direction. The constants are in chapter 3.
 
 **The stored scalars.** The first randomised level stores ‖y_j‖ per block in 8 bits, and each rise of a block stores
-the estimator's scale κ_j in 4 or 8 bits and tan φ_j in 4 bits. Every one is rounded up: the encoder rounds up against
-the stored tables, and the build asserts for every row, level and block that the decoded ‖y_j‖ and tan φ_j are at
-least the true values; values off the grids escape to exact floats. Rounding up is safe by chapter 3's Theorem 3.18:
-the probability that the randomised error exceeds x is non-decreasing in each block's scale, so a larger stored scale
-only widens the bound (Theorem 3.19 applies this per row). The tables are fitted to round up with the least excess,
+the estimator's scale κ_j in 4 or 8 bits and tan φ_j in 4 bits. ‖y_j‖ and tan φ_j are rounded up: the encoder rounds
+up against the stored tables, and the build asserts for every row, level and block that the decoded ‖y_j‖ and tan φ_j
+are at least the true values; values off the grids escape to exact floats. Rounding these up is safe by chapter 3's
+Theorem 3.18: the probability that the randomised error exceeds x is non-decreasing in each block's error scale, so a
+larger stored scale only widens the bound (Theorem 3.19 applies this per row). The rounding of κ_j is covered by a
+deterministic term (below). The tables are fitted to round up with the least excess,
 and each 256-entry table is the product of two 16-entry tables indexed by the two nibbles of the code, so decoding is
 two byte permutes and a multiply.
 
@@ -534,12 +535,12 @@ random term.
 
 Chapter 2 proves **floors**: lower bounds on the mean half-width E h of any sound certificate with a given number of
 stored bits. This section measures the codes of §1.4 against them and says where the gap lies. With γ_i and κ_k as in
-chapter 0, the two floors are:
+chapter 0, and for Gaussian r, Δ Gaussian and independent of r, and a message of at most B bits, the two floors are:
 
-- the **proved floor**, Corollary 2.3 [proved, refereed]: for Gaussian r and a message of at most B bits, every sound
-  certificate has E h ≥ κ_k·(γ₁⋯γ_k)^(1/2k)·2^(−B/k) for every k;
-- the **water-filling floor**, Conjecture 2.14: E h ≥ Σ_i √min(γ_i, θ), with θ the water level for B. Chapter 2 proves
-  it under the Gaussian model (Theorem 2.24, §2.9a).
+- the **volume floor**, Corollary 2.3 [proved, refereed]: every sound certificate has
+  E h ≥ κ_k·(γ₁⋯γ_k)^(1/2k)·2^(−B/k) for every k with γ_k > 0;
+- the **water-filling floor**, Theorem 2.24 [proved, refereed] (formerly Conjecture 2.14): E h ≥ Σ_i √min(γ_i, θ),
+  with θ the water level for B.
 
 **The randomised quantiser.** [computed] A search over the ratio of successive steps at every depth, on Gaussian blocks
 of 128 and for the six rise schedules in use, found halving optimal in every case. At one rise of 2 bits the code's
@@ -549,9 +550,10 @@ unequal steps do not recover it.
 
 **The deterministic levels against the floors.** [computed] With real residuals, Gaussian offsets and every stored bit
 counted, the deterministic levels on BioCLIP-2 sit at 1.34–1.37 times the water-filling floor before the changes of
-`research/per-item-code/REPORT.md` and 1.17–1.21 times after, which is 1.60–1.86 and 1.42–1.66 times the proved floor.
+`research/per-item-code/REPORT.md` and 1.17–1.21 times after, which is 1.60–1.86 and 1.42–1.66 times the volume floor.
 On BioCLIP-2.5 (n = 1,024) the figures are 1.30–1.31 and 1.17–1.18 against the water-filling floor and 1.58–1.78 and
-1.44–1.65 against the proved one. Chapter 2 §2.9 gives the same figures with the item-offset profile's rows beside them.
+1.44–1.65 against the volume floor. The water-filling figures were computed while that floor was still Conjecture
+2.14. Chapter 2 §2.9 gives the same figures with the item-offset profile's rows beside them.
 
 At the early levels most of the gap was stored scalars and not the shape of the quantiser. What remains is the
 per-coordinate scalar quantiser's loss against the rate–distortion bound (1.13–1.46 times) and, at the deep levels, the
@@ -560,11 +562,13 @@ depth 3 and beyond [conjecture]; it is not built.
 
 No floor is proved for the real data, for five reasons: the residuals are non-Gaussian; the offsets were taken
 diagonal in the residual basis; queries are neither Gaussian nor independent of rows; the shared local bases (about 600
-bits per row at 1M) are not counted; and the stored m·e scalar is information about r.
+bits per row at 1M) are not counted; and a stored scalar m·e, the centre's product with the coding error, is
+information about r.
 
 **Structure beyond second order.** The floors use only second moments. A code could also exploit the negentropy J,
 how far the residuals' law is from a Gaussian with the same covariance. Held-out cross-entropy under explicit models
-bounds J from below; the possible gain is a few per cent (Measured).
+bounds J from below; modelling it would save at most 3–8% of bytes read on the BioCLIP sets and under 1% on the text
+sets (Measured).
 
 *Status and sources.*
 
@@ -572,25 +576,26 @@ bounds J from below; the possible gain is a few per cent (Measured).
 - The floors comparison: `research/per-item-code/REPORT.md` (`floor2.py`). Chapter 2's Editor's queries 12 and 17 say
   what `floor2.py` measures and which "before" it uses.
 - The referee (`research/proofcheck/REFEREE.md`, "Headline claim") checked an earlier version of this comparison,
-  narrowed it, and listed the five reasons above. [computed] Agent 1's escape code sits 1.36–1.42 times above the
-  proved bound at 96–576 B, but only on synthetic Gaussian residuals with diagonal spectra and independent Gaussian
+  narrowed it, and listed the five reasons above. [computed] The escape code of an early design study (agent 1 in the
+  sources) sits 1.36–1.42 times above the volume floor at 96–576 B, but only on synthetic Gaussian residuals with diagonal spectra and independent Gaussian
   offsets, and the earlier scalar code sat 1.5–1.7 times above it at 96–192 B and 2.7–9 times beyond. Ratios that
   divided a certificate using three stored scalars by a floor that did not count them were corrected from
   1.40 / 1.36 / 1.36 / 1.41 / 1.55 / 2.02 to 1.61 / 1.52 / 1.49 / 1.51 / 1.65 / 2.11. Editor's query 4 separates these
   ranges from the ones above.
 - Structure beyond second order: `research/embedding-entropy/REPORT.md`.
 
-*Measured* [measured] (`research/embedding-entropy/REPORT.md`). Structure beyond second order is worth a few per cent
-at most.
+*Measured* [measured] (`research/embedding-entropy/REPORT.md`). Structure beyond second order is worth at most 3–8% of
+bytes read on the BioCLIP sets and under 1% on the text sets.
 
 - On BioCLIP-2 (n = 768, 200k) J is 80 bits per row, and modelling it would lower the floor by a factor of 0.93, or 0.89
   with an ICA rotation. A usable code at matched distortion saves 1.9–4.0% of bits, a finer Gaussian mixture about 9%,
   and prediction from neighbours 3.5%. On BioCLIP-2.5 the floor factor is 0.83 (0.79) and the usable saving 4.9–10.4%.
 - On GloVe, NYTimes, ada-002 and text-embedding-3-large every marginal or scale model saves under 1%. The heavy tails of
   the image embeddings are almost entirely per-cluster and per-row scale variation.
-- Bytes read would fall by at most 3–8% on BioCLIP and under 1% on the text sets. By the same cost law, closing the
-  escape code's 1.36–1.42× quantiser gap (the referee's figure for agent 1's code, not the fixed-rate code as built)
-  is estimated to be worth 1.3–1.6 times in bytes [conjecture].
+- Bytes read would fall by at most 3–8% on BioCLIP and under 1% on the text sets. By the report's cost law, which
+  turns bits saved into bytes read and gives these figures, closing the escape code's 1.36–1.42× quantiser gap (the
+  referee's figure for the early study's code, not the fixed-rate code as built) is estimated to be worth 1.3–1.6
+  times in bytes [conjecture].
 
 ### 1.6 Soundness of rounding in the integer kernel
 
