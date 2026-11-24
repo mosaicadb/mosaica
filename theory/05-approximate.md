@@ -15,7 +15,8 @@ models (§5.1), the stop is a heuristic (§5.8) and the level width is fitted (�
 measurement. ψ = ∞ is handed to the exact query.
 
 **The caller's multiplier ψ.** A unit (a cluster, or a row at a level) with estimate â and spread σ̂ is read further
-when â + ψσ̂ ≥ t̂ (chapter 0, §0.7); for a cluster â = μ_c and σ̂ = σ_c(q). A larger ψ reads more and misses less. The levels' own dial ψ0 is tied to ψ in §5.9a.8.
+when â + ψσ̂ ≥ t̂ (chapter 0, §0.7); for a cluster â = μ_c and σ̂ = σ_c(q). A larger ψ reads more and misses less. The
+levels' own dial ψ0 is tied to ψ in §5.9a.8.
 
 **Three parts.** Part I (§5.1–5.8a) asks which clusters to read and when to stop: under models the best order reads
 clusters by expected neighbours per row, the linear rules μ_c + ψσ_c are its tangents, and an order must be invariant
@@ -355,7 +356,8 @@ linear rule in σ_c(q) are invariant, while O0 for q′ equals b·(μ_c + (ξ₀
 *Proof.* v·x = v·m_c + v·(x − m_c), and the variance of v·x over the rows of c is vᵀΣ_c v = 0, so v·x = v·m_c = β for
 every row. The rest is substitution. Renormalising q′ is a further positive scaling. ∎
 
-Here v is a component along the modality gap and b scales down the component where images vary. An order should be a function of the invariants ζ_c, σ_c(q)/σ_μ(q) and n_c.
+Here v is a component along the modality gap and b scales down the component where images vary. An order should be a
+function of the invariants ζ_c, σ_c(q)/σ_μ(q) and n_c.
 
 **Proposition 5.15** (O2 from O3). Let B be the covariance over clusters of the centres, so σ_μ(q)² = qᵀBq. Assume
 (A1) Σ_c = ρ_c'²·W for one shape matrix W with ρ_c' ∝ rad_c, and (A2) qᵀWq = κ²·qᵀBq for the queries of interest.
@@ -391,25 +393,25 @@ a check. Scripts are in `scripts/`, and the tables are
   the spread of μ_c over clusters falls from 0.075 to 0.021 while ξ₀·rad_c does not, and the radius decides the order.
   At 1.6% of rows on LAION text: O0 with ξ₀ = 0.5 fitted on corpus rows 0.48 (27 of 100 queries at recall 0), ξ₀ = 0.1
   0.81, faiss at the same cluster count 0.82, faiss with 4,096 clusters 0.93.
-- **Invariant orders recover it.** Recall at 1.6% on LAION text / LAION item queries (held out): O0 .481 / .931; O2 with ξ′ = 0.4
-  .812 / .931; H r16 .854 / .935; the threshold order with rank-16 Σ .856 / .906; the threshold order with exact Σ
-  .862 / .929. ξ′ and H's constants were chosen by leave-one-dataset-out, so they are validated, not derived.
+- **Invariant orders recover it.** Recall at 1.6% on LAION text / LAION item queries (held out): O0 .481 / .931; O2 with
+  ξ′ = 0.4 .812 / .931; H r16 .854 / .935; the threshold order with rank-16 Σ .856 / .906; the threshold order with
+  exact Σ .862 / .929. ξ′ and H's constants were chosen by leave-one-dataset-out, so they are validated, not derived.
 - **The threshold order needs an accurate spread.** How τ_k is set barely matters (model, running and true within
   0.005); a Student-t correction lowers recall; with rank-16 Σ the order loses on LAION's item queries (held out), as
   Theorem 5.13 predicts.
 - **The exceedance rate is not a function of ζ alone.** At equal ζ, clusters in the top rad tercile hold 1.6 to 3.8
   times more rows above τ_k than the bottom tercile on four of five datasets, so M3 fails there; H's rad term corrects
   part of it. For the same reason a spread calibrated once per index (σ̃² = a·σ̂²_r + b·σ_μ(q)²·rad_c² + c₀·σ_μ(q)²,
-  ranked by μ_c + 3.3σ̃) matches H r16 on average but loses up to 0.007 on LAION's item queries. Every order built from (μ, σ)
-  stays about as far from the clairvoyant order (.97 to .99 at 1.6%).
+  ranked by μ_c + 3.3σ̃) matches H r16 on average but loses up to 0.007 on LAION's item queries. Every order built from
+  (μ, σ) stays about as far from the clairvoyant order (.97 to .99 at 1.6%).
 - **A shared basis is not enough.** At LAION 1M every order pays q·m_c (256k multiply-adds); H r16 adds 4.1M and H r4
   1.0M. A shared basis of 16 to 128 global directions costs about 1/60 of H r16 but reaches only O2's recall, because
   it spans 39 to 55% of the residual variance; 2 to 4 of each cluster's own directions on top recover H r4's recall.
 - **A global stop beats a fixed probe count.** Thresholding a calibrated probability across queries gains +0.017 to
-  +0.043 recall at 0.5% scanned and up to +0.028 at 1.6%. A rad-aware model ln p = g(ζ) + β ln(rad_c/median rad),
-  fitted by a Poisson fit on plain and shifted corpus pseudo-queries (a 65-value table), gains +0.035, +0.024, +0.015
-  at 0.5, 1.6, 6.3% (mean of five datasets), and stopping each query at predicted recall r gives .932 (item queries, held out) and
-  .923 (text) at r = 0.9, with 18% of queries below r.
+  +0.043 recall at 0.5% scanned and up to +0.028 at 1.6%. A rad-aware model ln p = g(ζ) + β ln(rad_c/median rad), fitted
+  by a Poisson fit on plain and shifted corpus pseudo-queries (a 65-value table), gains +0.035, +0.024, +0.015 at 0.5,
+  1.6, 6.3% (mean of five datasets), and stopping each query at predicted recall r gives .932 (item queries, held out)
+  and .923 (text) at r = 0.9, with 18% of queries below r.
 - **ξ′ estimated from the corpus** came out 2 to 3 times too low.
 
 ### 5.8 The order and the stop as built
@@ -427,10 +429,10 @@ multiplier is 3.
    and 1 until two rows are scored); the small clusters of the direct batch (item 5) have no σ_c and give none. The
    order does not depend on ψ.
 3. **Stream and window.** A stream keyed by μ_c + ψ_o rad_c √(qᵀC̄q / tr C̄), with C̄ = Σ_c n_c Σ_c / N the pooled
-   within-cluster covariance, feeds a window of 8 clusters whose σ_c is computed, the clusters **priced** (a cluster whose σ_c would cost more
-   than reading it directly keeps the stand-in rad_c·√(qᵀC̄q / tr C̄) in its place). The stream is re-keyed when the
-   rows behind the estimate have doubled, at most about 17 times a query. This stand-in is invariant under
-   Theorem 5.14's shift, where rad_c‖q‖/√n was not.
+   within-cluster covariance, feeds a window of 8 clusters whose σ_c is computed, the clusters **priced** (a cluster
+   whose σ_c would cost more than reading it directly keeps the stand-in rad_c·√(qᵀC̄q / tr C̄) in its place). The
+   stream is re-keyed when the rows behind the estimate have doubled, at most about 17 times a query. This stand-in is
+   invariant under Theorem 5.14's shift, where rad_c‖q‖/√n was not.
 4. **Stop.** The query stops when the window's largest μ_c + (δ_q + ψρ_q)σ_c(q) is below t̂. ψ is the caller's dial
    and ψ = ∞ is the exact query.
 5. **Reads.** A **direct** read scores every visible row of a cluster from its stored vector; a read on the **index
@@ -556,9 +558,10 @@ section states the statistical rule that drops them (figure 5.2), derives a leve
 (rule 1), and shows what a stage that explains little of a cluster's variance must lose.
 
 **The rule.** The index holds, for every row of a cluster, ever finer descriptions: the centre and spread, the key, a
-code at each level and the stored vector. Each gives an estimate â of the row's score and leaves a residual of spread
-σ̂ (the read rule of the opening). For a row at deterministic level ℓ of group g, â is the midpoint of its certified interval and σ̂ = ρ_{g,ℓ}·h, h the certified half-width's code term;
-the row passes when min(certified upper bound, â + ψσ̂) ≥ t̂. A stored vector has σ̂ = 0.
+code at each level and the stored vector. Each gives an estimate â of the row's score and leaves a residual of spread σ̂
+(the read rule of the opening). For a row at deterministic level ℓ of group g, â is the midpoint of its certified
+interval and σ̂ = ρ_{g,ℓ}·h, h the certified half-width's code term; the row passes when min(certified upper bound, â +
+ψσ̂) ≥ t̂. A stored vector has σ̂ = 0.
 
 Its derivation [model]: reading a unit costs c_u per row and wins rows above the final threshold; with a normal
 residual the chance is Φ̄((t̂ − â)/σ̂), so greedy recall per cost is a threshold on (t̂ − â)/σ̂, the rule with
@@ -578,11 +581,12 @@ error is not aligned with the query and the coordinates are independent,
 
 the inverse participation ratio of the level's per-coordinate terms: 1/n when they are equal. [model]
 
-The bound h is chapter 1's Proposition 1.2.1 (weighted Cauchy–Schwarz, for positive diagonal D), and the weights are those of chapter 1, §1.2. Chapter 1's model "Deterministic and randomised widths" (§1.2) compares
-Σ_i a_i with √(Σ_i a_i²) for the same terms.
+The bound h is chapter 1's Proposition 1.2.1 (weighted Cauchy–Schwarz, for positive diagonal D), and the weights are
+those of chapter 1, §1.2. Chapter 1's model "Deterministic and randomised widths" (§1.2) compares Σ_i a_i with √(Σ_i
+a_i²) for the same terms.
 
-*Derivation.* E(Δ·e_vec)² = Σ_i Q_i v_i = Σ_i a_i². E‖DΔ‖² = Σ_i D_i²Q_i = Σ_i a_i and E‖D⁻¹e_vec‖² = Σ_i v_i/D_i² = Σ_i a_i,
-and E h² is taken as the product of these, (Σ_i a_i)². The gap is that product step, which assumes the two norms
+*Derivation.* E(Δ·e_vec)² = Σ_i Q_i v_i = Σ_i a_i². E‖DΔ‖² = Σ_i D_i²Q_i = Σ_i a_i and E‖D⁻¹e_vec‖² = Σ_i v_i/D_i² = Σ_i
+a_i, and E h² is taken as the product of these, (Σ_i a_i)². The gap is that product step, which assumes the two norms
 uncorrelated (Editor's query 5).
 
 Everything in (5.6) is the build's own: no query, fit or machine enters. It is checked against measurement below.
@@ -826,9 +830,9 @@ where the plain rule at the same dial keeps 0.22 to 0.95.
   at ψ0 = 2 / 3 it keeps 0.918 / 0.975, 0.918 / 0.972, 0.976 / 0.992, 0.969 / 0.985 and 0.964 / 0.981 of the true ten
   (iNaturalist at 12 and 1 groups, yahoo, LAION at 64 and 8); at a kept share of 0.9 it sends between 4% fewer and 7%
   more rows to stored vectors than the most efficient rule tried, Y = β_h·max(t − μ_c, 0) + ψ0·√ϑ·σ̂ with the
-  coefficient of the height β_h = 1 − ϑ (the source writes κ) (`psi_eff.py`, `kappa_check.py`). Under filters it holds under random-25 and region-25, but it reads
-  1.4 to 2.5 times the plain rule's rows under an in-cluster bottom quarter and about twice under a top quarter on
-  LAION.
+  coefficient of the height β_h = 1 − ϑ (the source writes κ) (`psi_eff.py`, `kappa_check.py`). Under filters it holds
+  under random-25 and region-25, but it reads 1.4 to 2.5 times the plain rule's rows under an in-cluster bottom quarter
+  and about twice under a top quarter on LAION.
 - *With ζ and ϑ from the whole cluster* ((5.8) at m = 1 with the shift taken as mean(e), measured before the build
   took the corrected shift of §5.9a.4, so none of these figures is of the rule as now built; `width_checks.py
   --whole`): under a bottom quarter the rule becomes the plain rule (2,160 / 2,321 / 2,844 rows against the plain
@@ -902,15 +906,15 @@ section); the measurements of §5.9a.3 were made with mean(e) (Editor's query 18
 
 *What the lemma does not cover.* No statistic of the visible rows is invariant, and in particular not σ̂, which (5.8)
 takes from the visible sample. σ̂_vis² = E[Var(e | s) | Vis] + Var(E[e | s] | Vis), and under a linear regression
-σ̂_vis/σ̂ = √(1 − ρ_es²·(1 − Var(z | Vis))): 0.87 for a quarter cut on score at ρ_es = 0.56 (0.87 simulated) and 0.79
-at ρ_es = 0.7. So under a quarter cut on score (5.8) is 13 to 21% narrower than the lemma licenses, the unsafe side;
-where the regression steepens into the tail, a top quarter's σ̂_vis is larger than this formula gives [model, linear
+σ̂_vis/σ̂ = √(1 − ρ_es²·(1 − Var(z | Vis))): 0.87 for a quarter cut on score at ρ_es = 0.56 (0.87 simulated) and 0.79 at
+ρ_es = 0.7. So under a quarter cut on score (5.8) is 13 to 21% narrower than the lemma licenses, the unsafe side; where
+the regression steepens into the tail, a top quarter's σ̂_vis is larger than this formula gives [model, linear
 regression] (`referee-2.md` §6 item 2). The agreement under the bottom quarter is nearly an identity and confirms
-nothing about the law of e: the visible neighbours of a bottom quarter lie below their cluster's mean, so
-max(ζ_c, 0) = 0, the width is ψ0·√ϑ·σ̂ and the rule is the plain rule, which the bottom-quarter rows of §5.9a.3's Measured block say and no
-more. The lemma predicts more, unmeasured: at s = t below the mean E[e | s] is negative, so the plain rule over-covers
-there, and a width with a negative height at the bulk's slope, (ρ_es·ζ + ψ0·√(1 − ρ_es²))·σ̂ with ζ < 0, should read
-fewer rows at the same kept share [model] (`referee-2.md` §6 item 4).
+nothing about the law of e: the visible neighbours of a bottom quarter lie below their cluster's mean, so max(ζ_c, 0) =
+0, the width is ψ0·√ϑ·σ̂ and the rule is the plain rule, which the bottom-quarter rows of §5.9a.3's Measured block say
+and no more. The lemma predicts more, unmeasured: at s = t below the mean E[e | s] is negative, so the plain rule
+over-covers there, and a width with a negative height at the bulk's slope, (ρ_es·ζ + ψ0·√(1 − ρ_es²))·σ̂ with ζ < 0,
+should read fewer rows at the same kept share [model] (`referee-2.md` §6 item 4).
 
 The two variants of the height fail in different places, and the lemma says why: the whole-cluster height is the right
 frame for a cut on score and is only as good as the library's σ_c, while the sample's height is exact for σ_c and
@@ -1004,10 +1008,10 @@ Referee 2 lists four hypotheses the source does not state (`referee-2.md` §5).
    the wide side.
 2. The code is a function of the row's own rotated block only, and the query does not depend on the seed: the
    conditions chapter 3 attaches to the lemma.
-3. v_R needs ‖P_{y_j⊥}Δ_j‖, which the reader cannot compute without the row. It has ‖Δ_j‖, which gives sd_R² = Σ_j A_j²·‖Δ_j‖²/d_j (chapter 0's sd² at level R, an
-   upper bound on v_R), or it
-   can use the level's own estimate ‖Δ_j‖² − (Δ_j·ŷ_j)²/‖y_j‖², biased by a term of relative size tan²φ_j/d_j; in the
-   simulation that estimate gave σ̂² at 1.003 of the truth.
+3. v_R needs ‖P_{y_j⊥}Δ_j‖, which the reader cannot compute without the row. It has ‖Δ_j‖, which gives sd_R² = Σ_j
+   A_j²·‖Δ_j‖²/d_j (chapter 0's sd² at level R, an upper bound on v_R), or it can use the level's own estimate ‖Δ_j‖² −
+   (Δ_j·ŷ_j)²/‖y_j‖², biased by a term of relative size tan²φ_j/d_j; in the simulation that estimate gave σ̂² at 1.003
+   of the truth.
 4. The rotations are shared by every row, so two rows' errors are not independent over the seed. Each identity is per
    row and survives, but the count of rows needed assumes independence. In the simulation two rows' errors correlate
    at ±0.02 for ordinary pairs and 0.97 for a near-duplicate pair, so the count is right unless the sample holds
@@ -1096,14 +1100,14 @@ clusters, whose median is 2.8 to 3.6 spreads on the three dumps [measured, by si
 and iNaturalist, `dial_laws*`]. The width of (5.8) already pays for that height through its term in ζ. The levels'
 dial therefore has to cover only the scatter g that is left, and equal dials charge the height twice.
 
-**The criterion** [model]. Split one budget of missed neighbours between the stop and the levels so that the cost of
-the query is least. The first-order condition is equal risk per row declined: a row that the levels drop at their
-margin is as likely to be a neighbour as a row of a cluster that the stop declines, up to the factor
-Ω = C_pass/(C_open + C_pass·φ_pass), with C_open the cost of a row of a newly read cluster, C_pass the cost of a row
-that passes the levels and φ_pass the share of rows the levels pass (the source writes κ, c₀, c₁ and φ). The referee's
-correction is the term C_pass·φ_pass: opening a cluster also sends rows through the levels. Equal risk per neighbour,
-or per cluster, is a different criterion and is not the optimum: it would be the optimum only at Ω near 80, and the reader's runs give 2 to 7 [measured, by the visit-order session, as
-read by referee 3].
+**The criterion** [model]. Split one budget of missed neighbours between the stop and the levels so that the cost of the
+query is least. The first-order condition is equal risk per row declined: a row that the levels drop at their margin is
+as likely to be a neighbour as a row of a cluster that the stop declines, up to the factor Ω = C_pass/(C_open +
+C_pass·φ_pass), with C_open the cost of a row of a newly read cluster, C_pass the cost of a row that passes the levels
+and φ_pass the share of rows the levels pass (the source writes κ, c₀, c₁ and φ). The referee's correction is the term
+C_pass·φ_pass: opening a cluster also sends rows through the levels. Equal risk per neighbour, or per cluster, is a
+different criterion and is not the optimum: it would be the optimum only at Ω near 80, and the reader's runs give 2 to 7
+[measured, by the visit-order session, as read by referee 3].
 
 **The formula that was derived, and why it is not recommended.** The derivation gives
 
@@ -1118,18 +1122,18 @@ referee's verdict is that it should not be built, for three reasons.
   fewer neighbours on all three datasets, and the formula's spread of 0.6 to 0.8 between clusters is what costs it
   [measured, by simulation: a causal replay on the three dumps that uses the running threshold at each read,
   `dial_replay*`, re-run in `ref3_replay.py`].
-- The 1/√2 is the tail rate of a Laplace law of unit spread, used as a stand-in. It is a tuning constant in effect.
-  With the measured tail rates χ_g of the scatter and χ_ζ of the height (the source writes θ_y and θ_u) the rule is
-  −s̄_held + (χ_g/χ_ζ)·(ψ − z̄_held) + χ_g·ln(χ_ζ/(χ_g·Ω·φ̂_pass)), which is 0.7 to 1.2 units wider and dearer, and is then fitted
-  [model] (`referee-3.md` §4). The statement that the formula has nothing fitted is [refuted].
+- The 1/√2 is the tail rate of a Laplace law of unit spread, used as a stand-in. It is a tuning constant in effect. With
+  the measured tail rates χ_g of the scatter and χ_ζ of the height (the source writes θ_y and θ_u) the rule is
+  −s̄_held + (χ_g/χ_ζ)·(ψ − z̄_held) + χ_g·ln(χ_ζ/(χ_g·Ω·φ̂_pass)), which is 0.7 to 1.2 units wider and dearer, and is
+  then fitted [model] (`referee-3.md` §4). The statement that the formula has nothing fitted is [refuted].
 - The replay's proxy for time is wrong on LAION. It prices the sample at about 8% of the cost where the timing puts
   it near a third (about 800 µs a query), and it leaves out the first cluster, which is read before k rows are held
   and is 80% of yahoo's rows past the levels at ψ = 5 (`referee-3.md` §5 and §7).
 
 Two further corrections by the referee. The statement that unfiltered δ_q and ρ_q sit on their priors holds for yahoo
-(0.0 to 0.6 clusters read directly a query) and roughly for LAION, and is [refuted] for iNaturalist (3 to 10 a
-query), which is where the formula misses. And at the measured slopes m the frame lacks a term −(m − 1)·z/√ϑ, z the row's height (the source writes x), about
-0.67 units of the dial on iNaturalist.
+(0.0 to 0.6 clusters read directly a query) and roughly for LAION, and is [refuted] for iNaturalist (3 to 10 a query),
+which is where the formula misses. And at the measured slopes m the frame lacks a term −(m − 1)·z/√ϑ, z the row's height
+(the source writes x), about 0.67 units of the dial on iNaturalist.
 
 **What stands.**
 
@@ -1150,8 +1154,8 @@ union over four levels.
 *Status and sources.* The derivation is `program/approximate/DIAL.md` (unrefereed as written): equal dials §2.1 and
 §2.2, the criterion §2.4, the formula §2.5 and §3. Its referee is `program/approximate/referee/referee-3.md`: the
 algebra of equal dials is right and the reading holds to within a factor 1.2 to 2.5 (§2); the criterion was derived
-independently there, with the correction C_pass·φ_pass (§3); the verdict on the formula is in "Verdicts in one place". Timings
-are by the visit-order session (`program/LOG-2026-11-21.md`, "After the first pass", and that session's branch
+independently there, with the correction C_pass·φ_pass (§3); the verdict on the formula is in "Verdicts in one place".
+Timings are by the visit-order session (`program/LOG-2026-11-21.md`, "After the first pass", and that session's branch
 research/sampled-width).
 
 *Measured* [measured, by the visit-order session, unfiltered]. An offset dial and a constant ψ0 = 3 take about the
@@ -1528,20 +1532,21 @@ E[N_u | features] = n_u^vis P_u, with P_u a unit's per-row chance from the table
 expected answers it finds and c(S) its cost; o_g is now the cost of opening group g, in modelled microseconds. A set
 of actions is closed when every action's prerequisites (a group's setup, a cluster's expansion) are in it.
 
-**Lemma 5.22** (opening a group). For every λ ≥ 0 the plan that opens group g if and only if
-Σ_{c∈g}(J_c − D_c)₊ > λo_g, with D_c, I_c, X_c the net values (v − λw)₊ of reading c directly, on the index path, or
-expanded (v an action's value in expected answers and w its cost), and J_c = max(I_c, X_c), maximises g(S) − λc(S) over closed sets; without the direct alternative the plans
-are nested in λ. [proved, unrefereed]
+**Lemma 5.22** (opening a group). For every λ ≥ 0 the plan that opens group g if and only if Σ_{c∈g}(J_c − D_c)₊ > λo_g,
+with D_c, I_c, X_c the net values (v − λw)₊ of reading c directly, on the index path, or expanded (v an action's value
+in expected answers and w its cost), and J_c = max(I_c, X_c), maximises g(S) − λc(S) over closed sets; without the
+direct alternative the plans are nested in λ. [proved, unrefereed]
 
 *Proof.* The objective is a sum over groups, which share no cost; within a group each cluster contributes its best use
 given whether the group is open, and opening is worth Σ max(D_c, J_c) − λo_g against Σ D_c. Without D every net value
 is non-increasing in λ, so an action taken at λ is taken at any smaller price with its prerequisites. ∎
 
-**Theorem 5.23** (an index order). Without the direct alternative, let the index of an available action be
-ν_j = sup{λ : the best closed set it unlocks has positive value}. The order "always the available action of largest
-index" has every plan S(λ) as a prefix, stopping when the largest index is at most λ returns S(λ), and between two
-plans it is within one block's value of the optimum, a block being the set of actions added at one price. [proved, unrefereed; that the order also minimises the area is
-cited, unchecked: Horn 1972, Sidney 1975, and checked exhaustively on 200 random trees of 14 jobs]
+**Theorem 5.23** (an index order). Without the direct alternative, let the index of an available action be ν_j = sup{λ :
+the best closed set it unlocks has positive value}. The order "always the available action of largest index" has every
+plan S(λ) as a prefix, stopping when the largest index is at most λ returns S(λ), and between two plans it is within one
+block's value of the optimum, a block being the set of actions added at one price. [proved, unrefereed; that the order
+also minimises the area is cited, unchecked: Horn 1972, Sidney 1975, and checked exhaustively on 200 random trees of 14
+jobs]
 
 *Proof.* An available action of index above λ belongs to S(λ) by Lemma 5.22, so everything done before the largest
 index first falls to λ lies in S(λ). A member of S(λ) not yet done has its first undone ancestor available with index
@@ -1774,8 +1779,8 @@ correlated sets does not [proved for the common part by Proposition 5.27; measur
 11. **Which ρ produced rule 1's headline bytes.** `hierarchy/layered.md` §5.2 labels the column behind glove 2.89 /
     4.61, yahoo 1.40 / 2.54 and LAION text 7.39 / 10.83 MB "statistical, ρ measured", while §0 quotes the same numbers
     as evidence for the ρ derived from the build. The two ρ differ by 2 to 5% in distribution and about 15% on LAION
-    text, so the derived rule's bytes are not stated anywhere in replay B; the reader study (`layered.md` §5.4) used one ρ per level
-    and does not say which. The chapter reports the column as labelled.
+    text, so the derived rule's bytes are not stated anywhere in replay B; the reader study (`layered.md` §5.4) used one
+    ρ per level and does not say which. The chapter reports the column as labelled.
 12. **How close one ξ′ = 0.4 is to the per-dataset best.** `theory.md` §6.2 says within 0.006 on all datasets;
     `README.md` finding 3 gives a worst case of +0.007 at 6.3% scanned. The chapter keeps `theory.md`'s figure.
 13. **The group setup times** (4, 15 and 28 µs at n = 128, 384 and 512) are quoted by `groups-setup.md` from a source
@@ -1795,13 +1800,14 @@ correlated sets does not [proved for the common part by Proposition 5.27; measur
 17. **"18 cases".** The record says the rule keeps 0.93 to 0.99 "across 18 cases", but its list of the plain rule's
     kept shares over "the same 18 cases" has 17 entries (5 unfiltered, and 3 each under random-25, region-25, top-25
     and bottom-25).
-18. **Which shift the measurements used.** Settled (they predate the correction, §5.9a.3); still open: no commit for that
-    build, and no path for `width_checks.py`.
+18. **Which shift the measurements used.** Settled (they predate the correction, §5.9a.3); still open: no commit for
+    that build, and no path for `width_checks.py`.
 19. **LAION's derived ρ, two figures.** §5.9's table has the derived ρ about 15% above the measured one on LAION text
     at 64 groups (0.0561 against 0.0485), while the dumps of §5.9a.1 give actual over derived 0.94 there. The first is
     an rms over all rows of 100 queries; the second a median over the clusters holding a neighbour, in the first 30
     clusters a query. Both are reported.
-20. **"A4.4's identity"** in `program/LOG-2026-11-21.md` is A4.7 of `program/approximate/CLAIMS.md`, which the chapter cites.
+20. **"A4.4's identity"** in `program/LOG-2026-11-21.md` is A4.7 of `program/approximate/CLAIMS.md`, which the chapter
+    cites.
 21. **Lemma 5.31's converse** holds for almost every e under the law of e given s, and the lemma needs P(Vis | s) > 0
     at the scores it speaks of; referee 2 leaves both implicit. They are stated beside the proof, not added to the
     statement.
@@ -1823,8 +1829,9 @@ correlated sets does not [proved for the common part by Proposition 5.27; measur
     weighted mean of ζ_c/σ_c. The chapter glosses σ̄ and ζ̄ as typical values of σ_c and ζ_c near τ* and keeps the
     source's statement.
 28. **[computed] outside its meaning.** The README reserves [computed] for floating-point evaluation of a proved
-    inequality; here it also tags, for example, a simulation ("64 rows are enough and 32 marginal", §5.9a.6) and arithmetic on measured figures ("[computed, by
-    referee 2 from the record]", §5.9a.3 and §5.9a.5). The tags are kept as the sources give them.
+    inequality; here it also tags, for example, a simulation ("64 rows are enough and 32 marginal", §5.9a.6) and
+    arithmetic on measured figures ("[computed, by referee 2 from the record]", §5.9a.3 and §5.9a.5). The tags are kept
+    as the sources give them.
 
 ### Symbols
 
