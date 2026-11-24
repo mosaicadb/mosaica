@@ -13,7 +13,7 @@ relative to `theory/program/` unless they say otherwise; paths that begin `crate
 root.
 
 The bars are of three kinds: a margin fixed before the run (§8.2, §8.4), a comparison at equal cost with what is built
-(§8.1, §8.3, §8.6), and a guarantee that must hold for any data (§8.5). §8.7 and §8.8 record statements tested for
+(§8.1, §8.3, §8.6), and a guarantee that must hold for any data (§8.5). §8.7 to §8.9 record statements tested for
 truth, not proposals held to a bar.
 
 | | Proposal | Bar it was held to | Verdict |
@@ -61,6 +61,7 @@ content is stated.
   Theorems 3.6.2 and 3.6.3, with ends (Ê ± ξ√((1 + ξ²)b² − Ê²))/(1 + ξ²); the **plain rule** is Ê ± ξ·b; and **capped R8** is R8
   with its upper end cut at b (Theorem 3.6.2's repaired statement). A4 and A5 are the confidence track's claims that
   chapter 3 states as Propositions 3.15.1 and 3.15.3.
+- **8.9.** Listed at the head of §8.9.
 
 ## 8.1 Block norms for OOD queries
 
@@ -207,9 +208,9 @@ exactly, and averaged over offsets it returns chapter 6's (6.6) [proved, unrefer
 On OOD queries (LAION text queries) it removes 8.5 of the 13.5 points by which the derived width exceeds the measured
 one at 16 B, and for in-distribution queries it changes widths by under 1% [computed, with a stand-in allocation; A3.3].
 On one kind of query it buys nothing a retuned ψ does not, and the program records it as correct and nearly neutral
-(`LOG-2026-11-21.md`, "Tracks"). The width for OOD queries is now carried by the per-cluster sample of chapter 6 §6.13,
+(`LOG-2026-11-21.md`, "Tracks"). The width for OOD queries is now carried by the per-cluster sample of chapter 6 §6.15,
 which was unrefereed when A3 and A4 were revised (A4.9) and has since had a referee's report
-(`approximate/referee/referee-2.md`; chapter 6, section 6.13).
+(`approximate/referee/referee-2.md`; chapter 6, §6.13 to §6.17).
 
 **Verdict and bar.** The stop on expected misses is dropped (`LOG-2026-11-21.md`, "Tracks"). It was held to rows at
 equal mean recall against the built stop, and to a setting that delivers its recall, and it met neither. The per-query
@@ -512,16 +513,7 @@ PR(x) = (Σx)²/Σx² is the participation ratio. In the dial's formula z̄_held
 height ((t̂ − μ_c)/σ_c − δ_q)/ρ_q in their home clusters, s̄_held a term for their slack above t̂, φ̂_pass the running
 estimate of φ_pass (ū, s̄, φ̂), and χ_g and χ_ζ the tail rates of the scatter and of the height (θ_y, θ_u).
 
-**8.9.1 The stop on expected misses.** The stop predicts the true neighbours left in the unread clusters,
-Σ_{c unread} n_c^vis·Ĝ(ζ_c(t̂)) for an estimated tail Ĝ of the standardised within-cluster scores, and stops when that
-prediction falls under (1 − r)·k. Its guarantee is weak where it holds: with the tail known exactly the stop bounds
-the mean recall of the queries that share a set of statistics, and in the model at r = 0.9 still 7% (normal scores)
-and 23% (Student-t, 5 degrees) of the queries fall below r [A2.1 proved, unrefereed: revised after referee 1, which
-found no error in items 1 to 3; the figures model, `program/approximate/referee/ref1_a2.py`]. Without the tail there
-is no guarantee to have, because a stop fed by the pooled sample that is valid for every shape needs about a tenth as
-many pooled rows as rows left unread for one expected miss [A2.2 proved, unrefereed, for a one-shot decision: revised
-after referee 1's two repairs; the sequential form a sketch]. In the replay it read no fewer rows than the built stop
-(chapter 6, §6.9, Measured), and it was dropped. §8.3 gives the full record, without the proofs.
+**8.9.1 The stop on expected misses.** Dropped; see §8.3.
 
 **8.9.2 The model of a shared component (A4.4).** The width rule (6.7) of chapter 6 needs the neighbours' slope m
 near 1 and a centred scatter. The track's model of a component shared with the query writes
@@ -562,10 +554,10 @@ statistics add a factor of about 1.2 and 1.3 [computed] (`program/approximate/ou
 §4 item 2 reads it). So the recorded misses are 1.3 to 2.1 times a Laplace scatter's at ψ_lev = 2 and 1.6 to 3.8 times
 at ψ_lev = 3: the tail is heavier than Laplace [computed, by referee 2 from the record]. Independently of any model, one
 unit of ψ_lev from 2 to 3 divides the recorded misses by 1.9 to 3.3, where a Laplace tail divides them by 4.1. Hence the
-track's "a recall of 0.999 a level needs ψ0 near 4.4" (A4.8) is [refuted] (`referee-2.md` §4 item 2, §7): the recorded
-99.9th percentile is 4.6 to 7.5, and the recorded decay from ψ_lev = 2 gives 4.9 to 7.6 for 0.999 of the ten. What
-survives is in chapter 6, §6.15: the tail is heavier than Laplace, ψ_lev is not a normal quantile, and 1 −
-½·exp(−√2·ψ_lev) is an upper bound on what it means.
+track's "a recall of 0.999 a level needs ψ0 near 4.4" (ψ0 is ψ_lev) (A4.8) is [refuted] (`referee-2.md` §4 item 2,
+§7): the recorded 99.9th percentile is 4.6 to 7.5, and the recorded decay from ψ_lev = 2 gives 4.9 to 7.6 for 0.999 of
+the ten. What survives is in chapter 6, §6.15: the tail is heavier than Laplace, ψ_lev is not a normal quantile, and
+1 − ½·exp(−√2·ψ_lev) is an upper bound on what it means.
 
 The referee's other repairs of A4 follow (`referee-2.md` §3, §4, §7).
 
@@ -714,3 +706,29 @@ under filters, and the tail rates χ_g and χ_ζ measured at build in place of t
    the design file has not taken in.
 5. 8.6's "1.3 to 1.8" for blocks first coded at two bits is G7's table (1.30 to 1.77); the claims' prose says the PI's
    1.3 to 1.45 holds there.
+
+## Concordance
+
+The chapter was renumbered on 24 November 2026, when it became chapter 8; files written before then, among them the
+referee reports and notebooks under `program/`, use the old numbers. Its sections keep their order and its Editor's
+queries their numbers. §8.9 is new: it holds the approximate track's refuted and withdrawn statements, moved from old
+chapter 5 (now chapter 6), where each leaves its corrected statement.
+
+| Old | New | Content |
+|---|---|---|
+| §7.0 | §8.0 | Local symbols |
+| §7.1 | §8.1 | Block norms for OOD queries |
+| §7.2 | §8.2 | Better codes for the randomised levels |
+| §7.3 | §8.3 | A stop on expected misses |
+| §7.4 | §8.4 | Alternatives to k-means for the partition |
+| §7.5 | §8.5 | Structured rotations in place of dense Haar rotations |
+| §7.6 | §8.6 | A shared dither in place of a rotation |
+| §7.7 | §8.7 | Confidence: statements withdrawn |
+| §7.8 | §8.8 | Stage 0: the numerical attack on the floor |
+| chapter 5, §5.8a, first paragraph | §8.9, item 8.9.1 | the stop on expected misses; the paragraph itself stayed in chapter 6, §6.9 |
+| chapter 5, §5.9a.3, "The condition" | §8.9, item 8.9.2 | the model of a shared component (A4.4) |
+| chapter 5, §5.9a.4, "The first-order correction" and its closing paragraph | §8.9, item 8.9.3 | adding mean(e), and every quantity from the visible sample (A4.9 item 1, A4.7) |
+| chapter 5, §5.9a.5 | §8.9, item 8.9.4 | a Laplace scatter, and ψ0 near 4.4 (A4.5 item 2, A4.8) |
+| chapter 5, §5.9a.7 | §8.9, items 8.9.5 to 8.9.8 | the referee's other repairs |
+| chapter 5, §5.9a.8, "The formula that was derived" | §8.9, item 8.9.9 | the formula for the levels' dial |
+| chapter 5, §5.10.1a, "What does not transfer" | §8.9, items 8.9.10 to 8.9.13 | the hardness theorem, the measured profiles, which dichotomy, leaves of 125 rows |

@@ -515,10 +515,16 @@ multiplier matters little, and pooling the correction over every directly read c
 The built stop is a heuristic: a cluster outside the window may still have a key above t̂. Two alternatives were
 tested.
 
-**The stop on expected misses was dropped.** It predicts the true neighbours left in the unread clusters from an
-estimated tail of the within-cluster scores, and stops when that prediction falls under (1 − r)·k. In the replay it
-read no fewer rows than the built stop (Measured). Its guarantees and why it was dropped are in chapter 8,
-§8.9, item 8.9.1, and chapter 8, §8.3 (Editor's query 22).
+**The stop on expected misses was dropped.** The stop predicts the true neighbours left in the unread clusters,
+Σ_{c unread} n_c^vis·Ĝ(ζ_c(t̂)) for an estimated tail Ĝ of the standardised within-cluster scores, and stops when that
+prediction falls under (1 − r)·k. Its guarantee is weak where it holds: with the tail known exactly the stop bounds
+the mean recall of the queries that share a set of statistics, and in the model at r = 0.9 still 7% (normal scores)
+and 23% (Student-t, 5 degrees) of the queries fall below r [A2.1 proved, unrefereed: revised after referee 1, which
+found no error in items 1 to 3; the figures model, `program/approximate/referee/ref1_a2.py`]. Without the tail there
+is no guarantee to have, because a stop fed by the pooled sample that is valid for every shape needs about a tenth as
+many pooled rows as rows left unread for one expected miss [A2.2 proved, unrefereed, for a one-shot decision: revised
+after referee 1's two repairs; the sequential form a sketch]. In the replay it read no fewer rows than the built stop
+(Measured). The full record is in chapter 8, §8.3 (Editor's query 22).
 
 **A fixed cluster count.** On the library's reader, reading the same number of clusters for every query beats the
 pooled stop only unfiltered at high recall, on arxiv, iNaturalist, glove and SIFT. The visit-order session concludes
@@ -569,9 +575,9 @@ and sub-clusters (§6.23) expanded by rule. The plan is optimal under calibratio
 and the revision values units by their share of the answer. The plain key μ_c + ψσ_c replaced the process (§6.8).
 
 The theorems assume (C1) additivity of recall, (C2) values fixed when the plan is made and (C3) calibration
-E[N_u | features] = n_u^vis P_u, with P_u a unit's per-row chance from the table. For a set of actions S, g(S) is the expected
-answers it finds and c(S) its cost; o_g is here the cost of opening group g, in modelled microseconds (in §6.21 it is
-the cost of expanding a node). A set of actions is closed when every action's prerequisites (a group's setup, a
+E[N_u | features] = n_u^vis P_u, with P_u a unit's per-row chance from the table. For a set of actions S, g(S) is the
+expected answers it finds and c(S) its cost; o_g is here the cost of opening group g, in modelled microseconds (in §6.21
+it is the cost of expanding a node). A set of actions is closed when every action's prerequisites (a group's setup, a
 cluster's expansion) are in it.
 
 **Lemma 6.10.1** (opening a group). For every λ ≥ 0 the plan that opens group g if and only if Σ_{c∈g}(J_c − D_c)₊ >
@@ -656,11 +662,11 @@ cost; a synthetic check put re-solving at 1.08 and true τ_k with raw values at 
 
 The approximate k-NN path returns k rows to a target recall and certifies nothing, so neither Proposition 4.3.5 nor
 Theorem 4.3.4 of chapter 4 applies to it. This section states how its read grows, measured on four datasets in its own
-units (rows of the clusters read, with search inside a read cluster exact), carries the law to 100M and 1B in a model,
-and compares it with the exact path's. §6.2 to §6.8 give the theory of the cluster order and the stop that this law
-measures.
+units (rows of the clusters read, with search inside a read cluster exact), carries the law to 100M and 1B in a model;
+chapter 4, §4.7 sets it beside the exact path's law. §6.2 to §6.8 give the theory of the cluster order and the stop that
+this law measures.
 
-**The law** (Measured). With n̄ = N/K rows per cluster and clusters read in decreasing μ_c + 3σ_c (chapter 0, §0.7),
+**The law** (Measured). With n̄ = N/K rows per cluster and clusters read in decreasing μ_c + 3σ_c (§6.8),
 the rows read to a fixed recall fit rows ∝ n̄^u·N^v within a factor 1.04 to 1.3 of every point. Since u + v is 0.9 to 1,
 the share of the corpus read depends on K and hardly on N: Φ(K) ∝ K^(−u). So the clusters read, K·Φ(K), grow as K^(0.3
 to 0.6) rather than staying constant. Under the build rule n̄ ∝ √N the rows read grow as N^(u/2+v), which is N^0.60 to
@@ -672,11 +678,12 @@ score alone, at every size and N. A random visible set behaves as a subsample: t
 spread over the same share of the clusters, which is why per-cluster overhead and the centre scan dominate under sparse
 sets.
 
-**Model 6.11.1** (the read at 100M and 1B) [model]. `layered/extrapolate.py` carries the law, fitted per dataset on
-62k to 1.2M rows, to larger N with the byte cost of each structure, treating a random visible share as a subsample and
-taking a few ratios from other studies. The build rule gives n̄ = 16,000 and K = 6,250 at 100M, and n̄ = 64,000 and K =
-15,625 at 1B. "today" is direct reads, "levels" the per-level rule of `layered.md` §4 alone, and "all" that rule with
-leaves of 2,000 rows, a sketch of the centres, and more groups:
+**Model 6.11.1** (the read at 100M and 1B) [model]. `hierarchy/layered/extrapolate.py` carries the law, fitted per
+dataset on 62k to 1.2M rows, to larger N with the byte cost of each structure, treating a random visible share as a
+subsample and taking a few ratios from other studies. The build rule gives n̄ = 16,000 and K = 6,250 at 100M, and
+n̄ = 64,000 and K = 15,625 at 1B. "today" is direct reads, "levels" the per-level rule of `layered.md` §4 alone (rule 1,
+§6.12), and "all" that rule with leaves of 2,000 rows, a sketch of the centres, and more groups (§6.23, At scale;
+§6.24):
 
 | MB per query to recall 0.95, unfiltered | today 100M | today 1B | levels 1B | all 1B |
 |---|---|---|---|---|
@@ -692,43 +699,25 @@ which is fitted on a 16-fold range of N and carried 1,000-fold, so that ±0.1 in
 also for the nprobe curve with exact spreads, while the library's stop reads 1.3 to 3 times more clusters at recall
 0.99.
 
-**The two laws compared.** They count different things on different data, so their exponents can be set side by side
-but not subtracted.
-
-- **Units and data.** The exact path's exponents count rows touched and coordinates read in each row's own stream, at a
-  fixed k, on BioCLIP-2 (n = 768) with in-distribution and OOD queries. The approximate law counts every row of every
-  cluster read, to a mean recall, on glove, yahoo, LAION text and sift. Both use nested random subsamples, so both model
-  densifying growth.
-- **Exponents.** At fixed cluster size (K ∝ N) the exact path's range and table cuts and per-row read grow at k = 10
-  with the exponents of chapter 4, §4.4, and the approximate read with N^v as above. On LAION's text queries, the
-  approximate path's OOD case, v is 0.39 at recall 0.95 and 0.60 at 0.99.
-- **Asymptotics.** The exact path has a theorem: every fixed-slack level is asymptotically linear (Theorem 4.3.4), and
-  k-NN costs at least the threshold query at τ_k (Proposition 4.3.5). The approximate path has no such result in the
-  sources. Its fitted v rises with the recall target on every dataset, but no source fits an exponent at recall 1.
-- **Where the sublinearity comes from.** In both, much of it comes from a partition that refines as N grows. At the
-  fixed 1M clustering the exact path's range cut has an exponent of 0.97 in k/N, against 0.93 with clusters that track N
-  (§4.4), and the approximate share Φ(K) depends on K and hardly on N.
-- **Visible sets.** Both find that a random visible set behaves as a smaller corpus with the same partition (§4.5 and
-  above).
-
-*Status and sources.* `vexact-visitorder: research/visit-order/hierarchy/layered.md` (`layered.md` below): §0, §1 and
-§2 for the law (it writes γ and η for u and v, and S for n̄); §8.1 for the model at 100M and 1B. Whether N^v is a floor
+*Status and sources.* `hierarchy/layered.md` (`layered.md` below), the note that chapter 4 cites as
+`vexact-visitorder: research/visit-order/hierarchy/layered.md`; its scripts are in `hierarchy/layered/`. §0, §1 and §2
+are for the law (it writes γ and η for u and v, and S for n̄); §8.1 for the model at 100M and 1B. Whether N^v is a floor
 for centre-keyed hierarchies is Editor's query 29.
 
 *Measured* [measured]. On four datasets the approximate read grows as n̄^u·N^v, and its share of the corpus depends on
 K and hardly on N.
 
 - *Reads at 1M* (replay B, §1: the library's own cluster order and stop, replayed on dumps of the suite's 100 queries,
-  `layered/cascade.py`). Per query, unfiltered, to recall 0.95 at k = 10, the approximate path reads glove 47 MB
-  (181k vectors in 75 clusters), yahoo 23 MB (30k in 15) and LAION 64 MB (61k in 29), of which the centres are 0.08 to
-  0.26 MB, so the rows read are most of its cost.
-- *Replay A* (`layered/scaling.py`, §2). Nested random subsamples of N, N/4 and N/16 rows of glove-100-angular (1.18M
-  rows), yahoo-minilm-384 (0.68M), laion-clip-512 with OOD queries (text prompts; 1.0M) and sift-128-euclidean (1M, L2
-  scores q·x − ‖x‖²/2); k-means partitions at n̄ from 62 to 16,000 (K from 62 to 4,700); 1,000 queries scored exactly;
-  each cluster's exact μ_c and σ_c recorded; clusters read in decreasing μ_c + 3σ_c, the same number for every query;
-  the rows recorded at which mean recall reaches a target. The key uses each cluster's exact spread, so this is the
-  order's own limit rather than a property of the library's 16 directions. Rows read to recall 0.95 at k = 10, clusters
-  read in brackets:
+  `hierarchy/layered/cascade.py`). Per query, unfiltered, to recall 0.95 at k = 10, the approximate path reads
+  glove 47 MB (181k vectors in 75 clusters), yahoo 23 MB (30k in 15) and LAION 64 MB (61k in 29), of which the centres
+  are 0.08 to 0.26 MB, so the rows read are most of its cost.
+- *Replay A* (`hierarchy/layered/scaling.py`, §2). Nested random subsamples of N, N/4 and N/16 rows of glove-100-angular
+  (1.18M rows), yahoo-minilm-384 (0.68M), laion-clip-512 with OOD queries (text prompts; 1.0M) and sift-128-euclidean
+  (1M, L2 scores q·x − ‖x‖²/2); k-means partitions at n̄ from 62 to 16,000 (K from 62 to 4,700); 1,000 queries scored
+  exactly; each cluster's exact μ_c and σ_c recorded; clusters read in decreasing μ_c + 3σ_c, the same number for every
+  query; the rows recorded at which mean recall reaches a target. The key uses each cluster's exact spread, so this is
+  the order's own limit rather than a property of the library's 16 directions. Rows read to recall 0.95 at k = 10,
+  clusters read in brackets:
 
   | rows | n̄ = 250 | n̄ = 1,000 | n̄ = 4,000 | n̄ = 16,000 |
   |---|---|---|---|---|
@@ -760,6 +749,21 @@ K and hardly on N.
   in 14.9). At 1% visible, glove at K = 296 reads 2,244 of 11,835 visible rows in 52 clusters.
 
 ## Part II: how wide a level's statistical interval is
+
+§6.12 derives a level's statistical width from the build alone; §6.13 to §6.18 measure it on per-row dumps and replace
+it by a fitted width. The notation and the data below serve §6.13 to §6.18.
+
+**Notation.** At a deterministic level a row has the midpoint â of its certified interval, and its error is e = s − â.
+σ̂ is the spread of e over a cluster's rows, and ϑ = 1 − σ̂²/σ_c² the share of the cluster's score variance the level
+explains. A row's height is z = (s − μ_c)/σ_c, and ζ_c(t) = (t − μ_c)/σ_c is the height of the threshold.
+
+**The data.** In §6.13 to §6.18, unless a passage says otherwise, the measurements are
+[measured, by the visit-order session], on the per-row dumps in /home/joe/code/vexact-data/suite/rho-dump/ with the
+scripts `hierarchy/layered/rho_check.py`, `psi_eff.py`, `kappa_check.py`, `pair_check.py` and `rand_sample.py`
+(`program/LOG-2026-11-21.md`, the three sections on the level width; `program/approximate/CLAIMS.md` A4.0, as relayed by
+the PI). The five indexes are iNaturalist (n = 2,048) at 12 groups and at 1 group, yahoo (n = 384) at 64 groups, and
+LAION with OOD queries (text prompts) (n = 512) at 64 and at 8 groups; the first 30 clusters a query; k = 10; the true
+10th best as the threshold t; the 16-byte level unless said.
 
 ### 6.12 Rule 1: the statistical width of a level
 
@@ -833,11 +837,14 @@ spread it must separate, and the statistical width reads 6 to 10 times fewer byt
   over 2 to 5 million rows of 100 queries, `hierarchy/layered/explore.py` on `study_layered_dump`; glove and yahoo
   with item queries, LAION with OOD queries (text prompts)):
 
-  | | glove (n 100) | yahoo (n 384) | LAION text (n 512) | |---|---|---|---| | ρ derived (min / median / max over
-  groups) | 0.1009 / 0.1013 / 0.1029 | 0.0592 / 0.0638 / 0.0676 | 0.0512 / 0.0561 / 0.0657 | | ρ measured | 0.0994 |
-  0.0613 | 0.0485 | | 1/√n | 0.1000 | 0.0510 | 0.0442 | | certified half-width in units of σ_c (median) | 4.3 | 6.2 |
-  10.0 | | share ϑ of the cluster's score variance the level explains | 0.81 | 0.84 | 0.72 | | error/(ρh) at 99% / 99.9%
-  of rows (normal 2.33 / 3.09) | 2.3 / 3.1 | 2.6 / 3.9 | 2.5 / 3.6 |
+  | | glove (n 100) | yahoo (n 384) | LAION text (n 512) |
+  |---|---|---|---|
+  | ρ derived (min / median / max over groups) | 0.1009 / 0.1013 / 0.1029 | 0.0592 / 0.0638 / 0.0676 | 0.0512 / 0.0561 / 0.0657 |
+  | ρ measured | 0.0994 | 0.0613 | 0.0485 |
+  | 1/√n | 0.1000 | 0.0510 | 0.0442 |
+  | certified half-width in units of σ_c (median) | 4.3 | 6.2 | 10.0 |
+  | share ϑ of the cluster's score variance the level explains | 0.81 | 0.84 | 0.72 |
+  | error/(ρh) at 99% / 99.9% of rows (normal 2.33 / 3.09) | 2.3 / 3.1 | 2.6 / 3.9 | 2.5 / 3.6 |
 
   The derived ρ is within 2 to 5% of the measured one for item queries and about 15% above it for LAION's text
   queries, which is the safe side because a wider spread keeps more rows (Editor's query 19). The certified half-width
@@ -867,18 +874,6 @@ neighbour's error grows with its height above its cluster's mean (§6.14, figure
 that height to the width (§6.15, which also treats the error's tail); it is fitted, not derived. §6.16 to §6.18
 treat filters, the sample, and the levels' dial against the stop's. The results are those of the approximate track
 (`program/approximate/CLAIMS.md` A4, refereed in `program/approximate/referee/referee-2.md`).
-
-**Notation.** At a deterministic level a row has the midpoint â of its certified interval, and its error is e = s − â.
-σ̂ is the spread of e over a cluster's rows, and ϑ = 1 − σ̂²/σ_c² the share of the cluster's score variance the level
-explains. A row's height is z = (s − μ_c)/σ_c, and ζ_c(t) = (t − μ_c)/σ_c is the height of the threshold.
-
-**The data.** In §6.13 to §6.18, unless a passage says otherwise, the measurements are
-[measured, by the visit-order session], on the per-row dumps in /home/joe/code/vexact-data/suite/rho-dump/ with the
-scripts `hierarchy/layered/rho_check.py`, `psi_eff.py`, `kappa_check.py`, `pair_check.py` and `rand_sample.py`
-(`program/LOG-2026-11-21.md`, the three sections on the level width; `program/approximate/CLAIMS.md` A4.0, as relayed by
-the PI). The five indexes are iNaturalist (n = 2,048) at 12 groups and at 1 group, yahoo (n = 384) at 64 groups, and
-LAION with OOD queries (text prompts) (n = 512) at 64 and at 8 groups; the first 30 clusters a query; k = 10; the true
-10th best as the threshold t; the 16-byte level unless said.
 
 **Why the derived width is narrow with few groups.** The rms of the actual error over the derived ρ·h, as a median over
 the clusters holding a neighbour, is 1.29 on iNaturalist at 12 groups and 2.04 at 1 group, and 1.03, 0.94 and 1.04 on
@@ -985,6 +980,9 @@ items 2 and 4, refereed in `referee-2.md` §2.
 
 ### 6.15 The width rule, and the scatter's tail
 
+This section gives the width that measurement supports, (6.7), where it comes from and the condition it rests on, and
+what the tail of the scatter does to the meaning of its dial.
+
 **The rule** [measured; a fitted rule, with the condition below]. Keep a row at a deterministic level when
 
     â ≥ t̂ − (m·max(ζ_c(t̂), 0) + ψ_lev·√ϑ)·σ̂,                                                (6.7)
@@ -1010,6 +1008,9 @@ and an uncentred error (§6.14), so part of iNaturalist's 1.2 belongs to which s
 the height changed from the sample to the library's whole cluster, iNaturalist's miss at ψ_lev = 2 fell from 0.082 to
 0.049 [measured, by the visit-order session; `width_checks.py --whole`] (`program/LOG-2026-11-21.md`, "The level width
 under filters"). A slope fitted in one frame and applied in the other would correct twice (`referee-2.md` §7).
+
+Referee 2's other repairs of the track's model (the slope far up, the efficient rule against the stable dial, the width
+that gives ψ_lev one meaning, and two withdrawn statements) are in chapter 8, §8.9, items 8.9.5 to 8.9.8.
 
 The record does not show that ψ_lev has one meaning across indexes: the plain rule keeps 0.790 to 0.824 at ψ = 4 and the
 sample form of (6.7) 0.918 to 0.976 at ψ_lev = 2, and both move by about half a unit of their dial (`referee-2.md`
@@ -1061,6 +1062,8 @@ where the plain rule at the same dial keeps 0.22 to 0.95.
   plain rule on three indexes and 0 to 15% on LAION [computed, by referee 2 from the record] (`referee-2.md` §4). That
   the plain rule is not efficient is measured on LAION only (7 to 18% more rows than β_h = 1 − ϑ); on iNaturalist and
   yahoo it was level.
+- *Score against midpoint.* The slope of score on midpoint is 1.04 to 1.09 and not 1 [measured] (`referee-2.md` §3;
+  chapter 8, §8.9, item 8.9.8).
 
 ### 6.16 The whole-cluster height under a filter
 
@@ -1223,7 +1226,6 @@ the derived width on yahoo, and the time to a given recall is 1.25 to 1.78 times
 yahoo and BioCLIP, and 0.57 to 0.88 on iNaturalist, where the derived width was too narrow [measured, by the visit-order
 session, 100 queries a dataset, unfiltered]. The owner asked for ψ_lev as a function of ψ with no constant fitted
 offline. This section explains why equal dials charge the height twice, derives a criterion, and records what stands.
-The formula derived from the criterion is not recommended, and is in chapter 8, §8.9, item 8.9.9.
 
 **Why equal dials are wrong** [model]. The stop declines a cluster when the threshold sits more than δ_q + ψ·ρ_q spreads
 above the cluster's mean. So ψ is, roughly, a quantile of the height of the threshold in the neighbours' home
@@ -1242,7 +1244,7 @@ different criterion and is not the optimum: it would be the optimum only at Ω n
 
 **The formula.** The derivation turns the criterion into a formula for ψ_lev from the held rows' heights and the share
 of rows the levels pass. The referee's verdict is that it should not be built: it is never better than a constant dial
-in the replay, and its one free constant is a tuning constant in effect (chapter 8, §8.9, item 8.9.9).
+in the replay, and its constant 1/√2 is a tuning constant in effect (chapter 8, §8.9, item 8.9.9).
 
 **What stands.**
 
@@ -1338,7 +1340,9 @@ when K_j > K_{j−1}. The leaves are level D, there are K_D of them, a leaf's va
 the tree: Π_step, the step profile that jumps by ϑ_j − ϑ_{j−1} at ent_j; Π, the piecewise-linear profile through the
 points (ent_j, ϑ_j) of the branching levels; and Π̂, the concave hull of those points. Π′ is the derivative of Π. With
 them, x_* = √(2 log 2)·∫₀¹ √Π′ and x_s = √(2 log 2)·∫₀¹ √Π̂′ are the algorithmic level and the ground state of a
-continuous random energy model, per unit of binary depth.
+continuous random energy model, per unit of binary depth. The ground state is the level of the best leaf; the
+algorithmic level is the threshold of the search cost: an algorithm finds a leaf above a level below x_* in a linear
+number of queries, and needs an exponential number above it (chapter 8, §8.9, item 8.9.10).
 
 **Proposition 6.20.1** (two models).
 
@@ -1352,7 +1356,8 @@ continuous random energy model, per unit of binary depth.
 The two are different processes. They agree in (a) the law of the values along one root-to-leaf path at the depths
 ent_j; (b) the expected number of nodes of one level above a cut, and so the B_j of (6.8); and (c) the concave hull of
 the profile, which is the hull of the points (ent_j, ϑ_j) for both, and so the ground state x_s. They differ in (d)
-x_*: the theorem cited below needs a profile that is the integral of a Riemann-integrable function, which Π is and
+x_*: the search-cost theorem of Addario-Berry and Maillard (linear cost below x_*, exponential above; stated in
+chapter 8, §8.9, item 8.9.10) needs a profile that is the integral of a Riemann-integrable function, which Π is and
 Π_step is not, so it is a theorem about the refinement and says nothing about model T; and (e) the floor of
 Theorem 6.20.2, whose proof needs the leaves under one parent to be independent given the internal values with that
 parent explaining ϑ_{D−1}, while in the refinement the internal values include the binary levels inside the last
@@ -1478,14 +1483,18 @@ is noise, so only the static optimum is quoted from them.
 **What does not transfer.** Four statements of the track's first version were withdrawn after referee 1; they are in
 chapter 8, §8.9, items 8.9.10 to 8.9.13. What each leaves:
 
-- the hardness theorem of Addario-Berry and Maillard is about the binary refinement, not model T; for the index's
-  tree the bounds that apply are Theorems 6.20.2 and 6.20.3 from below and the beam's count from (6.8) from above;
-- the measured profiles are not concave, so in the limit of a binary refinement x_* < x_s, but the hull sum does not
-  measure the margin;
+- the hardness theorem of Addario-Berry and Maillard is about the binary refinement, not model T (`referee-1.md` A1.1
+  item 2); for the index's tree the bounds that apply are Theorems 6.20.2 and 6.20.3 from below and the beam's count
+  from (6.8) from above [model] (`program/approximate/CLAIMS.md` A1.6);
+- the measured profiles are not concave [measured] (`program/approximate/CLAIMS.md` A1.7 item 1), so in the limit of a
+  binary refinement x_* < x_s, but the hull sum does not measure the margin [model]
+  (`program/approximate/referee/ref1_a14_a15.txt`, part C; `referee-1.md` A1.5 item 4);
 - model T's split is not Bovier and Kurkova's split into weak and strong correlation, whose weak side is the other
-  side of the diagonal;
-- by count the beam's row term is the largest, and in the model finer leaves still lower the rows when the read is one
-  knapsack over the leaves.
+  side of the diagonal [cited, unchecked: Bovier and Kurkova, as Addario-Berry and Maillard quote them]
+  (`referee-1.md` A1.5 item 3);
+- by count the beam's row term is the largest [computed] (`program/approximate/referee/ref1_a14_a15.txt`, part B),
+  and in the model finer leaves still lower the rows when the read is one knapsack over the leaves [model]
+  (`program/approximate/CLAIMS.md` A1.9).
 
 *Status and sources.* The section is `program/approximate/CLAIMS.md` A1, refereed in
 `program/approximate/referee/referee-1.md`. Proposition 6.20.1 is A1.1 (`referee-1.md` A1.1), Theorem 6.20.2 is A1.2
@@ -1749,7 +1758,7 @@ correlated sets does not [proved for the common part by Proposition 6.10.6; meas
    Σ_c n_c p_c = ∫₀^N Pr(Poisson(λ) ≤ k − 1) dλ = k − Σ_{j<k} Pr(Gamma(j + 1) > N), which is k only up to a term
    exponentially small in N; τ_k is also undefined when fewer than k points occur. The source states the rule as exact.
    The status is kept.
-4. **Theorem 6.5.1 and Proposition 6.3.4 need o = 0 and, in 5.9, an even n_c** for the two-point laws μ ± σ; the
+4. **Theorem 6.5.1 and Proposition 6.3.4 need o = 0 and, in 6.3.4, an even n_c** for the two-point laws μ ± σ; the
    source leaves both implicit.
 5. **Model 6.12.1's product step** E h² ≈ (Σ_i a_i)² treats ‖DΔ‖ and ‖D⁻¹e‖ as uncorrelated; the source labels the
    result derived and checks it against measurement. Also, `layered.md` §0 writes ρ ≈ 1/√n, but its own yahoo value
@@ -1830,7 +1839,6 @@ correlated sets does not [proved for the common part by Proposition 6.10.6; meas
     inequality; here it also tags, for example, a simulation ("64 rows are enough and 32 marginal", §6.17) and
     arithmetic on measured figures ("[computed, by referee 2 from the record]", §6.15 and chapter 8, §8.9). The tags are
     kept as the sources give them.
-
 29. **A floor stated under a measured heading.** `layered.md` §2 is headed [measured] but includes the statement that
     N^v is the best exponent any hierarchy keyed by centre and spread reaches on these data. That is an inference from
     the fits. It appears under "Open" (item 18) with the source's label stated beside it, rather than retagged as a
@@ -1885,7 +1893,7 @@ in §6.1. Source spellings are in brackets.
 | ent_j (§6.19, §6.20) | ln K_j / ln K_D, the entropy position of tree level j (g_j) |
 | Π_step, Π, Π̂ (§6.20) | the step profile that jumps by ϑ_j − ϑ_{j−1} at ent_j (A_step); the piecewise-linear profile through the points (ent_j, ϑ_j) of the branching levels (A); the concave hull of those points (Â). Π′ is the derivative of Π |
 | x_*, x_s (§6.20) | √(2 log 2)·∫₀¹ √Π′ and √(2 log 2)·∫₀¹ √Π̂′: the algorithmic level and the ground state of a continuous random energy model, per unit of binary depth |
-| N′ (§6.20) | the depth of a binary tree in the cited theorem (N there) |
+| N′ (§6.20) | the depth of a binary tree in the search-cost theorem of Addario-Berry and Maillard (chapter 8, §8.9, item 8.9.10; N there) |
 | 𝒢, 𝒬 (§6.20) | the σ-field of the internal node values, and the set of leaves an algorithm queries (Q) |
 | p_i, p′_i, τ_{−i} (§6.20) | leaf i's chance of being a target given 𝒢; its chance of being among the k best given 𝒢 and the other leaves; the k-th largest value among the leaves other than i, siblings included |
 | r, θ_r, B_leaf(r) (§6.20) | a target recall; the parent's cut and the leaf floor at recall r (a_r and R(r)) |
@@ -1908,10 +1916,10 @@ in §6.1. Source spellings are in brackets.
 
 The chapter was reordered and renumbered on 24 November 2026; files written before then use the old numbers. They
 include the referee reports, notebooks and log under `program/`. Editor's queries 1 to 28 and the items of "Open" 1 to
-16 keep their numbers. The chapter took in old §4.7 of chapter 4 with its two Editor's queries (now 29 and 30) and
-three items of its "Open" (now 17 to 19). The track's refuted and withdrawn statements moved to the chapter of what was
-ruled out, as §8.9 there, and each leaves its corrected statement here. Propositions 5.16 and 5.17 are now Models,
-and ψ_o and ψ0 are written ψ_ord and ψ_lev.
+16 keep their numbers. The chapter took in old §4.7 of chapter 4 with its two Editor's queries (now 29 and 30) and three
+items of its "Open" (now 17 to 19). The track's refuted and withdrawn statements moved to the chapter of what was ruled
+out, as §8.9 there, and each of items 8.9.1 to 8.9.4 and 8.9.9 to 8.9.13 leaves its corrected statement here.
+Propositions 5.16 and 5.17 are now Models, and ψ_o and ψ0 are written ψ_ord and ψ_lev.
 
 The Content column gives the old titles.
 
