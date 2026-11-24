@@ -11,23 +11,38 @@ relative to `crates/liminal/src/`. Every line number below was read in that tree
 Rust lines (numpy float32 with one rounding per operation, fused operations emulated by rounding to odd in f64, exact
 values in `fractions.Fraction` or integers), not the binary. The compiled kernels were not run in this session.
 
-**Summary.**
+**Summary** (as repaired after the referee's report 1; see "Referee's report 1" below).
 
 | Item | Result | Verdict |
 |---|---|---|
-| 1 | Theorem A: the f32 interval of a deterministic level contains the exact score | proved under H1–H8 and the size condition (S), which the code does not assert |
-| 1 | Finding A2: `ewdet` alone covers the weights' rounding only for decoded values up to 3.003 on the path with own tables (6.006 with combined tables); DECODED_MAX is 3.5 | the code comment's count is false for own tables; the interval is still sound because the tables' term has the room |
-| 2 | Lemma B1 (Lemma 1.6.1 with the built B_ℓ), B2 (δ°_ℓ bounds (1)), B3 (Lemma 1.6.3 (i), (ii) for B_ℓ of either sign), B4 (Lemma 1.6.2 to all orders) | proved |
-| 2 | Corollary B5: integer decisions are sound | proved under Theorem A's hypotheses |
-| 3 | Lemma C1: `full_err_qn` bounds the f32 product | proved, given a pairwise lowering of `_mm512_reduce_add_ps` (depth 4) on AVX-512; unconditional on AVX2 |
-| 4 | Lemma D1: ‖ε‖/‖r‖ ≤ e_inv − 10⁻¹² + χ, χ = 2γ_{n+1}·‖\|V\|\|X\|‖_F | proved. That the margins absorb χ: proved for the 4·10⁻⁶ of h_fix under a size condition; **not proved** for `NuCut`'s 10⁻⁹, where the worst-case χ at n = 768 exceeds the margin. No violating row found |
-| 5 | Lemma E1 (m·r in f32), E2 (the key), E3 (`root_up` in `anc_of` and `cut_params2`) | proved; one comment's intermediate count (n·u·\|β\| for pm) is short by one rounding and the coded slack still covers it |
+| 1 | Theorem A: the f32 interval of a deterministic level contains the exact score | proved under H1–H4, H7, H8 and the size condition (S); H3b, H4 and (S) are not asserted by the code |
+| 1 | Finding A2: `ewdet` alone covers the weights' rounding only for decoded values up to 3.003 on the path with own tables (6.006 with combined tables); DECODED_MAX is 3.5 | the code comment's count is false at the asserted limit; the shipped tables decode to at most 2.778, so no index from a shipped fit is in the affected range; the interval is sound in any case because the tables' term has the room |
+| 2 | Lemma B1 (Lemma 1.6.1 with the built B_ℓ), B2 (δ°_ℓ bounds (1)), B3 (Lemma 1.6.3 (i), (ii) for B_ℓ of either sign), B4 (Lemma 1.6.2 to all orders) | proved; B1 needs the straddle condition H4b on the path with own tables |
+| 2 | Corollary B5: integer decisions are sound | proved under Theorem A's hypotheses and H4b |
+| 3 | Lemma C1: `full_err_qn` bounds the f32 product of both kernels, `dot_f16` and `dot_f16_x4` | proved on AVX2; on AVX-512 proved given that `_mm512_reduce_add_ps` is lowered as a tree of depth 4, which `dot_f16_x4` needs at every n (the coded count has 2 units to spare there) |
+| 4 | Lemma D1: ‖ε‖/‖r‖ ≤ e_inv − 10⁻¹² + e_z, e_z = 2g_{n+2}·‖\|V\|\|X\|‖_F | proved. That the margins absorb e_z: proved for the 4·10⁻⁶ of h_fix under (S); **not proved** for `NuCut`'s 10⁻⁹, where the worst-case e_z at n = 768 exceeds the margin. No violating row found |
+| 5 | Lemma E1 (m·r in f32), E2 (the key), E3 (`root_up` in `anc_of` and `cut_params2`), E4 (r_max ≥ ‖r‖) | proved; the comment at q.rs 936–937 is one rounding short and the coded slack covers it |
+
+## Referee's report 1
+
+`referee/referee-1.md` (24 November 2026), with its own transcriptions, read every claim. Its verdicts, recorded here
+without any change of tag (every tag below is still the one this track wrote):
+
+- *Found correct as written:* Lemmas A1, A2, A5, A6 and the assembly of Theorem A; Finding A2; B2, B3, B4; D1; E1; E2;
+  the statement of E3; C1 for `dot_f16`.
+- *Found correct with repairs, now applied:* Theorem A's hypotheses (R1, R2, R3, R5), Lemma A4 (a) (R4), B1 and B5
+  (R7), C1's scope (R8), D1's index and symbols (R9), E3's remarks (R10), H5 and H6 (smaller points).
+- *Its end-to-end model* (`referee/ref_theoremA.py`, which this track did not have): 0 of 69,432 intervals miss q·x.
+
+What was changed in answer, and so has been read by no one else: H3 split into H3a and H3b; the dust's query term
+δqv (R2, the referee's sketch written out); the count 28.1 for the encoder (R5); H4b as the straddle condition with
+the `qsum` argument; Lemma C1 for `dot_f16_x4`; Lemma E4; the sufficient form (S′).
 
 ## 0. Conventions and hypotheses
 
 u = 2⁻²⁴ and ū = 2⁻⁵³ are the unit roundoffs of f32 and f64 (`U`, q.rs 12; `U64`, q.rs 272). fl(·) is one rounding to
 nearest; for a result that neither underflows nor overflows, fl(x) = x(1 + δ) with |δ| ≤ u/(1 + u), and
-|fl(x) − x| ≤ u·min(|x|, |fl(x)|). γ_k = kū/(1 − kū). A product of two f32 values is exact in f64. For a sum of k
+|fl(x) − x| ≤ u·min(|x|, |fl(x)|). g_k = kū/(1 − kū). A product of two f32 values is exact in f64. For a sum of k
 products evaluated in floating point in any order, with or without fused operations, the error is at most
 ((1 + v)^h − 1)·Σ|a_i b_i|, where v is the unit roundoff and h the largest number of rounded operations any one term
 passes through (Higham, *Accuracy and Stability of Numerical Algorithms*, §3.1 and §4.2; the proof is the induction on
@@ -42,40 +57,69 @@ fields' f32 table values), E_c = z̃_c − η·sig_c·V_c and ρ_e = ‖D_ℓ⁻
 
 Hypotheses. "Asserted" means the code refuses or panics otherwise.
 
-- **H1** (shape; asserted or structural). n ≤ 4096 and a multiple of 4; at most NDL_MAX = 6 deterministic levels
+- **H1** (shape; asserted or structural). n ≤ 2048 and a multiple of 32: `qv_exact_r` and `qv_exact_v` panic otherwise
+  (v2/setup.rs 17–18, 57–58), and `group_q2r` calls one of them for every group a query opens (q.rs 462), so no
+  levelled query runs on a larger n; the build itself does not assert it. At most NDL_MAX = 6 deterministic levels
   (mod.rs 224), each one part of n_p ≥ 4 units (a multiple of 4, `groups: nu / 4`, kern.rs 91), at most 64 units in
   all (mod.rs 2420–2423); a unit has at most four fields on disjoint bits of its nibble (kern.rs 50). The integer sum S
   of a part's entries is exact (`part_sums2`; crate test `part_sums2_at_the_largest_part`, not run here).
 - **H2** (asserted). 0 < ‖m‖ ≤ 1.09 as computed in f64 (index.rs 126–132).
-- **H3** (asserted). For every coordinate, the sum over its fields of the largest |table value| is M < DECODED_MAX = 3.5
-  (mod.rs 270, 296–297), so |V_c| ≤ M at every level.
-- **H4** (not asserted; holds for rows near norm 1). ξ_c ≤ 40 and (1.5n + 3)·√x₂ ≤ 1.4·10⁷, x₂ ≥ ‖x‖² for every row.
-- **H4b** (not asserted; holds when every field's values straddle zero, as tree centroids and ±δ stages do). On the
-  integer path with own tables, Sa_u ≤ 10³ times the cluster's largest unit range, for every deterministic unit u
-  (Sa_u = Σ|w|·max|E| over the unit's fields). Lemma A3 (a) uses it to show that the clamp at 65,535 never acts.
-- **H5** (not asserted as an inequality). r_max ≥ ‖r‖ for every row of the cluster (mod.rs 1928–1931; it follows from
-  Lemma E2 up to f64 roundings of relative size 10⁻¹³, which are counted in (S)).
-- **H6** (not asserted). e_inv ≤ 10⁻⁶.
+- **H3a** (asserted, up to two f32 roundings). |V_c| ≤ M at every level, with M = top·(1 + 4u) and
+  top = max_j(max|cent_j| + Σ_st|delta_j,st|) < DECODED_MAX = 3.5 (`DetTab::new`, mod.rs 270, 296–297; the tree fields
+  are f32 differences of f32 centroids, mod.rs 820, which the assertion does not count). Used by Lemma A2.
+- **H3b** (not asserted). For every coordinate, the sum over its fields of the largest |field value| is at most M′.
+  Used by Lemma A3 (c), which needs M′ ≤ 8.3, and by the term u·Σ_p Sa_p of Finding A2. M′ ≥ M in general: H3a bounds
+  the value a coordinate decodes to, H3b the sum of its fields' separate maxima, and the two agree when every field
+  is largest on one common history, the outermost leaf. They do for the shipped tables, where top = M′ = 2.778251
+  (`referee/ref_tables_shipped.py`, from `tree_tables.json`). A coordinate has at most seven fields (three tree moves
+  0 → 1 → 2 → 4 and four residual stages, mod.rs 329–353).
+- **H4** (not asserted; rows are unit vectors in f16, largest recorded norm 1 + 4·10⁻⁴). Every row has ‖x‖ ≤ 41. Then
+  ξ_c ≤ 40 and δ_a = (1.5n + 3)ū‖x‖ ≤ 1.4·10⁻¹¹, which is what Lemma A1 uses. An assertion on `kx` at build would
+  secure it.
+- **H4b** (not asserted; needed only on the integer path with own tables). Every deterministic field straddles zero:
+  the least of its 16 values is ≤ 0 and the largest ≥ 0. Then Sa_u ≤ the unit's real range. It holds for the shipped
+  tables (all six tree moves and every ±δ stage have range twice their largest magnitude,
+  `referee/ref_tables_shipped.py`).
+- **H5** (withdrawn as a hypothesis). r_max ≥ ‖r‖ is Lemma E4.
+- **H6** (withdrawn). e_inv ≤ 10⁻⁶ was a convenience; the f32 cast of the basis term is now in the dust.
 - **H7** (structural). The encoder and the query compute η and the decoded norm with the same f32 operations
-  (index.rs 24–28; q.rs 1591–1593, 1945; mod.rs 1725, 1735); `qv` is Vᵀq rounded once (q.rs 326, the doc comment; the
-  branch of q.rs 461–462, queries whose f16 values are below 2 in magnitude).
+  (index.rs 24–28; q.rs 1591–1593, 1945; mod.rs 1725, 1735).
 - **H8** (no exceptional values). Every input is finite and no f32 or f64 operation named below underflows or
   overflows. (An underflow changes a result by at most 2⁻¹⁴⁹; the lemmas are stated without it.)
 
+**The query's coordinates.** `qv_exact` rounds Vᵀq once (q.rs 326) when every f16 value of the query *before* its
+scaling is below 2 in magnitude (q.rs 461–462; `q16` is kept unscaled, q.rs 188). Otherwise (q.rs 463–471; queries far
+from unit norm, which the library accepts and tests) qv = fl(L + H) of two parts each rounded once. In both branches
+
+    |qv_c − qv*_c| ≤ δqv_c,    δqv_c = 2ū|qv_c|  (first branch),    δqv_c = ū(|H_c| + |L_c|) + 2ū|qv_c|  (second),
+
+with |H_c| + |L_c| ≤ Σ_i|V_ci|·(|q_i| + 2·2^(−sh)) after scaling (the second form is the referee's R2, which this
+track adopts: each part carries one relative rounding, the sum one more). Everything below uses the f64 number qv and
+meets qv* only through δqv, so Theorem A covers both branches; the second only enlarges the dust.
+
 **The size condition (S).** Several f64 roundings are absolute, not relative to anything the half-width contains.
-Write δmv_c = |mv_c − mv*_c| ≤ γ_{n+1}·‖V_c‖·‖m‖ (the f64 sum of mod.rs 1894, V_c the c-th basis vector) and
-χ = 2γ_{n+1}·‖|V||X|‖_F (Lemma D1). Define the *dust*
+Write δmv_c = |mv_c − mv*_c| ≤ g_{n+1}·‖V_c‖·‖m‖ (the f64 sum of mod.rs 1894, V_c the c-th basis vector) and
+e_z = 2g_{n+2}·‖|V||X|‖_F (Lemma D1). Define, for a row and a level, the *dust*
 
-    D = γ_n·‖q‖‖m‖                                              (q·m in f64, mod.rs 1361)
-      + M·η·Σ_c sig_c·(2ū|qv_c| + |α|·δmv_c)                    (the weights, Lemma A2)
-      + Σ_c (ū|qv_c| + |α|·δmv_c)·|E_c|                         (the offset in the main term)
-      + dwa_ℓ·max(0, 21.1ū·η·‖sig/d_ℓ‖₂ − 0.99·10⁻¹²)           (the encoder's f64 arithmetic, Lemma A4)
-      + (‖q‖ + |α|‖m‖)·r_max·max(0, χ − 0.9·10⁻¹²)              (the rounding of z̃, Lemma D1).
+    dust = g_n·‖q‖‖m‖                                                    (q·m in f64, mod.rs 1361)
+         + M·η·Σ_c sig_c·(δqv_c + |α|·δmv_c)                             (the weights, Lemma A2)
+         + Σ_c (δqv_c + |α|·δmv_c)·|E_c|                                 (the offset in the main term)
+         + dwa_ℓ·max(0, 28.1ū·η·‖sig/d_ℓ‖₂ − 0.99·10⁻¹²)                 (the encoder's f64 arithmetic, Lemma A4)
+         + (‖q‖ + |α|‖m‖)·r_max·max(0, e_z + 6.1u·e_inv − 0.9·10⁻¹²)     (the rounding of z̃ and the cast, Lemmas D1, A6).
 
-**(S)**: D ≤ 3.9·10⁻⁶. Every term is of order n·ū times sizes of order 1, times 1 + |α|: with n = 768, |α| ≤ 10,
-η·sig_c ≤ 1, ‖V_c‖ ≤ 10, the first four are below 10⁻¹⁰ and the last is 1.8·10⁻⁹·(‖q‖ + |α|‖m‖)·r_max at condition
-227. The code bounds neither |α| nor the basis norms, so (S) is a hypothesis: for |α| of order 10³ and more the last
-term can pass 3.9·10⁻⁶ in the worst-case count.
+**(S)**: dust ≤ 3.9·10⁻⁶. A sufficient form in quantities of the index and the query, for the first branch of the
+query's coordinates (δqv_c ≤ 2ū‖V_c‖‖q‖) and n ≥ 32:
+
+**(S′)**: (1 + |α|)·(n + 2)ū·(1.6 + 1.1·M·η·Σ_c sig_c‖V_c‖ + 1.1·‖V‖_F·‖E‖)
+          + dwa_ℓ·max(0, 28.1ū·η·‖sig/d_ℓ‖₂ − 0.99·10⁻¹²) + (‖q‖ + |α|‖m‖)·r_max·max(0, e_z + 6.1u·e_inv − 0.9·10⁻¹²) ≤ 3.9·10⁻⁶.
+
+((S′) implies (S): g_n‖q‖‖m‖ ≤ 1.55(n + 2)ū; δmv_c ≤ 1.1(n + 2)ū‖V_c‖; Cauchy–Schwarz on the third term.) With
+n = 768, |α| ≤ 10, η·sig_c ≤ 1, ‖V_c‖ ≤ 10, the first line is below 10⁻¹⁰ and the last term is
+1.8·10⁻⁹·(‖q‖ + |α|‖m‖)·r_max at condition 227. The code bounds neither |α| (`alr`, q.rs 771) nor the basis norms, so
+(S) is a hypothesis; the α-proportional part cannot be charged to |α|‖m‖(DA + ξ_c), whose spare is only
+1.7·10⁻⁹·|α|‖m‖. Lemma 1.1.1 holds for every α, so the code could clamp `alr` to a fixed range at no cost in soundness
+(only in width for the clamped clusters); with e_z added to e_inv (§D) that would make (S) a condition on the build
+alone. No code was changed.
 
 ## A. Item 1: the f32 interval contains the exact score (1.2.3)
 
@@ -95,7 +139,7 @@ term can pass 3.9·10⁻⁶ in the worst-case count.
 (mod.rs 1898, 1921). A row is IN when lb ≥ tin and OUT when ub < tout, where tin and tout are the least f32 at or above
 t − tol and t (q.rs 1628–1630, 2039–2040), so lb ≥ tin implies lb ≥ t − tol and ub < tout implies ub < t.
 
-**Theorem A.** [proved, unrefereed] Assume H1–H8 and (S). For every row of an opened cluster and every deterministic
+**Theorem A.** [proved, unrefereed] Assume H1, H2, H3a, H3b with M′ ≤ 8.3, H4, H7, H8 and (S). For every row of an opened cluster and every deterministic
 level ℓ evaluated on the f32 path, with own or combined tables,
 
     lb ≤ q·x,    and    q·x ≤ ub  whenever dial ≥ 1.
@@ -132,20 +176,20 @@ The point of the two cases: a key is either rounded (error h, the clamp idle) or
 rounding), never both, so the unused one pays for the f32 cast of `fixed` whatever |α| is.
 
 **Lemma A2** (the weights; N₄). [proved, unrefereed] Under H7, H8, per coordinate, with wq = fl32(fl64(qv·sig))
-(q.rs 479), wm = fl32(fl32(mv)·sig) (mod.rs 1287, 1926) and wm′ = fl32(fl64(mv·sig)):
+(q.rs 479), wm = fl32(fl32(mv)·sig) (mod.rs 1288, 1925) and wm′ = fl32(fl64(mv·sig)):
 
 - (combined tables; ideal weight w̄ = wq − α·wm, Proposition 1.6.8 (i))
-  |w̄ − Δσ| ≤ 1.0001u|wq| + 2.0001u|α||wm′| + sig·(2ū|qv| + |α|δmv);
+  |w̄ − Δσ| ≤ 1.0001u|wq| + 2.0001u|α||wm′| + sig·(δqv + |α|δmv);
 - (own tables; w = fl(wq − fl(α·wm)), q.rs 788, and w̄ = wq − fl(α·wm))
-  |w̄ − Δσ| ≤ 1.0001u|wq| + 3.0001u|α||wm′| + sig·(2ū|qv| + |α|δmv), and |w − w̄| ≤ u|w|;
+  |w̄ − Δσ| ≤ 1.0001u|wq| + 3.0001u|α||wm′| + sig·(δqv + |α|δmv), and |w − w̄| ≤ u|w|;
 - so |w − Δσ| ≤ 2.0001u|wq| + 4.0001u|α||wm′| + (the same f64 terms) for own tables.
 
-Hence, with |V_c| ≤ M ≤ 3.5, N₄ ≤ η·M·u·(1.0001·Σ|wq_c| + k·1.0001·|α|Σ|wm′_c|) + (the second term of D), k = 2
+Hence, with |V_c| ≤ M < 3.5(1 + 4u) (H3a), N₄ ≤ η·M·u·(1.0001·Σ|wq_c| + k·1.0001·|α|Σ|wm′_c|) + (the second term of the dust), k = 2
 (combined) or 3 (own), while (1 − 7u)·ewdet ≥ 11.99u·(Σ|wq_c| + 1.0009|α|Σ|wm′_c|). The part of s·ewdet left over is
 at least η·u·(8.48·Σ|wq_c| + 5.0|α|Σ|wm′_c|) with combined tables and η·u·(8.48·Σ|wq_c| + 1.5|α|Σ|wm′_c|) with own
 tables.
 
-*Proof.* wq: one f64 and one f32 rounding of qv·sig, and qv = qv*(1 + δ), |δ| ≤ ū. wm: fl32(mv) and the f32 product,
+*Proof.* wq: one f64 and one f32 rounding of qv·sig, and |qv − qv*| ≤ δqv (§0). wm: fl32(mv) and the f32 product,
 two roundings, so |wm − mv·sig| ≤ (2u + u²)|mv·sig| and |mv·sig| ≤ |wm′|(1 + 1.0001u); mv against mv* is δmv. The
 product fl(α·wm) adds u|α·wm| and the subtraction u|w|. Summing gives the three bounds. For ewdet: the f64 expression
 is rounded three times in f64 and once to f32, l1m₀ ≥ 1.0009·Σ|wm′_c| after its f32 cast, and the f32 path multiplies
@@ -165,6 +209,14 @@ path's f32 weights and e_fl alone, which `check_det` tests (q.rs 1514), is there
 it holds with u·Σ_p Sa_p added to e_fl. No violating index was built; verify mode's `cert_viol` on the path with own
 tables at such an M is where it would show. The default path (combined tables) is not affected.
 
+*What holds for the shipped tables.* `src/tree_tables.json`, which every fit carries, decodes to at most
+top = 2.778251, and 4·2.778 = 11.11 < 12.012, so `ewdet` alone covers the own-table weights of every index built from
+a shipped fit (`referee/ref_tables_shipped.py`). The finding is about the asserted limit: the comment at q.rs 790 and
+DECODED_MAX = 3.5 together do not justify 12u with own tables; 3.003 would. Two repairs are open to the owner: lower
+DECODED_MAX to 3.0, or keep 3.5 and charge the last rounding to `err`, as Lemma A3 (c) does. The counterexample above
+is one coordinate at a hypothetical decoded value of 3.5; the referee adds a vector of 64 coordinates under one α at
+1.094 times `ewdet` as coded, at |v_c| = 3.4999 (`referee/out_ref_ewdet.txt`).
+
 **Lemma A3** (the tables; N₅). [proved, unrefereed] Under H1, H8. Write Sa_u = Σ_f |w_f|·max|E_f| over the fields of
 unit u (reals), Sa_p its sum over a part, L_u(v) the ideal entry on the f32 weights.
 
@@ -172,8 +224,8 @@ unit u (reals), Sa_p its sum over a part, L_u(v) the ideal entry on the f32 weig
 
     |scale·θ_u(v) + lo_u − L_u(v)| ≤ min(scale/2, 2.001·Sa_u) + 10.01u·Sa_u,
 
-and with the common step σ of `int_sigma` (kern.rs 427–446) or larger, under H4b, no entry reaches the clamp at
-65,535. For any
+and with the common step σ of `int_sigma` (kern.rs 427–446) or larger, under H4b, every entry is below
+65,408 and the clamp at 65,535 never acts. For any
 codes, |scale·S + off₃₂ − ΣL_u| ≤ n_p·scale/2 + 11.01u·Sa_p and |pv − ΣL_u| ≤ n_p·scale/2 + 12.02u·Sa_p, while
 err₃₂ ≥ n_p·scale/2·(1 + 9.4·10⁻⁷) + 55.99u·Sa_p.
 
@@ -189,7 +241,7 @@ err₃₂ ≥ n_p·scale/2·(1 + 9.4·10⁻⁷) + 55.99u·Sa_p.
 1701 is at least (1 − 5u) of it). A = adet after level ℓ satisfies
 
     N₅ = η·|A − Σ_c w_c V_c| ≤ (1 − 12u)·s·edet − η·u·Σ_p Sa_p    (own; w_c the f32 weights),
-    N₅ ≤ (1 − 12u)·s·edet + η·3.54u·Σ_c|wq_c|                      (combined),
+    N₅ ≤ (1 − 12u)·s·edet + η·1.01u·M′·Σ_c|wq_c|                      (combined),
 
 and in the combined case the last term is within the part of s·ewdet that Lemma A2 leaves over.
 
@@ -202,10 +254,13 @@ below 0 and is clamped to 0, then y* ≥ (lo* − lo)/scale ≥ −4.01u·Sa_u/s
 y ≤ −½, so |0 − y*|·scale ≤ 10.01u·Sa_u. If y ≥ 65,535.5 with a step per part, scale = fl(rmax/65,535) and
 rmax ≥ (hi_u − lo_u)(1 − u) give y* ≤ 65,535(1 + 2.01u) + 4.01u·Sa_u/scale, and y* ≥ 65,535.5 − 10.01u·Sa_u/scale, so
 |65,535 − y*|·scale ≤ 10.01u·Sa_u again (65,535·2.01u·scale ≤ 4.03u·Sa_u). With the common step,
-σ ≥ (largest unit range)(1 + 1/512)/65,535·(1 − 2u) and d ≤ (the unit's real range) + 8.1u·Sa_u, so by H4b
-y ≤ 65,535/(1 + 1/512)·(1 + 8.1·10³u + 20u) < 65,440 and no clamp acts. (Without H4b the float error of t − lo, which
-is relative to Sa_u and not to the range, could carry an entry past the clamp, and the bound would fail; the
-chapter's sentence that the step keeps every entry below 65,408 needs this condition.)
+σ ≥ (largest unit range)(1 + 1/512)/65,535·(1 − 2u) and d ≤ (the unit's real range) + 8.1u·Sa_u ≤ (1 + 8.1u)·(the
+range) by H4b, so y ≤ 65,535/(1 + 1/512)·(1 + 30u) < 65,408 and no clamp acts. The same bound gives the hypothesis of
+Proposition 1.6.7 on Θ: the float error of an entry is at most 10.01u·Sa_u/σ ≤ 10.01u·65,535 < 0.04 steps, so a unit's
+largest entry is at most ⌈(hi − lo)/σ·(1 + 10⁻⁵)⌉ + 1, the term `qsum` adds for it (kern.rs 70), and the code asserts
+qsum ≤ 256·IHMAX (q.rs 1709). (Without H4b the float error of t − lo, which is relative to Sa_u and not to the range,
+could carry an entry past the clamp with an unbounded error, and `qsum` would stop being a bound; the chapter's
+sentence that the step keeps every entry below 65,408 needs the condition.)
 The min: when the unit's range is below scale/2 every entry is 0 and the error is L − lo ≤ range + 4.01u·Sa_u. The
 part: off is the f64 sum of the lo_u (error ≤ 64ū·Sa_p) and off₃₂ its cast, u·Sa_p(1 + 5u); pv adds the fused
 rounding u|pv| ≤ 1.003u·Sa_p (|pv| ≤ Sa_p + err, and n_p·scale/2 ≤ 10⁻³·Sa_p because scale ≤ 2.001·Sa_p/65,535).
@@ -231,23 +286,22 @@ n_p·scale/2 + 17.04u·Sa_j. `edet` is an f32 running sum of the err₃₂ (five
 units of u·Sa_j to spare, of which one is given to |w − w̄| (Lemma A2). Combined tables: |A_ℓ′| ≤ (1 + 6u)(|ŝ_ℓ′| + edet_ℓ′)
 with |ŝ_ℓ′| ≤ Σ_{j≤ℓ′}(Sa^q_j + |α|Sa^m_j). Level j lies in at most c_j = 5, 5, 4, 3, 2, 1 of the five sums. The α
 part, 5u|α|Sa^m_j, is within 44.9u|α|Sa^m_j. The q part, c_j·u·Sa^q_j, is within 3.99u·Sa^q_j except for
-1.01u·(Sa^q_0 + Sa^q_1 + Sa^q_2) ≤ 1.01u·M·Σ_c|wq_c| ≤ 3.54u·Σ_c|wq_c| (each coordinate's fields have maxima summing to
-at most M). The terms u·edet_ℓ′ are within 5.5u·sc·n_p and the second-order parts of the other spares. ∎
+1.01u·(Sa^q_0 + Sa^q_1 + Sa^q_2) ≤ 1.01u·M′·Σ_c|wq_c| by H3b, which is 3.54u·Σ_c|wq_c| at M′ = 3.5 and inside the 8.48u·Σ_c|wq_c| that Lemma A2 leaves while M′ ≤ 8.3 (each coordinate's fields have maxima summing to at most M′). The terms u·edet_ℓ′ are within 5.5u·sc·n_p and the second-order parts of the other spares. ∎
 
 **Lemma A4** (the main term; N₃). [proved, unrefereed] Under H1, H7, H8:
 
 (a) dwa_ℓ ≥ (1 + 3.9·10⁻⁸)·‖D_ℓ(qv − α·mv)‖ for every α (q.rs 776–778);
 
-(b) rho ≥ (1 + 9.9·10⁻⁷)·ρ_e + 0.99·10⁻¹² − 21.1ū·η·‖sig/d_ℓ‖₂ (mod.rs 1712–1745);
+(b) rho ≥ (1 + 9.9·10⁻⁷)·ρ_e + 0.99·10⁻¹² − 28.1ū·η·‖sig/d_ℓ‖₂ (mod.rs 1712–1745);
 
-(c) N₃ ≤ dwa·rho·c₆·(1 − 5u) − 1.6·10⁻⁶·dwa·rho + (the third and fourth terms of D).
+(c) N₃ ≤ dwa·rho·c₆·(1 − 5u) − 1.6·10⁻⁶·dwa·rho + (the third and fourth terms of the dust).
 
 *Proof.* (a) Let Cq = Σd²qv², Bm = Σd²mv², Aqm = Σd²qv·mv, W² = Cq − 2αAqm + α²Bm. `cq` = Cq(1 + θ₁) with
-|θ₁| ≤ γ_{n/4+4} (q.rs 488–497: d² is exact, two products and n/4 + 1 sums per term), `bm` = Bm(1 + θ₂) with
-|θ₂| ≤ γ_{n+2} (mod.rs 1911–1916). `aqm` = dot32(mv32, qvd2) (q.rs 776): the factors are rounded once each to f32 and
-`dot32` passes a term through at most n/64 + 5 fused or plain f32 additions (q.rs 730–753 and 423–449; the last
-conversions are f64), so |aqm − Aqm| ≤ ((1 + u)^(n/64+7) − 1)·Σ|d²qv·mv| ≤ e′·√(Bm·Cq) with
-e′ ≤ (n/64 + 7)u(1 + 80u) ≤ e − 0.99u, e = max(n/64 + 8, 70)·u (q.rs 766). The f64 evaluation of
+|θ₁| ≤ g_{n/4+4} (q.rs 488–497: d² is exact, two products and n/4 + 1 sums per term), `bm` = Bm(1 + θ₂) with
+|θ₂| ≤ g_{n+2} (mod.rs 1911–1916). `aqm` = dot32(mv32, qvd2) (q.rs 776): the factors are rounded once each to f32 and
+`dot32` passes a term through at most n/64 + 5 rounded f32 operations on AVX-512 (q.rs 730–753) and n/64 + 6 on AVX2 (q.rs 423–449, one more addition for `t[k]`; the last
+conversions are f64), so |aqm − Aqm| ≤ ((1 + u)^(n/64+8) − 1)·Σ|d²qv·mv| ≤ e′·√(Bm·Cq) with
+e′ ≤ (n/64 + 8)u(1 + 80u) ≤ e − 0.99u, where e = max(n/64 + 8, 70)·u = 70u for n ≤ 2048 (q.rs 766; on AVX2 this step would fail past n = 3,967, where n/64 + 8 > 69, which H1 excludes). The f64 evaluation of
 dw2 = cq − 2α·aqm + α²bm + 2|α|e√(bm·cq) loses at most 12.2ū(Cq + α²Bm). So, with x = |α|√Bm/√Cq,
 
     dw2 + 10⁻¹²·cq ≥ W² + Cq·(0.98·10⁻¹² − 1.2·10⁻¹³ − 4.7·10⁻¹³·x² + 1.17·10⁻⁷·x).
@@ -255,8 +309,7 @@ dw2 = cq − 2α·aqm + α²bm + 2|α|e√(bm·cq) loses at most 12.2ū(Cq + α�
 For x ≤ 2.4·10⁵ the bracket is positive. For larger x, W ≥ (x − 1)√Cq, so the deficit is at most 4.8·10⁻¹³·W². Either
 way √(max(dw2, 0) + 10⁻¹²cq) ≥ W(1 − 2.4·10⁻¹³), and the factor 1 + 10⁻⁷ followed by the f32 cast leaves
 (1 + 10⁻⁷)(1 − u − 2ū)(1 − 2.4·10⁻¹³) ≥ 1 + 3.9·10⁻⁸. (b) The encoder's e_c = fl(z_c − fl(fl(s·sig_c)·val_c)) has
-|e_c − E_c| ≤ ū|e_c| + 21.1ū·η·sig_c (two products, and val_c an f64 sum of at most five f32 increments of total
-magnitude below 3.5); the division by d, the squares, the sum and the root lose at most (n/2 + 4)ū relatively. The
+|e_c − E_c| ≤ ū|e_c| + 28.1ū·η·sig_c (two products, and val_c an f64 sum of at most seven f32 increments (H3b: six roundings, each on a partial sum that is a decoded value, at most M; 2.01·3.5 + 6·3.5 = 28.04. The referee's 24.6 counts one product)); the division by d, the squares, the sum and the root lose at most (n/2 + 4)ū relatively. The
 code stores a value v with (v as f64) ≥ fl(fl(ρ̂(1 + 10⁻⁶)) + 10⁻¹²) for its computed ρ̂ (mod.rs 1724, 1735–1745), and
 the query computes the same f32 number (H7). (c) |Δ_V*·E| ≤ ‖D(qv − α·mv)‖·ρ_e + Σ_c|δΔ_c||E_c| (Proposition 1.2.1),
 and c₆(1 − 5u) = 1 + 6.56·10⁻⁷, so dwa·rho·c₆(1 − 5u) − dwa·ρ_e ≥ dwa·rho·(1.6·10⁻⁶) − dwa·(the deficit of (b)). ∎
@@ -278,25 +331,23 @@ ub ≥ est* + (1 − 5u)G + (15.9 − 3.1)u(|P| + |sa|). ∎
 So `fl` = 16u(|P| + |sa|) is used for 3.1 of its 16 units; the rest is spare. It does not pay for the additions that
 build `adet` (their size is that of the partial sums, not of |sa|); Lemma A3 (c) charges those to `edet`.
 
-**Lemma A6** (the fixed term and the constant 4·10⁻⁶; N₂, N₆ and D). [proved, unrefereed] Under H2, H4–H6, H8 and (S),
+**Lemma A6** (the fixed term and the constant 4·10⁻⁶; N₂, N₆ and the dust). [proved, unrefereed] Under H2, H4, H8 and (S),
 
-    N₁ + N₂ + N₆ + D ≤ (1 − 5u)·fixed.
+    N₁ + N₂ + N₆ + dust ≤ (1 − 5u)·fixed.
 
 *Proof.* fixed ≥ (1 − u)(1 − 6ū)·(T₁ + T₂ + 4·10⁻⁶) with T₁ = |α|·mn·(DA + ξ_c) and T₂ = e_inv·(qn + |α|·mn)·r_max.
-Lemma A1 gives N₁ ≤ (1 − 6u)T₁(1 − 4ū). N₂ ≤ ‖Δ‖·‖ε‖ ≤ (‖q‖ + |α|‖m‖)·r_max·(e_inv − 10⁻¹² + χ) by Lemmas 1.2.2 and D1
-and H5; qn and mn are within (n/2 + 2)ū of ‖q‖ and ‖m‖, which 10⁻¹³ of the 10⁻¹² covers by H6; and
-6.1u·e_inv ≤ 3.7·10⁻¹³ by H6. So N₂ ≤ (1 − 6.1u)T₂ + (‖q‖ + |α|‖m‖)·r_max·max(0, χ − 0.9·10⁻¹²), the last being a
-term of D. N₆ ≤ u(1 + γ_n)|q·m| + γ_n‖q‖‖m‖, and ‖q‖ ≤ 2^½(1 + 10⁻¹²), ‖m‖ ≤ 1.09, so N₆ ≤ 9.19·10⁻⁸ + (the first
-term of D). Then (1 − 6.1u)·4·10⁻⁶ − 9.19·10⁻⁸ ≥ 3.9·10⁻⁶ ≥ D by (S). ∎
+Lemma A1 gives N₁ ≤ (1 − 6u)T₁(1 − 4ū). N₂ ≤ ‖Δ‖·‖ε‖ ≤ (‖q‖ + |α|‖m‖)·r_max·(e_inv − 10⁻¹² + e_z) by Lemmas 1.2.2, D1 and E4; qn and mn are within (n/2 + 2)ū of ‖q‖ and ‖m‖, which 10⁻¹³ of the 10⁻¹² covers; the cast's 6.1u·e_inv goes to the dust. So N₂ ≤ (1 − 6.1u)T₂ + (‖q‖ + |α|‖m‖)·r_max·max(0, e_z + 6.1u·e_inv − 0.9·10⁻¹²), the last being a
+term of the dust. N₆ ≤ u(1 + g_n)|q·m| + g_n‖q‖‖m‖, and ‖q‖ ≤ 2^½(1 + 10⁻¹²), ‖m‖ ≤ 1.09, so N₆ ≤ 9.19·10⁻⁸ + (the first
+term of the dust). Then (1 − 6.1u)·4·10⁻⁶ − 9.19·10⁻⁸ ≥ 3.9·10⁻⁶ ≥ dust by (S). ∎
 
 So the constant 4·10⁻⁶ pays for: the f32 cast of q·m (at most 9.2·10⁻⁸, the only use that is always of that order),
-and the f64-level terms collected in D, the largest of which is the rounding of z̃ (item 4). It is not drawn on for
+and the f64-level terms collected in the dust, the largest of which is the rounding of z̃ (item 4). It is not drawn on for
 m·r (Lemma A1), for the casts of `fixed`, `ewdet` or the tables' bounds, or for the f32 evaluation.
 
 *Proof of Theorem A.* By Lemmas A1–A4 and A6, N₁ + … + N₆ ≤ (1 − 5u)(dwa·rho·c₆ + fixed + s·e₂) = (1 − 5u)·G: the
 weights' term N₄ and the tables' term N₅ sum to at most (1 − 6u)·s·(ewdet + edet) ≤ (1 − 5u)·s·e₂ by Lemmas A2 and
 A3 (c) (own tables: the last rounding of the weights is the η·u·ΣSa_p that A3 (c) leaves; combined tables: the
-3.54u·Σ|wq_c| is within the 8.48u·Σ|wq_c| that A2 leaves); N₃ is Lemma A4 (c), with its D terms in A6. So
+3.54u·Σ|wq_c| is within the 8.48u·Σ|wq_c| that A2 leaves); N₃ is Lemma A4 (c), with its dust terms in A6. So
 |q·x − est*| ≤ (1 − 5u)·G and Lemma A5 gives lb ≤ est* − (1 − 5u)G ≤ q·x ≤ est* + (1 − 5u)G ≤ ub. ∎
 
 **Not covered by Theorem A.** A deterministic sum handed from the integer path to the randomised levels
@@ -387,8 +438,8 @@ so T_in ≥ K_in/σ and T_out ≤ K_out/σ before the clamp, for any tol and any
 *Proof.* Write C = t − tol + fixed − qm, so K_in = (C − a)/s. c_in = C + δ_c with
 |δ_c| ≤ ū(|fl(t − tol)| + |fl(fl(t − tol) + fixed)| + |c_in|) ≤ ū(1 + 2ū)(3|c_in| + 2·fixed + 2|qm|), using
 |t − tol| ≤ |c_in| + fixed + |qm| up to roundings. a is exact. y is (c_in − a)/(sσ) times five factors 1 + δ (the
-subtraction, 1/s, 1/σ, two products), so y = (K/σ)(1 + θ) + (δ_c/(sσ))(1 + θ) with |θ| ≤ γ₅, and
-|K/σ| ≤ (|y| + 1.0001|δ_c|/(sσ))/(1 − γ₅). Also |c_in| ≤ |c_in − a| + |a| ≤ |y|·sσ(1 + 4.01ū) + |a|. Hence
+subtraction, 1/s, 1/σ, two products), so y = (K/σ)(1 + θ) + (δ_c/(sσ))(1 + θ) with |θ| ≤ g₅, and
+|K/σ| ≤ (|y| + 1.0001|δ_c|/(sσ))/(1 − g₅). Also |c_in| ≤ |c_in − a| + |a| ≤ |y|·sσ(1 + 4.01ū) + |a|. Hence
 
     |y − K/σ| ≤ 5.01ū|y| + 1.0001·|δ_c|/(sσ) ≤ 8.03ū|y| + ū(3.001|a| + 2.001(fixed + |qm|))/(sσ).
 
@@ -404,14 +455,14 @@ and free of ψ_max; the floor's argument is at most K_out/σ by the mirrored ine
 The spare is a factor 117.96/8.03 = 14.7 on the relative term and 42 on the absolute one, the chapter's "about 14".
 No second-order term was dropped; the first-order proof was right in its constants.
 
-**Corollary B5** (integer decisions are sound). [proved, unrefereed] Assume H1–H8, H4b and (S). On the integer path
+**Corollary B5** (integer decisions are sound). [proved, unrefereed] Assume the hypotheses of Theorem A, H4b and (S). On the integer path
 with own or combined tables, IN at level ℓ implies q·x ≥ t − tol, and OUT at level ℓ with ψ_ℓ ≥ 1 implies q·x < t.
 
 *Proof.* Lemmas B1–B4 are the hypotheses of Theorem 1.6.4 ((1) with the built B_ℓ and allowance δ°_ℓ; the two margin
 inequalities; the thresholds), and Proposition 1.6.7 is the compare. So IN gives est − hh ≥ t − tol and OUT gives
 est + ψ_ℓ·hh < t, with est = qm + alr·mr + η·ŝ_ℓ and hh = η·X + fixed. It remains that |q·x − est| ≤ hh. This is the
-decomposition of §A with N₅ = 0: N₁ + N₂ + N₆ + D ≤ fixed (Lemma A6); N₃ ≤ dwa·ρ_e ≤ η·dwa·pconst·ntab·(1 + 10⁻⁶)(1 − 4ū),
-because the real η·pconst·ntab is at least rho/(1 + u)² and rho ≥ (1 + 9.9·10⁻⁷)ρ_e up to D (Lemma A4; this is
+decomposition of §A with N₅ = 0: N₁ + N₂ + N₆ + dust ≤ fixed (Lemma A6); N₃ ≤ dwa·ρ_e ≤ η·dwa·pconst·ntab·(1 + 10⁻⁶)(1 − 4ū),
+because the real η·pconst·ntab is at least rho/(1 + u)² and rho ≥ (1 + 9.9·10⁻⁷)ρ_e up to the dust (Lemma A4; this is
 Lemma 1.6.3 (iii), with the factor 1 + 1.87·10⁻⁶); N₄ ≤ η·ewdet(1 − ū) with combined tables (Lemma A2). With own
 tables N₄ exceeds η·ewdet by at most η·u·Σ_p Sa_p (Finding A2), and Lemma B2 gives (1) with 42u·ΣSa_p to spare, so the
 proof of Theorem 1.6.4 yields est − hh ≥ t − tol + 42u·η·ΣSa_p and est + ψ_ℓ·hh < t − 42u·η·ΣSa_p, which covers it. ∎
@@ -426,48 +477,77 @@ proof of Theorem 1.6.4 yields est − hh ≥ t − tol + 42u·η·ΣSa_p and est
 
 ## C. Item 3: the full-vector step
 
-**The code.** `exact_ge2` (q.rs 1067–1081): s = `dot_f16`(q32, row) in f32, e = `full_err_qn` =
-fl(fl((⌊n/16⌋ + 6 + n mod 16)·u·qn·√x₂·1.01) + 10⁻¹²) in f64 (q.rs 1057–1059); the row is in if s ≥ fl(t + e), out if
-s < fl(t − e), and otherwise decided by the exact integer product. `dot_f16` (kernel.rs 80–103 on AVX-512): two
-16-lane accumulators over 32 dimensions a step by fused operations, one more step of 16 into the first, the sum of
-the two, `_mm512_reduce_add_ps`, then the last n mod 16 dimensions one at a time as fl(r + fl(x_i·q_i)). On AVX2
-(kernel.rs 143–166): four 8-lane accumulators, (s₀ + s₂) + (s₁ + s₃), `hsum_ps` (three additions deep), the same
-tail.
+**The code.** Two kernels score a stored row against the query in f32, and every caller compares the score with the
+same bound e = `full_err_qn` = fl(fl((N + 6 + n mod 16)·u·qn·√x₂·1.01) + 10⁻¹²), N = ⌊n/16⌋ (q.rs 1057–1059): in if
+s ≥ fl(t + e), out if s < fl(t − e), otherwise the exact integer product.
 
-**Lemma C1.** [proved, unrefereed] Let N = ⌊n/16⌋, h = ⌈N/2⌉ + 5 + (n mod 16), q the scaled query (f16 values times
-a power of two, exact in f32) and x a stored row (f16). Assume the reduction of 16 lanes is a tree of depth at most 4
-(explicit in the AVX2 kernel; on AVX-512 it is the compiler's lowering of the intrinsic, which was not read from a
-binary). Then
+- `dot_f16` (kernel.rs 80–103 on AVX-512; 143–166 on AVX2), used by `exact_ge2` (q.rs 1067–1081), one row at a
+  time. AVX-512: two 16-lane accumulators over 32 dimensions a step by fused operations, one more step of 16 into the
+  first, the sum of the two, `_mm512_reduce_add_ps`, then the last n mod 16 dimensions one at a time as
+  fl(r + fl(x_i·q_i)). AVX2: four 8-lane accumulators, (s₀ + s₂) + (s₁ + s₃), `hsum_ps` (three additions deep), the
+  same tail.
+- `dot_f16_x4` (kernel.rs 108–128 on AVX-512; 172–193 on AVX2), four rows a pass, used by the bulk decisions
+  `decide_full_from` (q.rs 2893–2898) and `decide_full_packed` (q.rs 2927–2952) and by `topk_f16` (query.rs 134–165,
+  called with `full_err_qn` at q.rs 2869; its use of the bound was read at the call only). AVX-512: *one* 16-lane
+  accumulator per row over all N steps, `_mm512_reduce_add_ps`, the tail. AVX2: two 8-lane accumulators per row over
+  N steps, their sum, `hsum_ps`, the tail. Most full-vector decisions of a threshold query are made by this kernel.
 
-    |s − q·x| ≤ ((1 + u)^h − 1)·Σ_i|q_i x_i| ≤ h·u·(1 + 1.01·h·u)·‖q‖·‖x‖.
+**Lemma C1.** [proved, unrefereed] Let q be the scaled query (f16 values times a power of two, exact in f32), x a
+stored row (f16), and
 
-If moreover x₂ ≥ ‖x‖², n ≤ 4096 and ‖q‖·√x₂ ≤ 4,000, then s ≥ fl(t + e) implies q·x ≥ t and s < fl(t − e) implies
-q·x < t, for every f64 t.
+    h = ⌈N/2⌉ + 5 + (n mod 16)  for `dot_f16`,        h₄ = N + 4 + (n mod 16)  for `dot_f16_x4`.
 
-*Proof.* A term x_i·q_i in the vector part enters a lane's fused chain (at most ⌈N/2⌉ operations: the lane of the
-first accumulator takes the extra step when N is odd), then the sum of the accumulators (one), the reduction (at most
-four) and the n mod 16 tail additions: at most h rounded operations. A tail term is rounded as a product and then
-passes through at most n mod 16 additions, fewer than h. The f16-to-f32 conversions are exact, no product underflows
-(f16 magnitudes are at least 2⁻²⁴ and the query's scaling is by a power of two between 2⁻⁴⁰ and 2⁴⁰), so §0's bound
-applies with v = u; Cauchy–Schwarz gives the second form. For the decisions: qn ≥ ‖q‖(1 − (n/2 + 2)ū) (the f64 norm
-of q.rs 294), so e ≥ (N + 6 + n mod 16)·1.0099·u·‖q‖‖x‖ + 0.99·10⁻¹², while h ≤ (N + 6 + n mod 16) − N/2 − ½ and
-1.01h²u ≤ N/2 + ½ for n ≤ 4096; so e − |s − q·x| ≥ 0.99·10⁻¹². fl(t ± e) is within ū(|t| + e) of t ± e, which is
-below 0.99·10⁻¹² when |t| + e ≤ 8,900; then s ≥ fl(t + e) gives q·x ≥ s − |s − q·x| ≥ t, and likewise below. When
-|t| + e > 8,900 and ‖q‖√x₂ ≤ 4,000, |s| ≤ 4,001 < |t| − e − 1, so only the branch that agrees with the sign of t can
-be taken, and it is right because |q·x| ≤ 4,000 < |t|. ∎
+Assume **(R)**: on AVX-512, `_mm512_reduce_add_ps` adds its 16 lanes as a tree of depth at most 4. (The AVX2 kernels
+write their reductions out and need no assumption.) Then, with h′ the count of the kernel used,
 
-The coded count ⌊n/16⌋ + 6 + n mod 16 is about twice the count h the two-accumulator order needs. The kernel's own
-doc comment (kernel.rs 77, "(n/16 + 4)·2⁻²⁴·Σ|q_i x_i|") has no term for the tail and is short for n not a multiple
-of 16 and for n = 16 (h = 6 against 5); `full_err_qn` does not use it.
+    |s − q·x| ≤ ((1 + u)^h′ − 1)·Σ_i|q_i x_i| ≤ h′·u·(1 + 1.01·h′·u)·‖q‖·‖x‖.
 
-**Checks** [model] (`check_full.py`, `out_full.txt`). Both summation orders, n ∈ {16, 31, 32, 33, 47, 48, 63, 64,
-100, 255, 256, 768, 783, 1024, 4096}, five kinds of input: unit rows and queries; a query next to the row (all
-products positive); the tie pattern (each lane starts at 1 and then adds products of exactly half an ulp, so every
-addition is a tie and rounds down); a few large coordinates; row norms to 1.0003 with query norms in [2^(−½), 2^½].
-Exact products in integers. 9,580 (row, query, order) cases: 0 above the proved bound, 0 above the coded bound. The
-tie pattern reaches 0.955 of the proved bound at n = 4096 (0.838 at 1024) and 0.480 of the coded bound. The prior
-attempt's run of the compiled kernel (`out_dotf16.txt`, 4.9 million cases, not re-run) reached 0.36 of the coded
-bound and 0.60 of the proved one.
+If moreover x₂ ≥ ‖x‖², n ≤ 4096 and ‖q‖·√x₂ ≤ 4,000, then for either kernel s ≥ fl(t + e) implies q·x ≥ t and
+s < fl(t − e) implies q·x < t, for every f64 t.
+
+*Proof.* `dot_f16`: a term of the vector part enters a lane's fused chain (at most ⌈N/2⌉ operations: the first
+accumulator takes the extra step when N is odd), then the sum of the accumulators (one), the reduction (at most
+four) and the n mod 16 tail additions: at most h rounded operations. `dot_f16_x4`: the chain has N operations; then
+the reduction of 16 lanes (four, by (R)) on AVX-512, or the sum of the two accumulators and `hsum_ps` (one and three)
+on AVX2; then the tail: at most h₄. In both, a tail term is rounded as a product and passes through at most n mod 16
+additions, fewer. The f16-to-f32 conversions are exact and no product underflows (f16 magnitudes are at least 2⁻²⁴ and
+the query's scaling is by a power of two between 2⁻⁴⁰ and 2⁴⁰), so §0's bound applies with v = u; Cauchy–Schwarz
+gives the second form. For the decisions: qn ≥ ‖q‖(1 − (n/2 + 2)ū) (q.rs 294), so
+e ≥ (N + 6 + n mod 16)·1.0099·u·‖q‖‖x‖ + 0.99·10⁻¹². The coded count is h₄ + 2 and at least h + N/2 + ½, and
+1.01·h′²·u ≤ 2 + 0.0099·h′ for h′ ≤ 275 (n ≤ 4096: 1.01·275²·u = 0.0046), so e − |s − q·x| ≥ 0.99·10⁻¹² for either
+kernel. fl(t ± e) is within ū(|t| + e) of t ± e, which is below 0.99·10⁻¹² when |t| + e ≤ 8,900; then s ≥ fl(t + e)
+gives q·x ≥ s − |s − q·x| ≥ t, and likewise below. When |t| + e > 8,900 and ‖q‖√x₂ ≤ 4,000, |s| ≤ 4,001 < |t| − e − 1,
+so only the branch that agrees with the sign of t can be taken, and it is right because |q·x| ≤ 4,000 < |t|. ∎
+
+**How much room the coded count has.** For `dot_f16` the coded N + 6 + n mod 16 is about twice h. For `dot_f16_x4`
+it is h₄ + 2: two units to spare at every n, and the bound is nearly attained (0.9636 of the coded bound at n = 4096,
+0.9384 at 2048, 0.8618 at 768, below). The count must not be halved on the strength of `dot_f16`.
+
+**(R) is load-bearing.** For `dot_f16` any lowering of the 16-lane reduction is covered once n ≥ 320 (depth at most
+15, and ⌊N/2⌋ − 10 ≥ 0), so (R) matters only below that. For `dot_f16_x4` the coded count allows a reduction of depth
+at most 6: a deeper lowering breaks the proof at every n. (R) was not established from this repository: neither this
+track nor the referee read a binary or the toolchain's `stdarch` source (the referee recalls, unchecked, that it
+reduces by halves). The check that would settle it is the disassembly of `dot_f16_x4` in the AVX-512 build, or that
+source. Until then the AVX-512 half of the lemma is a proof under a named hypothesis.
+
+The kernels' own doc comment (kernel.rs 77, 141, "(n/16 + 4)·2⁻²⁴·Σ|q_i x_i|") has no term for the tail and is short
+for n not a multiple of 16; `full_err_qn` does not use it.
+
+**Checks** [model] (`check_full.py`, `out_full.txt`). Both builds of both kernels, n ∈ {16, 31, 32, 33, 47, 48, 63,
+64, 100, 255, 256, 768, 783, 1024, 2048, 4096}, five kinds of input: unit rows and queries; a query next to the row
+(all products positive); the tie pattern (each of the first 32 or 16 lanes starts at 1 and then adds products of
+exactly half an ulp, so every addition is a tie and rounds down); a few large coordinates; row norms to 1.0003 with
+query norms in [2^(−½), 2^½]. Exact products in integers.
+
+| Kernel | Cases | Above the proved bound | Above the coded bound | Largest error / coded bound | Largest error / proved bound |
+|---|---|---|---|---|---|
+| `dot_f16` | 9,640 | 0 | 0 | 0.4799 (n = 4096) | 0.9549 (h) |
+| `dot_f16_x4` | 9,640 | 0 | 0 | 0.9636 (n = 4096) | 0.9807 (h₄) |
+
+The referee's independent transcription (`referee/ref_full.py`) has the same figures, 0 wrong decisions at thresholds
+placed on the exact score and next to s ∓ e, and 0 above the coded bound for `dot_f16` with a sequential reduction.
+The prior attempt's run of the compiled `dot_f16` (`out_dotf16.txt`, not re-run) reached 0.36 of the coded bound; it
+says nothing about `dot_f16_x4` or about (R).
 
 ## D. Item 4: defect 7, the rounding of z̃
 
@@ -479,24 +559,24 @@ e_inv = defect(fl(Vq·X))·(1 + 10⁻⁶) + 10⁻¹², defect the computed Frobe
 **Lemma D1.** [proved, unrefereed] For n ≤ 4096 and every row, with V the real basis (int8 times vsc), X the stored
 inverse, ε = r − Vz̃ and G = ‖|V||X|‖_F (entrywise absolute values),
 
-    ‖ε‖ ≤ (e_inv − 10⁻¹² + χ)·‖r‖,    χ = 2γ_{n+2}·G.
+    ‖ε‖ ≤ (e_inv − 10⁻¹² + e_z)·‖r‖,    e_z = 2g_{n+2}·G.
 
 *Proof.* ε = (I − VqX)r − (V − Vq)z̃ − Vq(z̃ − X r̂) − VqX(r̂ − r). For a product of n terms in any order,
-|z̃ − Xr̂| ≤ γ_n|X||r̂| entrywise, so ‖Vq(z̃ − Xr̂)‖ ≤ γ_n·G·‖r‖(1 + ū). |V − Vq| ≤ ū|V| and |r̂ − r| ≤ ū|r| entrywise give
-the second and fourth terms at most 2.01ū·G·‖r‖. The computed T = fl(VqX) has |T − VqX| ≤ γ_n|Vq||X|, so
-‖I − VqX‖_F ≤ ‖T − I‖_F + γ_n·G; the computed defect is at least ‖T − I‖_F(1 − n²ū), and n²ū ≤ 1.9·10⁻⁹ is inside the
-factor 1 + 10⁻⁶. Summing: ‖ε‖/‖r‖ ≤ (e_inv − 10⁻¹²) + (2γ_n + 2.02ū)·G ≤ e_inv − 10⁻¹² + 2γ_{n+2}·G. ∎
+|z̃ − Xr̂| ≤ g_n|X||r̂| entrywise, so ‖Vq(z̃ − Xr̂)‖ ≤ g_n·G·‖r‖(1 + ū). |V − Vq| ≤ ū|V| and |r̂ − r| ≤ ū|r| entrywise give
+the second and fourth terms at most 2.01ū·G·‖r‖. The computed T = fl(VqX) has |T − VqX| ≤ g_n|Vq||X|, so
+‖I − VqX‖_F ≤ ‖T − I‖_F + g_n·G; the computed defect is at least ‖T − I‖_F(1 − n²ū), and n²ū ≤ 1.9·10⁻⁹ is inside the
+factor 1 + 10⁻⁶. Summing: ‖ε‖/‖r‖ ≤ (e_inv − 10⁻¹²) + (2g_n + 2.02ū)·G ≤ e_inv − 10⁻¹² + 2g_{n+2}·G. ∎
 
-**Whether the margins cover it.** e_inv is a proved bound on ‖ε‖/‖r‖ exactly when χ ≤ 10⁻¹² (call this C7). Since
+**Whether the margins cover it.** e_inv is a proved bound on ‖ε‖/‖r‖ exactly when e_z ≤ 10⁻¹² (call this C7). Since
 G ≥ ‖VX‖_F ≈ √n, C7 needs 2(n + 2)ū·√n ≤ 10⁻¹², so it can hold only for n ≤ 270, and in the transcription it fails
 from n = 64 at condition 30, from n = 16 at condition 227 and at n = 128 for every basis (`out_basis_py.txt`). Otherwise the excess
-(χ − 10⁻¹²)·(‖q‖ + |α|‖m‖)·‖r‖ has to come from the outer margins:
+(e_z − 10⁻¹²)·(‖q‖ + |α|‖m‖)·‖r‖ has to come from the outer margins:
 
-- *The 4·10⁻⁶ of h_fix.* [proved, unrefereed, under (S)] It is the last term of the dust D, and Lemma A6 covers it
-  when D ≤ 3.9·10⁻⁶. With χ = 1.8·10⁻⁹ (n = 768, condition 227, from the prior replica's figure) that holds while
+- *The 4·10⁻⁶ of h_fix.* [proved, unrefereed, under (S)] It is the last term of the dust, and Lemma A6 covers it
+  when dust ≤ 3.9·10⁻⁶. With e_z = 1.8·10⁻⁹ (n = 768, condition 227: the prior replica's figure, reproduced by the referee in numpy as 1.78·10⁻⁹ at condition 247, `referee/out_ref_chi.txt`) that holds while
   (‖q‖ + |α|‖m‖)·r_max ≤ 2,100, so for |α|‖m‖ up to about 10³. Nothing in the code bounds |α|.
-- *The 10⁻⁹ of `NuCut`.* **Not proved.** It would need (‖q‖ + |a|‖m‖)·r_max·(χ − 10⁻¹²) ≤ 10⁻⁹, that is
-  (‖q‖ + |a|‖m‖)·r_max ≤ 0.55 at χ = 1.8·10⁻⁹, and ‖q‖ alone is at least 2^(−½). The statement in §1.9, defect 7,
+- *The 10⁻⁹ of `NuCut`.* **Not proved.** It would need (‖q‖ + |a|‖m‖)·r_max·(e_z − 10⁻¹²) ≤ 10⁻⁹, that is
+  (‖q‖ + |a|‖m‖)·r_max ≤ 0.55 at e_z = 1.8·10⁻⁹, and ‖q‖ alone is at least 2^(−½). The statement in §1.9, defect 7,
   that the +10⁻⁹ absorbs the missing rounding does not follow from a worst-case count at n = 768.
 
 No row was found to violate e_inv itself. The worst-case count assumes n rounding errors aligned in every coordinate,
@@ -504,10 +584,10 @@ and the observed error is far smaller: at most 2.2% of e_inv at condition 227 an
 session), 1.4% at n = 768 and condition 227 (prior replica). So in practice it is e_inv's own 10⁻¹² that absorbs the
 rounding, with a factor of about 50 in hand at the shipped sizes; that is an observation [model], not a proof.
 
-*Repair proposed.* Add χ = 2(n + 2)ū·‖|V||X|‖_F to e_inv at build (one n × n product per group). At n = 768 and
+*Repair proposed.* Add e_z = 2(n + 2)ū·‖|V||X|‖_F to e_inv at build (one n × n product per group). At n = 768 and
 condition 227 that raises e_inv from 1.5·10⁻¹² to about 1.8·10⁻⁹, which adds at most 2·10⁻⁹·(‖q‖ + |α|‖m‖)·r_max to
 h_fix (against its 4·10⁻⁶) and to E_α (against its 10⁻⁹, a visible but small widening of the norm-sort bound). With
-it the last term of D drops out of (S), and Proposition 1.7.5's hypothesis e_inv ≥ ‖ε‖/‖r‖ holds for every basis.
+it the last term of the dust drops out of (S), and Proposition 1.7.5's hypothesis e_inv ≥ ‖ε‖/‖r‖ holds for every basis.
 
 **Checks** [model] (`check_basis.py`, `out_basis_py.txt`). n ∈ {16, 32, 64, 128}, condition ∈ {1, 30, 227, 10⁴, 10⁶};
 rows: random, a basis vector (z̃ near a unit vector), the direction X stretches most, a residual of norm 10⁻⁶, and
@@ -518,7 +598,7 @@ condition 10⁶, 0 rows above e_inv, worst 0.895·e_inv) was not re-run.
 ## E. Item 5: the counts behind the repairs of defects 2 and 5
 
 **Lemma E1** (m·r in f32; defect 5). [proved, unrefereed] Let k be a stored key, ã = k/32767, mn the f64 norm of the
-centre (mod.rs 1890) and mn₃₂ = fl32(mn). The code computes a₃₂ = fl(k/32767) and mr = fl(fl(mn₃₂·a₃₂) − fl(mn₃₂²))
+centre (mod.rs 1888) and mn₃₂ = fl32(mn). The code computes a₃₂ = fl(k/32767) and mr = fl(fl(mn₃₂·a₃₂) − fl(mn₃₂²))
 in f32 (q.rs 1575, 1591, 1595). For n ≤ 4096, under H8,
 
     |mr − (‖m‖ã − ‖m‖²)| ≤ 4u·(1 + ‖m‖)·‖m‖·(1 + 2·10⁻⁶),
@@ -559,12 +639,11 @@ slacks as coded (q.rs 283, 930, 938),
 the computed d and slack (the slack's own evaluation loses at most 5ū of it).
 
 (a) X = ‖q‖² − β² + β²(‖p‖² − 1) + 2β(β − q·p). ‖q‖² ≤ qn²(1 + (n + 1.01)ū) (n − 1 sums, the root twice).
-|β − q·p| ≤ γ_n‖q‖‖p‖, so |2β(β − q·p)| ≤ 2.0001nū·qn². d = fl(fl(qn²) − fl(β²)) ≥ qn² − β² − 6.01ū·qn² (three
-roundings on quantities up to qn² + β² ≤ 2.0001qn²). So X ≤ d + (3n + 7.1)ū·qn² + (2·10⁻¹² + (n + 2)ū)β², and the
-coded slack (4n + 16)ū·qn² + 2·10⁻¹²β² exceeds it by at least 6ū·qn² (β² ≤ qn²(1 + 10⁻¹¹)).
+|β − q·p| ≤ g_n‖q‖‖p‖, so |2β(β − q·p)| ≤ 2.0001nū·qn². d = fl(fl(qn²) − fl(β²)) ≥ qn² − β² − 2.01ū·qn² (each of the three roundings acts on its own operand: ū·qn², ū·β² and ū|qn² − β²|, together 2ū·max(qn², β²)). So X ≤ d + (3n + 3.1)ū·qn² + (2·10⁻¹² + (n + 2)ū)β², and the
+coded slack (4n + 16)ū·qn² + 2·10⁻¹²β² exceeds it by at least 10ū·qn² (β² ≤ qn²(1 + 10⁻¹¹)).
 
 (b) |cm − q·m̂| ≤ (1.5n + 2)ū‖q‖(1 + 10⁻¹²) (the product, the norm, the division), so
-|cm² − (q·m̂)²| ≤ (3n + 4.01)ū‖q‖². X ≤ d + (n + 1.01 + 3n + 4.01 + 6.01)ū·qn² = d + (4n + 11.1)ū·qn² ≤ d + slack.
+|cm² − (q·m̂)²| ≤ (3n + 4.01)ū‖q‖². X ≤ d + (n + 1.01 + 3n + 4.01 + 2.01)ū·qn² = d + (4n + 7.1)ū·qn² ≤ d + slack.
 
 (c) Let m̂_c = m/mn. pm is within (n + 1)ū of p·m̂_c (n products and sums, one rounding in each stored m̂_i), cm within
 (n + 1)ū‖q‖ of q·m̂_c, and the product and the difference add 2ū‖q‖: |rm − (q − βp)·m̂_c| ≤ (2n + 4)ū‖q‖(1 + 10⁻¹²).
@@ -573,11 +652,26 @@ has |rm − g| ≤ (2.5n + 5.1)ū·qn, g² ≥ rm² − 2|rm||rm − g|, and by 
 X = ‖q − βp‖² − g² ≤ ρ_⊥² − rm² + 2|rm|(2.5n + 5.1)ū·qn ≤ d + 3.01ū(ρ_⊥² + rm²) + 2|rm|(2.5n + 5.1)ū·qn ≤ d + slack,
 the slack being 2|rm|(3n + 8)ū·qn + 6ū(ρ_⊥² + rm²). ∎
 
-*The comments' counts.* q.rs 279–281 counts (n + 2) + 2n + 4 + (n + 2) = 4n + 8 units; the count here is 4n + 9.1,
-because the three roundings of the difference act on qn² + β², up to 2qn², not on qn². q.rs 928–929 counts 4n + 10;
-here 4n + 11.1, for the same reason. q.rs 936–937 gives rm within (2.5n + 4)ū·qn with "n u |β| from pm"; pm carries
-one more rounding (each stored m̂_i is rounded), so the count is 2.5n + 5.1. In all three the coded slacks, 4n + 16 and
-3n + 8, cover the larger counts, so the repair of defect 2 stands with the code as it is.
+*The comments' counts.* With the slack's own addition counted, the counts here are 4n + 6.1 for ρ_⊥ and 4n + 8.1 for
+s1, below the comments' 4n + 8 (q.rs 279–281) and 4n + 10 (q.rs 928–929): those two comments are right. (An earlier
+version of this section charged the difference's roundings as 6ū·qn² and called them short; the referee's R10
+corrected it.) The third comment (q.rs 936–937) is short: its own list (1.5n + 2, n, three roundings) sums to 2.5n + 5
+where it writes 2.5n + 4, and the rounding of each stored m̂_i adds one more, 2.5n + 5.1 in all. The coded 3n + 8
+covers it, so the repair of defect 2 stands with the code as it is. For the default anchors (the centres' directions,
+mod.rs 2182) the norm condition of (a) holds within (n + 2)ū by construction; the check on loaded anchors was not read.
+
+**Lemma E4** (r_max). [proved, unrefereed] Under H2, H4, H8, the stored r_max (mod.rs 1928–1931:
+the largest over the cluster's keys of fl√max(x₂ + mn² − 2mn·al, 0), al = ã − (DA + ξ_c)) is at least ‖r‖ for every
+row of the cluster.
+
+*Proof.* ‖r‖² = ‖x‖² + ‖m‖² − 2‖m‖(x·m̂). By Lemma E2, x·m̂ ≥ ã − max(h + ū, ξ_c) − δ_a ≥ al + 5·10⁻⁷ − ū − δ_a, so the
+real ‖x‖² + ‖m‖² − 2‖m‖·al exceeds ‖r‖² by at least 2‖m‖·4.9·10⁻⁷. x₂ = 1 + max(0, max‖x‖² − 1)(1 + 10⁻⁹) + 10⁻¹²
+(mod.rs 2293, the norms computed in f64 within (n + 1)ū‖x‖²) exceeds ‖x‖² by at least 5·10⁻¹³ for ‖x‖² ≤ 2 and by
+0.99·10⁻⁹(‖x‖² − 1) beyond. The f64 evaluation and the root lose at most 5ū(x₂ + mn² + 2mn|al|), and mn against ‖m‖ at
+most 2.3·10⁻¹³·‖m‖(‖m‖ + 2|al|): the part proportional to ‖m‖ is inside 2‖m‖·4.9·10⁻⁷ (|al| ≤ 42 by H4), and
+5ū·x₂ is inside the margin of x₂ (at most 1.2·10⁻¹⁵ against 5·10⁻¹³ for x₂ ≤ 2, and below 0.99·10⁻⁹(x₂ − 1) beyond). ∎
+
+This is the referee's sketch written out; with it H5 is no longer a hypothesis.
 
 **Checks** [model].
 
@@ -590,14 +684,25 @@ The check of rp never drew on its slack (largest share 0.0000): its cases do not
 
 ## What remains
 
-- (S) and H4, H4b, H5, H6 are conditions the code does not assert. H4, H4b and H6 hold on any ordinary index; (S) is
-  a real restriction for |α| of order 10³ and above. An assertion or a bound on |α|·‖m‖ at query time, and the repair
-  of §D, would remove (S)'s largest terms.
-- H7's restriction to queries whose f16 values are below 2 before scaling: for larger queries `qv` is the sum of two
-  separately rounded parts (q.rs 463–471), whose error is not relative to |qv_c|; not analysed.
+Conditions the code does not assert, all of which Theorem A or its corollaries use:
+
+1. (S), a bound on the absolute f64 roundings, which grow with 1 + |α|. A clamp on `alr` and e_z added to e_inv
+   would turn it into a condition on the build.
+2. H3b with M′ ≤ 8.3 (the sum of each coordinate's field maxima); the code asserts the decoded maximum only.
+3. H4, every row of norm at most 41 (so ξ_c ≤ 40).
+4. H4b, every deterministic field straddles zero: integer path with own tables only.
+5. With own tables, a decoded maximum of at most 3.003 if `ewdet` is to stand alone (Finding A2); otherwise the
+   tables' term covers the difference. Not a condition of Theorem A.
+6. (R), the depth of `_mm512_reduce_add_ps`, for Lemma C1 on AVX-512; needed at every n by `dot_f16_x4`.
+
+Also open:
+
+- The extension of the dust to queries with f16 values of 2 or more before scaling (δqv's second form) is the
+  referee's sketch written out here; nobody else has read it, and no check exercises that branch.
 - The hand-over of the integer sum to the randomised levels (q.rs 1659–1674) and the randomised levels themselves.
-- The lowering of `_mm512_reduce_add_ps` (Lemma C1) and the exactness of `part_sums2` (H1) are taken from the code's
-  structure and tests; no binary was run in this session.
-- No end-to-end Python model of a whole cluster was run against Theorem A; its lemmas were checked one by one.
-- Finding A2 was shown per coordinate, not as a violated certificate on a built index.
+- The exactness of `part_sums2` (H1) and the lane orders rest on crate tests; no binary was run in this session.
+- This track ran no end-to-end model; the referee's (`referee/ref_theoremA.py`) found 0 of 69,432 intervals outside.
+- Finding A2 was shown per coordinate (and by the referee for a vector of 64), not as a violated certificate on a
+  built index.
 - The 10⁻⁹ of `NuCut` has other uses (the f64 evaluation of its D and E) that were not counted here.
+- The anchor-norm check behind Lemma E3 (a) for loaded anchors was not read.

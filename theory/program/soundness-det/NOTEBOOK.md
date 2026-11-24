@@ -65,3 +65,30 @@ for the session; the lemmas were checked singly. A constructed index violating t
 tables (Finding A2): the per-coordinate counterexample was found, the index was not built.
 
 **Not edited:** anything outside this directory. Nothing committed.
+
+## 24 November 2026, later: after the referee's report 1
+
+Read `referee/referee-1.md` in full, its outputs, and `ref_full.py`'s header; the other referee scripts were read
+through their outputs only. No conclusion was found wrong. Repairs applied, in CLAIMS.md, PROPOSED-TEXT.md and two
+scripts:
+
+- **R8** (largest). I had proved the full-vector bound for `dot_f16` only. The bulk decisions (`decide_full_from`,
+  `decide_full_packed`, `topk_f16`) use `dot_f16_x4`: one accumulator per row, count h₄ = N + 4 + n mod 16 against
+  the coded N + 6 + n mod 16. Read kernel.rs 108–128 and 172–193 and q.rs 2869–2952. Lemma C1 now covers both;
+  `check_full.py` transcribes both builds of `dot_f16_x4` and reaches 0.9636 of the coded bound at n = 4096 (the
+  referee's figure), 0 above. My "about twice what is needed" was true of the wrong kernel. The depth of
+  `_mm512_reduce_add_ps` is now a named hypothesis (R), needed at every n.
+- **R1.** H3 split: H3a (decoded maximum, asserted) for Lemma A2; H3b (sum of field maxima, not asserted) for A3 (c).
+- **R2.** The two-part branch of `qv` (queries with f16 values of 2 or more before scaling): took the referee's
+  sketch and wrote it into the dust as δqv; the proofs meet qv* only through that term. Not checked numerically.
+- **R3, R4.** n ≤ 2048 and a multiple of 32 is asserted (setup.rs); A4 (a) states both `dot32` counts.
+- **R5.** Seven fields a coordinate. My constant becomes 28.1 (two products and six sums); the referee's 24.6 counts
+  one product. The code has two (`s * sig * val`), so 28.1 stays. Only the dust depends on it.
+- **R6, R7, R9, R10** as asked: the shipped tables' 2.778; H4b as the straddle condition, with the `qsum` argument;
+  χ → e_z, γ_k → g_k, index n + 2 throughout (`check_basis.py` re-run with n + 2: still 0 rows above); my 6ū for the
+  difference's roundings was loose (2ū is right), so the comments at q.rs 279–281 and 928–929 are not short.
+- H5 is now Lemma E4 (read mod.rs 2293 for x₂); H6 dropped (its 6.1u·e_inv moved into the dust); (S′) written as a
+  formula; the clamp on `alr` mentioned as a way to secure (S).
+
+Where I was wrong, plainly: the scope of C1 (a kernel not read), the status of n ≤ 4096, H3's "asserted", the field
+count, and the remark on two code comments.
