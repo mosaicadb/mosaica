@@ -16,7 +16,7 @@ are [model]. Nothing outside this directory was edited, and nothing under `crate
    true tan" fails on four kinds of input, two of them new (O3). A repair of about fifteen lines in the encoder makes it
    hold for **every** input (O4, `CODE-REPAIR.md`): tan φ is computed as ‖κō − y‖/‖y‖ with one fused operation per
    position, which does not cancel, and a rise whose code carries almost none of the block stores tan = +∞, which the
-   query turns into an interval that decides nothing (O5). 0 failures in 37,065 regular rises, against 14,183 at HEAD
+   query turns into an interval that decides nothing (O5). 0 failures in 38,079 regular rises, against 14,289 at HEAD
    on the same inputs.
 2. **The f32 deterministic prefix with combined tables** closes without the sign property (O6): the earlier count
    charged the accumulation to Σ|w|·max|E|, where it should be charged to the largest table value, which the
@@ -147,8 +147,15 @@ rational (‖ō‖²‖y‖² − ⟨ō, y⟩²)/⟨ō, y⟩² of the same y and
    3,000 rows whose coded positions carry 10⁻¹³ to 10⁻⁹ of ‖y‖.
 2. *Cancellation* (known, C2 (c)). 1 − cosf² is formed from a cosf within (2m + 8)·ū of cos φ, so tan²φ is known to
    ±2·(2m + 8)·ū·(1 + tan²φ) only. The 16-position input of `t5_scalars.out`: true tan 3.0470·10⁻⁷, stored
-   3.0388·10⁻⁷. Within 10⁻⁷ to 10⁻² of a code point, 6 of 3,000 rows are short, by up to 0.51%; within 10⁻¹⁷ to 10⁻⁷,
-   914 of 3,000, and the stored value can be 2⁻⁴⁰ (the escape's floor) for a true tan of 10⁻⁸.
+   3.0388·10⁻⁷. Within 10⁻⁷ to 10⁻² of a code point, 9 of 3,000 rows are short on the escape path, by up to 0.92%; within
+   10⁻¹⁷ to 10⁻⁷, 886 of 3,000; at 96 positions and depths 4, 6, 8, within 10⁻⁹ to 10⁻³, 137 of 1,000. The shortfall
+   can be total: the computed tan is exactly 0 (the computed cosine reaches 1) in 82 of the 96-position rows and
+   1,788 of the rows within 10⁻¹⁷ to 10⁻⁷, and the stored value is then whatever the table or the escape's floor
+   2⁻⁴⁰ gives. With the tightest table a fit could hold (first value just above tneed) the count at 96 positions is
+   335 of 1,000, and the largest true tan among the failures is 6.8·10⁻⁵ there and 8.4·10⁻⁵ in blocks of 16 and 64:
+   below τ₀(n_j) in every case, as C2 (b) says. This agrees with the referee of `../CLAIMS.md`
+   (`../referee/referee-1.md` §3.3: 168 and 151 of 3,000 on the escape path, total shortfalls, failures up to
+   6.2·10⁻⁵ = 0.24·τ₀ at 96 positions, none at or above τ₀).
 3. *Underflow of ‖y‖²* (new). If every |y_p| is below 2⁻⁵³⁷ the squares vanish, yn = 0, the computed cosine is
    dot̃/10⁻³⁰⁰, which clamps to 1, and tanf = 0 whatever the angle. Rows of norm 10⁻²⁰⁰ and 10⁻¹⁶⁰ in `o1_tan.py`: the
    stored tan is the table's first value or 2⁻⁴⁰. The harm is bounded by ‖y_j‖‖Δ_j‖ < 10⁻¹⁵⁰·‖Δ_j‖.
@@ -157,15 +164,19 @@ rational (‖ō‖²‖y‖² − ⟨ō, y⟩²)/⟨ō, y⟩² of the same y and
    the quotient overflows), and NaN when ‖y‖² overflows. Then no scale is taken, and `out` and `dc` keep what the
    previous call left: the previous row's code of this block and the previous block's (dot, cn). The stored code,
    κ and tan then belong to different vectors. Input: a block whose coded positions at a part-block rise are all 0 and
-   whose norm is above 6,708 (71 rows of `o1_tan.py`'s boundary populations). Under the model this is inside the clamp
+   whose norm is above 6,708 (66 rows of `o1_tan.py`'s boundary populations). Under the model this is inside the clamp
    event (it needs cos φ < 10⁻¹⁵⁰).
 
 A fifth observation, not a failure of the bound: for a block that is exactly zero the encoder reaches
 `base - 1` with `base = i64::MIN` (mod.rs:1861–1862: log₂ 0 = −∞, cast to i64), which overflows in a build with
-overflow checks. The stored values (κ̂ = 0 by escape, tan 10⁹) are sound for it, because the error is 0.
+overflow checks (the referee's note R5, by reading). Confirmed by compiling the three lines (`o1_i64.rs`,
+`o1_i64.out`): with the release profile's defaults `base - 1` wraps to i64::MAX, no candidate is in range and κ = 0
+is stored as an escape; with overflow checks (a debug build, `cargo test`) it panics. The workspace's release
+profile (Cargo.toml:29–33) does not turn the checks on. The stored values (κ̂ = 0 by escape, tan 10⁹) are sound for a
+zero block, because the error is 0. The repair's diff removes the overflow.
 
-*Counts* (`o1_tan.out`): over 89,597 rises of 15 populations, the stored value at HEAD is below the true tan (or no
-κ exists) in 14,183.
+*Counts* (`o1_tan.out`): over 90,572 rises of 16 populations, the stored value at HEAD is below the true tan (or no
+κ exists) in 14,289.
 
 ## O4. The repair: stored tan φ ≥ true tan φ for every input
 
@@ -246,23 +257,24 @@ or the escape rounds it up, a stricter test than the claim) [model]:
 | population | rises | HEAD: stored < true | repair: zero / degenerate / regular | repair: stored < true | repair: need < true |
 |---|---|---|---|---|---|
 | the breaking input of `t5_scalars.out` | 1 | 1 | 0 / 0 / 1 | 0 | 0 |
-| uniform direction, blocks of 96–288, depths 1, 2, 4, 6 (8) | 3,226 | 0 | 0 / 0 / 3,226 | 0 | 0 |
+| uniform direction, blocks of 96–288, depths 1, 2, 4, 6 (8) | 3,201 | 0 | 0 / 0 / 3,201 | 0 | 0 |
 | the same with a part-block first rise | 2,250 | 0 | 0 / 0 / 2,250 | 0 | 0 |
-| within 10⁻⁷…10⁻² of a code point | 3,000 | 6 | 0 / 0 / 3,000 | 0 | 0 |
-| within 10⁻¹⁷…10⁻⁷ of a code point | 3,000 | 914 | 0 / 0 / 3,000 | 0 | 0 |
+| within 10⁻⁷…10⁻² of a code point | 3,000 | 9 | 0 / 0 / 3,000 | 0 | 0 |
+| within 10⁻¹⁷…10⁻⁷ of a code point | 3,000 | 886 | 0 / 0 / 3,000 | 0 | 0 |
+| 96 positions, depths 4, 6, 8, within 10⁻⁹…10⁻³ of a code point | 1,000 | 137 | 0 / 0 / 1,000 | 0 | 0 |
 | on a code point (tan φ = 0 or one rounding from it) | 3,000 | 0 | 0 / 0 / 3,000 | 0 | 0 |
 | one to three coordinates one ulp off a code point | 3,000 | 0 | 0 / 0 / 3,000 | 0 | 0 |
 | coded positions carry 10⁻¹³…10⁻⁹ of ‖y‖ (the clamp) | 3,000 | 3,000 | 0 / 3,000 / 0 | 0 | 0 |
-| coded positions carry 10⁻⁹·⁵…10⁻⁵ of ‖y‖ | 3,000 | 715 | 0 / 715 / 2,285 | 0 | 0 |
-| cos φ within 10⁻⁶ (relative) of 10⁻⁹, either side | 3,000 | 0 | 0 / 1,538 / 1,462 | 0 | 0 |
-| ‖y‖ at 10⁻³⁰ and 10²⁵ (either side), 10⁻²⁰⁰, 10⁻¹⁶⁰, 10⁻³¹, 10²⁶, 10¹²⁰ | 42,000 | 6,208 | 0 / 35,950 / 6,050 | 0 | 0 |
+| coded positions carry 10⁻⁹·⁵…10⁻⁵ of ‖y‖ | 3,000 | 680 | 0 / 680 / 2,320 | 0 | 0 |
+| cos φ within 10⁻⁶ (relative) of 10⁻⁹, either side | 3,000 | 0 | 0 / 1,473 / 1,527 | 0 | 0 |
+| ‖y‖ at 10⁻³⁰ and 10²⁵ (either side), 10⁻²⁰⁰, 10⁻¹⁶⁰, 10⁻³¹, 10²⁶, 10¹²⁰ | 42,000 | 6,179 | 0 / 35,992 / 6,008 | 0 | 0 |
 | a zero block | 6,000 | 0 | 6,000 / 0 / 0 | 0 | 0 |
-| one non-zero coordinate, 10⁻³²⁰…10²⁰ | 6,000 | 3,339 | 0 / 5,329 / 671 | 0 | 0 |
+| one non-zero coordinate, 10⁻³²⁰…10²⁰ | 6,000 | 3,397 | 0 / 5,348 / 652 | 0 | 0 |
 | outliers past the grid's ends; coordinates 10⁻³⁰⁰ of the rest; −0 | 9,000 | 0 | 0 / 0 / 9,000 | 0 | 0 |
 | 4,096 positions, a first rise of 16 | 120 | 0 | 0 / 0 / 120 | 0 | 0 |
-| **all** | **89,597** | **14,183** | 6,000 / 46,532 / 37,065 | **0** | **0** |
+| **all** | **90,572** | **14,289** | 6,000 / 46,493 / 38,079 | **0** | **0** |
 
-No regular κ falls outside the normal f32 range (0 of 37,065). Mutants of the repair: with the product and the
+No regular κ falls outside the normal f32 range (0 of 38,079). Mutants of the repair: with the product and the
 subtraction rounded separately, tneed is below the true tan in 561 of the 3,000 rows within 10⁻¹⁷…10⁻⁷ of a code
 point, by up to 4.8%; the stored value never was, because the escape's floor and its 3.5% steps hide it. Without the
 constant 10⁻¹⁰⁰ nothing was found (the inputs it is for have ‖κō − y‖ below 10⁻¹³⁰·‖y‖ and non-zero).

@@ -1,8 +1,12 @@
 # Proposed text for chapter 3
 
 Track `soundness-rand`, 24 November 2026. Nothing below is in the chapter; it is for the chapter's editors to place.
-Every new result is **[proved, unrefereed]**: the proofs are this track's and nobody else has read them. The claims,
-the scripts and their counts are in `CLAIMS.md` beside this file (C0–C12).
+Every new result is tagged **[proved, unrefereed]** here. An independent referee has since read the claims
+(`referee/referee-1.md`, 24 November 2026) and asked for seven repairs, all made below; which results may carry
+[proved, refereed] when the text enters the chapter is for the editors, from the referee's §5, and no tag has been
+changed here on that account. Proposition 3.X.10′ and Lemma 3.X.2 (b′) are the referee's own statements and proofs
+and stay [proved, unrefereed] until someone else has read them. The claims, the scripts and their counts are in
+`CLAIMS.md` beside this file (C0–C12).
 
 The passages quoted for replacement in Part B were checked against `theory/03-randomised.md` as it stood at commit
 `7fd1f08` (the later of the day's checkpoints; Part I, Open and Editor's query 21 are unchanged there since
@@ -10,7 +14,7 @@ The passages quoted for replacement in Part B were checked against `theory/03-ra
 
 **What is proposed, and where.**
 
-1. A new section at the end of Part I, after §3.10, written here as **§3.X** with results 3.X.1 to 3.X.11 (numbers for
+1. A new section at the end of Part I, after §3.10, written here as **§3.X** with results 3.X.1 to 3.X.11 (with 3.X.4′, 3.X.5′ and 3.X.10′) (numbers for
    the editors to assign). It replaces the chapter's missing "integer form of the randomised levels": the build has
    none, and the section proves what the build does instead.
 2. Seven small replacements elsewhere in chapter 3, and three lines for chapters 1 and 7 (Part B below).
@@ -26,8 +30,9 @@ interval in real arithmetic: it rounds the stored scalars, builds 16-bit tables 
 the level in f32. This section shows that nothing is lost on the way. For every ω the interval the index computes
 contains a real-valued interval (Theorem 3.X.8), and that real interval fails on a given side with probability at most
 δ (Proposition 3.X.1). A wrong decision at a randomised level therefore lies inside the failure of the real interval of
-its (row, level), whichever code path computed it, and the union bounds of §3.7 and §3.8 apply as they stand
-(Corollary 3.X.10, Proposition 3.X.11). The section is to the randomised levels what chapter 1, §1.6 is to the
+its (row, level). The real interval depends slightly on the code path; the event that its random part fails does
+not, and that event is what the union bounds of §3.7 and §3.8 count (Corollary 3.X.10, Proposition 3.X.10′,
+Proposition 3.X.11). The section is to the randomised levels what chapter 1, §1.6 is to the
 deterministic ones, with one difference of kind: **the randomised levels are not decided in integers.** The design's
 integer form (Lemma R and Theorem R of `integer-kernel.txt` §2) was not built; As built lists the departures.
 
@@ -51,7 +56,18 @@ are the query's and the centre's weights, so Δ_j = x_j − α·m_j. At randomis
 for j ∈ C_ℓ, ō_j is the block's decoded code at its latest rise (each entry a sum of ±2^−(b+1) over the bits read, so
 below 1 in magnitude), κ_j = ‖y_j‖²/⟨ō_j, y_j⟩, φ_j the angle between ō_j and y_j, e_j = κ_jō_j − y_j the error in
 rotated coordinates and A*_j = ⟨R_jΔ_j, ō_j⟩ the ideal table sum. A bar marks an upper bound the query holds; a hat, a
-computed value.
+computed value. Four letters here are close to others in the notes and are not them: A*_j and its accumulator Â_j are
+table sums, not chapter 0's error scale A_j = ‖y_j‖·tan φ_j; e_j is a block's error in rotated coordinates, not
+chapter 1's e_ℓ, the coding error of a deterministic level; D_fix below is the prefix's remainder, not chapter 1's
+weights D_ℓ; and h_det is the deterministic part of a half-width (T stays chapter 0's tail T(a; x)).
+
+**Degenerate blocks.** κ_j and φ_j are undefined when y_j = 0 or ⟨ō_j, y_j⟩ = 0. If y_j = 0 the encoder stores κ = 0;
+take κ_j = 0 and e_j = 0: the block's estimate is 0 and so is the truth, and every statement below holds. If
+⟨ō_j, y_j⟩ = 0 with y_j ≠ 0, or κ_j is above f32's range, the decoded κ is +∞ and the level's bounds are NaN or
+infinite on the side that decides nothing; the first of these is cos φ_j = 0, inside the event Lemma 3.X.2 (b)
+excludes. If κ_j is below f32's normal range (under about 10⁻³⁸) its stored value is off by more than u relatively
+but by at most 2⁻¹⁵⁰·|Â_j| in the estimate, inside Theorem 3.X.8's underflow allowance. Elsewhere "κ_j in range"
+means 0 < κ_j within f32's normal range.
 
 **What the level computes.** A survivor carries, per block, the decoded ȳ_j ≥ ‖y_j‖ and, once the block is coded,
 the decoded κ̂_j and t̄_j, and the f32 accumulator Â_j of its table sums. The query holds Δ̄_j ≥ ‖Δ_j‖, the f32 constant
@@ -72,9 +88,11 @@ random term; the prefix (chapter 1's fixed term, the tables' and weights' allowa
 the f32 evaluation of the estimate's constant part); the blocks not yet coded, by Cauchy–Schwarz; and, for each coded
 block, the rounding of κ and the **slot**, the allowance per unit of κ for its tables and weights.
 
-**Hypothesis D** (chapter 1's part). |q·x − (q·m + α·m·r + η·ŝ + Σ_c Δ_V,c·e_c)| ≤ h_fix + η·e_fl. This is the
-certificate of chapter 1, 1.2.3, before its unread part Σ_c Δ_V,c·e_c is bounded by Proposition 1.2.1. It carries
-1.2.3's tag, [sketch: gap named].
+**Hypothesis D** (chapter 1's part). |q·x − (q·m + α·m·r + η·ŝ + Σ_c Δ_V,c·e_c)| ≤ h_fix + η·e_fl, where q·x is the
+score the exact read returns. This is the certificate of chapter 1, 1.2.3, before its unread part Σ_c Δ_V,c·e_c is
+bounded by Proposition 1.2.1. It carries 1.2.3's tag, [sketch: gap named]. ŝ, and with it the hypothesis, is the
+code path's own: the ideal tables are those of the path's f32 weights, which differ between own and combined tables
+(chapter 1, Proposition 1.6.8 (i)).
 
 **Proposition 3.X.1** (the real interval). [proved, unrefereed] In the model and under Hypothesis D, fix a row, a
 query fixed independently of ω and a randomised level ℓ. Let b̄_j ≥ ‖y_j‖‖Δ_j‖ and ā_j ≥ ‖y_j‖·tan φ_j·‖Δ_j‖ be any
@@ -90,7 +108,7 @@ Then Pr_ω[q·x > Ŝ_ℓ + H̄_ℓ] ≤ δ and Pr_ω[q·x < Ŝ_ℓ − H̄_ℓ] 
 Σ_c Δ_V,c·e_c = Σ_j ⟨Δ_j, w_j⟩ = Σ_j ⟨R_jΔ_j, y_j⟩. For j ∈ C_ℓ, y_j = κ_jō_j − e_j, so ⟨R_jΔ_j, y_j⟩ = κ_jA*_j −
 ⟨R_jΔ_j, e_j⟩. With Hypothesis D,
 
-    q·x − Ŝ_ℓ = D + Σ_{j∉C_ℓ} ⟨Δ_j, w_j⟩ + X_ℓ,      |D| ≤ h_fix + η·e_fl,      X_ℓ = −Σ_{j∈C_ℓ} ⟨R_jΔ_j, e_j⟩.
+    q·x − Ŝ_ℓ = D_fix + Σ_{j∉C_ℓ} ⟨Δ_j, w_j⟩ + X_ℓ,      |D_fix| ≤ h_fix + η·e_fl,      X_ℓ = −Σ_{j∈C_ℓ} ⟨R_jΔ_j, e_j⟩.
 
 For j ∉ C_ℓ, |⟨Δ_j, w_j⟩| ≤ ‖Δ_j‖‖y_j‖ ≤ b̄_j. The code ō_j is a function of y_j alone (the encoder chooses among six
 scales from y_j's own root mean square, and κ_j and φ_j are computed from ō_j and y_j), so by Lemma 3.2.1, given the
@@ -111,7 +129,11 @@ is Theorem 3.8.3's c* for several blocks and the exact quantile for one.
 (b) t̄_j ≥ tan φ_j, provided cos φ_j ≥ 10⁻⁹ and tan φ_j ≥ τ₀(n_j) = √(10⁷·(2n_j + 8)·ū), which is 0.0005 to 0.0008 for
 blocks of 96 to 288 positions;
 
-(c) κ_j·(1 − η_κ,j) ≤ κ̂_j ≤ κ_j·(1 + η_κ,j), with η_κ,j the bound of the block's κ grid at that rise;
+(b′) t̄_j ≥ tan φ_j, provided cos φ_j ≥ 10⁻⁹ and every value of the block's tan table at that rise is at least
+τ₀(n_j) (the referee's condition and proof; [proved, unrefereed]);
+
+(c) κ_j·(1 − η_κ,j) ≤ κ̂_j ≤ κ_j·(1 + η_κ,j) whenever κ_j is in range, with η_κ,j the bound of the block's κ grid at
+that rise;
 
 and the query decodes ȳ_j, t̄_j and κ̂_j to the very f32 values the encoder checked.
 
@@ -119,15 +141,22 @@ and the query decodes ȳ_j, t̄_j and κ̂_j to the very f32 values the encoder 
 value, or an exact escape, that is at least (1 + 10⁻⁷) times it. (b) It computes cos φ_j as ⟨ō_j, y_j⟩/(‖ō_j‖‖y_j‖),
 clamps it to [10⁻⁹, 1], takes tan from it, and stores the first table value, or an escape, at least (1 + 10⁻⁷) times
 that. Each ō_j[p] has the sign of y_j[p], so the three sums are of non-negative terms and the computed cosine has
-relative error at most ε = (2n_j + 8)·ū to first order. The lower clamp does not act when cos φ_j ≥ 10⁻⁹; the upper
-clamp only raises the computed tan. The computed tan² is at least tan²φ_j − 2ε·(1 + tan²φ_j), and (1 + 10⁻⁷)² times it
-is at least tan²φ_j once tan φ_j ≥ τ₀. (c) The encoder accepts a grid code only if the decoded value is within
+relative error at most ε = (2n_j + 8)·ū to first order. The lower clamp does not act when cos φ_j ≥ 10⁻⁹. A computed
+cosine of 1 or more gives a computed tan of 0; the bound that follows holds there too, because then
+tan²φ_j ≤ 2ε·(1 + tan²φ_j). So the computed tan² is at least tan²φ_j − 2ε·(1 + tan²φ_j), and (1 + 10⁻⁷)² times it
+is at least tan²φ_j once tan φ_j ≥ τ₀. (b′) If tan φ_j ≥ τ₀ this is (b). Otherwise the stored value is a table
+value, or an escape, which is taken only above every table value; either is at least τ₀ > tan φ_j. (c) The encoder accepts a grid code only if the decoded value is within
 0.999·η_κ,j of its f64 κ, and otherwise stores the nearest f32. The decoded values agree because both sides form the
 same f32 products of the same table entries. ∎
 
-Condition (b) is not vacuous: without it the statement fails, and the build's assertion, which compares the decoded
-tan with the computed one, cannot see it (As built, Measured). Under the model both conditions fail with probability
-below 10⁻⁵⁰ at the index's block sizes.
+Condition (b) is not vacuous. Below τ₀ the computed tan can be anything down to 0 while the true one is not, so the
+shortfall of the stored value can be total; in absolute terms it is at most √(2ε·(1 + tan²φ_j)), 2 to 4·10⁻⁷ at the
+index's block sizes, and no term of the half-width covers it. The build's assertion compares the decoded tan with
+the computed one and cannot see it (As built, Measured). (b′) removes the condition on tan φ_j at the price of one
+on the tables, which a build can assert and which the fitted tables meet with room when the fit ran. Under the
+model, cos φ_j < 10⁻⁹ has probability below 10⁻⁷⁴ for a rise of at least 16 positions [computed]; for tan φ_j < τ₀
+there is only a union over code directions with the measure of a cap, about 10^(3 − 0.59·n_j)
+[sketch: gap named: the cap bound is quoted, not proved].
 
 **Lemma 3.X.3** (the block norms). [proved, unrefereed; to first order in u] Δ̄_j ≥ ‖Δ_j‖ for every block, for
 n ≤ 3,900.
@@ -139,27 +168,33 @@ fused additions per lane, two or three rounded additions of the lanes, and Cauch
 f64 errors, at most 3(n_j + 4)·ū·(‖x_j‖ + |α|‖m_j‖)², are covered by the two added terms when |α|‖m_j‖ ≤ 10⁷·‖x_j‖
 and by the factor (1 + 10⁻⁷)² otherwise. ∎
 
-**Lemma 3.X.4** (the deterministic sum). |adet − ŝ| ≤ edet. [proved, unrefereed] where the deterministic levels are
-decided in integers, given equation (1) of Lemma 1.6.1; [sketch: gap named] where they are evaluated in f32 (the k-NN
-refiner, and any cluster opened without the integer state).
+**Lemma 3.X.4** (the deterministic sum, integer levels). [proved, unrefereed] Where the deterministic levels are
+decided in integers, and given equation (1) of Lemma 1.6.1 for the built B and δ_ℓ, |adet − ŝ| ≤ edet.
 
-*Proof, integer levels.* At the first randomised level the code forms adet = fl32(fl64(B + σ·Θ)) from the exact
+*Proof.* At the first randomised level the code forms adet = fl32(fl64(B + σ·Θ)) from the exact
 accumulator Θ = 256·Hs + Ls. σ·Θ is exact in f64, the sum rounds once and the cast once, so
 |adet − (σΘ + B)| ≤ (u + 2ū)·(|B| + σ·THETA_MAX), and by (1), |adet − ŝ| ≤ δ_ℓ + (u + 2ū)·(|B| + σ·THETA_MAX). The
 code's edet is fl32((δ_ℓ + 2u·(|B| + σ·THETA_MAX))·(1 + 10⁻⁶)), which is larger. ∎
 
-*The gap, f32 levels.* There adet is the f32 sum over six levels of fl32(S·scale + off) and edet the f32 sum of the
-tables' allowances. To first order the roundings need 21 units of u·Σ|w|·max|E| per part (the tables 14, the offset's
+**3.X.4′ (the deterministic sum, f32 levels).** [sketch: gap named] Where the deterministic levels are evaluated in
+f32 (the k-NN refiner, and any cluster opened without the integer state), |adet − ŝ| ≤ edet.
+
+*The argument and its gap.* There adet is the f32 sum over six levels of fl32(S·scale + off) and edet the f32 sum of
+the tables' allowances. To first order the roundings need 21 units of u·Σ|w|·max|E| per part (the tables 14, the offset's
 cast 1, the part value 1, the six-level accumulation 5) against 48 + 2n_p with own tables. With combined tables the
 count closes only with the unused part of Proposition 1.6.8's allowance, and only if every deterministic field's table
 has a non-negative and a non-positive entry, which the fit's tables have and the build does not assert.
 
-**Lemma 3.X.5** (the tables of a block). [proved, unrefereed; to first order in u; for combined tables, given
-Proposition 1.6.8 (ii)] Let W_j be the weights block j's tables are built from: fl32(q̃_p − fl32(α·m̃_p)) with own
-tables and q̃_p − α·m̃_p with combined ones, q̃ and m̃ being the f32 casts of R_j x_j and R_j m_j. For a block that has
+Let W_j be the weights block j's tables are built from: fl32(q̃_p − fl32(α·m̃_p)) with own tables and q̃_p − α·m̃_p
+with combined ones, q̃ and m̃ being the f32 casts of R_j x_j and R_j m_j.
+
+**Lemma 3.X.5** (the tables of a block, own tables). [proved, unrefereed; to first order in u] For a block that has
 risen at most four times, |Â_j − ⟨W_j, ō_j⟩| ≤ e_tab,j·(1 − 11u).
 
-*Proof.* Â_j is the f32 sum over the block's rises of fl32(S·scale + off), with S the exact integer sum of the entries
+**Lemma 3.X.5′** (the tables of a block, combined tables). [proved, unrefereed; to first order in u; given
+Proposition 1.6.8 (ii) of chapter 1, itself unrefereed] The same bound.
+
+*Proof of both.* Â_j is the f32 sum over the block's rises of fl32(S·scale + off), with S the exact integer sum of the entries
 looked up: a part has at most 256 units, so S < 2²⁴ and its conversion is exact. e_tab,j is the f32 sum of the parts'
 allowances. A randomised field is one bit with entries ±2^−(b+1), so the products of a unit's fused chain are exact.
 With own tables, in units of u·Σ_fields |W|·2^−(b+1) per part: the chain's three additions 3, the unit's minimum 3,
@@ -190,8 +225,9 @@ against Δ_j, as repair 3 of §3.3 requires, and that is what keeps it valid for
 width. κ̂_j·e_w,j is about 3.4·10⁻⁶·‖x_j‖/‖Δ_j‖ of the block's random term at depth 1 and n_j = 288 [model], so 1% of it
 when ‖x_j‖ is 3,000 times ‖Δ_j‖.
 
-**Lemma 3.X.7** (κ's rounding and the slot). [proved, unrefereed] Let dκ_j = fl32(η_κ,j/(1 − η_κ,j) + 10⁻⁶) with
-η_κ,j ≤ 0.88. Under Lemma 3.X.2 (c), |κ̂_j − κ_j| ≤ dκ_j·κ̂_j·(1 − u) and κ_j ≤ κ̂_j·(1 + dκ_j)·(1 − u). Hence, for reals
+**Lemma 3.X.7** (κ's rounding and the slot). [proved, unrefereed] Let dκ_j = fl32(η_κ,j/(1 − η_κ,j) + 10⁻⁶) and
+η_κ,j ≤ 0.88; as built η_κ,j ≤ 0.415, because a κ grid has at least one step to the octave. For κ_j in range and
+under Lemma 3.X.2 (c), |κ̂_j − κ_j| ≤ dκ_j·κ̂_j·(1 − u) and κ_j ≤ κ̂_j·(1 + dκ_j)·(1 − u). Hence, for reals
 a and A with |a − A| ≤ E,
 
     |κ̂_j·a − κ_j·A| ≤ dκ_j·κ̂_j·|a| + κ̂_j·(1 + dκ_j)·E.
@@ -207,8 +243,9 @@ build has.
 
 **Theorem 3.X.8** (the computed interval contains the real one, as built). [proved, unrefereed; to first order in u]
 Fix a row at randomised level ℓ, with at most four blocks, each risen at most four times, no f32 overflow, and
-h_fix ≥ 4·10⁻⁶ (as built). Suppose
-|adet − ŝ| ≤ edet (Lemma 3.X.4), the bounds of Lemmas 3.X.5 and 3.X.6 for the coded blocks, and Lemma 3.X.2 (c). Let
+h_fix ≥ 4·10⁻⁶, η > 0, κ̂_j ≥ 0 and non-negative allowances (all as built). Suppose |adet − ŝ| ≤ edet (Lemma 3.X.4 or
+3.X.4′, by the path), the bounds of Lemma 3.X.5 or 3.X.5′ and of Lemma 3.X.6 for the coded blocks, and Lemma 3.X.2 (c)
+with every κ_j in range. Let
 c′ = ĉ_ℓ/(1 + 15u), and let Ŝ_ℓ and H̄_ℓ be those of Proposition 3.X.1 with b̄_j = ȳ_j·Δ̄_j, ā_j = ȳ_j·t̄_j·Δ̄_j and
 c_ℓ = c′. Then, as real numbers and for ψ ≥ 1,
 
@@ -230,12 +267,12 @@ It is therefore enough that
 
     hh·(1 − u) ≥ H̄ + B₁ + u·[7M₀ + 6Σ|eb_j|].                                             (∗)
 
-*The half-width's evaluation.* Let T be the sum, in real arithmetic on the f32 values, of the half-width's terms other
-than the random one. Every term is non-negative, so each of the at most ten fused additions that form it (two for the
+*The half-width's evaluation.* Let h_det be the sum, in real arithmetic on the f32 values, of the half-width's terms
+other than the random one. Every term is non-negative, so each of the at most ten fused additions that form it (two for the
 prefix, one per uncoded block, two per coded block) loses at most u times the final value: the computed sum is at
-least T·(1 − 10u). The last fused addition, the product with 1 + 16u and the factor (1 − u) of (∗) give
+least h_det·(1 − 10u). The last fused addition, the product with 1 + 16u and the factor (1 − u) of (∗) give
 
-    hh·(1 − u) ≥ ĉ_ℓ·sdv·(1 + 13u) + T·(1 + 3u),
+    hh·(1 − u) ≥ ĉ_ℓ·sdv·(1 + 13u) + h_det·(1 + 3u),
 
 with sdv the computed root. In the random term, each block's product ȳ_jt̄_jΔ̄_j(1 + 16u) loses 3u, its square times the
 rounded 1/d_j loses 3u more, the at most three rounded sums lose 3u, and the root u: sdv ≥ √(Σ ā_j²/d_j)·(1 + 9u), so
@@ -248,8 +285,12 @@ computed slot, which is at least (e_tab,j + e_w,j)(1 + dκ_j)(1 − 3u): 12u to 
 second-order terms are below 200u² in all.
 
 *The upper end.* ub costs one rounding more, the product ψ·hh. Since hh(1 − 2u) ≥ H̄ + B₁ + u[…] and ψ ≥ 1,
-ψ·hh(1 − 2u) ≥ ψ·H̄ + B₁ + u[…], with at least 2u to spare. An underflow moves a result by at most 2⁻¹⁴⁹, against a
-spare of at least 2u·h_fix ≥ 4·10⁻¹³. ∎
+ψ·hh(1 − 2u) ≥ ψ·H̄ + B₁ + u[…]. Each term has one unit less than at the lower end: at least 1u to spare, on
+η·(e_fl + edet), and 2u on the fixed term and the uncoded blocks.
+
+*Underflow.* An underflow moves a sum or a product by at most 2⁻¹⁴⁹. Through the square root it moves more: if a
+block's squared term underflows, the variance is short by up to 2⁻¹⁴⁷ and its root by up to 7.5·10⁻²³, so the random
+term can be short by about 10⁻²¹. All of it is far inside the spare on the fixed term, at least 2u·h_fix ≥ 4·10⁻¹³. ∎
 
 The count has little room in one place. The chain of rounded operations between the terms and lb takes up to 13u, and
 the final factor gives 16u: the terms with no margin of their own (the fixed term and the uncoded blocks) have 3u.
@@ -267,32 +308,57 @@ row taken in at randomised level ℓ has Ŝ_ℓ − H̄_ℓ ≥ t′, and a row 
 ω a row scoring below t′ that is taken in, or a row scoring at least t that is left out, lies outside the real
 interval of Proposition 3.X.1 on its harmful side. With ψ < 1 an out is a statistical exclusion and nothing more.
 
-The real interval of a (row, level) does not depend on how the level was computed. The threshold sweep (integer
-deterministic levels, combined tables) and the k-NN refiner (f32 deterministic levels, own tables) compute different
-f32 intervals for the same (row, level); both contain the same real interval, so they are one event.
+The real interval of a (row, level) does depend on how the level was computed, through ŝ: the threshold sweep
+(integer deterministic levels, combined tables) and the k-NN refiner (f32 deterministic levels, own tables) build
+their deterministic tables on different f32 weights, so their Ŝ_ℓ differ by a quantity of the size of η·e_fl, and
+"the real interval failed" is one event per path. Counted so, k-NN would pay up to 2·N·L events. What the two paths
+share is the random part.
 
-**Proposition 3.X.11** (the budget, as built). [proved, unrefereed], on Theorems 3.7.1 and 3.8.6 (iii). In the model,
-under Hypothesis D and the conditions of Lemma 3.X.2 (b) for every row, for a query, threshold and filter fixed
-independently of ω, with δ = ε/(N·L) and N at least the row count:
+**Proposition 3.X.10′** (the events; the referee's, `referee-1.md` R1). [proved, unrefereed] For a row, a level and
+a query let
 
-(a) a threshold query at ψ = 1 returns R with Pr_ω[S(t) ⊆ R ⊆ S(t′)] ≥ 1 − N₀·L·δ ≥ 1 − ε, N₀ being the visible rows
+    F⁺ = {X_ℓ > c′·sd̄_ℓ},      F⁻ = {X_ℓ < −c′·sd̄_ℓ},      sd̄_ℓ² = Σ_{j∈C_ℓ} (ȳ_j t̄_j Δ̄_j)²/d_j,
+
+with X_ℓ as in Proposition 3.X.1. Under the hypotheses of Theorem 3.X.8 and Hypothesis D for the path's own ŝ, a row
+with q·x ≥ t left out at level ℓ with ψ ≥ 1 lies in F⁺, and a row with q·x < t′ taken in lies in F⁻. F⁺ and F⁻ do
+not depend on the path, and each has probability at most δ.
+
+*Proof.* Out gives Ŝ_ℓ + H̄_ℓ < t ≤ q·x. By the identity in the proof of Proposition 3.X.1,
+q·x − Ŝ_ℓ = D_fix + Σ_{j∉C_ℓ} ⟨Δ_j, w_j⟩ + X_ℓ with |D_fix| ≤ h_fix + η·e_fl and |⟨Δ_j, w_j⟩| ≤ ȳ_jΔ̄_j, so
+X_ℓ > c′·sd̄_ℓ. In is the mirror image. X_ℓ depends on the row's rotated vectors and on Δ_j, and sd̄_ℓ on the stored
+scalars and on Δ̄_j; α, Δ_j and Δ̄_j are computed the same way on both paths, and c′ comes from the stored constant.
+None involves ŝ or a table. The probability is the last step of Proposition 3.X.1's proof. ∎
+
+**Proposition 3.X.11** (the budget, as built). [proved, unrefereed], on Proposition 3.X.10′ and Theorems 3.7.1 and
+3.8.6 (iii). In the model, under Hypothesis D on each path (with q·x the score the exact read returns, which is
+Theorem 3.8.6 (iii)'s condition that the bounds bound the exact-read score), under the conditions of Lemma 3.X.2 (b)
+or (b′) for every row, with ψ = 1 at every level, for a query, threshold and filter fixed independently of ω, with
+δ = ε/(N·L) and N at least the row count:
+
+(a) a threshold query returns R with Pr_ω[S(t) ⊆ R ⊆ S(t′)] ≥ 1 − N₀·L·δ ≥ 1 − ε, N₀ being the visible rows
 that reach a randomised level;
 
 (b) exact k-NN returns the k best visible entities with probability at least 1 − N·L·δ = 1 − ε.
 
 *Proof.* (a) Which rows reach a randomised level does not depend on ω, and every decision before one holds for every
-ω (chapter 1). By Corollary 3.X.10 each row has one harmful side at each level, and by Proposition 3.X.1 with the
-constant the build stores (at least c*, or the exact quantile for one block) each such event has probability at most
-δ. Sum over at most N₀·L events (Theorem 3.7.1). (b) The selection takes its first threshold from exact scores, keeps
+ω (chapter 1). By Proposition 3.X.10′ a row scoring at least t that is left out at level ℓ lies in that (row,
+level)'s F⁺, a row scoring below t′ that is taken in lies in its F⁻, and a row in between has no harmful side. Each
+event has probability at most δ, with the constant the build stores (at least c*, or the exact quantile for one
+block). Sum over at most N₀·L events (Theorem 3.7.1). (b) The selection takes its first threshold from exact scores, keeps
 the interval of every row the sweep takes in at a randomised level, drops and certifies by counts that exclude the
 candidate, intersects a row's intervals across levels and stores exact scores unclamped. That is the rule of
-Theorem 3.8.6 (iii), exact when every upper bound of the true k best and every lower bound of every other row holds:
-N·L one-sided events, each inside the failure of the real interval of its (row, level). ∎
+Theorem 3.8.6 (iii), exact when every upper bound of the true k best and every lower bound of every other row holds.
+By Theorem 3.X.8 an upper bound that fails puts its (row, level) in F⁺ and a lower bound that fails puts it in F⁻,
+whether the sweep or the refiner computed it; the events are the same for both, so a level computed twice is counted
+once: N·L one-sided events. ∎
 
 The split of ε over levels is even, and the constant depends on the level only through its set of coded blocks.
 
 *Status and sources.* The section is the track `theory/program/soundness-rand/` (`CLAIMS.md` C0–C12, with the scripts
-and their outputs). Every result is the track's own and unrefereed. The design is
+and their outputs), read by an independent referee (`referee/referee-1.md`: "the main theorem stands", seven repairs,
+made here; its own transcription found 0 violations of Theorem 3.X.8 in 2,048,000 interval ends). Lemma 3.X.2 (b′)
+and Proposition 3.X.10′ are the referee's statements and proofs, read by nobody else. The tags are left as the track
+wrote them; the referee's §5 says which may change. The design is
 `research/design-studies/surge/integer-kernel.txt` §2 (Lemma R, Theorem R), refereed in
 `research/design-studies/surge/referee.txt` §6 ("correct with repair"). Lemma R is not transcribed, because the
 fixed-point multiplier it bounds was not built. Theorem R is Corollary 3.X.10, in the form the referee recommended
@@ -300,7 +366,8 @@ fixed-point multiplier it bounds was not built. Theorem R is Corollary 3.X.10, i
 an f32 interval. Hypothesis D and Proposition 1.6.8 (ii) are chapter 1's and keep its tags. Lemmas 3.X.3 to 3.X.6 and
 Theorem 3.X.8 count roundings to first order in u, as chapter 1's Lemma 1.6.2 does.
 
-*As built* (the code at HEAD `91f0520`, 24 November 2026).
+*As built* (the code at `91f0520`, 24 November 2026; `crates/` is identical at the later checkpoints of that day, up
+to `52736f1`).
 
 - *Where the level is.* `rand_half`, `crates/liminal/src/v2/q.rs` lines 1395–1497: the decode of ‖y_j‖ (1407–1423),
   the constant part and its half-width, once (1425–1439), an uncoded block (1446), a rise (1450–1483), the estimate
@@ -328,6 +395,11 @@ Theorem 3.X.8 count roundings to first order in u, as chapter 1's Lemma 1.6.2 do
   last item below. The restriction of the k-NN threshold to deterministic bounds does not apply, because the build
   pays N·L events and uses Theorem 3.8.6 (iii).
 - *What the section does not cover, with sizes.*
+  - A group whose calibration pool is empty keeps all-zero tan tables: it fails Lemma 3.X.2 (b′), and every tan is
+    then stored by escape. "The fit ran" is a hypothesis of (b′), not a fact the build checks.
+  - The model's exact y_j = R_j w_j also leaves out the f64 rounding of what enters it: e_c is a cancelling
+    difference, w_j a rounded quotient, x_j and m_j rounded products with τ. Together about 3ū·Σ_c|Δ_V,c·z̃_c|, some
+    10⁻¹⁵, inside the 3u·h_fix ≥ 7·10⁻¹³ to spare on the fixed term.
   - Lemma 3.X.2 (b)'s two conditions are not asserted by the build. Under the model, cos φ_j < 10⁻⁹ has probability
     below 10⁻⁷⁴ for a rise of at least 16 positions (the build's least) at every block size up to 4,096 [computed],
     and tan φ_j < τ₀ about 10^(3 − 0.59·n_j) [sketch].
@@ -342,10 +414,15 @@ Theorem 3.X.8 count roundings to first order in u, as chapter 1's Lemma 1.6.2 do
     21u to spare on the random term.
   - With a tolerance, a row taken in is certified to fl64(t − tol), within ū·|t − tol| of t − tol.
 
-*Measured* [model: Python transcriptions of the code's arithmetic (numpy float32, a correctly rounded fused
-multiply–add, exact integers and rationals) on synthetic inputs, not the binary; scripts and outputs in
-`theory/program/soundness-rand/`]. No input broke the code's arithmetic; every weakened variant that should break did,
-except two whose terms have room.
+*Measured* [model]. Every figure in this block is from an emulation, not from the binary: Python transcriptions of
+the code's arithmetic (numpy float32 with a correctly rounded fused multiply–add, exact integers and rationals; the
+referee's, exact integers rounded once per operation) on synthetic inputs. Scripts and outputs are in
+`theory/program/soundness-rand/` and its `referee/`. No input broke the code's arithmetic; every weakened variant
+that should break did, except two whose terms have room.
+
+- *The referee's transcription* (`referee/ref_interval.py`): rows encoded by its own encoder, the theorem's c′,
+  ψ ∈ {1, 1.5, 4}, the comparison in rationals. 0 violations in 2,048,000 ends, least slack 12.0u·hh; 1,005, 3,547 and
+  212 of 192,000 with the final factor, the 16u term of the constant part and e_w,j removed.
 
 - *Theorem 3.X.8* (`t1_interval.py`): 4,608,000 interval ends, with own and combined tables, weights generic, within
   10⁻⁷ to 10⁻¹ of α times the centre's, at f32 midpoints, and built for half-step table entries; codes random and
@@ -363,9 +440,13 @@ except two whose terms have room.
 - *Lemma 3.X.3* (`t4_nd.py`): 0 violations in 24,000 blocks; when x_j is within 10⁻⁹ of α·m_j the bound is up to
   2.5·10⁶ times ‖Δ_j‖, a cost in width.
 - *Lemma 3.X.2* (`t5_scalars.py`): for uniform directions, 0 of 21,925 rises with a stored scale below the true one.
-  For rows built to violate condition (b): the stored tan was below the true one in 9 of 3,000 rows placed within
-  10⁻⁷ to 10⁻² of a point of the code (by up to 0.47%, at tan φ near 3·10⁻⁷), and in 3,000 of 3,000 rows whose
-  sub-bit rise codes coordinates carrying less than 10⁻¹⁸ of ‖y_j‖².
+  For rows built to violate condition (b): the escape's value of tan was below the true one in 9 of 3,000 rows placed
+  within 10⁻⁷ to 10⁻² of a point of the code, and in 3,000 of 3,000 rows whose sub-bit rise codes coordinates carrying
+  less than 10⁻¹⁸ of ‖y_j‖². The referee's construction (`referee/ref_scalars.py`, 3,000 rows, two seeds) finds more:
+  168 and 151 failures with an all-zero table, 782 and 779 with the tightest table a fit could hold, 14 and 17 rows
+  whose computed tan is exactly 0 against a true 2·10⁻⁸ (a shortfall of 100%), and failures up to a true tan of
+  6.2·10⁻⁵ at 96 positions (0.24·τ₀), none at or above τ₀; with a table whose first value is τ₀, 0 failures in 6,000
+  rows.
 - *Lemma 3.X.6* (`t8_misc.py`): the weights' rounding reached 0.81 of the 4 units allowed with own tables and 0.57
   with combined ones, on 4,000 blocks whose casts err by almost u.
 - *Lemma 3.X.9* (`t7_compare.py`): 36·10⁶ compares at 2·10⁶ thresholds, 0 mismatches.
@@ -424,10 +505,11 @@ sub-Gaussian one (§3.X, As built)."
 **B6. Open, the item "The existing `ewj` term when ‖x_j‖ ≫ ‖Δ_j‖".** Replace by:
 
 > - **The conditions of Lemma 3.X.2 (b)** [proved, unrefereed, with breaking inputs]. The stored tan φ_j can be below
->   the true one when cos φ_j < 10⁻⁹ (the encoder's clamp) or when tan φ_j is below about 10⁻³ (cancellation in
->   1 − cos²φ in f64). Neither has a probability that matters under the model, and the build asserts neither. A
->   repair without a probability: compute tan² from |ō|²|y|² − ⟨ō, y⟩² with a rounding bound, and escape to an uncoded
->   block when the cosine is below the clamp.
+>   the true one when cos φ_j < 10⁻⁹ (the encoder's clamp) or when tan φ_j is below τ₀, about 10⁻³ (cancellation in
+>   1 − cos²φ in f64); there the shortfall can be total, and failures were built up to 0.24·τ₀. The build asserts
+>   neither condition. The clamp has probability below 10⁻⁷⁴ under the model [computed]; the other has only a sketch.
+>   Repairs without a probability: assert at build that every tan-table value is at least τ₀(n_j) (Lemma 3.X.2 (b′);
+>   it also catches a group whose fit did not run), and treat a block as uncoded when the cosine is below the clamp.
 > - **The f32 deterministic levels in front of a randomised level** (Lemma 3.X.4) [sketch: gap named]. The count of
 >   the accumulation's roundings closes for combined tables only if every deterministic field's table can take
 >   either sign, which the build does not assert.
@@ -448,7 +530,11 @@ is covered for every ratio ‖x_j‖/‖Δ_j‖ (Lemma 3.X.7).
 **B8. Symbols.** Add: u (2⁻²⁴); x_j, m_j, w_j (the query's, the centre's and the row's block in weighted positions);
 A*_j (the ideal table sum ⟨R_jΔ_j, ō_j⟩); Â_j (its f32 accumulator, `aj`); ȳ_j, t̄_j, κ̂_j (the decoded scalars); Δ̄_j
 (`nd`); e_tab,j, e_w,j (`ej`, `ewj`); η_κ,j and dκ_j (`eta_steps`, `dmxj`; §3.3's dk_j is dκ_j, and the code's `dk` is
-dκ_j + 16u); ĉ_ℓ (`csgl`); Ŝ_ℓ, H̄_ℓ (the real interval's centre and half-width); t′ (fl64(t − tol)).
+dκ_j + 16u); ĉ_ℓ (`csgl`); Ŝ_ℓ, H̄_ℓ (the real interval's centre and half-width); t′ (fl64(t − tol)); F⁺, F⁻ (the
+events of Proposition 3.X.10′); D_fix (the prefix's remainder in Proposition 3.X.1; chapter 1's D_ℓ is a level's
+weights); h_det (the deterministic part of the computed half-width; T remains the tail T(a; x)); e_j (a block's error
+in rotated coordinates, κ_jō_j − y_j; chapter 1's e_ℓ is a deterministic level's coding error). A*_j and Â_j are to be
+declared beside chapter 0's A_j = ‖y_j‖·tan φ_j, which they are not.
 
 **B9. For chapter 1's editors** (not this chapter). §1.4, "The randomised levels keep a deterministic part": add
 "Chapter 3, §3.X proves these terms sufficient." §1.6, "The randomised levels' integer form belongs to chapter 3" and
