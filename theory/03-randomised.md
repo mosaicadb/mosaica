@@ -388,8 +388,8 @@ Every guarantee in this chapter is a probability over ω for a query fixed befor
 that promises. The first part asks how far it extends: to a client that adapts its queries to earlier answers, to a
 client that sees more than answers, and to a decoder with its own randomness; and it states the union bound over
 (item, level) events that every later guarantee uses. The second part asks what Lemma 3.1 needs of the rotation's
-distribution, and what a seed with finitely many values can promise. The answers are sobering: a client that reads the
-seed defeats every randomised guarantee, and the seed as built is a public constant.
+distribution, and what a seed with finitely many values can promise. Two answers limit everything else: against a
+client that reads the seed no randomised guarantee holds, and the seed as built is a public constant.
 
 **Theorem 3.6** (adaptive queries, d = 0). [proved, refereed] Suppose Pr_ω[R(q, t, ω) ≠ S(q, t)] ≤ ε
 for every (q, t) fixed independently of ω. Let a client issue n_q queries, each a function of its own coins and the
@@ -1729,7 +1729,10 @@ in 𝓛, for one block, the least mean half-width at rate ν is, to first order 
 w* is Theorem 3.38's target ζ·(4^ν − 1)^(−½) divided by √(1 + ξ²), with ξ² = ζ²tan²θ_ν; the target is the limit ξ → 0.
 The plain rule is valid and wider than w* by √(1 + ξ²) at the ideal angle. The bound is forced by queries with latitude
 v up to ξ/√(1 + ξ²) (0.13 at ξ² = 0.018, 0.29 at 0.09); a typical offset has |v| of order 1/√d, where R8's gain over
-Proposition 3.46 is O(1/d), but the guarantee is for every query.
+Proposition 3.46 is O(1/d), but the guarantee is for every query. Figure 3.3 draws w* and the plain half-width against
+the rate, with the proved bounds tabulated below.
+
+![Figure 3.3: the least mean half-width w* in 𝓛 and the plain rule's half-width against the rate, one block [computed from w* and ζ·tan θ_ν; bars from the table of numbers below]](fig/3-lower-bound.svg)
 
 *Why tan φ and not sin φ* [proved, unrefereed]. For any code
 of Lemma 3.1's form, if Δ is uniform on S^d and independent of (y, ω), the shrunk estimate cos φ·(Δ·x₀) has error
@@ -2233,9 +2236,9 @@ The symbols of chapter 0 apply. This chapter adds the following, each defined wh
 | β, P | the scale bracket and the set of near items of Theorem 3.16 |
 | η | a slack: the radial-error and floating-point slacks after Lemma 3.1, and the lattice step of the certificate method (chapter 1's item scale η does not appear here); η_g is the ratio of a geometric grid for a stored scalar (§3.7a), and η_R,j is defined above |
 | β_j, ν_j, θ, ϱ_j, C (Theorem 3.21 only) | block norms, the mean Beta factors, the constant with s ≤ θ·√(d_Σ)·sd, the norm shares in the proof, and the normalising constant of U_D |
+| f, f′ | the estimator's scale ‖r‖/⟨ō, R r̂⟩ of Theorem 3.11 (the κ of §3.1), and its value computed from rounded scalars (§3.2) |
+| V₂(ℝⁿ) | the Stiefel manifold of orthonormal pairs in ℝⁿ (Theorem 3.26) |
 | F (Theorem 3.22 only) | the function v ↦ H_δ(√(v_1 d_1), …)²; F with a subscript is an event, and chapter 0's F = Σᵢ √γᵢ does not appear here |
 
 The sources write m_b (consolidated proofs) or m (level-0 report) for d_j; the level-0 report's single block spans all
-n dimensions, so its m is n − 1, and its w_j is ‖Δ‖ = ‖q − αm‖. The second pass writes delta(c) for δ(c). "Two-sided"
-means the budget δ = ε/(2NL) per side, which the code used before the third pass; "one-sided" means δ = ε/(NL) on the
-harmful side only.
+n dimensions, so its m is n − 1, and its w_j is ‖Δ‖ = ‖q − αm‖. The second pass writes delta(c) for δ(c).

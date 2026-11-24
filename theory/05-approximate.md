@@ -205,7 +205,7 @@ n_c p_c is optimal for a budget in clusters. Two approximations of (5.1) are use
 
   Uncertainty about τ_k acts as a variance floor added to every cluster and pulls the order towards plain μ_c.
   In-model v ≈ σ̄/(ζ̄√k), by the delta method on Λ(τ_k) ~ Gamma(k, 1), with σ̄ and ζ̄ typical values of σ_c and ζ_c
-  near τ* (the source does not define them).
+  near τ* (the source does not define them; Editor's query 27).
 
 **Proposition 5.7** (the order does not depend on the tail shape). Under M3 with τ_k given, the row-cost order is by
 ζ_c ascending for every strictly decreasing Γ̄. The shape changes the order only through τ* (the root of
@@ -441,7 +441,7 @@ multiplier is 3.
 
 **Why μ + 3σ.** By Theorems 5.2 and 5.4 the recall gained per row read is the per-row chance Φ̄((τ_k − μ_c)/σ_c), and
 the cluster size cancels; by Proposition 5.10 μ + cσ is the threshold-free tangent of that order, and rows read are
-flat in c over about 2.5 to 4 (Measured). Bruch, Krishnan and Nardini (NeurIPS 2025, arXiv 2405.12207) use the same
+flat in c over about 2.5 to 4 (`HANDOVER.md`). Bruch, Krishnan and Nardini (NeurIPS 2025, arXiv 2405.12207) use the same
 order at the same multiplier, with no filters, stop or exact fallback [cited, unchecked].
 
 *Status and sources.* The design is `crates/liminal/src/v2/adaptive.rs` at `370580d8e`, with `HANDOVER.md` and
@@ -464,8 +464,8 @@ multiplier matters little, and pooling the correction over every directly read c
 - **Stress** (`study_order_stress`, rows only, 100 queries; glove, yahoo, LAION, Gaussian and Student-t(3) mixtures
   at n = 100 and 512, llama-128-ip at 257k rows and a 200k sample of yandex Text2Image): μ + 3σ is within 1.10 of the
   best order in 97% of cells outside the in-cluster bottom sets, worst 1.29 (glove, k = 1, recall 0.995). The best c
-  falls with k on glove (5, 4, 4, 3 at k = 1, 10, 100, 1,000) and LAION (3.5, 3, 3, 2.5), but rows are flat in c
-  (`HANDOVER.md`). Its advantage over μ alone shrinks with k (glove 1.36 to 1.10, LAION 2.15 to 1.35). Under visible
+  falls with k on glove (5, 4, 4, 3 at k = 1, 10, 100, 1,000) and LAION (3.5, 3, 3, 2.5), but rows are flat in c.
+  Its advantage over μ alone shrinks with k (glove 1.36 to 1.10, LAION 2.15 to 1.35). Under visible
   sets made of each cluster's lowest-scoring rows it needs 1.4 to 7.1 times the best order's rows.
 - **The self-correcting order** (`results/order-self-correcting/`) fixes those sets: under the in-cluster bottom sets
   it is at most 1.29 of the best (median 1.16) against μ + 3σ's 7.14 (median 1.91), with median 1.00 elsewhere and
@@ -503,7 +503,7 @@ and 23% (Student-t, 5 degrees) of the queries fall below r [A2.1 proved, unrefer
 found no error in items 1 to 3; the figures model, `program/approximate/referee/ref1_a2.py`]. Without the tail there
 is no guarantee to have, because a stop fed by the pooled sample that is valid for every shape needs about a tenth as
 many pooled rows as rows left unread for one expected miss [A2.2 proved, unrefereed, for a one-shot decision: revised
-after referee 1's two repairs; the sequential form a sketch]. In measurement no setting of it beat the built stop
+after referee 1's two repairs; the sequential form a sketch]. In the replay it read no fewer rows than the built stop
 (Measured). The proofs and tables belong to a later chapter of dropped work (Editor's query 22).
 
 **A fixed cluster count.** Reading the same number of clusters for every query, in the built order, reads fewer rows
@@ -513,7 +513,7 @@ is room to improve the stop at high recall on those four, and no case for a fixe
 *Status and sources.* The dropped stop is `program/approximate/CLAIMS.md` A2, with A2.1 and A2.2 as revised after
 `referee-1.md`. The replays are A2.3 to A2.6 there.
 
-*Measured* [measured]. The stop on expected misses never read fewer rows than the built stop, and a fixed count beats
+*Measured* [measured]. The stop on expected misses read no fewer rows than the built stop, and a fixed count beats
 the pooled stop only unfiltered on arxiv, iNaturalist, glove and SIFT.
 
 - *The tail and the stop on expected misses* (A2.3 to A2.6; `program/approximate/scripts/replay_np.py`). The
@@ -612,8 +612,8 @@ widths. Nothing is calibrated. The build is not yet timed. The derived ρ turned
 dimension, and a width of ψ spreads loses neighbours even when the spread is right; the visit-order session's build
 has since taken the measured rule of §5.9a (`program/LOG-2026-11-21.md`; no commit is recorded).
 
-*Measured* [measured]. Rule 1's spread matches the measured one, the certified half-width is 4 to 10 times the spread
-it must separate, and the statistical width reads 6 to 10 times fewer bytes than certified widths unfiltered.
+*Measured* [measured]. Rule 1's spread is close to the measured one, the certified half-width is 4 to 10 times the
+spread it must separate, and the statistical width reads 6 to 10 times fewer bytes than certified widths unfiltered.
 
 - *The spread* (16-byte level; derived median over 64 groups against measured rms of (score − midpoint)/half-width
   over 2 to 5 million rows of 100 queries, `hierarchy/layered/explore.py` on `study_layered_dump`; glove and yahoo
@@ -654,8 +654,9 @@ Measured on per-row dumps, rule 1 has two faults. Its spread is too narrow when 
 dimension (§5.9a.1). And even with the right spread a width of ψ spreads loses about a fifth of the true neighbours,
 because a neighbour's error grows with its height above its cluster's mean (§5.9a.2, figure 5.3). The replacement,
 (5.8), adds that height to the width (§5.9a.3); it is fitted, not derived. §5.9a.4 to §5.9a.8 treat filters, the
-error's tail, the sample, the referee's other repairs, and the levels' dial against the stop's. The results are those of the approximate track that bear on the width
-(`program/approximate/CLAIMS.md` A4, refereed in `program/approximate/referee/referee-2.md`).
+error's tail, the sample, the referee's other repairs, and the levels' dial against the stop's. The results are
+those of the approximate track (`program/approximate/CLAIMS.md` A4, refereed in
+`program/approximate/referee/referee-2.md`).
 
 **Notation.** At a deterministic level a row has the midpoint â of its certified interval, and its error is e = s − â.
 σ̂ is the spread of e over a cluster's rows, and ϑ = 1 − σ̂²/σ_c² the share of the cluster's score variance the level
@@ -1403,8 +1404,7 @@ is noise, so only the static optimum is quoted from them.
 *Status and sources.* The section is `program/approximate/CLAIMS.md` A1, refereed in
 `program/approximate/referee/referee-1.md`. Proposition 5.33 is A1.1 (`referee-1.md` A1.1), Theorem 5.34 is A1.2
 (`referee-1.md` A1.2) and Theorem 5.35 is A1.2b (`referee-1.md` A1.2, remark (i)); Editor's query 24 explains their
-tags. The track writes Y_j for A_j, f_j for ϑ_j, v for v_D, M for K_D, g_j for ent_j, A_step, A and Â for the three
-profiles, Q for 𝒬, and a_r and R(r) for θ_r and B_leaf(r).
+tags; the source spellings are in the symbol table.
 
 *Prior work.* The generalised random energy model is Derrida's [cited, unchecked]. Theorem 1.1 of Addario-Berry and
 Maillard is cited above, with the ground state of Bovier and Kurkova through it. Their open question 2, formula
@@ -1470,10 +1470,10 @@ be carried below the cluster level; its collapse to z(10, 20) ≈ 0 under sparse
 
 #### 5.10.4 Sub-clusters
 
-Sub-clusters cut the rows read severalfold but not the time, except in a layout that slows the exact queries, and
-were shelved.
+Splitting each cluster into sub-clusters gives the order finer units to read. They were measured in rows and in time,
+and shelved.
 
-*Measured* [measured].
+*Measured* [measured]. Sub-clusters cut rows severalfold, and time only in a layout that slows the exact queries.
 
 - *In rows* (`hierarchy/theory.md` §4.1, `hierarchy/theory/hier.py`, k = 10). 16 k-means sub-clusters a cluster cut
   the rows to recall 0.9 by 2.3, 3.6 and 2.1 times (glove, yahoo, LAION text) with the `spread` key and no new state,
@@ -1506,7 +1506,7 @@ group at n = 128, 384 and 512, are measurements that note quotes from elsewhere 
 *As built.* The rule G = round(N/(0.5 n²)) was committed, held back because it gives glove 237 groups (`HANDOVER.md`),
 and re-applied in `037653e01` so that it can be timed against the earlier rule; it is not yet timed.
 
-*Measured* [measured].
+*Measured* [measured]. The groups do not prune, and a few large groups cost no more than many small ones.
 
 - As a level the groups do not prune: with ϑ ≈ 0.6 a quarter to two fifths of the 64 groups hold the best 1% of
   clusters, and as probe units they need 3 to 6 times more rows than clusters (`hierarchy/theory.md` §2.4, §0).
@@ -1838,10 +1838,11 @@ correlated sets does not [proved for the common part by Proposition 5.27; measur
 26. **Proposition 5.30's last clause.** The source (A4.3 item 4), as referee 2 read it, says the slope is 1 exactly
     when e is a linear function of s, and the proof argues from |correlation| ≤ 1. Equality ρ_es = 1 needs e to be an
     increasing linear function of s; a decreasing one gives −1. The statement is kept as refereed.
-27. **σ̄ and ζ̄.** The plug-in's spread v ≈ σ̄/(ζ̄√k) (§5.3) and the size of the adaptivity gap (§5.4) use σ̄ and ζ̄,
-    which `theory.md` (§3.1, §4.3) does not define. The delta method on Λ(τ_k) ~ Gamma(k, 1) gives v = √k/|Λ′(τ*)|, so
-    σ̄/ζ̄ should be k/(√k·|Λ′(τ*)|·√k)⁻¹-weighted, that is the reciprocal of the hazard rate of Λ at τ*; the chapter
-    glosses them as typical values of σ_c and ζ_c near τ* and leaves the statement as the source gives it.
+27. **σ̄ and ζ̄.** The spread v ≈ σ̄/(ζ̄√k) of τ_k about τ* (§5.3) and the size of the adaptivity gap (§5.4) use σ̄
+    and ζ̄, which `theory.md` (§3.1, §4.3) does not define. By the delta method v = √k/|Λ′(τ*)|, so σ̄/ζ̄ stands for
+    k/|Λ′(τ*)|, the reciprocal of the hazard rate of Λ at τ*; for Gaussian tails that is about the reciprocal of a
+    weighted mean of ζ_c/σ_c. The chapter glosses σ̄ and ζ̄ as typical values of σ_c and ζ_c near τ* and keeps the
+    source's statement.
 
 ### Symbols
 

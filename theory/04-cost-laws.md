@@ -4,7 +4,7 @@ Chapters 1 and 3 give the certificates: after reading part of a row, a query hol
 it stops reading the row once the interval lies wholly on one side of the threshold t. This chapter asks what that rule
 costs, and how the cost grows with the number of rows N.
 
-The central idea is simple. Call the distance from a row's score to the far end of its interval the level's **slack**.
+The central idea is simple. Call the distance from a row's score to the edge of its interval on the threshold's side the **slack**.
 A row whose score lies a distance δ below t is decided at the first level whose slack is less than δ. So a row far from
 the threshold is decided cheaply, and a row close to it must be read deeply. The rows a level leaves undecided are those
 within its slack of t, a thin **shell** around the threshold (figure 4.1), and the bytes a query reads are a sum over
@@ -19,13 +19,10 @@ since cosines are bounded, that number is eventually a fixed share of N: a level
 asymptotically linear (Theorem 4.7). On the data the work is sublinear over the sizes that matter, because the tail has
 not yet ended and slack shrinks as clusters tighten with N, but only weakly so for OOD queries (figure 4.2).
 
-**Two parts.** *Part I (§4.1–4.8)* asks what a query must read as N grows. §4.1 fixes what "sublinear" can usefully
-mean: with a fixed answer fraction an entropy bound makes every index linear, so k is held fixed instead. §4.2 collects
-the lower bounds, §4.3 states the cost law of the exact path, and §4.4 to §4.6 measure its exponents, the visible set
-and the dimension. The approximate mode obeys a different law, in different units on different data, so §4.7 states it
-apart and compares the two. §4.8 sets cluster size against N. *Part II (§4.9)* holds N fixed and asks how one row's
-bytes are best spent: when a randomised level beats a deterministic one, what a row at a given margin must read (the
-same shell count, in units of the row's own scale), and what the stored scalars of a coded block cost in time.
+**Two parts.** Part I (§4.1–4.8) asks what a query must read as N grows, and whether any index could do better. Part
+II (§4.9) holds N fixed and asks how one row's bytes are best spent; the same shell count reappears there, in units of
+each row's own scale. The approximate mode obeys a different law, in different units on different data, so §4.7 states
+it apart from the exact path's.
 
 **Map of results.**
 
@@ -359,13 +356,14 @@ blocks until it is decided, and coordinates stand in for bytes. One series grows
 (12, 12, 12, 16, 32, 64) and the other keeps 12 bases at every N.
 
 **What the measurements show** (figure 4.2, Measured). Work at fixed k grows as N^0.79 to N^0.93 for OOD queries and
-N^0.49 to N^0.64 for in-distribution ones. Deeper levels have lower exponents, as Proposition 4.5 predicts, because their
-smaller slack puts their shells higher in the tail, and each standard deviation of slack removed lowers a level's
+N^0.49 to N^0.64 for in-distribution ones. Deeper levels have lower exponents, as Proposition 4.5 predicts, because
+their smaller slack puts their shells higher in the tail, and each standard deviation of slack removed lowers a level's
 exponent by about 0.05. As p falls the local exponents rise, which is Theorem 4.7 arriving. In-distribution queries are
 already there: their sublinearity in the first pass comes entirely from slack that shrinks as clusters tighten around
-the query. Only knowing the query's own cluster extremes changed the exponent by much. That is reachable for a repeated
-query direction, as one cached row of two bytes a cluster per query (2 MB a query at 10⁹), valid for every threshold and
-every viewer through the viewer's mask, but not for a fresh query. Large answers cost nearly a scan.
+the query. Only knowing the query's own cluster extremes changed the exponent by much; the other levers changed it by a
+few hundredths or only the constant. Knowing the extremes is reachable for a repeated query direction, as one cached row
+of two bytes a cluster per query (2 MB a query at 10⁹), valid for every threshold and every viewer through the viewer's
+mask, but not for a fresh query. Large answers cost nearly a scan.
 
 ![Figure 4.2: work at k = 10 against N, each series relative to its value at N = 31,250, log–log; the dotted lines have slopes 1 and 0.5. Computed from the first-pass and per-row tables below [measured].](fig/4-work-vs-N.svg)
 
@@ -764,10 +762,10 @@ DESIGN-CLAIMS), the dump test `confidence/dump-test/RESULTS.md` (RESULTS), the r
 `confidence/referee/referee-design.md` (the referee), and `codes/REPORT.md` for the nesting figures. The referee checked
 the derivations, reran the programme and corrected several readings; it refereed nothing as proved, so no statement here
 is [proved, refereed] except where it quotes chapter 3's Theorems 3.11 and 3.12. Where the referee corrected a figure,
-the corrected figure is given. DESIGN-CLAIMS tags some numbers [estimate], which is not a tag of these notes; they enter
-as [model], with the model named (Editor's query 21). Builds and constants differ across sources (Editor's query 23).
-Cells are named by query class and answer size: "in-dist 50%" is in-distribution queries (corpus rows) at a 50% answer,
-"OOD 1%" OOD queries (text prompts) at 1%.
+the corrected figure is given and sourced to the referee. DESIGN-CLAIMS tags some numbers [estimate], which is not a tag
+of these notes; they enter as [model], with the model named (Editor's query 21). Builds and constants differ across
+sources (Editor's query 23). Cells are named by query class and answer size: "in-dist 50%" is in-distribution queries
+(corpus rows) at a 50% answer, "OOD 1%" OOD queries (text prompts) at 1%.
 
 #### 4.9.1 The model
 
@@ -885,10 +883,9 @@ On the model's frontier (group 12, c = 8, ideal curves) a row at a tenth of its 
 (the frontier is at 0.102 there), one at a hundredth at most about 215 B, and each further halving tends to n bits
 (96 B), so the law is not a power law [model]. The deterministic floor alone needs about 96 B at a tenth [model].
 
-**The test** (Measured). On the dump, each level's normalised width is a property of the level, survival against ũ is
-the predicted step, and the law predicts each query's bytes of the randomised levels and full vectors to within 5% rms.
-The dump has no record below 56 B, so the hand-over, the deterministic staircase and a query's absolute bytes are out of
-its reach.
+**The test** (Measured). On the dump the law predicts each query's bytes of the randomised levels and full vectors to
+within 5% rms. The dump has no record below 56 B, so the hand-over, the deterministic staircase and a query's absolute
+bytes are out of its reach.
 
 **Where the model's inputs are wrong** (Measured). DESIGN-CLAIMS C4.2 evaluated the law with Gaussian scores and one
 scale per group, and under-predicted in-distribution queries at large answers by a factor of 2. That is the model's
