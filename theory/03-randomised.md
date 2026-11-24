@@ -304,12 +304,17 @@ about √n/2; and, for the product accumulated in f64 with R̃'s entries in f32,
 
 ## 3.3 Tails
 
-The exact one-sided tail of one coordinate is Pr[U ≥ s] = ½·I_{1−s²}((d − 1)/2, ½), the regularised incomplete beta
-function, for U in ℝ^d. The level-0 report states it and the referee confirmed it to six digits between tails of 10⁻³
-and 10⁻¹⁹, and that d = n − 1 is the right dimension for one block over all n coordinates (using n would move c by 0.02
-at n = 100). [proved, refereed] `research/design-studies/surge/level0/REPORT.txt` section 1; `research/design-studies/surge/referee.txt` section 2.
+Lemma 3.1 fixes the law of each error coordinate, so the failure probability of an interval is a tail probability of a
+known distribution. This section gives that tail exactly, two closed bounds that are easy to invert for c, the law of
+the cheapest code (a few sign bits), and a bound that holds for a whole class of queries at once. Throughout, U is one
+coordinate of a uniform unit vector in ℝ^d; its density is proportional to (1 − s²)^((d−3)/2) on [−1, 1], so its tail
+is lighter than a Gaussian's and ends at 1 (figure 3.1).
 
-**Proposition 3.2 (Proposition 10 of the consolidated proofs).** Let u be uniform on the unit sphere of ℝᵐ, m ≥ 2. For
+**The exact tail.** [proved, refereed] Pr[U ≥ s] = ½·I_{1−s²}((d − 1)/2, ½), with I the regularised incomplete beta
+function. For one block over all n coordinates the right dimension is d = n − 1 (using n would move c by 0.02 at
+n = 100). Every constant this chapter computes for one block inverts this tail.
+
+**Proposition 3.2** (a closed tail bound). [proved, refereed] Let u be uniform on the unit sphere of ℝᵐ, m ≥ 2. For
 0 ≤ s ≤ 1/√2, Pr[|u₁| ≥ s] ≤ 2(1 − s²)^(m/2).
 
 *Proof.* Let C = {u : u₁ ≥ s}. Its measure is the volume of the cone {τu : u ∈ C, 0 ≤ τ ≤ 1} divided by ω_m. For a point
@@ -317,17 +322,15 @@ at n = 100). [proved, refereed] `research/design-studies/surge/level0/REPORT.txt
 τ = 0 it equals s², which is at most 1 − s² because s ≤ 1/√2. So the cone lies in a ball of radius √(1 − s²), and
 Pr[u₁ ≥ s] ≤ (1 − s²)^(m/2). Double for the two sides. ∎
 
-[proved, refereed] `research/proofcheck/CONSOLIDATED_PROOFS.md` section 5; `research/proofcheck/REFEREE.md` ("Exact tail").
-Conjecture 2.18 of chapter 2 is this bound without the factor 2 (see Open).
-
 The restriction on s is needed, because for m = 2 the inequality fails from s ≈ 0.946. Since (1 − s²)^(m/2) ≤
 exp(−ms²/2), the proposition sharpens the sub-Gaussian tail. Solving the exact tail instead of 2·exp(−c²/2) at the same
 failure probability multiplies c by 0.741 / 0.638 / 0.537 at m = 30 and by 0.915 / 0.936 / 0.940 at m = 767, for
 c = 6 / 8 / 10 [computed, `research/proofcheck/constants.py`, reproduced by the referee]. The closed bound is still worth less
 than the numerical tail: for k = 10 neighbours and three levels it gives 6.25 / 6.72 / 6.93 / 6.99 at n = 100 / 256 /
 768 / 1,536 against 5.99 / 6.37 / 6.54 / 6.59 [computed, `research/design-studies/surge/referee.txt` section 2].
+Conjecture 2.18 of chapter 2 is this bound without the factor 2 (see Open).
 
-**Proposition 3.3 (Proposition 11 of the consolidated proofs).** For u uniform on the unit sphere of ℝᵐ,
+**Proposition 3.3** (several blocks: a sub-Gaussian bound). [proved, refereed] For u uniform on the unit sphere of ℝᵐ,
 E exp(λu₁) = ₀F₁(; m/2; λ²/4) ≤ exp(λ²/(2m)). Hence, for independent blocks with scales a_j = A_j‖Δ_j‖ and dimensions
 d_j, Pr[|Σ_j a_j U_j| ≥ c·√(Σ_j a_j²/d_j)] ≤ 2·exp(−c²/2), and the Chernoff bound with the exact function is at least
 as tight.
@@ -336,10 +339,10 @@ as tight.
 (λ²/(2m))^i/i!. Blocks use independent rotations, so by Lemma 3.1 the U_j are independent given the A_j. Apply
 Chernoff. ∎
 
-[proved, refereed] `research/proofcheck/CONSOLIDATED_PROOFS.md` section 5; see Editor's query 1. The series matches Monte Carlo
-at m = 5 and 30 (`research/proofcheck/constants.py`).
+This is the constant 9.33 the index used before the third pass (§3.7). The series matches Monte Carlo at m = 5 and 30
+(`research/proofcheck/constants.py`).
 
-**Proposition 3.4 (Proposition 13 of the consolidated proofs; the sub-bit sketch).** Keep the signs of the first k′ of
+**Proposition 3.4** (the sub-bit sketch). [proved, refereed] Keep the signs of the first k′ of
 n_j rotated coordinates. Then cos φ = Σ_{i≤k′}|z_i|/(√k′·‖z‖) with z = R_j y_j, and as k′ → ∞ with n_j ≥ k′,
 tan²φ/(π n_j/(2k′) − 1) → 1 in probability. The block error then has standard deviation close to
 ‖y_j‖·‖Δ_j‖·√(π/(2k′) − 1/n_j).
@@ -348,15 +351,11 @@ tan²φ/(π n_j/(2k′) − 1) → 1 in probability. The block error then has st
 and ‖G‖²/n_j → 1, so cos²φ·π n_j/(2k′) → 1. The denominator π n_j/(2k′) − 1 is at least π/2 − 1, so the ratio
 converges. By Lemma 3.1 the error variance is A²·‖P_{y⊥}Δ_j‖²/(n_j − 1). ∎
 
-[proved, refereed] `research/proofcheck/CONSOLIDATED_PROOFS.md` section 5; `research/proofcheck/REFEREE.md` ("Sub-bit law: correct
-asymptotically in k′").
-
 E tan²φ is infinite for k′ ≤ 2, and the mean exceeds the formula by 78% at k′ = 4, 11% at k′ = 16 and 2% at k′ = 64
-[computed, `research/proofcheck/misc.py` (b)]. The sketch beats a deterministic bound on the same block once k′ exceeds c²π/2,
-about 100 bits at c = 8 and 157 at c = 10, and on 2 million synthetic pairs it matched the prediction to three digits
-[measured, `research/guarantees-per-bit/exp_d.py`].
+[computed, `research/proofcheck/misc.py` (b)]. The sketch beats a deterministic bound on the same block once k′ exceeds
+c²π/2, about 100 bits at c = 8 and 157 at c = 10 (Measured).
 
-**Theorem 3.5 (Theorem 9 of the consolidated proofs; class-uniform bound).** Let d_j ≥ 3 and let W be a subspace of the
+**Theorem 3.5** (a bound uniform over a class of queries). [proved, refereed] Let d_j ≥ 3 and let W be a subspace of the
 block of dimension k_W, fixed independently of ω. With probability at least 1 − exp(−c²/2), simultaneously for every Δ,
 
     |⟨E, Δ⟩| ≤ A·[ ‖P_W Δ‖·(√(k_W/d_j) + c/√(d_j − 2)) + ‖P_W^⊥ Δ‖ ].
@@ -366,24 +365,42 @@ E‖P_W u‖² = (k_W − ‖P_W y‖²/‖y‖²)/d_j ≤ k_W/d_j, so E‖P_W u
 a 1-Lipschitz F satisfies Pr[F ≥ E F + t] ≤ exp(−(d_j − 2)t²/2) (Lévy; Ledoux, *The Concentration of Measure
 Phenomenon*, Theorem 2.3). Take t = c/√(d_j − 2). ∎
 
-[proved, refereed] `research/proofcheck/CONSOLIDATED_PROOFS.md` section 5; `research/proofcheck/REFEREE.md` ("T4").
-Conjecture 2.17 of chapter 2 asks whether the factor √k_W is unavoidable for every such class.
-
 For a union of M such subspaces, replace c² by c² + 2 ln M. The bound holds for all Δ at once, so it covers queries
-chosen with knowledge of ω, provided W and the items are independent of ω. The exact Beta law of ‖P_W u‖² stays below
-the bound in every case tried (`research/proofcheck/misc.py` (c)). On the 200k BioCLIP-2 subset, real query offsets are
-full-dimensional in the whitened blocks (participation ratio 103 of 128 and 160 of 256), so a subspace class gives a
-width of 0.88–0.99 of plain Cauchy–Schwarz against 0.47–0.71 for the per-query bound [measured, `research/guarantees-per-bit/REPORT.md`].
-The half-width, as a multiple of A‖Δ‖, is c/√d_j for one query, √(c² + 2 ln M)/√d_j for a finite class of M queries,
-(√k_W + c)/√d_j for a subspace class and √(c² + 1.39·B_z)/√d_j after B_z leaked bits.
+chosen with knowledge of ω, provided W and the items are independent of ω. Its price is the term √k_W: the half-width,
+as a multiple of A‖Δ‖, is c/√d_j for one query, √(c² + 2 ln M)/√d_j for a finite class of M queries, (√k_W + c)/√d_j
+for a subspace class and √(c² + 1.39·B_z)/√d_j after B_z leaked bits (Theorem 3.7). The exact Beta law of ‖P_W u‖²
+stays below the bound in every case tried (`research/proofcheck/misc.py` (c)). Real query offsets are
+full-dimensional, so a subspace class buys little (Measured). Conjecture 2.17 of chapter 2 asks whether the factor
+√k_W is unavoidable for every such class.
+
+*Status and sources.*
+
+- The exact tail: `research/design-studies/surge/level0/REPORT.txt` section 1 states it, and
+  `research/design-studies/surge/referee.txt` section 2 confirmed it to six digits between tails of 10⁻³ and 10⁻¹⁹, and
+  the dimension d = n − 1. No source proves it (Editor's query 2).
+- Propositions 3.2, 3.3 and 3.4 and Theorem 3.5 are Propositions 10, 11 and 13 and Theorem 9 of the consolidated proofs
+  (`research/proofcheck/CONSOLIDATED_PROOFS.md` section 5). `research/proofcheck/REFEREE.md` checks Proposition 3.2
+  ("Exact tail"), Proposition 3.4 ("Sub-bit law: correct asymptotically in k′") and Theorem 3.5 ("T4"). For
+  Proposition 3.3 see Editor's query 1, and for the wording "multiplies c by" Editor's query 3.
+
+*Measured* [measured]. The sketch's law holds on synthetic data, and real offsets defeat subspace classes.
+
+- On 2 million synthetic pairs the sub-bit sketch matched the prediction of Proposition 3.4 to three digits
+  (`research/guarantees-per-bit/exp_d.py`).
+- On the 200k BioCLIP-2 subset, real query offsets are full-dimensional in the whitened blocks (participation ratio 103
+  of 128 and 160 of 256), so a subspace class gives a width of 0.88–0.99 of plain Cauchy–Schwarz against 0.47–0.71 for
+  the per-query bound (`research/guarantees-per-bit/REPORT.md`).
 
 ## 3.4 What a probability over the seed promises
 
-Every guarantee in this chapter is a probability over ω for a query fixed before ω is drawn. The next three results say
-how far that extends to a client that adapts, to a client that sees more than answers, and to a decoder with its own
-randomness.
+Every guarantee in this chapter is a probability over ω for a query fixed before ω is drawn. This section says what
+that promises. The first part asks how far it extends: to a client that adapts its queries to earlier answers, to a
+client that sees more than answers, and to a decoder with its own randomness; and it states the union bound over
+(item, level) events that every later guarantee uses. The second part asks what Lemma 3.1 needs of the rotation's
+distribution, and what a seed with finitely many values can promise. The answers are sobering: a client that reads the
+seed defeats every randomised guarantee, and the seed as built is a public constant.
 
-**Theorem 3.6 (Theorem 5 of the consolidated proofs; adaptive queries, d = 0).** Suppose Pr_ω[R(q, t, ω) ≠ S(q, t)] ≤ ε
+**Theorem 3.6** (adaptive queries, d = 0). [proved, refereed] Suppose Pr_ω[R(q, t, ω) ≠ S(q, t)] ≤ ε
 for every (q, t) fixed independently of ω. Let a client issue n_q queries, each a function of its own coins and the
 earlier answers, with the coins independent of ω. Then Pr[some answer is wrong] ≤ n_q·ε.
 
@@ -392,16 +409,12 @@ not depend on ω. Let F_i = {R(q*_i, t*_i, ω) = S(q*_i, t*_i)}. On F_1 ∩ … 
 exact ones, so the real i-th query is (q*_i, t*_i). A first wrong answer at step i therefore implies the complement of
 F_i. Apply the union bound and average over the coins. ∎
 
-[proved, refereed] `research/proofcheck/CONSOLIDATED_PROOFS.md` section 5; `research/proofcheck/REFEREE.md` ("T1").
+The proof uses that a correct answer is unique, so it does not extend to d > 0. [proved, unrefereed] With d > 0 and
+randomised certificates, whether an item in the band [t − d, t) is returned depends on its estimate and so on ω, and a
+binary search on t reads the estimate. The fix is a seed-independent answer rule, either d = 0 or band items decided
+from a public deterministic code, whose cost was not measured.
 
-The proof uses that a correct answer is unique, so it does not extend to d > 0. With d > 0 and randomised certificates,
-whether an item in the band [t − d, t) is returned depends on its estimate and so on ω, and a binary search on t reads
-the estimate. The fix is a seed-independent answer rule, either d = 0 or band items decided from a public deterministic
-code, whose cost was not measured. [proved, unrefereed] `research/guarantees-per-bit/REPORT.md` ("d > 0 is not adaptively safe", tagged
-there "measured + proved" and not independently verified); `research/proofcheck/REFEREE.md` confirms only that Theorem 5 fails
-as written for d > 0.
-
-**Theorem 3.7 (Theorem 6 of the consolidated proofs; leakage).** If the client also observes side information whose
+**Theorem 3.7** (leakage). [proved, refereed] If the client also observes side information whose
 whole transcript takes at most 2^(B_z) values, then Pr[some answer is wrong] ≤ 2^(B_z)·n_q·ε. With ε proportional to
 exp(−c²/2), replacing c² by c² + 2·B_z·ln 2 restores the bound.
 
@@ -409,55 +422,48 @@ exp(−c²/2), replacing c² by c² + 2·B_z·ln 2 restores the bound.
 z. These are 2^(B_z)·n_q queries fixed independently of ω. If all are answered correctly, the real run follows the
 ideal sequence of the real transcript and every answer is correct. Apply the union bound. ∎
 
-[proved, refereed] `research/proofcheck/CONSOLIDATED_PROOFS.md` section 5; `research/proofcheck/REFEREE.md` ("T2: the side information
-must be the whole transcript").
+Latency and bytes read depend on ω, so a client that adapts on them needs Theorem 3.7. The bound is close to tight: a
+constant of 8 falls to about 130 leaked bits (Measured).
 
-The bound is close to tight [measured, `research/guarantees-per-bit/exp_b.py`]. Predicting one item's error from B_z leaked sign bits of
-its error vector reaches 3.0 / 5.6 / 8.4 / 10.3 / 11.0 sd at B_z = 16 / 64 / 256 / 1,024 / 4,096 for n_j = 128
-(deterministic ceiling 11.3), and 3.1 / 6.0 / 10.0 / 13.6 / 15.2 for n_j = 256 (ceiling 16.0). A constant of 8 therefore
-falls to about 130 leaked bits, and 10 to 250–900. Latency and bytes read depend on ω, so a client that adapts on them
-needs Theorem 3.7 (`research/design-studies/surge/referee.txt` section 1).
-
-**Theorem 3.8 (Theorem 7 of the consolidated proofs; query-time randomness does not help).** Fix the bytes read for an
+**Theorem 3.8** (query-time randomness does not help). [proved, refereed] Fix the bytes read for an
 item, and let F be the set of vectors that store those bytes. If min_F q·x′ < t ≤ max_F q·x′, any decoder, randomised
 or not, that reads no more errs with probability at least ½ on some corpus.
 
 *Proof.* Take x₁, x₂ ∈ F on opposite sides of t. The decoder's input is identical on the two corpora, so it includes the
 item with the same probability p. Its error probabilities are 1 − p and p. ∎
 
-The argument is the indistinguishability argument of chapter 2's Theorem 2.11, applied to a randomised decoder.
+The argument is the indistinguishability argument of chapter 2's Theorem 2.11, applied to a randomised decoder. So
+randomness at query time cannot replace bytes; the randomised levels gain from randomness drawn at build time, before
+the data are coded.
 
-[proved, refereed] `research/proofcheck/CONSOLIDATED_PROOFS.md` section 5; `research/proofcheck/REFEREE.md` ("T3").
+**Remark** (public seed). [proved, refereed] Theorems 3.6 and 3.7 need the client's coins, and the corpus, to be
+independent of ω. A party that reads the seed is outside Theorem 3.6, makes Theorem 3.7 vacuous, and faces a scheme
+that is deterministic to it, so Theorem 3.8 applies and no guarantee below the deterministic certificate can hold
+against it. With live ingest, someone who reads the seed can insert items built to fail for a fixed query, which none
+of these results covers. Centres refitted from a corpus that contains such items make other items' residuals depend on
+ω, so a new rotation must be drawn whenever centres are refitted. Theorem 3.5 is the only result that holds for
+seed-dependent queries, provided W and the items are independent of ω.
 
-**Remark (public seed).** Theorems 3.6 and 3.7 need the client's coins, and the corpus, to be independent of ω. A party
-that reads the seed is outside Theorem 3.6, makes Theorem 3.7 vacuous, and faces a scheme that is deterministic to it,
-so Theorem 3.8 applies and no guarantee below the deterministic certificate can hold against it. With live ingest,
-someone who reads the seed can insert items built to fail for a fixed query, which none of these results covers. Centres
-refitted from a corpus that contains such items make other items' residuals depend on ω, so a new rotation must be
-drawn whenever centres are refitted. Theorem 3.5 is the only result that holds for seed-dependent queries, provided W
-and the items are independent of ω. [proved, refereed] `research/proofcheck/CONSOLIDATED_PROOFS.md` section 5;
-`research/proofcheck/REFEREE.md` ("T1–T4 and the public seed"); `research/design-studies/surge/referee.txt` section 1.
-
-**Proposition 3.9 (Proposition 12 of the consolidated proofs; union over undecided items).** Let 𝒰 be a set of (item,
+**Proposition 3.9** (union over undecided items). [proved, refereed] Let 𝒰 be a set of (item,
 level) pairs that does not depend on ω, such that every decision outside 𝒰 is correct for every ω. If each randomised
 interval fails with probability at most 2·exp(−c²/2), then Pr[some decision is wrong] ≤ 2·|𝒰|·exp(−c²/2).
 
 *Proof.* A wrong decision occurs at a pair in 𝒰 whose interval fails. 𝒰 is fixed, so the union bound applies. ∎
 
-[proved, refereed] `research/proofcheck/CONSOLIDATED_PROOFS.md` section 5; `research/proofcheck/REFEREE.md` ("Other checks"). A
+This is how per-event budgets become the answer's ε: §3.5 and §3.6 choose 𝒰 and the side of each event. A
 deterministic certificate computed on seed-rotated codes depends on ω and cannot define 𝒰. Because 𝒰 depends on
 (q, t), the proposition bounds a failure probability reported for the query, not one promised before it.
 
 ### What the law needs of the rotation, and the seed's width
 
-Every result above models the rotation as Haar. The next three results, from the rotations track
-(`theory/program/rotations/CLAIMS.md` sections A and C), say exactly what Lemma 3.1 needs of the rotation's law, and what
-a rotation drawn from finitely many seeds can promise. Here y is one block of n positions, z = R·y, ō a codeword that is
-a function of z, κ = ‖y‖²/⟨ō, z⟩, e = κō − z the error in rotated coordinates, E = Rᵀe, A = ‖e‖ and Δ_⊥ = P_{y⊥}Δ; "the
-law" is Lemma 3.1's scalar statement that, given z, Δ·E has the law of A·‖Δ_⊥‖·U with U one coordinate of a uniform unit
-vector of ℝ^(n−1). In this part d = n − 1, the block's degrees of freedom, and not chapter 0's tolerance.
+Every result above models the rotation as Haar. The next three results say exactly what Lemma 3.1 needs of the
+rotation's law, and what a rotation drawn from finitely many seeds can promise. Here y is one block of n positions,
+z = R·y, ō a codeword that is a function of z, κ = ‖y‖²/⟨ō, z⟩, e = κō − z the error in rotated coordinates, E = Rᵀe,
+A = ‖e‖ and Δ_⊥ = P_{y⊥}Δ; "the law" is Lemma 3.1's scalar statement that, given z, Δ·E has the law of A·‖Δ_⊥‖·U with U
+one coordinate of a uniform unit vector of ℝ^(n−1). In this part d = n − 1, the block's degrees of freedom, and not
+chapter 0's tolerance. V₂(ℝⁿ), the Stiefel manifold, is the set of orthonormal pairs in ℝⁿ.
 
-**Theorem 3.26 (A1 of the rotations track; the exact condition).** Let μ be a law on O(n), n ≥ 3. The following are
+**Theorem 3.26** (the exact condition). [proved, refereed] Let μ be a law on O(n), n ≥ 3. The following are
 equivalent.
 
 1. For every y, every Δ fixed independently of R, and every codebook (every measurable ō(z) with ⟨ō, z⟩ > 0), the law
@@ -484,18 +490,17 @@ even k ≥ 2 when n ≥ 3. So every harmonic component of law(Ra) of degree at l
 The bound with M: given z the density of v′ is at most M times uniform, so every conditional probability is at most M
 times its uniform value; blocks are independent. ∎
 
-[proved, refereed] `theory/program/rotations/CLAIMS.md` A1; `theory/program/rotations/referee/referee-1.md` "A1: no error
-found". T_F is the track's T (the Funk transform), renamed here because T(a; x) is taken. The referee adds two unstated
-points, which do not change the statement. Statement 1 holds for almost every z. And "the law" is the scalar law for one
-Δ: pair-uniformity does not give the law of the whole vector u of Lemma 3.1, so a result that uses more than one direction
-of E at once, such as Theorem 3.5's subspace classes, is not covered by condition 2 and would need uniformity of (Ra, R·W).
+The referee adds two unstated points, which do not change the statement. Statement 1 holds for almost every z. And
+"the law" is the scalar law for one Δ: pair-uniformity does not give the law of the whole vector u of Lemma 3.1, so a
+result that uses more than one direction of E at once, such as Theorem 3.5's subspace classes, is not covered by
+condition 2 and would need uniformity of (Ra, R·W).
 
 Haar measure satisfies 2, and so does any law invariant under R ↦ R·Oᵀ for every O fixing the block; asked for every
 block, those O generate O(n), so that sufficient condition is Haar itself, while pair-uniformity is strictly weaker
 (the track's H2, outside this chapter). A density ratio M costs c² → c² + 2·ln M at a sub-Gaussian tail, since the budget
 becomes δ/M; a total-variation distance τ from pair-uniformity gives only Pr ≤ δ + τ, which needs τ ≲ δ.
 
-**Proposition 3.27 (A2 of the rotations track; a finitely supported rotation leaves nothing random).** Let R take
+**Proposition 3.27** (a finitely supported rotation leaves nothing random). [proved, refereed] Let R take
 finitely many values R₁, …, R_S. For every y outside the finite union of proper subspaces ker(R_s − R_t), s ≠ t, the
 matrix R is a function of z = Ry. For such y and any Δ not parallel to y there is a codebook, a function of z alone, for
 which Δ·E = A·‖Δ_⊥‖ with probability one: the error sits at its Cauchy–Schwarz size, √d·sd.
@@ -504,18 +509,17 @@ which Δ·E = A·‖Δ_⊥‖ with probability one: the error sits at its Cauchy
 function g′(z) with g′(z) ⟂ z. Take ō(z) = z + g′(z): then κ = 1, e = g′(z), and Δ·E = ⟨g′(z), RΔ⟩ = ‖Δ_⊥‖² =
 A·‖Δ_⊥‖. ∎
 
-[proved, refereed] `theory/program/rotations/CLAIMS.md` A2; referee "A2: no error found". The proposition refutes the
-exact conditional law, and "any codebook", for a codebook built with knowledge of Δ and of the family. It does not refute
-a tail bound for the built codebook, which needs only the joint law of (e(z), RΔ).
+The proposition refutes the exact conditional law, and "any codebook", for a codebook built with knowledge of Δ and of
+the family. It does not refute a tail bound for the built codebook, which needs only the joint law of (e(z), RΔ).
 
-The referee's point on its scope is this. Proposition 3.27 applies word for word to the index's own dense matrix, which
-is a function of a 64-bit seed and so takes at most 2⁶⁴ values, fewer than the 2^(kn) of k sign rounds with truly random
-signs. So for the present build too, "for every codebook" holds only in the Haar model, and Proposition 3.27 cannot be the
-reason to reject products of sign diagonals and Hadamard matrices. The reasons are explicit failing inputs for the built
-code under one to four such rounds (the track's section B) and Proposition 3.28 (referee, "A2"). [proved, unrefereed:
-the referee's remark]
+The referee's point on its scope is this. [proved, unrefereed: the referee's remark] Proposition 3.27 applies word for
+word to the index's own dense matrix, which is a function of a 64-bit seed and so takes at most 2⁶⁴ values, fewer than
+the 2^(kn) of k sign rounds with truly random signs. So for the present build too, "for every codebook" holds only in
+the Haar model, and Proposition 3.27 cannot be the reason to reject products of sign diagonals and Hadamard matrices.
+The reasons are explicit failing inputs for the built code under one to four such rounds (the track's section B) and
+Proposition 3.28.
 
-**Proposition 3.28 (C1 of the rotations track; a budget below the seed's atom forces a deterministic bound).** Let the
+**Proposition 3.28** (a budget below the seed's atom forces a deterministic bound). [proved, refereed] Let the
 rotation be a function of B_s fair bits, or take S equally likely values (B_s = log₂ S). (i) For fixed (y, Δ) every event
 has a probability that is a multiple of 2^(−B_s), so a half-width that is δ-valid with δ < 2^(−B_s) never fails.
 (ii) Let the half-width be h = h(A, ‖Δ_⊥‖), a function of the stored error scale and of the query's norm, as c·sd is. If
@@ -526,36 +530,66 @@ bound, which is c = √d in units of sd.
 orthogonal to y. The vector Δ = t′·E₀/A₀ is a fixed query, orthogonal to y, so ‖Δ_⊥‖ = t′. At ω = ω₀, an event of
 positive probability, the error is A₀·t′ and the stored scale is A₀, so h(A₀, t′) ≥ A₀·t′. ∎
 
-[proved, refereed] `theory/program/rotations/CLAIMS.md` C1; referee "C1: no error found". B_s is the track's B, renamed
-because B counts a message's bits in §3.7a. For blocks with d ≤ c² the width c·sd is already at least Cauchy–Schwarz,
-so nothing is lost by a deterministic bound there.
+For blocks with d ≤ c² the width c·sd is already at least Cauchy–Schwarz, so nothing is lost by a deterministic bound
+there.
 
-**The 64-bit seed.** The rotations track drew the following from Proposition 3.28 (C2 of the track). If every rotation
+**The 64-bit seed.** The rotations track drew the following from Proposition 3.28. If every rotation
 comes from one 64-bit seed, S ≤ 2⁶⁴ and every per-event probability is a multiple of 2⁻⁶⁴ = 5.42·10⁻²⁰. The one-sided
 budget δ = ε/(N·L) = 2.5·10⁻¹⁹ at N = 10⁹, L = 4 and ε = 10⁻⁹ is 4.6 atoms; with N rounded up to a power of two it is 1.07
 atoms at N = 2³² and first falls below one atom at N = 2³³. [computed; arithmetic checked by the referee] The track
 concluded that a build for more than about 4·10⁹ rows should draw its rotations from a seed of 128 bits or more.
 
-The referee withdrew that conclusion (referee, "C2"). The guarantee is the answer-level one,
-Pr_ω[answer wrong] ≤ ε = 10⁻⁹, which is 1.8·10¹⁰ atoms at every N. The per-event δ is a step in a union bound under the
-Haar model, not a promise about seeds. For a generator that behaves like 2⁶⁴ independent Haar draws, the number of seeds
-failing one event is about Poisson(δ·2⁶⁴), and the fraction of seeds that fail a query is ε to within one part in 10⁵,
-whether δ·2⁶⁴ is 4.6 or 0.5. So nothing changes at one atom, and "at most four seeds fail a given event" is not something
-the build establishes at N = 10⁹; it is what δ-validity would mean if it were proved for the generator, and it is not. A
-longer seed is harmless and makes nothing provable. [proved, unrefereed: the referee's argument, a model of the
-generator as independent Haar draws] The advice to use a longer seed above 4·10⁹ rows is withdrawn.
+The referee withdrew that conclusion. [proved, unrefereed: the referee's argument, a model of the generator as
+independent Haar draws] The guarantee is the answer-level one, Pr_ω[answer wrong] ≤ ε = 10⁻⁹, which is 1.8·10¹⁰ atoms
+at every N. The per-event δ is a step in a union bound under the Haar model, not a promise about seeds. For a generator
+that behaves like 2⁶⁴ independent Haar draws, the number of seeds failing one event is about Poisson(δ·2⁶⁴), and the
+fraction of seeds that fail a query is ε to within one part in 10⁵, whether δ·2⁶⁴ is 4.6 or 0.5. So nothing changes at
+one atom, and "at most four seeds fail a given event" is not something the build establishes at N = 10⁹; it is what
+δ-validity would mean if it were proved for the generator, and it is not. A longer seed is harmless and makes nothing
+provable. The advice to use a longer seed above 4·10⁹ rows is withdrawn.
 
-**The seed as built.** The build's seed is a public compile-time constant: `crates/liminal/src/index.rs` line 5 reads
+**The seed as built** is a public constant (As built), so S = 1: nothing is drawn, every event has probability 0 or 1
+for given data and query, and every guarantee of this chapter is a statement in the Haar model, for data and queries
+that do not depend on the constant. This sharpens the remark on the public seed above, which treats a party that reads
+the seed; as built, every party can. If a real probability over ω is wanted, the change that buys it is drawing the
+seed at build from the system's entropy and storing it, at any width, since the width matters only against ε and not
+against δ.
+
+*Status and sources.*
+
+- Theorems 3.6, 3.7 and 3.8, the remark on the public seed and Proposition 3.9 are Theorems 5, 6 and 7, a remark and
+  Proposition 12 of the consolidated proofs (`research/proofcheck/CONSOLIDATED_PROOFS.md` section 5). The referee's
+  checks are in `research/proofcheck/REFEREE.md`: "T1", "T2: the side information must be the whole transcript", "T3",
+  "T1–T4 and the public seed" and "Other checks" (Proposition 3.9's remark; Editor's query 1). The remark also draws on
+  `research/design-studies/surge/referee.txt` section 1, as does the sentence on latency. Theorem 3.6 leaves inserts out
+  (Editor's query 10).
+- d > 0: `research/guarantees-per-bit/REPORT.md` ("d > 0 is not adaptively safe", tagged there "measured + proved" and
+  not independently verified); `research/proofcheck/REFEREE.md` confirms only that Theorem 5 fails as written for d > 0.
+- Theorem 3.26 and Propositions 3.27 and 3.28 are A1, A2 and C1 of the rotations track
+  (`theory/program/rotations/CLAIMS.md` sections A and C); the referee's verdicts in
+  `theory/program/rotations/referee/referee-1.md` are "A1: no error found", "A2: no error found" and "C1: no error found"
+  (Editor's query 15). T_F is the track's T (the Funk transform), renamed because T(a; x) is taken; B_s is the track's
+  B, renamed because B counts a message's bits in §3.7a. The remark on Proposition 3.27's scope is the referee's ("A2").
+- The 64-bit seed is C2 of the track; its withdrawal is the referee's ("C2"). See Editor's query 16.
+
+*As built.* The build's seed is a public compile-time constant: `crates/liminal/src/index.rs` line 5 reads
 `pub const SEED: u64 = 20261112;`, and design/system.md speaks of "a public seed" (referee, "C2"; the line was confirmed for
-these notes). So as built S = 1: nothing is drawn, every event has probability 0 or 1 for given data and query, and
-every guarantee of this chapter is a statement in the Haar model, for data and queries that do not depend on the
-constant. This sharpens the remark on the public seed above, which treats a party that reads the seed; as built, every
-party can. If a real probability over ω is wanted, the change that buys it is drawing the seed at build from the system's
-entropy and storing it, at any width, since the width matters only against ε and not against δ.
+these notes).
+
+*Measured* [measured]. Leakage bounds are close to tight (`research/guarantees-per-bit/exp_b.py`). Predicting one item's
+error from B_z leaked sign bits of its error vector reaches 3.0 / 5.6 / 8.4 / 10.3 / 11.0 sd at B_z = 16 / 64 / 256 /
+1,024 / 4,096 for n_j = 128 (deterministic ceiling 11.3), and 3.1 / 6.0 / 10.0 / 13.6 / 15.2 for n_j = 256 (ceiling 16.0).
+A constant of 8 therefore falls to about 130 leaked bits, and 10 to 250–900.
 
 ## 3.5 Exact k-NN: a union over k items
 
-**Theorem 3.10 (Theorem A of the level-0 report, as repaired by the referee; a k-NN needs a union over k items).**
+An exact k-NN query returns the k best visible rows, and a randomised level may drop a row only when its upper bound
+falls below the running k-th best score t̂. This section shows that only k·L events matter: the upper bounds of the
+true top k at each level. If none of those fails, no true neighbour is dropped, whatever the other rows' intervals do.
+It then lists the conditions a search must meet for this to hold, what a user sees when it fails, and the constants;
+the subsection gives a narrower interval, built on the centre correction of chapter 1.
+
+**Theorem 3.10** (a k-NN needs a union over k items). [proved, refereed]
 
 *Setting.* The corpus, the centres and the assignment, the visible set V after every filter and the query q are fixed
 independently of the rotation, which is Haar. s(x) is the one score function used for full reads, and 𝒯_k is the
@@ -575,13 +609,10 @@ then U_ℓ(x*) ≥ s(x*) ≥ s_k ≥ t̂ for every x* ∈ 𝒯_k, so by (b) no m
 the result is 𝒯_k. Apply the union bound over the fixed set 𝒯_k × levels, which is Proposition 3.9 with 𝒰 = 𝒯_k ×
 levels. ∎
 
-[proved, refereed] `research/design-studies/surge/level0/REPORT.txt` section 1; repaired statement in `research/design-studies/surge/referee.txt`
-section 1.
-
 For each fixed pair (x*, ℓ) the failure event is a function of ω alone, defined whether or not the algorithm evaluates
 that bound, and the implication "answer wrong ⇒ some such event" holds one rotation at a time. Which bounds are
-evaluated, in what order and against which t̂ therefore cannot matter, and t̂ may depend on ω. The referee lists six
-conditions, each of which can break the theorem when left out:
+evaluated, in what order and against which t̂ therefore cannot matter, and t̂ may depend on ω. Six conditions, each of
+which can break the theorem when left out, make the algorithm class concrete:
 
 - (a) t̂ counts distinct entities. If one entity can be scored through two rows (spilled copies, two versions of an
   upserted item, a deleted or suppressed row), the k-th best over rows can exceed s_k.
@@ -593,25 +624,19 @@ conditions, each of which can break the theorem when left out:
 - (f) The filter is independent of the rotation. A filter built from an exact-mode result is fine with its ε added; one
   built from an approximate-mode result voids the bound.
 
-A Monte Carlo on the theorem's algorithm class confirms it [measured, `research/design-studies/surge/referee_work/thmA_mc.py`: n = 16,
-1,501 items, 12 clusters, k = 5, two levels, 60% visible, a tie at rank k, 8 queries × 3,000 rotations, c = 2.2]. Some
-true neighbour's bound failed in 0.1042 of runs against k·L·δ = 0.1085, the answer was wrong in 0.0102 (serial) and
-0.0064 (two thread-local thresholds), and no answer was wrong while every true neighbour's bound held, in 24,000 runs of
-each. A level-1 width of c·‖Δ‖·sd applied to the estimator without the centre term e_m, in contrast, is unsound,
-because that estimator's error is A·‖P_{r⊥}q‖·U with ‖P_{r⊥}q‖ up to 1, and ‖Δ‖ bounds it only for the centre-corrected
-estimator. In the same Monte Carlo it gave 810 wrong answers with every correct bound holding. On glove, where
-‖Δ‖ = 0.80, its effective constant is 4.80 in place of 6, a per-event tail of 1.9·10⁻⁷ against a budget of 1.7·10⁻¹¹
-(11,500 times); on nytimes, at ‖Δ‖ = 0.93, it is 27 times (`research/design-studies/surge/referee.txt` section 2).
+The bound must also be centre-corrected at level 1. A width of c·‖Δ‖·sd applied to the estimator without the centre
+term e_m (Theorem 3.11 (i)) is unsound, because that estimator's error is A·‖P_{r⊥}q‖·U with ‖P_{r⊥}q‖ up to 1, and
+‖Δ‖ bounds it only for the centre-corrected estimator (Measured).
 
-Because the theorem uses only the upper bounds of 𝒯_k, one side of each interval suffices, and the union is k·L
-one-sided events. The guarantee it gives, which the referee wrote for the owner to accept, is this: with probability at
-least 1 − ε over ω the result is exactly the k best visible items, and every returned score is exact in every case.
-What a user could see with probability ε is one or more true neighbours missing, each replaced by the next best item;
-never a wrong score and never an invisible item. A missing item's score is below the deterministic upper end computed at
-its drop. The miss repeats on every run of that query, and for every viewer whose top k contains the item, until the
-item is re-encoded. Theorem 3.6 applies because 𝒯_k is unique.
+**What the guarantee says.** Because the theorem uses only the upper bounds of 𝒯_k, one side of each interval suffices,
+and the union is k·L one-sided events. The guarantee, as the referee wrote it for the owner to accept, is this: with
+probability at least 1 − ε over ω the result is exactly the k best visible items, and every returned score is exact in
+every case. What a user could see with probability ε is one or more true neighbours missing, each replaced by the next
+best item; never a wrong score and never an invisible item. A missing item's score is below the deterministic upper end
+computed at its drop. The miss repeats on every run of that query, and for every viewer whose top k contains the item,
+until the item is re-encoded. Theorem 3.6 applies because 𝒯_k is unique.
 
-Five further facts about the k-NN union come from the second pass (`research/design-studies/surge/bounds2.txt` section 2).
+**Five further facts about the union.**
 
 - *The union over k is tight* [model]. By example, k matches tied at the k-th score with unrelated residuals
   fail nearly independently, and by simulation a toy with the oracle constant c(|S|) fails at 0.093–0.101 at ε = 0.1
@@ -624,15 +649,14 @@ Five further facts about the k-NN union come from the second pass (`research/des
   manufacture a gap is the same as raising c. The most the gaps could give is c(kL) − c(L): 0.26 / 0.31 / 0.34 at
   k = 10 and 0.50 / 0.61 / 0.67 at k = 100, for n = 100 / 256 / 768.
 - *Independence across items under one rotation* [refuted]. Two items' errors are images of fixed vectors under one
-  Haar isometry, so their Gram matrix is fixed by the codes. The measured correlation of normalised errors is
-  0.00 / 0.02 / 0.09 / 0.38 / 0.77 / 0.92 at residual cosine 0 / 0.3 / 0.6 / 0.9 / 0.99 / 0.999 (`pairdep.py`, n = 100,
-  1 bit, 400,000 rotations). Independence would not help in any case, because for independent events
-  Pr[union] ≥ sum − sum²/2, so the union bound loses only a factor 1 − ε/2.
+  Haar isometry, so their Gram matrix is fixed by the codes. Their correlation grows with the residuals' cosine
+  (Measured). Independence would not help in any case, because for independent events Pr[union] ≥ sum − sum²/2, so the
+  union bound loses only a factor 1 − ε/2.
 - *One-sided tail* [proved, unrefereed; see Editor's query 12]. Theorem 3.11's upper end needs only the event
   v − Ê ≤ ξ√(b² − v²): the left side minus the right is decreasing and then increasing in v, so the event implies that
   v is at most the larger root. The surge referee found, a day earlier, that with the upper event alone the formula's
-  end is wrong when Ê > b and right only with the cap at b (section 3.5, below Theorem 3.11), so the one-sided constants
-  are sound only with that cap.
+  end is wrong when Ê > b and right only with the cap at b (below Theorem 3.11), so the one-sided constants are sound
+  only with that cap.
 
 Together the one-sided tail and an uneven split of ε over levels are worth about 1% of bytes and 5–12% of first-level
 survivors on glove, because the 1-bit pass over every item is 89% of the bytes [model, from the level-0 counts].
@@ -656,11 +680,18 @@ stated; one rotation over all n dimensions.
 | deterministic cap √(n − 1) | | 9.95 | 15.97 | 27.69 | 39.18 |
 
 At n = 100 the sub-Gaussian 9.35 is 94% of the deterministic cap, which is why it pruned nothing. A guarantee over
-100,000 queries at 10⁻⁹ in total needs c = 7.00 / 7.68 / 7.99 at n = 100 / 256 / 768.
+100,000 queries at 10⁻⁹ in total needs c = 7.00 / 7.68 / 7.99 at n = 100 / 256 / 768. The union over k in place of N
+saves about 2 in c at n = 768.
 
 ### The centre-corrected, self-normalised interval
 
-**Theorem 3.11 (Theorem B of the level-0 report).** Consider one rotated block over the residual, y = r, with centre m.
+The plain rule bounds the error by its largest standard deviation, which Lemma 3.1 reaches only when Δ is orthogonal to
+the block. But the error's scale is A·‖P_{r⊥}Δ‖, and ‖P_{r⊥}Δ‖ shrinks exactly when Δ is aligned with the residual, that
+is when the unknown v = Δ·r is large. Writing the scale in terms of v turns the failure event into a quadratic
+inequality in v, whose solution is a narrower interval at the same constant.
+
+**Theorem 3.11** (the centre-corrected, self-normalised interval). [proved, refereed] Consider one rotated block over
+the residual, y = r, with centre m.
 
 (i) *Centre correction.* Take Δ = q − αm with α = q·m/‖m‖², fixed per (query, cluster) and independent of ω. Then
 q·x = q·m + α·(m·r) + Δ·r with m·r known, and ‖Δ‖ = √(1 − (q·m̂)²) ≤ 1 for unit q (chapter 1's Lemma 1.1.1 and
@@ -682,9 +713,6 @@ real, and the item is kept when it is not.
 tan φ·√(b² − v²). So |U| ≤ c/√d is the stated event. Squaring gives (1 + ξ²)v² − 2Êv + Ê² − ξ²b² ≤ 0, whose roots are
 the stated ends. ∎
 
-[proved, refereed] (i), (ii) as repaired, (iii): `research/design-studies/surge/level0/REPORT.txt` section 1; `research/design-studies/surge/referee.txt`
-section 3, which checked the two-sided solution set against a grid in 20,000 random cases with no mismatch.
-
 The referee's three repairs are these. A negative discriminant, Ê² > (1 + ξ²)b², means the event has failed, and the
 formula gives no number, so the item is kept or the deterministic interval is used. The upper end increases with Ê
 only while Ê ≤ b, so rounding Ê up narrows the bound beyond b, and the end is set to b there. With only the upper event,
@@ -696,15 +724,11 @@ for the plain width [proved, refereed]. For the self-normalised width it is [ref
 and randomised ends exceeds (√d − c)·sd in 32% of random cases with Ê < 0 and 0.8% with Ê > b, by up to 8.9 times
 (b = 1, ξ = 0.3, tan φ = 0.5, Ê = −1.044: ends −0.675 and −0.956, gap 0.280 against 0.200), and never for 0 ≤ Ê ≤ b. What
 holds with certainty is that a missed neighbour's score is at most its deterministic upper end; the closed-form gap holds
-when 0 ≤ Ê ≤ b (`research/design-studies/surge/referee.txt` section 3).
+when 0 ≤ Ê ≤ b (Editor's query 7).
 
-On glove (N = 1,183,514, k = 10, all clusters scanned) the interval of Theorem 3.11 cuts survivors by 1.2 to 2.2 times
-at the same constant [measured, `research/design-studies/surge/level0/lvl0c.py`]. With the plain width the 2-bit level leaves 105k
-survivors at c = 9.35; with Theorem 3.11 at c = 6 it leaves 5.8k, and the 1- and 4-bit levels leave 131k and 56.
-Around c = 6 to 9 each unit of c roughly doubles the 2-bit survivors. On nytimes (N = 290,000) the 2-bit level leaves
-23.8k at 9.35 plain and 3.57k at 6.5 with Theorem 3.11.
+At the same constant Theorem 3.11 cuts survivors by 1.2 to 2.2 times on glove (Measured).
 
-**Theorem 3.12 (R8 of the third constants pass; Theorem B for several blocks).** Let Θ_j = d_j b_j²/a_j², Θ = Σ_j Θ_j =
+**Theorem 3.12** (Theorem 3.11 for several blocks; R8). [proved, refereed] Let Θ_j = d_j b_j²/a_j², Θ = Σ_j Θ_j =
 Σ_j d_j/tan²φ_j, which does not depend on the query, and ξ² = c²/Θ with c ≥ c*. On the event {v − Ê ≤ c × true sd},
 v ≤ (Ê + √(c²·sd²·(1 + ξ²) − ξ²Ê²))/(1 + ξ²) if Ê² ≤ sd²·Θ, and v ≤ Σ_j b_j otherwise. The lower end is the mirror
 image.
@@ -713,14 +737,44 @@ image.
 quadratic in v whose larger root is the bound. If v ≤ Ê, the bound is at least Ê exactly when Ê² ≤ sd²·Θ; otherwise use
 |v| ≤ Σ_j b_j ≤ √(sd²·Θ). ∎
 
-[proved, refereed] `research/design-studies/bounds3/REPORT.txt` section 2, R8; `research/design-studies/bounds3/referee/REFEREE.txt` item 10 ("no errors
-found"). Checked on 200,000 random cases (`checks.py`).
-
 The theorem needs c*, not the item's own constant, because the true shares are unknown, and its event differs from the
-plain interval's, so taking the smaller of the two costs a second event. At Ê = 0 it is the plain width divided by
-√(1 + ξ²), and on the 50k BioCLIP-2 dump ξ² is 0.092 / 0.079 / 0.012 / 0.0008 at the four levels, because the finely
-coded blocks dominate Θ [measured]. It is not built: it saves 0.6% of bytes for a square root and a division per item
-per level.
+plain interval's, so taking the smaller of the two costs a second event (Editor's query 13). At Ê = 0 it is the plain
+width divided by √(1 + ξ²). On real data ξ² is small at the later levels, because the finely coded blocks dominate Θ
+(Measured), so it is not built: it saves 0.6% of bytes for a square root and a division per item per level.
+
+*Status and sources.*
+
+- Theorem 3.10 is Theorem A of the level-0 report (`research/design-studies/surge/level0/REPORT.txt` section 1), as
+  repaired by the referee (`research/design-studies/surge/referee.txt` section 1), who also lists the six conditions and
+  wrote the guarantee in words. The five further facts are the second pass's (`research/design-studies/surge/bounds2.txt`
+  section 2).
+- Theorem 3.11 is Theorem B of the level-0 report (section 1); (i), (ii) as repaired and (iii) are refereed in
+  `research/design-studies/surge/referee.txt` section 3, which checked the two-sided solution set against a grid in 20,000
+  random cases with no mismatch and gives the three repairs and the backstop's counter-example.
+- Theorem 3.12 is R8 of the third constants pass (`research/design-studies/bounds3/REPORT.txt` section 2), refereed in
+  `research/design-studies/bounds3/referee/REFEREE.txt` item 10 ("no errors found") and checked on 200,000 random cases
+  (`checks.py`).
+
+*Measured* [measured]. The theorem's algorithm class behaves as proved, the uncorrected width does not, and the
+self-normalised interval roughly halves survivors.
+
+- A Monte Carlo on Theorem 3.10's algorithm class (`research/design-studies/surge/referee_work/thmA_mc.py`: n = 16,
+  1,501 items, 12 clusters, k = 5, two levels, 60% visible, a tie at rank k, 8 queries × 3,000 rotations, c = 2.2). Some
+  true neighbour's bound failed in 0.1042 of runs against k·L·δ = 0.1085, the answer was wrong in 0.0102 (serial) and
+  0.0064 (two thread-local thresholds), and no answer was wrong while every true neighbour's bound held, in 24,000 runs
+  of each.
+- In the same Monte Carlo the level-1 width without the centre term gave 810 wrong answers with every correct bound
+  holding. On glove, where ‖Δ‖ = 0.80, its effective constant is 4.80 in place of 6, a per-event tail of 1.9·10⁻⁷
+  against a budget of 1.7·10⁻¹¹ (11,500 times); on nytimes, at ‖Δ‖ = 0.93, it is 27 times
+  (`research/design-studies/surge/referee.txt` section 2).
+- Two items' normalised errors under one rotation correlate 0.00 / 0.02 / 0.09 / 0.38 / 0.77 / 0.92 at residual cosine
+  0 / 0.3 / 0.6 / 0.9 / 0.99 / 0.999 (`pairdep.py`, n = 100, 1 bit, 400,000 rotations).
+- On glove (N = 1,183,514, k = 10, all clusters scanned) the interval of Theorem 3.11 cuts survivors by 1.2 to 2.2
+  times at the same constant (`research/design-studies/surge/level0/lvl0c.py`). With the plain width the 2-bit level
+  leaves 105k survivors at c = 9.35; with Theorem 3.11 at c = 6 it leaves 5.8k, and the 1- and 4-bit levels leave 131k
+  and 56. Around c = 6 to 9 each unit of c roughly doubles the 2-bit survivors. On nytimes (N = 290,000) the 2-bit
+  level leaves 23.8k at 9.35 plain and 3.57k at 6.5 with Theorem 3.11.
+- On the 50k BioCLIP-2 dump ξ² is 0.092 / 0.079 / 0.012 / 0.0008 at the four levels.
 
 ## 3.6 Threshold sets
 

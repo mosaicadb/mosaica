@@ -43,8 +43,9 @@ A **floor** is a lower bound on the mean half-width E h that any code of a given
   no larger than for a Gaussian one of the same covariance). Missing: an achievability argument at low rate; the
   high-rate case rests on a one-dimensional numerical check (chapter 2, query 10). Chapter 2 §2.10.
 - **Non-Gaussian offsets** (Conjecture 2.16, [conjecture]: Theorem 2.2's floor, proved for a Gaussian offset Δ = Σ_Q^½g,
-  holds for any offset of covariance Σ_Q under some condition). Missing: replacements for E[g_⊥ | g_S] = 0 and for
-  rotation invariance in the Urysohn step, and the conditions under which Theorem 2.2 survives. Chapter 2 §2.10.
+  holds for a non-Gaussian offset of covariance Σ_Q; some condition is needed, since it fails for Δ supported on
+  finitely many directions). Missing: replacements for E[g_⊥ | g_S] = 0 and for rotation invariance in the Urysohn
+  step, and the conditions under which Theorem 2.2 survives. Chapter 2 §2.10.
 - **√k for a class unknown at build** (Conjecture 2.17, [conjecture]: a certificate that must hold over a k-dimensional
   class W of offsets not known at build pays a factor of order √k; chapter 3 Open lists it as "√k_W is unavoidable").
   Missing: a lower bound for every subspace W, or a minimax form over decoders; only a uniformly random W is covered.
@@ -121,10 +122,10 @@ floating point and in integers, and which of the referees' own proofs a second r
   enter as [proved, refereed] is the PI's decision (chapter 1, query 17). Propositions 1.3.1, 1.8.2 (= 2.8) and
   1.8.3 (= 2.9) still need a referee. Chapter 1 §1.7 and Open.
 - **The ν-sort** (Proposition 1.7.5: in a cluster sorted by the norm ν_x of each row's stored coordinates, the rows
-  decided out, or in, by a bound that widens with ν_x form a prefix). Restated by the range referee, [proved,
-  unrefereed] (query 13, settled 21 November 2026); still not run natively. It would remove the support table, whose
-  anchor ratio at 10⁹ rows is unresolved (the 16–64 anchors regime is a [conjecture], §1.7), and the support table's
-  size on disk is unknown (query 15). Chapter 1 Open.
+  decided out, or in, by a bound that widens with ν_x form a prefix). Restated by the range referee,
+  [proved, unrefereed] (query 13, settled 21 November 2026); still not run natively. It would remove the support table,
+  whose anchor ratio at 10⁹ rows is unresolved (the 16–64 anchors regime is a [conjecture], §1.7), and the support
+  table's size on disk is unknown (query 15). Chapter 1 Open.
 - **Two measures of the zero-bit slack** (the half-width with nothing read: dualproto's plain ball against groups'
   block bound) are not reconciled. Chapter 1 §1.3 and Open (query 12).
 - **The fit of Σ_Q.** One Σ_Q serves every group and one ridge value was tried; the evidence on OOD queries (text
@@ -199,8 +200,8 @@ cost of the union over N items and L levels, lower bounds outside the class 𝓛
   levels, the self-normalised width and blocks above 1,024 dimensions, and untested. Chapter 3 Open
   (`research/design-studies/surge/referee.txt` §4).
 - **A global grid fitted on rotated items.** Unproved that it keeps Lemma 3.1's law (after a Haar rotation a block's
-  coding error points in a uniform direction, independent of its size); per-item scales avoid it. Chapter 3 §3.2 and
-  Open.
+  coding error points in a uniform direction orthogonal to the block, independent of its size); per-item scales avoid
+  it. Chapter 3 §3.2 and Open.
 - **Interval-verified certificates.** The certified constants are floating-point computations with margins. Chapter 3
   §3.7 and Open.
 - **The Brownian count** of Proposition 3.24 (the union over levels) ([sketch: gap named]). Chapter 3 §3.7 and Open.
@@ -209,9 +210,9 @@ cost of the union over N items and L levels, lower bounds outside the class 𝓛
   track's referee found the same by simulation, which supports the cap as a condition without re-tagging the statement.
   Proposition 3.48's R8 part rests on a one-sided proof of the capped end that the sources may not contain. Chapter 3
   §3.5 and §3.7a (queries 12 and 20).
-- **Tolerance d > 0 under adaptive clients.** Theorem 3.6 bounds n_q adaptive queries by n_q·ε only at d = 0, because it
-  uses that a correct answer is unique. A seed-independent answer rule is needed, and its cost was not measured;
-  adaptive inserts are not covered by Theorem 3.6. Chapter 3 §3.4 (query 10).
+- **Tolerance d > 0 under adaptive clients.** Theorem 3.6 bounds the failure of n_q adaptive queries by n_q·ε, but only
+  at d = 0, because it uses that a correct answer is unique. A seed-independent answer rule is needed, and its cost was
+  not measured; adaptive inserts are not covered by Theorem 3.6. Chapter 3 §3.4 (query 10).
 - **The time gain** of the one-sided budget and of the index's own N at 1M needs a quiet machine. Chapter 3 §3.8 and
   Open.
 
