@@ -8,8 +8,8 @@ result.
 
 | File | Subject |
 |---|---|
-| `00-notation.md` | The setting and the symbols every chapter uses |
-| `01-certificates.md` | Deterministic certificates: weighted Cauchy–Schwarz, the dual basis, the cluster-level steps, the codes; the integer kernel as built, and the open defects of the build |
+| `00-notation.md` | The problem, the two kinds of query, an outline of the index, and the symbols every chapter uses |
+| `01-certificates.md` | Deterministic certificates. Part I: the per-row certificate, the dual basis, the codes and the integer kernel. Part II: deciding rows from cluster data and the key, and what that can buy. Then the open defects of the build |
 | `02-floors.md` | Lower bounds on certified width per bit, the water-filling floor, and instance-optimality of prefix reading |
 | `03-randomised.md` | The randomised levels: the error law, a rounded rotation on the query side, the guarantee, the constants, and a lower bound for the confidence constant |
 | `04-cost-laws.md` | What a query must read: shells, exponents, hardness, scaling with N; and how a row's bytes are spent, with the price of stored scalars |
@@ -41,12 +41,47 @@ referee read the text it replaces.
 
 ## Rules for writing here
 
-- Use the symbols of `00-notation.md`. A chapter may add local symbols if it declares them at its head.
-- A proved result is given with its full proof, so a chapter can be read without its sources.
-- Mathematics is written in plain Unicode in Markdown, as the reports do.
+The reader is someone with university mathematics who is not a researcher in this area. They should be able to follow
+each chapter without its sources.
+
+**Content and status.**
+
+- Use the symbols of `00-notation.md`. A chapter that adds a symbol defines it where it is first used and lists it
+  in a symbol table at the end of the chapter.
+- A proved result is given with its full proof.
 - Where two sources disagree, or a proof looks wrong, keep the source's status and record the point under
-  "Editor's queries" at the end of the chapter. Do not repair a proof silently.
-- British spelling. One point per sentence, with the relation between sentences stated.
+  "Editor's queries" at the end of the chapter. Do not repair a proof silently. Rewording for clarity never changes
+  what a statement says or the tag it carries.
+
+**Exposition.**
+
+- A chapter opens with the question it answers, how its parts fit together, and a map of its results.
+- A section opens with a short paragraph saying what problem it solves and how.
+- Define every object before a statement uses it. Describe what is stored or computed before bounding it.
+- State a result exactly, then say in a sentence or two why it matters. Do not describe a result only by its purpose.
+- Call things what they are. A model, a remark, a design description or a measurement is not a proposition.
+- When a result from another chapter or the literature is used, state it in one line at the point of use.
+- Where a picture carries the idea, draw it (see Figures). Where a sentence of geometry does, use that instead of a
+  paragraph of algebra.
+- Be concise. Say each thing once, and keep the history of a statement out of the main text.
+- Speak of **in-distribution** and **out-of-distribution (OOD)** queries in arguments. In measurements, name the
+  query set used, e.g. "OOD (text prompts against image embeddings)".
+- British spelling. Short sentences, with the relation between them stated.
+
+**Layout of a section.**
+
+1. The main text: setting, definitions, results with proofs, and what each result buys.
+2. *Status and sources*: one block per section, holding each result's source files, the referees' verdicts and the
+   history of restatements.
+3. *As built*: where the code departs from the statements, its floating-point allowances, and file and line
+   references.
+4. *Measured*: a one-sentence summary first, then the figures, each with its dataset, size and script.
+
+Blocks 2–4 are omitted when a section has nothing for them.
+
+**Figures.** Figures are SVG files in `fig/`, named `<chapter>-<topic>.svg`. Each is drawn on a white background so that
+it reads in dark mode, and is referenced from the text as `![caption](fig/<file>.svg)`. Everything other than figures
+is plain Unicode in Markdown.
 
 ## The program (started 21 November 2026)
 
