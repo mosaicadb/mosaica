@@ -1,0 +1,7 @@
+  general                                  cases  40000; largest ((1 - 4u) G + 11 u (|P| + |sa|)) / hh: 0.999999907
+  qm + alr mr cancels                      cases  40000; largest ((1 - 4u) G + 11 u (|P| + |sa|)) / hh: 0.999999918
+  P + s A cancels                          cases  40000; largest ((1 - 4u) G + 11 u (|P| + |sa|)) / hh: 0.999999909
+  est near hh                              cases  40000; largest ((1 - 4u) G + 11 u (|P| + |sa|)) / hh: 0.999999809
+  mantissas just above powers of two       cases  40000; largest ((1 - 4u) G + 11 u (|P| + |sa|)) / hh: 0.999999875
+  small and large magnitudes               cases  40000; largest ((1 - 4u) G + 11 u (|P| + |sa|)) / hh: 0.999999898
+240000 cases in exact rationals (0 left out for an f32 underflow or overflow); lb above est* - need: 0; ub below est* + need (dial >= 1): 0

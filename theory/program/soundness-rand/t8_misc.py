@@ -6,6 +6,8 @@
     Beta(k'/2, (m - k')/2), whose lower tail is at most x^(k'/2) / ((k'/2) B(k'/2, (m - k')/2)).
 (b) The least tan(phi) at which (1 + 1e-7) covers the f64 evaluation of tan (mod.rs:1829-1830, 1841):
     tau0 = sqrt(1e7 eps), eps = (2 m + 8) 2^-53.
+(d) The weight-rounding sum that ewj must cover, sum_p |W_p - W*_p|, as a multiple of u (l1(x) + |al| l1(m)), on
+    inputs whose casts err by almost u: own tables W = fl32(q32 - fl32(al m32)), combined tables W = q32 - al m32.
 (c) The orthogonality defect of a rotation generated as haar_rotation does (util.rs:298, Householder QR in f64, Q
     accumulated, columns signed), and the error of a product R x in f64: the allowance per block they would need,
     as a multiple of |Delta_j| |y_j|, against the spare of the random term.
@@ -69,3 +71,29 @@ for m in (96, 128, 256, 288):
     for c, tanmin in ((6.9, 0.004),):
         spare = 9 * 2.0 ** -24 * c * tanmin / math.sqrt(m - 1)
     print(f"   m = {m}: |R^T R - I|_2 = {defect:.2e}, |fl(R x) - R x| / |x| = {perr:.2e}; needed {need:.2e} |Delta||y|; spare 9 U c tan / sqrt(d) at c = 6.9, tan = 0.004: {spare:.2e} |Delta||y|")
+
+print("(d) weight rounding, in units of u (sum |vq| + |al| sum |vm|); ewj allows 4")
+from fractions import Fraction as Fr
+f32 = np.float32
+U = 2.0 ** -24
+rng = np.random.default_rng(5)
+worst = {'own': 0.0, 'comb': 0.0}
+for it in range(4000):
+    m = 64
+    al = f32(rng.choice([-1, 1]) * 10.0 ** rng.uniform(-1.5, 0.7))
+    mm = rng.standard_normal(m) * 10.0 ** rng.uniform(-2, 1)
+    reg = it % 2
+    q = float(al) * mm * (1 + 10.0 ** rng.uniform(-7, -1) * rng.standard_normal(m)) if reg else rng.standard_normal(m) * 10.0 ** rng.uniform(-2, 1)
+    q = q.astype(f32).astype(np.float64) * (1 + (1 - 1e-6) * U * rng.choice([-1, 1], m))
+    mm = mm.astype(f32).astype(np.float64) * (1 + (1 - 1e-6) * U * rng.choice([-1, 1], m))
+    q32, m32 = q.astype(f32), mm.astype(f32)
+    w32 = (q32 - (al * m32).astype(f32)).astype(f32)
+    den = U * (float(np.sum(np.abs(q))) + abs(float(al)) * float(np.sum(np.abs(mm))))
+    so = sc = Fr(0)
+    for p in range(m):
+        ws = Fr(float(q[p])) - Fr(float(al)) * Fr(float(mm[p]))
+        so += abs(Fr(float(w32[p])) - ws)
+        sc += abs(Fr(float(q32[p])) - Fr(float(al)) * Fr(float(m32[p])) - ws)
+    worst['own'] = max(worst['own'], float(so) / den)
+    worst['comb'] = max(worst['comb'], float(sc) / den)
+print("   largest over 4,000 blocks of 64 positions: own tables %.3f, combined tables %.3f" % (worst['own'], worst['comb']))

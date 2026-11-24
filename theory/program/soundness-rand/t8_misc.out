@@ -11,3 +11,5 @@
    m = 128: |R^T R - I|_2 = 2.66e-15, |fl(R x) - R x| / |x| = 2.10e-16; needed 3.08e-15 |Delta||y|; spare 9 U c tan / sqrt(d) at c = 6.9, tan = 0.004: 1.31e-09 |Delta||y|
    m = 256: |R^T R - I|_2 = 3.03e-15, |fl(R x) - R x| / |x| = 2.80e-16; needed 3.59e-15 |Delta||y|; spare 9 U c tan / sqrt(d) at c = 6.9, tan = 0.004: 9.27e-10 |Delta||y|
    m = 288: |R^T R - I|_2 = 2.96e-15, |fl(R x) - R x| / |x| = 2.69e-16; needed 3.50e-15 |Delta||y|; spare 9 U c tan / sqrt(d) at c = 6.9, tan = 0.004: 8.74e-10 |Delta||y|
+(d) weight rounding, in units of u (sum |vq| + |al| sum |vm|); ewj allows 4
+   largest over 4,000 blocks of 64 positions: own tables 0.807, combined tables 0.573

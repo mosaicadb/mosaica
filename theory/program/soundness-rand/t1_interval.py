@@ -18,7 +18,7 @@ and compares lb, ub with the ends of the real interval computed in exact rationa
 
 A violation is lb > low or ub < high.  Slack is reported in units of U * hh (U = 2^-24).
 Usage: python3 t1_interval.py <configs> <seed> [mutant]
-Mutants (to show the attack has teeth): nofactor (ekw = ej + ewj), ewj1 (1 U in place of 4 U in ewj),
+Mutants (to show the attack has teeth): nofactor (ekw = ej + ewj), ewj1 (1 U in place of 4 U in ewj), ewj0 (ewj = 0),
   noone6 (final factor 1), nodk16 (dk = dmx), noh16 (no 16 U term in h0).
 """
 import sys
@@ -166,7 +166,7 @@ def run_config(rng, mutant=None, nitems=96, path=None, regime=None, stats=None):
     Wint = [[int(x * (1 << SH)) for x in Wx[j]] for j in range(J)]
     for j in range(J):
         assert all(Fr(Wint[j][p], 1 << SH) == Wx[j][p] for p in range(msz[j]))
-    ewmul = 1.0 if mutant == 'ewj1' else 4.0
+    ewmul = {'ewj1': 1.0, 'ewj0': 0.0}.get(mutant, 4.0)
     ewj = []
     for j in range(J):
         l1j = 0.0
