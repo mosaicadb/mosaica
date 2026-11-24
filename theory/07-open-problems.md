@@ -99,9 +99,10 @@ floating point and in integers, and which of the referees' own proofs a second r
   floor on a group's size was added. Chapter 1 §1.9 gives the commits and evidence; query 22 there is settled, and
   query 26, settled on 24 November 2026, restated 1.2.3 with the cluster's clamp excess. The end-to-end tests of the
   repairs were not run. Since 24 November 2026 the rounding counts behind the repairs of defects 1, 2 and 5 are proved
-  ([proved, refereed], `program/soundness-det/`), and defect 7 is analysed ([proved, refereed]): e_inv misses a
-  rounding of z̃ bounded by e_z ≈ 1.8·10⁻⁹ at n = 768 [model], which the fixed term's 4·10⁻⁶ covers under the size
-  condition C8 and `NuCut`'s 10⁻⁹ is not proved to cover; the repair, adding e_z to e_inv, is a to-do in
+  ([proved, refereed], `program/soundness-det/`; the sharper counts for defect 2 and the verdict on its code comments
+  are [proved, unrefereed]), and defect 7 is analysed: ‖ε‖ ≤ (e_inv − 10⁻¹² + e_z)‖r‖ ([proved, refereed]), so e_inv
+  misses a rounding of z̃ bounded by e_z ≈ 1.8·10⁻⁹ at n = 768 [model]; the fixed term's 4·10⁻⁶ covers it under the
+  size condition C8 ([proved, unrefereed], resting on Theorem A), and `NuCut`'s 10⁻⁹ is not proved to cover it; the repair, adding e_z to e_inv, is a to-do in
   `design/roadmap.md`. Chapter 1 §1.9 and Open.
 - **The floating-point allowances** of the f32 certificate (§1.2 item 1.2.3, whose half-width η·(w_ℓ + e_fl) + h_fix
   contains e_fl and, in h_fix, the constant 4·10⁻⁶, and to which the f32 evaluation adds `edet` and `fl`). Since 24
@@ -133,11 +134,12 @@ floating point and in integers, and which of the referees' own proofs a second r
   November 2026 by `program/kernel/referee-kernel.md` §2 and §6: both are sound by the theorem's own argument, and
   Theorem 1.6.4 (the integer kernel decides only what the real bound decides) is now stated as built, [proved,
   unrefereed], because the statement and proof are the referee's. Chapter 1 §1.6 (query 14).
-- **The kernel as built awaits a second reader.** Lemmas 1.6.2 and 1.6.3, Theorem 1.6.4 and Propositions 1.6.7 and 1.6.8
-  are the kernel referee's own proofs, with float constants counted by hand, and are [proved, unrefereed]; Lemma 1.6.2
-  and Lemma 1.6.3 (i), (ii) are [proved, refereed] since 24 November 2026, by the soundness track's proofs. The two
-  steps Theorem 1.6.4 took as hypotheses, the IN margin for B_ℓ ≥ 0 and the slack δ°_ℓ, are proved (query 16,
-  settled). The extension of Proposition 1.6.7 (no integer overflow) from 64 to 127 units is [sketch: gap named] (query 20). Chapter 1
+- **The kernel as built awaits a second reader.** Theorem 1.6.4, Lemma 1.6.3 (iii) and Propositions 1.6.7 and 1.6.8 are
+  the kernel referee's own proofs, with float constants counted by hand, and are [proved, unrefereed]. Lemma 1.6.2 and
+  Lemma 1.6.3 (i), (ii), which were the kernel referee's too, are [proved, refereed] since 24 November 2026, by the
+  soundness track's proofs. The two steps Theorem 1.6.4 took as hypotheses are proved (query 16, settled): the IN
+  margin for B_ℓ ≥ 0 [proved, refereed], and δ°_ℓ in (1), whose refereed part is need_ℓ ≤ δ°_ℓ and which rests on the
+  count after Lemma 1.6.1 [proved, unrefereed]. The extension of Proposition 1.6.7 (no integer overflow) from 64 to 127 units is [sketch: gap named] (query 20). Chapter 1
   §1.6 and Open.
 - **The randomised levels' integer form.** Lemma R and Theorem R of `research/design-studies/surge/integer-kernel.txt`
   §2, which the surge referee found correct with repairs, are assigned to chapter 3 by chapter 1 §1.6 and are still not
@@ -392,7 +394,8 @@ that its chapter marks settled or answered says so, with the date.
 16. Lemma 1.6.3 (ii) is argued only for B_ℓ < 0, and the slack δ°_ℓ is not written; Theorem 1.6.4 takes both as
     hypotheses. One unit, not eight, gives δ_ℓ the slack the proof needs; the open point is that the same slack is also
     spent on the `as f32` rounding. Settled on 24 November 2026 by the soundness track (Lemmas B2, B3, refereed): (ii)
-    holds for either sign, and δ°_ℓ bounds (1), the float term paying for the grid term's shortfall.
+    holds for either sign, and δ°_ℓ is at least the count's bound need_ℓ, the float term paying for the grid term's
+    shortfall; that δ°_ℓ then bounds (1) rests on the count, which is [proved, unrefereed].
 17. Whether the statements the range referee read and found correct (Lemmas 1.1.1, 1.1.2, the earlier Proposition 1.7.1
     and Lemma 1.7.4, and Lemma 4.4.1) now enter as [proved, refereed]; for the PI.
 18. Other chapters still described the kernel's allowances and departures as unargued. This chapter's §7.1 is revised
@@ -427,7 +430,9 @@ that its chapter marks settled or answered says so, with the date.
     for C4 and C5 (assertions at build), C8 (a clamp on α, with defect 7's repair) and C9 (an assertion that fields
     straddle zero), and none for C7, for which there is no evidence either way.
 30. The dust's encoder constant: the soundness track writes 28.1, its referee 24.6. The code's s·sig is a product of two
-    f32 values, exact in f64, so only one product rounds; the chapter states 24.6.
+    f32 values, exact in f64, so only one product rounds; the chapter states 24.6, and the track's files now carry it
+    with a note.
+31. §1.2 carries Theorem A in outline; a section of its own with full proofs and numbered results is owed.
 
 ### Chapter 2
 
@@ -618,7 +623,7 @@ This section records what the first pass of the program left in progress, owed o
 | A second reader for the referee-written proofs of chapter 1 (§1.7 and §1.6), and for the soundness track's restatements after its referee (Theorem A, r_max ≥ ‖r‖, the count after Lemma 1.6.1, the integer decisions against the score, the full-vector bound for `dot_f16_x4`) | [proved, unrefereed]; no second reader |
 | A second reader for the twelve unrefereed results of chapter 3's Part II (3.14.4, 3.14.6, 3.15.1–3.15.4, 3.16.1, 3.17.2–3.17.6) | [proved, unrefereed] |
 | A referee for the revised tree model and leaf floors of chapter 6 §6.20 | revised after referee 1, not re-read |
-| The Editor's queries opened in the first pass | chapter 1, 15 to 21; chapter 3, 13 to 20; chapter 4, 24; chapter 5, 1 to 6; chapter 6, 14 to 26 |
+| The Editor's queries opened in the first pass | chapter 1, 15 to 21 (and 28 to 31, opened on 24 November 2026); chapter 3, 13 to 20; chapter 4, 24; chapter 5, 1 to 6; chapter 6, 14 to 26 |
 | Floors: the extensions and the transport claims | a referee's report (`floors/referee/referee-extensions.md`); not in the chapters |
 | Confidence: G1, G2, G3, the factor L, the union for other rules and for several blocks, k-NN | open (§7.1) |
 | Level width: a derivation of the slope; filters that select on the coded part of a row; the plain rule at equal rows | open (§7.1) |

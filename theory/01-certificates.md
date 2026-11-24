@@ -55,7 +55,7 @@ anchors could recover.
 | §1.6 | Is the integer evaluation sound? | Theorem 1.6.4, with Lemmas 1.6.1–1.6.3 and 1.6.5 and Propositions 1.6.7–1.6.8; integer decisions against the score; the full-vector bound |
 | §1.7 | What can be decided from cluster data and the key? | Proposition 1.7.1; Lemmas 1.7.2–1.7.4; Proposition 1.7.5 |
 | §1.8 | What can cluster-level information buy at most? | Propositions 1.8.1–1.8.3; Remark 1.8.4 |
-| §1.9 | What is wrong in the build? | eight open defects |
+| §1.9 | What is wrong in the build? | eight defects: six repaired at 041729cf3, defect 7 open and analysed, defect 8 changed |
 | §1.10 | Prior work | |
 
 Unless a passage says otherwise, "the index" is the one described in chapter 0, §0.2 (1M BioCLIP-2 image embeddings,
@@ -279,9 +279,11 @@ encoder's f64 arithmetic on the coding error, and the rounding of z̃ with the c
 
 The conditions, with whether the code asserts each:
 
-- C1 (asserted): n ≤ 2048 and n a multiple of 32 (on every query that opens a group, `crates/liminal/src/v2/setup.rs`
-  lines 17–18 and 57–58); at most six deterministic levels, each one part of at least 4 units, at most 64 units in all,
-  each unit of at most four fields; the integer sum of a part's entries is exact (a crate test);
+- C1 (asserted or structural, as the track's H1): n ≤ 2048 and n a multiple of 32, asserted on every query that opens a
+  group (`crates/liminal/src/v2/setup.rs` lines 17–18 and 57–58) but not by the build or on the scan path; at most six
+  deterministic levels and at most 64 units in all, asserted at build; each level one part of at least 4 units and
+  each unit of at most four fields, by construction; the integer sum of a part's entries exact, which rests on a crate
+  test (`part_sums2_at_the_largest_part`) that neither the track nor its referee ran;
 - C2 (asserted): 0 < ‖m‖ ≤ 1.09;
 - C3 (asserted, up to two f32 roundings): v_max < 3.5·(1 + 4·2⁻²⁴);
 - C4 (not asserted): v′_max ≤ 8.3 (v′_max = v_max = 2.778 for the shipped tree tables);
@@ -1170,9 +1172,12 @@ of `dot_f16_x4` passes through a chain of ⌊n/16⌋ operations, then the reduct
 or the sum of the two accumulators and a reduction three additions deep on AVX2, then the tail: at most h₄. A tail term
 is rounded as a product and passes through fewer additions. The f16-to-f32 conversions are exact, and no product
 underflows (f16 magnitudes are at least 2⁻²⁴ and the query's scaling is by a power of two between 2⁻⁴⁰ and 2⁴⁰). So the
-standard bound for a sum of products evaluated in any order applies: the error is at most ((1 + v)^h − 1)·Σ|a_i b_i|,
-with v the unit roundoff and h the largest number of rounded operations any one term passes through (Higham, *Accuracy
-and Stability of Numerical Algorithms*, §3.1 and §4.2 [cited, unchecked]). Cauchy–Schwarz gives the second form. For
+computed sum is within ((1 + v)^h − 1)·Σ|a_i b_i| of the exact one, with v = 2⁻²⁴ and h the largest number of rounded
+operations any one term passes through. By induction on the summation tree: every node's computed value is
+Σ_i a_i b_i·Π_j(1 + ε_ij) over the products below it, with |ε_ij| ≤ v and one factor for each rounded operation on the
+path from product i to that node (a rounded product gives one to its own term, a rounded or fused sum one to every term
+it adds), because rounding a value multiplies all of it by one 1 + ε. At the root each term has at most h factors, and
+|Π_j(1 + ε_ij) − 1| ≤ (1 + v)^h − 1. Cauchy–Schwarz gives the second form. For
 the decisions: the computed norm of q is at least ‖q‖(1 − (n/2 + 2)ū), so
 e_v ≥ (⌊n/16⌋ + 6 + n mod 16)·1.0099·2⁻²⁴·‖q‖·‖x‖ + 0.99·10⁻¹². The coded count is h₄ + 2, and at least
 h₁ + ⌊n/16⌋/2 + ½; and 1.01·h′²·2⁻²⁴ ≤ 2 + 0.0099·h′ for h′ ≤ 275, which n ≤ 4096 secures. So e_v − |s − q·x| ≥ 0.99·10⁻¹²
@@ -2403,9 +2408,12 @@ mean of §1.3 are used in the sources without a citation.
     (`crates/liminal/src/v2/mod.rs` line 1712) and six roundings of the sum of up to seven fields; the referee writes
     24.6 (R5), counting one product. In the code s is the f32 item scale and sig[c] an f32 group scale, both widened to
     f64, so s·sig[c] is a product of two f32 values and exact in f64, and only the product with val[c] rounds. The
-    chapter states 24.6, which the code supports; the track's `CLAIMS.md` and `PROPOSED-TEXT.md` keep 28.1. The
-    difference changes only the dust: with 28.1 the dust is larger, so C8 asks more and Theorem A with it is also true.
-    The track should record the correction in its claims, or show a second rounded product the editor missed.
+    chapter states 24.6, which the code supports. The difference changes only the dust: with 28.1 the dust is larger,
+    so C8 asks more and Theorem A with it is also true. The track's `CLAIMS.md` and `PROPOSED-TEXT.md` now carry 24.6,
+    with a note recording the correction (24 November 2026).
+31. §1.2 carries Theorem A in outline; a section of its own with full proofs and numbered results is owed (placed after
+    §1.6, with numbered lemmas, a table of the conditions and a concordance from the track's names; `program/STATE.md`,
+    Owed).
 
 ### Symbols
 

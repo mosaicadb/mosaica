@@ -128,8 +128,9 @@ positions) or every value of the block's tan table at that rise is at least τ�
 asserts none of these, and outside them the statement is false (Claim 3.10.13, [refuted]: with cos φ_j < 10⁻⁹ the
 stored value is 10⁹ for any larger tan; with tan φ_j < τ₀ the subtraction cancels and the computed tan can be 0).
 Under the model the conditions fail with probability at most 1.05·10⁻⁷⁴ (10⁻¹¹² for the rises the build makes) and
-10⁻⁸⁶ at n_j = 96 and depth 8 per (row, block, rise) (Proposition 3.10.12) [computed]. An assertion on the tables and
-an encoder repair that would remove the conditions are to-dos in design/roadmap.md (Open).
+10⁻⁸⁶ at n_j = 96 and depth 8 per (row, block, rise) (Proposition 3.10.12) [computed]. An encoder repair that would
+remove the conditions, and a cheaper assertion on the tables that removes the cancellation case, are to-dos in
+design/roadmap.md (Open).
 
 ### 3.2 The error law
 
@@ -1442,9 +1443,8 @@ exact in f64, the sum rounds once and the cast once, so |adet − (σΘ + B_ℓ)
 |adet − ŝ| ≤ δ_ℓ + (u + 2ū)·(|B_ℓ| + σ·THETA_MAX). The code's edet is fl32((δ_ℓ + 2u·(|B_ℓ| + σ·THETA_MAX))·(1 + 10⁻⁶)),
 which is larger. ∎
 
-**Lemma 3.10.4′** (the deterministic sum, f32 levels). (a) [proved, unrefereed; to first order in u] for own tables;
-(b) [proved, refereed; to first order in u; on the count of (a) for the centre's tables and on Proposition 1.6.8 (ii),
-both unrefereed] for combined tables. Where the deterministic levels are evaluated in f32 (the k-NN refiner, and any
+**Lemma 3.10.4′** (the deterministic sum, f32 levels). [proved, unrefereed; to first order in u] (a) for own tables;
+(b) for combined tables, on the count of (a) for the centre's tables and on Proposition 1.6.8 (ii). Where the deterministic levels are evaluated in f32 (the k-NN refiner, and any
 cluster opened without the integer state), with at most six deterministic levels and units of at most four fields,
 |adet − ŝ| ≤ edet, whatever the signs of the fields' tables.
 
@@ -1690,9 +1690,11 @@ Proposition 3.10.12 they add nothing at these sizes (`CLAIMS.md` C2, remark (iii
   the two implications of C10′, the repairs to these being corrections of a remark or a figure; those counted to first
   order in u keep that in the tag. [proved, unrefereed]: Proposition 3.10.10′ and Lemma 3.10.2 (b′), the referee's own
   statements; Proposition 3.10.11 as restated on them; Lemma 3.10.5′, which rests on Proposition 1.6.8 (ii), itself
-  unrefereed; Lemma 3.10.4′ (a). Lemma 3.10.4′ (b) is O6 of the open items (`program/soundness-rand/open/CLAIMS.md`),
-  which its referee (`open/referee/referee-1.md`) found "correct to first order, on the two counts it names" and allows
-  as refereed with that limit (Editor's query 28). The track's first argument for Lemma 3.10.4′, C5 (b), needed every
+  unrefereed; Lemma 3.10.4′ (a), and with it (b). Lemma 3.10.4′ (b) is O6 of the open items
+  (`program/soundness-rand/open/CLAIMS.md`), which its referee (`open/referee/referee-1.md`) found "correct to first
+  order, on the two counts it names", that is correct given (a)'s count for the centre's tables and Proposition 1.6.8
+  (ii), both unrefereed; by the chapter's rule a result that rests on unrefereed steps is [proved, unrefereed]
+  (Editor's query 28). The track's first argument for Lemma 3.10.4′, C5 (b), needed every
   deterministic field's table to take either sign, which the build does not assert; it is [sketch: gap named] in
   `CLAIMS.md` and stays so there, and the parent referee agreed with that tag. The proof of (b) given here is O6's,
   which needs no such property; the proof of (a) is C5 (b)'s count for own tables.
@@ -2995,8 +2997,9 @@ for them (`research/design-studies/surge/bounds2.txt`, "Related work").
   stale code in `rand_choose` are two more ways. The build asserts neither condition. Under the model they fail with
   probability at most 1.05·10⁻⁷⁴ and 10⁻⁸⁶ per (row, block, rise) (Proposition 3.10.12) [computed]. Repairs without a
   probability: assert at build that every tan-table value is at least τ₀(n_j) (Lemma 3.10.2 (b′); it also catches a
-  group whose fit did not run), and treat a block as uncoded when the cosine is below the clamp. Neither assertion is
-  among the to-dos of design/roadmap.md; the encoder repair of the next item is.
+  group whose fit did not run), and treat a block as uncoded when the cosine is below the clamp. The table assertion
+  is listed in design/roadmap.md as a cheaper, partial alternative to the encoder repair of the next item; it closes
+  the cancellation case only.
 - **The encoder repair, not applied** (`program/soundness-rand/open/CODE-REPAIR.md`, a to-do in design/roadmap.md). It
   computes tan φ_j as ‖κ_jō_j − y_j‖/‖y_j‖ with one fused operation per position and stores tan φ_j = +∞ for a degenerate
   rise; with it the stored tan would be at least the true one for every input, a degenerate rise would decide nothing,
@@ -3014,8 +3017,8 @@ for them (`research/design-studies/surge/bounds2.txt`, "Related work").
 - **Overflow** (Proposition 3.10.14). At HEAD a decision at an overflow needs two clamp events in one row, or inputs of
   size 10³⁰ and more. A query-side guard that decides nothing on an infinite estimate would remove every condition; it
   is an optional to-do in design/roadmap.md.
-- **A referee for §3.10's unrefereed results.** Propositions 3.10.10′ and 3.10.11, Lemma 3.10.2 (b′), Lemma 3.10.4′ (a),
-  Lemma 3.10.5′ and the line on finite terms in Proposition 3.10.14 (a); and the open items' text as repaired after its
+- **A referee for §3.10's unrefereed results.** Propositions 3.10.10′ and 3.10.11, Lemmas 3.10.2 (b′), 3.10.4′ and
+  3.10.5′, and the line on finite terms in Proposition 3.10.14 (a); and the open items' text as repaired after its
   report has not been re-read by that referee.
 - **A drawn seed.** As built the seed is a public constant (§3.11), so no probability over ω exists outside the model.
   Whether to draw it from the system's entropy at build is a design question, not a mathematical one.
@@ -3150,10 +3153,8 @@ for them (`research/design-studies/surge/bounds2.txt`, "Related work").
     NaN bounds arise from ∞ − ∞ at an overflow. A guard is a to-do in design/roadmap.md.
 27. Whether `derive::design` can emit a positive rate below 1/n_j, for which `rate_depth` codes no position, was not
     checked (open `CLAIMS.md` O1).
-28. The two soundness referees treat a result that rests on an unrefereed one differently. The parent referee keeps
-    Lemma 3.10.5′, which rests on Proposition 1.6.8 (ii), unrefereed; the open-items referee allows O6, Lemma 3.10.4′ (b),
-    as refereed "conditional on the two unrefereed counts it names". The chapter follows each report and says the
-    condition in the tag. If the PI wants one rule, (b) becomes [proved, unrefereed].
+28. *Settled, 24 November 2026:* a result that rests on unrefereed steps is [proved, unrefereed], whatever its referee
+    allows; so Lemma 3.10.4′ (b) (open O6) is unrefereed, like Lemma 3.10.5′.
 29. Counts on a Python transcription of the code are neither [measured] nor [model] in `README.md`'s sense, as the
     open-items referee notes. The chapter tags them [model], as both tracks do, and says "by emulation, not on the
     binary"; the README may want a tag for them.
