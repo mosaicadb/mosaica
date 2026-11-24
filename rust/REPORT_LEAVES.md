@@ -736,8 +736,8 @@ Absolute times at 9.65M, ms (mean over builds): text def 1.88 / 3.71 / 16.1, lf 
 are within 0.91 to 1.06 everywhere except image at 0.99. The conclusion is the same either way:
 
 - **What holds:**
-  - Leaves beat today's default from 2.5M up, and the gain grows with N: at 9.65M, 0.69 to 0.85 of its time at
-    recall 0.9 to 0.95.
+  - Leaves are as fast as today's default or faster from 2.5M up, and the gain grows with N: at 9.65M they take
+    0.69 to 0.95 of its time at recall 0.9 to 0.95.
   - Leaves are at par with plain small clusters on text queries at 7.5M and 9.65M (0.97 to 1.00, every build within
     0.83 to 1.14), and 0.86 to 0.94 of plain 2,000-row clusters on image queries at recall 0.9 to 0.95.
   - Phase 3's recoding keeps recall at 0.99 close: 0.99 on text at 9.65M.
@@ -844,7 +844,8 @@ other. The recall 0.9 and 0.99 rows are in `tables.txt`.
 
 ### Verdict after 4a
 
-Leaves are a clear improvement over today's default from 2.5M up, by 0.69 to 0.92 at recall 0.9 to 0.95. Against
+Leaves improve on today's default from 2.5M up: they take 0.69 to 1.00 of its time at recall 0.9 to 0.95, most
+of the gain coming at 9.65M on image queries. Against
 plain small clusters they are at par within the build-to-build spread, ahead by about 10% on image queries at recall
 0.9 to 0.95, and behind by 11 to 27% on image at 0.99. The simplest change that captures most of the gain over
 today's default is a smaller default cluster size, which is what study B tests.
