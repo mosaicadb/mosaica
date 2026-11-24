@@ -467,7 +467,7 @@ by:
 
 and add to the map of results:
 
-> | §3.X | Does the arithmetic of the levels keep the guarantee? | Proposition 3.X.1; Lemmas 3.X.2–3.X.7, 3.X.9; Theorem 3.X.8; Corollary 3.X.10; Proposition 3.X.11 |
+> | §3.X | Does the arithmetic of the levels keep the guarantee? | Proposition 3.X.1; Lemmas 3.X.2–3.X.7 (with 3.X.4′, 3.X.5′), 3.X.9; Theorem 3.X.8; Corollary 3.X.10; Propositions 3.X.10′, 3.X.11 |
 
 **B2. §3.1, after the displayed half-width.** Replace "The deterministic terms cover the prefix's error, table and κ
 rounding, floating-point evaluation and, for a block not yet coded, ‖y_j‖·‖Δ_j‖ by Cauchy–Schwarz (chapter 1, §1.4

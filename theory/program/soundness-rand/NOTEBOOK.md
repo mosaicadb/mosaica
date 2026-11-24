@@ -91,3 +91,33 @@ depend on the lane count beyond n/64 + 2 ≤ 70. The certificate's own arithmeti
 directory's files as they then stood (`c57e0ac`, `7fd1f08`). This track made no commit. `all.done` in the second
 checkpoint was a marker of a background run and has been deleted from the working tree; `t1_interval.py`,
 `t8_misc.py` and `t8_misc.out` changed after it (the `ewj0` mutant and item (d)).
+
+## 24 November 2026, later: the referee's report
+
+`referee/referee-1.md` read in full, with `ref_lib.py`, `ref_interval.py`, `ref_scalars.py` and their outputs. The
+main theorem stands (the referee's exact-integer transcription: 0 violations in 2,048,000 ends, least slack 12.0u·hh;
+my counts recounted and agreed step by step). Seven repairs asked; all made in `CLAIMS.md` and `PROPOSED-TEXT.md`.
+No tag was changed; `CLAIMS.md` now opens with the referee's verdict per claim.
+
+- **R1, the one of substance, and my error.** I wrote that the real interval's failure is one event per (row, level)
+  whatever path computed it. Wrong: Ŝ_ℓ contains η·ŝ, and ŝ is built on the path's own deterministic weights, which
+  differ between own tables (q.rs:788, one more rounded product and subtraction) and combined tables (mod.rs:1288). I
+  had checked that the *randomised* weights differ by path and handled it through A^W against A*; I did not carry the
+  same thought to the deterministic sum, where the ideal is defined on the rounded weights and so is path-dependent
+  by construction. The referee's repair is the right object: F⁺ = {X_ℓ > c′·sd̄_ℓ} and F⁻, which involve no ŝ and no
+  table. Adopted as Proposition C10″ / 3.X.10′, cited as the referee's, [proved, unrefereed]. C11 and 3.X.11 now count
+  F⁺ and F⁻.
+- **R2.** Upper end: 1u least spare, not 2u (I took one unit off the fixed term and forgot that η·(e_fl + edet) started
+  from 2). Underflow through the square root is about 10⁻²¹, not 10⁻⁴³; still inside 2u·h_fix.
+- **R3.** I reported the shortfall of tan from the nine cases my construction happened to produce (up to 0.47%, near
+  3·10⁻⁷). The referee's construction shows it can be total (computed tan 0) and reaches a true tan of 6.2·10⁻⁵ at 96
+  positions. Also my script tested the escape's value at every rise, not what the build stores when a table value
+  exists; said so. The referee's condition (every tan-table value ≥ τ₀) replaces the cap sketch and is assertable.
+- **R4.** "The upper clamp raises tanf" was wrong: a cosine of 1 gives tan 0. The inequality holds there anyway.
+- **R5.** Degenerate blocks stated under C1 and in the section's setting.
+- **R6.** C11 (b): ψ = 1, and q·x is the exact read's score.
+- **R7.** C12: f64 rounding of e_c, w_j, x_j, m_j; the degenerate cases; "the fit ran".
+- PROPOSED-TEXT: κ proviso restored in 3.X.2 (c) and 3.X.7 (with the built bound 0.415); the 10⁻⁵⁰ sentence split
+  into a [computed] and a [sketch] figure; 3.X.4 and 3.X.5 split into 3.X.4/3.X.4′ and 3.X.5/3.X.5′, one tag each;
+  T renamed h_det, D renamed D_fix, e_j and A*_j, Â_j declared against their namesakes.
+- Not taken: C3's bound stays at n ≤ 3,900 (the referee allows 3,968).
