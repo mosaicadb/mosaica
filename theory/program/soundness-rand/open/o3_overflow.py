@@ -8,7 +8,11 @@ A bound decides whatever the threshold when lb = +inf (in) or ub = -inf (out): a
 
 Stored scalars of a block with true |y|, cos(phi), |o| (and so kappa = |y| / (|o| cos), tan = sqrt(1 - cos^2) / cos):
   HEAD    kap = fl32(kappa (1 + eta)),  th = fl32(min(tan, 1e9) (1 + 1e-7))            (the clamp of mod.rs:1829)
-  repair  regular (cos >= 1e-9, 1e-30 <= |y| <= 1e25): kap as HEAD, th = fl32(tan (1 + 1e-7));  else kap = 0, th = +inf
+  repair  regular (cos >= 1e-9, 1e-30 <= |y| <= 1e25): kap as HEAD, th = the first table value >= tneed, else the
+          escape roundup_abs(tneed, 20, -40) (at least 2^-40), tneed = tan (1 + 1e-7) + 1e-100;  else kap = 0, th = +inf.
+          Three tables: none (every tan an escape), a fitted one (first value 0.01), one with entries below 2^-40.
+          (The first version of this script stored fl32(tan (1 + 1e-7)), which is 0 on a code point and which the
+          encoder cannot store; Claim O7 (d) as first written rested on it and is withdrawn.  Kept as rule 'zero'.)
 aj = A* + (table error within E),  A* = rho |o| |Delta|,  |rho| <= 1;  ekw = E (1 + dk).
 
 Part 1: three constructed rows.  Part 2: random rows over 29 decades of |y| and of |Delta|, about half of them with cos(phi) chosen so
@@ -42,14 +46,41 @@ def rand_half(c0, h0, blocks, csgl=f32(7.0), dial=f32(1.0)):
     return float(f32(e - hh)), float(f32(e + f32(hh * dial))), float(e), float(hh), ebs
 
 
+FLOOR = 2.0 ** -40
+FITTED = [0.01 * 1.6 ** i for i in range(15)]                 # a fitted table: first value 0.01 (the referee measured 28 tau0 and more)
+HOSTILE = [10.0 ** e for e in (-30, -25, -22, -20, -19, -18, -15, -12, -9, -6, -4, -3, -2, -1, 0)]   # entries below 2^-40
+
+
+def escape(need):
+    """mod.rs:1845-1848 with roundup_abs(need, 20, -40) (mod.rs:1662-1669): never below 2^-40"""
+    if need == INF:
+        return f32(INF)
+    lv = math.log2(max(need, FLOOR))
+    r = 2.0 ** (math.ceil(lv * 20.0) / 20.0)
+    while r < need:
+        r *= 2.0 ** (1.0 / 20.0)
+    v = f32(r)
+    while float(v) < need:
+        v = f32(v * f32(1.0 + 2e-7))
+    return v
+
+
 def stored(yn, cos, on, eta, rule):
+    """rule: 'head' | 'repair' (no table: every tan an escape) | 'fitted' | 'hostile' (the repair with that table)
+    | 'zero' (the repair's kappa with a stored tan of exactly 0, which the encoder cannot store: the first version of
+    this script, kept to show what Claim O7 (d) rested on)"""
     kappa = yn / (on * cos) if cos > 0 else INF
     tan = math.sqrt(max(1 - cos * cos, 0.0)) / cos if cos > 0 else INF
     if rule == 'head':
         return f32(min(kappa * (1 + eta), 1e308)), f32(min(tan, 1e9) * (1 + 1e-7))
-    if cos >= 1e-9 and 1e-30 <= yn <= 1e25:
+    if not (cos >= 1e-9 and 1e-30 <= yn <= 1e25):
+        return f32(0.0), f32(INF)
+    if rule == 'zero':
         return f32(kappa * (1 + eta)), f32(tan * (1 + 1e-7))
-    return f32(0.0), f32(INF)
+    need = tan * (1 + 1e-7) + 1e-100
+    tab = {'repair': [], 'fitted': FITTED, 'hostile': HOSTILE}[rule]
+    t = next((f32(x) for x in tab if float(f32(x)) >= need), None)
+    return f32(kappa * (1 + eta)), (t if t is not None else escape(need))
 
 
 def block(yn, dn, cos, on, rho, eta, erel, rule, m=288, nd_zero=False):
@@ -79,13 +110,19 @@ if __name__ == "__main__":
     bl = [block(3e14, 3e14, 0.9, 2.0, 0.9, 0.0, 1e-6, 'repair') for _ in range(4)]
     lb, ub, e, hh, ebs = rand_half(0.3, 1e-5, bl)
     print(f"   repair, regular rows of magnitude |y||Delta| = 9e28, cos = 0.9, four blocks: eb = {ebs[0]:.3e}, e = {e}, hh = {hh}, lb = {lb}")
-    bl = [block(1e25, 1e13, 1.0, 16.0, 1.0, 0.0, 1e-9, 'repair', m=4096) for _ in range(4)]
-    # y on a code point: tan = 0 is stored, the code is exact and nothing is random; only the magnitudes are large
-    lb, ub, e, hh, ebs = rand_half(0.3, 1e-5, bl)
-    print(f"   repair, |y| = 1e25, |Delta| = 1e13, y on a code point (tan = 0), four blocks: eb = {ebs[0]:.3e}, e = {e}, hh = {hh:.3e}, lb = {lb}   {'DECISION AT OVERFLOW: magnitudes of 1e38, outside condition (M)' if lb == INF else ''}")
+    print("   four regular blocks on a code point (tan = 0), |y| = 1e25, |Delta| = 1e13 (|y||Delta| = 1e38), by what is stored for tan:")
+    for rule, what in (('zero', 'tan = 0 (cannot be stored)'), ('repair', 'the escape'), ('fitted', 'a fitted table'), ('hostile', 'a table with entries below 2^-40')):
+        bl = [block(1e25, 1e13, 1.0, 16.0, 1.0, 0.0, 1e-9, rule, m=4096) for _ in range(4)]
+        lb, ub, e, hh, ebs = rand_half(0.3, 1e-5, bl)
+        print(f"      {what:34s}: stored tan = {float(bl[0][1]):.3e}, eb = {ebs[0]:.3e}, e = {e}, hh = {hh:.3e}, lb = {lb}   {'DECISION AT OVERFLOW' if lb == INF else 'no decision'}")
+    # the largest ybar Dbar with a finite half-width at tbar = 2^-40
+    for prod in (1.9e31, 2.0e31, 2.1e31):
+        bl = [block(1e25, prod / 1e25, 1.0, 16.0, 1.0, 0.0, 1e-9, 'repair', m=4096)]
+        print(f"      one block, stored tan 2^-40, |y||Delta| = {prod:.1e}: hh = {rand_half(0.3, 1e-5, bl)[3]:.3e}")
 
     print("Part 2: random rows")
-    tot = {r: dict(rows=0, dec=0, dec_two=0, cond_bad=0, small_dec=0, nan=0, cosmax=0.0, magmin=INF) for r in ('head', 'repair')}
+    RULES = ('head', 'repair', 'fitted', 'hostile', 'zero')
+    tot = {r: dict(rows=0, dec=0, dec_two=0, cond_bad=0, small_dec=0, ref_dec=0, nan=0, cosmax=0.0, magmin=INF) for r in RULES}
     for it in range(n):
         nb = int(rng.integers(1, 5))
         c0 = float(rng.choice([-1, 1]) * 10.0 ** rng.uniform(-3, 38.4 if it % 7 == 0 else 2))
@@ -105,7 +142,7 @@ if __name__ == "__main__":
             else:
                 cos = 10.0 ** rng.uniform(-45, 0)
             pars.append((yn, dn, cos, 10.0 ** rng.uniform(-2, 1.2), rho, float(rng.uniform(-0.05, 0.05)), 10.0 ** rng.uniform(-8, -3)))
-        for rule in ('head', 'repair'):
+        for rule in RULES:
             bl = [block(*p, rule) for p in pars]
             lb, ub, e, hh, ebs = rand_half(c0, 1e-5, bl)
             a = tot[rule]
@@ -118,17 +155,20 @@ if __name__ == "__main__":
                 # necessary conditions of Claim O7
                 s1 = (abs(c0) + sum(abs(x) for x in ebs)) * (1 + 4 * U)
                 ok = s1 >= M0 and big >= 2 and math.isfinite(hh)
-                if rule == 'repair':
+                if rule != 'head':
                     s2 = sum((1 + abs(p[5])) * 1.4143 * max(p[0] * p[1], 2.0 ** 64) + float(b[2]) * float(b[6]) for p, b in zip(pars, bl))
                     ok = ok and s2 >= (M0 - abs(c0)) * (1 - 6 * U)
                     a['magmin'] = min(a['magmin'], max(max(p[0] * p[1] for p in pars), abs(c0) / 1e9))
                     small = all(p[0] * p[1] <= 1e37 for p in pars) and all(float(b[2]) * float(b[6]) <= 1e37 for b in bl) and abs(c0) <= 1e38
                     a['small_dec'] += small
+                    # the referee's condition: every stored tan >= 2^-40 and |c0| + sum kap ekw <= 3e38
+                    a['ref_dec'] += abs(c0) + sum(float(b[2]) * float(b[6]) for b in bl) <= 3e38 and all(float(b[1]) >= FLOOR for b in bl)
                 else:
                     a['cosmax'] = max(a['cosmax'], min(p[2] / (p[0] * p[1]) for p in pars))
                 a['cond_bad'] += not ok
-    for rule in ('head', 'repair'):
+    names = dict(head='HEAD', repair='repair, escapes only', fitted='repair, fitted table', hostile='repair, table with entries below 2^-40', zero='repair with tan = 0 stored (not storable)')
+    for rule in RULES:
         a = tot[rule]
-        print(f"   {rule:6s}: rows {a['rows']}, decisions at overflow {a['dec']} (with two or more of |c0|, |eb_j| above 2^100: {a['dec_two']}), necessary conditions violated {a['cond_bad']}, rows with a NaN bound {a['nan']}")
+        extra = "" if rule == 'head' else f", under (M) {a['small_dec']}, under the referee's condition {a['ref_dec']}"
+        print(f"   {names[rule]:42s}: rows {a['rows']}, decisions at overflow {a['dec']} (with two or more of |c0|, |eb_j| above 2^100: {a['dec_two']}), necessary conditions violated {a['cond_bad']}{extra}, rows with a NaN bound {a['nan']}")
     print(f"   HEAD: largest over the decisions of [the smallest cos / (|y||Delta|) among the row's blocks]: {tot['head']['cosmax']:.2e}")
-    print(f"   repair: decisions at overflow under condition (M) (every |y||Delta| <= 1e37, kap ekw <= 1e37, |c0| <= 1e38): {tot['repair']['small_dec']};  smallest max(|y||Delta|, |c0|/1e9) among the decisions: {tot['repair']['magmin']:.2e}")

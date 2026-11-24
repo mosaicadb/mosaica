@@ -19,36 +19,62 @@ import numpy as np
 from fractions import Fraction as Fr
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from flib import f32, F
-from t5_scalars import value, rand_choose as rand_choose_head, rand_encode, roundup_abs, grids, LAMS
+from t5_scalars import value, rand_encode, roundup_abs, grids, LAMS
 
 STALE = [0]
+STATE = {}       # per block shape: the code and the sums the previous row left (Rust: `rp` and `dc` are reused)
+
+
+def rmax(a, b):
+    """Rust's f64::max: a NaN operand is dropped (Python's max would keep it)"""
+    if a != a:
+        return b
+    if b != b:
+        return a
+    return max(a, b)
 
 
 def rand_choose(y, maxd, rises):
-    """mod.rs:409-445.  At HEAD no scale is accepted when the objective is +inf or NaN for all six (`obj < best` with
-    best = +inf), and the row keeps the previous row's code: counted in STALE, and the code of the first scale is used
-    here (the second change of CODE-REPAIR.md)."""
-    out, dc = rand_choose_head(y, maxd, rises)
-    if out is not None:
-        return out, dc
-    STALE[0] += 1
+    """mod.rs:409-445, with Rust's semantics.  Returns (head_code, head_dc, code, dc, stale).
+    HEAD: a scale is taken only if `obj < best`, best starting at +inf.  If the objective is +inf for all six scales
+    none is taken and `out`, `dc` keep what the previous call left: the previous row's code of this block and the
+    previous block's sums (here: the previous item of the same shape; zeros before any).  That stale state is
+    returned as (head_code, head_dc).  Repair (CODE-REPAIR.md): the first scale is always taken: (code, dc)."""
     m = len(y)
+    key = (m, len(rises))
     yn2 = 0.0
     for v in y:
         yn2 += v * v
-    rms = max(math.sqrt(yn2 / m), 1e-300)
-    tmp = [rand_encode(y[p] / (LAMS[0] * rms), maxd[p]) for p in range(m)]
-    dc = []
-    for r in rises:
-        dot = cn = 0.0
-        for p in range(m):
-            v = value(tmp[p], r[p])
-            dot += v * y[p]
-            cn += v * v
-        dc.append((dot, cn))
-    return tmp, dc
+    rms = rmax(math.sqrt(yn2 / m), 1e-300)
+    best_h, best_r = float('inf'), float('inf')
+    head = STATE.get(key, ([0] * m, [(0.0, 0.0)] * len(rises)))
+    taken = False
+    rep = None
+    for li, lam in enumerate(LAMS):
+        tmp = [rand_encode(y[p] / (lam * rms), maxd[p]) for p in range(m)]
+        dc = []
+        for r in rises:
+            dot = cn = 0.0
+            for p in range(m):
+                v = value(tmp[p], r[p])
+                dot += v * y[p]
+                cn += v * v
+            dc.append((dot, cn))
+        obj = 0.0
+        for (dot, cn) in dc:
+            q = rmax(cn * yn2 - dot * dot, 1e-300) / rmax(dot * dot, 1e-300)
+            obj += math.log(q) if q != float('inf') else float('inf')
+        if obj < best_h:
+            best_h, head, taken = obj, (tmp, dc), True
+        if li == 0 or obj < best_r:
+            best_r, rep = obj, (tmp, dc)
+    STALE[0] += not taken
+    STATE[key] = head
+    return head[0], head[1], rep[0], rep[1], not taken
+
 
 INF = float('inf')
+np.seterr(all='ignore')
 
 
 def store(tneed, ttab):
@@ -81,20 +107,24 @@ def repaired_tan(y, o, dot, cn, yn, mutant=None):
         d = (kappa * op - yp) if mutant == 'nofma' else math.fma(kappa, op, -yp)
         s += d * d
     tanf = math.sqrt(s) / yn
+    if mutant == 'max40':       # the referee's variant: a floor of 2^-40 in place of + 1e-100
+        return 'regular', kappa, max(tanf * (1.0 + 1e-7), 2.0 ** -40)
     return 'regular', kappa, tanf * (1.0 + 1e-7) + (0.0 if mutant == 'noabs' else 1e-100)
 
 
 def one(y, maxd, rises, ttab, T, pop, keep=None):
     m = len(y)
-    code, dc = rand_choose(y, maxd, rises)
+    hcode, hdc, code, dc, stale = rand_choose(y, maxd, rises)
     s = 0.0
     for v in y:
         s += v * v
     yn = math.sqrt(s)
     yx = [F(v) for v in y]
     yn2x = sum(v * v for v in yx)
-    a = T.setdefault(pop, dict(head_need_bad=0, head_zero=0, head_maxtan=0.0, rises=0, head_bad=0, head_worst=0.0, rep_bad=0, zero=0, degen=0, regular=0, nofma_bad=0,
-                               noabs_bad=0, rep_need_bad=0, nofma_need_bad=0, noabs_need_bad=0, nofma_worst=0.0, ratio_max=0.0, ratio_min=INF, kap_bad=0, head_clamped=0, undefined=0))
+    a = T.setdefault(pop, dict(rises=0, head_bad=0, head_worst=0.0, rep_bad=0, zero=0, degen=0, regular=0, nofma_bad=0,
+                               noabs_bad=0, rep_need_bad=0, nofma_need_bad=0, noabs_need_bad=0, nofma_worst=0.0, ratio_max=0.0, ratio_min=INF, kap_bad=0, head_clamped=0, undefined=0,
+                               head_need_bad=0, head_zero=0, head_maxtan=0.0, stale=0, stale_bad=0, max40_need_bad=0))
+    a['stale'] += stale * len(rises)
     for k, r in enumerate(rises):
         a['rises'] += 1
         dot, cn = dc[k]
@@ -103,7 +133,16 @@ def one(y, maxd, rises, ttab, T, pop, keep=None):
         dotx = sum(p * q for p, q in zip(ox, yx))
         cnx = sum(p * p for p in ox)
         tan2 = (cnx * yn2x - dotx * dotx) / (dotx * dotx) if dotx > 0 else None   # None: no kappa exists
-        th, cosr = head_tan(dot, cn, yn)
+        # HEAD: its own (possibly stale) code and sums; the true tan of the code HEAD stores
+        hdot, hcn = hdc[k]
+        if stale:
+            hx = [F(value(hcode[p], r[p])) for p in range(m)]
+            hdotx = sum(p * q for p, q in zip(hx, yx))
+            hcnx = sum(p * p for p in hx)
+            htan2 = (hcnx * yn2x - hdotx * hdotx) / (hdotx * hdotx) if hdotx > 0 else None
+        else:
+            htan2 = tan2
+        th, cosr = head_tan(hdot, hcn, yn)
         if cosr < 1e-9:
             a['head_clamped'] += 1
         cls, kappa, tn = repaired_tan(y, o, dot, cn, yn)
@@ -113,19 +152,20 @@ def one(y, maxd, rises, ttab, T, pop, keep=None):
         # HEAD: is the stored value below the true one?  (zero block: e = 0, nothing to bound)
         if yn2x != 0:
             for t in store(th, ttab):
-                if t is not None and (tan2 is None or F(t) ** 2 < tan2):
+                if t is not None and (htan2 is None or F(t) ** 2 < htan2):
                     a['head_bad'] += 1
-                    if tan2 is not None and tan2 > 0:
-                        a['head_worst'] = max(a['head_worst'], 1 - float(t) / math.sqrt(float(tan2)))
+                    a['stale_bad'] += stale
+                    if htan2 is not None and htan2 > 0:
+                        a['head_worst'] = max(a['head_worst'], 1 - float(t) / math.sqrt(float(htan2)))
                     if keep is not None and not keep:
-                        keep.append((float(t), tan2))
+                        keep.append((float(t), htan2))
                     break
             # HEAD's need itself (the tightest table a fit could hold), a computed tan of exactly 0, the largest failing tan
-            if tan2 is not None and F(th) ** 2 < tan2:
+            if htan2 is not None and F(th) ** 2 < htan2:
                 a['head_need_bad'] += 1
                 a['head_zero'] += th == 0.0
-                if cosr >= 1e-9 and yn >= 1e-30:
-                    a['head_maxtan'] = max(a['head_maxtan'], math.sqrt(float(tan2)))
+                if cosr >= 1e-9 and yn >= 1e-30 and not stale:
+                    a['head_maxtan'] = max(a['head_maxtan'], math.sqrt(float(htan2)))
         # repair
         if cls == 'regular':
             for t in store(tn, ttab):
@@ -142,6 +182,8 @@ def one(y, maxd, rises, ttab, T, pop, keep=None):
                 if float(tan2) > 1e-18:            # where the two rules can be compared: tan above 1e-9
                     a['ratio_max'] = max(a['ratio_max'], rt)
                 a['ratio_min'] = min(a['ratio_min'], rt)
+            _, _, t40 = repaired_tan(y, o, dot, cn, yn, 'max40')
+            a['max40_need_bad'] += tan2 is None or F(t40) ** 2 < tan2
             for mut in ('nofma', 'noabs'):
                 _, _, tm = repaired_tan(y, o, dot, cn, yn, mut)
                 for t in store(tm, ttab):
@@ -187,7 +229,7 @@ if __name__ == "__main__":
     _, _, _, _, ttab = grids(np.random.default_rng(0))
     keep = []
     one(y, [6] * 16, [[6] * 16], [], T, 't5 input', keep)
-    code, dc = rand_choose(y, [6] * 16, [[6] * 16])
+    _, _, code, dc, _ = rand_choose(y, [6] * 16, [[6] * 16])
     o = [value(code[p], 6) for p in range(16)]
     yn = math.sqrt(sum(v * v for v in y))
     cls, kap, tn = repaired_tan(y, o, dc[0][0], dc[0][1], yn)
@@ -232,7 +274,7 @@ if __name__ == "__main__":
         # boundary: cos within 1e-6 (relative) of 1e-9 on either side.  depth 1, 16 coded of m: cos = |y_c|_1 / (4 |y|)
         yc = np.concatenate([np.abs(rng.standard_normal(16)), rng.standard_normal(m - 16)])
         yc[:16] *= 1e-9 * (1 + rng.uniform(-1e-6, 1e-6)) * 4.0 * math.sqrt(float(np.sum(yc[16:] ** 2))) / float(np.sum(yc[:16]))
-        one(list(yc * float(pr)), [1] * m, [[1] * 16 + [0] * (m - 16)], ttab, T, 'cos at 1e-9 +- 1e-15')
+        one(list(yc * float(pr)), [1] * m, [[1] * 16 + [0] * (m - 16)], ttab, T, 'cos within 1e-6 (relative) of 1e-9')
         # boundary: |y| at 1e-30 and 1e25, either side, and far outside; a zero block; a block of one tiny coordinate
         g = rng.standard_normal(32)
         g /= math.sqrt(float(np.sum(g * g)))
@@ -242,6 +284,16 @@ if __name__ == "__main__":
         z = [0.0] * 32
         z[int(rng.integers(0, 32))] = float(rng.choice([-1, 1])) * 10.0 ** rng.uniform(-320, 20)
         one(z, [2] * 32, [[1] * 16 + [0] * 16, [2] * 32], ttab, T, 'one non-zero coordinate')
+        # the referee's input for the constant 1e-100 (referee/referee-1.md, O4): on a depth-1 code in the 16 coded
+        # positions, the other 16 at 1e-200..1e-165, |y| = 3e-30: every squared residual underflows
+        zc = [float(rng.choice([-1, 1])) * 0.75e-30 for _ in range(16)] + [float(rng.choice([-1, 1])) * 10.0 ** rng.uniform(-200, -165) for _ in range(16)]
+        one(zc, [1] * 16 + [0] * 16, [[1] * 16 + [0] * 16], ttab, T, 'on a code, residual 1e-200..1e-165')
+        # the stale code: the coded positions of a part-block rise all 0, |y| above 6,708 (one row in three follows a
+        # generic row of the same shape, as in a cluster)
+        if it % 3 == 0:
+            one(list(rng.standard_normal(32) * 3.0), [2] * 32, [[1] * 16 + [0] * 16, [2] * 32], ttab, T, 'generic rows before the stale ones')
+        zs = [0.0] * 16 + list(rng.standard_normal(16) * 10.0 ** rng.uniform(4.3, 8))
+        one(zs, [2] * 32, [[1] * 16 + [0] * 16, [2] * 32], ttab, T, 'stale code at HEAD (coded positions 0, large norm)')
         # outliers (positions clamped at the grid's ends), and coordinates 1e-300 of the rest with either sign
         yo = rng.standard_normal(64)
         yo[rng.integers(0, 64, 3)] *= 10.0 ** rng.uniform(1, 6)
@@ -260,4 +312,6 @@ if __name__ == "__main__":
     for p, a in T.items():
         if a['head_need_bad']:
             print(f"   {p:36s} {a['head_need_bad']:6d} {a['head_zero']:6d}   {a['head_maxtan']:.3e}")
-    print("rows for which rand_choose at HEAD accepts no scale (objective +inf or NaN six times) and keeps a stale code:", STALE[0])
+    print("rows for which rand_choose at HEAD takes no scale (objective +inf six times) and keeps the previous row's code and sums:", STALE[0])
+    print("   their rises, and those with HEAD's stored tan below the true tan of the code HEAD stores (or no kappa for it):", sum(a['stale'] for a in T.values()), sum(a['stale_bad'] for a in T.values()))
+    print("the referee's variant (tneed = max(tanf (1 + 1e-7), 2^-40)): regular needs below the true tan:", sum(a['max40_need_bad'] for a in T.values()))
