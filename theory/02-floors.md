@@ -1,37 +1,25 @@
 # 2. Floors on certified width per bit, and instance-optimality
 
-Chapter 1 builds certificates. From what a query has read of an item, it computes an interval guaranteed to contain the
-unknown part Δ·r of the score, and it reads more until the interval clears t. Narrower intervals decide items sooner.
-This chapter asks how narrow any such interval can be.
-
-A **floor** is a lower bound on the mean half-width E h that every sound certificate must have when each item is stored
-in a given number B of bits, whatever the code and however the certificate is computed from it. Floors are the
-benchmark the other chapters compare against (chapter 1, §1.5; chapter 4; §2.9 here). If a code's mean half-width is
-1.2 times the floor at the same bits, no redesign of the code can narrow it by more than that factor.
+Chapter 1's certificates are intervals for the unknown part Δ·r of the score, and narrower intervals decide items
+sooner. This chapter asks how narrow any such interval can be. A **floor** is a lower bound on the mean half-width E h
+that every sound certificate must have when each item is stored in a given number B of bits, whatever the code and
+however the certificate is computed. Floors are the benchmark the other chapters compare against (chapter 1, §1.5;
+chapter 4; §2.9 here): a code at 1.2 times the floor cannot be narrowed by more than that factor at the same bits.
 
 The main result is the **water-filling floor** (Theorem 2.24). The query offset and the residual can be written in
 coordinates in which Δ·r = Σᵢ √γᵢ gᵢ zᵢ, where γ₁ ≥ γ₂ ≥ … are the eigenvalues of Σ_Q^½ Σ_R Σ_Q^½ (chapter 0, §0.3)
 and, under a Gaussian model, the gᵢ and zᵢ are independent standard Gaussians. With no bits, the mean half-width is at
 least Σᵢ √γᵢ. With B bits it is at least Σᵢ √min(γᵢ, θ), where the **water level** θ solves Σᵢ ½ log₂⁺(γᵢ/θ) = B. In
 the formula, ½ log₂(γᵢ/θ) bits bring direction i's term √γᵢ down to √θ, one halving per bit: the bits go to the
-directions of largest γᵢ, and those below the water level get none (figure 2.1). The floor is proved for Gaussian
-residuals and offsets. No floor is proved for the real data (§2.9).
+directions of largest γᵢ, and those below the water level get none (figure 2.1). It is proved for Gaussian residuals and
+offsets, not for the real data (§2.9).
 
 ![Figure 2.1: the water-filling floor. Each bar is one eigen-direction's term √γᵢ; bits remove the part above the water level √θ, at ½ log₂(γᵢ/θ) bits each, and the floor is what remains [model: γᵢ = i^(−1.5), 16 directions, B = 4 bits]](fig/2-water-filling.svg)
 
-**How the parts fit.**
-
-- **Floors for one item (§2.0–2.5).** After the setting (§2.0), §2.1 shows that B must count every stored bit, or no
-  floor holds. §2.2–2.4 give three earlier floors: a volume floor, for any residual law and strong on the largest
-  directions; a concentration floor, for the small directions at few bits; and their combination. §2.5 compares them
-  with the water-filling formula.
-- **The water-filling floor (§2.9a)** proves the formula (Theorem 2.24) and a floor slightly above it (Theorem 2.25),
-  which for Gaussian residuals contain those of §2.2–2.4. It follows §2.9 only because results keep their numbers; a
-  reader can go from §2.2 straight to it.
-- **Shared bits (§2.6):** what a grouping or a summary shared by many items can add.
-- **Readers (§2.7–2.8).** §2.7 fixes the encoder and shows that reading levels in order until the exact range of scores
-  excludes t is optimal. §2.8 bounds the bits any index must read by the entropy of the answer.
-- **The built codes (§2.9)** against the floors, **conjectures (§2.10)** and **prior work (§2.11)**.
+**How the parts fit.** For Gaussian residuals the floors of §2.9a contain Corollary 2.3 and the floors of §2.3–2.4,
+which are kept because the comparisons of §2.5 and §2.9 were made against them; §2.2's volume floor, for any residual law
+with a density, is not superseded. §2.9a follows §2.9 only because results keep their numbers, and a reader after the main
+result can go from §2.2 straight to it.
 
 **Map of results.**
 
@@ -47,7 +35,7 @@ residuals and offsets. No floor is proved for the real data (§2.9).
 | §2.7 | How few levels must a reader of a fixed stream read? | Theorem 2.11; Corollary 2.12 |
 | §2.8 | How few bits must any index read? | Proposition 2.13 |
 | §2.9 | How far are the built codes from the floors? | comparisons |
-| §2.9a | The water-filling floor | Lemmas 2.19–2.23; Theorems 2.24, 2.25; Corollary 2.26 |
+| §2.9a | How narrow can any certificate be, head and tail together? | Lemmas 2.19–2.23; Theorems 2.24, 2.25; Corollary 2.26 |
 | §2.10 | What is conjectured? | Conjectures 2.14–2.18 |
 | §2.11 | Prior work | |
 
@@ -55,19 +43,19 @@ residuals and offsets. No floor is proved for the real data (§2.9).
 (`research/origins/PROOFS.md`, `research/code-tightening/`), **agent 3a** (`research/guarantees-per-bit/`), **agent 3b**
 (`research/reading-less/`), the **consolidated proofs** (`research/proofcheck/CONSOLIDATED_PROOFS.md`, refereed in
 `research/proofcheck/REFEREE.md`), the **groups report** (`research/groupings/REPORT.md`), the **code track**
-(`research/per-item-code/`) and the **floors track** (`program/floors/`). The symbols this chapter adds are listed at its
+(`research/per-item-code/`) and the **floors track** (`program/floors/`). Paths `program/…` are relative to `theory/`,
+and paths `research/…` to the repository root. The symbols this chapter adds are listed at its
 end.
 
 ## 2.0 The setting
 
-Every floor in this chapter is a statement about an encoder, which turns a residual into a message, and a certificate,
-which turns the message and the query into an interval. This section defines both and the coordinates the floors are
-stated in. Symbols used in one section only are defined there.
+This section defines the encoder, which turns a residual into a message, the certificate, which turns the message and
+the query into an interval, and the coordinates the floors are stated in. Symbols of one section are defined there.
 
 **The score.** The symbols of chapter 0 hold, with α = 1, so that x = m + r, Δ = q − m and
 s(x) = q·m + m·r + Δ·r. Once the key is read only Δ·r is unknown (Lemma 1.1.2 of chapter 1: the key gives m·r exactly).
 
-**Whitened coordinates.** Write Δ = Σ_Q^½ g, so that g = Σ_Q^(−½) Δ, and r′ = Σ_Q^½ r. Then Δ·r = g·r′. When Δ has
+**Whitened coordinates.** Write Δ = Σ_Q^½ g, so that g = Σ_Q^(−½) Δ when Σ_Q is invertible (§2.9a does not need it), and r′ = Σ_Q^½ r. Then Δ·r = g·r′. When Δ has
 second-moment matrix Σ_Q and r has Σ_R, g has identity second moment and r′ has Σ_Q^½ Σ_R Σ_Q^½, whose
 eigenvalues γ₁ ≥ … ≥ γₙ (chapter 0) have orthonormal eigenvectors v₁, …, vₙ. For a set T of eigen-indices,
 Γ_T = diag(γᵢ : i ∈ T).
@@ -88,24 +76,14 @@ projection onto S. h_A is the support function of a set A (chapter 0, §0.4). ω
 the unit ball of ℝᵏ. g_k is a standard Gaussian vector in ℝᵏ, with E‖g_k‖ = √2·Γ((k + 1)/2)/Γ(k/2), and
 κ_k = E‖g_k‖·√(2πe)·ω_k^(−1/k) as in chapter 0.
 
-**The water level.** θ solves Σᵢ ½ log₂⁺(γᵢ/θ) = B, where log₂⁺ = max(log₂, 0). The sum Σᵢ √min(γᵢ, θ) is the
-**water-filling formula**. The sources call it the conjectured floor (Conjecture 2.14), and §2.5 and §2.9 keep that name
+**The water level** θ and the **water-filling formula** Σᵢ √min(γᵢ, θ) are as in the opening, with
+log₂⁺ = max(log₂, 0). The sources call the formula the conjectured floor (Conjecture 2.14), and §2.5 and §2.9 keep that name
 in their tables. Theorem 2.24 proves it for Gaussian residuals.
 
 ## 2.1 Every stored bit counts
 
-A floor must say what B counts. The first statement of a floor counted the bits of the code but not the exact scalars
-stored beside it, and with that accounting no floor holds. This section shows why, and fixes the accounting the rest of
-the chapter uses.
-
-**Claim 2.0** (the first floor). [refuted] A B-bit code confines the residual to a cell, the bound in direction Δ is the
-cell's width in that direction, and among bodies of equal volume the ball has the least mean width (Urysohn). This gives
-the floor Σᵢ √min(γᵢ, θ), with γᵢ the eigenvalues of the product of the query-offset and residual covariances. The
-scalar code was said to be about 1.2–2× above it.
-
-It is refuted as stated by Proposition 2.1, because B counted only the code bits while the scheme also stores exact
-scalars. The formula, with every stored bit counted in B and the Gaussian model of Corollary 2.3, survives as
-Conjecture 2.14, which Theorem 2.24 proves.
+A floor must say what B counts. If exact real scalars are stored beside the code and not counted, no floor holds. This
+section shows why, and fixes the accounting the rest of the chapter uses.
 
 **Proposition 2.1** (exact scalars defeat any floor). [proved, refereed]
 (a) If a stored scalar is an exact real number, no positive floor holds: one real can carry all of r, so a cell can be a
@@ -122,11 +100,22 @@ Given ‖e‖ and m·e exactly, e lies on a sphere of radius ‖e‖ about the o
 The repair is to count every stored scalar at its bit width inside B, which is how H(**c**) is defined in §2.0. A real
 scalar stored in finitely many bits is part of the message, and Theorem 2.2 then covers it.
 
-**Remark** (non-Gaussian residuals). [proved, refereed] as a statement about the bound. The γ formula assumes Gaussian
-residuals. Among laws with a given covariance the Gaussian has the largest differential entropy, so for a non-Gaussian
-residual the proved bound of Theorem 2.2 is lower than the Gaussian one by the factor exp(−J/k), where J is the
-negentropy of P_S r′ in nats (it is Theorem 2.2 with H_S = H_S^Gauss − J). Whether the true optimum is also lower is
-Conjecture 2.15.
+The statement this corrects is the first statement of a floor:
+
+**Claim 2.0** (the first floor). [refuted] A B-bit code confines the residual to a cell, the bound in direction Δ is the
+cell's width in that direction, and among bodies of equal volume the ball has the least mean width (Urysohn). This gives
+the floor Σᵢ √min(γᵢ, θ), with γᵢ the eigenvalues of the product of the query-offset and residual covariances. The
+scalar code was said to be about 1.2–2× above it.
+
+It is refuted as stated by Proposition 2.1, because B counted only the code bits while the scheme also stores exact
+scalars. The formula, with every stored bit counted in B and the Gaussian model of Corollary 2.3, survives as
+Conjecture 2.14, which Theorem 2.24 proves.
+
+**Remark** (non-Gaussian residuals). The water-filling formula and Corollary 2.3 assume Gaussian residuals. Among laws
+with a given covariance the Gaussian has the largest differential entropy, so for a non-Gaussian residual the proved
+bound of Theorem 2.2 is lower than the Gaussian one by the factor exp(−J/k), where J is the negentropy of P_S r′ in nats
+(it is Theorem 2.2 with H_S = H_S^Gauss − J). Whether the true optimum is also lower is Conjecture 2.15.
+[proved, refereed] as a statement about the bound.
 
 *Status and sources.*
 
@@ -143,9 +132,8 @@ Conjecture 2.15.
 
 A message confines r′ to its cell K′_c. A sound certificate must contain g·y for every y in the cell, so in direction g
 its half-width is at least the cell's half-width in that direction. Averaged over Gaussian directions, that is
-proportional to the cell's mean width, and Urysohn's inequality bounds the mean width below by the volume: for a bounded
-A ⊂ ℝᵏ and u uniform on the unit sphere, E_u h_A(u), which is half the mean width of conv A, is at least
-(vol(conv A)/ω_k)^(1/k). An entropy argument then shows that a message of few bits cannot make all its cells small.
+proportional to the cell's mean width, which Urysohn's inequality bounds below by the volume (step 3 of the proof). An
+entropy argument then shows that a message of few bits cannot make all its cells small.
 
 **Theorem 2.2** (the volume floor). [proved, refereed] Let r have a law such that, for a k-dimensional subspace S,
 P_S r′ has a density on S with differential entropy H_S nats. Let Δ = Σ_Q^½ g with g standard Gaussian and independent
@@ -189,16 +177,14 @@ is the head term of the water-filling formula, k·√θ, with κ_k in place of k
 **The constant and the tightness.**
 
 - κ_k ≥ k for every k ≤ 200,000, with κ_k/k = 1.649, 1.461, 1.161, 1.027 at k = 1, 2, 10, 100, and
-  κ_k/k ≈ (πk)^(1/2k)·(1 − 1/4k) [computed]. The bound is therefore at least k·√θ, the head term of Σᵢ √min(γᵢ, θ).
-  Lemma 2.23 proves κ_k ≥ k for every k.
+  κ_k/k ≈ (πk)^(1/2k)·(1 − 1/4k) [computed], so the bound at the water level is at least k·√θ. Lemma 2.23 proves
+  κ_k ≥ k for every k.
 - In one dimension at high rate an entropy-coded uniform quantiser attains the bound, at a ratio of 1.0001 for step
   0.05σ. No tested code fell below the bound: 4,000 random product codes, optimised interval partitions and 300 Voronoi
   or merged non-convex partitions were tried [computed].
 - On 3,000 random non-commuting pairs (Σ_Q, Σ_R) the worst ratio between achieved width and the floor stated with the
   eigenvalues of Σ_Q^½ Σ_R Σ_Q^½ was 1.13 [computed] (Editor's query 11).
-- Stored exact real scalars are outside the theorem (Proposition 2.1), so stored scalars must be counted at their bit
-  width. The theorem assumes a Gaussian offset Δ independent of r; Conjecture 2.16 asks what survives without Gaussian
-  offsets.
+- The theorem assumes a Gaussian offset Δ independent of r; Conjecture 2.16 asks what survives without it.
 
 **Corollary 2.4** (shared information). [proved, refereed] Let N_g items have independent residuals. Item i has message
 **c**ᵢ, and all N_g items share a further message s of entropy at most B_s bits, which may depend on every item. If the
@@ -212,7 +198,7 @@ independent,
 Step 5 is then applied over items and cells together. ∎
 
 Independence is needed, because when the items are copies of one another a single shared message informs all of them at
-once. Chapter 1 (§1.8) and chapter 4 (Claim 4.9) use this corollary to price shared information.
+once. Chapter 1 (§1.8) and chapter 4 (Claim 4.9) use it.
 
 *Status and sources.*
 
@@ -235,8 +221,8 @@ once. Chapter 1 (§1.8) and chapter 4 (Claim 4.9) use this corollary to price sh
 
 Theorem 2.2 sees only the volume of a cell's projection onto k directions. On the many small eigenvalues of the tail it
 gives little. Gaussian concentration gives a second argument. A cell of Gaussian probability P_c lies close to most
-Gaussian points unless P_c is small, so in a Gaussian direction its support function is close to that of the whole
-space. The tool is the Gaussian isoperimetric inequality: if A has standard Gaussian measure P and Z is standard normal,
+Gaussian points unless P_c is small, so the cell contains a point close to a typical Gaussian point g, and its support
+function at g is then close to g·Γ^½g = Σᵢ √γᵢ gᵢ², the value g itself would give. The tool is the Gaussian isoperimetric inequality: if A has standard Gaussian measure P and Z is standard normal,
 then Pr[dist(g, A) > τ] ≤ Pr[Z > τ − Φ⁻¹(1 − P)], with Φ the standard normal distribution function.
 
 **Theorem 2.5** (the concentration floor). [proved, refereed] Let r ~ N(0, Σ_R) and Δ = Σ_Q^½ g as above. For any set T
@@ -281,8 +267,8 @@ section 2.
 ## 2.4 The combined floor
 
 The volume floor prices a head of large eigenvalues and the concentration floor a tail of small ones. This section
-applies both to one cell: it keeps the part of the cell whose tail fibre has at least half the cell's mass, bounds that
-part's head by its volume and its tail fibre by concentration, and adds the two.
+applies both to one cell: it keeps the head points σ whose tail fibre has probability at least P_c/2, which carry at
+least half the cell's probability, bounds their volume, bounds each such tail fibre by concentration, and adds the two.
 
 **Theorem 2.6** (the combined floor). [proved, refereed] Let r ~ N(0, Σ_R), let S and T be disjoint sets of
 eigen-indices with |S| = k, and let H(**c**) ≤ B ln 2. Then
@@ -321,22 +307,22 @@ only a sketch, and the referee found that it completes ("Theorem C: Correct; the
 
 The water-filling formula Σᵢ √min(γᵢ, θ) has a head term k·√θ, with k = #{i : γᵢ > θ}, and a tail Σ_{i>k} √γᵢ.
 Corollary 2.3 proves the head up to the factor κ_k/k, and Theorem 2.5 proves the tail only when the code carries few
-bits. Before §2.9a the best proved bound was the largest of Corollary 2.3, Theorem 2.5 and Theorem 2.6 over k, S and T.
-This section records how close that came, and how the floors of §2.9a relate to the formula.
+bits. This section records how close the largest of Corollary 2.3, Theorem 2.5 and Theorem 2.6 over k, S and T came, and how
+the floors of §2.9a relate to the formula.
 
-**Now.** §2.9a proves the formula for Gaussian residuals (Theorem 2.24). Under the Gaussian model the new floors
+**After §2.9a.** §2.9a proves the formula for Gaussian residuals (Theorem 2.24). Under the Gaussian model its floors
 contain Corollary 2.3 and Theorems 2.5 and 2.6, with no added bit and no factor 1/√e [proved, unrefereed] (§2.9a,
 "Relation to Theorems 2.2 to 2.6"); Theorem 2.2, which covers any residual with a density on a subspace, does not follow.
-The best proved bound for Gaussian residuals is therefore the largest V_S over head sets S, with V_S the floor of
-Theorem 2.25. With the water-filling head it is κ_k·√θ + Σ_{i>k} √γᵢ or more (Corollary 2.26), which exceeds the
-formula by (κ_k − k)√θ ≥ 0 (Lemma 2.23). On the measured spectra the best head set gains 1 to 2% over the formula
-[computed] (§2.9a).
+The best proved bound for Gaussian residuals is therefore the largest V_S over head sets S, where V_S, defined in §2.9a,
+is the floor of Theorem 2.25. With the water-filling head it is κ_k·√θ + Σ_{i>k} √γᵢ or more (Corollary 2.26, proved in
+§2.9a), which exceeds the formula by (κ_k − k)√θ ≥ 0 (by Lemma 2.23 of §2.9a, κ_k ≥ k). On the measured spectra the best
+head set gains 1 to 2% over the formula [computed] (§2.9a).
 
-Figure 2.2 shows the floors on a model spectrum. From about 1,000 bits every direction is coded, and each further n
-bits halve the water-filling floor. Corollary 2.3 reaches it from about n bits on, Theorem 2.5 is positive only below
-about 400 bits, and Theorem 2.6 tends to 1/√e of it at high rate, its factor 1/√e.
+Figure 2.2 shows the floors on a model spectrum. From about 830 bits every direction is coded, and each further n bits
+halve the water-filling floor. Corollary 2.3 is within 1% of it from about 410 bits and above it from about 540,
+Theorem 2.5 is positive only below about 400 bits, and Theorem 2.6 levels off at 0.61 of it, the factor 1/√e of §2.4.
 
-![Figure 2.2: (A) the water-filling floor W against bits per item, as a share of its value with no bits; (B) the earlier floors, each at its best k, S or T, and Corollary 2.26, as shares of W [computed: model spectrum γᵢ = i^(−1.5), n = 768]](fig/2-floor-vs-bits.svg)
+![Figure 2.2: (A) the water-filling floor W against bits per item, as a share of its value with no bits; (B) the earlier floors, each at its best k, S or T (S a top-k set, T a run of consecutive indices after it), and Corollary 2.26, as shares of W [computed: model spectrum γᵢ = i^(−1.5), n = 768]](fig/2-floor-vs-bits.svg)
 
 **The earlier floors on measured spectra.** The spectra are those of the two largest groups of the 200k BioCLIP-2
 subset (n = 768; group 12 with 49,674 items and group 2 with 34,396 items), with γᵢ = λᵢQᵢ, λᵢ the residual variance
@@ -353,10 +339,10 @@ query 2).
 
 For power-law spectra γᵢ ∝ i^(−1.5) the gap almost closes: the best proved bound is 1.027, 1.012, 1.005, 1.004 and 1.001
 of the conjectured one at n = 100, 256, 768, 1,024 and 5,000, at both B = n and B = 4n bits [computed]. Figure 2.2 (B)
-agrees at n = 768. The source gives no reason why the ratio exceeds 1. The editor's reading is that the proved head
-term is κ_k·√θ with κ_k > k, against k·√θ in the conjectured formula, and that on these spectra this excess outweighs
-the conjectured tail Σ_{i>k} √γᵢ. A proved bound above the conjectured one does not contradict the conjecture, because
-both are lower bounds.
+agrees at n = 768. The source gives no reason why the ratio exceeds 1. The ratio exceeds 1 at k = n. The bound is then (κ_n/n) times
+n·(Πᵢ γᵢ)^(1/2n)·2^(−B/n), which is at most W by the inequality of the means and close to it on these spectra, and
+κ_n/n = 1.005 at n = 768. Corollary 2.26 shows the same excess for the proved floor. A proved bound above the conjectured
+one does not contradict the conjecture, because both are lower bounds.
 
 *Status and sources.*
 
@@ -366,8 +352,11 @@ both are lower bounds.
   consequence"; `research/proofcheck/CONSOLIDATED_PROOFS.md` section 6. The constant of Theorems 2.5 and 2.6 in these
   figures is agent 1's (Editor's query 1).
 - The power-law spectra: `research/code-tightening/theory.log`, from `research/code-tightening/theory.py`.
+- The reading of the ratio above 1: the editor's earlier reading (that the excess κ_k − k on the water-filling head
+  outweighs the tail) was corrected on review. At B = n = 768 the water-filling head is k = 713, where Corollary 2.3
+  gives 0.935 of W; the ratio comes from k = n.
 - Figure 2.2: computed by the editor from the statements of Corollaries 2.3 and 2.26, Theorems 2.5 and 2.6 and
-  Lemma 2.21, with T over runs of consecutive indices.
+  Lemma 2.21, with S a top-k set and T a run of consecutive indices after it.
 - The relation to §2.9a: see the *Status and sources* of §2.9a.
 
 ## 2.6 What a grouping or a shared summary can be worth
@@ -427,8 +416,7 @@ Lipschitz functions gives, for every real λ, E exp(λ(E w̄_a − w̄_a(g))) �
 E max_a (E w̄_a − w̄_a(g)) ≤ L√(2 ln A). Then, because a(g) does not depend on the data,
 E w̄_{a(g)}(g) ≥ E min_a w̄_a(g) ≥ min_a E w̄_a − L√(2 ln A). ∎
 
-Each min_a E w_a is bounded below by the floor at the rate read under a, so choosing among A summaries buys at most the
-correction term. The groups report adds a heuristic: with offsets spread over D directions the correction is the
+Each min_a E w_a is bounded below by the floor at the rate read under a. The groups report adds a heuristic: with offsets spread over D directions the correction is the
 Cauchy–Schwarz slack times √(2 ln A / D), the cosine of the angle to the nearest of A random anchors, so a table helps
 only when ln A is comparable to D [model]. On the index, for OOD queries, the correction exceeds the slack at A = 1,000,
 so the proposition says nothing there (Measured). It does not cover choices that depend on bits already read.
@@ -438,9 +426,8 @@ cluster by eᵢ in some direction r̂ᵢ. A summary that decides "the cluster ma
 every sub-collection of the cluster solves the INDEX problem, so it needs at least 1 − h₂(δ) bits for each such item,
 where δ is its error probability.
 
-The source gives the argument in the one sentence above and calls the result "proved given a measured property"
-(Editor's query 6). The property holds for most items of the data (Measured). The proposition bounds the storage of a
-summary, and says nothing about what a query must read.
+The source gives only the one sentence above and calls the result "proved given a measured property" (Editor's query 6);
+the property holds for most items (Measured). It bounds a summary's storage, not what a query must read.
 
 *Status and sources.*
 
@@ -473,10 +460,8 @@ than they save, and an idealised summary leaves most OOD queries' items undecide
 
 ## 2.7 Instance-optimality for a fixed stream
 
-The floors above compare encoders. This section fixes the encoder and compares readers. It shows that reading an item's
-levels in order, and stopping as soon as the exact range of scores consistent with what has been read excludes t, reads
-no more levels than any exact deterministic reader of the same stream must, for every item, query and corpus
-(figure 2.3).
+The floors above compare encoders. This section fixes the encoder and shows that reading levels in order until the
+exact range of scores excludes t is optimal among exact readers of the stream, item by item (figure 2.3).
 
 **Setting.** The encoder is a fixed map: the centres, bases, bit allocation and cluster assignment are fixed parameters,
 not functions of the corpus. Each item is stored as a stream of L nested levels with cumulative sizes
@@ -484,7 +469,7 @@ C₀ < C₁ < … < C_L bytes, and the last level determines x. 𝓕_ℓ(x) is t
 same first ℓ levels, in the same cluster, as x, and S(q, t) = {x : q·x ≥ t}. Define ℓ*(x, q, t) as the least ℓ such that
 either q·x′ ≥ t for all x′ ∈ 𝓕_ℓ(x) or q·x′ < t for all x′ ∈ 𝓕_ℓ(x).
 
-![Figure 2.3: reading levels in order. The bar at level ℓ is the range of q·x′ over the items x′ with the same first ℓ levels as x; before ℓ* some such x′ lies on the other side of t, so no exact reader can stop there](fig/2-prefix-reading.svg)
+![Figure 2.3: reading levels in order. The bar at level ℓ is the range of q·x′ over the unit vectors x′ that the encoder gives the same first ℓ levels as x, in x's cluster; before ℓ* some such x′ lies on the other side of t, so no exact reader can stop there](fig/2-prefix-reading.svg)
 
 **Theorem 2.11** (instance-optimality of prefix reading). [proved, refereed] Any deterministic algorithm that reads level
 prefixes of items and returns S(q, t) exactly on every corpus reads at least ℓ*(x, q, t) levels of every item x. An
@@ -511,7 +496,7 @@ applies to it. The level reader reads C_{ℓ*} bytes, and C_{ℓ*}/(C_{ℓ*−1}
 listed sizes the ratios are 4/1 = 4, 8/5, 16/9, 32/17, 48/33, 96/49, 192/97, 384/193 and 576/385, all below 2 after the
 first. ∎
 
-**Scope.** Theorem 2.11 compares readers of one stream at d = 0, against the exact-range certificate. It says nothing
+**Scope.** Theorem 2.11 compares readers of one stream at tolerance d = 0 (chapter 0), against the exact-range certificate. It says nothing
 about other encodings, and its upper half does not hold for a looser certificate such as the weighted Cauchy–Schwarz
 bound the scheme uses (chapter 1, Proposition 1.2.1). How much an exact range would gain over weighted Cauchy–Schwarz has
 been measured only for a range that is not the exact range over 𝓕_ℓ(x), and the two measurements do not settle it
@@ -557,8 +542,7 @@ transcript and q determine R, so by Fano's inequality for a set over N items, H(
 H(transcript | q) ≥ I(transcript; S | q) = H(S | q) − H(S | transcript, q). For independent items with match probability
 p, H(S | q) = N·h₂(p). ∎
 
-On the data the bound is several hundred to over a thousand times below what the baseline code reads (Measured). The
-source adds that an index of unbounded size over a finite set of queries attains the bound, so the share of the dataset
+The source adds that an index of unbounded size over a finite set of queries attains the bound, so the share of the dataset
 read has no useful floor unless the index size is capped [sketch: gap named]: no construction is written down. Chapter 4
 §4.1 tags the same remark [model], and `06-open-problems.md` lists the difference.
 
@@ -581,10 +565,9 @@ several hundred to over a thousand times the entropy bound (Editor's query 4).
 
 ## 2.9 Distance of the built codes from the floors
 
-How far is each built code from the floors? Four sets of figures answer this, and they differ in what was measured and
-what was modelled. Only the third computes a certificate's width on real residuals, and the fourth compares bytes read
-on real data with a modelled floor. None of them is against a floor proved for the real data, for the reasons at the end
-of the section.
+Four sets of figures compare built codes with the floors. Only the third computes a certificate's width on real
+residuals, the fourth compares bytes read with a modelled floor, and none is against a floor proved for the real data
+(end of the section).
 
 **Synthetic Gaussian residuals.** On synthetic Gaussian residuals with the spectra of §2.5, 1,500 residuals × 300
 independent Gaussian offsets, scalars counted at 48 bits, the mean half-width of the deterministic certificate (the
@@ -638,11 +621,9 @@ per-coordinate scalar quantiser's loss against the rate–distortion bound (1.13
 deep levels (about 1.1–1.25× against entropy coding). It estimates that an E8 lattice could recover about 7% of width at
 depth 3 and beyond [conjecture], not built.
 
-The conjectured floor of this table is now proved for the Gaussian model (Theorem 2.24). The first ratio column therefore
-measures the code against a floor that is proved for Gaussian residuals with these spectra, and the "after" code is
+The conjectured floor of this table is now proved for the Gaussian model (Theorem 2.24), and the "after" code is
 1.17–1.32× above it. Neither it nor Corollary 2.3 is a proved floor for these real residuals (the list below; Editor's
-queries 3 and 12). A floor for residuals that are not Gaussian needs their negentropy J bounded from above (§2.1), and
-the only estimates of J on these data are lower bounds.
+queries 3 and 12).
 
 **Floors on bytes read.** The fourth comparison turns the conjectured floor into a share of the dataset read, by reverse
 water-filling on γᵢ per group with an ideal quantiser and the prior treated as free. At n = 768 this gives 0.077, 0.131,
@@ -653,7 +634,8 @@ above it at n = 768 [model] (the source calls these heuristic).
 **No floor is proved for the real data.** The referee lists five reasons, and each one is a hypothesis of Corollary 2.3
 that the data or the accounting fails:
 
-- the residuals are not Gaussian, so the proved bound falls by exp(−J/k) (§2.1);
+- the residuals are not Gaussian, so the proved bound falls by exp(−J/k) (§2.1), and a floor needs J bounded from
+  above, while the only estimates of J on these data are lower bounds;
 - Σ_Q was taken diagonal in the residual basis instead of using the eigenvalues of Σ_Q^½ Σ_R Σ_Q^½;
 - the queries are not Gaussian and not independent of the items;
 - the shared local bases, about 600 bits per item at 1M (768² × 16 bits per group of about 15,600 items), are not
@@ -681,12 +663,12 @@ that the data or the accounting fails:
 
 This section proves Conjecture 2.14 under the Gaussian model (Theorem 2.24), and a second floor that keeps the constant
 κ_k of Corollary 2.3 on the head while it keeps the tail in full (Theorem 2.25 and Corollary 2.26). The earlier floors
-price the head by volume and the tail by concentration, and joining them costs a factor 1/√e and a bit (§2.4). Both
+price the head by volume and the tail by concentration, and joining them loses (§2.4). Both
 proofs here instead couple the
 standard Gaussian with each cell's own law through a triangular map. They then use one entropy inequality per coordinate
 (Lemma 2.20), which is a published inequality on the line (Lemma 2.19) applied along the map. Averaged over cells whose
 laws mix back to the Gaussian, these inequalities price every coordinate at once as one water-filling programme
-(Lemma 2.21). Lemmas 2.22 and 2.23 are the facts about the floors and about κ_k that the theorems need.
+(Lemma 2.21). Lemmas 2.22 and 2.23 supply facts about the floors and κ_k.
 
 ### Setting
 
@@ -835,8 +817,7 @@ attained at sᵢ* = min(1, λ/aᵢ). With aᵢ = √γᵢ and θ = λ², W(H) = 
 Σᵢ aᵢ sᵢ ≥ L(s) − λH ≥ L(s*) − λH = Σᵢ aᵢ sᵢ* + λ(Σᵢ ln(1/sᵢ*) − H) = Σᵢ aᵢ sᵢ*. ∎
 
 **Lemma 2.22** (properties of the floors). Items 1 to 5 [proved, refereed]; item 6, and the condition γ₁ > γ₂ in item 4,
-[proved, unrefereed]. Ψ is the floor of the floors track's Conjecture A (`program/floors/CLAIMS.md`), which these notes
-do not state, and it appears here only for comparison.
+[proved, unrefereed]. Ψ appears for comparison only.
 
 1. Ψ, W and V_S are convex and non-increasing in H, the minima are attained, and Ψ(0) = W(0) = F.
 2. W(H) ≥ Ψ(H).
@@ -904,8 +885,9 @@ non-increasing, and at H = B ln 2 the θ above is the water level for B of §2.0
 The proof uses that the cell laws mix back to N_{n₊} in two places: in step 4, through H(z | **c**) = H(z) − I(z; **c**),
 and in step 5. A bound proved cell by cell cannot use it, and it loses for that reason (the floor Ψ of Lemma 2.22).
 
-**How tight.** The inequalities of steps 3 to 6 are equalities when every ν_c is a Gaussian law with covariance
-diag(sᵢ²), the same sᵢ for every cell, and no cell has such a law (Editor's query 19). For an actual code the slack
+**How tight.** The inequalities of steps 3 to 6 are equalities when every ν_c is N(m_c, diag(sᵢ²)), with the same sᵢ
+in every cell (the backward test channel of rate–distortion theory). No code with countably many messages has such cells
+at positive rate (Editor's query 19). For an actual code the slack
 between E h and W is the product of the coupling step (the supremum over a cell against the correlation with the cell's
 own law) and the gap in Lemma 2.20 for the cell law, which for an interval cell at high rate are √2 and √(e/2).
 Computed codes come close in high dimension at low rate: shells of the norm reach E h / W = 1.00055 at n = 10⁴ for an
@@ -1009,12 +991,10 @@ with or without ties. Hence f′(0⁺) = (κ_k/k)√θ − √γ_{k+1}. Now γ_{
   because its step 3 is Theorem 2.2's step 3 applied to a fibre. The two inequalities are checked on 400 spectra
   [computed].
 - *What is not claimed.* Nothing for residuals that are not Gaussian, for offsets that are not Gaussian or that depend on
-  the residual, or for real data. Stored real scalars must be counted at their bit width, as in Theorem 2.2.
+  the residual, or for real data.
 
-**Prior statements of the formula.** The formula of Theorem 2.24 was published before, and its converse was proved for
-isotropic laws; Theorem 2.24 does not claim the formula, only, as far as the librarian's search goes, the first proof of
-the converse at finite n, for covariances that need not commute, in the mean-width form [cited]. §2.11 gives the
-references.
+**Prior statements of the formula.** The formula was published before, with converses for isotropic laws only, and
+Theorem 2.24 claims only the converse at finite n for covariances that need not commute (§2.11) [cited].
 
 **Numerical checks** [computed]. A code's exact range is its smallest sound certificate, so a code whose exact mean width
 fell below a floor would refute it, and none did.
@@ -1033,52 +1013,46 @@ fell below a floor would refute it, and none did.
 *Status and sources.* The source for the whole section is `program/floors/CLAIMS.md`, "For the notes" (N.0 to N.7). The
 core referee (`program/floors/referee/referee-core.md`) read the text in which these results were proved
 (`program/floors/CLAIMS_before_referees.md`, sections 0 to 4) and found no error in any of them, and an independent
-numerical attack, the falsifier (`program/stage0-floor-check/RESULTS.md`), refuted nothing. Clauses added after the
-referee read the text, at its request or on the librarian's report, are tagged [proved, unrefereed] where they are
-stated, and their list is the section "Changes after the referees" of `program/floors/CLAIMS.md`.
+numerical attack, the falsifier (`program/stage0-floor-check/RESULTS.md`), refuted nothing. Clauses added afterwards are
+tagged [proved, unrefereed] where stated; `program/floors/CLAIMS.md`, "Changes after the referees", lists them.
 
 - Setting: hypotheses 1 and 2 of the certificate were stated after the core referee read the text, at its request
   (`program/floors/referee/referee-core.md`, "Unstated hypotheses", items 3 and 1).
-- Lemma 2.19: Lemma 1 of the floors track, `program/floors/CLAIMS.md`, N.1. The librarian read the paper's LaTeX source
-  (`program/library/floors-novelty.md` section 1), and no one else in the program opened the paper's text: the core
-  referee confirmed only the arXiv record, and the author of the source checked only that the theorem as the librarian
-  quotes it reduces to this lemma. The core referee found no error in the proof (`program/floors/referee/referee-core.md`,
+- Lemma 2.19: Lemma 1 of the floors track, `program/floors/CLAIMS.md`, N.1. Only the librarian read the paper's LaTeX source
+  (`program/library/floors-novelty.md` section 1); the core referee confirmed the arXiv record, and the source's author
+  checked that the theorem as quoted reduces to this lemma. The core referee found no error in the proof (`program/floors/referee/referee-core.md`,
   stage 1). The falsifier tested a consequence of the second form, C(μ) ≥ s with s ∈ (0, 1] and β(s) = KL(μ ‖ N₁) (it
   follows with m₂ ≥ C²), over seven families of laws, and refuted nothing (closest approach 1.00000000007; [computed];
   `program/stage0-floor-check/RESULTS.md`, section 1).
 - Lemma 2.20: Lemma 2 of the floors track, `program/floors/CLAIMS.md`, N.2; `program/floors/referee/referee-core.md`,
-  stage 1 ("no error found"; an adversary in the plane found no gap below 0.091 nats);
-  `program/stage0-floor-check/RESULTS.md`, section 2 (the falsifier's per-cell bound, which rests on this lemma, is not
+  stage 1 ("no error found"; an adversary in the plane); `program/stage0-floor-check/RESULTS.md`, section 2 (the falsifier's per-cell bound, which rests on this lemma, is not
   refuted on the families that finished). The relation to the published form was written after the core referee read
   the text, on the librarian's report (`program/library/floors-novelty.md` section 2).
 - Lemma 2.21: Lemma 3 of the floors track, `program/floors/CLAIMS.md`, N.3; `program/floors/referee/referee-core.md`,
   stage 1 ("no error found"; stage 3 compares the closed form with a numerical minimiser on 300 programmes).
 - Lemma 2.22: Lemma 4 of the floors track, `program/floors/CLAIMS.md`, N.4; `program/floors/referee/referee-core.md`,
-  stage 2 ("no error found"; stage 3 checks every inequality on 400 spectra). The core referee suggested item 6.
+  stage 2 ("no error found"; stage 3 checks every inequality on 400 spectra). The core referee suggested item 6. Ψ is the
+  floor of the floors track's Conjecture A (`program/floors/CLAIMS.md`), which these notes do not state.
 - Lemma 2.23: Lemma 5 of the floors track, `program/floors/CLAIMS.md`, N.5; `program/floors/referee/referee-core.md`,
   stage 2 ("no error found; confirmed by a second proof"), which also gives the second proof. The values of κ_k − k are
   the core referee's computation in the same report's stage 3, `program/floors/referee/core_f2_misc.log`, and are not
   part of the lemma.
 - Theorem 2.24: Theorem F1 of the floors track, `program/floors/CLAIMS.md`, N.6; `program/floors/referee/referee-core.md`,
   stage 1 ("no error found; it is the section 6 conjecture, and a little more"); `program/stage0-floor-check/RESULTS.md`
-  ("not refuted"; closest approach 1.0026). How tight:
+  ("not refuted"). How tight:
   `program/floors/referee/core_f2_misc.log`, `program/stage0-floor-check/RESULTS.md`, and, for Ingber, Courtade and
   Weissman's scheme, `program/floors/referee/referee-extensions.md`, P1.
 - Theorem 2.25: Theorem F2 of the floors track, `program/floors/CLAIMS.md`, N.7; `program/floors/referee/referee-core.md`,
-  stage 3 ("no error found"; the inequality in which head and tail meet, attacked in the plane and in space, kept a
-  smallest ratio of 1.0006); `program/stage0-floor-check/RESULTS.md` ("not refuted"; closest approaches 1.0005 and
-  1.0023).
+  stage 3 ("no error found"; the inequality in which head and tail meet attacked in the plane and in space);
+  `program/stage0-floor-check/RESULTS.md` ("not refuted").
 - Corollary 2.26: Corollary F2a of the floors track, `program/floors/CLAIMS.md`, N.7;
-  `program/floors/referee/referee-core.md`, stage 3 ("no error found, ties included"; a brute force over u agrees with
-  the formula to within 5·10⁻¹⁶); `program/stage0-floor-check/RESULTS.md`, section 3 (Theorem 2.25 at top-k head sets
+  `program/floors/referee/referee-core.md`, stage 3 ("no error found, ties included"; a brute force over u); `program/stage0-floor-check/RESULTS.md`, section 3 (Theorem 2.25 at top-k head sets
   that include those near the water level; nothing refuted). The referee checked the case of ties in its own reading and by brute force,
   although the rule for ties was written in afterwards.
 - The remarks: the head example is the core referee's, line 2 of `program/floors/check_after_referees.log`; the gain on
-  the measured spectra is `program/floors/floors_eval.py`. The core referee named the case of the seed,
-  and gave the relation to Theorems 2.2 to 2.6 in its summary; line 1 of `program/floors/check_after_referees.log` checks
+  the measured spectra is `program/floors/floors_eval.py`. The core referee named the seed case and gave
+  the relation to Theorems 2.2 to 2.6; line 1 of `program/floors/check_after_referees.log` checks
   the two inequalities on 400 spectra.
-- Prior statements: `program/floors/CLAIMS.md`, N.7; `program/library/floors-novelty.md` section 3;
-  `program/floors/referee/referee-extensions.md`, P1 and P2.
 - Numerical checks: the author, `program/floors/check_schemes.py`, `program/floors/check_chain1d.py`; the core referee,
   `program/floors/referee/core_*.py`; the falsifier, `program/stage0-floor-check/RESULTS.md`.
 
@@ -1088,8 +1062,7 @@ Each conjecture is stated in the setting of Corollary 2.3 unless it says otherwi
 
 **Conjecture 2.14** (full floor). E h ≥ Σᵢ √min(γᵢ, θ), with θ the water level for B. Settled by Theorem 2.24,
 [proved, refereed] (§2.9a). What was missing was a single argument that gives the head term k·√θ and the tail
-Σ_{i>k} √γᵢ together, without the losses of Theorem 2.6 (the factor 1/√e, the extra bit, and the concentration penalty
-on the tail). The triangular coupling of §2.9a supplies it.
+Σ_{i>k} √γᵢ together, without the losses of Theorem 2.6 (§2.4). The triangular coupling of §2.9a supplies it.
 
 **Conjecture 2.15** (Gaussian residuals are the worst case). [conjecture] The true optimum of E h, not only the bound of
 Theorem 2.2, is no larger for a non-Gaussian residual than for a Gaussian one with the same covariance. *Missing:* an
@@ -1138,8 +1111,7 @@ Ingber, Courtade and Weissman (IEEE Trans. Inf. Theory 61, 2015; arXiv:1307.6609
 Dempfle, Ingber and Weissman (arXiv:1404.5173) prove one at finite blocklength, a finite-n lower bound, both for the
 probability of the answer "maybe" [cited]. As far as the program's search goes, Theorem 2.24 is the first proof of the
 converse at finite n, for covariances that need not commute, in the mean-width form, and it does not claim the formula.
-Tightness holds in probability by Ingber, Courtade and Weissman's scheme, whose mean width is infinite, and in the mean
-it is shown only by computed codes (§2.9a, "How tight"). The nearest current work on inner products, Balasubramanian,
+The nearest current work on inner products, Balasubramanian,
 Bhandari and Kasiviswanathan (arXiv:2610.24890), bounds the mean squared error of an estimate and not a sound interval
 [cited].
 
@@ -1164,16 +1136,11 @@ the source of Steiner, Dempfle, Ingber and Weissman and the text of Balasubraman
 - **Conjecture 2.16 (non-Gaussian queries):** the conditions under which Theorem 2.2 survives.
 - **Conjecture 2.17 (√k for an unknown class):** a lower bound for a given W, or a minimax form.
 - **Conjecture 2.18 (tail without the factor 2):** a proof.
-- **A floor for the real data.** None is proved: the residuals and queries are not Gaussian, the queries depend on the
-  items, and the shared bases and the m·e scalar are not counted (§2.9). Theorem 2.24 proves the full floor for Gaussian
-  residuals only. For residuals that are not Gaussian the proved bound of Theorem 2.2 falls by exp(−J/k), with J their
-  negentropy (§2.1), so a floor for them needs J bounded from above, while the only estimates of J on these data are
-  lower bounds (`research/embedding-entropy/REPORT.md`, Summary).
+- **A floor for the real data.** None is proved (§2.9, "No floor is proved for the real data").
 - **Offsets that are not Gaussian, for the full floor.** Theorems 2.24 and 2.25 assume Δ Gaussian and independent of r.
   Conjecture 2.16 asks the same question of Theorem 2.2.
-- **A code that attains the full floor in the mean.** Computed codes come within 1.0026 of W, and for an isotropic
-  spectrum Ingber, Courtade and Weissman's scheme attains it in probability as n → ∞, but no code is proved to attain
-  W(H)(1 + o(1)) in the mean (§2.9a, "How tight").
+- **A code that attains the full floor in the mean.** Computed codes come close and Ingber, Courtade and Weissman's
+  scheme attains it in probability, but no code is proved to attain W(H)(1 + o(1)) in the mean (§2.9a, "How tight").
 - **Cells that couple the head and the tail in high dimension.** No one has tested such a code against Theorems 2.24
   and 2.25. Coupled cells were tested only in two and three dimensions, where the floors are loose (1.13 and above), and
   in high dimension only product codes were computed (`program/floors/referee/referee-core.md`, stage 3).
@@ -1183,8 +1150,7 @@ the source of Steiner, Dempfle, Ingber and Weissman and the text of Balasubraman
   randomised certificates, offsets correlated with the residual, or non-Gaussian structure
   (`research/code-tightening/REPORT.md` section 2). Chapter 3 gives the randomised certificates' upper bounds, and a
   lower bound for the confidence constant in a restricted class (one block, a linear estimate, a half-width proportional
-  to the offset's norm; chapter 3, §3.7a). R9, which this entry used to name as the nearest lower bound, is refuted as
-  worded, and its quantile form is Corollary 3.30 (chapter 3, §3.6a); both entered on 21 November 2026.
+  to the offset's norm; chapter 3, §3.7a).
 - **Index-size cap.** Proposition 2.13 has no useful content unless index size is capped, and no bound with a cap has
   been stated.
 - **Proposition 2.9 for choices that depend on bits already read.**
@@ -1220,11 +1186,7 @@ the source of Steiner, Dempfle, Ingber and Weissman and the text of Balasubraman
    orthogonal to p are ±the same unit vector and u·v takes only the values ±1. The conclusion survives at n = 2, because
    both ends of the interval are still attained, so the interval remains the tightest one. The source does not state the
    condition.
-8. **Hypotheses of Conjecture 2.14.** The consolidated proofs state the conjecture without its hypotheses. The chapter
-   assumes those of Corollary 2.3 (Gaussian residuals, Gaussian offsets independent of r, every stored bit in B).
-   Theorem 2.24 now states its setting in full (§2.9a, "Setting"), and that setting contains these hypotheses; the core
-   referee reads the conjecture with the same ones (`program/floors/referee/referee-core.md`, stage 1 verdicts and
-   "Summary for the PI"). This answers the query for the conjecture as the chapter states it.
+8. **Hypotheses of Conjecture 2.14** (answered). The chapter reads the conjecture with the hypotheses of Corollary 2.3, which the setting of Theorem 2.24 (§2.9a) contains, as does the core referee (`program/floors/referee/referee-core.md`, stage 1 and "Summary for the PI").
 9. **Exact box ∩ ellipsoid.** Agent 3a measured a 3–14 % narrower mean half-width and the code track a 0.3 % reduction
    in bytes read, and `research/per-item-code/REPORT.md` lists the second as contradicting the first. The two figures
    measure different things (width against bytes read, one global basis against the built code), so they need not
@@ -1240,8 +1202,7 @@ the source of Steiner, Dempfle, Ingber and Weissman and the text of Balasubraman
     `research/per-item-code/REPORT.md` recommends keeping the fixed-rate tree code. The shared bases are not counted.
     For n1024 the item and mixed offset profiles print identical rows, which suggests that no mixed profile was fitted
     for that index.
-13. **Agent 3a's T5** included shared bits per group without assuming independent items. Corollary 2.4 adds the
-    assumption, as the referee required.
+13. **Agent 3a's T5** (answered) assumed no independence of items for shared bits; Corollary 2.4 adds it, as the referee required.
 14. **Offset law in Proposition 2.8.** The source says only "hold the offset law fixed". Theorem 2.2 needs g independent
     of r, so the chapter reads the hypothesis as the same law Δ = Σ_Q^½ g in every cell, independent of x. Since
     Δ = q − m_j depends on the cell, this is a modelling assumption a referee should confirm.
@@ -1257,36 +1218,32 @@ the source of Steiner, Dempfle, Ingber and Weissman and the text of Balasubraman
     `research/per-item-code/REPORT.md` says its "before" code already includes the mixture weights. `floor2.py`'s
     "before" variant weights the code by the item-offset profile Qi and charges 8-bit norms, so the two "before" codes
     differ, and the floor ratios' before → after change is not the change measured in bytes.
-18. **The least value of κ_k − k.** `program/floors/CLAIMS.md`, N.5, states after its proof of Lemma 2.23 that the least
-    value of κ_k − k is √e − 1, at k = 1, without a tag or an argument; its section 1 (L5) gives the same sentence as a
-    numerical finding of `referee/core_f2_misc.py`. The value at k = 1 is exact, because κ₁ = √e. That no larger k gives
-    less is stated by neither proof of Lemma 2.23. The evidence is the core referee's computation over every k ≤ 5,000
-    and a logarithmic grid to 10⁷ (`program/floors/referee/referee-core.md`, verdicts table, "κ_k − k ≥ 0.6487 (k = 1)",
-    and stage 3), so the chapter tags the sentence [computed] and names that range. The statement that κ_k − k is least
-    at k = 1 is therefore computed to k = 10⁷ and not proved for any range of k. No sentence of this chapter gives it a
-    tag of proof: the [proved, refereed] of Lemma 2.23 covers κ_k ≥ k only, and the excess (κ_k − k)√θ in §2.5 and
-    after Corollary 2.26 rests on that lemma, not on the least value.
-19. **"No cell has such a law" in "How tight" (§2.9a).** The sentence says that steps 3 to 6 of the proof of
-    Theorem 2.24 are equalities when every ν_c is a Gaussian law with covariance diag(sᵢ²), the same sᵢ for every cell,
-    "and no cell has such a law". Read literally this is too strong. When the message is independent of z (one message,
-    or a randomised encoder that ignores r), every ν_c is N_{n₊}, which is such a law with sᵢ = 1, and steps 3 to 6 are
-    then equalities. A randomised encoder can also give a single cell a Gaussian law with sᵢ < 1, since the setting only
-    requires P_c ν_c ≤ N_{n₊}. The editor's reading of the intended statement is that the equality conditions cannot all
-    hold at positive rate: if every ν_c is the same Gaussian law, their mixture N_{n₊} is that law, so sᵢ = 1 and
-    I(z; **c**) = 0. The source (`program/floors/CLAIMS.md`, N.6, a clause added after the core referee read the text)
-    should be checked and the sentence restated.
+18. **The least value of κ_k − k.** `program/floors/CLAIMS.md`, N.5 (and section 1, L5, as a finding of
+    `referee/core_f2_misc.py`) says without argument that the least value of κ_k − k is √e − 1, at k = 1; the value at
+    k = 1 is exact (κ₁ = √e), but neither proof of Lemma 2.23 shows that no larger k gives less. The evidence is the core
+    referee's computation over every k ≤ 5,000 and a logarithmic grid to 10⁷ (`program/floors/referee/referee-core.md`,
+    verdicts table, "κ_k − k ≥ 0.6487 (k = 1)", and stage 3), so the chapter tags it [computed]. The [proved, refereed]
+    of Lemma 2.23 covers κ_k ≥ k only, which is all the excess (κ_k − k)√θ in §2.5 and after Corollary 2.26 needs.
+19. **"No cell has such a law" in "How tight" (§2.9a).** The source (`program/floors/CLAIMS.md`, N.6) says the steps of
+    Theorem 2.24's proof are equalities when every ν_c is N(m_c, diag(sᵢ²)) with the same sᵢ, "which no cell is". As a
+    bare claim that is too strong. The editor's argument, on review and unrefereed, has two cases. A deterministic
+    encoder's ν_c is N_{n₊} restricted to a cell and renormalised, which is Gaussian only if the cell has full measure.
+    For any encoder with countably many messages, Σ_c P_c N(m_c, diag(sᵢ²)) = N_{n₊} forces the law of m_c to be
+    N(0, diag(1 − sᵢ²)) (divide the characteristic functions), which has atoms only if every sᵢ = 1. Equality therefore
+    forces I(z; **c**) = 0, and at positive rate the equality case needs a continuum of messages. The chapter states this
+    as "no code with countably many messages has such cells at positive rate"; a referee should confirm it.
 
 ## Symbols of this chapter
 
 | Symbol | Meaning |
 |---|---|
-| g, r′ | the whitened offset Σ_Q^(−½)Δ and residual Σ_Q^½ r, so that Δ·r = g·r′; elsewhere g is the standard Gaussian vector, and in §2.9 g(b) is the distortion of a b-bit uniform quantiser on a unit Gaussian, as in chapter 1 §1.2 |
+| g, r′ | the whitened offset and residual, Δ·r = g·r′; g(b) in §2.9 is a quantiser's distortion, as in chapter 1 §1.2 |
 | v₁, …, vₙ; Γ_T | orthonormal eigenvectors of Σ_Q^½ Σ_R Σ_Q^½; diag(γᵢ : i ∈ T) |
-| **c**, c, P_c | the message an encoder stores for one item, a value of it, and its probability (chapter 0 lists **c** among the letters that change meaning) |
+| **c**, c, P_c | an item's message, a value of it, and its probability |
 | K_c, K′_c | the cell {r : encoder(r) = c}, and Σ_Q^½ K_c |
 | H(·), H_S, h₂ | entropy or differential entropy in nats; H(P_S r′); the binary entropy in bits |
 | h(c, Δ), E h | a certificate's half-width, and its mean over items and offsets |
-| k, S, T, P_S | the dimension of a subspace S (never a count of neighbours), a set of eigen-indices, and the orthogonal projection onto S |
+| k, S, T, P_S | the dimension of a subspace S, a set of eigen-indices, and the orthogonal projection onto S |
 | ω_k, g_k, κ_k | the volume of the unit ball of ℝᵏ, a standard Gaussian vector in ℝᵏ, and E‖g_k‖·√(2πe)·ω_k^(−1/k) |
 | θ, log₂⁺, ln⁺ | the water level for B bits (or H nats); max(log₂, 0) and max(ln, 0) |
 | J | the negentropy of P_S r′ in nats (§2.1) |
@@ -1295,16 +1252,12 @@ the source of Steiner, Dempfle, Ingber and Weissman and the text of Balasubraman
 | p, φ_q, φ_x | a representative unit vector and the angles of q and x to it (Lemma 2.7); in Proposition 2.13, p is a match probability |
 | A, a, w_a, ν, λ_max | the number of read sets, the one chosen, its half-width, a bound on ‖r‖, and the largest eigenvalue of Σ_Q (Proposition 2.9) |
 | eᵢ, r̂ᵢ, δ | an item's lead over its cluster, the direction of the lead, and an error probability (Proposition 2.10) |
-| C₀, …, C_L; 𝓕_ℓ(x); S(q, t); ℓ* | cumulative byte sizes of an item's levels; the unit vectors with the same first ℓ levels as x in its cluster; {x : q·x ≥ t}; the least level whose exact range excludes t (§2.7) |
+| C₀, …, C_L; 𝓕_ℓ(x); S(q, t); ℓ* | cumulative level sizes; vectors sharing x's first ℓ levels and cluster; {x : q·x ≥ t}; the first level whose exact range excludes t (§2.7) |
 | R, ε | the set an index returns and its error probability (Proposition 2.13) |
-| V, n₊, z | the orthogonal eigenvector matrix of Σ_Q^½ Σ_R Σ_Q^½ (in §2.9a only; chapter 1's V is a stored basis), the number of positive γᵢ, and the standardised eigen-coordinates of r |
+| V, n₊, z | the orthogonal eigenvector matrix of Σ_Q^½ Σ_R Σ_Q^½ (§2.9a), the number of positive γᵢ, and the standardised eigen-coordinates of r |
 | ν_c, Z_c, Z′_c | the law of z given **c** = c, its closed support, and its image under z ↦ (√γᵢ zᵢ) |
 | N_k, Φ, φ | the standard Gaussian law on ℝᵏ, and the standard normal distribution function and density |
 | KL, I(·; ·) | relative entropy and mutual information, in nats |
 | F_μ, Q_μ, m₂(μ), T_μ, C(μ) | the distribution function, quantile function and second moment of a law μ on ℝ; Q_μ∘Φ; E[g·T_μ(g)] |
 | T^ν, Cᵢ(ν), C̄ᵢ | the triangular map from N_k to ν; E[gᵢ·T^ν_i(g)]; a mean of Cᵢ over cells |
-| W, W_T, V_S, Ψ, β | the water-filling floor, the same over T, the combined floor, and the comparison floor with its cost β(s) = ½(s² − 1) − ln s |
-| σ, τ, G, η (proof of Theorem 2.6 only) | the S- and T-coordinates of a point, a set of S-coordinates and a small number; chapter 1's table step σ, item scale η and chapter 0's group count G do not appear in this chapter |
-| f, τ, 𝒩₁, 𝒩₂, 𝒲₂, T (Lemma 2.19 only) | the density of μ, the Lebesgue–Stieltjes measure of T = T_μ, two null sets, and the quadratic Wasserstein distance |
-| λ, aᵢ, L (Lemma 2.21 only) | the water level of the programme, its weights, and the Lagrangian |
-| ρ (Lemma 2.23 only), G (Urysohn's inequality), a_c, b_c, u, j (proofs of Theorem 2.25 and Corollary 2.26) | the radius of a ball; a bounded Borel set; the conditional entropy of the head given the tail in cell c and the entropy of the tail; the rate given to the tail; the multiplicity of the largest tail eigenvalue |
+| W, W_T, V_S, Ψ, β | the water-filling floor, the same over T, the floor of Theorem 2.25, and the comparison floor with its cost β |
