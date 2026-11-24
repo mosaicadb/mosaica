@@ -1,13 +1,16 @@
-# Native prototype of the exact, filter-aware vector index
+# liminal-index
 
-A standalone Rust experiment (not product code). It encodes a set of vectors (first measured on the 1M BioCLIP-2 set,
+The LIMINAL library: an exact, filter-aware vector index (package `liminal-index`, imported as `liminal`). It is still
+a research prototype, not yet a stable API. It encodes a set of vectors (first measured on the 1M BioCLIP-2 set,
 n = 768) in the fast-scan code, answers threshold and k-NN queries exactly or approximately within each viewer's visible
-set, checks results against brute force, and times them against flat scans. design/system.md at the branch root describes the
-index; the REPORT files here and under bench/ hold the measurements.
+set, checks results against brute force, and times them against flat scans. [`design/system.md`](../../design/system.md)
+describes the index; the measurements are in [`bench/`](../../bench/) and
+[`research/native-prototype/`](../../research/native-prototype/). The command-line tool that makes indexes and runs the
+studies on them is [`crates/liminal-cli`](../liminal-cli/) (the `liminal` binary).
 
 ## Build
 
-Stable Rust (1.99), release only, `-C target-cpu=native` (set in `.cargo/config.toml`). The index runs on AVX2 (with FMA
+Stable Rust (1.99), release only, `-C target-cpu=native` (set in the workspace's `.cargo/config.toml`). The index runs on AVX2 (with FMA
 and F16C) or AVX-512: `src/simd.rs` gives its 16-lane operations as two 256-bit registers when the target lacks AVX-512,
 and `src/v2/kern.rs`, `src/v2/q.rs` and `src/kernel.rs` have AVX2 versions of the kernels that need byte permutes, VNNI
 or horizontal sums. Set `CARGO_TARGET_DIR` to a directory outside the tree.
@@ -15,8 +18,14 @@ or horizontal sums. Set `CARGO_TARGET_DIR` to a directory outside the tree.
 ```bash
 export CARGO_PROFILE_RELEASE_DEBUG=0
 cargo build --release
+python3 -I testdata/make_synth.py   # once: the test fixture's arrays (not committed; needs numpy and scipy)
 cargo test --release      # includes the end-to-end test on testdata/synth4k
 ```
+
+Three tests compare against hashes or counts recorded on the machine that wrote them (`synth4k_reference_hashes`,
+`the_exact_paths_are_unchanged`, `the_constants_change_the_answer_only_through_a_sigma_and_the_moments`). With the
+fixture regenerated on an AVX2 machine (24 November 2026) they fail, identically before and after the workspace split;
+the cause has not been diagnosed.
 
 ## Making an index
 

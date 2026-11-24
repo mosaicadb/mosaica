@@ -389,7 +389,7 @@ chapter cites them; paths are those of the chapter.
 | 5.9 | No model, no guarantee from first and second moments | [proved, unrefereed] | 5.3 | `theory.md` §3.3 |
 | 5.10 | Linear rules are tangents of the ζ-fan | [proved, unrefereed] | 5.3 | `theory.md` §3.4 |
 | 5.11 | Adaptive beats static (0.85 vs 0.70) on an example | [proved, unrefereed] | 5.4 | `theory.md` §4.1 |
-| 5.12 | Ceiling on adaptive policies; the gap's size is [sketch: gap named]; simulation [model] | [proved, unrefereed] | 5.4 | `theory.md` §4.2; `theory/sim.py` |
+| 5.12 | Ceiling on adaptive policies; the gap's size is [sketch: gap named]; simulation [model] | [proved, unrefereed] | 5.4 | `theory.md` §4.2; `research/visit-order/theory/sim.py` |
 | 5.13 | Margin identity and e^(−2δ) guarantee; sensitivity consequences | [proved, unrefereed] | 5.5 | `theory.md` §8, §5 |
 | 5.c | H's α_H as shrinkage of σ̂_c; simulation [model] | [sketch: gap named] | 5.5 | `theory.md` §5, §11 |
 | 5.14 | Invariance under q′ = bq + v | [proved, unrefereed] | 5.6 | `theory.md` §6.1 |

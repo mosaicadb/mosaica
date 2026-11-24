@@ -421,7 +421,7 @@ option was lost there. Only `--u8` went (by decision). The configuration change 
 (`--full-file`, `--cap`, `--cmp-order`, `--full-advice`, `--willneed` exist; `--int --gtab` no-ops), the reproduce
 blocks of threshold-db REPORT_CAPPED.md/REPORT_DISK.md (`--what`, `--sets`, `--cold`, `--read-modes`), crates/liminal/README.md's
 commands (`verify levels setup e2e filter`, `bytesq`, `dbcmp --thr`, `dbtopk --order`, `--scale`, `--clusters 40
-verify`), `bench/score.py`, `oracle.py`, `oracle_thr.py`, `research/early-experiments/report.py`, `threshold-db/plot*.py`, `topk/plot.py`,
+verify`), `bench/score.py`, `oracle.py`, `oracle_thr.py`, `report.py`, `threshold-db/plot*.py`, `topk/plot.py`,
 `crates/liminal/tools/cmp_e2e.py`, `fit.py` (only gained `--per-cluster`), the binary's name (`vexact`) after the lib/bin split.
 
 

@@ -1,7 +1,8 @@
 # LIMINAL research notes
 
-One set of notes for the mathematics of LIMINAL: what is proved, what is measured, what is open. The reports elsewhere
-on this branch stay as the record of how each result was reached; these notes are the place to read the result.
+One set of notes for the mathematics of LIMINAL: what is proved, what is measured, what is open. The studies in
+[`../research/`](../research/) stay as the record of how each result was reached; these notes are the place to read the
+result.
 
 ## Chapters
 

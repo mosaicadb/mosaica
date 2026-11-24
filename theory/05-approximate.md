@@ -269,7 +269,7 @@ realised V_π is feasible, which gives the inequality. A row of c in the top k b
 No adaptive policy beats the knapsack that is told τ_k in advance, and the static optimum is the same knapsack with
 g_c = E[G_c] in its place. The size of the gap is a [sketch: gap named]: in-model τ_k fluctuates by about
 σ̄/(ζ̄√k), which reorders only clusters whose 1/σ_c differ, but no bound on the reordering's cost is proved. In the
-synthetic simulation (`theory/sim.py`: K = 500, n_c log-normal around 2,000, k = 10, 300 queries a setting) the
+synthetic simulation (`research/visit-order/theory/sim.py`: K = 500, n_c log-normal around 2,000, k = 10, 300 queries a setting) the
 model-τ, true-τ, adaptive and exact-Bayes orders agree to 0.001 in mean recall when the model is right; with t₅ tails
 the true τ_k gains about 0.01 and the adaptive rule (5.4) below recovers most of it [model]. For monotone submodular
 surrogates such as the sum of the k best scores the adaptivity gap is at most 2 and tight (Bradac, Singla and Zuzic
@@ -308,7 +308,7 @@ range of ζ_c/σ_c there, and a wrong common shape with the right τ_k gives δ 
 (1 − w)·(pooled ln σ), with w = Var(ln σ)/Var(ln σ̂) the reliability, and a linear rule's smaller multiplier is shrinkage of σ̂_c towards a common
 value. The gap: the identification of H's α_H < 1 and its rad term with this shrinkage is an interpretation, not a
 derivation (`theory.md` §5, §11). It explains the measured multipliers (exact Σ_c 1.25, r = 16 about 0.75 to 1.0,
-r = 4 0.5). In `theory/sim.py` with 30% noise on σ̂ the raw ζ-order reaches 0.884 mean recall, the shrunk ζ-order 0.959
+r = 4 0.5). In `research/visit-order/theory/sim.py` with 30% noise on σ̂ the raw ζ-order reaches 0.884 mean recall, the shrunk ζ-order 0.959
 and the best linear rule 0.958 at ψ = 2 [model].
 
 ## 5.6 Invariance under a query shift

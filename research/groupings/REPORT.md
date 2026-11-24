@@ -321,7 +321,7 @@ path); the data files they read are listed in the README's "Data" section.
 - `scripts/measure.py`: all counts of sections 3.1–3.4. `MODE` (`pca` or a Σ_Q file), `DIAG`, `EPS`
   and `INDEX` select the basis, `NPROC` and `BQ` the parallelism.
 - `scripts/sigmaq.py` (Σ_Q from items, held-out prompts, and their mix), `offsets.py` (spectrum of
-  Σ_Q), `prep_m.py` (k-means in the M-norm), `research/early-experiments/report.py` and `compare.py` (tables),
+  Σ_Q), `prep_m.py` (k-means in the M-norm), `report.py` and `compare.py` (tables),
   `margin.py` (section 3.5), `band.py` (section 3.6).
 - `tables/`: the printed tables. `levels012.txt`, `level3.txt` (sections 3.1–3.2); `bases.txt`,
   `opt_*.txt`, `diag_text_e0.1.txt` (sections 3.3–3.4); `offsets.txt`; `margin.txt`, `band.txt`.

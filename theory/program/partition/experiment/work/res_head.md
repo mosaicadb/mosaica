@@ -18,7 +18,7 @@ n = 768), unless marked otherwise, with these common conditions:
   not a result, and is said so.
 
 Scripts: `lib.py` (all scores), `item12.py`, `item3.py`, `itemB.py`, `itemC.py`, `itemD.py`, `sweep.py`,
-`research/early-experiments/report.py` (tables), `diag_groups.py`; logs and score files in `work/` (ignored by git).
+`report.py` (tables), `diag_groups.py`; logs and score files in `work/` (ignored by git).
 
 ## Item 1. How far the built partition is from a fixed point (P1.6)
 
