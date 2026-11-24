@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="330" viewBox="0 0 720 330" font-family="Helvetica, Arial, sans-serif" font-size="12">
+<rect width="720" height="330" fill="#ffffff"/>
+<defs><clipPath id="c"><rect x="70" y="30" width="400" height="260"/></clipPath></defs>
+<rect x="70" y="30" width="400" height="260" fill="none" stroke="#bbb"/>
+<polygon points="70.0,186.2 470.0,77.9 470.0,155.4 70.0,263.8" fill="#DCE6F2" stroke="none" clip-path="url(#c)"/>
+<line x1="70.0" y1="225.0" x2="470.0" y2="116.7" stroke="#2F5D8A" stroke-width="1.5" clip-path="url(#c)"/>
+<line x1="70.0" y1="225.0" x2="470.0" y2="176.6" stroke="#888" stroke-dasharray="3 3" clip-path="url(#c)"/>
+<line x1="70.0" y1="138.3" x2="470.0" y2="138.3" stroke="#B23B3B" stroke-width="2" clip-path="url(#c)"/>
+<line x1="70.0" y1="186.2" x2="470.0" y2="77.9" stroke="#2E7D32" stroke-width="2" clip-path="url(#c)"/>
+<text x="70.0" y="305.0" text-anchor="middle" fill="#777" font-size="10">0</text>
+<text x="150.0" y="305.0" text-anchor="middle" fill="#777" font-size="10">1</text>
+<text x="230.0" y="305.0" text-anchor="middle" fill="#777" font-size="10">2</text>
+<text x="310.0" y="305.0" text-anchor="middle" fill="#777" font-size="10">3</text>
+<text x="390.0" y="305.0" text-anchor="middle" fill="#777" font-size="10">4</text>
+<text x="470.0" y="305.0" text-anchor="middle" fill="#777" font-size="10">5</text>
+<text x="270.0" y="322.0" text-anchor="middle" fill="#333">height ζ_c(t) of the threshold above the cluster mean, in σ_c</text>
+<text x="64.0" y="272.3" text-anchor="end" fill="#777" font-size="10">−2</text>
+<text x="64.0" y="229.0" text-anchor="end" fill="#777" font-size="10">0</text>
+<text x="64.0" y="185.7" text-anchor="end" fill="#777" font-size="10">2</text>
+<text x="64.0" y="142.3" text-anchor="end" fill="#777" font-size="10">4</text>
+<text x="64.0" y="99.0" text-anchor="end" fill="#777" font-size="10">6</text>
+<text x="64.0" y="55.7" text-anchor="end" fill="#777" font-size="10">8</text>
+<text x="22" y="160.0" fill="#333" text-anchor="middle" transform="rotate(-90 22 160.0)">error e/σ̂ of a neighbour at t</text>
+<rect x="495" y="44" width="26" height="12" fill="#DCE6F2" stroke="#2F5D8A"/>
+<text x="529.0" y="54.0" text-anchor="start" fill="#333" font-size="11">neighbours: e/σ̂ ≈ m·ζ + √ϑ·g, m = 1,</text>
+<text x="529.0" y="68.0" text-anchor="start" fill="#333" font-size="11">band g within ±2 (ϑ = 0.8)</text>
+<line x1="495" y1="102" x2="521" y2="102" stroke="#888" stroke-dasharray="3 3"/>
+<text x="529.0" y="106.0" text-anchor="start" fill="#333" font-size="11">uncorrelated normal model: slope</text>
+<text x="529.0" y="120.0" text-anchor="start" fill="#333" font-size="11">√(1 − ϑ) (Prop. 5.30), refuted</text>
+<line x1="495" y1="154" x2="521" y2="154" stroke="#B23B3B" stroke-width="2"/>
+<text x="529.0" y="158.0" text-anchor="start" fill="#333" font-size="11">plain rule e ≤ ψσ̂, ψ = 4: misses</text>
+<text x="529.0" y="172.0" text-anchor="start" fill="#333" font-size="11">neighbours high above their mean</text>
+<line x1="495" y1="206" x2="521" y2="206" stroke="#2E7D32" stroke-width="2"/>
+<text x="529.0" y="210.0" text-anchor="start" fill="#333" font-size="11">rule (5.8): e ≤ (ζ + ψ0·√ϑ)σ̂, ψ0 = 2:</text>
+<text x="529.0" y="224.0" text-anchor="start" fill="#333" font-size="11">the same margin at every height</text>
+<text x="495.0" y="268.0" text-anchor="start" fill="#555" font-size="11">Measured slopes m: 0.92 to 1.24</text>
+<text x="495.0" y="282.0" text-anchor="start" fill="#555" font-size="11">(five indexes, §5.9a.2)</text>
+</svg>

@@ -1,129 +1,137 @@
 # 3. The randomised levels: the error law, the guarantee, the constants
 
-A randomised level codes the error that the deterministic prefix leaves, after a Haar rotation drawn from the build's
-seed ω. Because the rotation is random, the direction of each block's coding error is uniform on a sphere, and the
-failure probability of an interval built on that error is known exactly. This chapter gives that law (section 3.2),
-the tails it implies (3.3), what a probability over ω does and does not promise (3.4), the guarantees for k-nearest-
-neighbour (k-NN) queries (3.5) and for threshold sets (3.6), and the confidence constants that turn a guarantee into a
-half-width (3.7). Sections 3.8 to 3.10 give the measured effect of the constants, the constants the index uses, and the
-prior work the chapter builds on. Four lettered sections were added later: §3.2a says what a rounded copy of the
-rotation on the query side costs, §3.4 ends with what the law needs of the rotation and what the seed's width means,
-§3.6a corrects R9 on the union over N items, and §3.7a gives a lower bound for the confidence constant in one block.
-Chapter 1 treats the deterministic certificates in front of these levels, and chapter 5 the approximate mode that
-reuses their intervals.
+The deterministic levels of chapter 1 bound the unread part of a score for every query and every row, and they pay for
+it: a bound that can never fail must cover the error's worst direction. After 32 bytes a row moves to four
+**randomised levels**, whose intervals may fail, but only with a small probability over the build's seed ω. This
+chapter asks how narrow such an interval can be, and how the failure probabilities of many intervals add up to the
+guarantee of chapter 0: Pr_ω[S(t) ⊆ R ⊆ S(t − d)] ≥ 1 − ε for the whole answer.
 
-## Local symbols
+**What a randomised level stores.** The error the deterministic prefix leaves is split into four blocks. A row's block
+y_j is multiplied by a rotation R_j drawn from ω under the Haar measure (the uniform law on rotations), and the rotated
+vector R_j y_j is coded: the row stores a codeword ō_j and a few scalars, namely ‖y_j‖, the estimator's scale κ_j and
+tan φ_j, with φ_j the angle between ō_j and R_j y_j. The query rotates its own offset Δ_j by the same R_j and reads an
+estimate of Δ_j·y_j from the code (§3.1).
 
-Chapter 0's symbols hold. This chapter adds the following.
+**Why the rotation helps.** The decoded estimate ŷ_j = κ_j·R_jᵀō_j is scaled so that its component along y_j is exact.
+Its error E_j is therefore orthogonal to y_j, and its length A_j = ‖y_j‖·tan φ_j is stored. Its direction is uniform on
+the unit sphere of y_j^⊥, whatever the code, because rotating the whole picture about y_j changes neither the code nor
+the Haar law (Lemma 3.1, figure 3.1). For a query offset fixed independently of ω, the unknown part of the score is
+then A_j·‖P_{y⊥}Δ_j‖ times one coordinate U_j of a uniform unit vector in ℝ^(d_j), with d_j = n_j − 1: a law known
+exactly, with variance 1/d_j.
 
-| Symbol | Meaning |
-|---|---|
-| ō_j | the codeword stored for block j, in rotated coordinates; any function of R_j y_j |
-| ŷ_j, E_j | the block's estimate (‖y_j‖²/⟨ō_j, R_j y_j⟩)·R_jᵀō_j and its error E_j = ŷ_j − y_j |
-| u_j | the unit vector with E_j = A_j u_j |
-| b_j | ‖y_j‖·‖Δ_j‖, the Cauchy–Schwarz bound on block j's contribution |
-| v_j, v, Ê | the true contribution Δ_j·y_j, the total v = Σ_j v_j, and its estimate |
-| w_j | a share a_j²/(d_j·sd²), so Σ_j w_j = 1; c(w) = H_δ(a)/sd at shares w |
-| δ_d(c) | Pr[U ≥ c/√d] for U one coordinate of a uniform unit vector in ℝ^d: the one-sided tail at c sd; δ(c) when d is fixed |
-| c(E) | the constant with E·δ(c) = ε, a union over E one-sided events |
-| Θ, ξ | Θ = Σ_j d_j/tan²φ_j; ξ = c/√Θ, which is c·tan φ/√d for one block |
-| 𝒯_k, s_k | the true top k of the visible set (ties broken by id) and the true k-th score (τ_k of chapter 0) |
-| 𝒰 | a set of (item, level) pairs |
-| U₀, N₀ | the visible items that reach a randomised level, and their number |
-| c_in, c_ex | the constants of lower bounds (certify in) and of upper bounds (exclude) |
-| sd_ℓ(x) | item x's error sd at level ℓ |
-| n_q, B_z | the number of queries a client issues; the bits of side information it observes |
-| k_W, k′ | the dimension of a subspace W; the number of sign bits of the sub-bit sketch |
-| ρ | the correlation of one item's errors at two levels |
-| Λ_d | the log moment generating function of U in ℝ^d |
-| J | the number of blocks coded at a level |
-| ω_m | the volume of the unit ball of ℝᵐ, always subscripted; bare ω is the seed |
-| p_x | an item's distance from t in units of its scale (T4's b and T5's p in the second pass) |
-| d (unsubscripted, in §3.2, §3.3, Theorem 3.11, δ_d, §3.6a and §3.7a) | the degrees of freedom of a single block, d_j with j dropped; in §3.6a and §3.7a the block lives in ℝ^(d+1) and its unit sphere is S^d; where §3.4 and §3.6 speak of a tolerance d, d is chapter 0's tolerance |
-| m, s (Propositions 3.2 and 3.3) | the dimension of a sphere's space and a tail level; elsewhere m is a centre and s(x) a score, as in chapter 0; in §3.7a m is the number of grid points of Lemma 3.41 |
-| ζ_d(δ), ζ, ζ₀ (§3.6a, §3.7a) | the upper δ-quantile of U in ℝ^d, Pr[U ≥ ζ_d(δ)] = δ, so ζ_d(δ)·√d is the one-block constant c with δ_d(c) = δ; ζ₀ is a smaller trial value. The confidence track writes q and q₀ |
-| T_d(x) | Pr[U ≥ x] for U one coordinate of a uniform unit vector in ℝ^d, equal to 1 below −1 and 0 above 1; T_d(c/√d) = δ_d(c). The subscript d distinguishes it from T(a; x) |
-| **c**, B, ν (§3.6a, §3.7a) | the stored message of one block of an item, one of M = 2^B values; ν = B/d, the rate in bits per degree of freedom (the track writes c and R) |
-| 𝒞, x₀, Δ′ | a codebook; the decoded direction Rᵀ·(codeword), a unit vector; the rotated query offset R·Δ (per block, Δ′_j) |
-| Ω_d(θ), C_d | the normalised measure of a cap of angle θ on S^d; C_d = Γ((d+1)/2)/(√π·Γ(d/2)) (the track writes κ_d) |
-| θ, θ_ν | a cap angle; sin θ_ν = 2^(−ν), so tan θ_ν = (4^ν − 1)^(−½) (the track writes θ_R) |
-| 𝓛, ŷ, κ, h₁, e_∥, e_⊥ (§3.7a) | the class of schemes with estimate Δ·ŷ(**c**, ω) and half-width h₁(**c**, ω)·‖Δ‖; κ = ‖ŷ‖; with e = ŷ − y, e_∥ = e·y and e_⊥ = ‖ŷ − (ŷ·y)y‖ (the track writes η, a and b) |
-| ŝ, h (§3.7a) | a scheme's estimate of Δ·y and its half-width, any functions of (**c**, Δ, ω) in the model; Ê keeps its meaning, the unbiased estimate Δ·x₀/cos φ |
-| W_ζ(φ) | ζ·tan φ/√(1 + ζ²tan²φ) for φ < π/2, and 1 for φ ≥ π/2 (the track writes H_q) |
-| ξ² (§3.7a) | ζ²·tan²φ, which is Theorem 3.11's ξ² for one block of unit norm (the track writes k) |
-| v (§3.6a, §3.7a) | Δ·y for ‖y‖ = ‖Δ‖ = 1, the latitude of the query relative to the item (the track writes s); it is §3.5's v in these units; in Lemma 3.41, v_i are grid latitudes, not block contributions |
-| ψ_m | the half-spacing π/(2(m − 1)) of the grid of Lemma 3.41 (the track writes ε_m) |
-| w*, R_cert, R_sd | the least mean half-width in 𝓛 at rate ν, and the rates a certificate and a standard deviation of a given size need (§3.7a) |
-| F_i, p(ω), p̄, π₂ (§3.6a) | item i fails; p(ω) = Pr[F_i given ω]; p̄ = E p(ω); π₂ = E p(ω)² = Pr[F_1 ∩ F_2] |
-| λ (§3.6a) | M·Ω_d(θ), the expected number of codewords within θ of an item (the track writes Λ) |
-| I₀(θ), I(θ) | the pair terms of Lemma 3.31 from its steps (c) and (c′) (the track writes J); the bare subscripted I_{1−s²} of §3.3 is the incomplete beta function |
-| χ (Lemma 3.32 only) | the cosine of the angle between two items' error components; chapter 0's hazard rate does not appear here |
-| I*(θ), τ, G_i (Lemma 3.31) | either pair term I₀ or I; τ = −Δ′·c′ for a codeword c′, not chapter 0's τ_k; G_i(c′) the event that item i fails through codeword c′ |
-| n, μ, T_F, v′, g′, t′, B_s, S (§3.4's last part) | the block's number of positions, with d = n − 1; a law on O(n), and in Theorem 3.43 the seed's law; the Funk transform; Rb; the codebook's error field; a query norm; the seed's bits; its number of equally likely values (S(t) of chapter 0 is not used there) |
-| L(x), C′_d, c₀ (Corollary 3.44's proof only) | −ln(1 − x²); Γ(d/2)/(√π·Γ((d − 1)/2)); a constant with ζ ≥ c₀/√d; elsewhere L is the number of levels |
-| ϑ, ζ(u), θ(u) (Corollary 3.45) | the share of exceptional mass given to the tail (the track writes ρ); the quantile and cap angle at level u |
-| ĉ, φ̂, ξ̂, κ̂, g, t̄, ϵ_g, ê_∥, ê_⊥ (Propositions 3.36 and 3.47) | cos φ rounded down on the grid; arccos ĉ; ζ·tan φ̂; the scale from ĉ; cos φ/ĉ; √(1/ĉ² − 1); the bias moved by rounding (the track writes ζ); e_∥ and e_⊥ at φ̂ |
-| 𝓔₁ (Proposition 3.48) | the one-sided event {−U ≤ ζ} (the track writes E₁, which here is block 1's error) |
-| R̃_j, ρ_R,j, η_R,j, dk_j (§3.2a) | a rounded copy of the rotation R_j held for queries; a bound on ‖R̃_j − R_j‖₂; a bound on the relative error of the computed product; the relative rounding of the decoded κ_j (`dk` in the kernel) |
-| D_ℓ | the number of items still undecided after level ℓ (chapter 1's D_ℓ, a level's weights, does not appear here) |
-| K (Proposition 3.17 and its rule) | the factor 2/(1 − 2δ(c)); in the certificate method, K is a grid resolution; chapter 0's cluster count K does not appear here |
-| M, M_j | the number of subspaces in a union (after Theorem 3.5) and the caps of Theorem 3.15; in §3.4's last part, §3.6a and §3.7a, M is the number of messages or codewords of a block (and of a density ratio in Theorem 3.26); chapter 0's metric M does not appear here |
-| G | the event of Theorem 3.14, and the surge referee's gap in S(t + G) ⊆ R ⊆ S(t − G) (§3.6); chapter 0's group count G does not appear here |
-| β, P | the scale bracket and the set of near items of Theorem 3.16 |
-| η | a slack: the radial-error and floating-point slacks after Lemma 3.1, and the lattice step of the certificate method (chapter 1's item scale η does not appear here); η_g is the ratio of a geometric grid for a stored scalar (§3.7a), and η_R,j is defined above |
-| β_j, ν_j, θ, ϱ_j, C (Theorem 3.21 only) | block norms, the mean Beta factors, the constant with s ≤ θ·√(d_Σ)·sd, the norm shares in the proof, and the normalising constant of U_D |
-| F (Theorem 3.22 only) | the function v ↦ H_δ(√(v_1 d_1), …)²; F with a subscript is an event, and chapter 0's F = Σᵢ √γᵢ does not appear here |
+![Figure 3.1: the coding error of one block, and the intervals it allows (d = 255, one-sided δ = 2.5·10⁻¹⁹)](fig/3-error-law.svg)
 
-The sources write m_b (consolidated proofs) or m (level-0 report) for d_j; the level-0 report's single block spans all
-n dimensions, so its m is n − 1, and its w_j is ‖Δ‖ = ‖q − αm‖. The second pass writes delta(c) for δ(c). "Two-sided"
-means the budget δ = ε/(2NL) per side, which the code used before the third pass; "one-sided" means δ = ε/(NL) on the
-harmful side only.
+**From the law to an interval.** The level's error is Σ_j a_j U_j, with standard deviation at most sd (chapter 0,
+§0.5). An interval of half-width c·sd about the estimate fails on a given side with probability at most δ once c is
+large enough that T(a; c·sd) ≤ δ. A bound that never fails needs √d_j·sd for one block, the length of the error times
+‖Δ_j‖. The randomised interval needs about 7 to 9 sd, so at a million rows it is 1.4 to 2 times narrower on the
+index's blocks (√d_j = 9.7 to 16.9), and the gain grows with the block.
 
-## 3.1 The randomised levels as built
+**From events to the answer.** Each (row, level) pair whose interval is used is one event, and a wrong answer needs some
+event to fail on its harmful side (Proposition 3.9). The union bound then gives the answer-level guarantee with
+δ = ε/(number of events). For exact k-nearest-neighbour (k-NN) queries only the upper bounds of the k true neighbours
+count, k·L events (Theorem 3.10). For a threshold set every row that reaches a randomised level counts, and the index
+takes δ = ε/(N·L) one-sided (Theorem 3.13, §3.9). Because the tail falls like exp(−c²/2) or faster, the union over N
+rows costs about 2·ln N in c²: against a single row it adds 1.3 to 1.8 to c at a million rows (figure 3.2). Two limits frame this: the probability is
+over ω for a query fixed before ω is drawn (§3.4), and no per-item rule escapes the union over N except by making its
+failures fall together on a few seeds (§3.6a).
 
-The index has L = 4 randomised levels ending at 56, 96, 160 and 256 bytes per item (design/system.md section 2.1). They code
-the profile-weighted error the 32-byte deterministic prefix leaves, split into four blocks at 1/8, 7/24 and 5/8 of n:
-96, 128, 256 and 288 coordinates at n = 768, so d_j = 95, 127, 255, 287. Each block has its own Haar rotation drawn
-from ω and shared by every group. Each rotated coordinate is coded as a nested binary expansion whose rate only rises
-from one level to the next. The first randomised level stores ‖y_j‖ per block in 8 bits, and each rise of a block
-stores the estimator's scale κ_j and tan φ_j, both rounded up against fitted tables. A survivor's half-width at level ℓ
-is
+![Figure 3.2: the constant against the number of events in the union [computed from the exact tail of §3.3]](fig/3-union-constant.svg)
+
+**The parts.**
+
+- *The law (§3.1–3.3).* What a level stores, Lemma 3.1 and the conditions for using it, a rounded copy of the rotation
+  on the query side (§3.2a), and the tails.
+- *What the probability means (§3.4).* Adaptive clients, leakage, randomised decoders, what the law needs of the
+  rotation's distribution, and the seed as built.
+- *The guarantee (§3.5–3.6a).* The events an exact k-NN answer and a threshold set must pay for, and whether the union
+  over N is necessary.
+- *The constants (§3.7–3.9).* The constant for a level with several blocks, its measured effect, and the constants the
+  index uses.
+- *A lower bound (§3.7a).* For one block, the least mean half-width any δ-valid rule in a natural class can have at a
+  given number of bits.
+
+**Map of results.**
+
+| Section | Question | Results |
+|---|---|---|
+| §3.1 | What does a level store, and what half-width does a query use? | a description |
+| §3.2 | What is the law of the coding error? | Lemma 3.1, with the conditions for its use |
+| §3.2a | Can the query use a rounded copy of the rotation? | Proposition 3.25; the build rule |
+| §3.3 | How heavy is the tail? | Propositions 3.2–3.4; Theorem 3.5 |
+| §3.4 | What does a probability over ω promise? | Theorems 3.6–3.8; Proposition 3.9; Theorem 3.26; Propositions 3.27, 3.28 |
+| §3.5 | Which events must an exact k-NN answer pay for? | Theorems 3.10–3.12 |
+| §3.6 | Which events must a threshold set pay for? | Theorems 3.13–3.16; Proposition 3.17 |
+| §3.6a | Can a per-item rule avoid the union over N? | Theorem 3.29; Corollary 3.30; Lemmas 3.31, 3.32; Theorem 3.33 |
+| §3.7 | What constant does a level with several blocks need? | Theorems 3.18–3.23; Proposition 3.24; R9, R10 |
+| §3.7a | What must any rule pay in one block? | Lemmas 3.34, 3.39–3.42, 3.49; Propositions 3.35–3.37, 3.46–3.48; Theorems 3.38, 3.43; Corollaries 3.44, 3.45, 3.50 |
+| §3.8 | What do the constants save? | measurements |
+| §3.9 | Which constants does the index use? | a description; the rule for N |
+| §3.10 | Prior work | |
+
+Results are numbered in the order they entered the chapter, so Propositions 3.25 to 3.50 sit in the lettered sections
+and in the second half of §3.4. R1 to R10 are the results of the third constants pass, and Theorems 3.18 to 3.24 carry
+both names. Unless a passage says otherwise, "the index" is chapter 0's (1M BioCLIP-2, n = 768), ε = 10⁻⁹, and a
+"one-sided" budget is δ = ε/(N·L) on the harmful side of each event only, while "two-sided" is δ = ε/(2NL) per side,
+which the code used before the third pass. The symbols this chapter adds are listed at its end. Chapter 1 treats the
+deterministic levels in front of these, and chapter 5 the approximate mode that reuses their intervals.
+
+## 3.1 What a randomised level stores
+
+This section describes the levels and the half-width a query uses; the rest of the chapter justifies the half-width and
+chooses its constant.
+
+The index has L = 4 randomised levels, ending at 56, 96, 160 and 256 bytes per row. They code the error that the
+32-byte deterministic prefix leaves, weighted by the profile of chapter 1, §1.2, and split into four blocks at 1/8, 7/24
+and 5/8 of n: 96, 128, 256 and 288 coordinates at n = 768, so d_j = 95, 127, 255, 287. Each block has its own Haar
+rotation drawn from ω and shared by every group. Each rotated coordinate is coded as a nested binary expansion whose
+rate only rises from one level to the next, so a level refines the codes before it, and a block may be uncoded at the
+first levels. The first randomised level stores ‖y_j‖ per block in 8 bits, and each rise of a block's rate stores the
+estimator's scale κ_j and tan φ_j, both rounded up against fitted tables. A survivor's half-width at level ℓ is
 
     h = (c_ℓ·sd + deterministic terms)·(1 + 10⁻⁶),   sd² = Σ_j (‖y_j‖·tan φ_j·‖Δ_j‖)²/d_j,
 
-where the deterministic terms cover the prefix's error, table and κ rounding, floating-point evaluation and, for a block
-not yet coded, ‖y_j‖·‖Δ_j‖ by Cauchy–Schwarz (chapter 1 §1.4 describes the codes and these terms). An item is taken in when its lower bound reaches t and left out when its
-upper bound is below t. Items undecided after 256 bytes are scored from their f16 vector (design/system.md section 2.2).
+the sum running over the coded blocks. c_ℓ is the level's confidence constant (§3.7, §3.9). The deterministic terms
+cover the prefix's error, table and κ rounding, floating-point evaluation and, for a block not yet coded, ‖y_j‖·‖Δ_j‖ by
+Cauchy–Schwarz (chapter 1, §1.4 describes the codes and these terms). A row is taken in when its lower bound reaches t
+and left out when its upper bound is below t. Rows undecided after 256 bytes are scored from their f16 vector. This is
+the **plain rule**; §3.5 gives a narrower, self-normalised interval.
+
+*Status and sources.* `design/system.md` section 2.1 (the levels and the half-width) and section 2.2 (the final read).
 
 ## 3.2 The error law
 
-**Lemma 3.1 (Lemma 8 of the consolidated proofs).** Let y be an item's block, R a Haar rotation, ō any codeword that is
+This section proves that after a Haar rotation the direction of a block's coding error is uniform, whatever the code,
+and lists what an implementation must respect for the proof to apply.
+
+Let y be a row's block of n_j positions, R a Haar rotation of ℝ^(n_j), and ō a codeword chosen from Ry. The decoder
+rotates the codeword back and rescales it so that its component along y is exact. What is left is the error.
+
+**Lemma 3.1** (the error law). [proved, refereed] Let y be an item's block, R a Haar rotation, ō any codeword that is
 a function of Ry, φ the angle between ō and Ry, and ŷ = (‖y‖²/⟨ō, Ry⟩)·Rᵀō. The error E = ŷ − y is orthogonal to y, has
 norm A = ‖y‖·tan φ, and E = A·u with u uniform on the unit sphere of y^⊥ and independent of A. This holds for any
 codebook.
 
 *Proof.* ⟨ŷ, y⟩ = ‖y‖², so E ⟂ y and ‖E‖ = ‖y‖·tan φ. Let O be a rotation fixing y. Then R·Oᵀ is Haar and maps y to Ry,
-so it gives the same code and the same A, and its estimate is O·ŷ. So, conditional on Ry, the law of E is invariant
-under every rotation fixing y. ∎
+so it gives the same code and the same A, and its estimate is O·ŷ (so its error is O·E, since Oy = y). So, conditional
+on Ry, the law of E is invariant under every rotation fixing y. ∎
 
-[proved, refereed] `research/proofcheck/CONSOLIDATED_PROOFS.md` section 5; `research/design-studies/surge/referee.txt` section 2.
+The consequence for a query is what the chapter uses. For a query weight Δ_j fixed independently of ω, Lemma 3.1 gives
+Δ_j·E_j = A_j·‖P_{y⊥}Δ_j‖·U_j, with U_j one coordinate of a uniform unit vector in ℝ^(d_j). Blocks with separate rotations
+have independent U_j given the A_j. Since ‖P_{y⊥}Δ_j‖ ≤ ‖Δ_j‖ and E U_j² = 1/d_j, sd² bounds the variance of the level's
+error, with equality when every Δ_j is orthogonal to y_j. The row stores A_j, so the query knows the scale of its
+error and only the sign and size of U_j are random.
 
-For a query weight Δ_j fixed independently of ω, Lemma 3.1 gives Δ_j·E_j = A_j·‖P_{y⊥}Δ_j‖·U_j, with U_j one coordinate
-of a uniform unit vector in ℝ^(d_j). Blocks with separate rotations have independent U_j given the A_j. Since
-‖P_{y⊥}Δ_j‖ ≤ ‖Δ_j‖ and E U_j² = 1/d_j, sd² bounds the variance of the level's error, with equality when every Δ_j is
-orthogonal to y_j.
-
-The referees attach conditions to the lemma's use, because its proof needs the code to be a function of the item's own
-rotated vector and of nothing else that depends on ω (`research/design-studies/surge/referee.txt` section 2,
-`research/design-studies/bounds3/referee/REFEREE.txt` item 3).
+**Conditions for using the lemma.** The proof needs the code to be a function of the item's own rotated vector and of
+nothing else that depends on ω. The referees attach these conditions.
 
 - A grid step fitted on 20,000 rotated items, as `lawcheck.py` and `lvl0c.py` did, makes the codebook depend on ω
   through other items. The referee could not make this show at n = 8, but it is unproved. The repair is a per-item
   scale, or a union over the 13 grid values (c = 6.25 / 6.69 / 6.90 at n = 100 / 256 / 768).
-- An estimator scale derived from rounded scalars adds a radial error (f′/f − 1)·Ê, which a width rounded up does not
-  cover when the residual is nearly parallel to the offset and Ê is negative. At n = 8, |v|/b = 0.995 and a one-byte
-  cos φ, upper-bound failures ran at 1.1 to 4 times the exact law (`lawmc3.py`). The repair adds η·|Ê| with
-  η ≥ |1 − f/f′|, or brackets 1/f.
+- An estimator scale derived from rounded scalars (f′ in place of the true scale f, the κ of §3.1) adds a radial error
+  (f′/f − 1)·Ê, which a width rounded up does not cover when the residual is nearly parallel to the offset and Ê is
+  negative. At n = 8, |v|/b = 0.995 and a one-byte cos φ, upper-bound failures ran at 1.1 to 4 times the exact law
+  (`lawmc3.py`). The repair adds η·|Ê| with η ≥ |1 − f/f′|, or brackets 1/f.
 - With scalars calibrated on other rotated items, U_j is not uniform conditional on the scalars. The argument that holds
   is pointwise: the true a is a function of the item's own rotated vector, and h ≥ H_δ(a) holds pointwise when h is
   non-decreasing in ā and ā ≥ a.
@@ -135,28 +143,41 @@ rotated vector and of nothing else that depends on ω (`research/design-studies/
 - Haar is a model of a pseudo-random rotation from a 64-bit seed, so probabilities near 2^−64 mean nothing. The
   one-sided budget at N = 10⁹ and L = 4 is 2.5·10⁻¹⁹ per event, about 2^−62 (`research/design-studies/bounds3/REPORT.txt` section 8).
 
-The law has been checked on data [measured]. Over 5.8·10⁷ nytimes (d = 255) and 4.7·10⁷ glove (d = 99) query-item pairs
-with 1- and 2-bit codes, z = (v − Ê)/(sd·‖P_{y⊥}Δ‖) has standard deviation 0.9999–1.0000, and its tail follows the
-sphere, not the Gaussian (`research/design-studies/surge/level0/lawcheck.py`):
+§3.4 corrects the reading of the last bullet (Editor's query 16), and §3.2a applies the fourth to a rounded copy of the
+rotation on the query side.
+
+*Status and sources.*
+
+- Lemma 3.1 is Lemma 8 of the consolidated proofs (`research/proofcheck/CONSOLIDATED_PROOFS.md` section 5), checked in
+  `research/design-studies/surge/referee.txt` section 2 (see Editor's query 1).
+- The conditions: `research/design-studies/surge/referee.txt` section 2 and `research/design-studies/bounds3/referee/REFEREE.txt`
+  item 3.
+
+*Measured* [measured]. On real data the standardised error has the sphere's law, not a Gaussian's.
+
+- Over 5.8·10⁷ nytimes (d = 255) and 4.7·10⁷ glove (d = 99) query-item pairs with 1- and 2-bit codes,
+  z = (v − Ê)/(sd·‖P_{y⊥}Δ‖) has standard deviation 0.9999–1.0000, and its tail follows the sphere, not the Gaussian
+  (`research/design-studies/surge/level0/lawcheck.py`):
 
 | | Pr[\|z\| > 3]: measured / law / Gaussian | Pr[\|z\| > 4]: measured / law / Gaussian |
 |---|---|---|
 | nytimes | 2.53·10⁻³ / 2.54·10⁻³ / 2.70·10⁻³ | 5.01·10⁻⁵ / 5.06·10⁻⁵ / 6.33·10⁻⁵ |
 | glove | 2.30·10⁻³ / 2.30·10⁻³ / 2.70·10⁻³ | 3.3–3.6·10⁻⁵ / 3.38·10⁻⁵ / 6.33·10⁻⁵ |
 
-At n = 8, with 3 and 4 million rotations and 1- and 3-bit codes, the one-sided frequencies at s = 0.3 to 0.9 lay within
-2.8 standard errors of the law. On the 50k BioCLIP-2 index the standardised error has kurtosis 2.988, the value the
-block law predicts, 3 − 6·Σ_j w_j²/(d_j + 2) (`research/design-studies/bounds3/scale_check.py`).
+- At n = 8, with 3 and 4 million rotations and 1- and 3-bit codes, the one-sided frequencies at s = 0.3 to 0.9 lay
+  within 2.8 standard errors of the law.
+- On the 50k BioCLIP-2 index the standardised error has kurtosis 2.988, the value the block law predicts,
+  3 − 6·Σ_j w_j²/(d_j + 2) (`research/design-studies/bounds3/scale_check.py`).
 
 ## 3.2a A rounded copy of the rotation on the query side
 
 The dense Haar matrices are 9.93 MB in f64 at n = 2,048, and a query reads them once per group. This section shows
 that the query may use a copy rounded to f32 or int16 while the build keeps encoding against the f64 matrix, and that
-the cost is a deterministic term added to the half-width, with the constant unchanged. The source is the rotations
-track, `theory/program/rotations/CLAIMS.md` section E, and its referee, `theory/program/rotations/referee/referee-1.md`
-section "E1, E2"; the track's ρ and η are written ρ_R and η_R here.
+the cost is a deterministic term added to the half-width, with the constant unchanged. The point is that the codeword
+and its scalars are computed from the exact product R_j·y_j, so Lemma 3.1 still applies to them, and the query's
+rounding only perturbs the inner product it forms, by an amount Cauchy–Schwarz bounds.
 
-**Proposition 3.25 (E1 of the rotations track; the allowance).** Let the build encode block j against R_j as now:
+**Proposition 3.25** (the allowance). [proved, refereed] Let the build encode block j against R_j as now:
 z = R_j·y_j, ō = 𝒞(z), and κ_j and tan φ_j computed from (ō, z). Let the query hold any matrix R̃_j and compute x̃, its
 floating-point value of R̃_j·Δ_j. Let ρ_R,j ≥ ‖R̃_j − R_j‖₂ and η_R,j ≥ ‖x̃ − R̃_jΔ_j‖/‖Δ_j‖. Then
 
@@ -171,17 +192,15 @@ The exact estimate's error is untouched, because ō, κ_j and tan φ_j are funct
 applied to R_j. sec φ_j is computed from the stored tan φ_j and ‖y_j‖, both rounded up, and the term increases in each.
 The share is ‖y_j‖ sec φ_j·ρ_R,j·‖Δ_j‖ divided by c·‖y_j‖ tan φ_j·‖Δ_j‖/√d_j. ∎
 
-[proved, refereed] `theory/program/rotations/CLAIMS.md` E1; referee "E1, the inequality: no error found". The bound is
-pointwise in ω, so it may use a ρ_R,j computed from the realised matrices. The referee attacked it by simulation with the worst query
-for each item, Δ ∝ (R̃ − R)ᵀō: the change of the estimate reached 0.52 to 0.58 of the allowance and never exceeded it
-(300 items, n_j = 256 and 768, depths 1, 4 and 8, f32 and int16) [model; `ref_e.py`]. So the allowance is
-within a factor 2 of attained.
+The bound is pointwise in ω, so it may use a ρ_R,j computed from the realised matrices. It is within a factor 2 of
+attained: with the worst query for each item, Δ ∝ (R̃ − R)ᵀō, the change of the estimate reached 0.52 to 0.58 of the
+allowance and never exceeded it (300 items, n_j = 256 and 768, depths 1, 4 and 8, f32 and int16) [model; the referee's
+simulation, `ref_e.py`].
 
 **The build rule.** The build must go on encoding against its f64 matrix: it must not encode against R̃_j, or derive κ_j
 or tan φ_j from a product with R̃_j. Otherwise the codeword is a function of R_j·y_j + (R̃_j − R_j)·y_j, and R̃_j − R_j is a
 function of R_j not carried by R_j·y_j, so Lemma 3.1's premise fails. Proposition 3.25 puts no condition on R̃_j itself.
-The referee asked whether the rule is necessary, and found it exact for int16 and int8 and overstated for f32
-(referee, "Is 'the build must not encode against R̃' necessary?").
+The referee asked whether the rule is necessary, and found it exact for int16 and int8 and overstated for f32.
 
 - For the exact law it is necessary. With a grid as coarse as the entries (step 1/8 at n_j = 64) and the one-bit code
   taken from R̃y, the standardised error had mean +0.046 (90 standard errors) and Pr[> 2 sd] = 0.0234 against the law's
@@ -198,6 +217,41 @@ The referee asked whether the rule is necessary, and found it exact for int16 an
 
 So the rule as stated is the simple sufficient one, and it costs nothing, because the build regenerates the f64 matrix
 from the seed and no query reads it.
+
+**What a rounded copy costs** (E2 of the rotations track) [computed, `theory/program/rotations/e_rounding.py`,
+`out_e.txt`: one Haar matrix per size; entries rounded to nearest; the integer formats use one scale, the largest entry;
+ρ_R the Schatten bound of order 128; floating point, not interval-verified; the referee reproduced the f32 and int16
+rows at n_j = 256 and 768 on their own matrices and code, and did not check int8 or the other sizes]. The built code's
+rms tan φ at depths 1 to 8 is 0.754,
+0.365, 0.194, 0.105, 0.056, 0.029, 0.015, 0.0076 (uniform directions, n_j = 256). Allowance in Proposition 3.25's form, as a
+percentage of c·sd at c = 7.8 and the rms tan φ:
+
+| Block n_j | f32: ρ_R; share at depths 1 / 4 / 8 | int16: ρ_R; share at depths 1 / 4 / 8 |
+|---|---|---|
+| 256 (track) | 5.0·10⁻⁸; at most 0.0014% | 8.9·10⁻⁵; 0.030 / 0.18 / 2.4% |
+| 256 (referee) | 5.10·10⁻⁸; 0.000017 / 0.00010 / 0.0014% | 7.4·10⁻⁵; 0.025 / 0.145 / 2.0% |
+| 768 (track) | about 5·10⁻⁸; at most 0.0024% | 8.3·10⁻⁵; 0.049 / 0.28 / 3.9% |
+| 768 (referee) | 5.15·10⁻⁸; 0.000030 / 0.00017 / 0.0022% | 8.2·10⁻⁵; 0.049 / 0.27 / 3.6% |
+
+The int16 ρ_R moves by ±20% with the draw's largest entry. With the Frobenius norm in place of the certified operator
+norm the shares are 4 times larger at n_j = 64 and 14 times at 768. int8 (track only) costs 8 to 13% at depth 1 on the
+large blocks and is unusable from depth 4. Accumulating the product naively in f32 gives a worst case γ_n·√n of 0.75 /
+4.3 / 59% at n_j = 768 and depths 1 / 4 / 8, so the product must be accumulated in f64, in exact integers, or in blocked
+f32 sums with the kernel's bound as corrected in repair 4 and against the vector of repair 3 (As built).
+
+Read with repairs 1 and 2: f32 on the query side is free at every block size and depth, whether through Proposition
+3.25's form or the slot; it halves the bytes (4.97 MB at n = 2,048). int16 quarters them (2.48 MB) and costs under 0.3%
+of the random term up to depth 4 in Proposition 3.25's form, or 0.4 to 0.7% at depth 4 and 6 to 13% at depth 8 in the
+slot form. The slot form is valid only when its term carries repair 1's factor (1 + dk_j). Nothing was timed.
+
+*Status and sources.* The rotations track, `theory/program/rotations/CLAIMS.md` section E, and its referee,
+`theory/program/rotations/referee/referee-1.md` section "E1, E2"; the track's ρ and η are written ρ_R and η_R here.
+Proposition 3.25 is E1 of the track; the referee's verdict is "E1, the inequality: no error found" (Editor's query 15).
+The necessity of the build rule is the referee's section "Is 'the build must not encode against R̃' necessary?". The
+figures are E2 of the track (Editor's query 17).
+
+*As built.* The rotations are generated in f64 (`haar_rotation`, `crates/liminal/src/util.rs`). The repairs below say
+what the kernel must carry for the allowance of a rounded copy.
 
 **The referee's repairs to the use of Proposition 3.25** (referee items 1 to 10, in order of weight). Each is
 [proved, unrefereed]: the referee's own argument, not re-read by anyone.
@@ -247,31 +301,6 @@ n^(1/2p) of the truth (p = 64 by six squarings is within 1.05 at n = 768), where
 about √n/2; and, for the product accumulated in f64 with R̃'s entries in f32, int16 or int8,
 η_R ≤ γ_n·√n·(1 + ρ_R) with γ_n = n·2⁻⁵³/(1 − n·2⁻⁵³). The build's own matrix is itself a floating-point matrix, and
 ρ_R adds to the slack ‖R − P*‖ ≤ ‖RᵀR − I‖_F already carried after Lemma 3.1.
-
-**E2: the figures** [computed, `theory/program/rotations/e_rounding.py`, `out_e.txt`: one Haar matrix per size; entries
-rounded to nearest; the integer formats use one scale, the largest entry; ρ_R the Schatten bound of order 128;
-floating point, not interval-verified; the referee reproduced the f32 and int16 rows at n_j = 256 and 768 on their own
-matrices and code, and did not check int8 or the other sizes]. The built code's rms tan φ at depths 1 to 8 is 0.754,
-0.365, 0.194, 0.105, 0.056, 0.029, 0.015, 0.0076 (uniform directions, n_j = 256). Allowance in Proposition 3.25's form, as a
-percentage of c·sd at c = 7.8 and the rms tan φ:
-
-| Block n_j | f32: ρ_R; share at depths 1 / 4 / 8 | int16: ρ_R; share at depths 1 / 4 / 8 |
-|---|---|---|
-| 256 (track) | 5.0·10⁻⁸; at most 0.0014% | 8.9·10⁻⁵; 0.030 / 0.18 / 2.4% |
-| 256 (referee) | 5.10·10⁻⁸; 0.000017 / 0.00010 / 0.0014% | 7.4·10⁻⁵; 0.025 / 0.145 / 2.0% |
-| 768 (track) | about 5·10⁻⁸; at most 0.0024% | 8.3·10⁻⁵; 0.049 / 0.28 / 3.9% |
-| 768 (referee) | 5.15·10⁻⁸; 0.000030 / 0.00017 / 0.0022% | 8.2·10⁻⁵; 0.049 / 0.27 / 3.6% |
-
-The int16 ρ_R moves by ±20% with the draw's largest entry. With the Frobenius norm in place of the certified operator
-norm the shares are 4 times larger at n_j = 64 and 14 times at 768. int8 (track only) costs 8 to 13% at depth 1 on the
-large blocks and is unusable from depth 4. Accumulating the product naively in f32 gives a worst case γ_n·√n of 0.75 /
-4.3 / 59% at n_j = 768 and depths 1 / 4 / 8, so the product must be accumulated in f64, in exact integers, or in blocked
-f32 sums with the kernel's bound as corrected in item 4 and against the vector of item 3.
-
-Read with repairs 1 and 2: f32 on the query side is free at every block size and depth, whether through Proposition
-3.25's form or the slot; it halves the bytes (4.97 MB at n = 2,048). int16 quarters them (2.48 MB) and costs under 0.3%
-of the random term up to depth 4 in Proposition 3.25's form, or 0.4 to 0.7% at depth 4 and 6 to 13% at depth 8 in the
-slot form. The slot form is valid only when its term carries repair 1's factor (1 + dk_j). Nothing was timed.
 
 ## 3.3 Tails
 
@@ -1998,3 +2027,70 @@ for them (`research/design-studies/surge/bounds2.txt`, "Related work").
     alone, by a check on 20,000 cases, and that bounds2's one-sided argument looks wrong without the cap. Whether a
     one-sided proof of the capped end exists in the sources is for the PI; until then the R8 part of Proposition 3.48
     rests on that reading.
+
+## Symbols
+
+The symbols of chapter 0 apply. This chapter adds the following, each defined where it is first used.
+
+| Symbol | Meaning |
+|---|---|
+| ō_j | the codeword stored for block j, in rotated coordinates; any function of R_j y_j |
+| ŷ_j, E_j | the block's estimate (‖y_j‖²/⟨ō_j, R_j y_j⟩)·R_jᵀō_j and its error E_j = ŷ_j − y_j |
+| u_j | the unit vector with E_j = A_j u_j |
+| b_j | ‖y_j‖·‖Δ_j‖, the Cauchy–Schwarz bound on block j's contribution |
+| v_j, v, Ê | the true contribution Δ_j·y_j, the total v = Σ_j v_j, and its estimate |
+| w_j | a share a_j²/(d_j·sd²), so Σ_j w_j = 1; c(w) = H_δ(a)/sd at shares w |
+| δ_d(c) | Pr[U ≥ c/√d] for U one coordinate of a uniform unit vector in ℝ^d: the one-sided tail at c sd; δ(c) when d is fixed |
+| c(E) | the constant with E·δ(c) = ε, a union over E one-sided events |
+| Θ, ξ | Θ = Σ_j d_j/tan²φ_j; ξ = c/√Θ, which is c·tan φ/√d for one block |
+| 𝒯_k, s_k | the true top k of the visible set (ties broken by id) and the true k-th score (τ_k of chapter 0) |
+| 𝒰 | a set of (item, level) pairs |
+| U₀, N₀ | the visible items that reach a randomised level, and their number |
+| c_in, c_ex | the constants of lower bounds (certify in) and of upper bounds (exclude) |
+| sd_ℓ(x) | item x's error sd at level ℓ |
+| n_q, B_z | the number of queries a client issues; the bits of side information it observes |
+| k_W, k′ | the dimension of a subspace W; the number of sign bits of the sub-bit sketch |
+| ρ | the correlation of one item's errors at two levels |
+| Λ_d | the log moment generating function of U in ℝ^d |
+| J | the number of blocks coded at a level |
+| ω_m | the volume of the unit ball of ℝᵐ, always subscripted; bare ω is the seed |
+| p_x | an item's distance from t in units of its scale (T4's b and T5's p in the second pass) |
+| d (unsubscripted, in §3.2, §3.3, Theorem 3.11, δ_d, §3.6a and §3.7a) | the degrees of freedom of a single block, d_j with j dropped; in §3.6a and §3.7a the block lives in ℝ^(d+1) and its unit sphere is S^d; where §3.4 and §3.6 speak of a tolerance d, d is chapter 0's tolerance |
+| m, s (Propositions 3.2 and 3.3) | the dimension of a sphere's space and a tail level; elsewhere m is a centre and s(x) a score, as in chapter 0; in §3.7a m is the number of grid points of Lemma 3.41 |
+| ζ_d(δ), ζ, ζ₀ (§3.6a, §3.7a) | the upper δ-quantile of U in ℝ^d, Pr[U ≥ ζ_d(δ)] = δ, so ζ_d(δ)·√d is the one-block constant c with δ_d(c) = δ; ζ₀ is a smaller trial value. The confidence track writes q and q₀ |
+| T_d(x) | Pr[U ≥ x] for U one coordinate of a uniform unit vector in ℝ^d, equal to 1 below −1 and 0 above 1; T_d(c/√d) = δ_d(c). The subscript d distinguishes it from T(a; x) |
+| **c**, B, ν (§3.6a, §3.7a) | the stored message of one block of an item, one of M = 2^B values; ν = B/d, the rate in bits per degree of freedom (the track writes c and R) |
+| 𝒞, x₀, Δ′ | a codebook; the decoded direction Rᵀ·(codeword), a unit vector; the rotated query offset R·Δ (per block, Δ′_j) |
+| Ω_d(θ), C_d | the normalised measure of a cap of angle θ on S^d; C_d = Γ((d+1)/2)/(√π·Γ(d/2)) (the track writes κ_d) |
+| θ, θ_ν | a cap angle; sin θ_ν = 2^(−ν), so tan θ_ν = (4^ν − 1)^(−½) (the track writes θ_R) |
+| 𝓛, ŷ, κ, h₁, e_∥, e_⊥ (§3.7a) | the class of schemes with estimate Δ·ŷ(**c**, ω) and half-width h₁(**c**, ω)·‖Δ‖; κ = ‖ŷ‖; with e = ŷ − y, e_∥ = e·y and e_⊥ = ‖ŷ − (ŷ·y)y‖ (the track writes η, a and b) |
+| ŝ, h (§3.7a) | a scheme's estimate of Δ·y and its half-width, any functions of (**c**, Δ, ω) in the model; Ê keeps its meaning, the unbiased estimate Δ·x₀/cos φ |
+| W_ζ(φ) | ζ·tan φ/√(1 + ζ²tan²φ) for φ < π/2, and 1 for φ ≥ π/2 (the track writes H_q) |
+| ξ² (§3.7a) | ζ²·tan²φ, which is Theorem 3.11's ξ² for one block of unit norm (the track writes k) |
+| v (§3.6a, §3.7a) | Δ·y for ‖y‖ = ‖Δ‖ = 1, the latitude of the query relative to the item (the track writes s); it is §3.5's v in these units; in Lemma 3.41, v_i are grid latitudes, not block contributions |
+| ψ_m | the half-spacing π/(2(m − 1)) of the grid of Lemma 3.41 (the track writes ε_m) |
+| w*, R_cert, R_sd | the least mean half-width in 𝓛 at rate ν, and the rates a certificate and a standard deviation of a given size need (§3.7a) |
+| F_i, p(ω), p̄, π₂ (§3.6a) | item i fails; p(ω) = Pr[F_i given ω]; p̄ = E p(ω); π₂ = E p(ω)² = Pr[F_1 ∩ F_2] |
+| λ (§3.6a) | M·Ω_d(θ), the expected number of codewords within θ of an item (the track writes Λ) |
+| I₀(θ), I(θ) | the pair terms of Lemma 3.31 from its steps (c) and (c′) (the track writes J); the bare subscripted I_{1−s²} of §3.3 is the incomplete beta function |
+| χ (Lemma 3.32 only) | the cosine of the angle between two items' error components; chapter 0's hazard rate does not appear here |
+| I*(θ), τ, G_i (Lemma 3.31) | either pair term I₀ or I; τ = −Δ′·c′ for a codeword c′, not chapter 0's τ_k; G_i(c′) the event that item i fails through codeword c′ |
+| n, μ, T_F, v′, g′, t′, B_s, S (§3.4's last part) | the block's number of positions, with d = n − 1; a law on O(n), and in Theorem 3.43 the seed's law; the Funk transform; Rb; the codebook's error field; a query norm; the seed's bits; its number of equally likely values (S(t) of chapter 0 is not used there) |
+| L(x), C′_d, c₀ (Corollary 3.44's proof only) | −ln(1 − x²); Γ(d/2)/(√π·Γ((d − 1)/2)); a constant with ζ ≥ c₀/√d; elsewhere L is the number of levels |
+| ϑ, ζ(u), θ(u) (Corollary 3.45) | the share of exceptional mass given to the tail (the track writes ρ); the quantile and cap angle at level u |
+| ĉ, φ̂, ξ̂, κ̂, g, t̄, ϵ_g, ê_∥, ê_⊥ (Propositions 3.36 and 3.47) | cos φ rounded down on the grid; arccos ĉ; ζ·tan φ̂; the scale from ĉ; cos φ/ĉ; √(1/ĉ² − 1); the bias moved by rounding (the track writes ζ); e_∥ and e_⊥ at φ̂ |
+| 𝓔₁ (Proposition 3.48) | the one-sided event {−U ≤ ζ} (the track writes E₁, which here is block 1's error) |
+| R̃_j, ρ_R,j, η_R,j, dk_j (§3.2a) | a rounded copy of the rotation R_j held for queries; a bound on ‖R̃_j − R_j‖₂; a bound on the relative error of the computed product; the relative rounding of the decoded κ_j (`dk` in the kernel) |
+| D_ℓ | the number of items still undecided after level ℓ (chapter 1's D_ℓ, a level's weights, does not appear here) |
+| K (Proposition 3.17 and its rule) | the factor 2/(1 − 2δ(c)); in the certificate method, K is a grid resolution; chapter 0's cluster count K does not appear here |
+| M, M_j | the number of subspaces in a union (after Theorem 3.5) and the caps of Theorem 3.15; in §3.4's last part, §3.6a and §3.7a, M is the number of messages or codewords of a block (and of a density ratio in Theorem 3.26); chapter 0's metric M does not appear here |
+| G | the event of Theorem 3.14, and the surge referee's gap in S(t + G) ⊆ R ⊆ S(t − G) (§3.6); chapter 0's group count G does not appear here |
+| β, P | the scale bracket and the set of near items of Theorem 3.16 |
+| η | a slack: the radial-error and floating-point slacks after Lemma 3.1, and the lattice step of the certificate method (chapter 1's item scale η does not appear here); η_g is the ratio of a geometric grid for a stored scalar (§3.7a), and η_R,j is defined above |
+| β_j, ν_j, θ, ϱ_j, C (Theorem 3.21 only) | block norms, the mean Beta factors, the constant with s ≤ θ·√(d_Σ)·sd, the norm shares in the proof, and the normalising constant of U_D |
+| F (Theorem 3.22 only) | the function v ↦ H_δ(√(v_1 d_1), …)²; F with a subscript is an event, and chapter 0's F = Σᵢ √γᵢ does not appear here |
+
+The sources write m_b (consolidated proofs) or m (level-0 report) for d_j; the level-0 report's single block spans all
+n dimensions, so its m is n − 1, and its w_j is ‖Δ‖ = ‖q − αm‖. The second pass writes delta(c) for δ(c). "Two-sided"
+means the budget δ = ε/(2NL) per side, which the code used before the third pass; "one-sided" means δ = ε/(NL) on the
+harmful side only.
