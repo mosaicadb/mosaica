@@ -10,13 +10,16 @@ theory/program/soundness-rand/ for chapter 3's randomised levels) prove the buil
 conditions the code does not all assert. Each item below would turn such a condition into a guarantee, or fix a defect
 the tracks found. None is applied; the chapters record each as an open condition until it is decided.
 
-- **The tan φ encoder repair** (theory/program/soundness-rand/open/CODE-REPAIR.md; uncompiled, its Python transcription
-  tested; under referee). Stored tan φ can fall below the true value at HEAD in four ways: the clamp of cos φ at 10⁻⁹,
+- **The tan φ encoder repair** (theory/program/soundness-rand/open/CODE-REPAIR.md; refereed: the diff applies,
+  compiles without warnings and gives the same test results and stored bytes as HEAD on the regular path; a build with
+  the repository's own fixture and an index with a degenerate rise queried end to end are not yet verified). Stored tan φ can fall below the true value at HEAD in four ways: the clamp of cos φ at 10⁻⁹,
   cancellation in 1 − cos² for tan φ below about 10⁻³, ‖y‖² underflowing, and `rand_choose` (mod.rs ~437) keeping the
   previous row's code when its objective is +∞ or NaN. The repair computes tan φ without cancellation and classes
   degenerate rises so the query decides nothing for them. It also removes an `i64::MIN − 1` that panics with overflow
   checks for a zero block (mod.rs ~1861). Under the Haar model the failures are below 10⁻⁷⁴, but the code does not rule
   them out.
+- **A cheaper, partial alternative:** assert at fit that every tan-table value is at least τ₀(n_j) (chapter 3,
+  Lemma 3.10.2 (b′)). It closes the cancellation case only, not the clamp, underflow or `rand_choose` cases.
 - **Clamp α** (`alr`), which nothing bounds today: any α is sound, and a clamp secures the size condition (S) the
   f32 certificate 1.2.3 needs (soundness-det, Theorem A).
 - **Assert that every deterministic table field straddles zero** on the integer path with own tables, which the
