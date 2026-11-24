@@ -437,7 +437,8 @@ interval checks).
 | Item (held out), k = 10, bases growing | 11.7 | 7.8 | 3.3 | 2.0 | 0.493 [0.461, 0.520] | 0.29 |
 | Item (held out), k = 1,000, 12 bases / growing | 91.9 | 44.4 | 20.8 / 17.7 | 13.6 / 10.5 | 0.453 / 0.378 | 0.39 / 0.25 |
 
-For OOD queries at k = 10 with 12 bases, the share undecided after 0, 32 and 128 coordinates has exponents 0.930, 0.890
+Coordinates read at fixed k grow as N^0.79 to N^0.87 for OOD queries and N^0.49 to N^0.60 for item queries. For OOD
+queries at k = 10 with 12 bases, the share undecided after 0, 32 and 128 coordinates has exponents 0.930, 0.890
 and 0.824. Deep levels of item queries reach the constant regime, since about 200 rows need more than 128 coordinates at
 every N. The bases are fitted on the rows they code, which flatters the small-N costs (a group holds about 2,600 rows in
 768 dimensions at 31k) and biases the fitted exponents upward, so the last-doubling column is the safer guide (§5.3).
@@ -1001,8 +1002,8 @@ the referee §7. The design rule: C5 and the measurements below (Editor's query 
 - The stored bytes per row, cumulative by level with the key, are 6.5, 11.0, 15.5, 20.0, 28.5, 37.0, 66.5, 106.9, 176.8
   and 276.3, and a row entering the first randomised level reads 29.5 B (`bd_p2c.out` build line and design/system.md
   §2.1, §5, as read in DESIGN-CLAIMS C5.1; checked by the referee §4.1).
-- The profiled phases (design/system.md §4.2 = `bd_p2c.out`, 999,000 BioCLIP-2 rows, one thread; as in §4.4's timed
-  cost):
+- The profiled phases (design/system.md §4.2 = `bd_p2c.out`, 999,000 BioCLIP-2 rows, one thread; item queries (held
+  out) and OOD queries (text prompts), as in §4.4's timed cost):
 
   | ms per query at 1M | Item 1% | Item 50% | OOD 1% | OOD 50% |
   |---|---|---|---|---|
