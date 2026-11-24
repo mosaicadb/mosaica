@@ -22,13 +22,13 @@ above its noise floor.
 2. **The law has no fitted parameter and holds in a toy.** On 16,000 to 256,000 rows uniform on the sphere of ℝ²⁰ it
    predicts the rows read by the centre order to recall 0.9 and 0.95 within 10% to 19%, where the Gaussian tree
    model (6.8) with the measured share and height is 1.3 to 2.1 times high [model] (§9.2). The same toy reproduces
-   the measured form of chapter 6, §6.11: u = 0.40 to 0.46, v = 0.43 to 0.51, u + v = 0.86 to 0.91.
+   the measured form of chapter 6, §6.11: u = 0.40 to 0.46, v = 0.43 to 0.48, u + v = 0.86 to 0.89.
 3. **So the measured law's form is not evidence of structure.** Three toy corpora of different geometry all give
    u + v between 0.86 and 1.00 at these sizes (§9.2). What differs between them is how v moves with N, which decides
    the read at 10⁸ to 10⁹.
 4. **Under densification the explained share ϑ is a function of K, not of ln K / ln N.** The three measured
    profiles of `program/approximate/CLAIMS.md` A1.7 fit ϑ(K) = 1 − K^(−2/n_quant) with one number each, n_quant = 22.7
-   (yahoo), 22.4 (LAION text) and 30.7 (glove), to 2% to 4% over 64 ≤ K ≤ 38,000 [computed] (§2.2). The assumption
+   (yahoo), 22.4 (LAION text) and 30.7 (glove), to 2% to 4% of 1 − ϑ over 64 ≤ K ≤ 38,000 [computed] (§2.2). The assumption
    that the profile is fixed in entropy position, which the model at K ∝ √N uses, is not what a fixed corpus law gives.
 5. **The general theory is a test against independence** (Direction 1). A cell-reading index decides, for each row,
    between "a neighbour of q" and "unrelated to q" from the row's cell alone. The information the cell carries about
@@ -123,17 +123,18 @@ The first term is the information a cell carries about the particular query. The
 is the gain from reading first the cells that hold many queries' neighbours (hub cells), and it vanishes when
 neighbours are spread like rows. Because c(X) is a function of X taking K values, I(c(X); Q) ≤ **IB(ln K)**, the
 information-bottleneck function of the channel, IB(R) = sup{I(T; Q) : T − X − Q, I(T; X) ≤ R}. The lemma is a weak
-converse: it loses the factor 1/r. In the toy of §9.1 the rows read are 4 to 21 times above this floor.
+converse: it loses the factor 1/r. In the toy of §9.1 the rows read are 2.6 to 21 times above this floor. It is stated
+for static rules; what a rule that adapts to the scores it has read can add is bounded by Theorem 6.4.2.
 
 Two consequences need no model.
 
 - *An exponent cannot exceed the channel's contraction coefficient.* With η_ch = sup_T I(T; Q)/I(T; X), the
-  strong-data-processing coefficient of the channel from X to Q, Φ ≥ ½^(1/r)·K^(−η_ch/r) for every partition and
-  rule. For a Gaussian channel η_ch = ϱ_1² [cited, unchecked: Ahlswede and Gács 1976; Anantharam, Gohari, Kamath
+  strong-data-processing coefficient of the channel from X to Q, I(c(X); Q) ≤ η_ch·ln K, so when neighbours are
+  spread over cells like rows (π^c = w), Φ ≥ ½^(1/r)·K^(−η_ch/r) for every partition and rule. For a Gaussian channel η_ch = ϱ_1² [cited, unchecked: Ahlswede and Gács 1976; Anantharam, Gohari, Kamath
   and Nair 2013].
-- *For a fixed corpus the same inequality is the clairvoyant bound.* If c may depend on the corpus, I(c(X); Q) is
-  ln K less the mean entropy of a query's neighbours over cells, which is what the clairvoyant order of §6.1
-  attains. The lemma separates what a partition of the space can know from what a realisation happens to hold.
+- *For a fixed corpus the same inequality is the clairvoyant bound.* If c may depend on the corpus, the right side
+  is, for cells of equal size, ln K less the mean entropy of a query's neighbours over cells, which is what the
+  clairvoyant order of §6.1 attains. The lemma separates what a partition of the space can know from what a realisation happens to hold.
 
 **Model 1.2** (the Gaussian channel) [model; the formula cited, unchecked]. Let (X, Q) be jointly Gaussian with
 canonical correlations ϱ_i in coordinates where X is white. Then
@@ -164,10 +165,11 @@ fixed recall, a partition in place of overlapping buckets, and the identificatio
 
 **Proposition target 1.4** (what k-means loses). [conjecture, in Model 1.2] k-means on the rows allocates its rate
 by the rows' variances, R_i^km = ½ ln⁺(Var X_i / λ′), and so attains
-E_km(K) = Σ_i −½ ln(1 − ϱ_i²(1 − e^(−2R_i^km))) ≤ IB(ln K), with equality when ϱ_i² is an increasing function of the
-row variance along the same axes. The loss IB − E_km is computable from two spectra. When the neighbours of a
-Gaussian query are no more than the extremes of a Gaussian background, ϱ_i is proportional to the row variance
-along axis i, the bottleneck metric is the queries' second-moment metric, and the statement reduces to P1.7 of
+E_km(K) = Σ_i −½ ln(1 − ϱ_i²(1 − e^(−2R_i^km))) ≤ IB(ln K), with equality only when the two allocations coincide.
+The loss IB − E_km is computable from two spectra when the rows' principal axes are the canonical ones, and from
+the two matrices otherwise. When the neighbours of a Gaussian query are no more than the extremes of a Gaussian
+background, ϱ_i is proportional to the row variance along axis i; to first order in small ϱ_i the bottleneck
+metric is then the queries' second-moment metric, and the statement reduces to P1.7 of
 `program/partition/CLAIMS.md`.
 
 **The isotropic case is Direction 2.** On the uniform sphere of ℝ^(n_int) every ϱ_i is cos θ_N and a K-cell
@@ -218,7 +220,7 @@ A guess, bounded on both sides by measured figures.
 - *OOD*: unknown, and the floor computation decides it. Two measured signs that the cells carry less about a text
   query's neighbours than their variance share suggests: on LAION text the neighbours' centre score falls 0.30
   short of regression to the mean, and the centre order needs 1.9 times the Gaussian model's rows where it needs
-  0.5 to 1.4 times on yahoo and glove (`CLAIMS.md` A1.7 items 3 and 6) [measured]. In a toy whose channel favours the
+  0.55 times on yahoo and 1.4 times on glove (`CLAIMS.md` A1.7 items 3 and 6) [measured]. In a toy whose channel favours the
   directions of low row variance, plain k-means reads 5.7 times (mild) to 27 times (extreme) the rows of the
   bottleneck metric at recall 0.9 and K = 1,024 [model] (§9.1). My guess for real text queries is 1.2 to 2 times in
   rows from uses 2 and 3 together, and it could be nothing.
@@ -294,7 +296,8 @@ by this track) gives four things that bear on this direction.
    study's slopes under an assumed share; `calc_misc.py`]. The two-radius law on a sphere gives, between 10⁶ and 10⁷
    at 2,000 rows a cell, a local row exponent of 0.29 for n_int = 20 and 0.42 for n_int = 30, with first-order
    u = 0.54 to 0.56 and 0.43 to 0.46 [computed; `calc_extrap.py`]. LAION's n_quant at 1M is 22.4 for text queries
-   (§2.2). So the law's prediction for the fixed-size time slope is 0.40 to 0.50, against 0.42 measured. This is
+   (§2.2). So for n_int of 20 to 23 the law's prediction for the fixed-size time slope is 0.40 to 0.50, against 0.42
+   measured. This is
    agreement in range and not a test, because n_int for image queries on this set was not measured independently.
    *What it predicts further*: the row exponent at a fixed cell size keeps falling, to 0.19 (n_int = 20) or 0.29
    (n_int = 30) between 10⁸ and 10⁹, unless Direction 3's floor intervenes.
@@ -359,7 +362,8 @@ chapter 4, §4.3, with its value. Between the two, where every measurement sits,
 function of the centre scores, taken at the neighbour's expected centre score less a dispersion:
 Φ_r = Ḡ_K(√ϑ·z_N − z_r·ς), with Ḡ_K the survival function of the standardised centre scores, ϑ = ϑ(K) and ς the
 spread of a neighbour's standardised centre score. With Ḡ_K normal this is (6.8). The sphere's Ḡ_K is the cap law,
-which is lighter than normal, and that is the whole of the toy's factor 1.3 to 2.1 between the two.
+which is lighter than normal, and that is most of the toy's factor 1.3 to 2.1 between the two; the rest is the
+factor sin θ_N in the dispersion.
 
 **Proposition 2.2** (the profile is a function of K). [proved, unrefereed, for a fixed partition of the space; for
 k-means it rests on the consistency of k-means, Pollard 1981, cited, unchecked] If rows are drawn independently
@@ -502,10 +506,11 @@ with χ_G = −d ln G/dy the hazard rate of the keys and χ that of the scores, 
 ϑ^tail is the share of the tail's decay that the cells resolve. In the Gaussian tree model it is ϑ less a
 dispersion term. On the sphere it is sin²θ_N·cos²θ_K / sin²θ_KN. If the neighbours' keys stop rising with τ_k it
 is zero. The measured value is 0.07 (glove at K = 296) and 0.11 (sift at K = 250) from the shares of §6.11, against
-variance shares of 0.3 to 0.45 [computed from measured figures]. The same gap appears one level down, measured
+a variance share of 0.36 for glove at 592 clusters (A1.7) [computed from measured figures]. The same gap appears one level down, measured
 directly: a level that explains ϑ = 0.67 to 0.92 of a cluster's score variance leaves a neighbour's error on a
 line of slope 0.92 to 1.24 where the normal account gives 0.28 to 0.57 (§6.14), so the level resolves about
-1 − m·√(1 − ϑ), near a half, of a neighbour's height [computed from measured figures].
+1 − m·√(1 − ϑ) of a neighbour's height, 0.4 to 0.7 at m = 1, where it explains 0.67 to 0.92 of the variance
+[computed from measured figures].
 
 **Lemma 3.2** (a partition cannot explain a private component). [proved, unrefereed; Talagrand's transport
 inequality cited, unchecked] Let ξ be N(0, σ²·I_D), and let T be any random variable with at most K values, which
@@ -525,7 +530,7 @@ the same law. Fix k, r < 1 and cells of at least n̄ rows.
 1. If ν = 0, the rows read by the centre order over a near-optimal quantiser tend to a constant as N → ∞.
 2. If ν > 0 and D ≥ C·(ln N)², then for every partition of the space and every static rule the rows read are at
    least N·(ln N)^(−n_sig/4 − o(1)): linear up to a power of ln N.
-3. In between, the read follows the two-radius law with sin²θ_N replaced by its larger of the two values.
+3. In between, the read follows the two-radius law with sin²θ_N bounded below by the private part's floor.
 
 The condition in (2) comes from Direction 1: a private part of dimension D lets K cells gain at most a factor
 K^(z_N²/D), which is bounded when D is large against ln K·ln N. The power of ln N comes from a signal whose scores
@@ -544,8 +549,8 @@ flat beyond 10⁸; under (2) it is linear.
 
 *What is measured already.* The local intrinsic dimension seen from item queries is 15.7, 20.2 and 21.6 at 1,000,
 100 and 20 neighbours (chapter 4, §4.4): it rises as the scale shrinks, which leans towards a private part, mildly.
-ϱ in a private part of 768 dimensions could not satisfy D ≥ C(ln N)² at 10⁹, where (ln N)² is 430, so real data is
-most likely case (3).
+A private part of at most 768 dimensions could not satisfy D ≥ C(ln N)² at 10⁹, where (ln N)² is 430, so real data
+is most likely case (3).
 
 *Prior art and ruled-out.* Lemma 3.2 is a standard consequence of Talagrand's inequality. Signal-plus-noise models
 of nearest-neighbour search are common; I know no statement of (2). Nothing in chapter 8 bears on it. Chapter 6's
@@ -555,8 +560,8 @@ Open item 19 asks whether v tends to one as recall rises; this is a different li
 neighbour's cell beside z_N. In the toys the ratio is constant on the single-scale sphere (0.62, 0.59, 0.59),
 drifts down with a private part (0.69, 0.66, 0.64) and falls when the signal has saturated (0.88, 0.82, 0.79, with
 the centre score itself flat at 3.17 to 3.19 while z_N rises from 3.62 to 4.05) [model] (§9.2). *Bar*: a ratio
-that falls by more than 10% over a 16-fold range of N, on 1,000 queries and three seeds, puts the data on the
-private side and says v will rise; a constant ratio says it will fall.
+that falls by 8% or more over a 16-fold range of N, on 1,000 queries and three seeds, puts the data on the private
+side and says v will rise; one that falls by 4% or less says v will fall; between the two the test is undecided.
 
 *Other metrics.* The identity and the lemma are metric-free. The dichotomy is stated for cosine.
 
