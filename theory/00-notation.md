@@ -112,7 +112,7 @@ obeys.
 | c | a confidence constant (3); a cluster index, as a subscript (5); the stored message of an item (2, written **c** there and declared) |
 | κ | κ_k the floor constant E‖g_k‖·√(2πe)·ω_k^(−1/k) (2); κ_j the estimator's stored scale (3); any other use is declared locally |
 | ρ | ρ_{g,ℓ} and ρ_q as above (5); a correlation (3, declared); the cut's remainder norm is written ρ_⊥ (1) |
-| δ | bare δ is a failure probability; δ_q is the query's shift (5) |
+| δ | bare δ is a failure probability; δ_q is the query's shift (5); δ_ℓ, δ°_ℓ, δ_u (1, §1.6) and δ_â (1, §1.7) |
 | λ | a price or Lagrange multiplier, declared where used |
 | w | a slack (4); a cost in rows (5) |
 | g | a standard Gaussian vector (2); g_c above (5) |
@@ -127,7 +127,7 @@ has another meaning in these notes. Each chapter declares them in its symbol tab
 | 1 (§1.6) | ψ_ℓ, ψ_max | D_ℓ, D_max (kernel referee) | the dial of level ℓ and its largest value over the deterministic levels |
 | 1 (§1.6) | ū | u (kernel referee) | the f64 rounding unit 2⁻⁵³ |
 | 1 (§1.6) | ρ_e | ρ (kernel referee) | an item's true weighted error norm at a level |
-| 1 (§1.6) | c_ν | n (kernel referee) | a row's 4-bit norm code, the argument of ν_ℓ, X_ℓ, Rin_ℓ and Rout_ℓ |
+| 1 (§1.2, §1.6) | c_ν | n (kernel referee) | a row's 4-bit norm code, the argument of ν_ℓ, w_ℓ, X_ℓ, Rin_ℓ and Rout_ℓ |
 | 1 (§1.6) | δ_ℓ, δ°_ℓ | e_ℓ (integer-kernel design, kernel referee), e°_ℓ (this chapter before 24 November 2026) | the bound on the error of a level's table sums, and that bound less its multiplicative slack; e_ℓ is the coding error of §1.2 |
 | 3 (§3.6a, §3.7a) | ζ, ζ₀ | q, q₀ (confidence track) | the upper δ-quantile of one sphere coordinate, and a smaller trial value |
 | 3 (§3.7a) | ξ² | k | ζ²·tan²φ |
