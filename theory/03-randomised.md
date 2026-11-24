@@ -92,7 +92,7 @@ is
     h = (c_ℓ·sd + deterministic terms)·(1 + 10⁻⁶),   sd² = Σ_j (‖y_j‖·tan φ_j·‖Δ_j‖)²/d_j,
 
 where the deterministic terms cover the prefix's error, table and κ rounding, floating-point evaluation and, for a block
-not yet coded, ‖y_j‖·‖Δ_j‖ by Cauchy–Schwarz (chapter 1 §1.6 describes the codes and these terms). An item is taken in when its lower bound reaches t and left out when its
+not yet coded, ‖y_j‖·‖Δ_j‖ by Cauchy–Schwarz (chapter 1 §1.4 describes the codes and these terms). An item is taken in when its lower bound reaches t and left out when its
 upper bound is below t. Items undecided after 256 bytes are scored from their f16 vector (design/system.md section 2.2).
 
 ## 3.2 The error law
@@ -634,8 +634,8 @@ At n = 100 the sub-Gaussian 9.35 is 94% of the deterministic cap, which is why i
 **Theorem 3.11 (Theorem B of the level-0 report).** Consider one rotated block over the residual, y = r, with centre m.
 
 (i) *Centre correction.* Take Δ = q − αm with α = q·m/‖m‖², fixed per (query, cluster) and independent of ω. Then
-q·x = q·m + α·(m·r) + Δ·r with m·r known, and ‖Δ‖ = √(1 − (q·m̂)²) ≤ 1 for unit q (chapter 1's Lemma 1.1 and
-Proposition 1.3 (a)). The estimate of Δ·r is
+q·x = q·m + α·(m·r) + Δ·r with m·r known, and ‖Δ‖ = √(1 − (q·m̂)²) ≤ 1 for unit q (chapter 1's Lemma 1.1.1 and
+Proposition 1.1.3 (a)). The estimate of Δ·r is
 f⟨ō, Rq⟩ + α(e_m − m·r), where f = ‖r‖/⟨ō, R r̂⟩ and e_m = m·r − f⟨ō, Rm⟩ is one stored scalar per item.
 
 (ii) *Self-normalised width.* With v = Δ·r the unknown and b = ‖r‖‖Δ‖, ‖P_{r⊥}Δ‖² = ‖Δ‖² − v²/‖r‖², so the event

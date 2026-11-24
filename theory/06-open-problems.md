@@ -30,7 +30,7 @@ place that closes it, so that the list keeps its numbering of subjects.
   Pr[|U| ≥ s] ≤ (1 − s²)^(d_j/2) for s ≤ 1/√2, which holds on a grid for 2 ≤ d_j ≤ 5,000. Chapter 2 §2.10, chapter 3
   Open, against Proposition 3.2.
 - **A floor for the real data.** None is proved: the residuals and queries are not Gaussian, queries depend on items,
-  the measured spectra are diagonal models, and the shared bases and the m·e scalar are not counted. Chapter 1 §1.7 and
+  the measured spectra are diagonal models, and the shared bases and the m·e scalar are not counted. Chapter 1 §1.5 and
   Open, chapter 2 §2.9 and Open (`research/proofcheck/REFEREE.md`, "Headline claim").
 - **Floors for randomised certificates.** Changed on 21 November 2026. Chapter 3 §3.7a now proves a lower bound for
   the confidence constant in a class 𝓛 of one-block schemes whose estimate is linear in Δ and whose half-width is a
@@ -47,68 +47,68 @@ place that closes it, so that the list keeps its numbering of subjects.
 - **An index-size cap.** The entropy bound (Proposition 2.13, Theorem 4.1) has no useful content unless index size is
   capped, and no bound with a cap is stated; the claim that an unbounded index attains it has no construction.
   Chapter 2 §2.8 and Open, chapter 4 §4.1.
-- **Summaries chosen from bits already read.** Propositions 1.16 and 2.9 cover only choices that do not depend on the
+- **Summaries chosen from bits already read.** Propositions 1.8.3 and 2.9 cover only choices that do not depend on the
   data, and the bound is numerically weak on this data. Chapter 1 Open, chapter 2 Open.
 - **Unconditional separation.** Nothing known separates polylogarithmic from linear work for exact search with a
   near-linear index. Chapter 4 §4.2 and Open.
 
 ### Deterministic certificates and the built index
 
-- **The defects of the build.** Chapter 1 §1.8a lists eight defects found by the referees of the kernel and of the
+- **The defects of the build.** Chapter 1 §1.9 lists eight defects found by the referees of the kernel and of the
   sorted range and by the partition experiment, with what would settle each on a binary. They are open at commit
-  8c0b316f9 and are not repeated here. Chapter 1 §1.8a and Open.
-- **The floating-point allowances** of the f32 certificate (§1.3 item 1.10: e_fl, `edet`, `fl`, 4·10⁻⁶) still need
+  8c0b316f9 and are not repeated here. Chapter 1 §1.9 and Open.
+- **The floating-point allowances** of the f32 certificate (§1.2 item 1.2.3: e_fl, `edet`, `fl`, 4·10⁻⁶) still need
   written proofs. The f64 threshold slack, which this entry also listed, is argued since 21 November 2026 in Lemma
-  1.18a [proved, unrefereed; first order in the rounding unit, query 19], and chapter 1's query 7 is settled. Parts of
-  e_fl and h_fix are argued after 1.10 under conditions the code does not assert. Chapter 1 §1.3, §1.8 and Open.
-- **The full-vector rounding bound** (`full_err_qn`, [sketch: gap named]). Stated in code only. Chapter 1 §1.8 and Open.
-- **The two-norm bound** (Proposition 1.12, [sketch: gap named]). The step the sources assert is written only in the
-  editor's reading. Chapter 1 §1.3 and Open.
+  1.6.2 [proved, unrefereed; first order in the rounding unit, query 19], and chapter 1's query 7 is settled. Parts of
+  e_fl and h_fix are argued after 1.2.3 under conditions the code does not assert. Chapter 1 §1.2, §1.6 and Open.
+- **The full-vector rounding bound** (`full_err_qn`, [sketch: gap named]). Stated in code only. Chapter 1 §1.6 and Open.
+- **The two-norm bound** (Proposition 1.2.5, [sketch: gap named]). The step the sources assert is written only in the
+  editor's reading. Chapter 1 §1.2 and Open.
 - **The offset orthogonal to the code** ([sketch: gap named]). The hypothesis e ⟂ code needs a least-squares scale that
-  the built tree code lacks. Chapter 1 §1.3 (query 5).
+  the built tree code lacks. Chapter 1 §1.2 (query 5).
 - **The built kernel's departures from the refereed design** (signed B_ℓ, the dial on the OUT side only): settled on 21
   November 2026 by `program/kernel/referee-kernel.md` §2 and §6. Both are sound by the theorem's own argument, and
-  Theorem 1.19 is now stated as built, [proved, unrefereed], because the statement and proof are the referee's.
-  Chapter 1 §1.8 (query 14).
-- **The kernel as built awaits a second reader.** Lemmas 1.18a and 1.18b, Theorem 1.19 and Propositions 1.21′ and 1.22
-  are the kernel referee's own proofs, with float constants counted by hand, and are [proved, unrefereed]. Theorem 1.19
-  takes two steps as hypotheses: the IN margin of Lemma 1.18b (ii) for B_ℓ ≥ 0, and the slack e°_ℓ (query 16). The
-  extension of Proposition 1.21′ from 64 to 127 units is [sketch: gap named] (query 20). Chapter 1 §1.8 and Open.
+  Theorem 1.6.4 is now stated as built, [proved, unrefereed], because the statement and proof are the referee's.
+  Chapter 1 §1.6 (query 14).
+- **The kernel as built awaits a second reader.** Lemmas 1.6.2 and 1.6.3, Theorem 1.6.4 and Propositions 1.6.7 and 1.6.8
+  are the kernel referee's own proofs, with float constants counted by hand, and are [proved, unrefereed]. Theorem 1.6.4
+  takes two steps as hypotheses: the IN margin of Lemma 1.6.3 (ii) for B_ℓ ≥ 0, and the slack e°_ℓ (query 16). The
+  extension of Proposition 1.6.7 from 64 to 127 units is [sketch: gap named] (query 20). Chapter 1 §1.6 and Open.
 - **The randomised levels' integer form.** Lemma R and Theorem R of `research/design-studies/surge/integer-kernel.txt` §2, which the
-  surge referee found correct with repairs, are assigned to chapter 3 by chapter 1 §1.8 and are still not transcribed
+  surge referee found correct with repairs, are assigned to chapter 3 by chapter 1 §1.6 and are still not transcribed
   in chapter 3.
-- **Unrefereed short proofs.** Changed on 21 November 2026 for Lemma 1.5. The referee of the cluster cut found the
-  earlier, exact-key Lemma 1.5 (= Lemma 4.10 in its annulus case) correct; it is now part (d) of a restated Lemma 1.5
-  for the stored key, whose statement and proof are that referee's own and so [proved, unrefereed]. Proposition 1.4,
-  Lemmas 1.5a and 1.5b and Proposition 1.6 are likewise the referee's restatements. Whether the statements the
-  referee read now enter as [proved, refereed] is the PI's decision (chapter 1, query 17). Propositions 1.13, 1.15
-  (= 2.8) and 1.16 (= 2.9) still need a referee. Chapter 1 §1.2 and Open.
-- **The ν-sort** (Proposition 1.6). Restated by the range referee, [proved, unrefereed] (query 13, settled 21 November
+- **Unrefereed short proofs.** Changed on 21 November 2026 for Lemma 1.7.4. The referee of the cluster cut found the
+  earlier, exact-key Lemma 1.7.4 (= Lemma 4.10 in its annulus case) correct; it is now part (d) of a restated Lemma 1.7.4
+  for the stored key, whose statement and proof are that referee's own and so [proved, unrefereed]. Proposition 1.7.1,
+  Lemmas 1.7.2 and 1.7.3 and Proposition 1.7.5 are likewise the referee's restatements. Whether the statements the
+  referee read now enter as [proved, refereed] is the PI's decision (chapter 1, query 17). Propositions 1.3.1, 1.8.2
+  (= 2.8) and 1.8.3 (= 2.9) still need a referee. Chapter 1 §1.7 and Open.
+- **The ν-sort** (Proposition 1.7.5). Restated by the range referee, [proved, unrefereed] (query 13, settled 21 November
   2026); still not run natively. It would remove the support table, whose anchor ratio at 10⁹ rows is unresolved (the
-  16–64 anchors regime is a [conjecture], §1.2), and the support table's size on disk is unknown (query 15). Chapter 1
+  16–64 anchors regime is a [conjecture], §1.7), and the support table's size on disk is unknown (query 15). Chapter 1
   Open.
 - **Two measures of the zero-bit slack** (dualproto's plain ball against groups' block bound) are not reconciled.
-  Chapter 1 §1.4 and Open (query 12).
+  Chapter 1 §1.3 and Open (query 12).
 - **The fit of Σ_Q.** One Σ_Q serves every group and one ridge value was tried; the text evidence for the mixed fit is
-  optimistic, and why the per-group fit fails is a [conjecture]. Chapter 1 §1.4 and Open.
+  optimistic, and why the per-group fit fails is a [conjecture]. Chapter 1 §1.3 and Open.
 - **Non-unit vectors and L2.** The sorted-range lemma does not transfer, and the fixed-point similarity on stored
   integers is covered for unit f16 rows only. Chapter 1 Open.
-- **Prior art for the matrix-geometric-mean metric** has been searched: Proposition 1.13 is Bhatia, Jain and Lim's
+- **Prior art for the matrix-geometric-mean metric** has been searched: Proposition 1.3.1 is Bhatia, Jain and Lim's
   Theorem 2 ([cited], source read by the extensions referee), and no search, quantisation or sketching paper was found
-  that uses the metric ([cited, unchecked]). Chapter 1 §1.4 and Open; §6.4 below.
+  that uses the metric ([cited, unchecked]). Chapter 1 §1.3 and Open; §6.4 below.
 
 ### Codes
 
 - **The deterministic code's gap to the rate–distortion bound** (1.13–1.46 per coordinate, 1.1–1.25 against entropy
   coding at deep levels). Lattice and trellis codes are not built for the deterministic levels; an E8 lattice's 7% is a
-  [conjecture]. Chapter 1 §1.7 and Open, chapter 2 §2.9.
+  [conjecture]. Chapter 1 §1.5 and Open, chapter 2 §2.9.
 - **Better codes for the randomised levels**: closed as a drop-in on 21 November 2026 (chapter 7 §7.2). With the
   schedule, the nesting and the decode kept, the best package narrows the last level by 8.2%, below the 10% bar; nested
   codes keep 6 to 8% of their one-rate gain, and E8 nested keeps nothing [measured]. What would reopen it is listed
   there: a schedule whose variance-carrying blocks rise once, a lower bound on the nesting loss, and the runs not done.
 - **Entropy coding in randomised blocks** (about 3% on text) is not table-decodable. Chapter 1 Open.
-- **Closing the escape code's quantiser gap** is estimated at 1.3–1.6 times in bytes, a [conjecture]. Chapter 1 §1.7.
-- **A stored exact scalar along a learnt direction** (10–25% of text bytes, [conjecture]). Chapter 1 §1.3.
+- **Closing the escape code's quantiser gap** is estimated at 1.3–1.6 times in bytes, a [conjecture]. Chapter 1 §1.5.
+- **A stored exact scalar along a learnt direction** (10–25% of text bytes, [conjecture]). Chapter 1 §1.2.
 
 ### Randomised levels and constants
 
@@ -252,35 +252,35 @@ answered says so, with the date.
 
 ### Chapter 1
 
-1. `design/system.md` says the dual pair minimises "the expected width"; Proposition 1.13 minimises a product of second
+1. `design/system.md` says the dual pair minimises "the expected width"; Proposition 1.3.1 minimises a product of second
    moments.
 2. Σ_Q is a second-moment matrix in the fit scripts, and the reports' "covariance" should say so.
 3. Candidates at a 1% answer: 22% in `design/system.md` against 47–48% elsewhere; SYSTEM's figure may be mislabelled.
 4. 1.36–1.42× (escape code, synthetic) and 1.42–1.86× (built code, real residuals) are different quantities.
 5. "Offset orthogonal to the code" needs a least-squares scale the built code lacks.
 6. Whether in-rows can lie on both sides of the undecided range. Settled on 21 November 2026 by the range referee:
-   in rows and out rows can each lie at either end [model], and Lemma 1.5 now says it does not fix the ends.
+   in rows and out rows can each lie at either end [model], and Lemma 1.7.4 now says it does not fix the ends.
 7. The f64 threshold slack and |h_fix| in place of |ψ·h_fix|. Settled on 21 November 2026 by the kernel referee: the
-   slack is argued in Lemma 1.18a, and the scale covers any dial.
-8. Proposition 1.12 and the checks after Proposition 1.13 contain steps the editor wrote.
+   slack is argued in Lemma 1.6.2, and the scale covers any dial.
+8. Proposition 1.2.5 and the checks after Proposition 1.3.1 contain steps the editor wrote.
 9. The integer kernel's "Theorem D" collides with the consolidated proofs' Theorem D.
 10. `research/origins/DESIGN.md`'s 1-byte norm against the 4-bit norm code as built. The kernel referee's reading agrees with
     `design/system.md` (note of 21 November 2026); the point about `research/origins/DESIGN.md` stands.
 11. Whether one α per (query, cluster) is used at every randomised level.
 12. The zero-bit comparison 0.250 → 0.190 mixes fits; like for like it is 0.250 → 0.213.
-13. Proposition 1.6 in stored-basis form. Settled on 21 November 2026 by the range referee, who found it correct and
-    restated it; the tag stays [proved, unrefereed]. Defects 1 and 7 of §1.8a remain against the code.
+13. Proposition 1.7.5 in stored-basis form. Settled on 21 November 2026 by the range referee, who found it correct and
+    restated it; the tag stays [proved, unrefereed]. Defects 1 and 7 of §1.9 remain against the code.
 14. The built kernel's signed B_ℓ and one-sided dial. Settled on 21 November 2026 by the kernel referee: both are sound,
-    and Theorem 1.19 is stated as built, [proved, unrefereed].
+    and Theorem 1.6.4 is stated as built, [proved, unrefereed].
 15. The support table's lo_c and hi_c are f32 in memory, not 2 bytes each; their size on disk is unknown.
-16. Lemma 1.18b (ii) is argued only for B_ℓ < 0, and the slack e°_ℓ is not written; Theorem 1.19 takes both as
+16. Lemma 1.6.3 (ii) is argued only for B_ℓ < 0, and the slack e°_ℓ is not written; Theorem 1.6.4 takes both as
     hypotheses.
-17. Whether the statements the range referee read and found correct (Lemmas 1.1, 1.2, the earlier Proposition 1.4 and
-    Lemma 1.5, and Lemma 4.10) now enter as [proved, refereed]; for the PI.
+17. Whether the statements the range referee read and found correct (Lemmas 1.1.1, 1.1.2, the earlier Proposition 1.7.1 and
+    Lemma 1.7.4, and Lemma 4.10) now enter as [proved, refereed]; for the PI.
 18. Other chapters still described the kernel's allowances and departures as unargued. This chapter's §6.1 is revised
-    on 21 November 2026, and chapter 4's Lemma 4.10 now points to Lemma 1.5.
-19. Lemma 1.18a's proof is first order in ū, and the float constants and mag_u are the referee's count by hand.
-20. Proposition 1.21′ is proved for 64 units; the ranges for up to 127 are the editor's, [sketch: gap named].
+    on 21 November 2026, and chapter 4's Lemma 4.10 now points to Lemma 1.7.4.
+19. Lemma 1.6.2's proof is first order in ū, and the float constants and mag_u are the referee's count by hand.
+20. Proposition 1.6.7 is proved for 64 units; the ranges for up to 127 are the editor's, [sketch: gap named].
 21. Defect 8's account of the grouping rule gives no line numbers in `fit.py` and no size for the eigenvalue floor.
 
 ### Chapter 2
@@ -404,7 +404,7 @@ answered says so, with the date.
 
 ### Chapter 7
 
-1. Section 1.8a had no heading when 7.4 cited it. Chapter 1 now has §1.8a, and its defect 8 is the one 7.4 names.
+1. Section 1.8a had no heading when 7.4 cited it. Chapter 1 now has that section, as §1.9, and its defect 8 is the one 7.4 names.
 2. The brief's "recomputed rates in E7": the rotations claims have no E7; 7.5 gives the referee's B4 rates.
 3. [estimate] is outside the tag scheme and is carried as given.
 4. "Free" for the 24 encoder scales is withdrawn on the PI's note; the measurement stands.
@@ -418,7 +418,7 @@ answered says so, with the date.
    [sketch: gap named] in chapter 2 §2.8 (2.q) and [model] in chapter 4 §4.1 (4.c), from the same source
    (`research/reading-less/REPORT.md` §1). The PI should choose one.
 2. **The same narrowed comparison, tagged once.** The referee's narrowed reading of agent 1's headline (escape code
-   1.36–1.42×) is [computed] in chapter 1 §1.7 and untagged in chapter 2 §2.9.
+   1.36–1.42×) is [computed] in chapter 1 §1.5 and untagged in chapter 2 §2.9.
 3. **Tags outside the scheme**, listed after the table in `LEDGER.md`, need mapping: [proved by example; measured],
    [refuted as a constant], [measured and argued], [refuted as a saving], [measured on a proxy], [measured, share
    inferred] and [model, measured]. Agent 1's synthetic Monte Carlo (2.r) is [measured] on synthetic data, and the grid
@@ -426,7 +426,7 @@ answered says so, with the date.
    and 7 from the program's files, is a further one (chapter 4, query 21; chapter 7, query 3).
 4. **A result assigned to no chapter.** Lemma R and Theorem R of `research/design-studies/surge/integer-kernel.txt` §2 (the randomised
    levels' integer form) are assigned to chapter 3 by chapter 1, and chapter 3 does not state them.
-5. **Proposition 1.7 and Lemma 2.7** state the same result with and without the condition n ≥ 3; chapter 2's query 7
+5. **Proposition 1.8.1 and Lemma 2.7** state the same result with and without the condition n ≥ 3; chapter 2's query 7
    says the conclusion holds at n = 2.
 6. **Proposition 2.13 and Theorem 4.1** state the same bound under different names, with the same open points (chapter
    2 queries 4 and 5, chapter 4 queries 6 and 16); the recomputed ratio is 685–1,280× unrounded in chapter 2 and about
@@ -448,7 +448,7 @@ result.
 
 | Item | Where it stands |
 |---|---|
-| A second reader for the referee-written proofs of chapter 1 (§1.2 and §1.8) | [proved, unrefereed]; no second reader |
+| A second reader for the referee-written proofs of chapter 1 (§1.7 and §1.6) | [proved, unrefereed]; no second reader |
 | A second reader for the twelve unrefereed results of chapter 3 among 3.25 to 3.50 | [proved, unrefereed] |
 | A referee for the revised tree model and leaf floors of chapter 5 §5.10.1a | revised after referee 1, not re-read |
 | The Editor's queries opened in the first pass | chapter 1, 15 to 21; chapter 3, 13 to 20; chapter 4, 21 to 27; chapter 5, 14 to 26 |
@@ -460,7 +460,7 @@ result.
 
 | Item | Purpose |
 |---|---|
-| The build defects of chapter 1 §1.8a: a count at build of rows with \|x·m̂\| > 1 + DA, the range referee's two unit tests, and the kernel tests on AVX-512 and on AVX2 alone | to settle the defects on a binary, with the implementing session |
+| The build defects of chapter 1 §1.9: a count at build of rows with \|x·m̂\| > 1 + DA, the range referee's two unit tests, and the kernel tests on AVX-512 and on AVX2 alone | to settle the defects on a binary, with the implementing session |
 | The first randomised level: one wider block at the same 24 B, two blocks, and the `--design-exact` layout with phases recorded | to measure the cost of a scalar read rather than infer it (chapter 4 §4.9) |
 | A fit at text share 0.2 against the shipped mixed fit (floors B4d) | the text share of the single fit |
 | The 24-scale encoder | low priority: about one point of the last level's width, at an encode loop four times longer (chapter 7 §7.2) |
@@ -475,10 +475,10 @@ These points postdate the chapters and correct what chapters 1, 2 and 5 say abou
 source was read, are `program/library/theory.md` and `program/library/codes-and-search.md`. Each is [cited, unchecked]
 here until the track that depends on it has read the source itself.
 
-- **Proposition 1.13 (the geometric-mean metric) is published.** Bhatia, Jain and Lim (Expo. Math. 2019), Theorem 2,
+- **Proposition 1.3.1 (the geometric-mean metric) is published.** Bhatia, Jain and Lim (Expo. Math. 2019), Theorem 2,
   eq. (16): F(A, B) = min over X > 0 of √(tr(AX)·tr(BX⁻¹)), with minimiser A⁻¹#B. This attribution is [cited], with
   the source read: the extensions referee confirmed it, equation numbers and minimiser included, from the arXiv TeX
-  source (`program/floors/referee/referee-extensions.md`, B1; chapter 1 §1.4). Zadeh, Hosseini and Sra (ICML 2016)
+  source (`program/floors/referee/referee-extensions.md`, B1; chapter 1 §1.3). Zadeh, Hosseini and Sra (ICML 2016)
   solve the same problem for metric learning. No search, quantisation or sketching paper was found that uses it.
 - **The full-floor formula (Conjecture 2.14, Theorem 2.24) was stated before, and its converse at finite n is new as
   far as the program's search goes.** Wu, Wang and Flierl (arXiv:2001.07941) state the formula for Σ_Q = Σ_R without a

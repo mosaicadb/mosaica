@@ -1,5 +1,8 @@
 # Referee 1: rotations track claims
 
+> Note added 24 November 2026: chapter 1 (`theory/01-certificates.md`) was reordered and renumbered after this file was
+> written. Its section and result numbers here are the old ones; the chapter's concordance maps them to the new.
+
 Independent referee, 21 November 2026. Verdicts are appended as each claim is checked. "No error found" means a real
 attempt failed to break it, not that it is correct. Scripts and outputs are beside this file (`ref_*.py`, `ref_*.txt`).
 NOTEBOOK.md was not read.

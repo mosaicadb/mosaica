@@ -1,5 +1,8 @@
 # Library: cheap structured rotations in place of Haar (stage 0)
 
+> Note added 24 November 2026: chapter 1 (`theory/01-certificates.md`) was reordered and renumbered after this file was
+> written. Its section and result numbers here are the old ones; the chapter's concordance maps them to the new.
+
 Librarian's report for the confidence and codes tracks, written 21 November 2026. The question is whether the dense
 Haar rotation of each randomised block can be replaced by a cheap structured one while a failure probability near
 10⁻¹⁹ still holds for every input. No computation was run. Symbols follow `theory/00-notation.md`.

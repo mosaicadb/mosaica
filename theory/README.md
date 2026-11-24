@@ -67,13 +67,13 @@ outcome now stands in the chapters; `program/STATE.md` gives the statuses and wh
 5. **Approximate** (`approximate/`): the stop on expected misses, the per-query spread, the level width and the tree
    model. They are in chapter 5, §5.8a, §5.9a and §5.10.1a, and the dropped stop is in chapter 7, §7.3.
 6. **Partition** (`partition/`): whether k-means is the right way to group rows. No alternative cleared its bar
-   (chapter 7, §7.4), and the defect it found in the grouping is chapter 1, §1.8a, defect 8.
+   (chapter 7, §7.4), and the defect it found in the grouping is chapter 1, §1.9, defect 8.
 7. **Rotations** (`rotations/`): structured rotations, a shared dither, and a rounded rotation on the query side. The
    rounded rotation and what a seed promises are in chapter 3, §3.2a and the end of §3.4; the structured rotations and
    the dither are in chapter 7, §7.5 and §7.6.
 8. **Referees of the kernel and of the sorted range** (`kernel/`): the cluster cut, the sorted range and the integer
-   kernel read against the code. Their restatements are in chapter 1, §1.2 and §1.8, and the defects they found are in
-   §1.8a.
+   kernel read against the code. Their restatements are in chapter 1, §1.7 and §1.6, and the defects they found are in
+   §1.9.
 9. **Stage 0 checks** (`stage0-floor-check/`, `stage0-block-norms/`): a numerical attack on the floor, which refuted
    nothing (chapter 7, §7.8), and block norms on out-of-distribution queries, which were dropped (chapter 7, §7.1).
 10. **Library** (`library/`): prior art, and every citation given from memory. Its corrections are in chapter 6, §6.4,

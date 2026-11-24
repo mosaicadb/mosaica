@@ -304,7 +304,7 @@ rows of the bits a per-row code needs to bring its slack below that row's distan
 Theorem 4.7 that sum is linear in N at fixed k once t_N has reached the top of the score range. **[sketch: gap named]**
 
 *Argument.* Corollary 2 of the consolidated proofs (chapter 2's Corollary 2.4) and Proposition 1 of `research/groupings/REPORT.md`
-(chapter 2's Proposition 2.8, chapter 1's Proposition 1.15) say that a shared summary of B_s bits over N_g members is
+(chapter 2's Proposition 2.8, chapter 1's Proposition 1.8.2) say that a shared summary of B_s bits over N_g members is
 worth B_s/N_g bits a member, and reading it costs the query B_s bits, so shared structure does not
 lower the bits read per decided member. *Gap, named by the source:* the floors are stated for mean widths under a
 distribution, not row by row, so the sum over rows is not yet a theorem.
@@ -343,8 +343,8 @@ is concave and the lower bound convex. The rows with upper bound at least t form
 which is an interval, and the rows with lower bound below t form a sublevel set of a convex function, which is also an
 interval. The undecided rows are their intersection. ∎
 
-Chapter 1's Lemma 1.5 is the same result for a stored key and for the support table's bound as well, with the proof
-written out; the bound above is chapter 1's annulus bound (§1.2, item 1) at x₂ = 1. Chapter 1's Lemma 1.5 is now the
+Chapter 1's Lemma 1.7.4 is the same result for a stored key and for the support table's bound as well, with the proof
+written out; the bound above is chapter 1's annulus bound (§1.7, item 1) at x₂ = 1. Chapter 1's Lemma 1.7.4 is now the
 current statement for the index. It is restated for the stored key with a widening δ_â, and it says that the out rows
 and the in rows can each lie at either end of the range. Its statement and proof are the range referee's own
 (`program/kernel/referee-range.md`), so chapter 1 tags it [proved, unrefereed]. The exact-key statement above is that
@@ -353,8 +353,8 @@ Editor's query 17.
 
 The **support table** stores, for anchor directions a′_j (here the K centres), the maximum and minimum over cluster c of
 a′_j·x. For q = a′_j + (q − a′_j) the cluster's maximum of q·x is at most the stored maximum plus a bound on the maximum
-of (q − a′_j)·x of the same annulus form, so the undecided set is again one range per cluster [research/reading-less/REPORT.md §2]. Chapter 1's Proposition 1.4 and the
-"table plus remainder" bound of §1.2 state the cut and the bound for the index as built.
+of (q − a′_j)·x of the same annulus form, so the undecided set is again one range per cluster [research/reading-less/REPORT.md §2]. Chapter 1's Proposition 1.7.1 and the
+"table plus remainder" bound of §1.7 state the cut and the bound for the index as built.
 A query reads one row of the table (2K bytes), storage is 4K² bytes, and maxima only grow on insert and stay valid after
 delete.
 
@@ -1144,7 +1144,7 @@ and §7]:
    for which sub-collections and which τ) is not spelled out. The proof here is the editor's reading of that line.
 8. **Lemma 4.10.** research/reading-less/REPORT.md gives the annulus bound and the concavity argument without a status label. The tag
    [proved, unrefereed] was assigned by the editor from the argument the source gives, and the PI may prefer to keep it
-   untagged or move it to chapter 1, where Lemma 1.5 carries the same tag from other sources (`research/combined-design/REPORT.md`
+   untagged or move it to chapter 1, where Lemma 1.7.4 carries the same tag from other sources (`research/combined-design/REPORT.md`
    item 2, `research/origins/DESIGN.md` §3).
 9. **Label mapping.** "Argued" in research/sublinear/REPORT.md (the dimension slack, the on- and off-manifold limits, batching
    and caches) was mapped to [model]; its "What follows" paragraph was mapped to [sketch: gap named] because the source

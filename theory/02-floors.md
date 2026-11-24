@@ -37,7 +37,7 @@ s(x) = q·m + m·r + Δ·r. The following are local to this chapter.
   levels, in the same cluster, as x. S(q, t) = {x : q·x ≥ t}.
 - **Groups (section 2.6).** A partition V₁, …, V_K of space with fixed centres m_j assigns the label
   j to x ∈ V_j. N_g items share a message s of at most B_s bits. Angles to a representative p are
-  φ_q = ∠(q, p) and φ_x = ∠(x, p), as in chapter 1's Proposition 1.7.
+  φ_q = ∠(q, p) and φ_x = ∠(x, p), as in chapter 1's Proposition 1.8.1.
 - **The full floor (section 2.9a).** These symbols hold in section 2.9a, and sections 2.5, 2.10 and
   2.11 use W and V_S as defined here.
   - *Eigen-coordinates.* Σ_Q^½ Σ_R Σ_Q^½ = VΓVᵀ with V = (v₁, …, vₙ) orthogonal and
@@ -70,7 +70,7 @@ s(x) = q·m + m·r + Δ·r. The following are local to this chapter.
   T-coordinates of a point, G is a set of S-coordinates and η > 0 is a small number; chapter 1's
   table step σ, item scale η and chapter 0's group count G do not appear in this chapter. In
   section 2.9, g(b) is the distortion of a b-bit uniform quantiser on a unit Gaussian, as in
-  chapter 1 §1.3; elsewhere g is the standard Gaussian vector.
+  chapter 1 §1.2; elsewhere g is the standard Gaussian vector.
 
 ## 2.1 The original claim and its corrections
 
@@ -207,7 +207,7 @@ the items are independent,
 Step 5 is then applied over items and cells together. ∎
 
 Independence is needed, because when the items are copies of one another a single shared message
-informs all of them at once. Chapter 1 (section 1.5) and chapter 4 (Claim 4.9) use this corollary.
+informs all of them at once. Chapter 1 (section 1.8) and chapter 4 (Claim 4.9) use this corollary.
 
 ## 2.3 The concentration floor
 
@@ -348,7 +348,7 @@ and since u·v can take every value in [−1, 1], the tightest interval for q·x
 is [cos(φ_q + φ_x), cos(φ_q − φ_x)], of width 2 sin φ_q sin φ_x.
 
 Status: **[proved, unrefereed]** (the groups report states that its section 2 has not been
-refereed). Source: `research/groupings/REPORT.md` section 2.1. Proposition 1.7 of chapter 1 is the same result,
+refereed). Source: `research/groupings/REPORT.md` section 2.1. Proposition 1.8.1 of chapter 1 is the same result,
 stated there with the condition n ≥ 3 (see Editor's query 7).
 
 *Proof.* The identity follows from expanding the inner product, because p ⊥ u and p ⊥ v. As u·v
@@ -369,7 +369,7 @@ k-dimensional subspace S,
 
 E h ≥ E‖g_k‖ · ω_k^(−1/k) · exp((H(P_S x′) − H(j) − H(**c** | j))/k),  with H(j) ≤ ln K.
 
-Status: **[proved, unrefereed]**. Source: `research/groupings/REPORT.md` section 2.2. Proposition 1.15 of
+Status: **[proved, unrefereed]**. Source: `research/groupings/REPORT.md` section 2.2. Proposition 1.8.2 of
 chapter 1 is the same result, and chapter 4's Claim 4.9 uses it.
 
 *Proof.* Apply Theorem 2.2 within each cell. Given j, r′ is a translate of x′, so
@@ -400,7 +400,7 @@ E w_{a(g)}(g) ≥ min_a E w_a(g) − ν·√(2 λ_max(Σ_Q) ln A),
 
 with expectations over the data and g.
 
-Status: **[proved, unrefereed]**. Source: `research/groupings/REPORT.md` section 2.3. Proposition 1.16 of
+Status: **[proved, unrefereed]**. Source: `research/groupings/REPORT.md` section 2.3. Proposition 1.8.3 of
 chapter 1 is the same result.
 
 *Proof.* Let w̄_a(g) = E_data w_a(g). Each w_a(·) is half the sum of two support functions of a set
@@ -445,7 +445,7 @@ levels with cumulative sizes C₀ < C₁ < … < C_L bytes, and the last level d
 x′ ∈ 𝓕_ℓ(x).
 
 **Theorem 2.11 (Theorem 4 of the consolidated proofs; Theorem D of agent 1; not the integer kernel's
-Theorem D, which is chapter 1's Theorem 1.19).** Any deterministic
+Theorem D, which is chapter 1's Theorem 1.6.4).** Any deterministic
 algorithm that reads level prefixes of items and returns S(q, t) exactly on every corpus reads at
 least ℓ*(x, q, t) levels of every item x. An algorithm that reads levels in order and stops when the
 exact range of q·x′ over 𝓕_ℓ(x) excludes t reads exactly ℓ* levels.
@@ -593,7 +593,7 @@ Corollary 2.3, for offsets drawn from the profile named in the first column:
 | BioCLIP-2.5 (n = 1,024, 200k items, n1024) | 4–32 B | 1.30–1.31 → 1.17–1.18 | 1.58–1.78 → 1.44–1.65 |
 
 `research/per-item-code/REPORT.md` quotes the Qmix rows for BioCLIP-2; the Qi rows are read from the same log.
-Chapter 1 §1.7 quotes the Qmix and BioCLIP-2.5 rows.
+Chapter 1 §1.5 quotes the Qmix and BioCLIP-2.5 rows.
 
 Status: **[computed]** (`research/per-item-code/floor2.py`; `research/per-item-code/logs/floor_p768.log`,
 `research/per-item-code/logs/floor_n1024.log`). At the early levels most of the gap was stored scalars, not quantiser

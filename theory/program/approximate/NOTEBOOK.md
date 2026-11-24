@@ -1,5 +1,8 @@
 # Approximate track: notebook
 
+> Note added 24 November 2026: chapter 1 (`theory/01-certificates.md`) was reordered and renumbered after this file was
+> written. Its section and result numbers here are the old ones; the chapter's concordance maps them to the new.
+
 Working log of the approximate-mode theorist. The claims, with proofs and tags, are in `CLAIMS.md`; the replay for
 A2 is in `REPLAY-SPEC.md`. This file says how each was reached and what failed.
 

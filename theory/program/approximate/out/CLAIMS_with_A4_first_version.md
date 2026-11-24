@@ -1,5 +1,8 @@
 # Approximate track: claims
 
+> Note added 24 November 2026: chapter 1 (`theory/01-certificates.md`) was reordered and renumbered after this file was
+> written. Its section and result numbers here are the old ones; the chapter's concordance maps them to the new.
+
 21 November 2026, revised the same day after referee report 1 (`referee/referee-1.md`). Every claim carries one tag
 of `theory/README.md`. Proofs are mine. Seven claims (A1.1, A1.2, A1.4, A1.5, A2.1, A2.2, A3.1) have been through one
 referee's report and are revised here; no tag is raised on that account, since the revision has not been

@@ -73,10 +73,10 @@ has another meaning in these notes. Each chapter declares them in its Local symb
 
 | Chapter | Written here | The source writes | Meaning |
 |---|---|---|---|
-| 1 (§1.2) | δ_â | δ (range referee) | the widening of the sorted range |
-| 1 (§1.8) | ψ_ℓ, ψ_max | D_ℓ, D_max (kernel referee) | the dial of level ℓ and its largest value over the deterministic levels |
-| 1 (§1.8) | ū | u (kernel referee) | the f64 rounding unit 2⁻⁵³ |
-| 1 (§1.8) | ρ_e | ρ (kernel referee) | an item's true weighted error norm at a level |
+| 1 (§1.7) | δ_â | δ (range referee) | the widening of the sorted range |
+| 1 (§1.6) | ψ_ℓ, ψ_max | D_ℓ, D_max (kernel referee) | the dial of level ℓ and its largest value over the deterministic levels |
+| 1 (§1.6) | ū | u (kernel referee) | the f64 rounding unit 2⁻⁵³ |
+| 1 (§1.6) | ρ_e | ρ (kernel referee) | an item's true weighted error norm at a level |
 | 3 (§3.6a, §3.7a) | ζ, ζ₀ | q, q₀ (confidence track) | the upper δ-quantile of one sphere coordinate, and a smaller trial value |
 | 3 (§3.7a) | ξ² | k | ζ²·tan²φ |
 | 3 (§3.6a, §3.7a) | v | s | the latitude Δ·y of the query relative to the item |

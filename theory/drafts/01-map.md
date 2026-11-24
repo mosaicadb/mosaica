@@ -1,8 +1,8 @@
 # Chapter 1: a map (draft for review)
 
 This is a working draft. Once agreed, parts 1, 2 and 5 become the chapter's introduction, part 7 is the plan for the
-rewrite, and part 8 is the concordance that the restructured chapter will carry. The draft changes no mathematics and
-no status tag. Numbers below are the **new** numbers, with the old ones in brackets where it helps.
+rewrite. The concordance of old and new numbers is at the end of the chapter itself. The draft changes no mathematics and
+no status tag. Numbers below are the new, section-based numbers, with the old ones in brackets where it helps.
 
 ## 1. The question the chapter answers
 
@@ -60,9 +60,9 @@ the disagreement.
 OOD queries are hard for both parts, for different reasons, and only one of those reasons can be fixed:
 
 - **Part I.** The weights and the basis are fitted at build time to a profile of query offsets, and a query cannot
-  re-weight afterwards (Proposition 1.7). An OOD query's offsets fall outside a profile fitted to the rows, so its
+  re-weight afterwards (Proposition 1.2.4). An OOD query's offsets fall outside a profile fitted to the rows, so its
   bound is wider. Fitting the profile to include a sample of the expected queries recovers much of the loss.
-- **Part II.** The cut and the range depend on how close the query is to some centre or anchor (Proposition 1.24). An
+- **Part II.** The cut and the range depend on how close the query is to some centre or anchor (Proposition 1.8.1). An
   OOD query is far from all of them. No fit changes that: the measured share of rows undecided is the same in every
   basis.
 
@@ -78,28 +78,28 @@ uses it to recover the centre term of the score exactly.
 
 **§1.1 The decomposition of the score.** The score splits into a part that is known and a part that is not.
 
-- *Lemma 1.1.* For any number α, put Δ = q − αm. Then q·x = q·m + α·m·r + Δ·r, where r = x − m is the row's
+- *Lemma 1.1.1.* For any number α, put Δ = q − αm. Then q·x = q·m + α·m·r + Δ·r, where r = x − m is the row's
   **residual**, its offset from the centre.
-- *Lemma 1.2.* Each row stores a **key**, â = x·m̂, the length of its component along its centre's direction
+- *Lemma 1.1.2.* Each row stores a **key**, â = x·m̂, the length of its component along its centre's direction
   m̂ = m/‖m‖, in 16 bits. The key determines m·r exactly: m·r = ‖m‖â − ‖m‖². So once the key is read, only Δ·r is
   unknown. (Part II reuses the same key to sort each cluster's rows.)
-- *Proposition 1.3.* α affects only the width of later bounds, never their soundness. Part (b) gives the α that makes
+- *Proposition 1.1.3.* α affects only the width of later bounds, never their soundness. Part (b) gives the α that makes
   the bound narrowest. Part (a) gives the α that makes Δ orthogonal to m, which is the choice chapter 3 needs.
 
 **§1.2 One stored number bounds the unread part [old §1.3].** The deterministic levels code r more and more finely,
 ending at 4, 8, 12, 16, 24 and 32 bytes per row. Each level also stores a 4-bit code for the size of the error e that
 it leaves.
 
-- *Proposition 1.4 (weighted Cauchy–Schwarz) [1.8].* For any positive diagonal weights D, |Δ·e| ≤ ‖DΔ‖·‖D⁻¹e‖. The
+- *Proposition 1.2.1 (weighted Cauchy–Schwarz) [1.8].* For any positive diagonal weights D, |Δ·e| ≤ ‖DΔ‖·‖D⁻¹e‖. The
   query computes the first factor once per cluster, and the second is the stored code. So one stored number bounds
   the whole unread part.
-- *Lemma 1.5 [1.9].* The coding basis is stored in int8, which adds a small, explicitly bounded error term.
-- *1.6, the certificate as built [1.10].* Putting these together gives the interval the index actually uses. Its
+- *Lemma 1.2.2 [1.9].* The coding basis is stored in int8, which adds a small, explicitly bounded error term.
+- *1.2.3, the certificate as built [1.10].* Putting these together gives the interval the index actually uses. Its
   algebra is proved. Its floating-point allowances are justified only in code comments, so it is tagged
   [sketch: gap named].
-- *Proposition 1.7 [1.11].* With one stored norm, the weights are fixed when the index is built, and a query cannot
+- *Proposition 1.2.4 [1.11].* With one stored norm, the weights are fixed when the index is built, and a query cannot
   change them afterwards. This is why the fit of the weights to likely queries matters, above all for OOD queries.
-- *Proposition 1.8 [1.12].* Storing a second norm narrows the bound by only a few per cent, which does not repay its
+- *Proposition 1.2.5 [1.12].* Storing a second norm narrows the bound by only a few per cent, which does not repay its
   bytes.
 - *A model at the end of §1.2.* Deterministic bounds add per-coordinate errors linearly, and randomised ones add them
   in quadrature. The randomised gain is therefore negligible for short codes, which is why the first levels are
@@ -108,11 +108,11 @@ it leaves.
 **§1.3 The best coordinates: the dual basis [old §1.4].** Cauchy–Schwarz holds in any norm:
 |Δ·r| ≤ ‖Δ‖_M·‖r‖_{M⁻¹}. The question is which M makes this tightest on average.
 
-- *Proposition 1.9 [1.13].* The M that minimises the product of the two expected squared norms gives the minimum
+- *Proposition 1.3.1 [1.13].* The M that minimises the product of the two expected squared norms gives the minimum
   (Σ√γ_i)². It is the matrix geometric mean of Σ_Q⁻¹ and Σ_R, a published result. That matrix defines the
   **dual basis**, the basis the index codes in. In it, the query side and the row side both have uncorrelated
   coordinates with equal second moments, so every certificate written for an orthonormal basis carries over unchanged.
-- *Corollary 1.10 [1.14].* With no bits read, the dual-basis bound is within the arithmetic-to-geometric-mean ratio of
+- *Corollary 1.3.2 [1.14].* With no bits read, the dual-basis bound is within the arithmetic-to-geometric-mean ratio of
   the √γ_i of the best possible certificate (chapter 2's floor).
 
 **§1.4 The codes as built [old §1.6]** describes the deterministic and randomised codes and the stored scalars.
@@ -121,18 +121,18 @@ it leaves.
 changes, the deterministic levels sit at about 1.2 times the conjectured floor and 1.4–1.7 times the proved one, and
 the section says where the remaining gap comes from.
 
-**§1.6 Evaluating the certificate in integers [old §1.8].** The index does not evaluate the certificate 1.6 in
+**§1.6 Evaluating the certificate in integers [old §1.8].** The index does not evaluate the certificate 1.2.3 in
 floating point for each row. It decodes 32 rows at a time with byte shuffles and 16-bit additions, then compares
-integer sums with per-row integer thresholds. Theorem 1.14 [1.19] shows that every integer **in** or **out** implies
+integer sums with per-row integer thresholds. Theorem 1.6.4 [1.19] shows that every integer **in** or **out** implies
 the real-valued certificate. Its ingredients each cover one place where integers stand in for real numbers:
 
-- the table sums (Lemma 1.11 [1.18]);
-- the thresholds (Lemma 1.12 [1.18a]);
-- the margins (Lemma 1.13 [1.18b]);
-- the 16-bit two-word compare (Lemma 1.15 [1.20]);
-- overflow and saturation (1.16 [1.21], which is refuted, and Proposition 1.17 [1.21′], which replaces it).
+- the table sums (Lemma 1.6.1 [1.18]);
+- the thresholds (Lemma 1.6.2 [1.18a]);
+- the margins (Lemma 1.6.3 [1.18b]);
+- the 16-bit two-word compare (Lemma 1.6.5 [1.20]);
+- overflow and saturation (1.6.6 [1.21], which is refuted, and Proposition 1.6.7 [1.21′], which replaces it).
 
-Proposition 1.18 [1.22] extends the argument to the tables the default path builds by combining group and centre
+Proposition 1.6.8 [1.22] extends the argument to the tables the default path builds by combining group and centre
 tables. The section ends with the last step of all, the full f16 vector, whose float32 rounding bound has no written
 proof [sketch: gap named].
 
@@ -140,34 +140,34 @@ proof [sketch: gap named].
 
 **§1.7 The cluster cut and the sorted range [old §1.2].**
 
-- *Proposition 1.19, the cluster cut [1.4].* For each cluster and each of a set of fixed directions p̂, called
+- *Proposition 1.7.1, the cluster cut [1.4].* For each cluster and each of a set of fixed directions p̂, called
   anchors, the build stores the smallest and largest values of p̂·x over the cluster's rows. Split q into a part along
   the anchor nearest to it and a remainder. The stored extremes bound the first part, and Cauchy–Schwarz bounds the
   second. The result is one interval that holds for every row of the cluster, so the whole cluster may be in or out.
-- *Lemmas 1.20, 1.21, 1.22, the sorted range [1.5a, 1.5b, 1.5].* The rows of a cluster are sorted by key, and the key
+- *Lemmas 1.7.2, 1.7.3, 1.7.4, the sorted range [1.5a, 1.5b, 1.5].* The rows of a cluster are sorted by key, and the key
   alone bounds each row. Geometrically, x lies at height â along m̂, and its remaining part has length at most
   √(1 − â²).
-  - Lemma 1.20 turns this into an upper bound U(â) and a lower bound L(â).
-  - Lemma 1.21 shows that, as functions of the key, U is concave and L is convex, so each of {U ≥ t} and {L < t} is
+  - Lemma 1.7.2 turns this into an upper bound U(â) and a lower bound L(â).
+  - Lemma 1.7.3 shows that, as functions of the key, U is concave and L is convex, so each of {U ≥ t} and {L < t} is
     a single interval of keys.
-  - Lemma 1.22 concludes that, in key order, the undecided rows form one contiguous run, with the decided rows at its
+  - Lemma 1.7.4 concludes that, in key order, the undecided rows form one contiguous run, with the decided rows at its
     two ends.
 
   A query therefore reads one run of each cluster and nothing else.
-- *Proposition 1.23, sorting by the residual's norm [1.6].* This is an alternative ordering that borrows Part I's
+- *Proposition 1.7.5, sorting by the residual's norm [1.6].* This is an alternative ordering that borrows Part I's
   stored norm. It is implemented but not used in the measured index.
 
 **§1.8 Why cluster-level information cannot do much more [old §1.5, with old Proposition 1.7].**
 
-- *Proposition 1.24 [1.7].* Any bound that knows only the angles of q and of x to one representative direction has
+- *Proposition 1.8.1 [1.7].* Any bound that knows only the angles of q and of x to one representative direction has
   width 2 sin φ_q sin φ_x. That width is small only when both the query and the row are close to the representative,
   which an OOD query never is.
-- *Proposition 1.25 [1.15].* Knowing which of K cells a row lies in is worth at most log₂K bits of that row's code,
+- *Proposition 1.8.2 [1.15].* Knowing which of K cells a row lies in is worth at most log₂K bits of that row's code,
   however the cells are chosen. B_s bits shared by N_g rows with independent residuals are worth at most B_s/N_g bits
   per row (from Corollary 2.4).
-- *Proposition 1.26 [1.16].* If the query may choose which of A summaries to read, it gains at most a term growing
+- *Proposition 1.8.3 [1.16].* If the query may choose which of A summaries to read, it gains at most a term growing
   like √(2 ln A).
-- *Remark 1.27 [1.17].* To decide a whole group, its most extreme member must clear the threshold, whereas each member
+- *Remark 1.8.4 [1.17].* To decide a whole group, its most extreme member must clear the threshold, whereas each member
   needs only its own score to clear. Certifying groups is therefore the harder target.
 
 **After the two parts.**
@@ -184,14 +184,14 @@ proof [sketch: gap named].
 ```
 query q, threshold t
   │
-  ├─ cluster cut ................... Proposition 1.19   (Part II, §1.7)
+  ├─ cluster cut ................... Proposition 1.7.1   (Part II, §1.7)
   │    whole clusters in or out
   │
-  ├─ sorted range on the key ....... Lemmas 1.20–1.22   (Part II, §1.7)
+  ├─ sorted range on the key ....... Lemmas 1.7.2–1.7.4   (Part II, §1.7)
   │    one contiguous run of undecided rows per cluster
   │
-  ├─ deterministic levels, 4–32 B .. §1.1–1.2, certificate 1.6   (Part I)
-  │    evaluated in integers ....... Theorem 1.14       (Part I, §1.6)
+  ├─ deterministic levels, 4–32 B .. §1.1–1.2, certificate 1.2.3   (Part I)
+  │    evaluated in integers ....... Theorem 1.6.4       (Part I, §1.6)
   │
   ├─ randomised levels, 56–256 B ... chapter 3
   │
@@ -204,17 +204,17 @@ These are the cited statements, each in one line. In the rewrite, each will be s
 
 | Result | Used in | Statement |
 |---|---|---|
-| Cauchy–Schwarz | 1.4, 1.5, 1.19, 1.20, 1.23 | \|u·v\| ≤ ‖u‖‖v‖ |
-| Cauchy–Schwarz for traces | 1.9 | tr(XᵀY) ≤ √tr(XᵀX)·√tr(YᵀY) |
-| Support function of an ellipsoid | 1.7, 1.8 | max of Δ·e over {e : ‖W⁻¹e‖ ≤ ν} is ν‖WΔ‖ |
-| Jensen | 1.10 | E‖Δ‖_M·E‖r‖_{M⁻¹} ≤ √(E‖Δ‖²_M·E‖r‖²_{M⁻¹}) |
-| Gaussian concentration | 1.26 | a function of a standard Gaussian that is L-Lipschitz stays within about L of its mean, and the largest shortfall below the mean among A such functions is on average at most L√(2 ln A) |
-| Theorem 2.2 (the floor) | 1.25 | any sound certificate has mean half-width at least E‖g_k‖·ω_k^(−1/k)·exp((H_S − H(**c**))/k): less entropy in the code means a wider interval |
-| Corollary 2.3 | 1.10 | the same for Gaussian residuals and B bits: E h ≥ κ_k·(γ₁⋯γ_k)^(1/2k)·2^(−B/k) |
-| Corollary 2.4 | 1.25 | bits shared by N_g independent rows count as B_s/N_g bits per row in Corollary 2.3 |
+| Cauchy–Schwarz | 1.2.1, 1.2.2, 1.7.1, 1.7.2, 1.7.5 | \|u·v\| ≤ ‖u‖‖v‖ |
+| Cauchy–Schwarz for traces | 1.3.1 | tr(XᵀY) ≤ √tr(XᵀX)·√tr(YᵀY) |
+| Support function of an ellipsoid | 1.2.4, 1.2.5 | max of Δ·e over {e : ‖W⁻¹e‖ ≤ ν} is ν‖WΔ‖ |
+| Jensen | 1.3.2 | E‖Δ‖_M·E‖r‖_{M⁻¹} ≤ √(E‖Δ‖²_M·E‖r‖²_{M⁻¹}) |
+| Gaussian concentration | 1.8.3 | a function of a standard Gaussian that is L-Lipschitz stays within about L of its mean, and the largest shortfall below the mean among A such functions is on average at most L√(2 ln A) |
+| Theorem 2.2 (the floor) | 1.8.2 | any sound certificate has mean half-width at least E‖g_k‖·ω_k^(−1/k)·exp((H_S − H(**c**))/k): less entropy in the code means a wider interval |
+| Corollary 2.3 | 1.3.2 | the same for Gaussian residuals and B bits: E h ≥ κ_k·(γ₁⋯γ_k)^(1/2k)·2^(−B/k) |
+| Corollary 2.4 | 1.8.2 | bits shared by N_g independent rows count as B_s/N_g bits per row in Corollary 2.3 |
 | Lemma 3.1 | §1.4 | after a Haar rotation, a block's coding error points in a uniformly random direction orthogonal to the block |
 | Theorem 3.18 | §1.4 | rounding a stored error scale up only widens the randomised bound |
-| Bhatia–Jain–Lim, Theorem 2 | 1.9 | Proposition 1.9 is this published result |
+| Bhatia–Jain–Lim, Theorem 2 | 1.3.1 | Proposition 1.3.1 is this published result |
 
 ## 7. The plan for the rewrite
 
@@ -226,7 +226,7 @@ These are the cited statements, each in one line. In the rewrite, each will be s
 **Changed:**
 
 1. **Structure and numbering.** Sections and results are reordered into the two parts above and renumbered in order.
-   The draft concordance in part 8 becomes the last section of the chapter.
+   Done: the concordance is the last section of the chapter.
 2. **Updating citations.** The files that cite chapter 1 by number and are kept current are updated to the new
    numbers in the same commit:
    - chapters 0 and 2–7;
@@ -248,13 +248,13 @@ These are the cited statements, each in one line. In the rewrite, each will be s
    - *Statement*.
    - *Idea*: one sentence, where it helps.
    - *Proof*.
-   - *Status and sources*: a short note collecting the tag, the source paths and the referee's verdict, which now
-     come before the statement.
+   The tag stays beside the statement. The source paths and referee verdicts that now come before each statement
+   move to one *Status and sources* block per section, just before *As built*.
 7. **Results cited from elsewhere** are stated in one line where they are used (part 6 above).
-8. **Figures** are SVGs in `theory/fig/`. The first two are the geometry of the annulus bound (Lemma 1.20) and the
-   shapes of U and L against the key, with the undecided run marked (Lemma 1.21). The README gains a line allowing
+8. **Figures** are SVGs in `theory/fig/`. The first two are the geometry of the annulus bound (Lemma 1.7.2) and the
+   shapes of U and L against the key, with the undecided run marked (Lemma 1.7.3). The README gains a line allowing
    figures.
-9. **§1.6** opens with a plain overview of how its lemmas combine into Theorem 1.14 before the detail. The proofs are
+9. **§1.6** opens with a plain overview of how its lemmas combine into Theorem 1.6.4 before the detail. The proofs are
    kept in full.
 10. **§1.9** gains a summary table at its head: each defect, what it can break, and whether it was seen on a real
     index. The entries stay as they are.
@@ -276,60 +276,10 @@ These are the cited statements, each in one line. In the rewrite, each will be s
 4. Rewrite Part II.
 5. Rewrite §1.9.
 
-## 8. Concordance (draft)
-
-| Old | New | Content |
-|---|---|---|
-| §1.1 | §1.1 | The decomposition of the score |
-| Lemma 1.1, Lemma 1.2, Proposition 1.3 | unchanged | Δ decomposition; the key gives m·r; the centre correction |
-| §1.3 | §1.2 | Weighted Cauchy–Schwarz with a stored norm |
-| Proposition 1.8 | Proposition 1.4 | weighted Cauchy–Schwarz |
-| Lemma 1.9 | Lemma 1.5 | a quantised basis |
-| 1.10 | 1.6 | the certificate as built |
-| Proposition 1.11 | Proposition 1.7 | one stored norm fixes the weights |
-| Proposition 1.12 | Proposition 1.8 | two stored norms |
-| §1.4 | §1.3 | The best norm: the dual basis |
-| Proposition 1.13 | Proposition 1.9 | the best norm for a representative bound |
-| Corollary 1.14 | Corollary 1.10 | the zero-bit ball against the floor |
-| §1.6 | §1.4 | The codes as built |
-| §1.7 | §1.5 | How far the codes are from optimal |
-| §1.8 | §1.6 | Soundness of rounding in the integer kernel |
-| Lemma 1.18 | Lemma 1.11 | the accumulators |
-| Lemma 1.18a | Lemma 1.12 | the thresholds in f64 |
-| Lemma 1.18b | Lemma 1.13 | the margins in f64 |
-| Theorem 1.19 | Theorem 1.14 | integer decisions are implied by the real bound |
-| Lemma 1.20 | Lemma 1.15 | the two-word compare |
-| 1.21 | 1.16 | saturation (the design) [refuted] |
-| Proposition 1.21′ | Proposition 1.17 | saturation as built |
-| Proposition 1.22 | Proposition 1.18 | centre tables as built |
-| §1.2 | §1.7 | The cluster cut and the sorted range |
-| Proposition 1.4 | Proposition 1.19 | the cluster cut |
-| Lemma 1.5a | Lemma 1.20 | two bounds from the key |
-| Lemma 1.5b | Lemma 1.21 | the shape of the bounds |
-| Lemma 1.5 | Lemma 1.22 | one contiguous undecided range |
-| Proposition 1.6 | Proposition 1.23 | sorting by the residual's norm |
-| Proposition 1.7 | Proposition 1.24 | one representative |
-| §1.5 | §1.8 | What a grouping and a group summary can buy |
-| Proposition 1.15 | Proposition 1.25 | a grouping is worth at most log₂K bits per item |
-| Proposition 1.16 | Proposition 1.26 | summaries the query chooses |
-| Remark 1.17 | Remark 1.27 | why cluster extremes are the wrong target |
-| §1.8a | §1.9 | Open defects of the build (the defects keep their numbers 1–8) |
-| §1.9 | §1.10 | Prior work |
-
-Editor's queries keep their numbers.
-
 ## Points to settle
 
-1. **Old and new numbers collide.** Many numbers mean different things before and after: old Lemma 1.5 is the sorted
-   range, new Lemma 1.5 is the quantised basis, and the same happens with §1.2. A historical file that cites "Lemma
-   1.5" would point a reader to the wrong lemma unless they see the header note. I think the header note plus the
-   concordance is enough. The collision-free alternative is three-level numbering (for example Lemma 1.7.3 for the
-   third result of §1.7), at the cost of differing from the other chapters.
-2. **An outline of the index in chapter 0.** The stored layout (clusters and centres, the support table, the key, the
-   levels, the full vector) is design, not argument, so chapter 1 introduces each item only where a step uses it. A
-   short "the index in outline" section in `00-notation.md`, which chapters 3–5 could also point to, would give a
-   reader the whole picture in one place.
-3. **Renaming the norm code.** In §1.6 and §1.9, n is the 4-bit norm code as well as the dimension. The proposal is to
-   give the norm code its own letter.
-4. **Where provenance sits.** The plan puts each result's sources and referee verdict in a "Status and sources" note
-   just after its proof. The alternative is one block per section, just before *As built*.
+1. **Numbering** (settled: by section, with a concordance at the end of the chapter).
+2. **An outline of the index in chapter 0** (settled: yes). It goes into `00-notation.md` with the definition of
+   in-distribution and OOD queries.
+3. **The norm code** (settled: it gets its own letter, in the rewrite of §1.6 and §1.9).
+4. **Where provenance sits** (settled: one block per section, just before *As built*).

@@ -8,9 +8,9 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
 
 | Chapter | What | Status |
 |---|---|---|
-| 1, §1.2 | The cluster cut, the sorted range for the stored key (Lemmas 1.5a, 1.5b, 1.5) and the norm sort, restated by a referee | [proved, unrefereed]: the referee wrote the statements and proofs; no second reader |
-| 1, §1.8 | The integer kernel as built: 1.19, 1.21′ (proof to 64 units; 127 units tested, a sketch), 1.22, the f64 thresholds and margins | [proved, unrefereed], as above |
-| 1, §1.8a | Eight open defects of the build | [model] or [measured]; none reproduced in a binary |
+| 1, §1.7 | The cluster cut, the sorted range for the stored key (Lemmas 1.7.2, 1.7.3, 1.7.4) and the norm sort, restated by a referee | [proved, unrefereed]: the referee wrote the statements and proofs; no second reader |
+| 1, §1.6 | The integer kernel as built: 1.6.4, 1.6.7 (proof to 64 units; 127 units tested, a sketch), 1.6.8, the f64 thresholds and margins | [proved, unrefereed], as above |
+| 1, §1.9 | Eight open defects of the build | [model] or [measured]; none reproduced in a binary |
 | 2, §2.9a | The water-filling floor (Theorem 2.24, settling Conjecture 2.14), Theorem 2.25, Corollary 2.26 | [proved, refereed] |
 | 3, §3.2a, §3.4 | The rounded-rotation allowance; what a seed promises; the seed as built | 3.25 to 3.28 |
 | 3, §3.6a | R9 as worded refuted; the quantile form; the union over N attained for the plain rule, one block, a random code | 3.29 to 3.33 |
@@ -36,7 +36,7 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
 
 ## Needs the machine or a binary
 
-- The build defects of chapter 1, §1.8a: a count at build of rows with |x·m̂| > 1 + DA; the two unit tests the range
+- The build defects of chapter 1, §1.9: a count at build of rows with |x·m̂| > 1 + DA; the two unit tests the range
   referee describes; the kernel tests on AVX-512 and on AVX2 alone. With the implementing session.
 - The first randomised level: one wider block at the same 24 B, two blocks, and the `--design-exact` layout with
   phases recorded, so that the cost of a scalar read is measured and not inferred (chapter 4, §4.9).

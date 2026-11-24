@@ -1,7 +1,7 @@
 # Ledger of claims
 
-Every claim of chapters 1 to 5 and 7, in chapter order. A numbered result keeps its number in the chapter (1.13 is
-Proposition 1.13). A claim the chapter states without a number gets the chapter's number and a letter sequence
+Every claim of chapters 1 to 5 and 7, in chapter order. A numbered result keeps its number in the chapter (1.3.1 is
+Proposition 1.3.1). A claim the chapter states without a number gets the chapter's number and a letter sequence
 (1.a, 1.b, …) in the order it appears; letters added after the ledger was first built continue each chapter's sequence
 after its last letter, so no earlier id changes, and a row sits at its place in the chapter whatever its letter.
 Chapter 7 has rows only for claims that are not already a row of chapters 1 to 5, and names the row it would repeat
@@ -14,96 +14,96 @@ chapter cites them; paths are those of the chapter.
 
 | Id | Claim | Status | Section | Source |
 |---|---|---|---|---|
-| 1.1 | q·x = q·m + α·m·r + Δ·r for every α, with Δ = q − αm | [proved, unrefereed] | 1.1 | `research/origins/FINDINGS.md` §4 item 2; `research/text-queries/REPORT.md` "Fixes"; `research/design-studies/surge/integer-kernel.txt` §0 |
+| 1.1.1 | q·x = q·m + α·m·r + Δ·r for every α, with Δ = q − αm | [proved, unrefereed] | 1.1 | `research/origins/FINDINGS.md` §4 item 2; `research/text-queries/REPORT.md` "Fixes"; `research/design-studies/surge/integer-kernel.txt` §0 |
 | 1.a | Bounding Δ·r in place of q·e tightened bounds about threefold on BioCLIP-2 | [measured] | 1.1 | `research/origins/FINDINGS.md` §4 |
-| 1.2 | The key â gives m·r = ‖m‖â − ‖m‖² and ‖r‖² = 1 − 2‖m‖â + ‖m‖² | [proved, unrefereed] | 1.1 | `research/per-item-code/REPORT.md` "The code as kept" item 3; `research/embedding-entropy/REPORT.md` §4; `research/design-studies/surge/level0/REPORT.txt` §1 |
+| 1.1.2 | The key â gives m·r = ‖m‖â − ‖m‖² and ‖r‖² = 1 − 2‖m‖â + ‖m‖² | [proved, unrefereed] | 1.1 | `research/per-item-code/REPORT.md` "The code as kept" item 3; `research/embedding-entropy/REPORT.md` §4; `research/design-studies/surge/level0/REPORT.txt` §1 |
 | 1.b | Taking the item scale and residual norm from the key cut per-item bytes 1–8% | [measured] | 1.1 | `research/per-item-code/REPORT.md` (`run2.py`) |
-| 1.3a | With α = q·m/‖m‖², Δ ⟂ m and ‖Δ‖ = √(1 − (q·m̂)²) ≤ 1 (= 3.11 (i)) | [proved, refereed] | 1.1 | `research/design-studies/surge/level0/REPORT.txt` §1 Theorem B(i); `research/design-studies/surge/referee.txt` §3; `program/kernel/referee-range.md` |
-| 1.3b | For positive diagonal D with Dm ≠ 0, α* = ⟨Dq, Dm⟩/‖Dm‖² minimises ‖D(q − αm)‖ (the range referee's restatement) | [proved, unrefereed] | 1.1 | `research/text-queries/REPORT.md` "Fixes"; `research/combined-design/REPORT.md` item 3; `program/kernel/referee-range.md` |
+| 1.1.3a | With α = q·m/‖m‖², Δ ⟂ m and ‖Δ‖ = √(1 − (q·m̂)²) ≤ 1 (= 3.11 (i)) | [proved, refereed] | 1.1 | `research/design-studies/surge/level0/REPORT.txt` §1 Theorem B(i); `research/design-studies/surge/referee.txt` §3; `program/kernel/referee-range.md` |
+| 1.1.3b | For positive diagonal D with Dm ≠ 0, α* = ⟨Dq, Dm⟩/‖Dm‖² minimises ‖D(q − αm)‖ (the range referee's restatement) | [proved, unrefereed] | 1.1 | `research/text-queries/REPORT.md` "Fixes"; `research/combined-design/REPORT.md` item 3; `program/kernel/referee-range.md` |
 | 1.c | α* at every deterministic level cut bytes 9/7/4/2% (item) and 7/6/4/2% (text) | [measured] | 1.1 | `research/combined-design/REPORT.md` (`core.py`) |
 | 1.d | Sharing tables with α = 0 read 40–46% more bytes | [measured] | 1.1 | `research/native-prototype/REPORT2.md` via `integer-kernel.txt` §3 |
 | 1.e | ‖Δ‖ over true neighbours 0.80–0.81 (GloVe), 0.93 (NYTimes) at k = 10 | [measured] | 1.1 | `research/design-studies/surge/level0/REPORT.txt` §1 |
-| 1.4 | Cluster cut for any anchor p̂ and number β with ρ_⊥ ≥ ‖q − βp̂‖: β̲_c − ρ_⊥√x₂ ≤ q·x ≤ β̄_c + ρ_⊥√x₂ (the range referee's restatement) | [proved, unrefereed] | 1.2 | `design/system.md` §2.2; `research/origins/DESIGN.md` §3; `research/reading-less/REPORT.md` §2 C2; `program/kernel/referee-range.md` |
-| 1.5a | Two bounds from the key: the annulus \|q·x − (q·m̂)â\| ≤ ‖q_m‖√(R² − â²), and table plus remainder | [proved, unrefereed] | 1.2 | `research/reading-less/REPORT.md` §2 C1; `program/kernel/referee-range.md` |
-| 1.5b | Each bound is concave (upper) or convex (lower) in â, so {U ≥ t} and {L < t} are intervals; trigonometric forms | [proved, unrefereed] | 1.2 | `program/kernel/referee-range.md` |
-| 1.5 | For the stored key widened by δ_â: out rows score below t, in rows at least t, the undecided rows one contiguous range inside the not-out range, the ends not fixed; (d), exact keys, is the earlier lemma (= 4.10 in its annulus case) | [proved, unrefereed] | 1.2 | `research/reading-less/REPORT.md` §2 C1; `research/combined-design/REPORT.md` item 2; `research/origins/DESIGN.md` §3; `program/kernel/referee-range.md` |
-| 1.ao | Float64 model of the cut and range: closed forms match the bound; undecided set contiguous at true keys; all 1,729 wrong decisions are rows with \|x·m̂\| > 1 + DA; out and in rows occur at either end | [model] | 1.2 | `referee-range.md` F2, F7 (`closed_form_check.py`, `range_attack.py`) |
-| 1.ap | For the annulus bound alone, which end is out or in follows the angles ϑ and ϑ_t; the report gives the rule without proof | [sketch: gap named] | 1.2 | `referee-range.md` "Verdicts" |
-| 1.6 | Bounds from the stored basis and ν_x ≥ ‖z̃_x‖, for any α or the best of several, are monotone in ν_x, so a ν-sorted cluster decides a prefix and at most one prefix is non-empty | [proved, unrefereed] | 1.2 | `research/groupings/REPORT.md` §3.3; `research/origins/DESIGN.md` §9 item 2; `NuCut` in `crates/liminal/src/v2/q.rs`; `program/kernel/referee-range.md` |
-| 1.aq | Model of `NuCut`: 748 wrong decisions in 244,800 checks, all rows with \|x·m̂\| > 1 + DA | [model] | 1.2 | `referee-range.md` (`nucut_attack.py`) |
-| 1.ar | The rounding of z̃ that e_inv leaves out is up to about 5·10⁻¹⁰ relative at n = 768 | [model] | 1.2 | `referee-range.md` F8 |
-| 1.7 | Tightest interval from two angles to a representative is [cos(φ_q + φ_x), cos(φ_q − φ_x)], n ≥ 3 (= 2.7) | [proved, unrefereed] | 1.2 | `research/groupings/REPORT.md` §2.1 |
-| 1.f | Candidates at a 1% answer: 22% (in-distribution), 95% (OOD) | [measured] | 1.2 | `design/system.md` §2.2 |
-| 1.g | Items touched after cut and range, by answer size, same in every basis | [measured] | 1.2 | `research/dual-basis-prototype/REPORT.md` §3 |
-| 1.h | Undecided rows under range alone, with table, and with an oracle | [measured] | 1.2 | `research/groupings/REPORT.md` §3.1 (`measure.py`) |
-| 1.i | Rows touched depend on the anchor-to-cluster ratio | [measured] | 1.2 | `research/design-review/REPORT.md` §1.3 (`e1_anchors.py`) |
-| 1.j | 16–64 anchors is the regime comparable to 10⁹ rows | [conjecture] | 1.2 | `research/design-review/REPORT.md` §1.3 |
-| 1.k | Sorting by the norm of 1.6 leaves 61–97% (text), 13–84% (item) | [measured] | 1.2 | `research/groupings/REPORT.md` §3.3 |
-| 1.8 | Weighted Cauchy–Schwarz: \|Δ·e\| ≤ ‖DΔ‖·‖D⁻¹e‖ | [proved, unrefereed] | 1.3 | `research/origins/FINDINGS.md` §4 item 5; `design/system.md` §2.1 |
-| 1.9 | Quantised basis: u·r = (Vᵀu)·z̃ + u·ε, \|u·ε\| ≤ e_inv‖u‖‖r‖ | [proved, unrefereed] | 1.3 | `research/design-review/REPORT.md` §2 item 4; `design/system.md` §2.1 |
-| 1.10 | The certificate as built; floating-point allowances proved nowhere | [sketch: gap named] | 1.3 | `research/design-studies/surge/integer-kernel.txt` §0 (A0); `crates/liminal/src/v2/q.rs` |
-| 1.l | Verify mode: 0 violations in 731M/605M/512M checks; 0 of 10.6M integer decisions not implied | [measured] | 1.3 | `research/dual-basis-prototype/REPORT.md` §2; `research/native-prototype/REPORT_BOUNDS.md` |
-| 1.as | The f32 evaluation of m·r from the key is off by up to 2.7·10⁻⁷·‖m‖, covered by h_fix only while \|α\|·‖m‖ ≤ 23 | [model] | 1.3 | `program/kernel/referee-kernel.md` §3e |
-| 1.m | Actual \|Δ·e\| 29× (text) and 21× (item) below the bound at 96 B | [measured] | 1.3 | `research/text-queries/REPORT.md` |
-| 1.n | Zero-read interval spans ±6.1 sd (text), ±4.5 sd (item) | [measured] | 1.3 | `research/groupings/REPORT.md` §3.5 (`margin.py`) |
-| 1.o | Typical errors 5–10% of the bound; worst pairs are near-duplicates | [measured] | 1.3 | `research/origins/FINDINGS.md` §5 |
-| 1.11 | One stored norm fixes the weights: other weights give a bound at least ν‖WΔ‖ | [proved, unrefereed] | 1.3 | `research/design-studies/surge/ood/REPORT.txt` item 6 |
-| 1.12 | Two stored norms: \|Δ·e\|² ≤ (a + kν²)·Σ Δ_i²/(1 + kW_i⁻²) | [sketch: gap named] | 1.3 | `ood/REPORT.txt` item 6; `research/per-item-code/REPORT.md` "The code as kept" item 4 |
-| 1.p | Two-norm gain 2–10% (stand-ins, item profile), 0–2% (H25), 0.3% (box ∩ ellipsoid) | [measured] | 1.3 | `ood/twonorm.py`; `research/per-item-code/REPORT.md` |
-| 1.q | Storing two norms worse overall once bytes are charged | [measured] | 1.3 | `research/design-review/REPORT.md` §2 item 1 (`e4_detprofile.py`) |
-| 1.r | Offset orthogonal to the code; its gain "a few per cent" is [conjecture] | [sketch: gap named] | 1.3 | `research/origins/FINDINGS.md` §4 item 5; `ood/REPORT.txt` item 5 |
-| 1.s | A stored exact scalar along a learnt g saves 10–25% of text bytes | [conjecture] | 1.3 | `ood/REPORT.txt` item 2 |
-| 1.t | Box ∩ ball, sign and Hölder bounds no better than weighted Cauchy–Schwarz | [conjecture] | 1.3 | `research/origins/FINDINGS.md` §7 |
-| 1.u | Deterministic width ≈ Σa_i, randomised ≈ c√(Σa_i²); gain ≈ √(coded coordinates)/c | [model] | 1.3 | `research/origins/FINDINGS.md` §5 |
-| 1.13 | tr(MΣ_Q)·tr(M⁻¹Σ_R) ≥ (Σ√γ_i)², equality at the geometric mean Σ_Q⁻¹ # Σ_R; published as Bhatia–Jain–Lim 2019, Theorem 2, eq. (16) [cited] | [proved, unrefereed] | 1.4 | `research/groupings/REPORT.md` §2.4 Proposition 3; `program/floors/referee/referee-extensions.md` B1 |
-| 1.14 | The zero-bit M-ball is within AM/GM of √γ_i of the best zero-bit certificate (uses 2.3 [proved, refereed], κ_k ≥ k [computed]) | [proved, unrefereed] | 1.4 | `research/groupings/REPORT.md` §2.4; `research/proofcheck/constants.py` |
-| 1.v | Dual basis in exact coordinates cuts coordinates read (text and item) | [measured] | 1.4 | `research/groupings/REPORT.md` §3.3 |
-| 1.w | Native dual basis cuts bytes; mixed fit 20–22% more on OOD; 0 wrong | [measured] | 1.4 | `research/dual-basis-prototype/REPORT.md` §§2–3; `research/native-prototype/results/combined/s1/bytes_dual_vs_dualmix.log` |
-| 1.x | Dead-list entry overturned: dual pair narrows half-width 17–32%; why the per-group fit fails is [conjecture] | [measured] | 1.4 | `research/dual-basis-prototype/REPORT.md` §6 (`tools/clipcheck.py`) |
-| 1.y | Zero-bit slack: plain ball barely beats PCA; block bound 0.250 → 0.213 / 0.190 | [measured] | 1.4 | `research/dual-basis-prototype/REPORT.md` §6; `research/groupings/REPORT.md` §3.3 (`tables/bases.txt`) |
-| 1.z | Grouping in the M⁻¹ metric changes coordinates read by at most 0.7 per item | [measured] | 1.4 | `research/groupings/REPORT.md` §3.4 (`prep_m.py`) |
-| 1.15 | A K-way grouping is worth at most log₂K bits per item (= 2.8) | [proved, unrefereed] | 1.5 | `research/groupings/REPORT.md` §2.2 Proposition 1 |
-| 1.aa | B_s summary bits over N_g independent items worth B_s/N_g each (cites 2.4) | [proved, refereed] | 1.5 | `research/proofcheck/CONSOLIDATED_PROOFS.md` Corollary 2; `research/proofcheck/REFEREE.md` |
-| 1.16 | Query-chosen summaries gain at most ν√(2λ_max(Σ_Q) ln A) (= 2.9) | [proved, unrefereed] | 1.5 | `research/groupings/REPORT.md` §2.3 Proposition 2 |
-| 1.17 | Cluster extremes ask more precision than per-member decisions | [model] | 1.5 | `research/groupings/REPORT.md` §2.5 |
-| 1.ab | Group summaries leave 89–100% (text) undecided; finer groups do not pay; score sd and slack figures | [measured] | 1.5 | `research/groupings/REPORT.md` §§3.1–3.2 |
-| 1.ac | Fixed-rate tree code costs 1.5–2.0% more bytes and decodes 10–17× faster (times [model]) | [measured] | 1.6 | `research/per-item-code/REPORT.md` "Bytes against time"; `research/design-review/REPORT.md` §1.1 |
-| 1.ad | Encoder on real residuals: signs plus 1-bit stages; clip shares; tails; kurtosis 3.08 | [measured] | 1.6 | `research/dual-basis-prototype/REPORT.md` §6 (`VEXACT_CLIPSTATS`) |
-| 1.ae | A rounding-direction bug broke the scale bound in 542 cases | [measured] | 1.6 | `research/per-item-code/REPORT.md` |
-| 1.af | At 56 B mean half-width 0.080, 0.062 from uncoded blocks; random term whole from 96 B | [measured] | 1.6 | `research/native-prototype/REPORT_BOUNDS.md` Part 2 (`study/bounds_study.py`) |
-| 1.ag | Halving optimal; tan²φ 0.133 at 2 bits; nesting costs 0.179 vs 0.137 | [computed] | 1.7 | `research/native-prototype/REPORT_BOUNDS.md`; `study/quant_study.py` |
-| 1.ah | Deterministic levels at 1.17–1.37× the conjectured and 1.42–1.86× the proved floor; E8 7% is [conjecture] | [computed] | 1.7 | `research/per-item-code/REPORT.md` (`floor2.py`) |
-| 1.ai | Referee's narrowed comparison: escape code 1.36–1.42×, scalar code 1.5–1.7× and 2.7–9×; corrected ratios | [computed] | 1.7 | `research/proofcheck/REFEREE.md` "Headline claim" |
-| 1.aj | Negentropy J = 80 bits; usable savings 1.9–10.4% (image), under 1% (text); 1.3–1.6× from closing the gap is [conjecture] | [measured] | 1.7 | `research/embedding-entropy/REPORT.md` |
-| 1.18 | The accumulators: \|σΘ + B_ℓ − ŝ_ℓ\| ≤ e_ℓ; holds with the built signed B_ℓ by the same proof | [proved, refereed] | 1.8 | `research/design-studies/surge/integer-kernel.txt` §1.2; `program/kernel/referee-kernel.md` §2 |
-| 1.at | The code's e_ℓ bounds each unit's table error on the path with own tables (float part 9 units against 48 allowed) | [proved, unrefereed] | 1.8 | `referee-kernel.md` §3d |
-| 1.au | Model of the tables: (1) reached at most 0.976·e_ℓ, no entry clamped; e_ℓ 0.51–0.63 steps a unit with own tables | [model] | 1.8 | `referee-kernel.md` (`k4_tables.py`) |
-| 1.18a | The f64 thresholds round outward: T_in's argument ≥ K_in/σ and T_out's ≤ K_out/σ, to first order in ū, for any tol and dial | [proved, unrefereed] | 1.8 | `referee-kernel.md` §3b |
-| 1.av | Attack on the thresholds: 0 violations in 1,700,000 cases against exact rationals | [model] | 1.8 | `referee-kernel.md` (`k2_thresholds.py`) |
-| 1.18b | The f64 margins: σ·Rout ≥ B_ℓ + e°_ℓ + ψ_ℓX; σ·Rin ≥ X + e_ℓ − B_ℓ when B_ℓ < 0; X covers the true weighted error norm | [proved, unrefereed] | 1.8 | `referee-kernel.md` §3c |
-| 1.aw | Attack on the margins: 63 quotients short of an integer by ≤ 1.0·10⁻¹⁰ steps, all covered by `up`; Rin and Rout never short | [model] | 1.8 | `referee-kernel.md` (`k3_margins.py`) |
-| 1.19 | As built: IN implies the certificate's lower end at ψ = 1 whatever the dial; OUT implies est + ψ_ℓ·hh < t, a certificate for ψ_ℓ ≥ 1 and a statistical exclusion below; the design's form was [proved, refereed] | [proved, unrefereed] | 1.8 | `integer-kernel.txt` §1.3 (its Theorem D); `research/design-studies/surge/referee.txt` §6; `referee-kernel.md` §2, §6 |
-| 1.20 | 256d + g ≥ 0 iff d + ⌊g/256⌋ ≥ 0 | [proved, refereed] | 1.8 | `integer-kernel.txt` §1.4 |
-| 1.21 | The design's saturating additions never saturate; the build takes the referee's second repair (see 1.21′) | [refuted] | 1.8 | `integer-kernel.txt` range paragraph; `referee.txt` §6 |
-| 1.21′ | Saturation as built, at most 64 units: the saturating two-word compare equals the exact IN and OUT tests; the sentinel never decides; clamped thresholds only withhold | [proved, unrefereed] | 1.8 | `referee-kernel.md` §3a; comment at `crates/liminal/src/v2/kern.rs` lines 398–404 |
-| 1.ax | The compare stays exact up to 127 units (the editor's reading of the ranges for U units) | [sketch: gap named] | 1.8 | `referee-kernel.md` §3a verdict |
-| 1.ay | Attack on the compare: 0 mismatches at 64 and 127 units; at 128 units the OUT compare is wrong, at 160 both | [model] | 1.8 | `referee-kernel.md` (`k1_compare.py`) |
-| 1.22 | Centre tables as built: linear in the weights; the f32 combine's per-part bound makes (1) hold; the design's e_ℓ ≤ 3Uσ does not hold for the built combine | [proved, unrefereed] | 1.8 | `integer-kernel.txt` §3; `referee-kernel.md` §3d |
-| 1.az | Combined tables' e_ℓ a unit: median 0.6–0.84 steps, at most 1.8, in ordinary regimes; median 344–367, up to 1,750, when w_q ≈ α·w_m | [model] | 1.8 | `referee-kernel.md` (`k4_tables.py`) |
-| 1.ba | Of 72,711 integer decisions placed near the boundary, none not implied by the real certificate | [model] | 1.8 | `referee-kernel.md` §§2–6 |
-| 1.ak | Full-vector step: float32 rounding bound stated in code only | [sketch: gap named] | 1.8 | `design/system.md` §§1, 2.2; `full_err_qn` in `crates/liminal/src/v2/q.rs` |
-| 1.al | End to end: 0 wrong at 50k; byte-identical to the f16 scan at 1M | [measured] | 1.8 | `research/native-prototype/REPORT_BOUNDS.md` (`check.sh`); `design/system.md` §3 |
-| 1.bb | Defect 1, the key clamp: rows with x·m̂ > 1 + DA break the range, `NuCut` and the certificate (1,729 wrong in 872,256 checks; a constructed row decided out at score t); widening by √x₂ − 1 gave 0 wrong | [model] | 1.8a | `referee-range.md` F1, F2, F6, F7; `referee-kernel.md` §3e (b), K3 (`range_attack.py`, `range_corner.py`, `nucut_attack.py`, `k6_key.py`) |
-| 1.bc | Defect 2, the square root of a cancelling difference: ρ_⊥ and s1 fall below their exact values, and a matching row is skipped with its cluster | [model] | 1.8a | `referee-range.md` F3 (`range_corner.py` part B, `range_corner_c.py`) |
-| 1.bd | Defect 3, no unit-count guard on the default path: a schedule of 128 or more units makes the OUT compare wrong | [model] | 1.8a | `referee-kernel.md` §3a, K1 (`k1_compare.py`) |
-| 1.be | Defect 4, a NaN threshold sends T_in to TMIN and takes items IN (from reading the code; nothing run) | [model] | 1.8a | `referee-kernel.md` §3b, K2 |
-| 1.bf | Defect 5, the m·r allowance is short for \|α\|·‖m‖ > 23 | [model] | 1.8a | `referee-kernel.md` §3e (a), K4 (`k6_key.py`) |
-| 1.bg | Defect 6, the table cache keyed by level only; unreachable today (from reading the code) | [model] | 1.8a | `referee-kernel.md` §4 |
-| 1.bh | Defect 7, e_inv does not bound the rounding of z̃; the size is absorbed by other margins unwritten | [model] | 1.8a | `referee-range.md` F8 |
-| 1.bi | Defect 8, groups with fewer rows than n: a 617-row group needs 200 B at w* = 0.06 against a mean of 36 B; costs bytes, not soundness | [measured] | 1.8a | `program/partition/experiment/RESULTS.md` items 1, 2 (`diag_groups.py`) |
-| 1.am | Prior work read in full: VA-file, IQ-tree, BOND, LEMP, ANSMET, PDX, Panorama, Extended RaBitQ, QUIP, LeanVec, RoarGraph, ScaNN's anisotropic loss, iDistance, M-tree, list of clusters, Schubert, GNAT, LAESA, Tribase | [cited] | 1.9 | `theory/related-work.md` |
-| 1.an | Prior work from abstracts or summaries: VA+-file, FEXIPRO, L2AP, ScaNN, SOAR, SPANN, SPFresh, Fukunaga–Narendra, TRIM, CLIP | [cited, unchecked] | 1.9 | `theory/related-work.md` |
-| 1.bj | No row lies beyond 1 + DA on eight built indexes; largest \|x·m̂\| 0.996, largest norm 1 + 4.0·10⁻⁴; the key-clamp repair is preventive | [measured] | 1.8a | `program/LOG-2026-11-21.md`, visit-order session |
+| 1.2.1 | Weighted Cauchy–Schwarz: \|Δ·e\| ≤ ‖DΔ‖·‖D⁻¹e‖ | [proved, unrefereed] | 1.2 | `research/origins/FINDINGS.md` §4 item 5; `design/system.md` §2.1 |
+| 1.2.2 | Quantised basis: u·r = (Vᵀu)·z̃ + u·ε, \|u·ε\| ≤ e_inv‖u‖‖r‖ | [proved, unrefereed] | 1.2 | `research/design-review/REPORT.md` §2 item 4; `design/system.md` §2.1 |
+| 1.2.3 | The certificate as built; floating-point allowances proved nowhere | [sketch: gap named] | 1.2 | `research/design-studies/surge/integer-kernel.txt` §0 (A0); `crates/liminal/src/v2/q.rs` |
+| 1.l | Verify mode: 0 violations in 731M/605M/512M checks; 0 of 10.6M integer decisions not implied | [measured] | 1.2 | `research/dual-basis-prototype/REPORT.md` §2; `research/native-prototype/REPORT_BOUNDS.md` |
+| 1.as | The f32 evaluation of m·r from the key is off by up to 2.7·10⁻⁷·‖m‖, covered by h_fix only while \|α\|·‖m‖ ≤ 23 | [model] | 1.2 | `program/kernel/referee-kernel.md` §3e |
+| 1.m | Actual \|Δ·e\| 29× (text) and 21× (item) below the bound at 96 B | [measured] | 1.2 | `research/text-queries/REPORT.md` |
+| 1.n | Zero-read interval spans ±6.1 sd (text), ±4.5 sd (item) | [measured] | 1.2 | `research/groupings/REPORT.md` §3.5 (`margin.py`) |
+| 1.o | Typical errors 5–10% of the bound; worst pairs are near-duplicates | [measured] | 1.2 | `research/origins/FINDINGS.md` §5 |
+| 1.2.4 | One stored norm fixes the weights: other weights give a bound at least ν‖WΔ‖ | [proved, unrefereed] | 1.2 | `research/design-studies/surge/ood/REPORT.txt` item 6 |
+| 1.2.5 | Two stored norms: \|Δ·e\|² ≤ (a + kν²)·Σ Δ_i²/(1 + kW_i⁻²) | [sketch: gap named] | 1.2 | `ood/REPORT.txt` item 6; `research/per-item-code/REPORT.md` "The code as kept" item 4 |
+| 1.p | Two-norm gain 2–10% (stand-ins, item profile), 0–2% (H25), 0.3% (box ∩ ellipsoid) | [measured] | 1.2 | `ood/twonorm.py`; `research/per-item-code/REPORT.md` |
+| 1.q | Storing two norms worse overall once bytes are charged | [measured] | 1.2 | `research/design-review/REPORT.md` §2 item 1 (`e4_detprofile.py`) |
+| 1.r | Offset orthogonal to the code; its gain "a few per cent" is [conjecture] | [sketch: gap named] | 1.2 | `research/origins/FINDINGS.md` §4 item 5; `ood/REPORT.txt` item 5 |
+| 1.s | A stored exact scalar along a learnt g saves 10–25% of text bytes | [conjecture] | 1.2 | `ood/REPORT.txt` item 2 |
+| 1.t | Box ∩ ball, sign and Hölder bounds no better than weighted Cauchy–Schwarz | [conjecture] | 1.2 | `research/origins/FINDINGS.md` §7 |
+| 1.u | Deterministic width ≈ Σa_i, randomised ≈ c√(Σa_i²); gain ≈ √(coded coordinates)/c | [model] | 1.2 | `research/origins/FINDINGS.md` §5 |
+| 1.3.1 | tr(MΣ_Q)·tr(M⁻¹Σ_R) ≥ (Σ√γ_i)², equality at the geometric mean Σ_Q⁻¹ # Σ_R; published as Bhatia–Jain–Lim 2019, Theorem 2, eq. (16) [cited] | [proved, unrefereed] | 1.3 | `research/groupings/REPORT.md` §2.4 Proposition 3; `program/floors/referee/referee-extensions.md` B1 |
+| 1.3.2 | The zero-bit M-ball is within AM/GM of √γ_i of the best zero-bit certificate (uses 2.3 [proved, refereed], κ_k ≥ k [computed]) | [proved, unrefereed] | 1.3 | `research/groupings/REPORT.md` §2.4; `research/proofcheck/constants.py` |
+| 1.v | Dual basis in exact coordinates cuts coordinates read (text and item) | [measured] | 1.3 | `research/groupings/REPORT.md` §3.3 |
+| 1.w | Native dual basis cuts bytes; mixed fit 20–22% more on OOD; 0 wrong | [measured] | 1.3 | `research/dual-basis-prototype/REPORT.md` §§2–3; `research/native-prototype/results/combined/s1/bytes_dual_vs_dualmix.log` |
+| 1.x | Dead-list entry overturned: dual pair narrows half-width 17–32%; why the per-group fit fails is [conjecture] | [measured] | 1.3 | `research/dual-basis-prototype/REPORT.md` §6 (`tools/clipcheck.py`) |
+| 1.y | Zero-bit slack: plain ball barely beats PCA; block bound 0.250 → 0.213 / 0.190 | [measured] | 1.3 | `research/dual-basis-prototype/REPORT.md` §6; `research/groupings/REPORT.md` §3.3 (`tables/bases.txt`) |
+| 1.z | Grouping in the M⁻¹ metric changes coordinates read by at most 0.7 per item | [measured] | 1.3 | `research/groupings/REPORT.md` §3.4 (`prep_m.py`) |
+| 1.ac | Fixed-rate tree code costs 1.5–2.0% more bytes and decodes 10–17× faster (times [model]) | [measured] | 1.4 | `research/per-item-code/REPORT.md` "Bytes against time"; `research/design-review/REPORT.md` §1.1 |
+| 1.ad | Encoder on real residuals: signs plus 1-bit stages; clip shares; tails; kurtosis 3.08 | [measured] | 1.4 | `research/dual-basis-prototype/REPORT.md` §6 (`VEXACT_CLIPSTATS`) |
+| 1.ae | A rounding-direction bug broke the scale bound in 542 cases | [measured] | 1.4 | `research/per-item-code/REPORT.md` |
+| 1.af | At 56 B mean half-width 0.080, 0.062 from uncoded blocks; random term whole from 96 B | [measured] | 1.4 | `research/native-prototype/REPORT_BOUNDS.md` Part 2 (`study/bounds_study.py`) |
+| 1.ag | Halving optimal; tan²φ 0.133 at 2 bits; nesting costs 0.179 vs 0.137 | [computed] | 1.5 | `research/native-prototype/REPORT_BOUNDS.md`; `study/quant_study.py` |
+| 1.ah | Deterministic levels at 1.17–1.37× the conjectured and 1.42–1.86× the proved floor; E8 7% is [conjecture] | [computed] | 1.5 | `research/per-item-code/REPORT.md` (`floor2.py`) |
+| 1.ai | Referee's narrowed comparison: escape code 1.36–1.42×, scalar code 1.5–1.7× and 2.7–9×; corrected ratios | [computed] | 1.5 | `research/proofcheck/REFEREE.md` "Headline claim" |
+| 1.aj | Negentropy J = 80 bits; usable savings 1.9–10.4% (image), under 1% (text); 1.3–1.6× from closing the gap is [conjecture] | [measured] | 1.5 | `research/embedding-entropy/REPORT.md` |
+| 1.6.1 | The accumulators: \|σΘ + B_ℓ − ŝ_ℓ\| ≤ e_ℓ; holds with the built signed B_ℓ by the same proof | [proved, refereed] | 1.6 | `research/design-studies/surge/integer-kernel.txt` §1.2; `program/kernel/referee-kernel.md` §2 |
+| 1.at | The code's e_ℓ bounds each unit's table error on the path with own tables (float part 9 units against 48 allowed) | [proved, unrefereed] | 1.6 | `referee-kernel.md` §3d |
+| 1.au | Model of the tables: (1) reached at most 0.976·e_ℓ, no entry clamped; e_ℓ 0.51–0.63 steps a unit with own tables | [model] | 1.6 | `referee-kernel.md` (`k4_tables.py`) |
+| 1.6.2 | The f64 thresholds round outward: T_in's argument ≥ K_in/σ and T_out's ≤ K_out/σ, to first order in ū, for any tol and dial | [proved, unrefereed] | 1.6 | `referee-kernel.md` §3b |
+| 1.av | Attack on the thresholds: 0 violations in 1,700,000 cases against exact rationals | [model] | 1.6 | `referee-kernel.md` (`k2_thresholds.py`) |
+| 1.6.3 | The f64 margins: σ·Rout ≥ B_ℓ + e°_ℓ + ψ_ℓX; σ·Rin ≥ X + e_ℓ − B_ℓ when B_ℓ < 0; X covers the true weighted error norm | [proved, unrefereed] | 1.6 | `referee-kernel.md` §3c |
+| 1.aw | Attack on the margins: 63 quotients short of an integer by ≤ 1.0·10⁻¹⁰ steps, all covered by `up`; Rin and Rout never short | [model] | 1.6 | `referee-kernel.md` (`k3_margins.py`) |
+| 1.6.4 | As built: IN implies the certificate's lower end at ψ = 1 whatever the dial; OUT implies est + ψ_ℓ·hh < t, a certificate for ψ_ℓ ≥ 1 and a statistical exclusion below; the design's form was [proved, refereed] | [proved, unrefereed] | 1.6 | `integer-kernel.txt` §1.3 (its Theorem D); `research/design-studies/surge/referee.txt` §6; `referee-kernel.md` §2, §6 |
+| 1.6.5 | 256d + g ≥ 0 iff d + ⌊g/256⌋ ≥ 0 | [proved, refereed] | 1.6 | `integer-kernel.txt` §1.4 |
+| 1.6.6 | The design's saturating additions never saturate; the build takes the referee's second repair (see 1.6.7) | [refuted] | 1.6 | `integer-kernel.txt` range paragraph; `referee.txt` §6 |
+| 1.6.7 | Saturation as built, at most 64 units: the saturating two-word compare equals the exact IN and OUT tests; the sentinel never decides; clamped thresholds only withhold | [proved, unrefereed] | 1.6 | `referee-kernel.md` §3a; comment at `crates/liminal/src/v2/kern.rs` lines 398–404 |
+| 1.ax | The compare stays exact up to 127 units (the editor's reading of the ranges for U units) | [sketch: gap named] | 1.6 | `referee-kernel.md` §3a verdict |
+| 1.ay | Attack on the compare: 0 mismatches at 64 and 127 units; at 128 units the OUT compare is wrong, at 160 both | [model] | 1.6 | `referee-kernel.md` (`k1_compare.py`) |
+| 1.6.8 | Centre tables as built: linear in the weights; the f32 combine's per-part bound makes (1) hold; the design's e_ℓ ≤ 3Uσ does not hold for the built combine | [proved, unrefereed] | 1.6 | `integer-kernel.txt` §3; `referee-kernel.md` §3d |
+| 1.az | Combined tables' e_ℓ a unit: median 0.6–0.84 steps, at most 1.8, in ordinary regimes; median 344–367, up to 1,750, when w_q ≈ α·w_m | [model] | 1.6 | `referee-kernel.md` (`k4_tables.py`) |
+| 1.ba | Of 72,711 integer decisions placed near the boundary, none not implied by the real certificate | [model] | 1.6 | `referee-kernel.md` §§2–6 |
+| 1.ak | Full-vector step: float32 rounding bound stated in code only | [sketch: gap named] | 1.6 | `design/system.md` §§1, 2.2; `full_err_qn` in `crates/liminal/src/v2/q.rs` |
+| 1.al | End to end: 0 wrong at 50k; byte-identical to the f16 scan at 1M | [measured] | 1.6 | `research/native-prototype/REPORT_BOUNDS.md` (`check.sh`); `design/system.md` §3 |
+| 1.7.1 | Cluster cut for any anchor p̂ and number β with ρ_⊥ ≥ ‖q − βp̂‖: β̲_c − ρ_⊥√x₂ ≤ q·x ≤ β̄_c + ρ_⊥√x₂ (the range referee's restatement) | [proved, unrefereed] | 1.7 | `design/system.md` §2.2; `research/origins/DESIGN.md` §3; `research/reading-less/REPORT.md` §2 C2; `program/kernel/referee-range.md` |
+| 1.7.2 | Two bounds from the key: the annulus \|q·x − (q·m̂)â\| ≤ ‖q_m‖√(R² − â²), and table plus remainder | [proved, unrefereed] | 1.7 | `research/reading-less/REPORT.md` §2 C1; `program/kernel/referee-range.md` |
+| 1.7.3 | Each bound is concave (upper) or convex (lower) in â, so {U ≥ t} and {L < t} are intervals; trigonometric forms | [proved, unrefereed] | 1.7 | `program/kernel/referee-range.md` |
+| 1.7.4 | For the stored key widened by δ_â: out rows score below t, in rows at least t, the undecided rows one contiguous range inside the not-out range, the ends not fixed; (d), exact keys, is the earlier lemma (= 4.10 in its annulus case) | [proved, unrefereed] | 1.7 | `research/reading-less/REPORT.md` §2 C1; `research/combined-design/REPORT.md` item 2; `research/origins/DESIGN.md` §3; `program/kernel/referee-range.md` |
+| 1.ao | Float64 model of the cut and range: closed forms match the bound; undecided set contiguous at true keys; all 1,729 wrong decisions are rows with \|x·m̂\| > 1 + DA; out and in rows occur at either end | [model] | 1.7 | `referee-range.md` F2, F7 (`closed_form_check.py`, `range_attack.py`) |
+| 1.ap | For the annulus bound alone, which end is out or in follows the angles ϑ and ϑ_t; the report gives the rule without proof | [sketch: gap named] | 1.7 | `referee-range.md` "Verdicts" |
+| 1.7.5 | Bounds from the stored basis and ν_x ≥ ‖z̃_x‖, for any α or the best of several, are monotone in ν_x, so a ν-sorted cluster decides a prefix and at most one prefix is non-empty | [proved, unrefereed] | 1.7 | `research/groupings/REPORT.md` §3.3; `research/origins/DESIGN.md` §9 item 2; `NuCut` in `crates/liminal/src/v2/q.rs`; `program/kernel/referee-range.md` |
+| 1.aq | Model of `NuCut`: 748 wrong decisions in 244,800 checks, all rows with \|x·m̂\| > 1 + DA | [model] | 1.7 | `referee-range.md` (`nucut_attack.py`) |
+| 1.ar | The rounding of z̃ that e_inv leaves out is up to about 5·10⁻¹⁰ relative at n = 768 | [model] | 1.7 | `referee-range.md` F8 |
+| 1.f | Candidates at a 1% answer: 22% (in-distribution), 95% (OOD) | [measured] | 1.7 | `design/system.md` §2.2 |
+| 1.g | Items touched after cut and range, by answer size, same in every basis | [measured] | 1.7 | `research/dual-basis-prototype/REPORT.md` §3 |
+| 1.h | Undecided rows under range alone, with table, and with an oracle | [measured] | 1.7 | `research/groupings/REPORT.md` §3.1 (`measure.py`) |
+| 1.i | Rows touched depend on the anchor-to-cluster ratio | [measured] | 1.7 | `research/design-review/REPORT.md` §1.3 (`e1_anchors.py`) |
+| 1.j | 16–64 anchors is the regime comparable to 10⁹ rows | [conjecture] | 1.7 | `research/design-review/REPORT.md` §1.3 |
+| 1.k | Sorting by the norm of 1.7.5 leaves 61–97% (text), 13–84% (item) | [measured] | 1.7 | `research/groupings/REPORT.md` §3.3 |
+| 1.8.1 | Tightest interval from two angles to a representative is [cos(φ_q + φ_x), cos(φ_q − φ_x)], n ≥ 3 (= 2.7) | [proved, unrefereed] | 1.8 | `research/groupings/REPORT.md` §2.1 |
+| 1.8.2 | A K-way grouping is worth at most log₂K bits per item (= 2.8) | [proved, unrefereed] | 1.8 | `research/groupings/REPORT.md` §2.2 Proposition 1 |
+| 1.aa | B_s summary bits over N_g independent items worth B_s/N_g each (cites 2.4) | [proved, refereed] | 1.8 | `research/proofcheck/CONSOLIDATED_PROOFS.md` Corollary 2; `research/proofcheck/REFEREE.md` |
+| 1.8.3 | Query-chosen summaries gain at most ν√(2λ_max(Σ_Q) ln A) (= 2.9) | [proved, unrefereed] | 1.8 | `research/groupings/REPORT.md` §2.3 Proposition 2 |
+| 1.8.4 | Cluster extremes ask more precision than per-member decisions | [model] | 1.8 | `research/groupings/REPORT.md` §2.5 |
+| 1.ab | Group summaries leave 89–100% (text) undecided; finer groups do not pay; score sd and slack figures | [measured] | 1.8 | `research/groupings/REPORT.md` §§3.1–3.2 |
+| 1.bb | Defect 1, the key clamp: rows with x·m̂ > 1 + DA break the range, `NuCut` and the certificate (1,729 wrong in 872,256 checks; a constructed row decided out at score t); widening by √x₂ − 1 gave 0 wrong | [model] | 1.9 | `referee-range.md` F1, F2, F6, F7; `referee-kernel.md` §3e (b), K3 (`range_attack.py`, `range_corner.py`, `nucut_attack.py`, `k6_key.py`) |
+| 1.bc | Defect 2, the square root of a cancelling difference: ρ_⊥ and s1 fall below their exact values, and a matching row is skipped with its cluster | [model] | 1.9 | `referee-range.md` F3 (`range_corner.py` part B, `range_corner_c.py`) |
+| 1.bd | Defect 3, no unit-count guard on the default path: a schedule of 128 or more units makes the OUT compare wrong | [model] | 1.9 | `referee-kernel.md` §3a, K1 (`k1_compare.py`) |
+| 1.be | Defect 4, a NaN threshold sends T_in to TMIN and takes items IN (from reading the code; nothing run) | [model] | 1.9 | `referee-kernel.md` §3b, K2 |
+| 1.bf | Defect 5, the m·r allowance is short for \|α\|·‖m‖ > 23 | [model] | 1.9 | `referee-kernel.md` §3e (a), K4 (`k6_key.py`) |
+| 1.bg | Defect 6, the table cache keyed by level only; unreachable today (from reading the code) | [model] | 1.9 | `referee-kernel.md` §4 |
+| 1.bh | Defect 7, e_inv does not bound the rounding of z̃; the size is absorbed by other margins unwritten | [model] | 1.9 | `referee-range.md` F8 |
+| 1.bi | Defect 8, groups with fewer rows than n: a 617-row group needs 200 B at w* = 0.06 against a mean of 36 B; costs bytes, not soundness | [measured] | 1.9 | `program/partition/experiment/RESULTS.md` items 1, 2 (`diag_groups.py`) |
+| 1.bj | No row lies beyond 1 + DA on eight built indexes; largest \|x·m̂\| 0.996, largest norm 1 + 4.0·10⁻⁴; the key-clamp repair is preventive | [measured] | 1.9 | `program/LOG-2026-11-21.md`, visit-order session |
+| 1.am | Prior work read in full: VA-file, IQ-tree, BOND, LEMP, ANSMET, PDX, Panorama, Extended RaBitQ, QUIP, LeanVec, RoarGraph, ScaNN's anisotropic loss, iDistance, M-tree, list of clusters, Schubert, GNAT, LAESA, Tribase | [cited] | 1.10 | `theory/related-work.md` |
+| 1.an | Prior work from abstracts or summaries: VA+-file, FEXIPRO, L2AP, ScaNN, SOAR, SPANN, SPFresh, Fukunaga–Narendra, TRIM, CLIP | [cited, unchecked] | 1.10 | `theory/related-work.md` |
 | 2.0 | The floor Σ√min(γ_i, θ) with B counting code bits only | [refuted] | 2.1 | `research/origins/FINDINGS.md` §5; `research/code-tightening/REPORT.md` §2; `research/origins/PROOFS.md` Agent 1 |
 | 2.1 | With exact real scalars no positive floor holds; with ‖e‖ and m·e the cell has measure zero | [proved, refereed] | 2.1 | `research/origins/PROOFS.md` Agent 1; `research/proofcheck/REFEREE.md` verdicts |
 | 2.1R | For non-Gaussian r the proved bound falls by exp(−J/k) | [proved, refereed] | 2.1 | `research/origins/PROOFS.md`; `REFEREE.md`; `CONSOLIDATED_PROOFS.md` §1 remarks |
@@ -118,11 +118,11 @@ chapter cites them; paths are those of the chapter.
 | 2.6 | Combined floor (head with 1/√e and B + 1, plus concentration tail) | [proved, refereed] | 2.4 | `CONSOLIDATED_PROOFS.md` §3 (Theorem 3); `research/origins/PROOFS.md` |
 | 2.e | Best proved / conjectured: 0.70 at 0 B to 1.00 at 384 B (group 12) | [computed] | 2.5 | `research/code-tightening/theory.py`, `theory.log` |
 | 2.f | Power-law spectra: best proved bound 1.001–1.027 of the conjectured | [computed] | 2.5 | `research/code-tightening/theory.log` |
-| 2.7 | One representative: interval [cos(φ_q + φ_x), cos(φ_q − φ_x)] (= 1.7) | [proved, unrefereed] | 2.6 | `research/groupings/REPORT.md` §2.1 |
+| 2.7 | One representative: interval [cos(φ_q + φ_x), cos(φ_q − φ_x)] (= 1.8.1) | [proved, unrefereed] | 2.6 | `research/groupings/REPORT.md` §2.1 |
 | 2.g | The member factor falls as K^(−0.053) | [measured] | 2.6 | `research/groupings/REPORT.md` §3.2 |
-| 2.8 | A grouping is worth at most log₂K bits per item (= 1.15) | [proved, unrefereed] | 2.6 | `research/groupings/REPORT.md` §2.2 |
+| 2.8 | A grouping is worth at most log₂K bits per item (= 1.8.2) | [proved, unrefereed] | 2.6 | `research/groupings/REPORT.md` §2.2 |
 | 2.h | 16× groups saves 4.5 of 45 coordinates and costs 11.4 in centres; summaries leave 89–100% | [measured] | 2.6 | `research/groupings/REPORT.md` §1, tables 3.1–3.2 |
-| 2.9 | Query-chosen summaries (= 1.16) | [proved, unrefereed] | 2.6 | `research/groupings/REPORT.md` §2.3 |
+| 2.9 | Query-chosen summaries (= 1.8.3) | [proved, unrefereed] | 2.6 | `research/groupings/REPORT.md` §2.3 |
 | 2.i | Correction ≈ slack·√(2 ln A/D) for offsets over D directions | [model] | 2.6 | `research/groupings/REPORT.md` §2.3 |
 | 2.j | λ_max(Σ_Q) is 18% of the trace for text | [measured] | 2.6 | `research/groupings/scripts/offsets.py` |
 | 2.k | 64 anchors of 2,000 lower undecided clusters only 25.8% → 22.1% | [measured] | 2.6 | `research/reading-less/pair.py` |
@@ -313,7 +313,7 @@ chapter cites them; paths are those of the chapter.
 | 4.8 | Exact k-NN reads at least the threshold query at τ_k (interval model) | [proved, unrefereed] | 4.3 | `research/sublinear/REPORT.md` §4 Proposition 5 |
 | 4.k | Seed overshoot 5–22% of an oracle's bytes | [measured] | 4.3 | `research/knn-numpy/REPORT.md` via `research/sublinear/REPORT.md` §4 |
 | 4.9 | Shared structure does not rescue linearity | [sketch: gap named] | 4.3 | `research/sublinear/REPORT.md` §4 "What follows" |
-| 4.10 | The undecided rows of a cluster form one range, exact key, annulus bound (= 1.5 (d) in its annulus case; 1.5 is the current statement) | [proved, unrefereed] | 4.4 | `research/reading-less/REPORT.md` §2 C1 (tag assigned by the editor) |
+| 4.10 | The undecided rows of a cluster form one range, exact key, annulus bound (= 1.7.4 (d) in its annulus case; 1.7.4 is the current statement) | [proved, unrefereed] | 4.4 | `research/reading-less/REPORT.md` §2 C1 (tag assigned by the editor) |
 | 4.l | First pass: shares undecided and exponents | [measured] | 4.4 | `research/sublinear/REPORT.md` §5.2 (`zero.py`) |
 | 4.m | Per-row read: coordinates grow as N^0.79–0.87 (text), N^0.49–0.60 (item) | [measured] | 4.4 | `research/sublinear/REPORT.md` §5.3 (`ladder.py`) |
 | 4.n | Score tail: shells by width and p | [measured] | 4.4 | `research/sublinear/REPORT.md` §5.4 (`tail.py`) |
@@ -607,7 +607,7 @@ chapter cites them; paths are those of the chapter.
 
 Rows are claims as the chapters group them, so a measured row often holds several figures, and a row's secondary tags
 (a [conjecture] inside a [measured] row, for example) are not counted. Six results and one measurement appear in two
-chapters (1.5 (d) = 4.10, 1.7 = 2.7, 1.15 = 2.8, 1.16 = 2.9, 2.10 = 4.3, 2.13 = 4.1, and 2.l = 4.i), and each appearance
+chapters (1.7.4 (d) = 4.10, 1.8.1 = 2.7, 1.8.2 = 2.8, 1.8.3 = 2.9, 2.10 = 4.3, 2.13 = 4.1, and 2.l = 4.i), and each appearance
 has its own row; so do the cap bound of `codes/REPORT.md` (3.bi, 4.ah) and the nesting figure 6 to 8% (4.bs, inside
 7.g). Conjecture 2.14 and Theorem 2.24 are one statement within chapter 2, and each has its own row. The letters 2.x to
 2.ad follow 2.w although section 2.9a comes before section 2.10, and the letters added in chapters 1, 3, 4 and 5 follow
@@ -641,7 +641,7 @@ mapped to the weakest README tag that fits, with the qualifier moved into the ch
   from measured counts" in the sentence.
 
 Rows that use a README tag outside its definition: 2.r is [measured] on synthetic data, and the grid check of 2.18 is
-[computed] although it evaluates no proved inequality. Defects 4 and 6 of §1.8a (1.be, 1.bg) are [model] although
+[computed] although it evaluates no proved inequality. Defects 4 and 6 of §1.9 (1.be, 1.bg) are [model] although
 nothing was run, and defect 7 (1.bh) is an estimate with standard rounding bounds. Chapters 4 and 7 no longer use
 [estimate]: the figures the sources tag so enter as [model] with the word "estimate" kept (4.aj, 4.ba, 7.h, 7.j).
 
@@ -649,20 +649,20 @@ nothing was run, and defect 7 (1.bh) is an estimate with standard rounding bound
 
 Each of these rests on one proof that nobody else has checked, or on a sketch, and something later depends on it.
 
-- **1.4, 1.5a, 1.5b and 1.5, the cluster cut and the contiguous range.** The index's `support_pre` and `sorted_range2`
-  rely on them, and chapter 4's "range" exponents measure 1.5. The statements for the index as built are the range
-  referee's own; the earlier exact-key form, 1.5 (d) and 4.10, was found correct by that referee and its tag was not
+- **1.7.1, 1.7.2, 1.7.3 and 1.7.4, the cluster cut and the contiguous range.** The index's `support_pre` and `sorted_range2`
+  rely on them, and chapter 4's "range" exponents measure 1.7.4. The statements for the index as built are the range
+  referee's own; the earlier exact-key form, 1.7.4 (d) and 4.10, was found correct by that referee and its tag was not
   raised (chapter 1, Editor's query 17). Defects 1 and 2 (1.bb, 1.bc) break their hypotheses in the code.
-- **1.6, the ν-sort.** `NuCut` in `crates/liminal/src/v2/q.rs` implements it; the restatement is the range referee's own.
-- **1.8 and 1.9, weighted Cauchy–Schwarz and the quantised basis.** Every deterministic decision of the index uses
-  them, and chapter 5's rule 1 (5.16) takes 1.8's bound as its width. Both are one-line consequences of
+- **1.7.5, the ν-sort.** `NuCut` in `crates/liminal/src/v2/q.rs` implements it; the restatement is the range referee's own.
+- **1.2.1 and 1.2.2, weighted Cauchy–Schwarz and the quantised basis.** Every deterministic decision of the index uses
+  them, and chapter 5's rule 1 (5.16) takes 1.2.1's bound as its width. Both are one-line consequences of
   Cauchy–Schwarz.
-- **1.10 and 1.ak, the floating-point allowances and the full-vector rounding bound.** The built certificate and the
+- **1.2.3 and 1.ak, the floating-point allowances and the full-vector rounding bound.** The built certificate and the
   full-vector step use bounds that exist only in code comments; verify mode found no violation (1.l).
-- **1.18a, 1.18b, 1.19, 1.21′, 1.22 and 1.at, the integer kernel as built.** The kernel referee's own proofs, with
-  float constants counted by hand; Theorem 1.19 was refereed in its design form only. The compare above 64 units rests
+- **1.6.2, 1.6.3, 1.6.4, 1.6.7, 1.6.8 and 1.at, the integer kernel as built.** The kernel referee's own proofs, with
+  float constants counted by hand; Theorem 1.6.4 was refereed in its design form only. The compare above 64 units rests
   on the sketch 1.ax, and the default path does not assert the unit count (1.bd).
-- **1.15 (= 2.8) and 4.4–4.7.** Chapter 4's Claim 4.9 combines 2.8 with the refereed 2.4, and 4.7 is the basis of
+- **1.8.2 (= 2.8) and 4.4–4.7.** Chapter 4's Claim 4.9 combines 2.8 with the refereed 2.4, and 4.7 is the basis of
   "every fixed-slack level is asymptotically linear".
 - **2.13 (= 4.1), the entropy bound.** Chapter 4 uses it to set the metric; the source's proof is one sentence.
 - **3.n, the one-sided upper end of Theorem 3.11.** The one-sided k-NN constants (3.p) rest on it, and chapter 3's

@@ -1,5 +1,8 @@
 # Library: codes and approximate search (stage 0)
 
+> Note added 24 November 2026: chapter 1 (`theory/01-certificates.md`) was reordered and renumbered after this file was
+> written. Its section and result numbers here are the old ones; the chapter's concordance maps them to the new.
+
 Librarian's report for the codes and approximate tracks, written 21 November 2026. It checks figures and theorems
 that the notes quote from memory, and asks whether two planned results are already published: table-decodable codes
 that beat the scalar quantiser on the randomised levels, and a random-energy-model reading of the cluster read with a

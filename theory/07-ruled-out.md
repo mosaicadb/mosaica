@@ -258,7 +258,7 @@ paper [cited, unchecked]. That a coding-optimal partition beats k-means is only 
 (Dong, Indyk, Razenshteyn and Wagner) [cited]. Nothing was found that chooses a partition for the width of a certified
 inner-product bound.
 
-A defect found on the way, groups with fewer rows than the dimension, is defect 8 of chapter 1, section 1.8a.
+A defect found on the way, groups with fewer rows than the dimension, is defect 8 of chapter 1, section 1.9.
 
 **Verdict and bar.** No alternative is adopted. The coding schemes B and C were dropped by rules fixed in advance: B
 gained at most 2.5% of S1b against a bar of twice the seed spread (5.9%), and C16 gained 2.4% against its bar of 3%.

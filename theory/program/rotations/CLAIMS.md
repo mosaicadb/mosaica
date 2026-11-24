@@ -1,5 +1,8 @@
 # Rotations track: claims
 
+> Note added 24 November 2026: chapter 1 (`theory/01-certificates.md`) was reordered and renumbered after this file was
+> written. Its section and result numbers here are the old ones; the chapter's concordance maps them to the new.
+
 Rotations theorist, 21 November 2026. The owner's question is whether the certified bound of the randomised levels can
 be re-derived for a rotation cheaper than the dense Haar matrices (9.9 MB in f64 at n = 2048, about 1 ms per group
 setup). Tags are those of `theory/README.md`. Every proof here is mine and unrefereed. Literature statements are taken

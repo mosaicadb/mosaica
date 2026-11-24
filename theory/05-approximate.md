@@ -513,8 +513,8 @@ and the coordinates are independent,
 the inverse participation ratio of the level's per-coordinate terms: 1/n when they are equal. [model] (`hierarchy/
 layered.md` §4.2)
 
-The bound h is chapter 1's Proposition 1.8, and the weights are those of chapter 1 §1.3, D_i = (error variance_i/Q_i)^(1/4).
-Chapter 1's model "Deterministic and randomised widths" (§1.3) compares Σ_i a_i with √(Σ_i a_i²) for the same terms.
+The bound h is chapter 1's Proposition 1.2.1, and the weights are those of chapter 1 §1.2, D_i = (error variance_i/Q_i)^(1/4).
+Chapter 1's model "Deterministic and randomised widths" (§1.2) compares Σ_i a_i with √(Σ_i a_i²) for the same terms.
 
 *Derivation.* E(Δ·e)² = Σ_i Q_i v_i = Σ_i a_i². E‖DΔ‖² = Σ_i D_i²Q_i = Σ_i a_i and E‖D⁻¹e‖² = Σ_i v_i/D_i² = Σ_i a_i,
 and E h² is taken as the product of these, (Σ_i a_i)². The gap is that product step, which assumes the two norms
@@ -1337,8 +1337,8 @@ storage and of an approximate read, a group's basis covers a fixed κn² rows, a
 
 As a level the groups do not prune: with ϑ ≈ 0.6 a quarter to two fifths of the 64 groups hold the best 1% of clusters,
 and as probe units they need 3 to 6 times more rows than clusters [measured] (`hierarchy/theory.md` §2.4, §0). Their
-role in the approximate mode is a cost: opening a group computes V_qᵀq over its n² int8 basis (chapter 1, Lemma 1.9
-and §1.4), and every cluster opened
+role in the approximate mode is a cost: opening a group computes V_qᵀq over its n² int8 basis (chapter 1, Lemma 1.2.2
+and §1.3), and every cluster opened
 reads every coordinate of that product (the half-width terms of every level need it), so no partial product is exact
 (`groups-setup.md` §2). By operation and byte counts, not timing [model], the exact savings around it are 5 to 15% of a
 group's setup at n = 384 to 512, under 2% of an unfiltered approximate query; the setups themselves, 4, 15 and 28 µs a
@@ -1443,7 +1443,7 @@ path. With policy values as counts the plan failed on LAION at 0.01% answers (1.
 Λ(t), floored at 1, turns them into shares [measured; the fix checked in simulation only] (`hierarchy/policy.md` §11.3).
 
 The library's approximate threshold query reads the clusters whose μ_c + ψσ_c reaches t, after the support table drops
-those wholly below t (chapter 1's Proposition 1.4); it decides first from √(least variance)·‖q‖ ≤ σ_c ≤ √(largest variance)·‖q‖ and computes σ_c
+those wholly below t (chapter 1's Proposition 1.7.1); it decides first from √(least variance)·‖q‖ ≤ σ_c ≤ √(largest variance)·‖q‖ and computes σ_c
 only for the undecided. On a visible set where the exact query scans first it is the exact query from the start: at 1%
 visible it had cost 1.04 to 1.29 times the exact query's time to recall 0.9 and 0.95. Unfiltered, its time to recall
 0.9 / 0.95 / 0.99 as a share of the exact query's is 0.25 / 0.32 / 0.54 on glove at answers of 1 in 10,000, 0.38 / 0.51

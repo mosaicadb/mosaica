@@ -1,5 +1,8 @@
 # Referee's working file: the cluster cut and the sorted range
 
+> Note added 24 November 2026: chapter 1 (`theory/01-certificates.md`) was reordered and renumbered after this file was
+> written. Its section and result numbers here are the old ones; the chapter's concordance maps them to the new.
+
 Referee for the PI. Commit read: `8c0b316f9149a4ad46d234cfe57ee3c1400413e7` (worktree `vexact-theory`, branch
 `research/theory-program`). Sources read: `theory/README.md`, `theory/00-notation.md`, `theory/01-certificates.md` §1.1–1.3
 and Editor's queries 6, 13, 14; `design/system.md` §2.1–2.2; `crates/liminal/src/v2/q.rs` (`anc_among`, `anc_of`, `cut_params2`,
