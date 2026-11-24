@@ -59,7 +59,7 @@ chapter cites them; paths are those of the chapter.
 | 1.au | Model of the tables: (1) reached at most 0.976·e_ℓ, no entry clamped; e_ℓ 0.51–0.63 steps a unit with own tables | [model] | 1.6 | `referee-kernel.md` (`k4_tables.py`) |
 | 1.6.2 | The f64 thresholds round outward: T_in's argument ≥ K_in/σ and T_out's ≤ K_out/σ, to first order in ū, for any tol and dial | [proved, unrefereed] | 1.6 | `referee-kernel.md` §3b |
 | 1.av | Attack on the thresholds: 0 violations in 1,700,000 cases against exact rationals | [model] | 1.6 | `referee-kernel.md` (`k2_thresholds.py`) |
-| 1.6.3 | The f64 margins: σ·Rout ≥ B_ℓ + e°_ℓ + ψ_ℓX; σ·Rin ≥ X + e_ℓ − B_ℓ when B_ℓ < 0; X covers the true weighted error norm | [proved, unrefereed] | 1.6 | `referee-kernel.md` §3c |
+| 1.6.3 | The f64 margins: σ·Rout ≥ B_ℓ + δ°_ℓ + ψ_ℓX; σ·Rin ≥ X + δ_ℓ − B_ℓ when B_ℓ < 0; X covers the true weighted error norm | [proved, unrefereed] | 1.6 | `referee-kernel.md` §3c |
 | 1.aw | Attack on the margins: 63 quotients short of an integer by ≤ 1.0·10⁻¹⁰ steps, all covered by `up`; Rin and Rout never short | [model] | 1.6 | `referee-kernel.md` (`k3_margins.py`) |
 | 1.6.4 | As built: IN implies the certificate's lower end at ψ = 1 whatever the dial; OUT implies est + ψ_ℓ·hh < t, a certificate for ψ_ℓ ≥ 1 and a statistical exclusion below; the design's form was [proved, refereed] | [proved, unrefereed] | 1.6 | `integer-kernel.txt` §1.3 (its Theorem D); `research/design-studies/surge/referee.txt` §6; `referee-kernel.md` §2, §6 |
 | 1.6.5 | 256d + g ≥ 0 iff d + ⌊g/256⌋ ≥ 0 | [proved, refereed] | 1.6 | `integer-kernel.txt` §1.4 |
@@ -67,7 +67,7 @@ chapter cites them; paths are those of the chapter.
 | 1.6.7 | Saturation as built, at most 64 units: the saturating two-word compare equals the exact IN and OUT tests; the sentinel never decides; clamped thresholds only withhold | [proved, unrefereed] | 1.6 | `referee-kernel.md` §3a; comment at `crates/liminal/src/v2/kern.rs` lines 398–404 |
 | 1.ax | The compare stays exact up to 127 units (the editor's reading of the ranges for U units) | [sketch: gap named] | 1.6 | `referee-kernel.md` §3a verdict |
 | 1.ay | Attack on the compare: 0 mismatches at 64 and 127 units; at 128 units the OUT compare is wrong, at 160 both | [model] | 1.6 | `referee-kernel.md` (`k1_compare.py`) |
-| 1.6.8 | Centre tables as built: linear in the weights; the f32 combine's per-part bound makes (1) hold; the design's e_ℓ ≤ 3Uσ does not hold for the built combine | [proved, unrefereed] | 1.6 | `integer-kernel.txt` §3; `referee-kernel.md` §3d |
+| 1.6.8 | Centre tables as built: linear in the weights; the f32 combine's per-part bound makes (1) hold; the design's δ_ℓ ≤ 3Uσ does not hold for the built combine | [proved, unrefereed] | 1.6 | `integer-kernel.txt` §3; `referee-kernel.md` §3d |
 | 1.az | Combined tables' e_ℓ a unit: median 0.6–0.84 steps, at most 1.8, in ordinary regimes; median 344–367, up to 1,750, when w_q ≈ α·w_m | [model] | 1.6 | `referee-kernel.md` (`k4_tables.py`) |
 | 1.ba | Of 72,711 integer decisions placed near the boundary, none not implied by the real certificate | [model] | 1.6 | `referee-kernel.md` §§2–6 |
 | 1.ak | Full-vector step: float32 rounding bound stated in code only | [sketch: gap named] | 1.6 | `design/system.md` §§1, 2.2; `full_err_qn` in `crates/liminal/src/v2/q.rs` |

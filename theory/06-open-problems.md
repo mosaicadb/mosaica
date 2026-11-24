@@ -113,7 +113,7 @@ floating point and in integers, and which of the referees' own proofs a second r
   unrefereed], because the statement and proof are the referee's. Chapter 1 §1.6 (query 14).
 - **The kernel as built awaits a second reader.** Lemmas 1.6.2 and 1.6.3, Theorem 1.6.4 and Propositions 1.6.7 and 1.6.8
   are the kernel referee's own proofs, with float constants counted by hand, and are [proved, unrefereed]. Theorem 1.6.4
-  takes two steps as hypotheses: the IN margin of Lemma 1.6.3 (ii) for B_ℓ ≥ 0, and the slack e°_ℓ (query 16). The
+  takes two steps as hypotheses: the IN margin of Lemma 1.6.3 (ii) for B_ℓ ≥ 0, and the slack δ°_ℓ (query 16). The
   extension of Proposition 1.6.7 (no integer overflow) from 64 to 127 units is [sketch: gap named] (query 20). Chapter 1
   §1.6 and Open.
 - **The randomised levels' integer form.** Lemma R and Theorem R of `research/design-studies/surge/integer-kernel.txt`
@@ -359,7 +359,7 @@ that its chapter marks settled or answered says so, with the date.
 14. The built kernel's signed B_ℓ and one-sided dial. Settled on 21 November 2026 by the kernel referee: both are sound,
     and Theorem 1.6.4 is stated as built, [proved, unrefereed].
 15. The support table's lo_c and hi_c are f32 in memory, not 2 bytes each; their size on disk is unknown.
-16. Lemma 1.6.3 (ii) is argued only for B_ℓ < 0, and the slack e°_ℓ is not written; Theorem 1.6.4 takes both as
+16. Lemma 1.6.3 (ii) is argued only for B_ℓ < 0, and the slack δ°_ℓ is not written; Theorem 1.6.4 takes both as
     hypotheses.
 17. Whether the statements the range referee read and found correct (Lemmas 1.1.1, 1.1.2, the earlier Proposition 1.7.1
     and Lemma 1.7.4, and Lemma 4.10) now enter as [proved, refereed]; for the PI.
