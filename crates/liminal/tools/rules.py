@@ -1,5 +1,5 @@
 # The cluster-size and group rules, shared by tools/fit.py and tools/partition.py (and checked against the Rust fit's
-# `fit::per_cluster_by_n` and `fit::Groups::count` by a test of the vexact crate). Only the standard library.
+# `fit::per_cluster_by_n` and `fit::Groups::count` by a test of the liminal crate). Only the standard library.
 import math
 
 

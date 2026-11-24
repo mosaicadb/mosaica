@@ -91,7 +91,7 @@ fn manifest(dir: &str) -> Result<(Vec<u8>, serde_json::Value), String> {
 /// file of another length, or one that exists but cannot be read, is still an error.
 fn manifest_missing(dir: &str) -> Result<(Vec<u8>, serde_json::Value, Vec<(String, std::io::Error)>), String> {
     let path = format!("{dir}/manifest.json");
-    let b = std::fs::read(&path).map_err(|e| format!("cannot read {path}: {e}; partition the vectors first (vexact --vectors V partition --out DIR)"))?;
+    let b = std::fs::read(&path).map_err(|e| format!("cannot read {path}: {e}; partition the vectors first (liminal --vectors V partition --out DIR)"))?;
     let m: serde_json::Value = serde_json::from_slice(&b).map_err(|e| format!("{path}: {e}; partition the vectors again"))?;
     let files = m["files"].as_object().ok_or(format!("{path} does not list the partition's files (an older tools/partition.py wrote it); partition the vectors again"))?;
     let mut missing = Vec::new();
@@ -162,7 +162,7 @@ pub fn partition_id_missing(dir: &str) -> Result<(String, Vec<String>), String> 
 
 fn id_of(manifest: &[u8]) -> String {
     let mut h = crate::v2::store::Fx::default();
-    h.str("vexact partition 2");
+    h.str("liminal partition 2");
     h.bytes(manifest);
     format!("{:016x}", h.finish())
 }

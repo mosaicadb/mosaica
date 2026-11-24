@@ -523,7 +523,7 @@ pub struct TmpDir(pub std::path::PathBuf);
 #[cfg(test)]
 impl TmpDir {
     pub fn new(tag: &str) -> TmpDir {
-        let d = std::env::temp_dir().join(format!("vexact-{tag}-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let d = std::env::temp_dir().join(format!("liminal-{tag}-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
         std::fs::create_dir_all(&d).unwrap();
         TmpDir(d)
     }

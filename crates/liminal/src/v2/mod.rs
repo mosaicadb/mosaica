@@ -71,7 +71,7 @@ pub struct BuildOptions {
     /// Fix glibc's mmap threshold at 1 MB for the rest of the process when a build starts (util::fix_mmap_threshold),
     /// which keeps a large build's memory from growing with its row count (38 bytes a row at 4M rows otherwise). The
     /// setting is process-wide and is never undone, so the default is false: set it only in a process that does
-    /// nothing but build (the vexact binary does, for a create or a rebuild run with no experiment). Not part of the
+    /// nothing but build (the liminal binary does, for a create or a rebuild run with no experiment). Not part of the
     /// key: it does not change what is built.
     pub tune_malloc: bool,
 }
@@ -2475,7 +2475,7 @@ fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, 
     // without anchors.npy the table is K x K (K^2 x 8 bytes, and nc x K f32 per cluster in flight): refused past
     // KK_MAX clusters, where a fixed set of anchors (fit::write_anchors) keeps it K x A
     if !o.nusort && p.anchors.is_empty() && p.meta.k > KK_MAX {
-        return Err(format!("the fit has {} clusters and no anchors.npy: a K x K support table would take {:.1} GB. Give it anchors (BuildOptions::anchors; vexact --v2 --index DIR --rebuild --anchors A [--text-anchors PROMPTS.npy])", p.meta.k, (p.meta.k * p.meta.k * 8) as f64 / 1e9));
+        return Err(format!("the fit has {} clusters and no anchors.npy: a K x K support table would take {:.1} GB. Give it anchors (BuildOptions::anchors; liminal --v2 --index DIR --rebuild --anchors A [--text-anchors PROMPTS.npy])", p.meta.k, (p.meta.k * p.meta.k * 8) as f64 / 1e9));
     }
     let full = Full2::Real { rows: Default::default() };
     let mut lg = |s| log(format!("[build2] {s}"));
@@ -2483,9 +2483,9 @@ fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, 
     let ix = if p.xs_path.is_empty() {
         // the partition must be the one fitted (a partition written again into its directory is another), hold rows
         // of the fit's width, and give every fit row the entity the fit's perm.npy lists for it
-        let now = crate::bucket::partition_id(&p.partition).map_err(|e| format!("{e}; then create the index again (vexact --vectors V --index DIR create) from its vectors"))?;
+        let now = crate::bucket::partition_id(&p.partition).map_err(|e| format!("{e}; then create the index again (liminal --vectors V --index DIR create) from its vectors"))?;
         if now != p.partition_id {
-            return Err(format!("the partition {} changed since the fit (identity {} when fitted, {now} now); create the index again from its vectors (vexact --vectors V --index {fit_dir} create)", p.partition, if p.partition_id.is_empty() { "unrecorded" } else { &p.partition_id }));
+            return Err(format!("the partition {} changed since the fit (identity {} when fitted, {now} now); create the index again from its vectors (liminal --vectors V --index {fit_dir} create)", p.partition, if p.partition_id.is_empty() { "unrecorded" } else { &p.partition_id }));
         }
         // the same content: a manifest copied, moved or chmodded since the fit is only worth a warning
         if let (Some(was), Ok(id)) = (p.partition_file, store::XsId::of(&format!("{}/manifest.json", p.partition))) {
@@ -2553,7 +2553,7 @@ pub fn build(dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result
 /// `dir` must be missing or empty. Returns the index, with the parameters it was built from; `open` opens it again.
 pub fn create(vectors: &str, dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result<(Params, Index2), String> {
     match std::fs::read_dir(dir).map(|mut rd| rd.next().is_some()) {
-        Ok(true) => return Err(format!("{dir} is not empty: create makes a new index directory (an existing fit is re-encoded by v2::rebuild, vexact --v2 --index {dir} --rebuild)")),
+        Ok(true) => return Err(format!("{dir} is not empty: create makes a new index directory (an existing fit is re-encoded by v2::rebuild, liminal --v2 --index {dir} --rebuild)")),
         Ok(_) => {}
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(format!("cannot read {dir}: {e}")),
@@ -2638,10 +2638,10 @@ pub(crate) fn open_in(dir: &str, edir: &str, oo: &OpenOptions, log: &mut dyn FnM
 fn open_once(dir: &str, edir: &str, oo: &OpenOptions, log: &mut dyn FnMut(String)) -> Result<(Params, Index2), String> {
     let t = Timer::new();
     let json = format!("{edir}/index.json");
-    let text = std::fs::read_to_string(&json).map_err(|e| format!("no index is saved in {dir} ({json}: {e}); create it (v2::create; vexact --vectors VECTORS.npy --index {dir} create), or rebuild it from its fit (v2::rebuild; vexact --v2 --index {dir} --rebuild)"))?;
+    let text = std::fs::read_to_string(&json).map_err(|e| format!("no index is saved in {dir} ({json}: {e}); create it (v2::create; liminal --vectors VECTORS.npy --index {dir} create), or rebuild it from its fit (v2::rebuild; liminal --v2 --index {dir} --rebuild)"))?;
     let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("{json}: {e}; rebuild the index"))?;
-    let o = BuildOptions::from_encoding_json(&v["options"]).map_err(|e| format!("the index in {edir}: {e}; rebuild it (v2::rebuild; vexact --v2 --index {dir} --rebuild)"))?;
-    let (p, prof) = prepare(dir, &o).map_err(|e| format!("{e} (the fit in {dir} under the options the index in {edir} was built with); rebuild the index (v2::rebuild; vexact --v2 --index {dir} --rebuild)"))?;
+    let o = BuildOptions::from_encoding_json(&v["options"]).map_err(|e| format!("the index in {edir}: {e}; rebuild it (v2::rebuild; liminal --v2 --index {dir} --rebuild)"))?;
+    let (p, prof) = prepare(dir, &o).map_err(|e| format!("{e} (the fit in {dir} under the options the index in {edir} was built with); rebuild the index (v2::rebuild; liminal --v2 --index {dir} --rebuild)"))?;
     let t_fit = t.s();
     let key = store::build_key(&p, &prof, &o);
     let t_key = t.s();

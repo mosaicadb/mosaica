@@ -29,7 +29,7 @@ of common dimensions, else from the Rust port of `tools/certify.py` (`src/certif
 written by either.
 
 ```bash
-V="$CARGO_TARGET_DIR/release/vexact"
+V="$CARGO_TARGET_DIR/release/liminal"
 $V --vectors VECTORS.npy --index DIR create [build flags]      # N x n0 floats; row i is entity i; DIR new or empty
 $V --v2 --index DIR MODE...                                    # opens the saved index (never encodes) and runs MODE
 $V --v2 --index DIR --rebuild [build flags] [MODE...]          # re-encodes the fit in DIR and saves it, then runs MODE
@@ -93,7 +93,7 @@ is built (`src/derive.rs`, `src/v2/mod.rs`). `testdata/make_synth.py` fits the s
 Queries come from `--queries` (npy, original dimension); `verify` also uses 200 corpus items as item queries.
 
 ```bash
-B="$CARGO_TARGET_DIR/release/vexact --v2 --index INDEX --queries QUERIES.npy"   # results go to INDEX/results (--results)
+B="$CARGO_TARGET_DIR/release/liminal --v2 --index INDEX --queries QUERIES.npy"   # results go to INDEX/results (--results)
 $B verify levels setup e2e filter                 # correctness, ns per item per level, setup cost, end to end, filtered
 $B bytesq                                         # bytes read per item only
 $B dbcmp --thr THRESHOLDS.npy                     # threshold queries against flat scans (see run2::dbcmp)
@@ -119,7 +119,7 @@ scanned when it holds at most that many rows per cluster holding one; otherwise 
 scored directly and the rest run on the index path; exact k-NN also counts its seed as `r_seed` rows (6,000). With the
 full vectors on file and read through io_uring (`--full-file`), a cost model prices the reads, from disk constants timed
 once per machine and device and cached in the index directory (`disk-constants.txt`; in the per-user cache,
-`~/.cache/vexact`, when the index directory cannot be written); `--plan-file` gives those
+`~/.cache/liminal`, when the index directory cannot be written); `--plan-file` gives those
 constants (`r_rows`, `r_seed`, `io_us`, `io_gbps` as name=value lines) instead. Full vectors are held in index row
 order, so a scan reads memory in order. A rebuild takes about 100 s at 1M on 4 cores. Each run appends to
 `../../research/native-prototype/results/run2.log`; tables go to `../../research/native-prototype/results/*.csv`.
@@ -134,13 +134,13 @@ order, so a scan reads memory in order. A rebuild takes about 100 s at 1M on 4 c
 - `src/v2/e2e.rs` — the end-to-end test.
 - `src/certify.rs` — the randomised levels' certificate for a block layout (the method of `tools/certify.py`, which
   stays as the independent implementation) and the shipped table `src/certs_table.json` (`tools/certs_table.py` makes
-  it, certifying every entry with both; `vexact certify-layout --ds D1,D2,.. --lnd LN_DELTA` certifies one layout).
+  it, certifying every entry with both; `liminal certify-layout --ds D1,D2,.. --lnd LN_DELTA` certifies one layout).
 - `src/index.rs` — the fitted parameters and the mapped vector file; `src/derive.rs` — the profile and rate design;
   `src/query.rs` — brute force over the stored vectors; `src/kernel.rs` — statistics and the f16 dot products;
   `src/util.rs` — .npy reader, exact similarity on f16 integers, reproducible Haar rotations; `src/simd.rs` — the AVX2
   forms of 16-lane operations.
 - `../liminal-cli/src/run2.rs`, `../liminal-cli/src/ann.rs`, `../liminal-cli/src/scale.rs`, `../liminal-cli/src/main.rs` — the experiments and the command line.
-- `src/partition.rs` — the partition `create` runs (and `vexact ... partition`): cells, spherical k-means, the files.
+- `src/partition.rs` — the partition `create` runs (and `liminal ... partition`): cells, spherical k-means, the files.
 - `src/fit.rs`, `src/bucket.rs` — the fit of a partition, and the partition's cells read in the fit's row order.
 - `tools/partition.py` — the partition with faiss, kept as the independent reference (the fit takes either);
   `tools/fit.py` — fits the build parameters to a file of vectors.

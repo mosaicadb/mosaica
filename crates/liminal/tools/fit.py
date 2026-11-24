@@ -1,7 +1,7 @@
 # Fit the build parameters of the fast-scan index (v2) to a file of vectors: clusters with 8-bit centres, groups of
 # clusters with a local basis each, the query-offset profile, the level schedule and the randomised blocks. The Rust
-# build (`vexact --v2 --index OUTDIR --rebuild`, v2::rebuild) encodes every item from these and saves the index in
-# OUTDIR/encoded; `vexact --v2 --index OUTDIR MODE` opens it.
+# build (`liminal --v2 --index OUTDIR --rebuild`, v2::rebuild) encodes every item from these and saves the index in
+# OUTDIR/encoded; `liminal --v2 --index OUTDIR MODE` opens it.
 # usage: python3 fit.py VECTORS.npy OUTDIR [--basis dual|pca] [--query-sample QUERIES.npy [--query-weight W]] [--metric angular] [--seed S]
 #   [--per-cluster by-n|M] [--groups by-n|by-k8|G] [--rows ROWS.npy]
 #   VECTORS.npy: N x n, float16/32/64; row i is entity i. The vectors are read from it as needed (no float32 copy).
@@ -25,9 +25,8 @@
 import argparse, json, math, os, sys, time
 import numpy as np
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "combined"))
-from core import kmeans, TREE, GTREE  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from core import kmeans, TREE, GTREE  # noqa: E402 (tools/core.py, from the combined design)
 import certify  # noqa: E402
 from rules import per_cluster, groups_for  # noqa: E402,F401 (tools/rules.py, shared with partition.py)
 

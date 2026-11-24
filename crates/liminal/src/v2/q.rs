@@ -2660,10 +2660,10 @@ pub(super) fn fnv1a64(b: &[u8]) -> u64 {
     b.iter().fold(0xcbf29ce484222325u64, |h, &x| (h ^ x as u64).wrapping_mul(0x100000001b3))
 }
 
-/// The per-user cache directory for disk constants: $XDG_CACHE_HOME/vexact, else ~/.cache/vexact.
+/// The per-user cache directory for disk constants: $XDG_CACHE_HOME/liminal, else ~/.cache/liminal.
 pub fn user_cache_dir() -> Option<std::path::PathBuf> {
     let base = std::env::var_os("XDG_CACHE_HOME").filter(|v| !v.is_empty()).map(std::path::PathBuf::from).or_else(|| std::env::var_os("HOME").filter(|v| !v.is_empty()).map(|h| std::path::PathBuf::from(h).join(".cache")))?;
-    Some(base.join("vexact"))
+    Some(base.join("liminal"))
 }
 
 /// The per-user cache file for disk constants under `key` in the directory `user`.
@@ -2675,7 +2675,7 @@ pub fn user_cache_file(user: &std::path::Path, key: &str) -> std::path::PathBuf 
 /// cache's atomic write, which a lock file opened for writing does not show).
 pub(super) fn dir_writable(dir: &std::path::Path) -> bool {
     let ns = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
-    let probe = dir.join(format!(".vexact-probe.{}.{ns}", std::process::id()));
+    let probe = dir.join(format!(".liminal-probe.{}.{ns}", std::process::id()));
     match std::fs::OpenOptions::new().write(true).create_new(true).open(&probe) {
         Ok(_) => {
             let _ = std::fs::remove_file(&probe);

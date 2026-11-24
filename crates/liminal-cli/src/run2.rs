@@ -108,7 +108,7 @@ pub fn check_args_of(a: &[String]) -> Result<(), String> {
         i += 1;
     }
     if bad.iter().any(|b| ["fit", "build", "anchors"].contains(&b.as_str())) {
-        return Err(format!("unknown arguments {bad:?}: the fit, build and anchors commands are gone. vexact --vectors VECTORS.npy --index DIR create [build flags] makes an index (partition, fit, anchors, encoding); vexact --v2 --index DIR --rebuild [build flags] re-encodes one (anchors with --anchors, --text-anchors, --text-count)"));
+        return Err(format!("unknown arguments {bad:?}: the fit, build and anchors commands are gone. liminal --vectors VECTORS.npy --index DIR create [build flags] makes an index (partition, fit, anchors, encoding); liminal --v2 --index DIR --rebuild [build flags] re-encodes one (anchors with --anchors, --text-anchors, --text-count)"));
     }
     if !bad.is_empty() {
         return Err(format!("unknown arguments {bad:?}: give modes from {MODES:?}, and flags from {BOOL_FLAGS:?} or, each followed by its value, {VALUE_FLAGS:?}"));
@@ -139,7 +139,7 @@ pub fn check_args_of(a: &[String]) -> Result<(), String> {
                 }
             }
         } else if let Some(f) = flags.iter().find(|f| takes.contains(f)) {
-            return Err(format!("{f} is {m}'s (vexact {m} ...)"));
+            return Err(format!("{f} is {m}'s (liminal {m} ...)"));
         }
     }
     if modes.contains(&"partition") {
@@ -166,22 +166,22 @@ pub fn check_args_of(a: &[String]) -> Result<(), String> {
         return Ok(());
     }
     if let Some(f) = flags.iter().find(|f| PARTITION_ONLY.contains(f)) {
-        return Err(format!("{f} is partition's (vexact --vectors VECTORS.npy partition --out DIR {f} ...); create partitions at the defaults"));
+        return Err(format!("{f} is partition's (liminal --vectors VECTORS.npy partition --out DIR {f} ...); create partitions at the defaults"));
     }
     let create = modes.contains(&"create");
     if create {
         if modes.len() > 1 || has("--v2") || has("--rebuild") || has("--in-memory") {
-            return Err(format!("create makes an index and does nothing else (not with {:?}); run experiments on it afterwards (vexact --v2 --index DIR MODE)", modes.iter().copied().filter(|m| *m != "create").chain(flags.iter().copied().filter(|f| ["--v2", "--rebuild", "--in-memory"].contains(f))).collect::<Vec<_>>()));
+            return Err(format!("create makes an index and does nothing else (not with {:?}); run experiments on it afterwards (liminal --v2 --index DIR MODE)", modes.iter().copied().filter(|m| *m != "create").chain(flags.iter().copied().filter(|f| ["--v2", "--rebuild", "--in-memory"].contains(f))).collect::<Vec<_>>()));
         }
         if !has("--vectors") || !has("--index") {
             return Err("create needs --vectors VECTORS.npy (N x n0, row i is entity i) and --index DIR (a new directory)".into());
         }
         let other: Vec<&str> = flags.iter().copied().filter(|f| !BUILD_FLAGS.contains(f) && !CREATE_FLAGS.contains(f)).collect();
         if !other.is_empty() {
-            return Err(format!("create takes build flags and {CREATE_FLAGS:?} only, not {other:?}: they do nothing there; give them to a run on the index afterwards (vexact --v2 --index DIR MODE)"));
+            return Err(format!("create takes build flags and {CREATE_FLAGS:?} only, not {other:?}: they do nothing there; give them to a run on the index afterwards (liminal --v2 --index DIR MODE)"));
         }
     } else if has("--vectors") {
-        return Err("--vectors is create's: vexact --vectors VECTORS.npy --index DIR create".into());
+        return Err("--vectors is create's: liminal --vectors VECTORS.npy --index DIR create".into());
     }
     if has("--rebuild") && has("--in-memory") {
         return Err("--rebuild saves the index it encodes, --in-memory saves nothing: give one".into());
@@ -203,7 +203,7 @@ pub fn check_args_of(a: &[String]) -> Result<(), String> {
             continue;
         }
         if FIT_FLAGS.contains(f) && !create {
-            return Err(format!("{f} makes the partition or the fit, so it is create's (vexact --vectors VECTORS.npy --index DIR create {f} ...); a rebuild re-encodes the fit as it is"));
+            return Err(format!("{f} makes the partition or the fit, so it is create's (liminal --vectors VECTORS.npy --index DIR create {f} ...); a rebuild re-encodes the fit as it is"));
         }
         if !builds {
             return Err(format!("{f} is a build option: it applies where an index is made (create, --rebuild or --in-memory); an open takes the options the index was built with"));
@@ -228,13 +228,13 @@ pub fn cert_cmd() {
         if let Some(d) = ds.iter().find(|&&d| d < 4) {
             exit2(&format!("--ds: a block has {d} dimensions; a certificate is for blocks of at least 4"));
         }
-        let x = vexact::certify::certify_layout(&ds, lnd, cap, &mut |s| eprintln!("{s}"));
+        let x = liminal::certify::certify_layout(&ds, lnd, cap, &mut |s| eprintln!("{s}"));
         println!("{}", serde_json::json!({"ds": ds, "lnd": lnd, "X": x}));
     } else {
         for n0 in list("--dims") {
-            match vexact::fit::cert_layout(n0) {
+            match liminal::fit::cert_layout(n0) {
                 Ok((ds, levels)) => {
-                    let lnd: Vec<(u32, f64)> = (10..=34u32).map(|p| (p, vexact::certify::ln_delta(1usize << p, levels, 1e-9))).collect();
+                    let lnd: Vec<(u32, f64)> = (10..=34u32).map(|p| (p, liminal::certify::ln_delta(1usize << p, levels, 1e-9))).collect();
                     println!("{}", serde_json::json!({"n0": n0, "ds": ds, "levels": levels, "lnd": lnd}));
                 }
                 Err(e) => println!("{}", serde_json::json!({"n0": n0, "error": e})),
@@ -278,7 +278,7 @@ pub fn data_dir() -> String {
     match a.iter().position(|x| x == "--index") {
         Some(i) => a[i + 1].clone(),
         None => {
-            eprintln!("no index: write --index DIR, a directory made by create (vexact --vectors VECTORS.npy --index DIR create) or a fit (tools/fit.py)");
+            eprintln!("no index: write --index DIR, a directory made by create (liminal --vectors VECTORS.npy --index DIR create) or a fit (tools/fit.py)");
             std::process::exit(2);
         }
     }
@@ -332,7 +332,7 @@ pub fn build_options() -> BuildOptions {
     });
     BuildOptions {
         per_cluster: if given("--per-cluster") { PerCluster::parse(&arg_str("--per-cluster", "")).unwrap_or_else(|e| exit2(&format!("--per-cluster: {e}"))) } else { d.per_cluster },
-        groups: if given("--groups") { crate::vexact_fit::Groups::parse(&arg_str("--groups", "")).unwrap_or_else(|e| exit2(&format!("--groups: {e}"))) } else { d.groups },
+        groups: if given("--groups") { crate::liminal_fit::Groups::parse(&arg_str("--groups", "")).unwrap_or_else(|e| exit2(&format!("--groups: {e}"))) } else { d.groups },
         basis: arg_str("--basis", &d.basis),
         query_sample: Some(arg_str("--query-sample", "")).filter(|s| !s.is_empty()),
         seed: arg_str("--seed", &d.seed.to_string()).parse().unwrap_or_else(|_| exit2("--seed N (a whole number)")),
@@ -359,8 +359,8 @@ pub fn open_options() -> OpenOptions {
     OpenOptions { ddec: parse_ddec(&arg_str("--ddec", "all")), keep_index: args().iter().any(|a| a == "--keep-index") }
 }
 
-/// `vexact --vectors VECTORS.npy --index DIR create [build flags] [--hash]`: make the index directory DIR from the
-/// vectors (`v2::create`: partition, fit, anchors, encoding); `vexact --v2 --index DIR MODE` then opens it.
+/// `liminal --vectors VECTORS.npy --index DIR create [build flags] [--hash]`: make the index directory DIR from the
+/// vectors (`v2::create`: partition, fit, anchors, encoding); `liminal --v2 --index DIR MODE` then opens it.
 pub fn create_cmd() {
     let (vectors, dir) = (arg_str("--vectors", ""), data_dir());
     let t = Timer::new();
@@ -373,13 +373,13 @@ pub fn create_cmd() {
         ix.stored_bytes_per_item().iter().map(|x| (x * 10.0).round() / 10.0).collect::<Vec<_>>());
 }
 
-/// The partition alone: `vexact --vectors VECTORS.npy partition --out DIR [--cells C] [--cross T] [--per-cluster
+/// The partition alone: `liminal --vectors VECTORS.npy partition --out DIR [--cells C] [--cross T] [--per-cluster
 /// by-n|M] [--seed S] [--sample-per-centre 200] [--cell-sample 1000] [--niter 20]` (`partition::partition`; the flags
 /// of tools/partition.py, with its defaults).
 pub fn partition_cmd() {
-    let d = vexact::partition::PartitionOptions::default();
+    let d = liminal::partition::PartitionOptions::default();
     let num = |k: &str, dv: usize| -> usize { Some(arg_str(k, "")).filter(|v| !v.is_empty()).map_or(dv, |v| v.parse().unwrap_or_else(|_| exit2(&format!("{k} is a whole number, not {v}")))) };
-    let o = vexact::partition::PartitionOptions {
+    let o = liminal::partition::PartitionOptions {
         cells: num("--cells", d.cells),
         cross: num("--cross", d.cross),
         per_cluster: Some(arg_str("--per-cluster", "")).filter(|v| !v.is_empty()).map_or(d.per_cluster, |v| PerCluster::parse(&v).unwrap_or_else(|e| exit2(&format!("--per-cluster: {e}")))),
@@ -390,7 +390,7 @@ pub fn partition_cmd() {
     };
     let (vectors, out) = (arg_str("--vectors", ""), arg_str("--out", ""));
     // a closed stdout (EPIPE) loses the log, never the partition
-    vexact::partition::partition(&vectors, &out, &o, &mut |s| {
+    liminal::partition::partition(&vectors, &out, &o, &mut |s| {
         let _ = writeln!(std::io::stdout(), "[partition] {s}");
     }).unwrap_or_else(|e| exit2(&e));
 }
@@ -414,7 +414,7 @@ pub fn plan_flags(mut p: Plan, flags: &str) -> Result<Plan, String> {
             "nopscan" => p.pscan = false,
             // build options: an index records what it was built with, so a variant's other build needs its own
             // index directory, rebuilt with them
-            f if f == "nusort" || f.starts_with("dlv=") => return Err(format!("the flag {f} changes what is built: give this variant an index directory of its own, rebuilt with it (vexact --v2 --index DIR --rebuild {}), and name it with --index-X DIR", if f == "nusort" { "--nusort".to_string() } else { format!("--dlv {}", f[4..].replace('.', ",")) })),
+            f if f == "nusort" || f.starts_with("dlv=") => return Err(format!("the flag {f} changes what is built: give this variant an index directory of its own, rebuilt with it (liminal --v2 --index DIR --rebuild {}), and name it with --index-X DIR", if f == "nusort" { "--nusort".to_string() } else { format!("--dlv {}", f[4..].replace('.', ",")) })),
             f if f.starts_with("ddec=") => p.ddec = Some(parse_ddec(&f[5..])), // per query: checked by Plan::check
             // the planner's mode for a variant (as --plan for the first): auto, index (every open cluster on the index
             // path), flat (every candidate from its full vector) or scan (every query scans the visible set)
@@ -2404,7 +2404,7 @@ mod tests {
     #[test]
     fn gsetup_candidates_give_the_librarys_values() {
         use rand::{Rng, SeedableRng};
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../liminal/testdata/synth4k");
         let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(5);
         for dlv in [Some(DLV.to_vec()), None] {
             let (_, ix) = build(dir, &BuildOptions { dlv, ..BuildOptions::default() }, &mut |_| {}).unwrap();
@@ -2440,7 +2440,7 @@ mod tests {
     /// against the index), a build option (`dlv=`, `nusort`) is an error instead of being dropped.
     #[test]
     fn e2e_variant_flags_on_a_shared_index() {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../liminal/testdata/synth4k");
         let (_, ix) = build(dir, &BuildOptions { dlv: None, ..BuildOptions::default() }, &mut |_| {}).unwrap();
         let base = Plan::default();
         assert_eq!(shared_plan(base, &ix, "ddec=0.5").unwrap().ddec, Some(0b100001));
@@ -2460,7 +2460,7 @@ mod tests {
     /// is made (the fit's only by `create`).
     #[test]
     fn the_command_line_is_checked() {
-        let check = |s: &str| check_args_of(&std::iter::once("vexact").chain(s.split_whitespace()).map(String::from).collect::<Vec<_>>());
+        let check = |s: &str| check_args_of(&std::iter::once("liminal").chain(s.split_whitespace()).map(String::from).collect::<Vec<_>>());
         let ok = |s: &str| assert!(check(s).is_ok(), "{s}: {:?}", check(s));
         let refused = |s: &str, says: &str| {
             let e = check(s).unwrap_err();
@@ -2543,7 +2543,7 @@ mod tests {
                 let _ = std::fs::remove_dir_all(&self.0);
             }
         }
-        let tmp = Rm(std::env::temp_dir().join(format!("vexact-pf-{}-{}", std::process::id(), now_s() as u64)));
+        let tmp = Rm(std::env::temp_dir().join(format!("liminal-pf-{}-{}", std::process::id(), now_s() as u64)));
         let tmp = &tmp.0;
         std::fs::create_dir_all(tmp).unwrap();
         let (both, one) = (tmp.join("plan.txt"), tmp.join("half.txt"));

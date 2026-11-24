@@ -117,7 +117,7 @@ impl Fx {
 
 /// The fingerprint of the library's sources (build.rs): part of every saved index's key, so that an index saved by
 /// another version of the encoder is never opened.
-pub const LIB_FINGERPRINT: &str = env!("VEXACT_LIB_FINGERPRINT");
+pub const LIB_FINGERPRINT: &str = env!("LIMINAL_LIB_FINGERPRINT");
 
 /// A per-row array: on the heap after a build (and for a compacted index, which copies its rows), mapped from its
 /// file once the index is saved and opened. It reads as a slice without a branch on where it is.
@@ -719,7 +719,7 @@ pub fn log_stale(parent: &str, keep: &str, log: &mut dyn FnMut(String)) {
 /// O(rows) except the map of escapes (a few per hundred rows). The repack thresholds are left at their default.
 pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design_c: Option<&[f64]>, key: &str, dir: &str, log: &mut dyn FnMut(String)) -> Result<Index2, String> {
     let t = Timer::new();
-    let missing = |e: String| format!("no index is saved in {dir} ({e}); rebuild it (v2::rebuild; vexact --v2 --index FITDIR --rebuild)");
+    let missing = |e: String| format!("no index is saved in {dir} ({e}); rebuild it (v2::rebuild; liminal --v2 --index FITDIR --rebuild)");
     let damaged = |what: &str| format!("{dir}: {what}; rebuild the index");
     let nl = p.meta.dlv.len() + p.meta.rlv.len();
     // every file opened and mapped through one descriptor of `dir`, under the shared install lock (held only for this:
@@ -736,7 +736,7 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
     }
     match v["key"].as_str() {
         Some(k) if k == key => {}
-        Some(k) => return Err(format!("the index in {dir} is stale: it was built from another fit or by another version of the library (key {k}; the fit and the options it records now give {key}); rebuild it (v2::rebuild; vexact --v2 --index FITDIR --rebuild)")),
+        Some(k) => return Err(format!("the index in {dir} is stale: it was built from another fit or by another version of the library (key {k}; the fit and the options it records now give {key}); rebuild it (v2::rebuild; liminal --v2 --index FITDIR --rebuild)")),
         None => return Err(format!("{dir} holds an unfinished index (no key); rebuild it")),
     }
     let us = |k: &str| v[k].as_u64().map(|x| x as usize).ok_or(format!("{dir}/index.json has no {k}; rebuild the index"));

@@ -1,28 +1,24 @@
 [package]
-name = "vexact"
-version = "0.1.0"
-edition = "2021"
-publish = false
+name = "liminal-index"
+description = "LIMINAL: exact, filter-aware threshold and k-NN vector search"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
 
-[workspace]
+[lib]
+name = "liminal"
 
 [dependencies]
-roaring = "0.10"
-rayon = "1.10"
-matrixmultiply = "0.3"
-half = "2.4"
-rand = "0.8"
-rand_chacha = "0.3"
-rand_distr = "0.4"
-serde_json = { version = "1", features = ["float_roundtrip"] }
-memmap2 = "0.9"
-libc = "0.2"
-io-uring = "0.7"
-faer = "0.24"
-realfft = "3.5"
-
-[profile.release]
-debug = 0
-codegen-units = 4
-lto = "thin"
-panic = "abort"
+roaring.workspace = true
+rayon.workspace = true
+matrixmultiply.workspace = true
+half.workspace = true
+rand.workspace = true
+rand_chacha.workspace = true
+rand_distr.workspace = true
+serde_json.workspace = true
+memmap2.workspace = true
+libc.workspace = true
+io-uring.workspace = true
+faer.workspace = true
+realfft.workspace = true

@@ -1,16 +1,14 @@
-//! The library's source fingerprint: a fixed hash of the compiler's version (`rustc -V`), `Cargo.lock` (the
-//! dependencies' versions) and every `.rs` file under `src/` that the library compiles outside its tests, by sorted
-//! path and contents. Left out: the binary's own
-//! modules (`main.rs`, `run2.rs`, `ann.rs`, `scale.rs`) and `v2/e2e.rs`, which is compiled only for tests; test modules
-//! inside library files stay in (comments too: stripping them would be fragile). A saved index's key includes it, so
+//! The library's source fingerprint: a fixed hash of the compiler's version (`rustc -V`), the nearest `Cargo.lock` at
+//! or above the crate (the workspace's: the dependencies' versions) and every `.rs` file under `src/` that the library
+//! compiles outside its tests, by sorted path and contents. Left out: `v2/e2e.rs`, which is compiled only for tests;
+//! test modules inside library files stay in (comments too: stripping them would be fragile). A saved index's key includes it, so
 //! an edit to the encoder (or to anything else in the library) makes a saved index stale instead of serving old
 //! codes. Any library edit invalidates saved indexes, which is the safe direction.
 
 use std::path::{Path, PathBuf};
 
-// the binary's own modules (declared in main.rs), which do not change what the library builds
-// and the test-only end-to-end module (`#[cfg(test)] mod e2e;` in v2/mod.rs)
-const LEFT_OUT: [&str; 5] = ["main.rs", "run2.rs", "ann.rs", "scale.rs", "v2/e2e.rs"];
+// the test-only end-to-end module (`#[cfg(test)] mod e2e;` in v2/mod.rs)
+const LEFT_OUT: [&str; 1] = ["v2/e2e.rs"];
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     for e in std::fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot list {}: {e}", dir.display())) {
@@ -52,9 +50,14 @@ fn main() {
     let mut rel: Vec<(String, PathBuf)> = files.into_iter().map(|p| (p.strip_prefix(&src).unwrap().to_string_lossy().replace('\\', "/"), p)).filter(|(r, _)| !LEFT_OUT.contains(&r.as_str())).collect();
     rel.sort();
     let mut h = Fx(0);
-    let lock = root.join("Cargo.lock");
+    // the workspace's lock file, at or above the crate; a packaged crate has none, and its fingerprint then covers
+    // the sources and the compiler only
+    let lock = root.ancestors().map(|d| d.join("Cargo.lock")).find(|p| p.is_file());
     h.bytes(b"Cargo.lock");
-    h.bytes(&std::fs::read(&lock).unwrap_or_else(|e| panic!("cannot read {}: {e}; the source fingerprint covers the dependencies' versions", lock.display())));
+    if let Some(lock) = &lock {
+        h.bytes(&std::fs::read(lock).unwrap_or_else(|e| panic!("cannot read {}: {e}; the source fingerprint covers the dependencies' versions", lock.display())));
+        println!("cargo:rerun-if-changed={}", lock.display());
+    }
     // the compiler's version
     let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
     let out = std::process::Command::new(&rustc).arg("-V").output().unwrap_or_else(|e| panic!("cannot run {rustc} -V: {e}"));
@@ -64,8 +67,7 @@ fn main() {
         h.bytes(r.as_bytes());
         h.bytes(&std::fs::read(p).unwrap_or_else(|e| panic!("cannot read {}: {e}", p.display())));
     }
-    println!("cargo:rustc-env=VEXACT_LIB_FINGERPRINT={:016x}", h.0);
+    println!("cargo:rustc-env=LIMINAL_LIB_FINGERPRINT={:016x}", h.0);
     println!("cargo:rerun-if-changed=src");
-    println!("cargo:rerun-if-changed=Cargo.lock");
     println!("cargo:rerun-if-changed=build.rs");
 }

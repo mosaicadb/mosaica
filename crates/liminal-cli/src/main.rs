@@ -2,8 +2,8 @@ mod ann;
 mod run2;
 mod scale;
 
-use vexact::{derive, index, kernel, query, util, v2};
-use vexact::fit as vexact_fit;
+use liminal::{derive, index, kernel, query, util, v2};
+use liminal::fit as liminal_fit;
 
 fn main() {
     run2::check_args();
@@ -102,6 +102,6 @@ fn main() {
         }
         return;
     }
-    eprintln!("nothing to do: make an index with vexact --vectors VECTORS.npy --index DIR create, then run --v2 --index DIR and a mode, such as verify, e2e, dbcmp, dbtopk, dbknn or ann");
+    eprintln!("nothing to do: make an index with liminal --vectors VECTORS.npy --index DIR create, then run --v2 --index DIR and a mode, such as verify, e2e, dbcmp, dbtopk, dbknn or ann");
     std::process::exit(2);
 }

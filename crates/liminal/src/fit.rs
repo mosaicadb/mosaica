@@ -283,7 +283,7 @@ fn schedule(n0: usize, n: usize) -> Result<(Vec<usize>, Vec<usize>), String> {
     Ok((rlv, bounds))
 }
 
-/// Spherical k-means of the rows of `s` (m x n, unit) to k centres, as research/combined-design/core.py `kmeans`.
+/// Spherical k-means of the rows of `s` (m x n, unit) to k centres, as tools/core.py `kmeans`.
 fn kmeans(s: &[f32], n: usize, k: usize, rng: &mut ChaCha8Rng, iters: usize) -> Vec<f32> {
     let m = s.len() / n;
     let pick = rand::seq::index::sample(rng, m, k).into_vec();

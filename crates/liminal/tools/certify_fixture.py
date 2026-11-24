@@ -2,7 +2,7 @@
 # port implements (gammaln, betainc, betaincinv, certify.py's sphere_constant) and certify.py's X on a grid of layouts
 # (the fit's four-block layouts of several dimensions, two- and three-block subsets of them, each at the budgets of
 # N = 2^10, 2^20 and 2^30), certify() on both sides of three pass/fail cut-offs, and two searches that certify after
-# failing at their first X. The layouts and budgets come from the Rust binary (`vexact cert-layouts`), so the layout
+# failing at their first X. The layouts and budgets come from the Rust binary (`liminal cert-layouts`), so the layout
 # rule lives only there. The tests then compare the port with these values without Python.
 #
 # usage: python3 -I certify_fixture.py VEXACT_BINARY [OUT.json]
@@ -19,13 +19,13 @@ CUTOFFS = [([31, 63], 6.9, -35.5156978313, -35.5156977894), ([31, 47, 79], 7.0, 
            ([15, 15, 15, 15], 6.0, -29.0154239032, -29.0154238986)]
 
 
-def layouts(vexact, dims):
-    out = subprocess.run([vexact, "cert-layouts", "--dims", ",".join(map(str, dims))], check=True, capture_output=True, text=True).stdout
+def layouts(liminal, dims):
+    out = subprocess.run([liminal, "cert-layouts", "--dims", ",".join(map(str, dims))], check=True, capture_output=True, text=True).stdout
     return {d["n0"]: d for d in map(json.loads, out.splitlines())}
 
 
 def main():
-    vexact = sys.argv[1]
+    liminal = sys.argv[1]
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "..", "testdata", "certify_fixture.json")
     lg = [k / 2 for k in range(1, 60)] + [k / 2 for k in range(61, 9000, 37)] + [0.1, 0.3, 0.7, 1.3, 7.77, 12.99, 13.01, 999.5, 1000.5, 4095.5, 1e6 + 0.5, 3e8]
     fx = dict(lgamma=[[x, float(gammaln(x))] for x in lg])
@@ -39,7 +39,7 @@ def main():
         bi.append([a, b, x, float(betainc(a, b, x))])
     fx["betainc"], fx["betaincinv"] = bi, bv
     fx["sphere"] = [[D, lnd, certify.sphere_constant(D, lnd)] for D in [62, 98, 382, 576, 770, 1538, 4098] for lnd in [-27.65, -35.97, -45.68]]
-    L = layouts(vexact, [64, 128, 384, 768, 1536])
+    L = layouts(liminal, [64, 128, 384, 768, 1536])
     grid = []
     for n0, pick in [(64, None), (384, None), (768, None), (1536, None), (768, slice(0, 3)), (384, slice(1, 4)), (768, slice(0, 2)), (128, slice(2, 4)), (1536, slice(0, 3))]:
         ds = L[n0]["ds"] if pick is None else L[n0]["ds"][pick]

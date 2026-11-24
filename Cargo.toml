@@ -1,0 +1,33 @@
+[workspace]
+resolver = "2"
+members = ["crates/liminal", "crates/liminal-cli"]
+# the Python bindings keep their own lock file: the library's source fingerprint covers the workspace's Cargo.lock,
+# and pyo3's versions should not make saved indexes stale
+exclude = ["python"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace.dependencies]
+liminal-index = { path = "crates/liminal" }
+roaring = "0.10"
+rayon = "1.10"
+matrixmultiply = "0.3"
+half = "2.4"
+rand = "0.8"
+rand_chacha = "0.3"
+rand_distr = "0.4"
+serde_json = { version = "1", features = ["float_roundtrip"] }
+memmap2 = "0.9"
+libc = "0.2"
+io-uring = "0.7"
+faer = "0.24"
+realfft = "3.5"
+
+[profile.release]
+debug = 0
+codegen-units = 4
+lto = "thin"
+panic = "abort"

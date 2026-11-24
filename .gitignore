@@ -1,3 +1,7 @@
+# Rust build output
+/target/
+crates/**/*.bin
+
 __pycache__/
 *.npy
 *.npz
@@ -11,7 +15,7 @@ pylib/
 model/
 idx_*/
 work_*/
-site/proofs.html
+research/proofcheck/site/proofs.html
 .venv/
 
 # git worktrees of agent sessions

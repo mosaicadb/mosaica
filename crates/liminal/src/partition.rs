@@ -1,6 +1,6 @@
 //! The partition: a file of vectors cut into cells for the fit and the build (`fit::fit`, `bucket::Partition`), the
 //! algorithm and the output of `tools/partition.py` without Python. `v2::create` runs it into DIR/partition;
-//! `vexact --vectors V partition --out DIR [--cells C] [--cross T] ...` runs it alone.
+//! `liminal --vectors V partition --out DIR [--cells C] [--cross T] ...` runs it alone.
 //!
 //! Coarse cells (C, default 1) by spherical k-means on a sample of `cell_sample` rows per cell; one pass over the
 //! vectors appends each unit row (f16, zero-padded to n, a multiple of 32) to its cell's file; K = max(1, round(N /

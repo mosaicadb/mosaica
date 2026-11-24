@@ -2,8 +2,8 @@
 # common embedding dimension, at the budget of every index size N = 2^10 .. 2^34, so that a fit of such vectors
 # records its certificate without certifying (src/fit.rs; tools/fit.py reads the table too).
 #
-# The layouts and budgets come from the Rust binary (`vexact cert-layouts`), so the layout rule lives only in
-# src/fit.rs; every entry is certified twice, by certify.py and by the Rust port (`vexact certify-layout`), and the
+# The layouts and budgets come from the Rust binary (`liminal cert-layouts`), so the layout rule lives only in
+# src/fit.rs; every entry is certified twice, by certify.py and by the Rust port (`liminal certify-layout`), and the
 # table keeps an entry only where both give the same X (or both none: X null, a layout whose certificate the search
 # does not find, which the fit then does not look for). Any disagreement stops the run, naming the entry.
 #
@@ -29,10 +29,10 @@ def py_x(ds, lnd, cap):
     return certify.certify_layout(ds, lnd, cap, log=lambda s: None), time.time() - t
 
 
-def rust_x(vexact, ds, lnd, cap, threads):
+def rust_x(liminal, ds, lnd, cap, threads):
     t = time.time()
     env = dict(os.environ, RAYON_NUM_THREADS=str(threads))
-    out = subprocess.run([vexact, "certify-layout", "--ds", ",".join(map(str, ds)), "--lnd", repr(lnd), "--time-cap", str(cap)],
+    out = subprocess.run([liminal, "certify-layout", "--ds", ",".join(map(str, ds)), "--lnd", repr(lnd), "--time-cap", str(cap)],
                          check=True, capture_output=True, text=True, env=env).stdout
     r = json.loads(out)
     assert r["ds"] == ds and r["lnd"] == lnd, (r, ds, lnd)
@@ -41,7 +41,7 @@ def rust_x(vexact, ds, lnd, cap, threads):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("vexact")
+    ap.add_argument("liminal")
     ap.add_argument("--dims", default=",".join(map(str, DIMS)))
     ap.add_argument("--every", default="", help="DIM:STEP,..: only every STEP-th power of two of N for these dimensions")
     ap.add_argument("--jobs", type=int, default=3, help="certify.py processes at once")
@@ -50,7 +50,7 @@ def main():
     ap.add_argument("--out", default=os.path.join(HERE, "..", "src", "certs_table.json"))
     a = ap.parse_args()
     every = {int(k): int(v) for k, v in (e.split(":") for e in a.every.split(",") if e)}
-    out = subprocess.run([a.vexact, "cert-layouts", "--dims", a.dims], check=True, capture_output=True, text=True).stdout
+    out = subprocess.run([a.liminal, "cert-layouts", "--dims", a.dims], check=True, capture_output=True, text=True).stdout
     todo = {}
     for lay in map(json.loads, out.splitlines()):
         if "error" in lay:
@@ -71,7 +71,7 @@ def main():
     print(f"{len(todo)} entries, {len(todo) - len(keys)} done before; {len(keys)} to certify", flush=True)
     t0 = time.time()
     with ProcessPoolExecutor(a.jobs) as pp, ThreadPoolExecutor(1) as rp, open(prog, "a") as pf:
-        fut = [(k, pp.submit(py_x, list(k[0]), k[1], a.time_cap), rp.submit(rust_x, a.vexact, list(k[0]), k[1], a.time_cap, a.rust_threads)) for k in keys]
+        fut = [(k, pp.submit(py_x, list(k[0]), k[1], a.time_cap), rp.submit(rust_x, a.liminal, list(k[0]), k[1], a.time_cap, a.rust_threads)) for k in keys]
         for i, (k, fp, fr) in enumerate(fut):
             (xp, tp), (xr, tr) = fp.result(), fr.result()
             ds, lnd = list(k[0]), k[1]
