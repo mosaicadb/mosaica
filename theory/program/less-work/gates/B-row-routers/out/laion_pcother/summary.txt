@@ -1,20 +1,20 @@
 rows as routers: summary (idealised reader: whole clusters, exact scores; not the library's reader)
 
 coverage test (bar: list / static >= 1.3 at J = 8 and J = 32, in-distribution queries)
-  image pc 1000 J 8: list 0.423 static 0.451 ratio 0.94 (seeds 0.94-0.94) -> fail
-  image pc 1000 J 16: ratio 0.95
-  image pc 1000 J 32: list 0.642 static 0.691 ratio 0.93 (seeds 0.93-0.93) -> fail
+  image pc 1000 J 8: list 0.424 static 0.449 ratio 0.94 (seeds 0.94-0.95) -> fail
+  image pc 1000 J 16: ratio 0.94
+  image pc 1000 J 32: list 0.643 static 0.696 ratio 0.92 (seeds 0.92-0.93) -> fail
 
 replay at recall 0.95: static best rows / arm rows per seed (bar: >= 1.25 on every seed)
-  image pc 1000 clair            rows       4679  gain 3.06  
-  image pc 1000 list_J16         rows      15660  gain 0.91  fewer than 3 seeds
-  image pc 1000 list_J32         rows      16460  gain 0.87  fewer than 3 seeds
-  image pc 1000 list_J8          rows      15967  gain 0.90  fewer than 3 seeds
-  image pc 1000 oracle_J16       rows      14870  gain 0.96  fewer than 3 seeds
-  image pc 1000 oracle_J32       rows      16290  gain 0.88  fewer than 3 seeds
-  image pc 1000 oracle_J8        rows      14934  gain 0.96  fewer than 3 seeds
-  image pc 1000 static_best      rows      14297  gain 1.00  
-  image pc 1000 static_mu        rows      27645  gain 0.52  
+  image pc 1000 clair            rows       4794  gain 3.06 2.99  
+  image pc 1000 list_J16         rows      16017  gain 0.91 0.90  fewer than 3 seeds
+  image pc 1000 list_J32         rows      16790  gain 0.87 0.86  fewer than 3 seeds
+  image pc 1000 list_J8          rows      15871  gain 0.90 0.93  fewer than 3 seeds
+  image pc 1000 oracle_J16       rows      14990  gain 0.96 0.97  fewer than 3 seeds
+  image pc 1000 oracle_J32       rows      16068  gain 0.88 0.93  fewer than 3 seeds
+  image pc 1000 oracle_J8        rows      14655  gain 0.96 1.02  fewer than 3 seeds
+  image pc 1000 static_best      rows      14494  gain 1.00 1.00  
+  image pc 1000 static_mu        rows      29015  gain 0.52 0.48  
 
 reference-reader time / static best (median over passes; min-max) -- NOT the library
   image pc 1000 recall 0.9 static_best      1.00 (1.00-1.00)

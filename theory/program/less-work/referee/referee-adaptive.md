@@ -779,12 +779,17 @@ query beside rows.
   cross-cutting grouping, adaptivity is worth at most the size of the grouping's blocks, and nothing in the
   exponent until the blocks are polynomially large. The proof is ten lines. It is a remark in a paper, or a section
   of the notes; it is not a paper.
-- A paper would need three things none of which exists yet: Conjecture C proved with matching bounds, and its
-  many-level form, which is a leaf-query version of the search problem Addario-Berry and Maillard solve for vertex
-  queries (arXiv:1810.05129: a linear-time algorithm below a threshold x_* and exponentially many queries above it
-  [cited: abstract]); in their model the algorithm may query internal vertices, and here only leaves can be read
-  and the internal values of the second tree must be inferred from them. I did not find that problem treated. Then
-  evidence that real corpora have blocks of the size the theorem needs. Then a reader that attains the bound.
+- A paper would need three things none of which exists yet. First, Conjecture C proved with matching bounds, and
+  its many-level form. That form is close to a problem Addario-Berry and Maillard treat (arXiv:1810.05129). Their
+  main model lets an algorithm query any vertex of the tree, internal ones included, and gives a linear-time
+  algorithm below a level x_* and exponentially many queries above it. Their Section 4 treats the weaker model
+  that reads leaves only: an internal value is estimated by averaging the leaves below it, any level below x_* is
+  reached in N′^(2+o(1)) queries (N′ the depth), and the hardness above x_* carries over [cited: the abstract, and
+  Sections 1, 4 and 5 on ar5iv through a summary; not read line by line]. What I did not find there or elsewhere is
+  the crossed case: one grouping whose values are given, a second, hidden one that can be read only through
+  leaves, and finitely many levels (the step profile, to which chapter 6 already says their theorem does not
+  transfer). Second, evidence that real corpora have blocks of the size the theorem needs. Third, a reader that
+  attains the bound.
 - "Why a graph index reads fewer vectors than a partition index" is not answered by model C, in which a reader of
   single rows with the whole membership table for nothing still reads N^(1 − ϑ_A) rows. The proposal's sentence
   "its edges are the membership table" should go. Model C is not a model of a graph index.

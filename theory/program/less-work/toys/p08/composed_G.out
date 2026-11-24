@@ -12,3 +12,4 @@ model G seed 0: N=200000 n=64 K1=100; parents' share theta_c=0.793
   free cells, exact means : share 0.880 | rows .9: key only 4,374 (x3.26 fewer than parents' centre order), with exact spread 2,687 (x4.70) | B_leaf ratio predicts x3.06
   free cells, leave-out   : rows .9 key only 5,082 (x1.16 of exact means); mean shift of an answer cell's key 0.07 sd of the offsets' scores
   free cells, noisy key   : rho_e=0.25: rows 6,720, keeps 0.64 of the log gain (model 0.79); rho_e=1.0: rows 10,340, keeps 0.27 of the log gain (model 0.48); rho_e=4.0: rows 12,995, keeps 0.08 of the log gain (model 0.19)
+  composed, G= 1          : membership share 0.876, key share 0.867, heterogeneity 0.009, lambda 0.85 | rows .9: composed key 6,109 (x2.33), same cells exact mean 4,174 (x3.42); composed key + parent's spread 6,054 (x2.09), exact mean + exact spread 2,478 (x5.10) | B_leaf at key share predicts x2.56
