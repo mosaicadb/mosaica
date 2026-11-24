@@ -230,7 +230,7 @@ constants.
   sound only with the cap at b, and the second pass's argument looks wrong for Ê > b. On 21 November 2026 the confidence
   track's referee found the same by simulation, which supports the cap as a condition without re-tagging the statement.
   Proposition 3.15.3's R8 part rests on a one-sided proof of the capped end that the sources may not contain. Chapter 3
-  §3.6 and §§3.12–3.16 (queries 12 and 20).
+  §3.6 and §3.15 (queries 12 and 20).
 - **Tolerance d > 0 under adaptive clients.** Theorem 3.5.1 bounds the failure of n_q adaptive queries by n_q·ε, but only
   at d = 0, because it uses that a correct answer is unique. A seed-independent answer rule is needed, and its cost was
   not measured; adaptive inserts are not covered by Theorem 3.5.1. Chapter 3 §3.5 (query 10).
@@ -447,7 +447,7 @@ that its chapter marks settled or answered says so, with the date.
     remark is about several blocks, which it does not say.
 14. The tags of §§3.12–3.16: results the referee read unchanged are tagged [proved, refereed] against the track's blanket
     [proved, unrefereed]; audited claim by claim on 21 November 2026.
-15. The same choice for §3.3, §3.5 and §3.11 (Propositions 3.3.1, 3.11.2, 3.11.3 and Theorem 3.11.1); audited on 21 November 2026.
+15. The same choice for §3.3 and §3.11 (Propositions 3.3.1, 3.11.2, 3.11.3 and Theorem 3.11.1); audited on 21 November 2026.
 16. §3.2's refereed bullet reads the per-event δ as a promise about seeds; §3.5 now states the correction.
 17. The rotations track's int16 shares: the referee reproduced three of four depths, and its figures supersede the
     track's for the kernel's slot.
@@ -552,13 +552,13 @@ that its chapter marks settled or answered says so, with the date.
 ### Queries from comparing the chapters
 
 1. **One remark, two tags.** The claim that an unbounded index over a finite query set attains the entropy bound is
-   [sketch: gap named] in chapter 2 §2.7 (⟪L:2.q⟫) and [model] in chapter 4 §4.1 (⟪L:4.c⟫), from the same source
+   [sketch: gap named] in chapter 2 §2.7 (2.q) and [model] in chapter 4 §4.1 (4.c), from the same source
    (`research/reading-less/REPORT.md` §1). The PI should choose one.
 2. **The same narrowed comparison, tagged once.** The referee's narrowed reading of agent 1's headline (escape code
    1.36–1.42×) is [computed] in chapter 1 §1.5 and untagged in chapter 2 §2.8.
 3. **Tags outside the scheme**, listed after the table in `LEDGER.md`, need mapping: [proved by example; measured],
    [refuted as a constant], [measured and argued], [refuted as a saving], [measured on a proxy], [measured, share
-   inferred] and [model, measured]. Agent 1's synthetic Monte Carlo (⟪L:2.r⟫) is [measured] on synthetic data, and the grid
+   inferred] and [model, measured]. Agent 1's synthetic Monte Carlo (2.r) is [measured] on synthetic data, and the grid
    check of Conjecture 2.9.5 is [computed] though it evaluates no proved inequality. [estimate], carried in chapters 5
    and 8 from the program's files, is a further one (chapter 5, query 1; chapter 8, query 2).
 4. **A result assigned to no chapter.** Lemma R and Theorem R, the randomised levels' integer form, are assigned to
@@ -587,7 +587,7 @@ This section records what the first pass of the program left in progress, owed o
 | Item | Where it stands |
 |---|---|
 | A second reader for the referee-written proofs of chapter 1 (§1.7 and §1.6) | [proved, unrefereed]; no second reader |
-| A second reader for the twelve unrefereed results of chapter 3 among 3.3.1 to 3.16.1 | [proved, unrefereed] |
+| A second reader for the twelve unrefereed results of chapter 3's Part II (3.14.4, 3.14.6, 3.15.1–3.15.4, 3.16.1, 3.17.2–3.17.6) | [proved, unrefereed] |
 | A referee for the revised tree model and leaf floors of chapter 6 §6.20 | revised after referee 1, not re-read |
 | The Editor's queries opened in the first pass | chapter 1, 15 to 21; chapter 3, 13 to 20; chapter 4, 24; chapter 5, 1 to 6; chapter 6, 14 to 26 |
 | Floors: the extensions and the transport claims | a referee's report (`floors/referee/referee-extensions.md`); not in the chapters |

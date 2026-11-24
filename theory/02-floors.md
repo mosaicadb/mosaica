@@ -4,7 +4,7 @@ Chapter 1's certificates are intervals for the unknown part Δ·r of the score, 
 sooner. This chapter asks how narrow any such interval can be. A **floor** is a lower bound on the mean half-width E h
 that every sound certificate must have when each item is stored in a given number B of bits, whatever the code and
 however the certificate is computed. Floors are the benchmark the other chapters compare against (chapter 1, §1.5;
-chapter 4; §2.8 here): a code at 1.2 times the floor cannot be narrowed by more than that factor at the same bits.
+chapter 5; §2.8 here): a code at 1.2 times the floor cannot be narrowed by more than that factor at the same bits.
 
 The main result is the **water-filling floor** (Theorem 2.3.6). The query offset and the residual can be written in
 coordinates in which Δ·r = Σᵢ √γᵢ gᵢ zᵢ, where γ₁ ≥ γ₂ ≥ … are the eigenvalues of Σ_Q^½ Σ_R Σ_Q^½ (chapter 0, §0.3)
@@ -25,9 +25,9 @@ offsets, not for the real data (§2.8).
   contain Corollary 2.2.2 and the earlier floors of §2.4, which are kept because the comparisons of §2.4 and
   §2.8 were made against them; §2.2's volume floor, for any residual law with a density, is not superseded.
   §2.5 bounds what a grouping or a summary shared by many items can add.
-- **Part II, floors for readers (§2.6–2.7).** The encoder is fixed, and the question is how little of each item a
-  query must read. Reading levels in order is optimal among exact readers of a fixed stream, item by item (§2.6), and
-  the entropy of the answer bounds what any index must read (§2.7).
+- **Part II, floors for readers (§2.6–2.7).** The question is how little a query must read: of each item's stream
+  when the encoder is fixed, where reading levels in order is optimal among exact readers, item by item (§2.6), and of
+  any index whatever it stores, which the entropy of the answer bounds (§2.7).
 
 After the two parts, §2.8 compares the built codes with the floors, §2.9 states the conjectures and §2.10 relates
 the floors to the literature.
@@ -40,7 +40,7 @@ the floors to the literature.
 | §2.1 | What must the bit count include? | Proposition 2.1.1; Claim 2.1.2 [refuted]; a remark |
 | §2.2 | How narrow can a certificate be, given the volume of its cell? | Theorem 2.2.1; Corollaries 2.2.2, 2.2.3 |
 | §2.3 | How narrow can any certificate be, head and tail together? | Lemmas 2.3.1–2.3.5; Theorems 2.3.6, 2.3.7; Corollary 2.3.8 |
-| §2.4 | What did the earlier floors give, from the concentration of the Gaussian law and from both arguments at once, and how close do they come to the water-filling formula? | Theorems 2.4.1, 2.4.2; comparisons |
+| §2.4 | What did the earlier floors (concentration; volume and concentration combined) give, and how close did the proved bounds come to the formula? | Theorems 2.4.1, 2.4.2; comparisons |
 | §2.5 | What can a grouping or a shared summary add? | Lemma 2.5.1; Propositions 2.5.2–2.5.4 |
 | §2.6 | How few levels must a reader of a fixed stream read? | Theorem 2.6.1; Corollary 2.6.2 |
 | §2.7 | How few bits must any index read? | Proposition 2.7.1 |
@@ -59,6 +59,8 @@ and paths `research/…` to the repository root. The symbols this chapter adds a
 end.
 
 ## Part I: floors on the width of a certificate
+
+This part bounds the mean half-width of any sound certificate from the bits stored per item.
 
 **The setting.** The paragraphs below define the encoder, which turns a residual into a message, the certificate, which turns the message and
 the query into an interval, and the coordinates the floors are stated in. Symbols of one section are defined there.
@@ -230,10 +232,10 @@ once. Chapter 1 (§1.8) and chapter 4 (Claim 4.3.6) use it.
 
 ### 2.3 The water-filling floor and the head-and-tail floor
 
-This section proves Conjecture 2.9.1 under the Gaussian model (Theorem 2.3.6), and a second floor that keeps the constant
-κ_k of Corollary 2.2.2 on the head while it keeps the tail in full (Theorem 2.3.7 and Corollary 2.3.8). The earlier floors of
-§2.4 price the head by volume and the tail by concentration, and joining them loses (Theorem 2.4.2). Both proofs here instead couple the
-standard Gaussian with each cell's own law through a triangular map. They then use one entropy inequality per coordinate
+This section proves Conjecture 2.9.1 under the Gaussian model (Theorem 2.3.6), and a second floor, the head-and-tail
+floor, which prices a chosen head set S by volume with the constant κ_k and the rest by water-filling (Theorem 2.3.7 and
+Corollary 2.3.8). The earlier floors price the head by volume (§2.2) and the tail by concentration (Theorem 2.4.1, in
+§2.4), and joining them loses a factor and a bit (Theorem 2.4.2). Both proofs here instead couple the standard Gaussian with each cell's own law through a triangular map. They then use one entropy inequality per coordinate
 (Lemma 2.3.2), which is a published inequality on the line (Lemma 2.3.1) applied along the map. Averaged over cells whose
 laws mix back to the Gaussian, these inequalities price every coordinate at once as one water-filling programme
 (Lemma 2.3.3). Lemmas 2.3.4 and 2.3.5 supply facts about the floors and κ_k.
@@ -245,8 +247,8 @@ laws mix back to the Gaussian, these inequalities price every coordinate at once
 need not commute or be invertible.
 
 *The message.* **c** takes countably many values. It is a function of r and, if the encoder is randomised, of randomness
-independent of Δ, so the pair (r, **c**) is independent of Δ. P_c = Pr[**c** = c]. If the message is B bits of fixed
-length, or a uniquely decodable code of expected length B bits, H(**c**) ≤ B ln 2.
+independent of Δ, so the pair (r, **c**) is independent of Δ. P_c = Pr[**c** = c]. H(**c**) ≤ B ln 2 for a message of
+B bits, as in the setting of Part I.
 
 *The certificate.* For each value c and each Δ the certificate gives an interval of half-width h(c, Δ) ≥ 0, and three
 things are assumed of it.
@@ -550,14 +552,12 @@ with or without ties. Hence f′(0⁺) = (κ_k/k)√θ − √γ_{k+1}. Now γ_{
   the hypotheses hold conditionally on ω. W and V_S are convex (Lemma 2.3.4), so averaging over ω gives
   E h ≥ V_S(I(z; **c** | ω)) for every S, and I(z; **c** | ω) ≤ H(**c** | ω) ≤ H(**c**). The remark concerns sound
   certificates only, and a δ-valid certificate is outside it.
-- *Relation to Theorems 2.2.1, 2.4.1 and 2.4.2.* [proved, unrefereed] Corollary 2.2.2 is the bound V_S ≥ κ_k(Π_S γᵢ)^(1/2k)e^(−H/k) of
-  Lemma 2.3.4, item 5. Theorem 2.4.1 follows from Theorem 2.3.6, because W ≥ W_T for every index set T and item 4 of
-  Lemma 2.3.4 applied to W_T gives W_T(H) ≥ Σ_T √γᵢ − √(H·Σ_T γᵢ), which is above Theorem 2.4.1's bound. Theorem 2.4.2
-  follows from Theorem 2.3.7 and item 6 of Lemma 2.3.4, with no added bit and no factor 1/√e. Theorem 2.2.1 itself does not
-  follow, because it covers any residual with a density on a subspace and Corollary 2.2.3 covers shared information, while
-  Theorems 2.3.6 and 2.3.7 are proved for Gaussian residuals. Theorem 2.3.7 is not independent of Theorem 2.2.1 either,
-  because its step 3 is Theorem 2.2.1's step 3 applied to a fibre. The two inequalities are checked on 400 spectra
-  [computed].
+- *Relation to Corollary 2.2.2 and Theorem 2.2.1.* [proved, unrefereed] Corollary 2.2.2 is the bound
+  V_S ≥ κ_k(Π_S γᵢ)^(1/2k)e^(−H/k) of Lemma 2.3.4, item 5. Theorem 2.2.1 itself does not follow, because it covers any
+  residual with a density on a subspace and Corollary 2.2.3 covers shared information, while Theorems 2.3.6 and 2.3.7
+  are proved for Gaussian residuals. Theorem 2.3.7 is not independent of Theorem 2.2.1 either, because its step 3 is
+  Theorem 2.2.1's step 3 applied to a fibre. The earlier floors of §2.4 follow from Theorems 2.3.6 and 2.3.7 (§2.4,
+  "Against §2.3").
 - *What is not claimed.* Nothing for residuals that are not Gaussian, for offsets that are not Gaussian or that depend on
   the residual, or for real data.
 
@@ -619,15 +619,16 @@ tagged [proved, unrefereed] where stated; `program/floors/CLAIMS.md`, "Changes a
   although the rule for ties was written in afterwards.
 - The remarks: the head example is the core referee's, line 2 of `program/floors/check_after_referees.log`; the gain on
   the measured spectra is `program/floors/floors_eval.py`. The core referee named the seed case and gave
-  the relation to Theorems 2.2.1, 2.4.1 and 2.4.2; line 1 of `program/floors/check_after_referees.log` checks
+  the relation to Corollary 2.2.2 and Theorem 2.2.1, and the derivations of Theorems 2.4.1 and 2.4.2 now in §2.4
+  ("Against §2.3"); line 1 of `program/floors/check_after_referees.log` checks
   the two inequalities on 400 spectra.
 - Numerical checks: the author, `program/floors/check_schemes.py`, `program/floors/check_chain1d.py`; the core referee,
   `program/floors/referee/core_*.py`; the falsifier, `program/stage0-floor-check/RESULTS.md`.
 
 ### 2.4 Earlier floors and the figures computed against them
 
-The floors of this section came before those of §2.3, which contain them for Gaussian residuals (§2.3, "Relation
-to Theorems 2.2.1, 2.4.1 and 2.4.2"). They are kept, with their proofs, because the comparisons at the end of this
+The floors of this section came before those of §2.3, which contain them for Gaussian residuals (below,
+"Against §2.3"). They are kept, with their proofs, because the comparisons at the end of this
 section and in §2.8 were computed against them. The concentration floor (Theorem 2.4.1) prices a tail of small
 eigenvalues, and the combined floor (Theorem 2.4.2) prices a head and a tail at once, with a loss.
 
@@ -721,20 +722,23 @@ only a sketch, and the referee found that it completes ("Theorem C: Correct; the
 
 The water-filling formula Σᵢ √min(γᵢ, θ) has a head term k·√θ, with k = #{i : γᵢ > θ}, and a tail Σ_{i>k} √γᵢ.
 Corollary 2.2.2 proves the head up to the factor κ_k/k, and Theorem 2.4.1 proves the tail only when the code carries few
-bits. This part of the section records how close the largest of Corollary 2.2.2, Theorem 2.4.1 and Theorem 2.4.2 over k, S and T came, and how
-the floors of §2.3 relate to the formula.
+bits. This part of the section records how close the largest of the proved bounds before §2.3 (Corollary 2.2.2 and the two
+earlier floors) over k, S and T came, and how the
+floors of §2.3 relate to the formula.
 
-**Against §2.3.** §2.3 proves the formula for Gaussian residuals (Theorem 2.3.6). Under the Gaussian model its floors
-contain Corollary 2.2.2 and Theorems 2.4.1 and 2.4.2, with no added bit and no factor 1/√e [proved, unrefereed] (§2.3,
-"Relation to Theorems 2.2.1, 2.4.1 and 2.4.2"); Theorem 2.2.1, which covers any residual with a density on a subspace, does not follow.
-The best proved bound for Gaussian residuals is therefore the largest V_S over head sets S, where V_S, defined in §2.3,
-is the floor of Theorem 2.3.7. With the water-filling head it is κ_k·√θ + Σ_{i>k} √γᵢ or more (Corollary 2.3.8, proved in
-§2.3), which exceeds the formula by (κ_k − k)√θ ≥ 0 (by Lemma 2.3.5 of §2.3, κ_k ≥ k). On the measured spectra the best
-head set gains 1 to 2% over the formula [computed] (§2.3).
+**Against §2.3.** For Gaussian residuals the best proved bound is now the largest V_S over head sets S (Theorem 2.3.7).
+With the water-filling head it is at least κ_k·√θ + Σ_{i>k} √γᵢ (Corollary 2.3.8), above the formula by
+(κ_k − k)√θ ≥ 0 (Lemma 2.3.5), and on the measured spectra the best head set gains 1 to 2% [computed]. The tables below
+predate §2.3 and use the earlier floors; Figure 2.2 also shows Corollary 2.3.8.
+
+The earlier floors follow from those of §2.3 [proved, unrefereed]. Theorem 2.4.1 follows from Theorem 2.3.6, because
+W ≥ W_T for every index set T and item 4 of Lemma 2.3.4 applied to W_T gives W_T(H) ≥ Σ_T √γᵢ − √(H·Σ_T γᵢ), which is
+above Theorem 2.4.1's bound. Theorem 2.4.2 follows from Theorem 2.3.7 and item 6 of Lemma 2.3.4, with no added bit and no
+factor 1/√e. The two inequalities are checked on 400 spectra [computed].
 
 Figure 2.2 shows the floors on a model spectrum. From about 830 bits every direction is coded, and each further n bits
 halve the water-filling floor. Corollary 2.2.2 is within 1% of it from about 410 bits and above it from about 540,
-Theorem 2.4.1 is positive only below about 400 bits, and Theorem 2.4.2 levels off at 0.61 of it, the factor 1/√e of the combined floor.
+Theorem 2.4.1 is positive only below about 400 bits, and Theorem 2.4.2 levels off at 0.61 of it, its factor 1/√e.
 
 ![Figure 2.2: (A) the water-filling floor W against bits per item, as a share of its value with no bits; (B) the earlier floors, each at its best k, S or T (S a top-k set, T a run of consecutive indices after it), and Corollary 2.3.8, as shares of W [computed: model spectrum γᵢ = i^(−1.5), n = 768]](fig/2-floor-vs-bits.svg)
 
@@ -879,8 +883,8 @@ levels an exact reader must read; §2.7 asks how few bits any index must read, w
 
 ### 2.6 Instance-optimality for a fixed stream
 
-The floors above compare encoders. This section fixes the encoder and shows that reading levels in order until the
-exact range of scores excludes t is optimal among exact readers of the stream, item by item (figure 2.3).
+Reading levels in order until the exact range of scores excludes t is optimal among exact readers of a fixed stream,
+item by item (figure 2.3).
 
 **Setting.** The encoder is a fixed map: the centres, bases, bit allocation and cluster assignment are fixed parameters,
 not functions of the corpus. Each item is stored as a stream of L nested levels with cumulative sizes
@@ -943,7 +947,7 @@ cent, but lowers the bytes read by much less (Editor's query 9).
 
 ### 2.7 The entropy bound on any index
 
-The floors bound the width per bit stored. This section bounds what any index must read, of any size and design, from
+The floors of Part I bound the width per bit stored. This section bounds what any index must read, of any size and design, from
 the entropy of the answer: a reader's transcript must carry enough information to name the answer set.
 
 **Proposition 2.7.1** (the entropy bound). [proved, unrefereed] Let any index, of any size, answer a query q by reading
@@ -1116,7 +1120,7 @@ writes m for d_j), and chapter 3 lists the same conjecture under its Open items.
 
 ### 2.10 Relation to the literature
 
-**The earlier floors.** The literature survey found no published statement of Theorem 2.2.1, Corollaries 2.2.2 and 2.2.3 and Theorems 2.4.1 and 2.4.2, and lists them as
+**The volume floor and the earlier floors.** The literature survey found no published statement of Theorem 2.2.1, Corollaries 2.2.2 and 2.2.3 and Theorems 2.4.1 and 2.4.2, and lists them as
 apparently new, subject to a specialist's check. Theorem 2.2.1 has the form of the Shannon lower bound with Urysohn's
 inequality in place of the second-moment step, and the survey recommends presenting it that way (Shannon lower bound
 [cited, unchecked]). The closest published result is Ordentlich and Polyanskiy's rate–distortion function for the mean
@@ -1148,7 +1152,7 @@ Urysohn's inequality, the Gaussian isoperimetric inequality, Gaussian concentrat
 inequality and the entropy bound on the expected length of a prefix-free code ([cited, unchecked];
 `theory/related-work.md` lists Urysohn's inequality as cited from memory).
 
-*Status and sources.* The earlier floors and instance-optimality: `theory/related-work.md`, item 4 and bibliography
+*Status and sources.* The volume floor and the earlier floors, and instance-optimality: `theory/related-work.md`, item 4 and bibliography
 entries 20–24, and item 5. The water-filling formula: `program/library/floors-novelty.md` section 3;
 `program/floors/referee/referee-extensions.md`, P1 and P2; `program/floors/CLAIMS.md`, N.7. The extensions referee read
 the arXiv sources of Ingber, Courtade and Weissman (arXiv:1307.6609) and of Wu, Wang and Flierl, and the librarian read
@@ -1272,12 +1276,6 @@ the source of Steiner, Dempfle, Ingber and Weissman and the text of Balasubraman
 | θ, log₂⁺, ln⁺ | the water level for B bits (or H nats); max(log₂, 0) and max(ln, 0) |
 | J | the negentropy of P_S r′ in nats (§2.1) |
 | N_g, s, B_s | the number of items sharing a message, the shared message, and its bits (Corollary 2.2.3) |
-| V_j, m_j, j | the cells and fixed centres of a partition, and the label of x (§2.5) |
-| p, φ_q, φ_x | a representative unit vector and the angles of q and x to it (Lemma 2.5.1); in Proposition 2.7.1, p is a match probability |
-| A, a, w_a, ν, λ_max | the number of read sets, the one chosen, its half-width, a bound on ‖r‖, and the largest eigenvalue of Σ_Q (Proposition 2.5.3) |
-| eᵢ, r̂ᵢ, δ | an item's lead over its cluster, the direction of the lead, and an error probability (Proposition 2.5.4) |
-| C₀, …, C_L; 𝓕_ℓ(x); S(q, t); ℓ* | cumulative level sizes; vectors sharing x's first ℓ levels and cluster; {x : q·x ≥ t}; the first level whose exact range excludes t (§2.6) |
-| R, ε | the set an index returns and its error probability (Proposition 2.7.1) |
 | V, n₊, z | the orthogonal eigenvector matrix of Σ_Q^½ Σ_R Σ_Q^½ (§2.3), the number of positive γᵢ, and the standardised eigen-coordinates of r |
 | ν_c, Z_c, Z′_c | the law of z given **c** = c, its closed support, and its image under z ↦ (√γᵢ zᵢ) |
 | N_k, Φ, φ | the standard Gaussian law on ℝᵏ, and the standard normal distribution function and density |
@@ -1285,6 +1283,12 @@ the source of Steiner, Dempfle, Ingber and Weissman and the text of Balasubraman
 | F_μ, Q_μ, m₂(μ), T_μ, C(μ) | the distribution function, quantile function and second moment of a law μ on ℝ; Q_μ∘Φ; E[g·T_μ(g)] |
 | T^ν, Cᵢ(ν), C̄ᵢ | the triangular map from N_k to ν; E[gᵢ·T^ν_i(g)]; a mean of Cᵢ over cells |
 | W, W_T, V_S, Ψ, β | the water-filling floor, the same over T, the floor of Theorem 2.3.7, and the comparison floor with its cost β |
+| V_j, m_j, j | the cells and fixed centres of a partition, and the label of x (§2.5) |
+| p, φ_q, φ_x | a representative unit vector and the angles of q and x to it (Lemma 2.5.1); in Proposition 2.7.1, p is a match probability |
+| A, a, w_a, ν, λ_max | the number of read sets, the one chosen, its half-width, a bound on ‖r‖, and the largest eigenvalue of Σ_Q (Proposition 2.5.3) |
+| eᵢ, r̂ᵢ, δ | an item's lead over its cluster, the direction of the lead, and an error probability (Proposition 2.5.4) |
+| C₀, …, C_L; 𝓕_ℓ(x); S(q, t); ℓ* | cumulative level sizes; vectors sharing x's first ℓ levels and cluster; {x : q·x ≥ t}; the first level whose exact range excludes t (§2.6) |
+| R, ε | the set an index returns and its error probability (Proposition 2.7.1) |
 
 ### Concordance
 
