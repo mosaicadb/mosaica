@@ -14,11 +14,11 @@ compares at 2039–2040, `knn2`, `select_knn`, `Refiner`), util.rs (`DetGauss`, 
 escapes), fit.rs and `tree_tables.json`, derive.rs (`bits_of`).
 
 **Item 1, probabilities.** The clamp: cos φ ≥ r_D·‖y_K‖/(√k′‖y‖), a Beta lower tail. `t8_misc.py` used r = 2⁻⁸; the
-exact ratio of the smallest to the largest decoded magnitude is 1/255, which moves 10⁻⁷⁴·⁰ to 10⁻⁷³·⁹⁸: "below 10⁻⁷⁴"
-is off by a hair for depth 8, and beside the point for the build, whose part-block rises have depth 1 (10⁻¹¹²).
+exact ratio of the smallest to the largest decoded magnitude is 1/255, which gives 10⁻⁷³·⁹⁸ = 1.035·10⁻⁷⁴ where r = 2⁻⁸ gives 10⁻⁷³·⁹⁶ = 1.10·10⁻⁷⁴ (corrected after the referee: I first had
+the two the wrong way round): "below 10⁻⁷⁴" is off by a hair for depth 8 with either, and beside the point for the build, whose part-block rises have depth 1 (10⁻¹¹²).
 Small tan: a union of 2^B caps. The six scales do not multiply the count (they pick a code, the set of decoded
 vectors is the same). The cap bound gives 10⁻⁸⁶ at 96 positions and depth 8, better than the quoted 10⁻⁵⁴; the
-quoted formula 10^(3 − 0.59n) is not a bound at 4,096.
+quoted formula 10^(3 − 0.59n) is not what the union of caps gives at 4,096.
 
 **Item 1, the repair.** First idea: tan² = (cn·yn² − dot²)/dot² with a rounding bound, as C12 suggests. It still
 subtracts. Second: Lagrange's identity, m²/2 terms: no cancellation but the cost of a second rotation per rise.
@@ -34,7 +34,8 @@ The clamp has no finite repair. Tried κ̂ = 0 with a large finite tan, so that 
 NaN, no compare holds. κ̂ = 0 keeps the estimate finite, so the bounds are −∞ and +∞, not NaN, unless Δ̄_j = 0.
 
 **Found on the way.** (i) `rand_choose` returned nothing in the Python transcription for some boundary rows: the
-objective is +∞ when a rise has dot = 0 and cn·yn² ≥ 1.8·10⁸, and `obj < best` never fires. In Rust the row keeps the
+objective is +∞ when a rise has dot = 0 and cn·yn² ≥ 1.8·10⁸, and `obj < best` never fires. (The NaN case I first
+added does not exist in Rust; last section.) In Rust the row keeps the
 previous row's code. A real defect, unreachable after a rotation; one line repairs it and the repair's classes then
 catch every such row. (ii) ‖y‖ below 10⁻¹⁵⁴: yn = 0, the cosine clamps to 1, tan = 0. (iii) `select_knn`'s sort
 panics on NaN. (iv) The zero block's `i64::MIN − 1`.
@@ -60,7 +61,8 @@ as direct exact checks.
 the largest f32 and the rounding threshold is 2¹⁰³; the others must supply it), so two terms above 2¹⁰⁰. Also the
 mirror case ub = −∞, which leaves a row out. With the repair: a regular block has ab_j ≥ ‖y‖tan φ‖Δ‖, and var finite
 forces ab_j < 2⁶⁴, so κ̂|A*| ≤ √2·max(‖y‖‖Δ‖, 2⁶⁴): the angle drops out and a magnitude condition (M) remains. First
-attempt at a residual example failed (hh went infinite first); the one that works has tan φ = 0 exactly.
+attempt at a residual example failed (hh went infinite first); the one that "worked" had tan φ = 0 stored exactly.
+[Wrong: the encoder cannot store 0. See the last section.]
 
 **Item 4.** Orthogonality of the accumulated Q does not depend on how the reflector vectors were obtained: any
 v ≠ 0 defines an exact reflector, so only the row updates need an error analysis. (4n + 6)ū per row and step, summed:
@@ -77,3 +79,41 @@ The effect of rounding on the law (the factor E[2^Q] of §3.2) is not proved. Th
 transcribed. `row64`'s lane order was not emulated (O8 (b) holds for any order). C2 (a) below ‖y‖ = 10⁻¹⁵⁰ was not
 re-examined. The build-time assertion for blocks above 430 positions is a sketch. Hypothesis D and Proposition
 1.6.8 (ii) remain as `../CLAIMS.md` has them.
+
+## After the referee's report (same day)
+
+`referee/referee-1.md` read in full, with `ref_overflow.py`, `out_stale_rs.txt` and `out_rust_checks.txt`.
+
+**O7 (d) was wrong, and the error was mine.** `o3_overflow.py` stored fl32(tan·(1 + 10⁻⁷)) for the repair, which is 0
+on a code point. The encoder I proposed cannot store 0: the need is at least 10⁻¹⁰⁰ and an escape is at least 2⁻⁴⁰.
+I had written the escape's floor into O3 and O4 and then did not use it in the overflow script. The 1,295
+"decisions at an overflow under the repair" of the first run all came from that. Re-run with what the encoder
+stores (escapes only; a fitted table; a table with entries below 2⁻⁴⁰; and the old rule, kept and labelled): 0
+decisions in 200,000 rows with escapes or a fitted table, 1,295 with the hostile table. The sentence "cannot be
+removed by the encoder" is withdrawn. The referee's replacement (a floor t_min on the stored tan gives
+‖y‖‖Δ‖/cos φ < 2⁶⁴(1 + 1/t_min)) checked: 1/cos φ ≤ 1 + tan φ, the arithmetic is right, adopted as (c′) under the
+referee's name. Its variant of the diff (`.max(2^-40)` for `+ 1e-100`) is sound for O4 by a two-case argument like
+R2's; listed as optional change C, tested on the need in Python (0 of 46,017), not compiled.
+
+**R2.** The underflow paragraph claimed the constant pays for the loss in all cases; above tanf = 10⁻⁸⁴ it is
+absorbed, and there the loss is relative and tiny. Both cases written. My mutant without the constant had found
+nothing because no population had a row whose residual squares all underflow; the referee's input does (κ must be
+exact: I first built it with coded values 0.75·10⁻³⁰, for which κ·ō − y is a rounding error of 10⁻⁴⁶, not 0, and
+the mutant still passed; with ±2⁻¹⁰⁰ it fails 3,000 of 3,000).
+
+**R3.** "NaN when ‖y‖² overflows" came from Python's `max`, which `t5_scalars.py`'s transcription uses; Rust's drops
+the NaN. Wrote `o1_tan.py`'s own `rand_choose` with Rust's `max` and with the previous row's code and sums kept, so
+the stale code is now simulated (4,499 of 6,000 rises low at HEAD in its population), not only counted.
+
+**R4.** I had the two values of r the wrong way round (r = 2⁻⁸ is the larger bound, 1.10·10⁻⁷⁴).
+**R5.** Lemma O8.1's range, and 438 / 636 / 3,318.
+**R6.** `CODE-REPAIR.md` now says what the referee verified on the Rust, what changes beyond the four failures
+(tables on data with zero or degenerate rises; a zero block's decisions), and what nobody has verified. The diff
+itself is untouched, so that it stays the one that was compiled; one inaccurate comment in it is noted beside it.
+
+`PROPOSED-TEXT.md` rewritten in two parts: what is true at HEAD (can enter) and what is true once the diff is
+applied (cannot enter an *As built* block before); the fourth condition of §3.2 left as its sources give it, the
+new material as an *As built* block; symbol entries added.
+
+Re-runs: `o1_tan.py 3000 11` (19 populations, 101,606 rises), `o3_overflow.py 200000 1`. The other outputs are
+unchanged. This version has not been read by the referee.

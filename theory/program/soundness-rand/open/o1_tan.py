@@ -285,8 +285,8 @@ if __name__ == "__main__":
         z[int(rng.integers(0, 32))] = float(rng.choice([-1, 1])) * 10.0 ** rng.uniform(-320, 20)
         one(z, [2] * 32, [[1] * 16 + [0] * 16, [2] * 32], ttab, T, 'one non-zero coordinate')
         # the referee's input for the constant 1e-100 (referee/referee-1.md, O4): on a depth-1 code in the 16 coded
-        # positions, the other 16 at 1e-200..1e-165, |y| = 3e-30: every squared residual underflows
-        zc = [float(rng.choice([-1, 1])) * 0.75e-30 for _ in range(16)] + [float(rng.choice([-1, 1])) * 10.0 ** rng.uniform(-200, -165) for _ in range(16)]
+        # positions (each +-2^-100, so that kappa = 2^-99 exactly), the other 16 at 1e-200..1e-165: every squared residual underflows
+        zc = [float(rng.choice([-1, 1])) * 2.0 ** -100 for _ in range(16)] + [float(rng.choice([-1, 1])) * 10.0 ** rng.uniform(-200, -165) for _ in range(16)]
         one(zc, [1] * 16 + [0] * 16, [[1] * 16 + [0] * 16], ttab, T, 'on a code, residual 1e-200..1e-165')
         # the stale code: the coded positions of a part-block rise all 0, |y| above 6,708 (one row in three follows a
         # generic row of the same shape, as in a cluster)

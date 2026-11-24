@@ -19,3 +19,9 @@ Part 1: constructed rows (c0 = 0.3, h0 = 1e-5, two coded blocks, |y| = |Delta| =
       one block, stored tan 2^-40, |y||Delta| = 2.0e+31: hh = 3.907e+25
       one block, stored tan 2^-40, |y||Delta| = 2.1e+31: hh = inf
 Part 2: random rows
+   HEAD                                      : rows 200000, decisions at overflow 1405 (with two or more of |c0|, |eb_j| above 2^100: 1405), necessary conditions violated 0, rows with a NaN bound 112148
+   repair, escapes only                      : rows 200000, decisions at overflow 0 (with two or more of |c0|, |eb_j| above 2^100: 0), necessary conditions violated 0, under (M) 0, under the referee's condition 0, rows with a NaN bound 9426
+   repair, fitted table                      : rows 200000, decisions at overflow 0 (with two or more of |c0|, |eb_j| above 2^100: 0), necessary conditions violated 0, under (M) 0, under the referee's condition 0, rows with a NaN bound 9426
+   repair, table with entries below 2^-40    : rows 200000, decisions at overflow 1295 (with two or more of |c0|, |eb_j| above 2^100: 1295), necessary conditions violated 0, under (M) 0, under the referee's condition 0, rows with a NaN bound 8131
+   repair with tan = 0 stored (not storable) : rows 200000, decisions at overflow 1295 (with two or more of |c0|, |eb_j| above 2^100: 1295), necessary conditions violated 0, under (M) 0, under the referee's condition 0, rows with a NaN bound 8131
+   HEAD: largest over the decisions of [the smallest cos / (|y||Delta|) among the row's blocks]: 7.93e-39
