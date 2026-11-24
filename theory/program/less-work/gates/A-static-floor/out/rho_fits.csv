@@ -1,0 +1,5 @@
+dataset,kind,order,rho
+glove,item,mu,0.7745
+glove,item,mupsi,0.8105
+yahoo,item,mu,0.8960
+yahoo,item,mupsi,0.9120

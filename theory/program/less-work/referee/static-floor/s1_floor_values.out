@@ -1,0 +1,16 @@
+(a) floor and law (1.2) at recall 0.9 / 0.95; proposal 01 prints floor 0.0609/0.0934, 0.0301/0.0491, 0.0214/0.0317
+  K=  256 rho=0.80  floor 0.0595 / 0.0914   law(1.2) 0.0871 / 0.1269   floor at 0.99: 0.1817
+  K= 1024 rho=0.80  floor 0.0294 / 0.0480   law(1.2) 0.0437 / 0.0680   floor at 0.99: 0.1068
+  K=  256 rho=0.90  floor 0.0207 / 0.0308   law(1.2) 0.0332 / 0.0468   floor at 0.99: 0.0601
+  K= 4096 rho=0.80  floor 0.0143 / 0.0248   law(1.2) 0.0217 / 0.0357   floor at 0.99: 0.0613
+(b) max over a grid of floor/law(1.2) (must be <= 1)
+  max ratio 0.991167
+(c) concavity of xi -> J(eta, xi): largest second difference over grids (must be <= 0 up to quadrature error)
+  largest second difference 1.388e-17
+(d) eta -> J(eta, xi)/eta is non-increasing in eta: largest increase over grids (must be <= 0)
+  largest increase 1.066e-14
+(e) hypercontractive floor  sup_t r^q K^-(t+rho^2)/(1+t), q = 1 + rho^2/t,  against the sharp floor
+  K=   256 rho=0.80 r=0.90  hypercontractive 0.01329   sharp 0.05953   K^-rho^2 0.02876
+  K=  1024 rho=0.80 r=0.95  hypercontractive 0.00656   sharp 0.04797   K^-rho^2 0.01184
+  K=  4096 rho=0.90 r=0.90  hypercontractive 0.00056   sharp 0.00295   K^-rho^2 0.00119
+  K= 65536 rho=0.80 r=0.90  hypercontractive 0.00028   sharp 0.00332   K^-rho^2 0.00083

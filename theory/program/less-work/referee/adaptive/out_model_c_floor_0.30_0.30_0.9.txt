@@ -1,0 +1,15 @@
+model C, thA = 0.3, thB = 0.3, h = 2, k = 10, recall 0.9 (ratio of expectations)
+check against chapter 6's table (500 x 2,000 leaves, r = 0.9): B_leaf at th = 0.30, 0.45, 0.60 = 85,084, 20,735, 4,198   (the chapter: 85,084, 20,735, 4,198)
+       N      T         static         (grid)     P2.2 floor       static/h    clump floor        optimal         myopic   conj rhs C=1   grid/opt  opt/P2.2
+     1e5  3.719         13,904         13,905          1,295          6,952         11,627         12,814         12,847          5,190     1.0852       9.9
+     1e6  4.265         85,084         85,087          4,198         42,542         75,420         80,008         80,199         24,432     1.0635      19.1
+     1e8  5.199      3,091,328      3,091,336         41,965      1,545,664      2,936,398      2,998,460      3,003,238        590,758     1.0310      71.5
+    1e10  5.998    108,825,262    108,822,600        399,450     54,412,631    106,625,467    107,381,520    107,466,213     15,309,809     1.0134     268.8
+    1e12  6.706  3,738,271,731  3,738,880,329      3,668,355  1,869,135,865  3,709,770,907  3,718,231,909  3,719,653,374    408,523,457     1.0056    1013.6
+    1e14  7.349 125,905,540,278 125,916,025,601     32,766,902 62,952,770,139 125,567,050,971 125,653,645,823 125,670,027,475 11,009,619,237     1.0021    3834.8
+local exponents d ln(cost) / d ln N between successive N:
+  1e+05 to 1e+06: static 0.787  optimal adaptive 0.795  P2.2 floor 0.511  conj rhs 0.673   (1 - thA = 0.70, 1 - thA - thB = 0.40)
+  1e+06 to 1e+08: static 0.780  optimal adaptive 0.787  P2.2 floor 0.500  conj rhs 0.692   (1 - thA = 0.70, 1 - thA - thB = 0.40)
+  1e+08 to 1e+10: static 0.773  optimal adaptive 0.777  P2.2 floor 0.489  conj rhs 0.707   (1 - thA = 0.70, 1 - thA - thB = 0.40)
+  1e+10 to 1e+12: static 0.768  optimal adaptive 0.770  P2.2 floor 0.482  conj rhs 0.713   (1 - thA = 0.70, 1 - thA - thB = 0.40)
+  1e+12 to 1e+14: static 0.764  optimal adaptive 0.764  P2.2 floor 0.475  conj rhs 0.715   (1 - thA = 0.70, 1 - thA - thB = 0.40)

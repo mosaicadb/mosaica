@@ -1,0 +1,27 @@
+(a) Lemma 5.1
+  2,000 random instances: failures 0; smallest q.x found -0.986
+  the proposal's figure: lam* = 0.5, q.m = 0.3 gives 0.924 (stated: at least 0.92)
+(b) Lemma 3.2: explained energy over 2 sigma^2 ln K (must be <= 1)
+  D=  8 K=   4: explained 1.393, 2 I(T;xi) = 2 H(T) = 2.764, 2 ln K = 2.773, ratio to 2 H(T) 0.504
+  D=  8 K=  64: explained 4.270, 2 I(T;xi) = 2 H(T) = 8.253, 2 ln K = 8.318, ratio to 2 H(T) 0.517
+  D=  8 K=1024: explained 5.961, 2 I(T;xi) = 2 H(T) = 13.809, 2 ln K = 13.863, ratio to 2 H(T) 0.432
+  D= 32 K=   4: explained 1.392, 2 I(T;xi) = 2 H(T) = 2.754, 2 ln K = 2.773, ratio to 2 H(T) 0.505
+  D= 32 K=  64: explained 5.250, 2 I(T;xi) = 2 H(T) = 8.306, 2 ln K = 8.318, ratio to 2 H(T) 0.632
+  D= 32 K=1024: explained 9.147, 2 I(T;xi) = 2 H(T) = 13.853, 2 ln K = 13.863, ratio to 2 H(T) 0.660
+  D=128 K=   4: explained 1.411, 2 I(T;xi) = 2 H(T) = 2.771, 2 ln K = 2.773, ratio to 2 H(T) 0.509
+  D=128 K=  64: explained 5.498, 2 I(T;xi) = 2 H(T) = 8.315, 2 ln K = 8.318, ratio to 2 H(T) 0.661
+  D=128 K=1024: explained 10.160, 2 I(T;xi) = 2 H(T) = 13.857, 2 ln K = 13.863, ratio to 2 H(T) 0.733
+(c) two-radius exponents against finite differences
+  n=20 K=500 N/k=100000: u 0.5374 (fd 0.5374, water level 0.5374)  N-exponent 0.2141 (fd 0.2141)  v 0.2485 (1 - eN - u = 0.2485)
+  n=30 K=5000 N/k=1e+06: u 0.4615 (fd 0.4615, water level 0.4615)  N-exponent 0.2333 (fd 0.2333)  v 0.3052 (1 - eN - u = 0.3052)
+  n=20 K=500 N/k=1e+08: u 0.7404 (fd 0.7404, water level 0.7404)  N-exponent 0.1202 (fd 0.1202)  v 0.1394 (1 - eN - u = 0.1394)
+(d) Model 1.2 against Chechik et al. (14)
+  lambda=0.6: rate 1.4322 = I(T;X) 1.4322;  IB 1.0780 = I(T;Y) 1.0780;  active 2
+  lambda=0.3: rate 3.0886 = I(T;X) 3.0886;  IB 1.7960 = I(T;Y) 1.7960;  active 3
+  lambda=0.1: rate 5.6628 = I(T;X) 5.6628;  IB 2.2641 = I(T;Y) 2.2641;  active 4
+(e) reverse water-filling in the metric rho^2/(1 - rho^2) against the bottleneck rates
+  lambda=0.6: max |R_mse - R_ib| = 2.22e-16
+  lambda=0.3: max |R_mse - R_ib| = 0.00e+00
+  lambda=0.1: max |R_mse - R_ib| = 0.00e+00
+(f) Proposition 2.1 on finite examples: alternating steps and L
+  300 random instances, 8 rounds each: decreases of L: 0

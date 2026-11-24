@@ -1,0 +1,20 @@
+{
+ "2": {
+  "recall_at_32": 0.652875,
+  "named_cluster_recall_J8": 0.31963829009864814,
+  "named_cluster_recall_J32": 0.21457701634447574,
+  "seconds_per_row": 0.0033496789932250977
+ },
+ "4": {
+  "recall_at_32": 0.7735,
+  "named_cluster_recall_J8": 0.5761843867981976,
+  "named_cluster_recall_J32": 0.4455583534425731,
+  "seconds_per_row": 0.005623703479766846
+ },
+ "8": {
+  "recall_at_32": 0.851,
+  "named_cluster_recall_J8": 0.7430946291560102,
+  "named_cluster_recall_J32": 0.629354214418812,
+  "seconds_per_row": 0.011372744560241699
+ }
+}

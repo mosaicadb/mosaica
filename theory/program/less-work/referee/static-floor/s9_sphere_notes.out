@@ -1,0 +1,15 @@
+(a) S^2, answer at angle theta = 1.0 from the query, cell = cap of angular radius 0.2
+  cell mass 0.00997; the annulus of query directions at angle [0.8, 1.2] from the cell's centre has mass 0.1672 and holds every query whose answer is in the cell;
+  a cap about the same centre needs mass 0.3188 to do so.  A concentric cap of the annulus's mass 0.1672 has angular radius 0.842 < theta + alpha.
+(b) proposal 02's toy (sphere of R^20, recall 0.95): counted share, its cap law, and the Gaussian floor at rho = cos theta_N
+  N= 16000 K=  128: counted 0.2364  cap law 0.2116  Gaussian floor(K, cos theta_N = 0.692) 0.2506  Law (1.2) at that rho 0.3135
+  N= 64000 K=  128: counted 0.2130  cap law 0.1779  Gaussian floor(K, cos theta_N = 0.740) 0.1908  Law (1.2) at that rho 0.2480
+  N=256000 K= 2048: counted 0.0527  cap law 0.0427  Gaussian floor(K, cos theta_N = 0.780) 0.0440  Law (1.2) at that rho 0.0616
+  N=256000 K=  512: counted 0.0966  cap law 0.0807  Gaussian floor(K, cos theta_N = 0.780) 0.0808  Law (1.2) at that rho 0.1112
+  N=256000 K=  128: counted 0.1685  cap law 0.1435  Gaussian floor(K, cos theta_N = 0.780) 0.1458  Law (1.2) at that rho 0.1962
+(c) adaptive floor A(r) = int_0^r Sh_fl(u) du against the static floor Sh_fl(r)
+  K= 256 rho=0.800  r=0.90: 0.0115 against 0.0595 (ratio 5.2); r=0.95: 0.0151 against 0.0914 (ratio 6.0); r=0.99: 0.0201 against 0.1817 (ratio 9.0)
+  K=1024 rho=0.800  r=0.90: 0.0051 against 0.0294 (ratio 5.8); r=0.95: 0.0069 against 0.0480 (ratio 6.9); r=0.99: 0.0096 against 0.1068 (ratio 11.1)
+  K= 500 rho=0.850  r=0.90: 0.0047 against 0.0247 (ratio 5.3); r=0.95: 0.0062 against 0.0388 (ratio 6.2); r=0.99: 0.0084 against 0.0821 (ratio 9.8)
+  K= 592 rho=0.777  r=0.90: 0.0087 against 0.0489 (ratio 5.6); r=0.95: 0.0118 against 0.0779 (ratio 6.6); r=0.99: 0.0161 against 0.1639 (ratio 10.2)
+  K= 339 rho=0.896  r=0.90: 0.0038 against 0.0180 (ratio 4.7); r=0.95: 0.0049 against 0.0271 (ratio 5.5); r=0.99: 0.0064 against 0.0542 (ratio 8.5)

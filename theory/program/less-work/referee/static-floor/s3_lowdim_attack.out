@@ -1,0 +1,68 @@
+dimension 1, equal cells, optimal static router
+  rho=0.50 slabs                                 K=  2  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.000 1.000 1.000 1.000 1.000 1.000  min 1.000 I(C;Q)=0.087
+  rho=0.50 comb of 2 intervals a cell            K=  2  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.199 1.180 1.143 1.080 1.054 1.021  min 1.021 
+  rho=0.50 comb of 5 intervals a cell            K=  2  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.389 1.324 1.239 1.123 1.080 1.029  min 1.029 
+  rho=0.50 symmetric two-interval cells          K=  2  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.340 1.276 1.212 1.116 1.073 1.025  min 1.025 
+  rho=0.50 slabs                                 K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.721 1.626 1.431 1.200 1.127 1.047  min 1.047 I(C;Q)=0.135
+  rho=0.50 comb of 2 intervals a cell            K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 2.229 1.965 1.664 1.332 1.222 1.090  min 1.090 
+  rho=0.50 comb of 5 intervals a cell            K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 2.660 2.223 1.821 1.397 1.261 1.102  min 1.102 
+  rho=0.50 symmetric two-interval cells          K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 2.514 2.127 1.761 1.368 1.243 1.098  min 1.098 
+  rho=0.50 slabs                                 K= 64  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 3.912 3.176 2.408 1.659 1.438 1.184  min 1.184 I(C;Q)=0.143
+  rho=0.50 comb of 2 intervals a cell            K= 64  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 5.093 3.846 2.804 1.848 1.566 1.239  min 1.239 
+  rho=0.50 comb of 5 intervals a cell            K= 64  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 6.090 4.356 3.073 1.941 1.617 1.253  min 1.253 
+  rho=0.50 symmetric two-interval cells          K= 64  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 5.755 4.166 2.970 1.898 1.591 1.245  min 1.245 
+  rho=0.80 slabs                                 K=  2  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.000 1.000 1.000 1.000 1.000 1.000  min 1.000 I(C;Q)=0.267
+  rho=0.80 comb of 2 intervals a cell            K=  2  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.228 1.355 1.369 1.255 1.195 1.106  min 1.106 
+  rho=0.80 comb of 5 intervals a cell            K=  2  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.609 1.648 1.566 1.365 1.274 1.143  min 1.143 
+  rho=0.80 symmetric two-interval cells          K=  2  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.207 1.227 1.234 1.229 1.199 1.109  min 1.109 
+  rho=0.80 slabs                                 K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 2.021 2.172 1.992 1.643 1.501 1.298  min 1.298 I(C;Q)=0.468
+  rho=0.80 comb of 2 intervals a cell            K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 3.540 3.565 3.127 2.346 2.020 1.577  min 1.577 
+  rho=0.80 comb of 5 intervals a cell            K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 5.048 4.545 3.725 2.596 2.183 1.645  min 1.645 
+  rho=0.80 symmetric two-interval cells          K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 3.346 3.250 2.854 2.192 1.925 1.548  min 1.548 
+  rho=0.80 slabs                                 K= 64  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 9.792 8.978 6.928 4.413 3.570 2.486  min 2.486 I(C;Q)=0.508
+  rho=0.80 comb of 2 intervals a cell            K= 64  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 17.489 14.967 11.023 6.408 4.898 3.086  min 3.086 
+  rho=0.80 comb of 5 intervals a cell            K= 64  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 25.222 19.217 13.202 7.112 5.301 3.220  min 3.220 
+  rho=0.80 symmetric two-interval cells          K= 64  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 16.596 13.667 10.072 5.967 4.645 3.008  min 3.008 
+  rho=0.95 slabs                                 K=  2  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.000 1.000 1.000 1.000 1.000 1.000  min 1.000 I(C;Q)=0.469
+  rho=0.95 comb of 2 intervals a cell            K=  2  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.044 1.179 1.279 1.378 1.373 1.281  min 1.044 
+  rho=0.95 comb of 5 intervals a cell            K=  2  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.518 1.700 1.751 1.658 1.576 1.409  min 1.409 
+  rho=0.95 symmetric two-interval cells          K=  2  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.018 1.040 1.076 1.136 1.162 1.207  min 1.018 
+  rho=0.95 slabs                                 K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.457 1.759 1.853 1.820 1.772 1.661  min 1.457 I(C;Q)=1.008
+  rho=0.95 comb of 2 intervals a cell            K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 2.525 3.213 3.452 3.411 3.282 2.828  min 2.525 
+  rho=0.95 comb of 5 intervals a cell            K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 5.248 6.009 5.854 4.798 4.222 3.298  min 3.298 
+  rho=0.95 symmetric two-interval cells          K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 2.300 2.750 2.926 2.794 2.663 2.392  min 2.300 
+  rho=0.95 slabs                                 K= 64  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 8.916 10.800 10.564 8.871 7.957 6.379  min 6.379 I(C;Q)=1.151
+  rho=0.95 comb of 2 intervals a cell            K= 64  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 17.722 21.523 21.068 17.622 15.612 11.521  min 11.521 
+  rho=0.95 comb of 5 intervals a cell            K= 64  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 39.055 41.680 36.677 25.342 20.472 13.606  min 13.606 
+  rho=0.95 symmetric two-interval cells          K= 64  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 16.138 18.445 17.814 14.405 12.630 9.650  min 9.650 
+  smallest ratio in dimension 1: 1.0000
+
+dimension 2, optimal static router (grid 420^2 in x, 260^2 in q)
+  rho=0.80 sectors (cv of masses 0.0152)         K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.411 1.435 1.425 1.363 1.320 1.234  min 1.234 
+  rho=0.80 interleaved sectors, 3 a cell         K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 3.640 3.599 3.179 2.368 2.046 1.597  min 1.597 
+  rho=0.80 rings (cv 0.0030)                     K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 3.059 3.061 2.720 2.122 1.879 1.528  min 1.528 
+  rho=0.80 sectors (cv of masses 0.0324)         K= 32  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 3.651 3.430 3.098 2.549 2.294 1.873  min 1.873 
+  rho=0.80 interleaved sectors, 3 a cell         K= 32  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 10.597 9.374 7.352 4.593 3.652 2.463  min 2.463 
+  rho=0.80 rings (cv 0.0244)                     K= 32  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 8.950 8.020 6.305 4.111 3.346 2.344  min 2.344 
+  rho=0.80 product grid 4x4                      K= 16  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.898 2.013 1.929 1.688 1.572 1.384  min 1.384 
+  rho=0.80 product grid 8x4                      K= 32  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 2.956 3.069 2.803 2.266 2.033 1.676  min 1.676 
+  rho=0.80 product grid 16x2                     K= 32  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 3.822 3.652 3.189 2.491 2.204 1.772  min 1.772 
+  rho=0.80 random Voronoi K=12 (masses 0.0020..0.172) price 0.5: recall 0.9336 <= sum_c J = 0.9695 at share 0.4894; largest (captured - J) over cells -1.54e-06
+  rho=0.80 random Voronoi K=12 (masses 0.0020..0.172) price 1.5: recall 0.7119 <= sum_c J = 0.8373 at share 0.2533; largest (captured - J) over cells -3.03e-06
+  rho=0.80 random Voronoi K=12 (masses 0.0020..0.172) price 5.0: recall 0.1176 <= sum_c J = 0.1497 at share 0.0183; largest (captured - J) over cells 0.00e+00
+    the same cells against the EQUAL-cell floor  K= 12  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.818 1.922 1.832 1.604 1.497 1.325  min 1.325 
+  rho=0.80 random Voronoi K=40 (masses 0.0030..0.083) price 0.5: recall 0.9378 <= sum_c J = 0.9904 at share 0.4373; largest (captured - J) over cells -8.79e-06
+  rho=0.80 random Voronoi K=40 (masses 0.0030..0.083) price 1.5: recall 0.7486 <= sum_c J = 0.9408 at share 0.2348; largest (captured - J) over cells -1.72e-05
+  rho=0.80 random Voronoi K=40 (masses 0.0030..0.083) price 5.0: recall 0.2154 <= sum_c J = 0.3169 at share 0.0259; largest (captured - J) over cells 0.00e+00
+    the same cells against the EQUAL-cell floor  K= 40  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 3.311 3.507 3.178 2.498 2.208 1.774  min 1.774 
+  smallest ratio in dimension 2, equal cells: 1.2335
+
+dimension 2, unequal correlations (rho1, rho2) = (0.9, 0.3): cells aligned with the correlation structure
+  slabs along rho1; floor at rho1 = 0.9          K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.766 2.069 2.051 1.838 1.724 1.528  min 1.528 
+  slabs along rho1; 'floor' at rms rho = 0.671   K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 1.088 1.124 1.019 0.873 0.829 0.794  min 0.794 
+  slabs along rho2; floor at rho1 = 0.9          K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 5.454 5.447 4.890 3.763 3.246 2.450  min 2.450 
+  sectors; floor at rho1 = 0.9                   K=  8  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 2.374 2.521 2.512 2.266 2.106 1.814  min 1.814 
+  slabs along rho1; floor at rho1 = 0.9          K= 32  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 5.758 6.393 5.805 4.481 3.902 3.015  min 3.015 
+  slabs along rho1; 'floor' at rms rho = 0.671   K= 32  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 2.323 2.189 1.773 1.284 1.131 0.954  min 0.954 
+  slabs along rho2; floor at rho1 = 0.9          K= 32  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 19.422 17.812 14.474 9.541 7.633 5.017  min 5.017 
+  sectors; floor at rho1 = 0.9                   K= 32  share/floor at r=0.30/0.50/0.70/0.90/0.95/0.99 : 7.848 7.688 6.964 5.448 4.734 3.608  min 3.608 

@@ -1,0 +1,7 @@
+
+(b) the floor for K cells of any masses, Sh_any, over the equal-cell floor Sh_fl (1.000 = equal cells are extremal)
+  rho=0.9 K=    2  r=0.1..0.99: 0.081 0.700 0.896 0.992 1.000 1.000 1.000 | equal cells cease to be extremal above price 0.02, i.e. below recall 0.999
+  rho=0.9 K=   16  r=0.1..0.99: 0.200 0.745 0.956 1.000 1.000 1.000 1.000 | equal cells cease to be extremal above price 6.15, i.e. below recall 0.633
+  rho=0.9 K=  256  r=0.1..0.99: 0.463 0.887 1.000 1.000 1.000 1.000 1.000 | equal cells cease to be extremal above price 71.3, i.e. below recall 0.488
+  rho=0.9 K= 1024  r=0.1..0.99: 0.528 0.935 1.000 1.000 1.000 1.000 1.000 | equal cells cease to be extremal above price 246, i.e. below recall 0.437
+  rho=0.9 K= 4096  r=0.1..0.99: 0.590 0.969 1.000 1.000 1.000 1.000 1.000 | equal cells cease to be extremal above price 903, i.e. below recall 0.380

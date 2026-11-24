@@ -1,0 +1,1 @@
+thA 0.3 thB 0.15 r 0.9 h    2 N 1e+06 clumps sampled 3.0e+06 (expected targets 9.979, should be 10): static     86,590  myopic     84,762  scout     86,505 (kappa 0.3)  static/myopic  1.022  static/scout  1.001  bound h = 2

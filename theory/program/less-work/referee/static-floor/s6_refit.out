@@ -1,0 +1,32 @@
+Law (1.2), one rho per dataset; the proposal's rho in brackets
+  glove       rho = 0.777 (0.777)  rms log error 0.036  measured shares 4.31% / 8.29% / 14.66% / 23.52%  law over measured 1.02 / 0.97 / 0.97 / 1.05
+  yahoo       rho = 0.896 (0.896)  rms log error 0.025  measured shares 1.11% / 2.69% / 6.15% / 14.31%  law over measured 0.98 / 0.99 / 1.03 / 1.03
+  LAION text  rho = 0.851 (0.851)  rms log error 0.030  measured shares 1.80% / 3.90% / 7.84% / 17.51%  law over measured 1.00 / 0.99 / 1.04 / 0.96
+  sift        rho = 0.887 (0.887)  rms log error 0.226  measured shares 1.33% / 2.32% / 4.56% / 9.50%  law over measured 0.75 / 1.02 / 1.22 / 1.33
+  glove N/16  rho = 0.742 (0.742)  rms log error 0.030  measured shares 17.75% / 30.55%  law over measured 1.03 / 0.97
+  yahoo N/16  rho = 0.866 (0.865)  rms log error 0.017  measured shares 8.63% / 18.92%  law over measured 1.01 / 0.98
+  LAION N/16  rho = 0.821 (0.821)  rms log error 0.053  measured shares 10.27% / 21.78%  law over measured 1.04 / 0.94
+  sift N/16   rho = 0.886 (not given)  rms log error 0.116  measured shares 6.21% / 11.20%  law over measured 0.91 / 1.14
+
+the exact floor form of Theorem 1.3 fitted the same way (the proposal: rms 0.052 to 0.078 on the cosine sets)
+  glove       rho_eff = 0.743  rms log error 0.060  form over measured 1.09 / 0.97 / 0.93 / 0.97
+  yahoo       rho_eff = 0.865  rms log error 0.051  form over measured 1.06 / 1.00 / 0.98 / 0.92
+  LAION text  rho_eff = 0.819  rms log error 0.078  form over measured 1.07 / 1.00 / 0.99 / 0.87
+  sift        rho_eff = 0.857  rms log error 0.158  form over measured 0.81 / 1.03 / 1.16 / 1.20
+
+leave one cluster size out: fit rho on three sizes, predict the fourth (predicted over measured)
+  glove       1.04 / 0.95 / 0.97 / 1.06
+  yahoo       0.96 / 0.98 / 1.04 / 1.03
+  LAION text  0.99 / 0.99 / 1.05 / 0.96
+  sift        0.61 / 1.03 / 1.27 / 1.38
+
+a two-parameter power law ln(share) = c - u ln K fitted to the same four points, for comparison (rms log error)
+  glove       u = 0.408  rms 0.045
+  yahoo       u = 0.612  rms 0.013
+  LAION text  u = 0.542  rms 0.022
+  sift        u = 0.475  rms 0.044
+
+what rho means if the law is read as the floor's shape: local exponent -dln(share)/dlnK of (1.2) at the ends of the range
+  glove       rho^2 = 0.604, local exponent 0.39 at K = N/16000 and 0.44 at K = N/250
+  yahoo       rho^2 = 0.803, local exponent 0.59 at K = N/16000 and 0.65 at K = N/250
+  LAION text  rho^2 = 0.724, local exponent 0.51 at K = N/16000 and 0.56 at K = N/250

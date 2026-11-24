@@ -1,0 +1,18 @@
+{
+ "name": "glove",
+ "kind": "item",
+ "queries": 1000,
+ "tau_k": 0.6006255149841309,
+ "tau_k_sq": 0.36843058466911316,
+ "answer_pair_cos": 0.5374816060066223,
+ "least_cos_top1": 0.43050616979599,
+ "least_cos_top1_p10": 0.25785261392593384,
+ "cap_rows_median": 3800.5,
+ "cap_share_median": 0.0032111998675131855,
+ "own_cluster_share_nn10_pc2000": 0.54701,
+ "top1_list32_holds_other_answers": 0.2986666666666667,
+ "rho_mean": 0.6660857507870567,
+ "rho_p10": 0.5402709649217966,
+ "rho_p90": 0.8277770802128419,
+ "rho_pairs": 734
+}

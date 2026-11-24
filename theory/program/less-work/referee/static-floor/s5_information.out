@@ -1,0 +1,40 @@
+(a) dimension 1, K equal slabs, rho = 0.8: true least share / information floor / Borell floor
+  K=   2 I(C;Q)=0.2666 (ceiling I(X;Q)=0.5108)  max over the frontier of kl(r||Sh) - I = -7.10e-02 | r=0.5: 0.2724 / 0.1786 / 0.27241 | r=0.9: 0.6258 / 0.5690 / 0.62580
+  K=   4 I(C;Q)=0.4071 (ceiling I(X;Q)=0.5108)  max over the frontier of kl(r||Sh) - I = -1.27e-01 | r=0.5: 0.2218 / 0.1268 / 0.16029 | r=0.9: 0.5594 / 0.4763 / 0.45276
+  K=  16 I(C;Q)=0.4931 (ceiling I(X;Q)=0.5108)  max over the frontier of kl(r||Sh) - I = -1.70e-01 | r=0.5: 0.2068 / 0.1041 / 0.05939 | r=0.9: 0.5293 / 0.4287 / 0.23454
+  K=  64 I(C;Q)=0.5076 (ceiling I(X;Q)=0.5108)  max over the frontier of kl(r||Sh) - I = -1.79e-01 | r=0.5: 0.2051 / 0.1007 / 0.02285 | r=0.9: 0.5258 / 0.4213 / 0.11914
+  K= 256 I(C;Q)=0.5102 (ceiling I(X;Q)=0.5108)  max over the frontier of kl(r||Sh) - I = -1.81e-01 | r=0.5: 0.2049 / 0.1001 / 0.00895 | r=0.9: 0.5254 / 0.4200 / 0.05953
+  K=4096 I(C;Q)=0.5108 (ceiling I(X;Q)=0.5108)  max over the frontier of kl(r||Sh) - I = -1.82e-01 | r=0.5: 0.2048 / 0.1000 / 0.00141 | r=0.9: 0.5253 / 0.4197 / 0.01432
+
+(b) dimension large against ln K: information floor with I <= rho^2 ln K against the Borell floor
+  K= 256 rho=0.80 r=0.50: information floor 0.00021  Borell floor 0.00895  Borell over information 43.26
+  K= 256 rho=0.80 r=0.90: information floor 0.01353  Borell floor 0.05953  Borell over information 4.40
+  K= 256 rho=0.80 r=0.95: information floor 0.01938  Borell floor 0.09144  Borell over information 4.72
+  K=1024 rho=0.85 r=0.50: information floor 0.00001  Borell floor 0.00212  Borell over information 190.12
+  K=1024 rho=0.85 r=0.90: information floor 0.00267  Borell floor 0.01604  Borell over information 6.00
+  K=1024 rho=0.85 r=0.95: information floor 0.00417  Borell floor 0.02598  Borell over information 6.23
+  K=4096 rho=0.90 r=0.50: information floor 0.00000  Borell floor 0.00040  Borell over information 1130.55
+  K=4096 rho=0.90 r=0.90: information floor 0.00039  Borell floor 0.00295  Borell over information 7.56
+  K=4096 rho=0.90 r=0.95: information floor 0.00067  Borell floor 0.00486  Borell over information 7.20
+
+(c) scalar water-filling bound: I(C;Q) of k slabs against f(ln k)
+  rho=0.50: k=2 0.0868<=0.1038  k=4 0.1214<=0.1335  k=16 0.1402<=0.1432  k=64 0.1432<=0.1438  k=256 0.1437<=0.1438
+  rho=0.80: k=2 0.2666<=0.3270  k=4 0.4071<=0.4581  k=16 0.4931<=0.5074  k=64 0.5076<=0.5106  k=256 0.5102<=0.5108
+  rho=0.95: k=2 0.4689<=0.5649  k=4 0.8163<=0.9357  k=16 1.0967<=1.1462  k=64 1.1512<=1.1628  k=256 1.1614<=1.1639
+
+(d) unequal correlations, product quantiser with 12 bits (K = 4096)
+  rho_i = [0.95 0.9  0.8  0.6  0.4  0.2 ]: water-filling IB(ln K) = 2.685 nats, level lambda = 0.051, bits [3.71 3.15 2.52 1.69 0.91 0.  ]
+    best product allocation (exhaustive)                 bits [4 3 3 2 0 0]  I(C;Q) = 2.493 (MC 2.491)  -ln Sh at r=0.5: 4.063, at 0.9: 2.380   (weak floor from IB allows 6.754, 3.340)
+    weights rho^2/(1 - rho^2) (01, and 02's conjecture)  bits [4 3 2 2 1 0]  I(C;Q) = 2.486 (MC 2.487)  -ln Sh at r=0.5: 4.077, at 0.9: 2.372   (weak floor from IB allows 6.754, 3.340)
+    weights rho^2 (02's toy C; small-rho form)           bits [3 3 3 2 1 0]  I(C;Q) = 2.458 (MC 2.458)  -ln Sh at r=0.5: 4.044, at 0.9: 2.353   (weak floor from IB allows 6.754, 3.340)
+    equal weights (plain k-means on white rows)          bits [2 2 2 2 2 2]  I(C;Q) = 2.126 (MC 2.125)  -ln Sh at r=0.5: 3.683, at 0.9: 2.079   (weak floor from IB allows 6.754, 3.340)
+  rho_i = [0.97 0.97 0.6  0.6  0.6  0.6 ]: water-filling IB(ln K) = 3.416 nats, level lambda = 0.097, bits [3.61 3.61 1.2  1.2  1.2  1.2 ]
+    best product allocation (exhaustive)                 bits [4 4 1 1 1 1]  I(C;Q) = 3.155 (MC 3.157)  -ln Sh at r=0.5: 4.768, at 0.9: 3.036   (weak floor from IB allows 8.218, 4.155)
+    weights rho^2/(1 - rho^2) (01, and 02's conjecture)  bits [4 4 1 1 1 1]  I(C;Q) = 3.155 (MC 3.157)  -ln Sh at r=0.5: 4.769, at 0.9: 3.036   (weak floor from IB allows 8.218, 4.155)
+    weights rho^2 (02's toy C; small-rho form)           bits [2 2 2 2 2 2]  I(C;Q) = 2.616 (MC 2.615)  -ln Sh at r=0.5: 4.193, at 0.9: 2.539   (weak floor from IB allows 8.218, 4.155)
+    equal weights (plain k-means on white rows)          bits [2 2 2 2 2 2]  I(C;Q) = 2.616 (MC 2.614)  -ln Sh at r=0.5: 4.192, at 0.9: 2.542   (weak floor from IB allows 8.218, 4.155)
+  rho_i = [0.8 0.8 0.8 0.8 0.8 0.8]: water-filling IB(ln K) = 2.749 nats, level lambda = 0.100, bits [2. 2. 2. 2. 2. 2.]
+    best product allocation (exhaustive)                 bits [2 2 2 2 2 2]  I(C;Q) = 2.443 (MC 2.443)  -ln Sh at r=0.5: 4.148, at 0.9: 2.219   (weak floor from IB allows 6.883, 3.412)
+    weights rho^2/(1 - rho^2) (01, and 02's conjecture)  bits [2 2 2 2 2 2]  I(C;Q) = 2.443 (MC 2.442)  -ln Sh at r=0.5: 4.149, at 0.9: 2.216   (weak floor from IB allows 6.883, 3.412)
+    weights rho^2 (02's toy C; small-rho form)           bits [2 2 2 2 2 2]  I(C;Q) = 2.443 (MC 2.441)  -ln Sh at r=0.5: 4.148, at 0.9: 2.217   (weak floor from IB allows 6.883, 3.412)
+    equal weights (plain k-means on white rows)          bits [2 2 2 2 2 2]  I(C;Q) = 2.443 (MC 2.441)  -ln Sh at r=0.5: 4.150, at 0.9: 2.217   (weak floor from IB allows 6.883, 3.412)

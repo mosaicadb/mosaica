@@ -1,0 +1,39 @@
+(a) K = 2: least share over two half-space cells of masses (eta, 1 - eta) against the equal-cell floor
+    rho   r    | equal-cell floor | best unequal: share (eta, xi1, xi2) | ratio
+    0.50 0.10 | 0.05740 | 0.04841 (0.78, 0.000, 0.220) | 0.843
+    0.50 0.30 | 0.19069 | 0.19069 (0.50, 0.190, 0.191) | 1.000
+    0.50 0.50 | 0.34697 | 0.34697 (0.50, 0.350, 0.344) | 1.000
+    0.50 0.70 | 0.53400 | 0.53401 (0.50, 0.530, 0.538) | 1.000
+    0.50 0.90 | 0.77997 | 0.77997 (0.50, 0.780, 0.780) | 1.000
+    0.50 0.95 | 0.86432 | 0.86433 (0.49, 0.860, 0.868) | 1.000
+    0.80 0.10 | 0.05027 | 0.02620 (0.84, 0.000, 0.164) | 0.521
+    0.80 0.30 | 0.15526 | 0.14995 (0.35, 0.290, 0.075) | 0.966
+    0.80 0.50 | 0.27241 | 0.27241 (0.50, 0.270, 0.275) | 1.000
+    0.80 0.70 | 0.41454 | 0.41456 (0.50, 0.410, 0.419) | 1.000
+    0.80 0.90 | 0.62580 | 0.62583 (0.50, 0.630, 0.622) | 1.000
+    0.80 0.95 | 0.71564 | 0.71569 (0.50, 0.720, 0.711) | 1.000
+    0.90 0.10 | 0.05000 | 0.01948 (0.86, 0.000, 0.139) | 0.390
+    0.90 0.30 | 0.15056 | 0.13224 (0.67, 0.040, 0.320) | 0.878
+    0.90 0.50 | 0.25538 | 0.25534 (0.47, 0.280, 0.233) | 1.000
+    0.90 0.70 | 0.37499 | 0.37502 (0.50, 0.380, 0.370) | 1.000
+    0.90 0.90 | 0.54838 | 0.54839 (0.50, 0.550, 0.547) | 1.000
+    0.90 0.95 | 0.62497 | 0.62505 (0.50, 0.630, 0.620) | 1.000
+    0.97 0.10 | 0.05000 | 0.01427 (0.88, 0.000, 0.119) | 0.285
+    0.97 0.30 | 0.15000 | 0.11256 (0.33, 0.330, 0.005) | 0.750
+    0.97 0.50 | 0.25008 | 0.24038 (0.40, 0.360, 0.161) | 0.961
+    0.97 0.70 | 0.35255 | 0.35256 (0.50, 0.350, 0.355) | 1.000
+    0.97 0.90 | 0.47979 | 0.47979 (0.50, 0.480, 0.480) | 1.000
+    0.97 0.95 | 0.53229 | 0.53232 (0.50, 0.530, 0.535) | 1.000
+
+(b) the floor for K cells of any masses, Sh_any, over the equal-cell floor Sh_fl (1.000 = equal cells are extremal)
+  rho=0.6 K=    2  r=0.1..0.99: 0.684 0.937 0.998 1.000 1.000 1.000 0.994 | equal cells cease to be extremal above price 0.02, i.e. below recall 1.000
+  rho=0.6 K=   16  r=0.1..0.99: 0.837 1.000 1.000 1.000 1.000 1.000 1.000 | equal cells cease to be extremal above price 3.77, i.e. below recall 0.307
+  rho=0.6 K=  256  r=0.1..0.99: 0.987 1.000 1.000 1.000 1.000 1.000 1.000 | equal cells cease to be extremal above price 23.8, i.e. below recall 0.139
+  rho=0.6 K= 1024  r=0.1..0.99: 1.000 1.000 1.000 1.000 1.000 1.000 1.000 | equal cells cease to be extremal above price 64.6, i.e. below recall 0.089
+  rho=0.6 K= 4096  r=0.1..0.99: 1.000 1.000 1.000 1.000 1.000 1.000 1.000 | equal cells cease to be extremal above price 173, i.e. below recall 0.060
+  rho=0.8 K=    2  r=0.1..0.99: 0.375 0.814 0.961 1.000 1.000 1.000 1.000 | equal cells cease to be extremal above price 0.02, i.e. below recall 1.000
+  rho=0.8 K=   16  r=0.1..0.99: 0.540 0.910 1.000 1.000 1.000 1.000 1.000 | equal cells cease to be extremal above price 5.14, i.e. below recall 0.495
+  rho=0.8 K=  256  r=0.1..0.99: 0.742 0.998 1.000 1.000 1.000 1.000 1.000 | equal cells cease to be extremal above price 49.5, i.e. below recall 0.316
+  rho=0.8 K= 1024  r=0.1..0.99: 0.825 1.000 1.000 1.000 1.000 1.000 1.000 | equal cells cease to be extremal above price 155, i.e. below recall 0.261
+  rho=0.8 K= 4096  r=0.1..0.99: 0.891 1.000 1.000 1.000 1.000 1.000 1.000 | equal cells cease to be extremal above price 512, i.e. below recall 0.210
+[run stopped here by the 10-minute limit of the session; part (b) for rho = 0.9 is in s2_unequal_cells_b_rho0.9.out, from `s2_unequal_cells.py b 0.9`]

@@ -1,0 +1,9 @@
+rho=0.6 r=0.950: equal-cell floor 0.828292; best over masses 0.828292 at eta=0.50 (xi1=0.8283); ratio 1.0000
+rho=0.6 r=0.990: equal-cell floor 0.936105; best over masses 0.935921 at eta=0.36 (xi1=0.8755); ratio 0.9998
+rho=0.6 r=0.999: equal-cell floor 0.984705; best over masses 0.980483 at eta=0.14 (xi1=0.8617); ratio 0.9957
+rho=0.8 r=0.950: equal-cell floor 0.715639; best over masses 0.715639 at eta=0.50 (xi1=0.7156); ratio 1.0000
+rho=0.8 r=0.990: equal-cell floor 0.847742; best over masses 0.847742 at eta=0.50 (xi1=0.8477); ratio 1.0000
+rho=0.8 r=0.999: equal-cell floor 0.936590; best over masses 0.936585 at eta=0.44 (xi1=0.9154); ratio 1.0000
+rho=0.9 r=0.950: equal-cell floor 0.624966; best over masses 0.624966 at eta=0.50 (xi1=0.6250); ratio 1.0000
+rho=0.9 r=0.990: equal-cell floor 0.749123; best over masses 0.749123 at eta=0.50 (xi1=0.7491); ratio 1.0000
+rho=0.9 r=0.999: equal-cell floor 0.853255; best over masses 0.853255 at eta=0.50 (xi1=0.8533); ratio 1.0000

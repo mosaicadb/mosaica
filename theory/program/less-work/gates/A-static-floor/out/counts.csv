@@ -1,0 +1,1177 @@
+dataset,kind,rows_per_cluster,seed,order,stop,recall,psi,centres_scored,clusters_read,rows_read
+glove,item,1000,0,half_mupsi,fixed,0.9,3.5,1184,42.46,50676
+glove,item,1000,0,half_split,fixed,0.9,3.5,1184,42.16,50429
+glove,item,1000,0,half_clairvoyant,fixed,0.9,3.5,1184,5.73,7057
+glove,item,1000,0,half_mupsi,fixed,0.95,3.5,1184,94.05,107254
+glove,item,1000,0,half_split,fixed,0.95,3.5,1184,92.83,105997
+glove,item,1000,0,half_clairvoyant,fixed,0.95,3.5,1184,7.02,8816
+glove,item,1000,0,half_mupsi,fixed,0.99,3.5,1184,310.00,327921
+glove,item,1000,0,half_split,fixed,0.99,3.5,1184,306.67,324615
+glove,item,1000,0,half_clairvoyant,fixed,0.99,3.5,1184,8.81,11244
+glove,item,1000,0,mu,fixed,0.9,,1184,45.40,62014
+glove,item,1000,0,mu,per-query oracle,0.9,,1184,15.69,21503
+glove,item,1000,0,mu,each query >= r,0.9,,1184,44.35,55123
+glove,item,1000,0,mu,fixed,0.95,,1184,104.80,135949
+glove,item,1000,0,mu,per-query oracle,0.95,,1184,28.75,37894
+glove,item,1000,0,mu,each query >= r,0.95,,1184,94.04,111340
+glove,item,1000,0,mu,fixed,0.99,,1184,318.75,373182
+glove,item,1000,0,mu,per-query oracle,0.99,,1184,64.19,79104
+glove,item,1000,0,mu,each query >= r,0.99,,1184,94.04,111340
+glove,item,1000,0,clairvoyant,fixed,0.9,,1184,5.58,6867
+glove,item,1000,0,clairvoyant,per-query oracle,0.9,,1184,4.18,4786
+glove,item,1000,0,clairvoyant,each query >= r,0.9,,1184,4.36,5283
+glove,item,1000,0,clairvoyant,fixed,0.95,,1184,6.86,8630
+glove,item,1000,0,clairvoyant,per-query oracle,0.95,,1184,4.68,5611
+glove,item,1000,0,clairvoyant,each query >= r,0.95,,1184,5.17,6714
+glove,item,1000,0,clairvoyant,fixed,0.99,,1184,8.71,11171
+glove,item,1000,0,clairvoyant,per-query oracle,0.99,,1184,5.07,6424
+glove,item,1000,0,clairvoyant,each query >= r,0.99,,1184,5.17,6714
+glove,item,1000,0,pseudo_rate_11_100,fixed,0.9,,1184,51.62,62602
+glove,item,1000,0,pseudo_rate_11_100,fixed,0.95,,1184,90.75,106834
+glove,item,1000,0,pseudo_rate_11_100,fixed,0.99,,1184,284.00,307146
+glove,item,1000,0,mupsi,fixed,0.9,3.5,1184,34.83,41906
+glove,item,1000,0,mupsi,per-query oracle,0.9,3.5,1184,12.88,15478
+glove,item,1000,0,mupsi,each query >= r,0.9,3.5,1184,35.19,38480
+glove,item,1000,0,mupsi,fixed,0.95,3.5,1184,82.00,94273
+glove,item,1000,0,mupsi,per-query oracle,0.95,3.5,1184,23.66,27067
+glove,item,1000,0,mupsi,each query >= r,0.95,3.5,1184,80.52,85372
+glove,item,1000,0,mupsi,fixed,0.99,3.5,1184,283.00,301059
+glove,item,1000,0,mupsi,per-query oracle,0.99,3.5,1184,51.64,56114
+glove,item,1000,0,mupsi,each query >= r,0.99,3.5,1184,80.52,85372
+glove,item,1000,0,gauss_rate,fixed,0.9,,1184,34.46,41656
+glove,item,1000,0,gauss_rate,fixed,0.95,,1184,83.71,93269
+glove,item,1000,0,gauss_rate,fixed,0.99,,1184,296.00,305286
+glove,item,1000,0,sub16max,fixed,0.9,,18942,39.94,45508
+glove,item,1000,0,sub16max,fixed,0.95,,18942,90.11,98714
+glove,item,1000,0,sub16max,fixed,0.99,,18942,313.67,303539
+glove,item,1000,0,sub16_gauss_rate,fixed,0.9,,18942,30.78,33277
+glove,item,1000,0,sub16_gauss_rate,fixed,0.95,,18942,76.29,75286
+glove,item,1000,0,sub16_gauss_rate,fixed,0.99,,18942,260.25,245647
+glove,item,1000,0,glm_mu_sigma,fixed,0.9,,1184,36.00,40765
+glove,item,1000,0,glm_mu_sigma,fixed,0.95,,1184,86.71,92336
+glove,item,1000,0,glm_mu_sigma,fixed,0.99,,1184,283.00,301059
+glove,item,1000,0,glm_+prop,fixed,0.9,,1184,36.32,40920
+glove,item,1000,0,glm_+prop,fixed,0.95,,1184,88.60,93671
+glove,item,1000,0,glm_+prop,fixed,0.99,,1184,283.00,301059
+glove,item,1000,0,glm_+sub16,fixed,0.9,,18942,32.00,36367
+glove,item,1000,0,glm_+sub16,fixed,0.95,,18942,77.29,81883
+glove,item,1000,0,glm_+sub16,fixed,0.99,,18942,283.00,301059
+glove,item,1000,0,glm_+prop+sub16,fixed,0.9,,18942,31.87,36114
+glove,item,1000,0,glm_+prop+sub16,fixed,0.95,,18942,77.50,81793
+glove,item,1000,0,glm_+prop+sub16,fixed,0.99,,18942,283.00,301059
+glove,item,1000,0,mupsi+prop,fixed,0.9,3.5,1184,34.83,41906
+glove,item,1000,0,mupsi+prop,fixed,0.95,3.5,1184,82.00,94273
+glove,item,1000,0,mupsi+prop,fixed,0.99,3.5,1184,283.00,301059
+glove,item,1000,1,half_mupsi,fixed,0.9,3.5,1184,38.12,45373
+glove,item,1000,1,half_split,fixed,0.9,3.5,1184,38.19,45559
+glove,item,1000,1,half_clairvoyant,fixed,0.9,3.5,1184,5.63,6857
+glove,item,1000,1,half_mupsi,fixed,0.95,3.5,1184,87.15,99799
+glove,item,1000,1,half_split,fixed,0.95,3.5,1184,86.95,99626
+glove,item,1000,1,half_clairvoyant,fixed,0.95,3.5,1184,6.89,8544
+glove,item,1000,1,half_mupsi,fixed,0.99,3.5,1184,287.75,307952
+glove,item,1000,1,half_split,fixed,0.99,3.5,1184,285.00,305176
+glove,item,1000,1,half_clairvoyant,fixed,0.99,3.5,1184,8.70,10958
+glove,item,1000,1,mu,fixed,0.9,,1184,40.87,55177
+glove,item,1000,1,mu,per-query oracle,0.9,,1184,14.87,20248
+glove,item,1000,1,mu,each query >= r,0.9,,1184,41.52,51445
+glove,item,1000,1,mu,fixed,0.95,,1184,100.25,128921
+glove,item,1000,1,mu,per-query oracle,0.95,,1184,27.63,36306
+glove,item,1000,1,mu,each query >= r,0.95,,1184,92.73,109146
+glove,item,1000,1,mu,fixed,0.99,,1184,319.00,372905
+glove,item,1000,1,mu,per-query oracle,0.99,,1184,59.17,73257
+glove,item,1000,1,mu,each query >= r,0.99,,1184,92.73,109146
+glove,item,1000,1,clairvoyant,fixed,0.9,,1184,5.41,6618
+glove,item,1000,1,clairvoyant,per-query oracle,0.9,,1184,4.11,4773
+glove,item,1000,1,clairvoyant,each query >= r,0.9,,1184,4.28,5260
+glove,item,1000,1,clairvoyant,fixed,0.95,,1184,6.70,8365
+glove,item,1000,1,clairvoyant,per-query oracle,0.95,,1184,4.61,5595
+glove,item,1000,1,clairvoyant,each query >= r,0.95,,1184,5.11,6697
+glove,item,1000,1,clairvoyant,fixed,0.99,,1184,8.57,10908
+glove,item,1000,1,clairvoyant,per-query oracle,0.99,,1184,5.01,6416
+glove,item,1000,1,clairvoyant,each query >= r,0.99,,1184,5.11,6697
+glove,item,1000,1,pseudo_rate_11_100,fixed,0.9,,1184,48.81,58697
+glove,item,1000,1,pseudo_rate_11_100,fixed,0.95,,1184,86.37,101716
+glove,item,1000,1,pseudo_rate_11_100,fixed,0.99,,1184,265.50,290276
+glove,item,1000,1,mupsi,fixed,0.9,3.5,1184,32.50,38934
+glove,item,1000,1,mupsi,per-query oracle,0.9,3.5,1184,12.19,14602
+glove,item,1000,1,mupsi,each query >= r,0.9,3.5,1184,33.65,37003
+glove,item,1000,1,mupsi,fixed,0.95,3.5,1184,75.75,87362
+glove,item,1000,1,mupsi,per-query oracle,0.95,3.5,1184,21.93,25381
+glove,item,1000,1,mupsi,each query >= r,0.95,3.5,1184,77.89,83063
+glove,item,1000,1,mupsi,fixed,0.99,3.5,1184,270.50,290588
+glove,item,1000,1,mupsi,per-query oracle,0.99,3.5,1184,47.86,52688
+glove,item,1000,1,mupsi,each query >= r,0.99,3.5,1184,77.89,83063
+glove,item,1000,1,gauss_rate,fixed,0.9,,1184,31.96,38472
+glove,item,1000,1,gauss_rate,fixed,0.95,,1184,76.56,85959
+glove,item,1000,1,gauss_rate,fixed,0.99,,1184,275.50,287718
+glove,item,1000,2,half_mupsi,fixed,0.9,4,1184,40.43,48164
+glove,item,1000,2,half_split,fixed,0.9,4,1184,40.85,48782
+glove,item,1000,2,half_clairvoyant,fixed,0.9,4,1184,5.68,6998
+glove,item,1000,2,half_mupsi,fixed,0.95,4,1184,90.97,103380
+glove,item,1000,2,half_split,fixed,0.95,4,1184,90.61,103062
+glove,item,1000,2,half_clairvoyant,fixed,0.95,4,1184,6.93,8726
+glove,item,1000,2,half_mupsi,fixed,0.99,4,1184,295.00,311646
+glove,item,1000,2,half_split,fixed,0.99,4,1184,295.00,311670
+glove,item,1000,2,half_clairvoyant,fixed,0.99,4,1184,8.77,11228
+glove,item,1000,2,mu,fixed,0.9,,1184,45.22,61795
+glove,item,1000,2,mu,per-query oracle,0.9,,1184,15.34,21210
+glove,item,1000,2,mu,each query >= r,0.9,,1184,43.01,53849
+glove,item,1000,2,mu,fixed,0.95,,1184,101.55,131983
+glove,item,1000,2,mu,per-query oracle,0.95,,1184,28.73,38032
+glove,item,1000,2,mu,each query >= r,0.95,,1184,88.78,106235
+glove,item,1000,2,mu,fixed,0.99,,1184,304.00,358856
+glove,item,1000,2,mu,per-query oracle,0.99,,1184,60.56,75688
+glove,item,1000,2,mu,each query >= r,0.99,,1184,88.78,106235
+glove,item,1000,2,clairvoyant,fixed,0.9,,1184,5.42,6707
+glove,item,1000,2,clairvoyant,per-query oracle,0.9,,1184,4.13,4753
+glove,item,1000,2,clairvoyant,each query >= r,0.9,,1184,4.31,5245
+glove,item,1000,2,clairvoyant,fixed,0.95,,1184,6.73,8530
+glove,item,1000,2,clairvoyant,per-query oracle,0.95,,1184,4.62,5563
+glove,item,1000,2,clairvoyant,each query >= r,0.95,,1184,5.12,6678
+glove,item,1000,2,clairvoyant,fixed,0.99,,1184,8.64,11220
+glove,item,1000,2,clairvoyant,per-query oracle,0.99,,1184,5.02,6403
+glove,item,1000,2,clairvoyant,each query >= r,0.99,,1184,5.12,6678
+glove,item,1000,2,pseudo_rate_11_100,fixed,0.9,,1184,48.61,59366
+glove,item,1000,2,pseudo_rate_11_100,fixed,0.95,,1184,84.60,101190
+glove,item,1000,2,pseudo_rate_11_100,fixed,0.99,,1184,258.00,283796
+glove,item,1000,2,mupsi,fixed,0.9,3,1184,33.09,41327
+glove,item,1000,2,mupsi,per-query oracle,0.9,3,1184,12.28,15265
+glove,item,1000,2,mupsi,each query >= r,0.9,3,1184,33.58,38053
+glove,item,1000,2,mupsi,fixed,0.95,4,1184,77.40,88957
+glove,item,1000,2,mupsi,per-query oracle,0.95,4,1184,22.88,26228
+glove,item,1000,2,mupsi,each query >= r,0.95,4,1184,76.19,80711
+glove,item,1000,2,mupsi,fixed,0.99,3,1184,266.00,291621
+glove,item,1000,2,mupsi,per-query oracle,0.99,3,1184,48.08,54666
+glove,item,1000,2,mupsi,each query >= r,0.99,3,1184,73.84,80948
+glove,item,1000,2,gauss_rate,fixed,0.9,,1184,33.00,40639
+glove,item,1000,2,gauss_rate,fixed,0.95,,1184,76.80,87551
+glove,item,1000,2,gauss_rate,fixed,0.99,,1184,277.00,282677
+glove,item,2000,0,half_mupsi,fixed,0.9,4,592,26.72,60563
+glove,item,2000,0,half_split,fixed,0.9,4,592,27.01,61387
+glove,item,2000,0,half_clairvoyant,fixed,0.9,4,592,5.16,11890
+glove,item,2000,0,half_mupsi,fixed,0.95,4,592,58.39,129036
+glove,item,2000,0,half_split,fixed,0.95,4,592,58.47,129296
+glove,item,2000,0,half_clairvoyant,fixed,0.95,4,592,6.50,15228
+glove,item,2000,0,half_mupsi,fixed,0.99,4,592,172.00,362543
+glove,item,2000,0,half_split,fixed,0.99,4,592,172.50,363591
+glove,item,2000,0,half_clairvoyant,fixed,0.99,4,592,8.43,19988
+glove,item,2000,0,mu,fixed,0.9,,592,28.44,71423
+glove,item,2000,0,mu,per-query oracle,0.9,,592,10.63,26902
+glove,item,2000,0,mu,each query >= r,0.9,,592,26.93,63587
+glove,item,2000,0,mu,fixed,0.95,,592,66.00,159166
+glove,item,2000,0,mu,per-query oracle,0.95,,592,18.82,46281
+glove,item,2000,0,mu,each query >= r,0.95,,592,55.83,126929
+glove,item,2000,0,mu,fixed,0.99,,592,193.00,431599
+glove,item,2000,0,mu,per-query oracle,0.99,,592,38.31,89987
+glove,item,2000,0,mu,each query >= r,0.99,,592,55.83,126929
+glove,item,2000,0,clairvoyant,fixed,0.9,,592,4.94,11461
+glove,item,2000,0,clairvoyant,per-query oracle,0.9,,592,3.74,8186
+glove,item,2000,0,clairvoyant,each query >= r,0.9,,592,3.94,9066
+glove,item,2000,0,clairvoyant,fixed,0.95,,592,6.27,14792
+glove,item,2000,0,clairvoyant,per-query oracle,0.95,,592,4.24,9602
+glove,item,2000,0,clairvoyant,each query >= r,0.95,,592,4.74,11488
+glove,item,2000,0,clairvoyant,fixed,0.99,,592,8.22,19718
+glove,item,2000,0,clairvoyant,per-query oracle,0.99,,592,4.64,11004
+glove,item,2000,0,clairvoyant,each query >= r,0.99,,592,4.74,11488
+glove,item,2000,0,pseudo_rate_11_100,fixed,0.9,,592,32.14,72788
+glove,item,2000,0,pseudo_rate_11_100,fixed,0.95,,592,60.35,137247
+glove,item,2000,0,pseudo_rate_11_100,fixed,0.99,,592,154.00,332713
+glove,item,2000,0,mupsi,fixed,0.9,3.5,592,22.05,50903
+glove,item,2000,0,mupsi,per-query oracle,0.9,3.5,592,8.82,20499
+glove,item,2000,0,mupsi,each query >= r,0.9,3.5,592,21.22,46766
+glove,item,2000,0,mupsi,fixed,0.95,4,592,51.33,113892
+glove,item,2000,0,mupsi,per-query oracle,0.95,4,592,15.24,34066
+glove,item,2000,0,mupsi,each query >= r,0.95,4,592,46.64,98969
+glove,item,2000,0,mupsi,fixed,0.99,4,592,155.00,328242
+glove,item,2000,0,mupsi,per-query oracle,0.99,4,592,30.61,66415
+glove,item,2000,0,mupsi,each query >= r,0.99,4,592,46.64,98969
+glove,item,2000,0,gauss_rate,fixed,0.9,,592,21.78,49784
+glove,item,2000,0,gauss_rate,fixed,0.95,,592,51.18,112865
+glove,item,2000,0,gauss_rate,fixed,0.99,,592,152.67,321075
+glove,item,2000,0,sub16max,fixed,0.9,,9472,22.81,51792
+glove,item,2000,0,sub16max,fixed,0.95,,9472,52.88,117200
+glove,item,2000,0,sub16max,fixed,0.99,,9472,158.00,335621
+glove,item,2000,0,sub16_gauss_rate,fixed,0.9,,9472,19.71,42804
+glove,item,2000,0,sub16_gauss_rate,fixed,0.95,,9472,46.29,97696
+glove,item,2000,0,sub16_gauss_rate,fixed,0.99,,9472,149.00,301735
+glove,item,2000,0,glm_mu_sigma,fixed,0.9,,592,22.55,50233
+glove,item,2000,0,glm_mu_sigma,fixed,0.95,,592,52.00,111876
+glove,item,2000,0,glm_mu_sigma,fixed,0.99,,592,161.00,329277
+glove,item,2000,0,glm_+prop,fixed,0.9,,592,22.25,49270
+glove,item,2000,0,glm_+prop,fixed,0.95,,592,52.80,112725
+glove,item,2000,0,glm_+prop,fixed,0.99,,592,159.00,323398
+glove,item,2000,0,glm_+sub16,fixed,0.9,,9472,20.38,45759
+glove,item,2000,0,glm_+sub16,fixed,0.95,,9472,48.50,104555
+glove,item,2000,0,glm_+sub16,fixed,0.99,,9472,155.50,316055
+glove,item,2000,0,glm_+prop+sub16,fixed,0.9,,9472,20.17,45056
+glove,item,2000,0,glm_+prop+sub16,fixed,0.95,,9472,47.80,102421
+glove,item,2000,0,glm_+prop+sub16,fixed,0.99,,9472,155.33,314187
+glove,item,2000,0,mupsi+prop,fixed,0.9,3.5,592,22.51,51277
+glove,item,2000,0,mupsi+prop,fixed,0.95,4,592,51.33,113892
+glove,item,2000,0,mupsi+prop,fixed,0.99,4,592,155.00,328242
+glove,item,2000,1,half_mupsi,fixed,0.9,4,592,28.11,62646
+glove,item,2000,1,half_split,fixed,0.9,4,592,28.66,63995
+glove,item,2000,1,half_clairvoyant,fixed,0.9,4,592,5.21,11744
+glove,item,2000,1,half_mupsi,fixed,0.95,4,592,60.35,130572
+glove,item,2000,1,half_split,fixed,0.95,4,592,60.55,131088
+glove,item,2000,1,half_clairvoyant,fixed,0.95,4,592,6.55,15025
+glove,item,2000,1,half_mupsi,fixed,0.99,4,592,170.50,354438
+glove,item,2000,1,half_split,fixed,0.99,4,592,170.75,354959
+glove,item,2000,1,half_clairvoyant,fixed,0.99,4,592,8.46,19667
+glove,item,2000,1,mu,fixed,0.9,,592,30.33,75130
+glove,item,2000,1,mu,per-query oracle,0.9,,592,10.88,27179
+glove,item,2000,1,mu,each query >= r,0.9,,592,27.00,63549
+glove,item,2000,1,mu,fixed,0.95,,592,67.29,160651
+glove,item,2000,1,mu,per-query oracle,0.95,,592,19.38,47305
+glove,item,2000,1,mu,each query >= r,0.95,,592,57.71,130281
+glove,item,2000,1,mu,fixed,0.99,,592,191.00,425783
+glove,item,2000,1,mu,per-query oracle,0.99,,592,39.71,92305
+glove,item,2000,1,mu,each query >= r,0.99,,592,57.71,130281
+glove,item,2000,1,clairvoyant,fixed,0.9,,592,4.93,11176
+glove,item,2000,1,clairvoyant,per-query oracle,0.9,,592,3.75,8006
+glove,item,2000,1,clairvoyant,each query >= r,0.9,,592,3.96,8886
+glove,item,2000,1,clairvoyant,fixed,0.95,,592,6.28,14521
+glove,item,2000,1,clairvoyant,per-query oracle,0.95,,592,4.24,9448
+glove,item,2000,1,clairvoyant,each query >= r,0.95,,592,4.75,11242
+glove,item,2000,1,clairvoyant,fixed,0.99,,592,8.15,19186
+glove,item,2000,1,clairvoyant,per-query oracle,0.99,,592,4.64,10811
+glove,item,2000,1,clairvoyant,each query >= r,0.99,,592,4.75,11242
+glove,item,2000,1,pseudo_rate_11_100,fixed,0.9,,592,33.33,74183
+glove,item,2000,1,pseudo_rate_11_100,fixed,0.95,,592,62.27,138981
+glove,item,2000,1,pseudo_rate_11_100,fixed,0.99,,592,158.50,337686
+glove,item,2000,1,mupsi,fixed,0.9,3.5,592,23.09,52490
+glove,item,2000,1,mupsi,per-query oracle,0.9,3.5,592,8.87,20284
+glove,item,2000,1,mupsi,each query >= r,0.9,3.5,592,21.68,47001
+glove,item,2000,1,mupsi,fixed,0.95,4,592,51.44,111913
+glove,item,2000,1,mupsi,per-query oracle,0.95,4,592,15.65,34375
+glove,item,2000,1,mupsi,each query >= r,0.95,4,592,48.88,102373
+glove,item,2000,1,mupsi,fixed,0.99,3.5,592,156.50,329839
+glove,item,2000,1,mupsi,per-query oracle,0.99,3.5,592,32.56,69979
+glove,item,2000,1,mupsi,each query >= r,0.99,3.5,592,48.42,102506
+glove,item,2000,1,gauss_rate,fixed,0.9,,592,23.00,51679
+glove,item,2000,1,gauss_rate,fixed,0.95,,592,51.56,111273
+glove,item,2000,1,gauss_rate,fixed,0.99,,592,160.00,330649
+glove,item,2000,2,half_mupsi,fixed,0.9,3,592,25.61,59743
+glove,item,2000,2,half_split,fixed,0.9,3,592,26.43,61585
+glove,item,2000,2,half_clairvoyant,fixed,0.9,3,592,5.11,11779
+glove,item,2000,2,half_mupsi,fixed,0.95,3,592,57.54,130124
+glove,item,2000,2,half_split,fixed,0.95,3,592,58.06,131261
+glove,item,2000,2,half_clairvoyant,fixed,0.95,3,592,6.50,15272
+glove,item,2000,2,half_mupsi,fixed,0.99,3,592,180.00,385362
+glove,item,2000,2,half_split,fixed,0.99,3,592,180.33,386033
+glove,item,2000,2,half_clairvoyant,fixed,0.99,3,592,8.47,20259
+glove,item,2000,2,mu,fixed,0.9,,592,28.96,73389
+glove,item,2000,2,mu,per-query oracle,0.9,,592,10.36,26464
+glove,item,2000,2,mu,each query >= r,0.9,,592,27.25,65096
+glove,item,2000,2,mu,fixed,0.95,,592,66.92,163165
+glove,item,2000,2,mu,per-query oracle,0.95,,592,18.98,47154
+glove,item,2000,2,mu,each query >= r,0.95,,592,56.08,129086
+glove,item,2000,2,mu,fixed,0.99,,592,189.00,427720
+glove,item,2000,2,mu,per-query oracle,0.99,,592,39.28,93408
+glove,item,2000,2,mu,each query >= r,0.99,,592,56.08,129086
+glove,item,2000,2,clairvoyant,fixed,0.9,,592,4.90,11240
+glove,item,2000,2,clairvoyant,per-query oracle,0.9,,592,3.69,8020
+glove,item,2000,2,clairvoyant,each query >= r,0.9,,592,3.90,8921
+glove,item,2000,2,clairvoyant,fixed,0.95,,592,6.26,14679
+glove,item,2000,2,clairvoyant,per-query oracle,0.95,,592,4.19,9435
+glove,item,2000,2,clairvoyant,each query >= r,0.95,,592,4.69,11280
+glove,item,2000,2,clairvoyant,fixed,0.99,,592,8.29,19787
+glove,item,2000,2,clairvoyant,per-query oracle,0.99,,592,4.59,10844
+glove,item,2000,2,clairvoyant,each query >= r,0.99,,592,4.69,11280
+glove,item,2000,2,pseudo_rate_11_100,fixed,0.9,,592,33.21,75309
+glove,item,2000,2,pseudo_rate_11_100,fixed,0.95,,592,62.27,141240
+glove,item,2000,2,pseudo_rate_11_100,fixed,0.99,,592,156.33,337680
+glove,item,2000,2,mupsi,fixed,0.9,3,592,21.94,51484
+glove,item,2000,2,mupsi,per-query oracle,0.9,3,592,8.59,20193
+glove,item,2000,2,mupsi,each query >= r,0.9,3,592,21.56,47853
+glove,item,2000,2,mupsi,fixed,0.95,3,592,50.75,115398
+glove,item,2000,2,mupsi,per-query oracle,0.95,3,592,15.02,34331
+glove,item,2000,2,mupsi,each query >= r,0.95,3,592,46.18,100155
+glove,item,2000,2,mupsi,fixed,0.99,4,592,154.50,326180
+glove,item,2000,2,mupsi,per-query oracle,0.99,4,592,31.62,68132
+glove,item,2000,2,mupsi,each query >= r,0.99,4,592,46.91,99457
+glove,item,2000,2,gauss_rate,fixed,0.9,,592,22.12,51201
+glove,item,2000,2,gauss_rate,fixed,0.95,,592,52.50,115045
+glove,item,2000,2,gauss_rate,fixed,0.99,,592,156.00,322898
+glove,item,4000,0,half_mupsi,fixed,0.9,3,296,17.50,77816
+glove,item,4000,0,half_split,fixed,0.9,3,296,18.14,80643
+glove,item,4000,0,half_clairvoyant,fixed,0.9,3,296,4.68,20625
+glove,item,4000,0,half_mupsi,fixed,0.95,3,296,35.51,155310
+glove,item,4000,0,half_split,fixed,0.95,3,296,36.10,157862
+glove,item,4000,0,half_clairvoyant,fixed,0.95,3,296,6.05,26976
+glove,item,4000,0,half_mupsi,fixed,0.99,3,296,99.97,424470
+glove,item,4000,0,half_split,fixed,0.99,3,296,99.25,421504
+glove,item,4000,0,half_clairvoyant,fixed,0.99,3,296,8.09,36555
+glove,item,4000,0,mu,fixed,0.9,,296,19.52,92000
+glove,item,4000,0,mu,per-query oracle,0.9,,296,7.43,35078
+glove,item,4000,0,mu,each query >= r,0.9,,296,16.77,76296
+glove,item,4000,0,mu,fixed,0.95,,296,40.38,185537
+glove,item,4000,0,mu,per-query oracle,0.95,,296,12.40,57756
+glove,item,4000,0,mu,each query >= r,0.95,,296,34.77,154604
+glove,item,4000,0,mu,fixed,0.99,,296,109.50,479797
+glove,item,4000,0,mu,per-query oracle,0.99,,296,24.63,111402
+glove,item,4000,0,mu,each query >= r,0.99,,296,34.77,154604
+glove,item,4000,0,clairvoyant,fixed,0.9,,296,4.38,19278
+glove,item,4000,0,clairvoyant,per-query oracle,0.9,,296,3.28,13649
+glove,item,4000,0,clairvoyant,each query >= r,0.9,,296,3.53,15383
+glove,item,4000,0,clairvoyant,fixed,0.95,,296,5.74,25548
+glove,item,4000,0,clairvoyant,per-query oracle,0.95,,296,3.78,16144
+glove,item,4000,0,clairvoyant,each query >= r,0.95,,296,4.28,19622
+glove,item,4000,0,clairvoyant,fixed,0.99,,296,7.87,35457
+glove,item,4000,0,clairvoyant,per-query oracle,0.99,,296,4.18,18786
+glove,item,4000,0,clairvoyant,each query >= r,0.99,,296,4.28,19622
+glove,item,4000,0,pseudo_rate_11_100,fixed,0.9,,296,18.43,79794
+glove,item,4000,0,pseudo_rate_11_100,fixed,0.95,,296,40.71,177682
+glove,item,4000,0,pseudo_rate_11_100,fixed,0.99,,296,97.33,413905
+glove,item,4000,0,mupsi,fixed,0.9,3,296,15.42,68846
+glove,item,4000,0,mupsi,per-query oracle,0.9,3,296,6.27,27956
+glove,item,4000,0,mupsi,each query >= r,0.9,3,296,14.17,61658
+glove,item,4000,0,mupsi,fixed,0.95,3,296,32.64,143045
+glove,item,4000,0,mupsi,per-query oracle,0.95,3,296,10.27,45265
+glove,item,4000,0,mupsi,each query >= r,0.95,3,296,29.06,124461
+glove,item,4000,0,mupsi,fixed,0.99,2.5,296,95.33,408105
+glove,item,4000,0,mupsi,per-query oracle,0.99,2.5,296,20.39,89014
+glove,item,4000,0,mupsi,each query >= r,0.99,2.5,296,29.30,126432
+glove,item,4000,0,gauss_rate,fixed,0.9,,296,15.43,68153
+glove,item,4000,0,gauss_rate,fixed,0.95,,296,33.79,144334
+glove,item,4000,0,gauss_rate,fixed,0.99,,296,101.00,415683
+glove,item,4000,0,sub16max,fixed,0.9,,4736,15.94,68371
+glove,item,4000,0,sub16max,fixed,0.95,,4736,34.12,144695
+glove,item,4000,0,sub16max,fixed,0.99,,4736,93.80,383448
+glove,item,4000,0,sub16_gauss_rate,fixed,0.9,,4736,14.04,59880
+glove,item,4000,0,sub16_gauss_rate,fixed,0.95,,4736,29.33,123605
+glove,item,4000,0,sub16_gauss_rate,fixed,0.99,,4736,86.60,354283
+glove,item,4000,0,glm_mu_sigma,fixed,0.9,,296,15.96,68758
+glove,item,4000,0,glm_mu_sigma,fixed,0.95,,296,33.38,140748
+glove,item,4000,0,glm_mu_sigma,fixed,0.99,,296,100.67,412705
+glove,item,4000,0,glm_+prop,fixed,0.9,,296,15.55,66721
+glove,item,4000,0,glm_+prop,fixed,0.95,,296,31.95,133873
+glove,item,4000,0,glm_+prop,fixed,0.99,,296,99.33,405740
+glove,item,4000,0,glm_+sub16,fixed,0.9,,4736,14.58,63223
+glove,item,4000,0,glm_+sub16,fixed,0.95,,4736,30.76,130263
+glove,item,4000,0,glm_+sub16,fixed,0.99,,4736,89.75,368348
+glove,item,4000,0,glm_+prop+sub16,fixed,0.9,,4736,14.11,60959
+glove,item,4000,0,glm_+prop+sub16,fixed,0.95,,4736,30.08,126654
+glove,item,4000,0,glm_+prop+sub16,fixed,0.99,,4736,91.50,374012
+glove,item,4000,0,mupsi+prop,fixed,0.9,3,296,15.42,68846
+glove,item,4000,0,mupsi+prop,fixed,0.95,3,296,32.64,143045
+glove,item,4000,0,mupsi+prop,fixed,0.99,2.5,296,96.60,410599
+glove,item,4000,1,half_mupsi,fixed,0.9,3.5,296,17.45,77948
+glove,item,4000,1,half_split,fixed,0.9,3.5,296,17.70,79053
+glove,item,4000,1,half_clairvoyant,fixed,0.9,3.5,296,4.68,20811
+glove,item,4000,1,half_mupsi,fixed,0.95,3.5,296,36.36,158461
+glove,item,4000,1,half_split,fixed,0.95,3.5,296,36.27,158092
+glove,item,4000,1,half_clairvoyant,fixed,0.95,3.5,296,6.01,27057
+glove,item,4000,1,half_mupsi,fixed,0.99,3.5,296,100.70,423730
+glove,item,4000,1,half_split,fixed,0.99,3.5,296,99.13,417425
+glove,item,4000,1,half_clairvoyant,fixed,0.99,3.5,296,7.98,36437
+glove,item,4000,1,mu,fixed,0.9,,296,18.87,89889
+glove,item,4000,1,mu,per-query oracle,0.9,,296,7.13,33831
+glove,item,4000,1,mu,each query >= r,0.9,,296,16.37,74686
+glove,item,4000,1,mu,fixed,0.95,,296,39.07,180736
+glove,item,4000,1,mu,per-query oracle,0.95,,296,11.73,54839
+glove,item,4000,1,mu,each query >= r,0.95,,296,32.64,144790
+glove,item,4000,1,mu,fixed,0.99,,296,111.50,486632
+glove,item,4000,1,mu,per-query oracle,0.99,,296,22.93,104068
+glove,item,4000,1,mu,each query >= r,0.99,,296,32.64,144790
+glove,item,4000,1,clairvoyant,fixed,0.9,,296,4.39,19676
+glove,item,4000,1,clairvoyant,per-query oracle,0.9,,296,3.29,13834
+glove,item,4000,1,clairvoyant,each query >= r,0.9,,296,3.58,15720
+glove,item,4000,1,clairvoyant,fixed,0.95,,296,5.71,25913
+glove,item,4000,1,clairvoyant,per-query oracle,0.95,,296,3.79,16418
+glove,item,4000,1,clairvoyant,each query >= r,0.95,,296,4.29,19837
+glove,item,4000,1,clairvoyant,fixed,0.99,,296,7.83,35944
+glove,item,4000,1,clairvoyant,per-query oracle,0.99,,296,4.19,18963
+glove,item,4000,1,clairvoyant,each query >= r,0.99,,296,4.29,19837
+glove,item,4000,1,pseudo_rate_11_100,fixed,0.9,,296,18.39,79759
+glove,item,4000,1,pseudo_rate_11_100,fixed,0.95,,296,39.81,174156
+glove,item,4000,1,pseudo_rate_11_100,fixed,0.99,,296,93.33,396848
+glove,item,4000,1,mupsi,fixed,0.9,3,296,15.27,69081
+glove,item,4000,1,mupsi,per-query oracle,0.9,3,296,6.16,27945
+glove,item,4000,1,mupsi,each query >= r,0.9,3,296,13.45,58629
+glove,item,4000,1,mupsi,fixed,0.95,3.5,296,32.06,140266
+glove,item,4000,1,mupsi,per-query oracle,0.95,3.5,296,10.03,44242
+glove,item,4000,1,mupsi,each query >= r,0.95,3.5,296,27.64,117441
+glove,item,4000,1,mupsi,fixed,0.99,4,296,91.20,382762
+glove,item,4000,1,mupsi,per-query oracle,0.99,4,296,19.45,83129
+glove,item,4000,1,mupsi,each query >= r,0.99,4,296,27.95,117949
+glove,item,4000,1,gauss_rate,fixed,0.9,,296,15.34,68734
+glove,item,4000,1,gauss_rate,fixed,0.95,,296,32.57,140465
+glove,item,4000,1,gauss_rate,fixed,0.99,,296,90.33,377382
+glove,item,4000,2,half_mupsi,fixed,0.9,4,296,18.18,80537
+glove,item,4000,2,half_split,fixed,0.9,4,296,18.50,82106
+glove,item,4000,2,half_clairvoyant,fixed,0.9,4,296,4.60,20519
+glove,item,4000,2,half_mupsi,fixed,0.95,4,296,36.85,159811
+glove,item,4000,2,half_split,fixed,0.95,4,296,37.09,160948
+glove,item,4000,2,half_clairvoyant,fixed,0.95,4,296,5.95,26811
+glove,item,4000,2,half_mupsi,fixed,0.99,4,296,104.97,438450
+glove,item,4000,2,half_split,fixed,0.99,4,296,105.17,439255
+glove,item,4000,2,half_clairvoyant,fixed,0.99,4,296,7.93,36138
+glove,item,4000,2,mu,fixed,0.9,,296,18.97,91890
+glove,item,4000,2,mu,per-query oracle,0.9,,296,7.13,34409
+glove,item,4000,2,mu,each query >= r,0.9,,296,16.23,74669
+glove,item,4000,2,mu,fixed,0.95,,296,38.15,179473
+glove,item,4000,2,mu,per-query oracle,0.95,,296,11.83,55892
+glove,item,4000,2,mu,each query >= r,0.95,,296,32.49,145217
+glove,item,4000,2,mu,fixed,0.99,,296,107.00,472396
+glove,item,4000,2,mu,per-query oracle,0.99,,296,22.51,103075
+glove,item,4000,2,mu,each query >= r,0.99,,296,32.49,145217
+glove,item,4000,2,clairvoyant,fixed,0.9,,296,4.29,19211
+glove,item,4000,2,clairvoyant,per-query oracle,0.9,,296,3.26,13723
+glove,item,4000,2,clairvoyant,each query >= r,0.9,,296,3.50,15509
+glove,item,4000,2,clairvoyant,fixed,0.95,,296,5.66,25749
+glove,item,4000,2,clairvoyant,per-query oracle,0.95,,296,3.76,16347
+glove,item,4000,2,clairvoyant,each query >= r,0.95,,296,4.26,19733
+glove,item,4000,2,clairvoyant,fixed,0.99,,296,7.78,35796
+glove,item,4000,2,clairvoyant,per-query oracle,0.99,,296,4.16,18894
+glove,item,4000,2,clairvoyant,each query >= r,0.99,,296,4.26,19733
+glove,item,4000,2,pseudo_rate_11_100,fixed,0.9,,296,17.38,76282
+glove,item,4000,2,pseudo_rate_11_100,fixed,0.95,,296,38.87,171545
+glove,item,4000,2,pseudo_rate_11_100,fixed,0.99,,296,91.00,388856
+glove,item,4000,2,mupsi,fixed,0.9,2.5,296,15.22,70056
+glove,item,4000,2,mupsi,per-query oracle,0.9,2.5,296,6.10,28010
+glove,item,4000,2,mupsi,each query >= r,0.9,2.5,296,13.47,59407
+glove,item,4000,2,mupsi,fixed,0.95,4,296,32.31,140584
+glove,item,4000,2,mupsi,per-query oracle,0.95,4,296,10.41,45383
+glove,item,4000,2,mupsi,each query >= r,0.95,4,296,28.50,120391
+glove,item,4000,2,mupsi,fixed,0.99,3.5,296,91.25,386229
+glove,item,4000,2,mupsi,per-query oracle,0.99,3.5,296,19.22,82904
+glove,item,4000,2,mupsi,each query >= r,0.99,3.5,296,28.11,119656
+glove,item,4000,2,gauss_rate,fixed,0.9,,296,15.42,69314
+glove,item,4000,2,gauss_rate,fixed,0.95,,296,32.04,138491
+glove,item,4000,2,gauss_rate,fixed,0.99,,296,94.00,391318
+glove,item,8000,0,half_mupsi,fixed,0.9,3,148,11.65,103808
+glove,item,8000,0,half_split,fixed,0.9,3,148,11.75,104603
+glove,item,8000,0,half_clairvoyant,fixed,0.9,3,148,4.00,35050
+glove,item,8000,0,half_mupsi,fixed,0.95,3,148,22.97,202900
+glove,item,8000,0,half_split,fixed,0.95,3,148,22.45,198293
+glove,item,8000,0,half_clairvoyant,fixed,0.95,3,148,5.39,47850
+glove,item,8000,0,half_mupsi,fixed,0.99,3,148,56.33,492273
+glove,item,8000,0,half_split,fixed,0.99,3,148,54.79,479135
+glove,item,8000,0,half_clairvoyant,fixed,0.99,3,148,7.60,68195
+glove,item,8000,0,mu,fixed,0.9,,148,13.05,121740
+glove,item,8000,0,mu,per-query oracle,0.9,,148,5.22,48796
+glove,item,8000,0,mu,each query >= r,0.9,,148,10.91,100702
+glove,item,8000,0,mu,fixed,0.95,,148,26.21,240952
+glove,item,8000,0,mu,per-query oracle,0.95,,148,8.37,77689
+glove,item,8000,0,mu,each query >= r,0.95,,148,20.84,187917
+glove,item,8000,0,mu,fixed,0.99,,148,65.25,581265
+glove,item,8000,0,mu,per-query oracle,0.99,,148,15.26,139736
+glove,item,8000,0,mu,each query >= r,0.99,,148,20.84,187917
+glove,item,8000,0,clairvoyant,fixed,0.9,,148,3.78,33068
+glove,item,8000,0,clairvoyant,per-query oracle,0.9,,148,2.91,24381
+glove,item,8000,0,clairvoyant,each query >= r,0.9,,148,3.20,28231
+glove,item,8000,0,clairvoyant,fixed,0.95,,148,5.09,45062
+glove,item,8000,0,clairvoyant,per-query oracle,0.95,,148,3.39,29283
+glove,item,8000,0,clairvoyant,each query >= r,0.95,,148,3.89,35697
+glove,item,8000,0,clairvoyant,fixed,0.99,,148,7.27,65182
+glove,item,8000,0,clairvoyant,per-query oracle,0.99,,148,3.79,34214
+glove,item,8000,0,clairvoyant,each query >= r,0.99,,148,3.89,35697
+glove,item,8000,0,pseudo_rate_11_100,fixed,0.9,,148,9.95,86769
+glove,item,8000,0,pseudo_rate_11_100,fixed,0.95,,148,22.31,195440
+glove,item,8000,0,pseudo_rate_11_100,fixed,0.99,,148,54.89,480270
+glove,item,8000,0,mupsi,fixed,0.9,3,148,10.83,96684
+glove,item,8000,0,mupsi,per-query oracle,0.9,3,148,4.59,41382
+glove,item,8000,0,mupsi,each query >= r,0.9,3,148,9.32,84057
+glove,item,8000,0,mupsi,fixed,0.95,3,148,21.42,189297
+glove,item,8000,0,mupsi,per-query oracle,0.95,3,148,7.24,65038
+glove,item,8000,0,mupsi,each query >= r,0.95,3,148,18.01,159399
+glove,item,8000,0,mupsi,fixed,0.99,3.5,148,53.80,468227
+glove,item,8000,0,mupsi,per-query oracle,0.99,3.5,148,13.23,117892
+glove,item,8000,0,mupsi,each query >= r,0.99,3.5,148,18.10,159291
+glove,item,8000,0,gauss_rate,fixed,0.9,,148,11.11,97898
+glove,item,8000,0,gauss_rate,fixed,0.95,,148,21.89,190642
+glove,item,8000,0,gauss_rate,fixed,0.99,,148,54.80,471926
+glove,item,8000,0,sub16max,fixed,0.9,,2368,10.98,94750
+glove,item,8000,0,sub16max,fixed,0.95,,2368,21.00,180136
+glove,item,8000,0,sub16max,fixed,0.99,,2368,54.75,473306
+glove,item,8000,0,sub16_gauss_rate,fixed,0.9,,2368,9.79,84184
+glove,item,8000,0,sub16_gauss_rate,fixed,0.95,,2368,18.61,159287
+glove,item,8000,0,sub16_gauss_rate,fixed,0.99,,2368,52.40,444024
+glove,item,8000,0,glm_mu_sigma,fixed,0.9,,148,11.14,96104
+glove,item,8000,0,glm_mu_sigma,fixed,0.95,,148,22.25,189738
+glove,item,8000,0,glm_mu_sigma,fixed,0.99,,148,54.75,463296
+glove,item,8000,0,glm_+prop,fixed,0.9,,148,10.63,91872
+glove,item,8000,0,glm_+prop,fixed,0.95,,148,20.32,173452
+glove,item,8000,0,glm_+prop,fixed,0.99,,148,53.83,455907
+glove,item,8000,0,glm_+sub16,fixed,0.9,,2368,10.05,87418
+glove,item,8000,0,glm_+sub16,fixed,0.95,,2368,20.33,174090
+glove,item,8000,0,glm_+sub16,fixed,0.99,,2368,53.00,448992
+glove,item,8000,0,glm_+prop+sub16,fixed,0.9,,2368,9.78,84952
+glove,item,8000,0,glm_+prop+sub16,fixed,0.95,,2368,18.94,162074
+glove,item,8000,0,glm_+prop+sub16,fixed,0.99,,2368,52.50,444877
+glove,item,8000,0,mupsi+prop,fixed,0.9,3,148,10.83,96684
+glove,item,8000,0,mupsi+prop,fixed,0.95,3,148,21.42,189297
+glove,item,8000,0,mupsi+prop,fixed,0.99,3.5,148,53.80,470727
+glove,item,8000,1,half_mupsi,fixed,0.9,3,148,11.18,102288
+glove,item,8000,1,half_split,fixed,0.9,3,148,11.76,107464
+glove,item,8000,1,half_clairvoyant,fixed,0.9,3,148,3.91,35174
+glove,item,8000,1,half_mupsi,fixed,0.95,3,148,22.16,199649
+glove,item,8000,1,half_split,fixed,0.95,3,148,22.01,198364
+glove,item,8000,1,half_clairvoyant,fixed,0.95,3,148,5.24,47640
+glove,item,8000,1,half_mupsi,fixed,0.99,3,148,56.20,495031
+glove,item,8000,1,half_split,fixed,0.99,3,148,55.56,489581
+glove,item,8000,1,half_clairvoyant,fixed,0.99,3,148,7.44,68290
+glove,item,8000,1,mu,fixed,0.9,,148,12.29,119529
+glove,item,8000,1,mu,per-query oracle,0.9,,148,4.85,46818
+glove,item,8000,1,mu,each query >= r,0.9,,148,10.14,95951
+glove,item,8000,1,mu,fixed,0.95,,148,24.33,231855
+glove,item,8000,1,mu,per-query oracle,0.95,,148,7.93,75842
+glove,item,8000,1,mu,each query >= r,0.95,,148,20.41,187901
+glove,item,8000,1,mu,fixed,0.99,,148,62.33,565968
+glove,item,8000,1,mu,per-query oracle,0.99,,148,14.80,138722
+glove,item,8000,1,mu,each query >= r,0.99,,148,20.41,187901
+glove,item,8000,1,clairvoyant,fixed,0.9,,148,3.71,33250
+glove,item,8000,1,clairvoyant,per-query oracle,0.9,,148,2.85,24272
+glove,item,8000,1,clairvoyant,each query >= r,0.9,,148,3.15,28245
+glove,item,8000,1,clairvoyant,fixed,0.95,,148,4.98,45140
+glove,item,8000,1,clairvoyant,per-query oracle,0.95,,148,3.35,29452
+glove,item,8000,1,clairvoyant,each query >= r,0.95,,148,3.85,36093
+glove,item,8000,1,clairvoyant,fixed,0.99,,148,7.20,65888
+glove,item,8000,1,clairvoyant,per-query oracle,0.99,,148,3.75,34520
+glove,item,8000,1,clairvoyant,each query >= r,0.99,,148,3.85,36093
+glove,item,8000,1,pseudo_rate_11_100,fixed,0.9,,148,9.80,86838
+glove,item,8000,1,pseudo_rate_11_100,fixed,0.95,,148,22.06,196926
+glove,item,8000,1,pseudo_rate_11_100,fixed,0.99,,148,55.00,485139
+glove,item,8000,1,mupsi,fixed,0.9,3,148,10.15,92902
+glove,item,8000,1,mupsi,per-query oracle,0.9,3,148,4.38,40207
+glove,item,8000,1,mupsi,each query >= r,0.9,3,148,8.98,81803
+glove,item,8000,1,mupsi,fixed,0.95,3,148,20.68,186457
+glove,item,8000,1,mupsi,per-query oracle,0.95,3,148,6.93,63185
+glove,item,8000,1,mupsi,each query >= r,0.95,3,148,17.72,158228
+glove,item,8000,1,mupsi,fixed,0.99,3,148,54.29,478768
+glove,item,8000,1,mupsi,per-query oracle,0.99,3,148,12.79,115605
+glove,item,8000,1,mupsi,each query >= r,0.99,3,148,17.72,158228
+glove,item,8000,1,gauss_rate,fixed,0.9,,148,10.28,92671
+glove,item,8000,1,gauss_rate,fixed,0.95,,148,21.32,186212
+glove,item,8000,1,gauss_rate,fixed,0.99,,148,55.60,475673
+glove,item,8000,2,half_mupsi,fixed,0.9,4,148,12.22,104788
+glove,item,8000,2,half_split,fixed,0.9,4,148,12.47,107344
+glove,item,8000,2,half_clairvoyant,fixed,0.9,4,148,4.00,34500
+glove,item,8000,2,half_mupsi,fixed,0.95,4,148,23.71,202026
+glove,item,8000,2,half_split,fixed,0.95,4,148,23.35,199235
+glove,item,8000,2,half_clairvoyant,fixed,0.95,4,148,5.34,46368
+glove,item,8000,2,half_mupsi,fixed,0.99,4,148,58.07,490164
+glove,item,8000,2,half_split,fixed,0.99,4,148,57.58,486189
+glove,item,8000,2,half_clairvoyant,fixed,0.99,4,148,7.52,65501
+glove,item,8000,2,mu,fixed,0.9,,148,12.93,119514
+glove,item,8000,2,mu,per-query oracle,0.9,,148,5.12,47391
+glove,item,8000,2,mu,each query >= r,0.9,,148,10.71,97072
+glove,item,8000,2,mu,fixed,0.95,,148,24.86,225580
+glove,item,8000,2,mu,per-query oracle,0.95,,148,8.07,74113
+glove,item,8000,2,mu,each query >= r,0.95,,148,20.35,180537
+glove,item,8000,2,mu,fixed,0.99,,148,59.67,523934
+glove,item,8000,2,mu,per-query oracle,0.99,,148,14.86,133600
+glove,item,8000,2,mu,each query >= r,0.99,,148,20.35,180537
+glove,item,8000,2,clairvoyant,fixed,0.9,,148,3.78,32835
+glove,item,8000,2,clairvoyant,per-query oracle,0.9,,148,2.89,23978
+glove,item,8000,2,clairvoyant,each query >= r,0.9,,148,3.19,27685
+glove,item,8000,2,clairvoyant,fixed,0.95,,148,4.99,43737
+glove,item,8000,2,clairvoyant,per-query oracle,0.95,,148,3.39,28782
+glove,item,8000,2,clairvoyant,each query >= r,0.95,,148,3.89,35236
+glove,item,8000,2,clairvoyant,fixed,0.99,,148,7.14,63004
+glove,item,8000,2,clairvoyant,per-query oracle,0.99,,148,3.79,33599
+glove,item,8000,2,clairvoyant,each query >= r,0.99,,148,3.89,35236
+glove,item,8000,2,pseudo_rate_11_100,fixed,0.9,,148,9.81,84146
+glove,item,8000,2,pseudo_rate_11_100,fixed,0.95,,148,23.20,199670
+glove,item,8000,2,pseudo_rate_11_100,fixed,0.99,,148,53.00,454372
+glove,item,8000,2,mupsi,fixed,0.9,3,148,10.60,92736
+glove,item,8000,2,mupsi,per-query oracle,0.9,3,148,4.51,39944
+glove,item,8000,2,mupsi,each query >= r,0.9,3,148,9.23,80697
+glove,item,8000,2,mupsi,fixed,0.95,4,148,21.50,183081
+glove,item,8000,2,mupsi,per-query oracle,0.95,4,148,7.28,62770
+glove,item,8000,2,mupsi,each query >= r,0.95,4,148,17.90,152569
+glove,item,8000,2,mupsi,fixed,0.99,3.5,148,53.57,455682
+glove,item,8000,2,mupsi,per-query oracle,0.99,3.5,148,12.89,111465
+glove,item,8000,2,mupsi,each query >= r,0.99,3.5,148,17.75,152248
+glove,item,8000,2,gauss_rate,fixed,0.9,,148,10.78,93075
+glove,item,8000,2,gauss_rate,fixed,0.95,,148,21.40,180777
+glove,item,8000,2,gauss_rate,fixed,0.99,,148,55.00,462277
+yahoo,item,1000,0,half_mupsi,fixed,0.9,3.5,677,9.03,9217
+yahoo,item,1000,0,half_split,fixed,0.9,3.5,677,9.74,10033
+yahoo,item,1000,0,half_clairvoyant,fixed,0.9,3.5,677,3.77,3912
+yahoo,item,1000,0,half_mupsi,fixed,0.95,3.5,677,19.03,19176
+yahoo,item,1000,0,half_split,fixed,0.95,3.5,677,19.07,19277
+yahoo,item,1000,0,half_clairvoyant,fixed,0.95,3.5,677,4.91,5127
+yahoo,item,1000,0,half_mupsi,fixed,0.99,3.5,677,73.95,73140
+yahoo,item,1000,0,half_split,fixed,0.99,3.5,677,74.25,73444
+yahoo,item,1000,0,half_clairvoyant,fixed,0.99,3.5,677,6.96,7267
+yahoo,item,1000,0,mu,fixed,0.9,,677,9.82,10382
+yahoo,item,1000,0,mu,per-query oracle,0.9,,677,4.35,4655
+yahoo,item,1000,0,mu,each query >= r,0.9,,677,10.85,11165
+yahoo,item,1000,0,mu,fixed,0.95,,677,20.42,21216
+yahoo,item,1000,0,mu,per-query oracle,0.95,,677,6.98,7369
+yahoo,item,1000,0,mu,each query >= r,0.95,,677,24.59,24868
+yahoo,item,1000,0,mu,fixed,0.99,,677,87.33,88041
+yahoo,item,1000,0,mu,per-query oracle,0.99,,677,14.37,14760
+yahoo,item,1000,0,mu,each query >= r,0.99,,677,24.59,24868
+yahoo,item,1000,0,clairvoyant,fixed,0.9,,677,3.56,3702
+yahoo,item,1000,0,clairvoyant,per-query oracle,0.9,,677,2.86,2869
+yahoo,item,1000,0,clairvoyant,each query >= r,0.9,,677,3.11,3258
+yahoo,item,1000,0,clairvoyant,fixed,0.95,,677,4.74,4961
+yahoo,item,1000,0,clairvoyant,per-query oracle,0.95,,677,3.36,3446
+yahoo,item,1000,0,clairvoyant,each query >= r,0.95,,677,3.86,4215
+yahoo,item,1000,0,clairvoyant,fixed,0.99,,677,6.89,7206
+yahoo,item,1000,0,clairvoyant,per-query oracle,0.99,,677,3.76,4025
+yahoo,item,1000,0,clairvoyant,each query >= r,0.99,,677,3.86,4215
+yahoo,item,1000,0,pseudo_rate_11_100,fixed,0.9,,677,8.75,8977
+yahoo,item,1000,0,pseudo_rate_11_100,fixed,0.95,,677,21.09,21402
+yahoo,item,1000,0,pseudo_rate_11_100,fixed,0.99,,677,63.00,62805
+yahoo,item,1000,0,mupsi,fixed,0.9,2.5,677,7.78,8046
+yahoo,item,1000,0,mupsi,per-query oracle,0.9,2.5,677,3.85,4045
+yahoo,item,1000,0,mupsi,each query >= r,0.9,2.5,677,9.05,9147
+yahoo,item,1000,0,mupsi,fixed,0.95,3.5,677,16.47,16640
+yahoo,item,1000,0,mupsi,per-query oracle,0.95,3.5,677,6.14,6300
+yahoo,item,1000,0,mupsi,each query >= r,0.95,3.5,677,20.55,20356
+yahoo,item,1000,0,mupsi,fixed,0.99,3,677,63.00,62551
+yahoo,item,1000,0,mupsi,per-query oracle,0.99,3,677,12.27,12320
+yahoo,item,1000,0,mupsi,each query >= r,0.99,3,677,20.44,20301
+yahoo,item,1000,0,gauss_rate,fixed,0.9,,677,7.83,8065
+yahoo,item,1000,0,gauss_rate,fixed,0.95,,677,16.60,16691
+yahoo,item,1000,0,gauss_rate,fixed,0.99,,677,63.00,62089
+yahoo,item,1000,0,sub16max,fixed,0.9,,10832,7.15,7283
+yahoo,item,1000,0,sub16max,fixed,0.95,,10832,14.43,14464
+yahoo,item,1000,0,sub16max,fixed,0.99,,10832,51.67,50277
+yahoo,item,1000,0,sub16_gauss_rate,fixed,0.9,,10832,6.52,6590
+yahoo,item,1000,0,sub16_gauss_rate,fixed,0.95,,10832,12.94,12784
+yahoo,item,1000,0,sub16_gauss_rate,fixed,0.99,,10832,45.50,44104
+yahoo,item,1000,0,glm_mu_sigma,fixed,0.9,,677,7.94,8078
+yahoo,item,1000,0,glm_mu_sigma,fixed,0.95,,677,16.74,16710
+yahoo,item,1000,0,glm_mu_sigma,fixed,0.99,,677,65.00,63615
+yahoo,item,1000,0,glm_+prop,fixed,0.9,,677,7.92,8048
+yahoo,item,1000,0,glm_+prop,fixed,0.95,,677,16.73,16710
+yahoo,item,1000,0,glm_+prop,fixed,0.99,,677,63.75,62408
+yahoo,item,1000,0,glm_+sub16,fixed,0.9,,10832,6.80,6953
+yahoo,item,1000,0,glm_+sub16,fixed,0.95,,10832,13.57,13566
+yahoo,item,1000,0,glm_+sub16,fixed,0.99,,10832,49.75,48486
+yahoo,item,1000,0,glm_+prop+sub16,fixed,0.9,,10832,6.80,6955
+yahoo,item,1000,0,glm_+prop+sub16,fixed,0.95,,10832,13.55,13542
+yahoo,item,1000,0,glm_+prop+sub16,fixed,0.99,,10832,49.67,48401
+yahoo,item,1000,0,mupsi+prop,fixed,0.9,2.5,677,7.92,8118
+yahoo,item,1000,0,mupsi+prop,fixed,0.95,3.5,677,16.47,16640
+yahoo,item,1000,0,mupsi+prop,fixed,0.99,3,677,63.50,62939
+yahoo,item,1000,1,half_mupsi,fixed,0.9,3,677,8.51,8822
+yahoo,item,1000,1,half_split,fixed,0.9,3,677,9.51,9937
+yahoo,item,1000,1,half_clairvoyant,fixed,0.9,3,677,3.79,3980
+yahoo,item,1000,1,half_mupsi,fixed,0.95,3,677,18.00,18269
+yahoo,item,1000,1,half_split,fixed,0.95,3,677,18.40,18715
+yahoo,item,1000,1,half_clairvoyant,fixed,0.95,3,677,4.92,5192
+yahoo,item,1000,1,half_mupsi,fixed,0.99,3,677,72.75,71723
+yahoo,item,1000,1,half_split,fixed,0.99,3,677,72.67,71652
+yahoo,item,1000,1,half_clairvoyant,fixed,0.99,3,677,6.94,7317
+yahoo,item,1000,1,mu,fixed,0.9,,677,9.61,10292
+yahoo,item,1000,1,mu,per-query oracle,0.9,,677,4.37,4707
+yahoo,item,1000,1,mu,each query >= r,0.9,,677,11.95,12228
+yahoo,item,1000,1,mu,fixed,0.95,,677,19.84,20694
+yahoo,item,1000,1,mu,per-query oracle,0.95,,677,7.00,7442
+yahoo,item,1000,1,mu,each query >= r,0.95,,677,25.49,25767
+yahoo,item,1000,1,mu,fixed,0.99,,677,94.50,94969
+yahoo,item,1000,1,mu,per-query oracle,0.99,,677,15.06,15475
+yahoo,item,1000,1,mu,each query >= r,0.99,,677,25.49,25767
+yahoo,item,1000,1,clairvoyant,fixed,0.9,,677,3.54,3728
+yahoo,item,1000,1,clairvoyant,per-query oracle,0.9,,677,2.88,2905
+yahoo,item,1000,1,clairvoyant,each query >= r,0.9,,677,3.11,3273
+yahoo,item,1000,1,clairvoyant,fixed,0.95,,677,4.69,4950
+yahoo,item,1000,1,clairvoyant,per-query oracle,0.95,,677,3.36,3468
+yahoo,item,1000,1,clairvoyant,each query >= r,0.95,,677,3.86,4232
+yahoo,item,1000,1,clairvoyant,fixed,0.99,,677,6.81,7174
+yahoo,item,1000,1,clairvoyant,per-query oracle,0.99,,677,3.76,4041
+yahoo,item,1000,1,clairvoyant,each query >= r,0.99,,677,3.86,4232
+yahoo,item,1000,1,pseudo_rate_11_100,fixed,0.9,,677,8.43,8692
+yahoo,item,1000,1,pseudo_rate_11_100,fixed,0.95,,677,19.81,20131
+yahoo,item,1000,1,pseudo_rate_11_100,fixed,0.99,,677,64.67,64055
+yahoo,item,1000,1,mupsi,fixed,0.9,3,677,7.74,8042
+yahoo,item,1000,1,mupsi,per-query oracle,0.9,3,677,3.88,4083
+yahoo,item,1000,1,mupsi,each query >= r,0.9,3,677,9.27,9313
+yahoo,item,1000,1,mupsi,fixed,0.95,3,677,16.26,16543
+yahoo,item,1000,1,mupsi,per-query oracle,0.95,3,677,6.15,6334
+yahoo,item,1000,1,mupsi,each query >= r,0.95,3,677,20.62,20410
+yahoo,item,1000,1,mupsi,fixed,0.99,4,677,62.33,61291
+yahoo,item,1000,1,mupsi,per-query oracle,0.99,4,677,12.63,12586
+yahoo,item,1000,1,mupsi,each query >= r,0.99,4,677,20.83,20478
+yahoo,item,1000,1,gauss_rate,fixed,0.9,,677,7.77,8030
+yahoo,item,1000,1,gauss_rate,fixed,0.95,,677,16.39,16602
+yahoo,item,1000,1,gauss_rate,fixed,0.99,,677,63.25,61785
+yahoo,item,1000,2,half_mupsi,fixed,0.9,3.5,677,9.28,9407
+yahoo,item,1000,2,half_split,fixed,0.9,3.5,677,9.99,10201
+yahoo,item,1000,2,half_clairvoyant,fixed,0.9,3.5,677,3.83,3927
+yahoo,item,1000,2,half_mupsi,fixed,0.95,3.5,677,19.29,19207
+yahoo,item,1000,2,half_split,fixed,0.95,3.5,677,19.37,19348
+yahoo,item,1000,2,half_clairvoyant,fixed,0.95,3.5,677,4.97,5133
+yahoo,item,1000,2,half_mupsi,fixed,0.99,3.5,677,80.00,78433
+yahoo,item,1000,2,half_split,fixed,0.99,3.5,677,78.33,76824
+yahoo,item,1000,2,half_clairvoyant,fixed,0.99,3.5,677,6.99,7225
+yahoo,item,1000,2,mu,fixed,0.9,,677,10.35,10836
+yahoo,item,1000,2,mu,per-query oracle,0.9,,677,4.65,4915
+yahoo,item,1000,2,mu,each query >= r,0.9,,677,11.18,11395
+yahoo,item,1000,2,mu,fixed,0.95,,677,22.14,22718
+yahoo,item,1000,2,mu,per-query oracle,0.95,,677,7.47,7795
+yahoo,item,1000,2,mu,each query >= r,0.95,,677,26.48,26597
+yahoo,item,1000,2,mu,fixed,0.99,,677,83.50,83679
+yahoo,item,1000,2,mu,per-query oracle,0.99,,677,15.32,15563
+yahoo,item,1000,2,mu,each query >= r,0.99,,677,26.48,26597
+yahoo,item,1000,2,clairvoyant,fixed,0.9,,677,3.59,3708
+yahoo,item,1000,2,clairvoyant,per-query oracle,0.9,,677,2.91,2895
+yahoo,item,1000,2,clairvoyant,each query >= r,0.9,,677,3.15,3252
+yahoo,item,1000,2,clairvoyant,fixed,0.95,,677,4.70,4874
+yahoo,item,1000,2,clairvoyant,per-query oracle,0.95,,677,3.41,3450
+yahoo,item,1000,2,clairvoyant,each query >= r,0.95,,677,3.90,4209
+yahoo,item,1000,2,clairvoyant,fixed,0.99,,677,6.75,7008
+yahoo,item,1000,2,clairvoyant,per-query oracle,0.99,,677,3.80,4009
+yahoo,item,1000,2,clairvoyant,each query >= r,0.99,,677,3.90,4209
+yahoo,item,1000,2,pseudo_rate_11_100,fixed,0.9,,677,8.98,9107
+yahoo,item,1000,2,pseudo_rate_11_100,fixed,0.95,,677,21.86,21869
+yahoo,item,1000,2,pseudo_rate_11_100,fixed,0.99,,677,72.67,71620
+yahoo,item,1000,2,mupsi,fixed,0.9,3,677,8.22,8393
+yahoo,item,1000,2,mupsi,per-query oracle,0.9,3,677,4.04,4166
+yahoo,item,1000,2,mupsi,each query >= r,0.9,3,677,9.57,9508
+yahoo,item,1000,2,mupsi,fixed,0.95,3.5,677,17.65,17607
+yahoo,item,1000,2,mupsi,per-query oracle,0.95,3.5,677,6.52,6636
+yahoo,item,1000,2,mupsi,each query >= r,0.95,3.5,677,22.81,22406
+yahoo,item,1000,2,mupsi,fixed,0.99,3.5,677,70.75,69427
+yahoo,item,1000,2,mupsi,per-query oracle,0.99,3.5,677,13.48,13371
+yahoo,item,1000,2,mupsi,each query >= r,0.99,3.5,677,22.81,22406
+yahoo,item,1000,2,gauss_rate,fixed,0.9,,677,8.19,8314
+yahoo,item,1000,2,gauss_rate,fixed,0.95,,677,17.61,17493
+yahoo,item,1000,2,gauss_rate,fixed,0.99,,677,72.00,70338
+yahoo,item,2000,0,half_mupsi,fixed,0.9,3,339,7.20,14599
+yahoo,item,2000,0,half_split,fixed,0.9,3,339,7.86,16089
+yahoo,item,2000,0,half_clairvoyant,fixed,0.9,3,339,3.45,7019
+yahoo,item,2000,0,half_mupsi,fixed,0.95,3,339,14.06,28124
+yahoo,item,2000,0,half_split,fixed,0.95,3,339,13.95,28013
+yahoo,item,2000,0,half_clairvoyant,fixed,0.95,3,339,4.59,9371
+yahoo,item,2000,0,half_mupsi,fixed,0.99,3,339,49.46,97777
+yahoo,item,2000,0,half_split,fixed,0.99,3,339,48.50,95907
+yahoo,item,2000,0,half_clairvoyant,fixed,0.99,3,339,6.59,13518
+yahoo,item,2000,0,mu,fixed,0.9,,339,7.58,15780
+yahoo,item,2000,0,mu,per-query oracle,0.9,,339,3.67,7623
+yahoo,item,2000,0,mu,each query >= r,0.9,,339,8.52,17279
+yahoo,item,2000,0,mu,fixed,0.95,,339,14.67,30079
+yahoo,item,2000,0,mu,per-query oracle,0.95,,339,5.54,11412
+yahoo,item,2000,0,mu,each query >= r,0.95,,339,17.18,34543
+yahoo,item,2000,0,mu,fixed,0.99,,339,60.33,120984
+yahoo,item,2000,0,mu,per-query oracle,0.99,,339,10.83,21996
+yahoo,item,2000,0,mu,each query >= r,0.99,,339,17.18,34543
+yahoo,item,2000,0,clairvoyant,fixed,0.9,,339,3.27,6661
+yahoo,item,2000,0,clairvoyant,per-query oracle,0.9,,339,2.63,5188
+yahoo,item,2000,0,clairvoyant,each query >= r,0.9,,339,2.92,5943
+yahoo,item,2000,0,clairvoyant,fixed,0.95,,339,4.40,8979
+yahoo,item,2000,0,clairvoyant,per-query oracle,0.95,,339,3.13,6236
+yahoo,item,2000,0,clairvoyant,each query >= r,0.95,,339,3.63,7640
+yahoo,item,2000,0,clairvoyant,fixed,0.99,,339,6.38,13053
+yahoo,item,2000,0,clairvoyant,per-query oracle,0.99,,339,3.53,7291
+yahoo,item,2000,0,clairvoyant,each query >= r,0.99,,339,3.63,7640
+yahoo,item,2000,0,pseudo_rate_11_100,fixed,0.9,,339,6.45,13107
+yahoo,item,2000,0,pseudo_rate_11_100,fixed,0.95,,339,13.95,28021
+yahoo,item,2000,0,pseudo_rate_11_100,fixed,0.99,,339,47.40,94069
+yahoo,item,2000,0,mupsi,fixed,0.9,2.5,339,6.51,13271
+yahoo,item,2000,0,mupsi,per-query oracle,0.9,2.5,339,3.33,6816
+yahoo,item,2000,0,mupsi,each query >= r,0.9,2.5,339,7.10,14183
+yahoo,item,2000,0,mupsi,fixed,0.95,3,339,12.42,24898
+yahoo,item,2000,0,mupsi,per-query oracle,0.95,3,339,4.99,10077
+yahoo,item,2000,0,mupsi,each query >= r,0.95,3,339,14.68,29047
+yahoo,item,2000,0,mupsi,fixed,0.99,4,339,47.20,92993
+yahoo,item,2000,0,mupsi,per-query oracle,0.99,4,339,9.42,18768
+yahoo,item,2000,0,mupsi,each query >= r,0.99,4,339,14.81,29195
+yahoo,item,2000,0,gauss_rate,fixed,0.9,,339,6.60,13358
+yahoo,item,2000,0,gauss_rate,fixed,0.95,,339,12.48,24910
+yahoo,item,2000,0,gauss_rate,fixed,0.99,,339,47.00,92389
+yahoo,item,2000,0,sub16max,fixed,0.9,,5424,5.98,12046
+yahoo,item,2000,0,sub16max,fixed,0.95,,5424,11.27,22439
+yahoo,item,2000,0,sub16max,fixed,0.99,,5424,41.75,81857
+yahoo,item,2000,0,sub16_gauss_rate,fixed,0.9,,5424,5.71,11529
+yahoo,item,2000,0,sub16_gauss_rate,fixed,0.95,,5424,10.67,21136
+yahoo,item,2000,0,sub16_gauss_rate,fixed,0.99,,5424,39.75,77350
+yahoo,item,2000,0,glm_mu_sigma,fixed,0.9,,339,6.72,13453
+yahoo,item,2000,0,glm_mu_sigma,fixed,0.95,,339,12.81,25329
+yahoo,item,2000,0,glm_mu_sigma,fixed,0.99,,339,49.33,96355
+yahoo,item,2000,0,glm_+prop,fixed,0.9,,339,6.70,13415
+yahoo,item,2000,0,glm_+prop,fixed,0.95,,339,12.77,25244
+yahoo,item,2000,0,glm_+prop,fixed,0.99,,339,49.00,95707
+yahoo,item,2000,0,glm_+sub16,fixed,0.9,,5424,5.84,11788
+yahoo,item,2000,0,glm_+sub16,fixed,0.95,,5424,10.89,21651
+yahoo,item,2000,0,glm_+sub16,fixed,0.99,,5424,41.50,80987
+yahoo,item,2000,0,glm_+prop+sub16,fixed,0.9,,5424,5.86,11815
+yahoo,item,2000,0,glm_+prop+sub16,fixed,0.95,,5424,10.82,21521
+yahoo,item,2000,0,glm_+prop+sub16,fixed,0.99,,5424,41.57,81132
+yahoo,item,2000,0,mupsi+prop,fixed,0.9,2.5,339,6.58,13349
+yahoo,item,2000,0,mupsi+prop,fixed,0.95,3,339,12.42,24898
+yahoo,item,2000,0,mupsi+prop,fixed,0.99,4,339,46.75,92553
+yahoo,item,2000,1,half_mupsi,fixed,0.9,2.5,339,7.31,15051
+yahoo,item,2000,1,half_split,fixed,0.9,2.5,339,8.05,16658
+yahoo,item,2000,1,half_clairvoyant,fixed,0.9,2.5,339,3.41,7043
+yahoo,item,2000,1,half_mupsi,fixed,0.95,2.5,339,14.64,29580
+yahoo,item,2000,1,half_split,fixed,0.95,2.5,339,14.47,29321
+yahoo,item,2000,1,half_clairvoyant,fixed,0.95,2.5,339,4.57,9472
+yahoo,item,2000,1,half_mupsi,fixed,0.99,2.5,339,53.22,105564
+yahoo,item,2000,1,half_split,fixed,0.99,2.5,339,53.00,105160
+yahoo,item,2000,1,half_clairvoyant,fixed,0.99,2.5,339,6.63,13784
+yahoo,item,2000,1,mu,fixed,0.9,,339,7.87,16518
+yahoo,item,2000,1,mu,per-query oracle,0.9,,339,3.71,7835
+yahoo,item,2000,1,mu,each query >= r,0.9,,339,8.47,17356
+yahoo,item,2000,1,mu,fixed,0.95,,339,16.41,33692
+yahoo,item,2000,1,mu,per-query oracle,0.95,,339,5.76,12064
+yahoo,item,2000,1,mu,each query >= r,0.95,,339,17.94,36314
+yahoo,item,2000,1,mu,fixed,0.99,,339,58.67,117606
+yahoo,item,2000,1,mu,per-query oracle,0.99,,339,11.23,22959
+yahoo,item,2000,1,mu,each query >= r,0.99,,339,17.94,36314
+yahoo,item,2000,1,clairvoyant,fixed,0.9,,339,3.21,6624
+yahoo,item,2000,1,clairvoyant,per-query oracle,0.9,,339,2.63,5237
+yahoo,item,2000,1,clairvoyant,each query >= r,0.9,,339,2.89,5983
+yahoo,item,2000,1,clairvoyant,fixed,0.95,,339,4.37,9044
+yahoo,item,2000,1,clairvoyant,per-query oracle,0.95,,339,3.12,6324
+yahoo,item,2000,1,clairvoyant,each query >= r,0.95,,339,3.62,7773
+yahoo,item,2000,1,clairvoyant,fixed,0.99,,339,6.42,13318
+yahoo,item,2000,1,clairvoyant,per-query oracle,0.99,,339,3.52,7399
+yahoo,item,2000,1,clairvoyant,each query >= r,0.99,,339,3.62,7773
+yahoo,item,2000,1,pseudo_rate_11_100,fixed,0.9,,339,6.59,13516
+yahoo,item,2000,1,pseudo_rate_11_100,fixed,0.95,,339,15.03,30316
+yahoo,item,2000,1,pseudo_rate_11_100,fixed,0.99,,339,48.33,96064
+yahoo,item,2000,1,mupsi,fixed,0.9,3,339,6.75,13894
+yahoo,item,2000,1,mupsi,per-query oracle,0.9,3,339,3.40,7080
+yahoo,item,2000,1,mupsi,each query >= r,0.9,3,339,7.21,14581
+yahoo,item,2000,1,mupsi,fixed,0.95,2.5,339,13.46,27242
+yahoo,item,2000,1,mupsi,per-query oracle,0.95,2.5,339,5.21,10753
+yahoo,item,2000,1,mupsi,each query >= r,0.95,2.5,339,15.47,30980
+yahoo,item,2000,1,mupsi,fixed,0.99,3,339,47.33,93806
+yahoo,item,2000,1,mupsi,per-query oracle,0.99,3,339,9.90,19967
+yahoo,item,2000,1,mupsi,each query >= r,0.99,3,339,15.42,30781
+yahoo,item,2000,1,gauss_rate,fixed,0.9,,339,6.74,13859
+yahoo,item,2000,1,gauss_rate,fixed,0.95,,339,13.58,27338
+yahoo,item,2000,1,gauss_rate,fixed,0.99,,339,49.00,96606
+yahoo,item,2000,2,half_mupsi,fixed,0.9,2,339,6.99,14470
+yahoo,item,2000,2,half_split,fixed,0.9,2,339,7.73,16077
+yahoo,item,2000,2,half_clairvoyant,fixed,0.9,2,339,3.43,7081
+yahoo,item,2000,2,half_mupsi,fixed,0.95,2,339,14.15,28693
+yahoo,item,2000,2,half_split,fixed,0.95,2,339,13.96,28389
+yahoo,item,2000,2,half_clairvoyant,fixed,0.95,2,339,4.60,9550
+yahoo,item,2000,2,half_mupsi,fixed,0.99,2,339,53.92,106257
+yahoo,item,2000,2,half_split,fixed,0.99,2,339,52.67,103810
+yahoo,item,2000,2,half_clairvoyant,fixed,0.99,2,339,6.68,13920
+yahoo,item,2000,2,mu,fixed,0.9,,339,7.69,16156
+yahoo,item,2000,2,mu,per-query oracle,0.9,,339,3.67,7702
+yahoo,item,2000,2,mu,each query >= r,0.9,,339,8.28,16831
+yahoo,item,2000,2,mu,fixed,0.95,,339,15.33,31533
+yahoo,item,2000,2,mu,per-query oracle,0.95,,339,5.58,11606
+yahoo,item,2000,2,mu,each query >= r,0.95,,339,17.75,35666
+yahoo,item,2000,2,mu,fixed,0.99,,339,57.67,114909
+yahoo,item,2000,2,mu,per-query oracle,0.99,,339,11.23,22841
+yahoo,item,2000,2,mu,each query >= r,0.99,,339,17.75,35666
+yahoo,item,2000,2,clairvoyant,fixed,0.9,,339,3.30,6775
+yahoo,item,2000,2,clairvoyant,per-query oracle,0.9,,339,2.63,5209
+yahoo,item,2000,2,clairvoyant,each query >= r,0.9,,339,2.92,5977
+yahoo,item,2000,2,clairvoyant,fixed,0.95,,339,4.48,9246
+yahoo,item,2000,2,clairvoyant,per-query oracle,0.95,,339,3.13,6290
+yahoo,item,2000,2,clairvoyant,each query >= r,0.95,,339,3.63,7717
+yahoo,item,2000,2,clairvoyant,fixed,0.99,,339,6.58,13617
+yahoo,item,2000,2,clairvoyant,per-query oracle,0.99,,339,3.53,7366
+yahoo,item,2000,2,clairvoyant,each query >= r,0.99,,339,3.63,7717
+yahoo,item,2000,2,pseudo_rate_11_100,fixed,0.9,,339,6.60,13505
+yahoo,item,2000,2,pseudo_rate_11_100,fixed,0.95,,339,14.81,29922
+yahoo,item,2000,2,pseudo_rate_11_100,fixed,0.99,,339,47.00,92755
+yahoo,item,2000,2,mupsi,fixed,0.9,3.5,339,6.43,13177
+yahoo,item,2000,2,mupsi,per-query oracle,0.9,3.5,339,3.31,6815
+yahoo,item,2000,2,mupsi,each query >= r,0.9,3.5,339,7.08,14112
+yahoo,item,2000,2,mupsi,fixed,0.95,2,339,12.76,25972
+yahoo,item,2000,2,mupsi,per-query oracle,0.95,2,339,4.98,10252
+yahoo,item,2000,2,mupsi,each query >= r,0.95,2,339,15.31,30446
+yahoo,item,2000,2,mupsi,fixed,0.99,2.5,339,47.00,92562
+yahoo,item,2000,2,mupsi,per-query oracle,0.99,2.5,339,9.46,19029
+yahoo,item,2000,2,mupsi,each query >= r,0.99,2.5,339,15.15,30028
+yahoo,item,2000,2,gauss_rate,fixed,0.9,,339,6.45,13170
+yahoo,item,2000,2,gauss_rate,fixed,0.95,,339,13.07,26265
+yahoo,item,2000,2,gauss_rate,fixed,0.99,,339,47.75,93228
+yahoo,item,4000,0,half_mupsi,fixed,0.9,2.5,169,5.63,22887
+yahoo,item,4000,0,half_split,fixed,0.9,2.5,169,6.34,25838
+yahoo,item,4000,0,half_clairvoyant,fixed,0.9,2.5,169,3.06,12467
+yahoo,item,4000,0,half_mupsi,fixed,0.95,2.5,169,10.63,42709
+yahoo,item,4000,0,half_split,fixed,0.95,2.5,169,10.83,43631
+yahoo,item,4000,0,half_clairvoyant,fixed,0.95,2.5,169,4.19,17089
+yahoo,item,4000,0,half_mupsi,fixed,0.99,2.5,169,35.88,143070
+yahoo,item,4000,0,half_split,fixed,0.99,2.5,169,35.83,142892
+yahoo,item,4000,0,half_clairvoyant,fixed,0.99,2.5,169,6.28,25583
+yahoo,item,4000,0,mu,fixed,0.9,,169,6.19,25543
+yahoo,item,4000,0,mu,per-query oracle,0.9,,169,3.10,12855
+yahoo,item,4000,0,mu,each query >= r,0.9,,169,6.16,25352
+yahoo,item,4000,0,mu,fixed,0.95,,169,11.51,47066
+yahoo,item,4000,0,mu,per-query oracle,0.95,,169,4.53,18801
+yahoo,item,4000,0,mu,each query >= r,0.95,,169,11.77,47893
+yahoo,item,4000,0,mu,fixed,0.99,,169,39.40,158769
+yahoo,item,4000,0,mu,per-query oracle,0.99,,169,8.06,32941
+yahoo,item,4000,0,mu,each query >= r,0.99,,169,11.77,47893
+yahoo,item,4000,0,clairvoyant,fixed,0.9,,169,2.94,11960
+yahoo,item,4000,0,clairvoyant,per-query oracle,0.9,,169,2.39,9426
+yahoo,item,4000,0,clairvoyant,each query >= r,0.9,,169,2.70,11029
+yahoo,item,4000,0,clairvoyant,fixed,0.95,,169,4.02,16401
+yahoo,item,4000,0,clairvoyant,per-query oracle,0.95,,169,2.89,11527
+yahoo,item,4000,0,clairvoyant,each query >= r,0.95,,169,3.39,14264
+yahoo,item,4000,0,clairvoyant,fixed,0.99,,169,6.00,24444
+yahoo,item,4000,0,clairvoyant,per-query oracle,0.99,,169,3.29,13622
+yahoo,item,4000,0,clairvoyant,each query >= r,0.99,,169,3.39,14264
+yahoo,item,4000,0,pseudo_rate_11_100,fixed,0.9,,169,5.19,21078
+yahoo,item,4000,0,pseudo_rate_11_100,fixed,0.95,,169,10.06,40325
+yahoo,item,4000,0,pseudo_rate_11_100,fixed,0.99,,169,32.25,128873
+yahoo,item,4000,0,mupsi,fixed,0.9,2,169,5.15,21077
+yahoo,item,4000,0,mupsi,per-query oracle,0.9,2,169,2.85,11730
+yahoo,item,4000,0,mupsi,each query >= r,0.9,2,169,5.42,22035
+yahoo,item,4000,0,mupsi,fixed,0.95,2.5,169,9.66,38872
+yahoo,item,4000,0,mupsi,per-query oracle,0.95,2.5,169,4.11,16795
+yahoo,item,4000,0,mupsi,each query >= r,0.95,2.5,169,10.44,41961
+yahoo,item,4000,0,mupsi,fixed,0.99,2.5,169,32.88,131076
+yahoo,item,4000,0,mupsi,per-query oracle,0.99,2.5,169,7.15,28904
+yahoo,item,4000,0,mupsi,each query >= r,0.99,2.5,169,10.44,41961
+yahoo,item,4000,0,gauss_rate,fixed,0.9,,169,5.34,21661
+yahoo,item,4000,0,gauss_rate,fixed,0.95,,169,9.87,39477
+yahoo,item,4000,0,gauss_rate,fixed,0.99,,169,34.00,134570
+yahoo,item,4000,0,sub16max,fixed,0.9,,2704,5.15,20874
+yahoo,item,4000,0,sub16max,fixed,0.95,,2704,9.35,37241
+yahoo,item,4000,0,sub16max,fixed,0.99,,2704,31.20,123411
+yahoo,item,4000,0,sub16_gauss_rate,fixed,0.9,,2704,4.84,19592
+yahoo,item,4000,0,sub16_gauss_rate,fixed,0.95,,2704,8.93,35527
+yahoo,item,4000,0,sub16_gauss_rate,fixed,0.99,,2704,31.20,122701
+yahoo,item,4000,0,glm_mu_sigma,fixed,0.9,,169,5.37,21622
+yahoo,item,4000,0,glm_mu_sigma,fixed,0.95,,169,9.93,39437
+yahoo,item,4000,0,glm_mu_sigma,fixed,0.99,,169,34.50,135930
+yahoo,item,4000,0,glm_+prop,fixed,0.9,,169,5.33,21463
+yahoo,item,4000,0,glm_+prop,fixed,0.95,,169,9.96,39545
+yahoo,item,4000,0,glm_+prop,fixed,0.99,,169,33.86,133412
+yahoo,item,4000,0,glm_+sub16,fixed,0.9,,2704,4.78,19357
+yahoo,item,4000,0,glm_+sub16,fixed,0.95,,2704,9.01,35913
+yahoo,item,4000,0,glm_+sub16,fixed,0.99,,2704,30.71,120746
+yahoo,item,4000,0,glm_+prop+sub16,fixed,0.9,,2704,4.80,19413
+yahoo,item,4000,0,glm_+prop+sub16,fixed,0.95,,2704,8.94,35628
+yahoo,item,4000,0,glm_+prop+sub16,fixed,0.99,,2704,30.86,121313
+yahoo,item,4000,0,mupsi+prop,fixed,0.9,2,169,5.24,21385
+yahoo,item,4000,0,mupsi+prop,fixed,0.95,2.5,169,9.66,38872
+yahoo,item,4000,0,mupsi+prop,fixed,0.99,2.5,169,32.88,131076
+yahoo,item,4000,1,half_mupsi,fixed,0.9,2.5,169,5.88,24153
+yahoo,item,4000,1,half_split,fixed,0.9,2.5,169,6.57,27138
+yahoo,item,4000,1,half_clairvoyant,fixed,0.9,2.5,169,3.04,12649
+yahoo,item,4000,1,half_mupsi,fixed,0.95,2.5,169,11.19,45120
+yahoo,item,4000,1,half_split,fixed,0.95,2.5,169,11.39,46125
+yahoo,item,4000,1,half_clairvoyant,fixed,0.95,2.5,169,4.20,17434
+yahoo,item,4000,1,half_mupsi,fixed,0.99,2.5,169,34.79,138621
+yahoo,item,4000,1,half_split,fixed,0.99,2.5,169,34.64,138074
+yahoo,item,4000,1,half_clairvoyant,fixed,0.99,2.5,169,6.28,25967
+yahoo,item,4000,1,mu,fixed,0.9,,169,6.45,26971
+yahoo,item,4000,1,mu,per-query oracle,0.9,,169,3.00,12724
+yahoo,item,4000,1,mu,each query >= r,0.9,,169,6.07,25199
+yahoo,item,4000,1,mu,fixed,0.95,,169,12.02,49215
+yahoo,item,4000,1,mu,per-query oracle,0.95,,169,4.45,18725
+yahoo,item,4000,1,mu,each query >= r,0.95,,169,11.96,48850
+yahoo,item,4000,1,mu,fixed,0.99,,169,39.25,157966
+yahoo,item,4000,1,mu,per-query oracle,0.99,,169,8.06,33267
+yahoo,item,4000,1,mu,each query >= r,0.99,,169,11.96,48850
+yahoo,item,4000,1,clairvoyant,fixed,0.9,,169,2.91,12157
+yahoo,item,4000,1,clairvoyant,per-query oracle,0.9,,169,2.35,9467
+yahoo,item,4000,1,clairvoyant,each query >= r,0.9,,169,2.67,11306
+yahoo,item,4000,1,clairvoyant,fixed,0.95,,169,4.05,16799
+yahoo,item,4000,1,clairvoyant,per-query oracle,0.95,,169,2.83,11531
+yahoo,item,4000,1,clairvoyant,each query >= r,0.95,,169,3.31,14493
+yahoo,item,4000,1,clairvoyant,fixed,0.99,,169,6.21,25623
+yahoo,item,4000,1,clairvoyant,per-query oracle,0.99,,169,3.22,13618
+yahoo,item,4000,1,clairvoyant,each query >= r,0.99,,169,3.31,14493
+yahoo,item,4000,1,pseudo_rate_11_100,fixed,0.9,,169,5.26,21535
+yahoo,item,4000,1,pseudo_rate_11_100,fixed,0.95,,169,10.73,43233
+yahoo,item,4000,1,pseudo_rate_11_100,fixed,0.99,,169,31.22,124996
+yahoo,item,4000,1,mupsi,fixed,0.9,3,169,5.49,22499
+yahoo,item,4000,1,mupsi,per-query oracle,0.9,3,169,2.81,11767
+yahoo,item,4000,1,mupsi,each query >= r,0.9,3,169,5.41,22257
+yahoo,item,4000,1,mupsi,fixed,0.95,2.5,169,10.24,41380
+yahoo,item,4000,1,mupsi,per-query oracle,0.95,2.5,169,4.09,17003
+yahoo,item,4000,1,mupsi,each query >= r,0.95,2.5,169,10.73,43481
+yahoo,item,4000,1,mupsi,fixed,0.99,2,169,31.20,124580
+yahoo,item,4000,1,mupsi,per-query oracle,0.99,2,169,7.22,29582
+yahoo,item,4000,1,mupsi,each query >= r,0.99,2,169,10.73,43565
+yahoo,item,4000,1,gauss_rate,fixed,0.9,,169,5.52,22626
+yahoo,item,4000,1,gauss_rate,fixed,0.95,,169,10.45,41896
+yahoo,item,4000,1,gauss_rate,fixed,0.99,,169,32.40,128097
+yahoo,item,4000,2,half_mupsi,fixed,0.9,4,169,6.33,25711
+yahoo,item,4000,2,half_split,fixed,0.9,4,169,6.83,27962
+yahoo,item,4000,2,half_clairvoyant,fixed,0.9,4,169,3.12,12786
+yahoo,item,4000,2,half_mupsi,fixed,0.95,4,169,11.85,47643
+yahoo,item,4000,2,half_split,fixed,0.95,4,169,11.91,48117
+yahoo,item,4000,2,half_clairvoyant,fixed,0.95,4,169,4.30,17601
+yahoo,item,4000,2,half_mupsi,fixed,0.99,4,169,35.83,144557
+yahoo,item,4000,2,half_split,fixed,0.99,4,169,35.20,142035
+yahoo,item,4000,2,half_clairvoyant,fixed,0.99,4,169,6.38,26129
+yahoo,item,4000,2,mu,fixed,0.9,,169,6.56,27203
+yahoo,item,4000,2,mu,per-query oracle,0.9,,169,3.17,13283
+yahoo,item,4000,2,mu,each query >= r,0.9,,169,6.48,26785
+yahoo,item,4000,2,mu,fixed,0.95,,169,13.24,54336
+yahoo,item,4000,2,mu,per-query oracle,0.95,,169,4.80,19976
+yahoo,item,4000,2,mu,each query >= r,0.95,,169,12.49,51191
+yahoo,item,4000,2,mu,fixed,0.99,,169,42.38,171514
+yahoo,item,4000,2,mu,per-query oracle,0.99,,169,8.52,35191
+yahoo,item,4000,2,mu,each query >= r,0.99,,169,12.49,51191
+yahoo,item,4000,2,clairvoyant,fixed,0.9,,169,2.97,12130
+yahoo,item,4000,2,clairvoyant,per-query oracle,0.9,,169,2.41,9591
+yahoo,item,4000,2,clairvoyant,each query >= r,0.9,,169,2.70,11144
+yahoo,item,4000,2,clairvoyant,fixed,0.95,,169,4.10,16823
+yahoo,item,4000,2,clairvoyant,per-query oracle,0.95,,169,2.90,11664
+yahoo,item,4000,2,clairvoyant,each query >= r,0.95,,169,3.40,14473
+yahoo,item,4000,2,clairvoyant,fixed,0.99,,169,6.10,25056
+yahoo,item,4000,2,clairvoyant,per-query oracle,0.99,,169,3.30,13744
+yahoo,item,4000,2,clairvoyant,each query >= r,0.99,,169,3.40,14473
+yahoo,item,4000,2,pseudo_rate_11_100,fixed,0.9,,169,5.48,22319
+yahoo,item,4000,2,pseudo_rate_11_100,fixed,0.95,,169,11.24,45445
+yahoo,item,4000,2,pseudo_rate_11_100,fixed,0.99,,169,34.73,140647
+yahoo,item,4000,2,mupsi,fixed,0.9,2,169,5.70,23426
+yahoo,item,4000,2,mupsi,per-query oracle,0.9,2,169,2.95,12216
+yahoo,item,4000,2,mupsi,each query >= r,0.9,2,169,5.64,23256
+yahoo,item,4000,2,mupsi,fixed,0.95,4,169,11.04,44427
+yahoo,item,4000,2,mupsi,per-query oracle,0.95,4,169,4.39,17942
+yahoo,item,4000,2,mupsi,each query >= r,0.95,4,169,11.11,45068
+yahoo,item,4000,2,mupsi,fixed,0.99,2,169,32.75,132440
+yahoo,item,4000,2,mupsi,per-query oracle,0.99,2,169,7.49,30760
+yahoo,item,4000,2,mupsi,each query >= r,0.99,2,169,11.09,45240
+yahoo,item,4000,2,gauss_rate,fixed,0.9,,169,5.85,23822
+yahoo,item,4000,2,gauss_rate,fixed,0.95,,169,11.09,44630
+yahoo,item,4000,2,gauss_rate,fixed,0.99,,169,34.50,138972
+yahoo,item,8000,0,half_mupsi,fixed,0.9,2,85,4.71,38741
+yahoo,item,8000,0,half_split,fixed,0.9,2,85,5.24,42964
+yahoo,item,8000,0,half_clairvoyant,fixed,0.9,2,85,2.80,23132
+yahoo,item,8000,0,half_mupsi,fixed,0.95,2,85,8.18,66227
+yahoo,item,8000,0,half_split,fixed,0.95,2,85,8.43,68442
+yahoo,item,8000,0,half_clairvoyant,fixed,0.95,2,85,3.86,31730
+yahoo,item,8000,0,half_mupsi,fixed,0.99,2,85,23.71,190230
+yahoo,item,8000,0,half_split,fixed,0.99,2,85,23.27,186772
+yahoo,item,8000,0,half_clairvoyant,fixed,0.99,2,85,5.94,48604
+yahoo,item,8000,0,mu,fixed,0.9,,85,5.23,43296
+yahoo,item,8000,0,mu,per-query oracle,0.9,,85,2.59,21700
+yahoo,item,8000,0,mu,each query >= r,0.9,,85,4.66,38362
+yahoo,item,8000,0,mu,fixed,0.95,,85,9.34,76015
+yahoo,item,8000,0,mu,per-query oracle,0.95,,85,3.67,30477
+yahoo,item,8000,0,mu,each query >= r,0.95,,85,8.03,65281
+yahoo,item,8000,0,mu,fixed,0.99,,85,24.71,198420
+yahoo,item,8000,0,mu,per-query oracle,0.99,,85,6.01,49188
+yahoo,item,8000,0,mu,each query >= r,0.99,,85,8.03,65281
+yahoo,item,8000,0,clairvoyant,fixed,0.9,,85,2.70,22330
+yahoo,item,8000,0,clairvoyant,per-query oracle,0.9,,85,2.10,16892
+yahoo,item,8000,0,clairvoyant,each query >= r,0.9,,85,2.46,20051
+yahoo,item,8000,0,clairvoyant,fixed,0.95,,85,3.74,30684
+yahoo,item,8000,0,clairvoyant,per-query oracle,0.95,,85,2.60,20822
+yahoo,item,8000,0,clairvoyant,each query >= r,0.95,,85,3.10,25962
+yahoo,item,8000,0,clairvoyant,fixed,0.99,,85,5.80,47349
+yahoo,item,8000,0,clairvoyant,per-query oracle,0.99,,85,3.00,24755
+yahoo,item,8000,0,clairvoyant,each query >= r,0.99,,85,3.10,25962
+yahoo,item,8000,0,pseudo_rate_11_100,fixed,0.9,,85,4.15,34040
+yahoo,item,8000,0,pseudo_rate_11_100,fixed,0.95,,85,7.36,59632
+yahoo,item,8000,0,pseudo_rate_11_100,fixed,0.99,,85,22.83,183474
+yahoo,item,8000,0,mupsi,fixed,0.9,2.5,85,4.42,36378
+yahoo,item,8000,0,mupsi,per-query oracle,0.9,2.5,85,2.42,20057
+yahoo,item,8000,0,mupsi,each query >= r,0.9,2.5,85,4.16,34014
+yahoo,item,8000,0,mupsi,fixed,0.95,2,85,7.82,63349
+yahoo,item,8000,0,mupsi,per-query oracle,0.95,2,85,3.35,27650
+yahoo,item,8000,0,mupsi,each query >= r,0.95,2,85,7.29,59152
+yahoo,item,8000,0,mupsi,fixed,0.99,4,85,22.31,178855
+yahoo,item,8000,0,mupsi,per-query oracle,0.99,4,85,5.47,44454
+yahoo,item,8000,0,mupsi,each query >= r,0.99,4,85,7.35,59424
+yahoo,item,8000,0,gauss_rate,fixed,0.9,,85,4.47,36634
+yahoo,item,8000,0,gauss_rate,fixed,0.95,,85,7.94,64016
+yahoo,item,8000,0,gauss_rate,fixed,0.99,,85,21.87,175211
+yahoo,item,8000,0,sub16max,fixed,0.9,,1360,4.45,36400
+yahoo,item,8000,0,sub16max,fixed,0.95,,1360,8.05,64940
+yahoo,item,8000,0,sub16max,fixed,0.99,,1360,21.78,172618
+yahoo,item,8000,0,sub16_gauss_rate,fixed,0.9,,1360,4.14,33933
+yahoo,item,8000,0,sub16_gauss_rate,fixed,0.95,,1360,7.60,61253
+yahoo,item,8000,0,sub16_gauss_rate,fixed,0.99,,1360,21.17,168205
+yahoo,item,8000,0,glm_mu_sigma,fixed,0.9,,85,4.45,36257
+yahoo,item,8000,0,glm_mu_sigma,fixed,0.95,,85,7.96,63701
+yahoo,item,8000,0,glm_mu_sigma,fixed,0.99,,85,22.40,178253
+yahoo,item,8000,0,glm_+prop,fixed,0.9,,85,4.47,36377
+yahoo,item,8000,0,glm_+prop,fixed,0.95,,85,7.98,63879
+yahoo,item,8000,0,glm_+prop,fixed,0.99,,85,22.36,177936
+yahoo,item,8000,0,glm_+sub16,fixed,0.9,,1360,4.11,33666
+yahoo,item,8000,0,glm_+sub16,fixed,0.95,,1360,7.38,59403
+yahoo,item,8000,0,glm_+sub16,fixed,0.99,,1360,21.50,170911
+yahoo,item,8000,0,glm_+prop+sub16,fixed,0.9,,1360,4.11,33611
+yahoo,item,8000,0,glm_+prop+sub16,fixed,0.95,,1360,7.37,59338
+yahoo,item,8000,0,glm_+prop+sub16,fixed,0.99,,1360,21.60,171758
+yahoo,item,8000,0,mupsi+prop,fixed,0.9,2.5,85,4.41,36409
+yahoo,item,8000,0,mupsi+prop,fixed,0.95,2,85,7.82,63349
+yahoo,item,8000,0,mupsi+prop,fixed,0.99,4,85,22.33,179628
+yahoo,item,8000,1,half_mupsi,fixed,0.9,3.5,85,4.70,38084
+yahoo,item,8000,1,half_split,fixed,0.9,3.5,85,5.24,42513
+yahoo,item,8000,1,half_clairvoyant,fixed,0.9,3.5,85,2.80,22937
+yahoo,item,8000,1,half_mupsi,fixed,0.95,3.5,85,8.31,66613
+yahoo,item,8000,1,half_split,fixed,0.95,3.5,85,8.71,69914
+yahoo,item,8000,1,half_clairvoyant,fixed,0.95,3.5,85,3.84,31243
+yahoo,item,8000,1,half_mupsi,fixed,0.99,3.5,85,23.43,184705
+yahoo,item,8000,1,half_split,fixed,0.99,3.5,85,22.87,180430
+yahoo,item,8000,1,half_clairvoyant,fixed,0.99,3.5,85,5.85,47352
+yahoo,item,8000,1,mu,fixed,0.9,,85,5.01,41048
+yahoo,item,8000,1,mu,per-query oracle,0.9,,85,2.59,21409
+yahoo,item,8000,1,mu,each query >= r,0.9,,85,4.73,38417
+yahoo,item,8000,1,mu,fixed,0.95,,85,9.40,76040
+yahoo,item,8000,1,mu,per-query oracle,0.95,,85,3.68,30045
+yahoo,item,8000,1,mu,each query >= r,0.95,,85,8.09,64881
+yahoo,item,8000,1,mu,fixed,0.99,,85,23.86,189954
+yahoo,item,8000,1,mu,per-query oracle,0.99,,85,5.86,47377
+yahoo,item,8000,1,mu,each query >= r,0.99,,85,8.09,64881
+yahoo,item,8000,1,clairvoyant,fixed,0.9,,85,2.69,22039
+yahoo,item,8000,1,clairvoyant,per-query oracle,0.9,,85,2.13,16969
+yahoo,item,8000,1,clairvoyant,each query >= r,0.9,,85,2.49,20215
+yahoo,item,8000,1,clairvoyant,fixed,0.95,,85,3.70,30141
+yahoo,item,8000,1,clairvoyant,per-query oracle,0.95,,85,2.62,20835
+yahoo,item,8000,1,clairvoyant,each query >= r,0.95,,85,3.12,25896
+yahoo,item,8000,1,clairvoyant,fixed,0.99,,85,5.82,47077
+yahoo,item,8000,1,clairvoyant,per-query oracle,0.99,,85,3.02,24623
+yahoo,item,8000,1,clairvoyant,each query >= r,0.99,,85,3.12,25896
+yahoo,item,8000,1,pseudo_rate_11_100,fixed,0.9,,85,4.10,33271
+yahoo,item,8000,1,pseudo_rate_11_100,fixed,0.95,,85,7.69,61801
+yahoo,item,8000,1,pseudo_rate_11_100,fixed,0.99,,85,21.00,166633
+yahoo,item,8000,1,mupsi,fixed,0.9,2,85,4.34,35398
+yahoo,item,8000,1,mupsi,per-query oracle,0.9,2,85,2.42,19827
+yahoo,item,8000,1,mupsi,each query >= r,0.9,2,85,4.15,33647
+yahoo,item,8000,1,mupsi,fixed,0.95,3.5,85,7.75,62167
+yahoo,item,8000,1,mupsi,per-query oracle,0.95,3.5,85,3.38,27498
+yahoo,item,8000,1,mupsi,each query >= r,0.95,3.5,85,7.32,58219
+yahoo,item,8000,1,mupsi,fixed,0.99,1,85,19.67,156342
+yahoo,item,8000,1,mupsi,per-query oracle,0.99,1,85,5.42,43783
+yahoo,item,8000,1,mupsi,each query >= r,0.99,1,85,7.45,59605
+yahoo,item,8000,1,gauss_rate,fixed,0.9,,85,4.38,35561
+yahoo,item,8000,1,gauss_rate,fixed,0.95,,85,7.79,62373
+yahoo,item,8000,1,gauss_rate,fixed,0.99,,85,22.00,172985
+yahoo,item,8000,2,half_mupsi,fixed,0.9,3,85,4.71,38451
+yahoo,item,8000,2,half_split,fixed,0.9,3,85,5.29,43533
+yahoo,item,8000,2,half_clairvoyant,fixed,0.9,3,85,2.80,23141
+yahoo,item,8000,2,half_mupsi,fixed,0.95,3,85,8.40,68486
+yahoo,item,8000,2,half_split,fixed,0.95,3,85,8.52,69838
+yahoo,item,8000,2,half_clairvoyant,fixed,0.95,3,85,3.84,31516
+yahoo,item,8000,2,half_mupsi,fixed,0.99,3,85,21.99,178301
+yahoo,item,8000,2,half_split,fixed,0.99,3,85,22.00,178529
+yahoo,item,8000,2,half_clairvoyant,fixed,0.99,3,85,5.80,47720
+yahoo,item,8000,2,mu,fixed,0.9,,85,4.92,40982
+yahoo,item,8000,2,mu,per-query oracle,0.9,,85,2.56,21493
+yahoo,item,8000,2,mu,each query >= r,0.9,,85,4.64,38738
+yahoo,item,8000,2,mu,fixed,0.95,,85,8.74,72750
+yahoo,item,8000,2,mu,per-query oracle,0.95,,85,3.59,30095
+yahoo,item,8000,2,mu,each query >= r,0.95,,85,8.01,66238
+yahoo,item,8000,2,mu,fixed,0.99,,85,25.29,205754
+yahoo,item,8000,2,mu,per-query oracle,0.99,,85,5.79,48441
+yahoo,item,8000,2,mu,each query >= r,0.99,,85,8.01,66238
+yahoo,item,8000,2,clairvoyant,fixed,0.9,,85,2.71,22382
+yahoo,item,8000,2,clairvoyant,per-query oracle,0.9,,85,2.12,17141
+yahoo,item,8000,2,clairvoyant,each query >= r,0.9,,85,2.48,20583
+yahoo,item,8000,2,clairvoyant,fixed,0.95,,85,3.75,30864
+yahoo,item,8000,2,clairvoyant,per-query oracle,0.95,,85,2.62,21120
+yahoo,item,8000,2,clairvoyant,each query >= r,0.95,,85,3.10,26522
+yahoo,item,8000,2,clairvoyant,fixed,0.99,,85,5.76,47303
+yahoo,item,8000,2,clairvoyant,per-query oracle,0.99,,85,3.00,25106
+yahoo,item,8000,2,clairvoyant,each query >= r,0.99,,85,3.10,26522
+yahoo,item,8000,2,pseudo_rate_11_100,fixed,0.9,,85,4.25,34875
+yahoo,item,8000,2,pseudo_rate_11_100,fixed,0.95,,85,7.91,64776
+yahoo,item,8000,2,pseudo_rate_11_100,fixed,0.99,,85,22.50,183109
+yahoo,item,8000,2,mupsi,fixed,0.9,3,85,4.34,35458
+yahoo,item,8000,2,mupsi,per-query oracle,0.9,3,85,2.42,20031
+yahoo,item,8000,2,mupsi,each query >= r,0.9,3,85,4.23,34939
+yahoo,item,8000,2,mupsi,fixed,0.95,3,85,7.63,62247
+yahoo,item,8000,2,mupsi,per-query oracle,0.95,3,85,3.32,27489
+yahoo,item,8000,2,mupsi,each query >= r,0.95,3,85,7.31,59890
+yahoo,item,8000,2,mupsi,fixed,0.99,3,85,20.40,165495
+yahoo,item,8000,2,mupsi,per-query oracle,0.99,3,85,5.33,44028
+yahoo,item,8000,2,mupsi,each query >= r,0.99,3,85,7.31,59890
+yahoo,item,8000,2,gauss_rate,fixed,0.9,,85,4.35,35468
+yahoo,item,8000,2,gauss_rate,fixed,0.95,,85,7.74,62770
+yahoo,item,8000,2,gauss_rate,fixed,0.99,,85,20.90,168716
