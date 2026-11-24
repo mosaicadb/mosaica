@@ -1,0 +1,23 @@
+   m  draw   |R^T R - I|_2 (80-bit)   2 eps_Q + eps_Q^2   ratio      largest |fl(Rx) - Rx| / (gamma_m |R|_F |x|) over 50 x
+  16  0      1.954e-15                5.684e-13           3.44e-03   0.0320   
+  16  1      1.455e-15                5.684e-13           2.56e-03   0.0336   
+  96  0      4.499e-15                4.177e-11           1.08e-04   0.0047   
+  96  1      4.304e-15                4.177e-11           1.03e-04   0.0042   
+ 128  0      4.431e-15                8.489e-11           5.22e-05   0.0029   
+ 128  1      6.634e-15                8.489e-11           7.81e-05   0.0029   
+ 288  0      1.002e-14                6.338e-10           1.58e-05   0.0012   
+ 288  1      7.330e-15                6.338e-10           1.16e-05   0.0012   
+eps_Q: m = 96: 2.089e-11, m = 128: 4.245e-11, m = 256: 2.365e-10, m = 288: 3.169e-10
+   m =   96: sqrt(m) (3 eps_Q + 2 eps_P) = 0.0103 u
+   m =  128: sqrt(m) (3 eps_Q + 2 eps_P) = 0.0242 u
+   m =  256: sqrt(m) (3 eps_Q + 2 eps_P) = 0.1907 u
+   m =  288: sqrt(m) (3 eps_Q + 2 eps_P) = 0.2710 u
+   m =  430: sqrt(m) (3 eps_Q + 2 eps_P) = 0.8975 u
+   m =  438: sqrt(m) (3 eps_Q + 2 eps_P) = 0.9484 u
+   m =  439: sqrt(m) (3 eps_Q + 2 eps_P) = 0.9549 u
+   m =  620: sqrt(m) (3 eps_Q + 2 eps_P) = 2.6821 u
+   m =  636: sqrt(m) (3 eps_Q + 2 eps_P) = 2.8947 u
+   m =  637: sqrt(m) (3 eps_Q + 2 eps_P) = 2.9083 u
+   m = 3000: eps_Q + eps_P = 1.0962e-07 (uncoded blocks need <= 1.4e-7)
+   m = 3318: eps_Q + eps_P = 1.4100e-07 (uncoded blocks need <= 1.4e-7)
+   m = 3319: eps_Q + eps_P = 1.4111e-07 (uncoded blocks need <= 1.4e-7)

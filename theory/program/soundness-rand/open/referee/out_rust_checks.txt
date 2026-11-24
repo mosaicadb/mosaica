@@ -1,0 +1,36 @@
+Referee's checks on the Rust itself (scratch copies outside the repository; nothing under crates/ was touched).
+
+1. The diff of CODE-REPAIR.md, extracted from its fenced block, against crates/liminal/src/v2/mod.rs at HEAD 126e94a
+   (crates/ identical to 91f0520 and 52736f1: git diff --stat empty):
+   git apply --check: accepted, all four hunks, no offset or fuzz.
+   cargo check --offline -p liminal-index on the patched copy: finished, 0 warnings.
+
+2. cargo test --offline -p liminal-index --release --lib, HEAD copy and patched copy (default flags of a plain copy:
+   the repository's .cargo/config.toml, target-cpu=native, was not copied).
+   a. With the repository as it is (testdata/synth4k holds meta.json only; the fit's .npy files are git-ignored and
+      tools/fit.py needs scipy, absent here):
+      HEAD    60 passed, 61 failed, 15 ignored
+      patched 60 passed, 61 failed, 15 ignored      the same 61 (all need the fixture)
+   b. With a fitted directory from an earlier session put in the fixture's place (dup64: 6,000 rows, 64 dimensions,
+      40 clusters, 3 groups, six deterministic levels and one randomised level at 48 B):
+      HEAD    103 passed, 19 failed, 15 ignored
+      patched 103 passed, 19 failed, 15 ignored     the same 19 (tests tied to synth4k itself: reference hashes, Xs.npy, ...)
+      Among the 103 on both: threshold_answers_equal_brute_force_on_every_path, exact_knn_returns_the_k_best_visible_items,
+      intervals_of_rows_taken_in_hold_their_scores, queries_far_from_unit_norm_answer_exactly.
+
+3. A probe test added to both scratch copies (Index2::store_hash, code_hash, the escapes by kind), default BuildOptions:
+   fit        build    rows  store_hash        code_hash         escapes: y / kappa (zero, non-finite) / tan (+inf, >= 1e8)
+   dup64_d6   HEAD     6000  4ba7162944720bdf  3a09f708b46eba17  13 / 76 (0, 0) / 25 (0, 0)
+   dup64_d6   patched  6000  4ba7162944720bdf  3a09f708b46eba17  13 / 76 (0, 0) / 25 (0, 0)
+   gauss64_d6 HEAD     6000  63e09f839433838f  904cf2c8e1a5b1fb  18 / 53 (0, 0) / 26 (0, 0)
+   gauss64_d6 patched  6000  63e09f839433838f  904cf2c8e1a5b1fb  18 / 53 (0, 0) / 26 (0, 0)
+   aniso64_d6 HEAD     6000  d864786ac794c1b0  ea8f5090bc9ef005  17 / 954 (0, 0) / 13 (0, 0)
+   aniso64_d6 patched  6000  d864786ac794c1b0  ea8f5090bc9ef005  17 / 954 (0, 0) / 13 (0, 0)
+   store_hash covers the plan (calibrated tables), every code and scalar array and every escape's bits (store.rs:1150-1175):
+   on these three fits the patched build writes the index HEAD writes, bit for bit.  None of them has a zero or a
+   degenerate rise, so this says nothing about those classes; it says the regular path changed no stored bit here.
+
+4. rand_choose, copied verbatim into a standalone program (stale_head.rs, stale_repaired.rs; out_stale_rs.txt):
+   at HEAD a row whose part-block rise's positions are 0 and whose norm is 5.5e4 leaves `out` and `dc` as the previous
+   row left them; with the diff it gets its own.  With |y|^2 = +inf the objective is not NaN (f64::max drops a NaN
+   operand) and a scale is taken at HEAD.
