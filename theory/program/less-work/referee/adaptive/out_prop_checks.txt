@@ -1,0 +1,38 @@
+P1.1  model K in n = 8: rho = 0.694; 4e+06 residuals
+      zeta = 2.0, z = 0.0: empirical 0.0024, formula 0.0027, static 0.0228
+      zeta = 2.0, z = 1.0: empirical 0.0349, formula 0.0348, static 0.0228
+      zeta = 2.0, z = 2.0: empirical 0.2024, formula 0.1979, static 0.0228
+      zeta = 2.0, z = 3.0: empirical 0.5694, formula 0.5461, static 0.0228
+      largest |empirical - formula| over 12 cells, in standard errors: 1.9
+      two found rows: residual variance 0.02528, formula min_a sigma_c(q - sum a x)^2 = 0.02527
+      the unnamed rows of a named unit (proposal: chance Phibar(zeta); model K: P(S >= zeta | z < z*)):
+         zeta 4.0, rho 0.8, z* 3.0: Phibar(zeta) = 3.167e-05, true 8.624e-06, ratio 3.67
+         zeta 4.0, rho 0.8, z* 2.5: Phibar(zeta) = 3.167e-05, true 2.493e-06, ratio 12.71
+         zeta 3.0, rho 0.8, z* 2.5: Phibar(zeta) = 1.350e-03, true 5.767e-04, ratio 2.34
+         zeta 3.0, rho 0.5, z* 2.5: Phibar(zeta) = 1.350e-03, true 1.136e-03, ratio 1.19
+P1.3  (a) the variance of cos(phi) for independent uniform directions of a D-dimensional tangent space
+      D = 3: measured 0.33358;  1/D = 0.33333;  the proposal's 1/(D - 1) = 0.50000
+      D = 8: measured 0.12498;  1/D = 0.12500;  the proposal's 1/(D - 1) = 0.14286
+      D = 20: measured 0.04985;  1/D = 0.05000;  the proposal's 1/(D - 1) = 0.05263
+      (b) rank of one answer row among another's neighbours, uniform rows on the D-sphere, k = 10
+      D = 8, N = 300000: tau_k = 0.937, tau_k^2 = 0.879, mean pair cosine 0.901; rank: median 48, mean 109; the proposal's k(1+tau^2)^(D/2)/tau = 133; exact cap count at cosine tau^2 = 123, at the measured mean pair cosine = 56
+      D = 16, N = 300000: tau_k = 0.801, tau_k^2 = 0.642, mean pair cosine 0.677; rank: median 278, mean 843; the proposal's k(1+tau^2)^(D/2)/tau = 660; exact cap count at cosine tau^2 = 607, at the measured mean pair cosine = 305
+P1.4  40 instances, n = 16, N = 6000, J = 16: rows outside every list and not themselves found: 235561; violations of the bound among them 0 (least slack +0.3759); violations among found rows that lie outside every list, which the statement as worded also covers: 0
+C1.5  part 2. R1 against 1 - (1 - R)^h and against h R, exact:
+      two units hold the clump, B = 1, the first static unit is one of them with chance 1/2 each: R = 0.5, R1 = 1.0, 1 - (1 - R)^2 = 0.75, h R = 1.0
+      independent units reached with chances 0.9 and 0.1: R = 0.5, R1 = 0.91, 1 - (1 - R)^2 = 0.75
+      20000 random joint laws, h = 2..4: R1 > 1 - (1 - R)^h in 12970; R1 > min(1, h R) in 0
+      part 3. beam K Phibar(z_T sqrt(th) - z sqrt(1 - th)) with z = z_eps against z = z_(eps,h); th = 0.45, eps = 0.1
+         z_T = 4.26, h = 2: 4.59 times fewer parents (the proposal: 4.5 and 10.7)
+         z_T = 4.26, h = 3: 10.75 times fewer parents (the proposal: 4.5 and 10.7)
+      the same ratio as N grows (k = 10), and its local exponent d ln(ratio) / d ln N:
+         N = 1e5: h = 2:   3.79, h = 3:    8.07
+         N = 1e7: h = 2:   5.48, h = 3:   14.03;  local exponents 0.080, 0.120
+         N = 1e9: h = 2:   7.53, h = 3:   22.49;  local exponents 0.069, 0.103
+         N = 1e11: h = 2:   9.97, h = 3:   34.19;  local exponents 0.061, 0.091
+         N = 1e13: h = 2:  12.87, h = 3:   50.01;  local exponents 0.055, 0.083
+         N = 1e15: h = 2:  16.30, h = 3:   71.00;  local exponents 0.051, 0.076
+         N = 1e20: h = 2:  27.58, h = 3:  155.17;  local exponents 0.046, 0.068
+         N = 1e30: h = 2:  66.37, h = 3:  571.50;  local exponents 0.038, 0.057
+L4.1  120 instances (n = 3, 6, 12; 24 centres; t in [0.2, 0.9]); cells meeting the cap: mean 16.7; instances whose cells meeting the cap do NOT form a connected graph: 0
+P4.2  exact W on 3000 rows, 10 clusters, J = 8: largest |share outside the frontier - pruned flow| = 1.4e-17

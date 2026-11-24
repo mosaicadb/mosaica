@@ -1,0 +1,23 @@
+A. identity (6.3) and the two ceilings; K = 3 clusters of 2 rows, k = 2, budget 2 probes
+   largest |k E Rec - E sum G_c(X_-c)| over every policy of every law: 6.66e-16
+   product   laws 200: E[N_c | X_-c] > n_c Fbar_c(tau_-c) somewhere in 0; best adaptive policy above Theorem 6.4.2's ceiling in 0; above the law-free ceiling in 0; largest (best adaptive)/(6.4.2 ceiling) 1.000
+   dependent laws 200: E[N_c | X_-c] > n_c Fbar_c(tau_-c) somewhere in 200; best adaptive policy above Theorem 6.4.2's ceiling in 112; above the law-free ceiling in 0; largest (best adaptive)/(6.4.2 ceiling) 1.365
+B. block theorem, h = 2, 40 instances of 24 blocks, three recalls each
+   largest (best adaptive value of a block) - (P_g - price)+ : +0.00e+00   (must be <= 0)
+   least (adaptive cost) - (block-knapsack floor): +2.5693   (must be >= 0)
+   least (adaptive cost) - (static optimum)/h: +3.5607   (must be >= 0)
+   largest (static optimum)/(adaptive cost) seen: 1.288   (at most h = 2)
+B. block theorem, h = 3, 12 instances of 10 blocks, three recalls each
+   largest (best adaptive value of a block) - (P_g - price)+ : +0.00e+00   (must be <= 0)
+   least (adaptive cost) - (block-knapsack floor): +2.7125   (must be >= 0)
+   least (adaptive cost) - (static optimum)/h: +2.9565   (must be >= 0)
+   largest (static optimum)/(adaptive cost) seen: 1.382   (at most h = 3)
+   tightness: blocks of h equal leaves, each a target with chance p; static reads r N leaves, the reader that reads one leaf a block and its mates only on a hit reads r N (1 + (h - 1) p) / h:
+      h = 2, p = 0.1: static / adaptive = 1.818
+      h = 2, p = 0.001: static / adaptive = 1.998
+      h = 3, p = 0.1: static / adaptive = 2.500
+      h = 3, p = 0.001: static / adaptive = 2.994
+      h = 8, p = 0.1: static / adaptive = 4.706
+      h = 8, p = 0.001: static / adaptive = 7.944
+C. Proposition 3.1 on 2000 random laws of (N_c), three recalls each: least (clairvoyant E|V|) - floor = +0.0048 at k, K, r, E|V|, floor = (3, 8, 0.99, np.float64(0.9899999999999999), np.float64(0.9852079908413572))   (must be >= 0)
+   the floor against the truth in two extreme laws: all k rows in one unit: floor r^2, truth r; k rows in k units: floor r^2 k, truth r k. The floor is loose by 1/r at both ends.

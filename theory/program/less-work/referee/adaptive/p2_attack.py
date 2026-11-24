@@ -47,3 +47,18 @@ for c in (-0.5, -0.2, -0.05, 0.05, 0.2, 0.5):
           f"({cost_at(A + c * mates, p) / base:.3f} of the plain static rule)")
 print(f"  told every B_g, key A_i + B_g (not a reader of model C): {cost_at(A + B, pB):10,.0f} leaves   "
       f"<- should equal B_leaf(r; thA + thB)")
+
+# The sampled figure above is noisy: a few dozen leaves carry the targets of the told-B rule. A sharper one: the rule
+# depends on (A_i, B_g) through S = A_i + B_g ~ N(0, thA + thB) only, so sample S alone, many more times.
+tot2 = cost2 = 0.0
+M = 40
+grid = []
+for _ in range(M):
+    S = rng.normal(size=5_000_000) * np.sqrt(thA + thB)
+    grid.append(np.sort(S)[-200_000:])
+S = np.sort(np.concatenate(grid))[::-1]
+val = ndtr(-(T - S) / np.sqrt(thE))
+cs = np.cumsum(val) * (N / (M * 5_000_000))
+j = int(np.searchsorted(cs, r * k))
+print(f"  told every B_g, sharper sample ({M * 5_000_000:.0e} leaves, the top 4% kept; expected targets normalised to {k}): "
+      f"{(j + 1) * N / (M * 5_000_000):10,.0f} leaves   (B_leaf(0.9; 0.45) = 20,735 by quadrature)")

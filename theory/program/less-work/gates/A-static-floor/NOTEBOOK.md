@@ -114,3 +114,9 @@ row, as the build's k-means can when it re-seeds an empty cluster in the last pa
 **23:16. LAION prep restarted by someone else** (its log restarts at 23:15:54; not by this gate). The corpus is
 rewritten by the restarted job with identical content (the load is deterministic). The sample and the seven partitions
 were made from the file before the restart; they are re-checked against the rewritten corpus below before use.
+
+**23:35.** LAION prep finished (`meta.json`). Re-check against the final corpus: the seven extra partitions' stored
+assignments equal argmax over their centres on 20,000 random rows (all seven: 1.0), and 100 sampled rows' neighbour
+scores reproduce to 8·10⁻⁷. Prep's own LAION partitions at 1,000 and 2,000 rows a cluster also leave clusters of 1 to
+21 rows, so seeds 3 to 5 are not unusual. `subcells.py`, `accum.py` and `analyse.py` on LAION started in sequence.
+`model_vs_data.py` written (the pair model's chance placement against the data, T4d).
