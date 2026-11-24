@@ -1,35 +1,31 @@
 # 4. What a query must read, and how a row's bytes are spent
 
-Chapters 1 and 3 give the certificates. After reading part of a row, a query holds an interval for the row's score, and
-it stops reading the row as soon as the interval lies wholly on one side of the threshold t. This chapter asks what that
-rule costs, and how the cost grows with the number of rows N.
+Chapters 1 and 3 give the certificates: after reading part of a row, a query holds an interval for the row's score, and
+it stops reading the row once the interval lies wholly on one side of the threshold t. This chapter asks what that rule
+costs, and how the cost grows with the number of rows N.
 
 The central idea is simple. Call the distance from a row's score to the far end of its interval the level's **slack**.
-A row whose score lies a distance δ below t is decided at the first level whose slack is less than δ. A row far from
-the threshold is therefore decided cheaply, and a row close to it must be read deeply. The rows a level fails to decide
-are those within its slack of t: a thin **shell** around the threshold (figure 4.1). So the bytes a query reads are a
-sum over levels of the level's bytes times the number of rows in the previous level's shell (Lemma 4.4).
+A row whose score lies a distance δ below t is decided at the first level whose slack is less than δ. So a row far from
+the threshold is decided cheaply, and a row close to it must be read deeply. The rows a level leaves undecided are those
+within its slack of t, a thin **shell** around the threshold (figure 4.1), and the bytes a query reads are a sum over
+levels of the level's bytes times the number of rows in the previous level's shell (Lemma 4.4).
 
 ![Figure 4.1: a query's score density (top) and the levels a row reads against its score (bottom), schematic. Each level leaves undecided only the rows within its slack w_ℓ of t, so each deeper level is read by a thinner shell.](fig/4-shells.svg)
 
-How the cost grows with N follows from how the shell grows. Suppose the corpus grows by sampling more rows from the
-same distribution while the answer size k stays fixed. The threshold t_N that admits k rows then moves up into the tail
-of the query's score distribution. A shell of fixed width holds a number of rows set by the shape of that tail
-(Proposition 4.5), and since cosines are bounded, that number is eventually a fixed share of N: any level whose slack
-does not shrink is asymptotically linear (Theorem 4.7). On real data the work is sublinear over the sizes that matter,
-because the tail has not yet ended and because slack shrinks as clusters tighten with N. It is only weakly sublinear for
-OOD queries (figure 4.2, §4.4).
+How the cost grows with N follows from how the shell grows. If the corpus grows by sampling more rows from the same
+distribution while the answer size k stays fixed, the threshold t_N that admits k rows moves up into the tail of the
+query's scores. A shell of fixed width then holds a number of rows set by the shape of that tail (Proposition 4.5), and
+since cosines are bounded, that number is eventually a fixed share of N: a level whose slack does not shrink is
+asymptotically linear (Theorem 4.7). On the data the work is sublinear over the sizes that matter, because the tail has
+not yet ended and slack shrinks as clusters tighten with N, but only weakly so for OOD queries (figure 4.2).
 
-**Two parts.**
-
-- **Part I, what a query must read as N grows (§4.1–4.8).** §4.1 fixes what "sublinear" can usefully mean: with a fixed
-  answer fraction an entropy bound makes every index linear, so the answer size k is held fixed instead. §4.2 collects
-  the lower bounds and says which bind on the data. §4.3 states the cost law of the exact path. §4.4 to §4.6 measure its
-  exponents, the visible set and the dimension. The approximate mode obeys a different law, in different units on
-  different data, so §4.7 states it apart and then compares the two. §4.8 sets cluster size against N.
-- **Part II, how one row's bytes are spent (§4.9).** N is held fixed. §4.9 asks at how many bytes a randomised level
-  starts to beat a deterministic one, how many bytes a row at a given margin must read (the same shell count, now in
-  units of each row's own scale), and what the stored scalars of a coded block cost in time.
+**Two parts.** *Part I (§4.1–4.8)* asks what a query must read as N grows. §4.1 fixes what "sublinear" can usefully
+mean: with a fixed answer fraction an entropy bound makes every index linear, so k is held fixed instead. §4.2 collects
+the lower bounds, §4.3 states the cost law of the exact path, and §4.4 to §4.6 measure its exponents, the visible set
+and the dimension. The approximate mode obeys a different law, in different units on different data, so §4.7 states it
+apart and compares the two. §4.8 sets cluster size against N. *Part II (§4.9)* holds N fixed and asks how one row's
+bytes are best spent: when a randomised level beats a deterministic one, what a row at a given margin must read (the
+same shell count, in units of the row's own scale), and what the stored scalars of a coded block cost in time.
 
 **Map of results.**
 
@@ -45,23 +41,22 @@ OOD queries (figure 4.2, §4.4).
 | §4.8 | How large should clusters be? | measurements and models |
 | §4.9 | How should one row's bytes be spent? | a model; the hand-over; the rate–margin law and its test; the price of a stored scalar |
 
-Unless a passage says otherwise, "the index" is the one of chapter 0, §0.2. No proposition of this chapter appears in
+"The index" is the one of chapter 0, §0.2. No proposition of this chapter appears in
 `research/proofcheck/CONSOLIDATED_PROOFS.md` or `research/proofcheck/REFEREE.md`, so every proof here is
-[proved, unrefereed]. Where a source's label is not one of these notes' tags, Editor's query 9 records how it was mapped.
-The symbols this chapter adds are listed at its end.
+[proved, unrefereed]; Editor's query 9 records how the sources' other labels were mapped. The symbols this chapter adds
+are listed at its end.
 
 ## Part I: what a query must read as N grows
 
 ### 4.1 What "sublinear" should mean
 
-Before asking whether cost is sublinear in N, one must say what is held fixed as N grows. If the share of the corpus
-that matches is held fixed, Theorem 4.1 makes every index linear. This section therefore fixes the answer size k, and
-states the conventions under which the rest of Part I counts work.
+Before asking whether cost is sublinear in N, one must say what is held fixed. If the share of the corpus that matches
+is fixed, Theorem 4.1 makes every index linear, so this section fixes the answer size k and states how work is counted.
 
 **The metric.** The owner's metric for the exact path is the percentage of the dataset that must be read to guarantee
 that every row meeting the threshold has been identified, with probability above 1 − ε. The dataset is the f16 vectors
-(2n bytes a row). Every byte touched counts, including index and code bytes, and the total is divided by N·2n. The
-guarantee is the one of chapter 0, Pr_ω[S(t) ⊆ R ⊆ S(t − d)] ≥ 1 − ε over the build's seed ω alone, for every q chosen
+(2n bytes a row); every byte touched counts, including index and code bytes, and the total is divided by N·2n. The
+guarantee is chapter 0's, Pr_ω[S(t) ⊆ R ⊆ S(t − d)] ≥ 1 − ε over the build's seed ω alone, for every q chosen
 independently of ω and every t and d ≥ 0, with d = 0 the primary figure. The event is simultaneous over all rows, and
 "for all q, with probability 1 − ε" does not hold. On 1M rows the index already reads less than the true matches would
 occupy in full at thresholds of 0.9 and below, because most matches are certified from their codes (Measured).
@@ -80,66 +75,55 @@ H(S(t) | q) = N·h₂(p). Dividing by the 16n bits of a row gives the share. ∎
 
 At a fixed answer fraction p the bound is linear in N, whatever the index and however large, so no index is sublinear
 in that sense and only the constant is in play. That constant is far from the design's: at p = 0.01% the bound is
-0.0015 bits a row, while the design reads about 28 bytes a row for OOD queries (Measured). The bound is also attained,
-in the source's argument, by an unbounded index over a finite query set, so the metric has no useful floor unless the
-index's size is capped [model].
+0.0015 bits a row, while the design reads about 28 bytes a row for OOD queries. The bound is also attained, in the
+source's argument, by an unbounded index over a finite query set, so the metric has no useful floor unless the index's
+size is capped [model].
 
-**The quantity tracked instead.** Fix the answer size k, from 10 to 10,000, including exact k-NN at k = 10. The
-entropy bound is then about log₂ C(N, k) ≈ k·log₂(N/k) bits, which permits sublinear work. Write W(N; k) for the work of
-one query, counted in one of three units: centres read, rows touched (any byte of the row read), or coordinates (or
-bytes) read. "Sublinear" means W = O(N^β) with β < 1 for N from 10⁶ to 10⁹, since an exponent that tends to one beyond
-that range is still worth having inside it. The index is capped at a constant number of bytes a row, plus shared
-structures of which a query reads o(1) bytes a row, because without a cap a table of answers makes the question empty.
-N grows by sampling more rows from the same distribution ("densifying"), modelled by nested random subsamples of one
-sample. A query's F̄ (chapter 0, §0.6) is then fixed, and the threshold for k matches is t_N with F̄(t_N) = k/N. Growth
-by adding unrelated content is easier, because the new rows sit far from the threshold. Two effects share one exponent:
-the answer fraction k/N falls, and the clusters (K = N/1,000 in the measurements) and the local bases tighten. W is
-also studied as a function of the visible set's size |V| for a fixed corpus (§4.5).
+**The quantity tracked instead.** Fix k, from 10 to 10,000, including exact k-NN at k = 10. The entropy bound is then
+about log₂ C(N, k) ≈ k·log₂(N/k) bits, which permits sublinear work. Write W(N; k) for the work of one query, counted in
+centres read, rows touched (any byte of the row read), or coordinates (or bytes) read. "Sublinear" means W = O(N^β) with
+β < 1 for N from 10⁶ to 10⁹, since an exponent that tends to one beyond that range is still worth having inside it. The
+index is capped at a constant number of bytes a row, plus shared structures of which a query reads o(1) bytes a row,
+because without a cap a table of answers makes the question empty. N grows by sampling more rows from the same
+distribution ("densifying"), modelled by nested random subsamples of one sample. A query's F̄ (chapter 0, §0.6) is then
+fixed, and the threshold for k matches is t_N with F̄(t_N) = k/N. Growth by adding unrelated content is easier, because
+the new rows sit far from the threshold. Two effects share one exponent: the answer fraction k/N falls, and the clusters
+(K = N/1,000 in the measurements) and the local bases tighten. W is also studied against the visible set's size |V| for
+a fixed corpus (§4.5).
 
-**Fixed reads.** The metric must also count each query's fixed reads: the K centres read to form q·m (K·2n bytes,
-0.1% of the dataset at 1,000 rows a cluster) and the local bases. No row of the baseline counts them, and they are as
-large as what the support table saves (Measured). A fair report therefore states an index-size cap, counts per-query
-fixed reads, and gives bytes a row beside the percentage, which falls as 1/n by itself.
+**Fixed reads.** The metric must also count each query's fixed reads: the K centres read to form q·m (K·2n bytes, 0.1%
+of the dataset at 1,000 rows a cluster) and the local bases. They are as large as what the support table saves
+(Measured). A fair report therefore states an index-size cap, counts per-query fixed reads, and gives bytes a row beside
+the percentage, which falls as 1/n by itself.
 
-*Status and sources.*
+*Status and sources.* The metric and the guarantee: the owner's, research/origins/FINDINGS.md §1, §2. Theorem 4.1:
+research/reading-less/REPORT.md §1, marked "not independently verified" (Editor's query 6); chapter 2's Proposition 2.13
+is the same bound from the same source, and its Editor's queries 4 and 5 cover the points of this chapter's queries 6
+and 16. The 0.0015 bits, the 28 bytes and the quantity tracked: research/sublinear/REPORT.md §2. The unbounded index:
+research/reading-less/REPORT.md §1 [model]; chapter 2 §2.8 tags the same remark [sketch: gap named], because no
+construction is written down, and `06-open-problems.md` lists the difference. The fixed reads and the proposals for
+reporting: research/reading-less/REPORT.md §1 and headline; no row of research/origins/FINDINGS.md or
+research/reading-less/REPORT.md counts the centres or the bases.
 
-- The metric and the guarantee: the owner's, in research/origins/FINDINGS.md §1, §2; the baseline's approximations
-  are listed in §6.6 there.
-- Theorem 4.1: research/reading-less/REPORT.md §1, which is marked "not independently verified" (Editor's query 6).
-  Chapter 2's Proposition 2.13 is the same bound from the same source, and its Editor's queries 4 and 5 cover the
-  points of this chapter's queries 6 and 16.
-- The linearity at fixed p, the 0.0015 bits and the 28 bytes: research/sublinear/REPORT.md §2.
-- The unbounded index: research/reading-less/REPORT.md §1 [model]. Chapter 2 §2.8 tags the same remark
-  [sketch: gap named], because no construction is written down, and `06-open-problems.md` lists the difference.
-- Fixed k, W(N; k), the cap and densifying growth: research/sublinear/REPORT.md §2.
-- The fixed reads and the three proposals for reporting: research/reading-less/REPORT.md §1 and headline.
+*Measured* [measured]. The baseline at 1M BioCLIP-2 rows (n = 768), in-distribution queries (corpus rows), with the
+approximations listed in research/origins/FINDINGS.md §6.6 (research/origins/FINDINGS.md §1):
 
-*Measured* [measured]. The index reads a few times the entropy bound's constant in bytes, and far more in ratio.
+| Threshold t | 0.95 | 0.9 | 0.8 | 0.7 |
+|---|---|---|---|---|
+| True matches, share of rows | 0.22% | 0.60% | 1.95% | 9.17% |
+| Dataset read, d = 0, deterministic | 0.35% | 0.50% | 1.70% | 5.81% |
+| Dataset read, d = 0.01 | 0.32% | 0.46% | 1.49% | 4.91% |
+| Dataset read, d = 0.05 | 0.31% | 0.44% | 1.28% | 3.90% |
 
-- The baseline at 1M BioCLIP-2 rows (n = 768), in-distribution queries (corpus rows), with the approximations of
-  research/origins/FINDINGS.md §6.6 (research/origins/FINDINGS.md §1):
-
-  | Threshold t | 0.95 | 0.9 | 0.8 | 0.7 |
-  |---|---|---|---|---|
-  | True matches, share of rows | 0.22% | 0.60% | 1.95% | 9.17% |
-  | Dataset read, d = 0, deterministic | 0.35% | 0.50% | 1.70% | 5.81% |
-  | Dataset read, d = 0.01 | 0.32% | 0.46% | 1.49% | 4.91% |
-  | Dataset read, d = 0.05 | 0.31% | 0.44% | 1.28% | 3.90% |
-
-- The design reads about 28 bytes a row for OOD queries (text prompts) at p = 0.01% (research/sublinear/REPORT.md §2).
-- research/reading-less/REPORT.md §1 states that the baseline is 1,200 to 1,900 times above the bound, without saying
-  which baseline or which rows (Editor's query 16).
-- The K centres and the local bases are counted by no row of research/origins/FINDINGS.md or
-  research/reading-less/REPORT.md, and they are as large as what the support table saves (research/reading-less/REPORT.md,
-  headline).
+research/reading-less/REPORT.md §1 states that the baseline is 1,200 to 1,900 times above the bound, without saying
+which baseline or which rows (Editor's query 16).
 
 ### 4.2 Lower bounds
 
-Could any index make exact search grow slowly? This section collects the known lower bounds and asks which bind on the
-data. Unconditional cell-probe bounds are too weak to separate polylogarithmic from linear work. A bound conditional on
-SETH (Proposition 4.2) says that a sublinear index with a polynomial build would refute a standard conjecture. The bounds
-for restricted models that match the families tried say those families are near-linear on OOD queries. A last result
-bounds storage, not reads.
+Could any index make exact search grow slowly? Unconditional cell-probe bounds are too weak to tell. A bound conditional
+on SETH (Proposition 4.2) says a sublinear index with a polynomial build would refute a standard conjecture, and the
+bounds for restricted models matching the families tried say those families are near-linear on OOD queries. A last
+result bounds storage, not reads.
 
 #### Unconditional bounds
 
@@ -181,18 +165,18 @@ property at the top of the tail and has it in the bulk, which is why §4.3 state
 #### Restricted models that match the families tried
 
 - **Hashing (the list-of-points model).** Andoni, Laarhoven, Razenshteyn and Waingarten give space N^(1+ξ_u) and query
-  time N^(ξ_q) with C_apx²·√ξ_q + (C_apx² − 1)·√ξ_u = √(2C_apx² − 1), tight in a model covering hashing schemes on
-  random instances [cited; the model itself cited, unchecked]. Here C_apx is the approximation factor. With near-linear
-  space ξ_q = (2C_apx² − 1)/C_apx⁴. For matches at cosine s_m against a background at cosine 0 this is ξ_q = 1 − s_m²,
-  and ξ_q → 1 as the gap closes (C_apx → 1, which is exact search with rows just below the threshold). For OOD queries,
+  time N^(ξ_q) with C_apx²·√ξ_q + (C_apx² − 1)·√ξ_u = √(2C_apx² − 1), C_apx the approximation factor, tight in a model
+  covering hashing schemes on random instances [cited; the model cited, unchecked]. With near-linear space
+  ξ_q = (2C_apx² − 1)/C_apx⁴. For matches at cosine s_m against a background at cosine 0 this is ξ_q = 1 − s_m², and
+  ξ_q → 1 as the gap closes (C_apx → 1, which is exact search with rows just below the threshold). For OOD queries,
   after removing the corpus mean, s_m is about 0.3 and the background has spread, so the family's exponent is 0.9 or
   more. §4.4 measures the idealised family.
 - **Metric trees and pivots.** Pestov proves, within a stated model, an Ω(N^(1/4)) average-case bound for metric-tree
   schemes when the dataset's size is superpolynomial and subexponential in the intrinsic dimension [cited; Editor's
   query 20]. Chávez et al. define the intrinsic dimension of a distance histogram with mean μ_D and standard deviation
-  σ_D as μ_D²/(2σ_D²), and bound what a pivot scheme can discard in terms of it [cited]. On this data that dimension is
-  in the hundreds for OOD queries (Measured). Weber, Schek and Blott is the classic statement that partitioning
-  degenerates to a scan in high dimension [cited].
+  σ_D as μ_D²/(2σ_D²), and bound what a pivot scheme can discard in terms of it [cited]; on this data it is in the
+  hundreds for OOD queries (Measured). Weber, Schek and Blott is the classic statement that partitioning degenerates to
+  a scan in high dimension [cited].
 - **Low intrinsic dimension.** Cover trees answer exactly in O(C_exp¹²·log N), with C_exp the expansion constant (the
   factor by which a ball's count grows when its radius doubles) [cited], and navigating nets likewise for constant
   dimension [cited, unchecked]. On this data C_exp¹² exceeds 10⁴³ (Measured), so these guarantees are vacuous at any N
@@ -213,31 +197,24 @@ A lower bound on storage completes the list. It concerns what a cluster summary 
 **Proposition 4.3** (summaries cannot be small). [proved, unrefereed] Suppose row i exceeds every other row of its
 cluster by e_i in some direction r̂_i. A summary that decides "the cluster's maximum is at least t" to tolerance e_i/2,
 for every sub-collection of the cluster, solves the INDEX problem, so it needs at least (1 − h₂(δ)) bits for each such
-row, with δ its failure probability. Its use rests on a measured property, given below.
+row, with δ its failure probability. Its use rests on a measured property: most rows stand out from their cluster by
+more than 0.05 in some direction (Measured).
 
 *Proof* (as the source gives it). Querying direction r̂_i at a threshold between row i's score and the largest score of
 the other rows tells whether row i is in the sub-collection, so the summary encodes one membership bit for each such
 row, and the INDEX lower bound gives (1 − h₂(δ)) bits each. ∎
 
-The property holds widely: most rows stand out from their cluster by more than 0.05 in some direction (Measured), so a
-summary that decides cluster maxima must spend about a bit on most rows.
-
-*Status and sources.* All from research/sublinear/REPORT.md §3 unless stated; "ref." numbers are that report's.
-
-- Pătraşcu–Thorup: §3.1, ref. 1, PDF read. The earlier bounds as described in ref. 1. The order-of-a-thousand
-  conclusion: §3.1.
-- Williams: ref. 5, attributed by secondary sources. Abboud–Rubinstein–Williams: ref. 6, arXiv listing. Rubinstein:
-  ref. 7, abstract read. Chen: ref. 8. Alman–Williams: ref. 9, search summary. c₀ ≥ 25: §3.2.
-- Proposition 4.2: Proposition 1 of §3.3, with the remark on hard instances (Editor's query 1).
-- Hashing: ref. 10, abstract read; the model as summarised from ref. 11 [cited, unchecked]; the exponent for OOD
-  queries: §3.4 (Editor's query 10).
-- Pestov: ref. 12, abstract only, partly paraphrased. Chávez et al.: ref. 13, Definition 9 and §7.2 read. Weber,
-  Schek and Blott: ref. 14, read in `theory/related-work.md`.
-- Cover trees: ref. 15, abstract read; navigating nets: refs. 16, 17, as described in ref. 15.
-- Range searching: refs. 18, 19 [cited, unchecked]; Afshani and Cheng: ref. 20, abstract and §1.2 read. The transfer
-  by analogy is the source's own caveat, §3.4.
-- Proposition 4.3: research/reading-less/REPORT.md §2 (Editor's query 7). Chapter 2's Proposition 2.10 is the same
-  result from the same source.
+*Status and sources.* From research/sublinear/REPORT.md §3, whose reference numbers these are, unless stated.
+Pătraşcu–Thorup: §3.1, ref. 1, PDF read; the earlier bounds as described in ref. 1. Williams: ref. 5, attributed by
+secondary sources. Abboud–Rubinstein–Williams: ref. 6, arXiv listing. Rubinstein: ref. 7, abstract read. Chen: ref. 8.
+Alman–Williams: ref. 9, search summary; c₀ ≥ 25: §3.2. Proposition 4.2: Proposition 1 of §3.3, with the remark on hard
+instances (Editor's query 1). Hashing: ref. 10, abstract read; the model as summarised from ref. 11 [cited, unchecked];
+the exponent for OOD queries: §3.4 (Editor's query 10). Pestov: ref. 12, abstract only, partly paraphrased. Chávez et
+al.: ref. 13, Definition 9 and §7.2 read. Weber, Schek and Blott: ref. 14, read in `theory/related-work.md`. Cover trees:
+ref. 15, abstract read; navigating nets: refs. 16, 17, as described in ref. 15. Range searching: refs. 18, 19 [cited,
+unchecked]; Afshani and Cheng: ref. 20, abstract and §1.2 read; the caveat of analogy: §3.4. Proposition 4.3:
+research/reading-less/REPORT.md §2 (Editor's query 7); chapter 2's Proposition 2.10 is the same result from the same
+source.
 
 *Measured* [measured]. On this data the restricted models' guarantees are vacuous, and only in-distribution queries
 escape near-linear growth.
@@ -245,25 +222,24 @@ escape near-linear growth.
 - The Chávez intrinsic dimension on the 1M sample is 279 for OOD queries (text prompts) and 92 for in-distribution ones
   (corpus rows) (research/sublinear/REPORT.md §3.4, `tail.py` → `tail.txt`).
 - At the 10th neighbour C_exp is 4,050 for in-distribution queries (median) and N/k, the largest value possible, for
-  OOD ones, so C_exp¹² exceeds 10⁴³ (§3.4).
-- Exponents of work in N: 0.49 to 0.64 for in-distribution queries, 0.91 to 0.93 for OOD ones, whose 10th-neighbour
-  distance is 0.75 and falls only as N^(−0.015) (§3.4; §4.4 gives the runs).
+  OOD ones (§3.4).
+- Exponents of work in N are 0.49 to 0.64 for in-distribution queries and 0.91 to 0.93 for OOD ones, whose
+  10th-neighbour distance is 0.75 and falls only as N^(−0.015) (§3.4; §4.4 gives the runs).
 - 91% of rows have e_i > 0.05 and 66% have e_i > 0.1 (research/reading-less/REPORT.md §2, 200,000 rows, n = 768).
 
 ### 4.3 The cost law of the design
 
-The exact path reads each row's data in stages and stops a row once its interval no longer contains the threshold. This
-section turns that rule into a count. Each stage is read by the rows in a shell below the threshold (Lemma 4.4). The
-shell's growth with N is set by the hazard rate of the query's scores (Proposition 4.5, Corollary 4.6), and a shell of
-fixed width is eventually a fixed share of the corpus (Theorem 4.7). Proposition 4.8 carries this to k-NN, and Claim 4.9
+The exact path reads each row in stages and stops it once its interval no longer contains the threshold. This section
+turns that rule into a count: each stage is read by the rows in a shell below the threshold (Lemma 4.4), the shell's
+growth with N is set by the hazard rate of the query's scores (Proposition 4.5, Corollary 4.6), and a shell of fixed
+width is eventually a fixed share of the corpus (Theorem 4.7). Proposition 4.8 carries this to k-NN, and Claim 4.9
 argues that shared structure does not help.
 
 **Setting.** Write s_i = q·x_i for the score of row i and 𝒩(τ) for the number of rows with s_i ≥ τ. A **staged read**
 reads b_ℓ bytes of each surviving row at stage ℓ. After stage ℓ, row i has a sound interval [L_{i,ℓ}, U_{i,ℓ}] for s_i,
 and it stops once t lies outside it. 𝒰_ℓ is the set of rows not stopped after stage ℓ, with 𝒰₀ every row. For a
 non-match, U_{i,ℓ} − s_i is its **upper slack**. As in chapter 0, §0.6, F̄ and f are the survival function and density
-of the query's scores over the corpus distribution, χ = f/F̄ is the hazard rate, and t_N is the threshold with
-F̄(t_N) = k/N.
+of the query's scores over the corpus distribution, χ = f/F̄ is the hazard rate, and F̄(t_N) = k/N.
 
 **Lemma 4.4** (shell identity). [proved, unrefereed] The bytes read are Σ_ℓ b_ℓ·|𝒰_{ℓ−1}|. If every non-match has upper
 slack U_{i,ℓ} − s_i between w⁻ and w⁺, then
@@ -330,15 +306,12 @@ shared summary of B_s bits over N_g members is worth B_s/N_g bits a member. Read
 shared structure does not lower the bits read per decided member. *Gap, named by the source:* the floors are stated for
 mean widths under a distribution, not row by row, so the sum over rows is not yet a theorem.
 
-*Status and sources.* All from research/sublinear/REPORT.md §4.
-
-- Lemma 4.4: Proposition 2 there (Editor's query 2). Proposition 4.5: Proposition 3 (Editor's query 3). Corollary 4.6:
-  stated after Proposition 3 without proof; the proof lines are the editor's (Editor's query 4). Theorem 4.7:
-  Proposition 4 (Editor's query 5). Proposition 4.8: Proposition 5.
-- The on- and off-manifold limits are "argued" there, mapped to [model].
-- Claim 4.9: "What follows". The shared-summary results it uses are Corollary 2 of the consolidated proofs (chapter 2's
-  Corollary 2.4) and Proposition 1 of `research/groupings/REPORT.md` (chapter 2's Proposition 2.8, chapter 1's
-  Proposition 1.8.2).
+*Status and sources.* All from research/sublinear/REPORT.md §4. Lemma 4.4: Proposition 2 there (Editor's query 2).
+Proposition 4.5: Proposition 3 (Editor's query 3). Corollary 4.6: stated after Proposition 3 without proof; the proof
+lines are the editor's (Editor's query 4). Theorem 4.7: Proposition 4 (Editor's query 5); the on- and off-manifold
+limits are "argued" there. Proposition 4.8: Proposition 5. Claim 4.9: "What follows"; the results it uses are
+Corollary 2 of the consolidated proofs (chapter 2's Corollary 2.4) and Proposition 1 of `research/groupings/REPORT.md`
+(chapter 2's Proposition 2.8, chapter 1's Proposition 1.8.2).
 
 *Measured* [measured]. The overshoot of the k-NN seed threshold over τ_k cost 5% to 22% of the bytes read by an oracle
 that knows τ_k (research/knn-numpy/REPORT.md, 1M BioCLIP-2, n = 768, bytes excluding bases, as cited in
@@ -346,10 +319,9 @@ research/sublinear/REPORT.md §4; Editor's query 15).
 
 ### 4.4 Measured exponents and what changed them
 
-This section measures how the exact path's work grows with N, on nested subsamples of 1M BioCLIP-2, in two passes: a
-first pass that decides rows from cluster data and keys alone, and a per-row read. It then reads off the score tail
-that sets the exponents (Proposition 4.5), lists what changed them, extrapolates to 10⁹ and gives the timed cost at 1M.
-One result is proved here, Lemma 4.10, which the first pass uses.
+How fast does the exact path's work grow with N on the data? This section measures it on nested subsamples of 1M
+BioCLIP-2, for a first pass that decides rows from cluster data and keys alone and for a per-row read. It then reads off
+the score tail that sets the exponents, lists what changed them, extrapolates to 10⁹ and gives the timed cost at 1M.
 
 **The first pass** decides rows with nothing read per row, using four cuts. **Ball** cuts whole clusters by their
 radius. **Range** uses the sorted key of Lemma 4.10. **Table** adds the support table, below. **Oracle** counts the rows
@@ -371,7 +343,7 @@ which is an interval, and the rows with lower bound below t form a sublevel set 
 interval. The undecided rows are their intersection. ∎
 
 Chapter 1's Lemma 1.7.4 is the current statement for the index: the same result for the stored key with a widening δ_â,
-and for the support table's bound as well. It adds that the out rows and the in rows can each lie at either end of the
+and for the support table's bound as well; it adds that the out rows and the in rows can each lie at either end of the
 range. The bound above is chapter 1's annulus bound (§1.7, item 1) at x₂ = 1.
 
 The **support table** stores, for anchor directions a′_j (here the K centres), the maximum and minimum over cluster c of
@@ -381,7 +353,7 @@ Proposition 1.7.1 and the "table plus remainder" bound of §1.7 state the cut an
 query reads one row of the table (2K bytes), storage is 4K² bytes, and maxima only grow on insert and stay valid after
 delete.
 
-**The per-row read** is a **block ladder**. It reads exact local PCA coordinates in dyadic blocks (1, 1, 2, 4, …, 256,
+**The per-row read** is a block ladder. It reads exact local PCA coordinates in dyadic blocks (1, 1, 2, 4, …, 256,
 256), bounds the unread remainder block by block, and charges nothing for the row's own m·r and block norms. A row reads
 blocks until it is decided, and coordinates stand in for bytes. One series grows the number of local bases with N
 (12, 12, 12, 16, 32, 64) and the other keeps 12 bases at every N.
@@ -405,17 +377,13 @@ For in-distribution queries: 1.6% to 1.9% by the range (22%), 0.3% to 0.45% by r
 queries, and the first pass still touches a third to a half of the rows. If the tail has already ended, which the tail
 table suggests is close, the true figures are nearer the upper ends.
 
-*Status and sources.*
-
-- Lemma 4.10: research/reading-less/REPORT.md §2, "C1", without a status label; the tag is the editor's (Editor's
-  query 8). Chapter 1's Lemma 1.7.4 restates it for the stored key; its statement and proof are the range referee's own
-  (`program/kernel/referee-range.md`), so chapter 1 tags it [proved, unrefereed]. The exact-key statement above is that
-  lemma's part (d) in its annulus case, which the same referee found correct; whether its tag is raised is chapter 1's
-  Editor's query 17.
-- The support table: research/reading-less/REPORT.md §2.
-- The setup, the findings and the extrapolation: research/sublinear/REPORT.md §5.1 to §5.7 and §9;
-  the extrapolation is §5.7, `extrap.py` → `extrap.txt`.
-- The timed cost: design/system.md §4 and §4.2 (Editor's queries 12 and 24).
+*Status and sources.* Lemma 4.10: research/reading-less/REPORT.md §2, "C1", without a status label; the tag is the
+editor's (Editor's query 8). Chapter 1's Lemma 1.7.4 restates it for the stored key; its statement and proof are the
+range referee's own (`program/kernel/referee-range.md`), so chapter 1 tags it [proved, unrefereed]. The exact-key
+statement above is that lemma's part (d) in its annulus case, which the same referee found correct; whether its tag is
+raised is chapter 1's Editor's query 17. The support table: research/reading-less/REPORT.md §2. The runs and findings:
+research/sublinear/REPORT.md §5.1 to §5.6 and §9; the extrapolation: §5.7, `extrap.py` → `extrap.txt`. The timed cost:
+design/system.md §4 and §4.2 (Editor's queries 12 and 24).
 
 *Measured* [measured]. Work at fixed k grows as N^0.79 to N^0.93 for OOD queries and N^0.49 to N^0.64 for
 in-distribution ones, and only cached cluster extremes change that much.
@@ -553,43 +521,38 @@ over 6 MB of float64 centres, and 0.8 ms for the rotations (design/system.md §4
 
 ### 4.5 The visible set
 
-A viewer's filter admits a visible set V. This section asks how the work grows with |V| for a fixed corpus and
-clustering. The answer is the same weak sublinearity as in N, on top of the centres.
-
-Work per visible row rises as the set thins, because the k-th best visible score is lower. Total work is therefore
-sublinear in |V| only in the same weak sense as in N, on top of min(K, about |V|) centres (Measured). Visible sets
+How does the work grow with the size of a viewer's visible set V, for a fixed corpus and clustering? In the same weak
+sense as in N, on top of the centres. Work per visible row rises as the set thins, because the k-th best visible score is
+lower, so total work is sublinear in |V| only weakly, on top of min(K, about |V|) centres (Measured). Visible sets
 contiguous in id order (taxonomic slices) read only the centres of the clusters they meet. An index built on a random
-visible set alone is no better than the shared clustering. Below roughly 10⁴ to 10⁵ visible rows a scan of the visible
-set is the better plan. The approximate path finds the same subsample property in its own units (§4.7).
+visible set alone is no better than the shared clustering, and below roughly 10⁴ to 10⁵ visible rows a scan of the
+visible set is the better plan. The approximate path finds the same subsample property in its own units (§4.7).
 
 *Status and sources.* research/sublinear/REPORT.md §5.5 and §1 (Editor's query 19).
 
 *Measured* [measured]. Work grows as |V|^0.84 (OOD) and |V|^0.59 (in-distribution) in coordinates, and rows touched as
-|V|^0.96 and |V|^0.81.
+|V|^0.96 and |V|^0.81. Random visible subsets of the 1M clustering, with k = 10 inside the subset and cluster extremes
+over all rows; 369 OOD queries (text prompts) and 100 in-distribution ones (corpus rows) (research/sublinear/REPORT.md
+§5.5, `zero.py`, `ladder.py`):
 
-- Random visible subsets of the 1M clustering, with k = 10 inside the subset and cluster extremes over all rows; 369
-  OOD queries (text prompts) and 100 in-distribution ones (corpus rows) (research/sublinear/REPORT.md §5.5, `zero.py`,
-  `ladder.py`):
+| Visible rows | 977 | 15,625 | 62,500 | 250,000 | 999,900 | Exponent in \|V\| |
+|---|---|---|---|---|---|---|
+| Clusters holding a visible row (OOD centres read) | 548 | 999 | 999 | 999 | 999 | 0 above about 5,000 |
+| OOD: not decided by range | 94.7% | 85.4% | 81.5% | 78.1% | 75.3% | 0.97 |
+| OOD: coordinates per visible row | 115 | 61.8 | 50.3 | 42.1 | 35.9 | 0.836 [0.822, 0.847] |
+| OOD: oracle with extremes over all rows (rows) | 150 | 413 | 786 | 1,502 | 3,026 | 0.47 |
+| In-distribution: not decided by range and table | 46.7% | 20.6% | 14.9% | 11.8% | 9.3% | 0.81 |
+| In-distribution: coordinates per visible row | 36.0 | 8.6 | 4.9 | 3.2 | 2.0 | 0.593 [0.560, 0.623] |
 
-  | Visible rows | 977 | 15,625 | 62,500 | 250,000 | 999,900 | Exponent in \|V\| |
-  |---|---|---|---|---|---|---|
-  | Clusters holding a visible row (OOD centres read) | 548 | 999 | 999 | 999 | 999 | 0 above about 5,000 |
-  | OOD: not decided by range | 94.7% | 85.4% | 81.5% | 78.1% | 75.3% | 0.97 |
-  | OOD: coordinates per visible row | 115 | 61.8 | 50.3 | 42.1 | 35.9 | 0.836 [0.822, 0.847] |
-  | OOD: oracle with extremes over all rows (rows) | 150 | 413 | 786 | 1,502 | 3,026 | 0.47 |
-  | In-distribution: not decided by range and table | 46.7% | 20.6% | 14.9% | 11.8% | 9.3% | 0.81 |
-  | In-distribution: coordinates per visible row | 36.0 | 8.6 | 4.9 | 3.2 | 2.0 | 0.593 [0.560, 0.623] |
-
-- Contiguous visible sets read the centres of 10, 44, 144 and 375 clusters for 977, 15,625, 62,500 and 250,000 visible
-  rows, and their coordinates grow as |V|^0.67 for OOD queries at k = 10.
-- At 31,250 visible rows, an index built on the set alone, with its own 31 clusters, leaves 97.1% undecided by range and
-  reads 74.4 coordinates a row, while the shared 999 centres leave 83.3% and read 55.6; counting a centre as 768
-  coordinates, the totals are 2.35M and 2.51M.
+Contiguous visible sets read the centres of 10, 44, 144 and 375 clusters for 977, 15,625, 62,500 and 250,000 visible
+rows, and their coordinates grow as |V|^0.67 for OOD queries at k = 10. At 31,250 visible rows, an index built on the set
+alone, with its own 31 clusters, leaves 97.1% undecided by range and reads 74.4 coordinates a row, while the shared 999
+centres leave 83.3% and read 55.6; counting a centre as 768 coordinates, the totals are 2.35M and 2.51M.
 
 ### 4.6 Dimension
 
-The cost law of §4.3 does not mention the dimension n. This section asks how n enters. It acts through two numbers:
-each level's slack in units of the query's score sd, and the tail's shape in the same units.
+The cost law of §4.3 does not mention the dimension n. It acts through two numbers: each level's slack in units of the
+query's score sd, and the tail's shape in the same units.
 
 **Slack grows with the effective dimension** [model; Editor's query 17]. With nothing read, the bound on Δ·r is
 ‖Δ‖·‖r‖ and its typical value is that divided by √n_eff, so the zero-read slack is about √n_eff within-cluster sd,
@@ -598,7 +561,7 @@ move its exponent toward one. A randomised level at a fixed number of bits a dim
 so bytes a row scale with n and the share of the vector read stays roughly constant.
 
 **Fewer dimensions leave less room in the tail** [model], as computed on a proxy that projects corpus and queries on the
-top n principal directions and renormalises. That is a truncation of one model rather than another model:
+top n principal directions and renormalises, which is a truncation of one model rather than another model:
 
 | n | OOD: t_N at p = 10⁻⁵, sd above the median | OOD: within 3 sd | OOD: within 6 sd | In-distribution: local dimension (20 neighbours) | In-distribution: C_exp |
 |---|---|---|---|---|---|
@@ -624,30 +587,21 @@ not on n. No second embedding model and no native large dimension were run.
 ### 4.7 The approximate mode: the law of the read
 
 The approximate k-NN path returns k rows to a target recall and certifies nothing, so neither Proposition 4.8 nor
-Theorem 4.7 applies to it. This section states how its read grows, measured on four datasets in its own units: rows of
-the clusters read, with search inside a read cluster exact. It carries the law to 100M and 1B in a model, and compares
-it with the exact path's at the end. Chapter 5 gives the theory of the cluster order and the stop that this law
-measures.
+Theorem 4.7 applies to it. This section states how its read grows, measured on four datasets in its own units (rows of
+the clusters read, with search inside a read cluster exact), carries the law to 100M and 1B in a model, and compares it
+with the exact path's. Chapter 5 gives the theory of the cluster order and the stop that this law measures.
 
-**The law.** Write n̄ = N/K for the rows per cluster. Reading clusters in decreasing μ_c + 3σ_c (chapter 0, §0.7), the
-rows read to a fixed recall fit
-
-    rows ∝ n̄^u · N^v
-
-within a factor 1.04 to 1.3 of every point, with u from 0.2 to 0.7 and v from 0.2 to 0.73 across datasets, k and recall
-(Measured). Equivalently, the share of the corpus read depends on K and hardly on N: Φ(K) ∝ K^(−u), with u + v between
-0.9 and 1. Three consequences follow.
-
-- The clusters read, K·Φ(K), grow as K^(0.3 to 0.6) rather than staying constant.
-- Under the build rule n̄ ∝ √N the rows read grow as N^(u/2+v): N^0.60 to N^0.72 at recall 0.95 and N^0.71 to N^0.85 at
-  0.99, faster than the √N the design had assumed. By this law a glove-like corpus of 1B rows in 15,625 clusters reads
-  about 2% of its rows to recall 0.95.
-- With leaves of a fixed size the rows grow as N^v, with v = 0.2 to 0.5 at recall 0.9 to 0.95 and 0.5 to 0.7 at 0.99,
-  and the centres scored on the way grow at least as fast as the leaves read.
-
-The spread term in the key is worth 1.2 to 1.9 times in rows over the centre score alone, at every size and N. A random
-visible set behaves as a subsample: the query reads Φ(K) of the visible rows, spread over the same share of the
-clusters, which is why per-cluster overhead and the centre scan dominate under sparse sets.
+**The law** (Measured). With n̄ = N/K rows per cluster and clusters read in decreasing μ_c + 3σ_c (chapter 0, §0.7), the
+rows read to a fixed recall fit rows ∝ n̄^u·N^v within a factor 1.04 to 1.3 of every point. Equivalently, the share of
+the corpus read depends on K and hardly on N, Φ(K) ∝ K^(−u), and u + v is 0.9 to 1. So the clusters read, K·Φ(K), grow
+as K^(0.3 to 0.6) rather than staying constant. Under the build rule n̄ ∝ √N the rows read grow as N^(u/2+v), which is
+N^0.60 to N^0.72 at recall 0.95 and N^0.71 to N^0.85 at 0.99, faster than the √N the design had assumed; by this law a
+glove-like corpus of 1B rows in 15,625 clusters reads about 2% of its rows to recall 0.95. With leaves of a fixed size
+the rows grow as N^v, with v = 0.2 to 0.5 at recall 0.9 to 0.95 and 0.5 to 0.7 at 0.99, and the centres scored on the
+way grow at least as fast as the leaves read. The spread term in the key is worth 1.2 to 1.9 times in rows over the
+centre score alone, at every size and N. A random visible set behaves as a subsample: the query reads Φ(K) of the
+visible rows, spread over the same share of the clusters, which is why per-cluster overhead and the centre scan
+dominate under sparse sets.
 
 **At 100M and 1B** [model]. `layered/extrapolate.py` carries the law, fitted per dataset on 62k to 1.2M rows, to larger
 N with the byte cost of each structure, treating a random visible share as a subsample and taking a few ratios from
@@ -690,10 +644,9 @@ but not subtracted.
   path's work grows as |V|^0.84 (OOD) and |V|^0.59 (in-distribution) on top of the centres, and the approximate path
   reads Φ(K) of the visible rows in the same share of clusters.
 
-*Status and sources.* All from `vexact-visitorder: research/visit-order/hierarchy/layered.md` (`layered.md` below):
-§0, §1 and §2 for the law, which writes γ and η for u and v and S for n̄; §8.1 for the model at 100M and 1B.
-"Derived" and "estimated" there are mapped to [model]. Whether N^v is a floor for centre-keyed hierarchies is Editor's
-query 14.
+*Status and sources.* `vexact-visitorder: research/visit-order/hierarchy/layered.md` (`layered.md` below): §0, §1 and
+§2 for the law (it writes γ and η for u and v, and S for n̄); §8.1 for the model at 100M and 1B. Whether N^v is a floor
+for centre-keyed hierarchies is Editor's query 14.
 
 *Measured* [measured]. On four datasets the approximate read grows as n̄^u·N^v, and its share of the corpus depends on
 K and hardly on N.
@@ -703,11 +656,11 @@ K and hardly on N.
   0.26 MB, so the rows read are most of its cost.
 - *Replay A* (`layered/scaling.py`, §2). Nested random subsamples of N, N/4 and N/16 rows of glove-100-angular (1.18M
   rows), yahoo-minilm-384 (0.68M), laion-clip-512 with OOD queries (text prompts; 1.0M) and sift-128-euclidean (1M, L2
-  scores q·x − ‖x‖²/2). On each, k-means partitions at n̄ from 62 to 16,000 (K from 62 to 4,700); 1,000 queries scored
-  exactly; each cluster's exact μ_c and σ_c recorded; clusters read in decreasing μ_c + 3σ_c, the same number for every
-  query; the rows recorded at which mean recall reaches a target. The key uses each cluster's exact spread, so this is
-  the order's own limit rather than a property of the library's 16 directions. Rows read to recall 0.95 at k = 10,
-  clusters read in brackets:
+  scores q·x − ‖x‖²/2); k-means partitions at n̄ from 62 to 16,000 (K from 62 to 4,700); 1,000 queries scored exactly;
+  each cluster's exact μ_c and σ_c recorded; clusters read in decreasing μ_c + 3σ_c, the same number for every query;
+  the rows recorded at which mean recall reaches a target. The key uses each cluster's exact spread, so this is the
+  order's own limit rather than a property of the library's 16 directions. Rows read to recall 0.95 at k = 10, clusters
+  read in brackets:
 
   | rows | n̄ = 250 | n̄ = 1,000 | n̄ = 4,000 | n̄ = 16,000 |
   |---|---|---|---|---|
@@ -750,10 +703,10 @@ n_int about 20, which slows the approach to Theorem 4.7's linear limit. Finer cl
 their radius falls only as K^(−0.053). This source recommends keeping clusters near 1,000 rows as N grows.
 
 **The exact path's time at 1M.** Larger clusters cut the per-cluster phases roughly in proportion to K, but the cut then
-prunes less and part of the saving goes back to per-row work, so small in-distribution answers lose (Measured). From
-the profiled phases the source models an OOD query as G × 0.12 ms for groups, K × (3 + 8 to 17) µs for clusters, 11 ns a
-row-level and the full vectors, so at fixed rows a cluster the cluster and row terms grow linearly in N [model]. This
-source recommends about 4,000 rows a cluster with 64 groups and the 16/32 deterministic schedule (OOD −18% to −33%,
+prunes less and part of the saving goes back to per-row work, so small in-distribution answers lose (Measured). From the
+profiled phases the source models an OOD query as G × 0.12 ms for groups, K × (3 + 8 to 17) µs for clusters, 11 ns a
+row-level and the full vectors, so at fixed rows a cluster the cluster and row terms grow linearly in N [model]. It
+recommends about 4,000 rows a cluster with 64 groups and the 16/32 deterministic schedule (OOD −18% to −33%,
 in-distribution −10% to −23%). At 200,000 rows the support table's rows touched rise with cluster size (Measured).
 
 **The approximate path.** Rows read grow as n̄^u with u = 0.2 to 0.7 across the fits of §4.7 (0.41 to 0.62 at k = 10,
@@ -765,20 +718,18 @@ leaves while the exact path keeps its large clusters, and the leaves need exact 
 adoption. Their gain is [model] at 100M and 1B, and was measured in that shape at 1M as 4 to 9 times fewer rows than
 reading parents whole.
 
-*Status and sources.*
+*Status and sources.* The exponent: research/sublinear/REPORT.md §4, §5.1, §5.6, and §9 for the recommendation. The
+time at 1M and its model: research/native-prototype/REPORT_CLUSTERSIZE.md ("Extrapolation" for the model). Rows touched
+at 200,000 rows: research/reading-less/REPORT.md §2. The approximate path: `layered.md` §0.
 
-- The exponent: research/sublinear/REPORT.md §4, §5.1, §5.6; the recommendation §9.
-- The time at 1M and its model: research/native-prototype/REPORT_CLUSTERSIZE.md, "Extrapolation" for the model.
-- Rows touched at 200,000 rows: research/reading-less/REPORT.md §2.
-- The approximate path: `layered.md` §0.
-
-*Measured* [measured]. At 1M, clusters of 4,000 rows are faster for most cells and slower for small in-distribution
+*Measured* [measured]. At 1M, clusters of 4,000 rows are faster in most cells and slower for small in-distribution
 answers; at 200,000 rows larger clusters touch more rows.
 
 - On 999,000 BioCLIP-2 rows, one pinned core of a 4-core AVX-512 Xeon VM, median over 3 runs of the median over 20
-  queries, two repeats with 0% to 7% spread on the baseline (research/native-prototype/REPORT_CLUSTERSIZE.md;
-  `results/clustersize/`, `tools/fit.py`, `src/run2.rs`; OOD queries (text prompts), in-distribution queries (corpus
-  rows)). All fits gave 0 wrong rows against brute force.
+  queries, two repeats with 0% to 7% spread on the baseline; OOD queries (text prompts) and in-distribution ones (corpus
+  rows) (research/native-prototype/REPORT_CLUSTERSIZE.md; `results/clustersize/`, `tools/fit.py`, `src/run2.rs`). All
+  fits gave 0 wrong rows against brute force. At OOD 0.01%, P16 removes 8.4 ms of per-cluster work and adds 4.8 ms of
+  per-row work, with 32% more rows entering the first level.
 
   | Fit | rows a cluster | K | groups | OOD 0.01% | OOD 1% | OOD 50% | in-dist 0.01% | in-dist 1% | in-dist 50% |
   |---|---|---|---|---|---|---|---|---|---|
@@ -786,8 +737,6 @@ answers; at 200,000 rows larger clusters touch more rows.
   | P4 | 4,000 | 250 | 64 | −17% | −13% | −8% | −9% | +16% | −8% |
   | P16 | 16,000 | 62 | 62 | −10% | −12% | −13% | +79% | +43% | −11% |
 
-  At OOD 0.01%, P16 removes 8.4 ms of per-cluster work and adds 4.8 ms of per-row work, with 32% more rows entering the
-  first level.
 - At 200,000 rows and thresholds 0.95, 0.9, 0.8 and 0.7, the support table's rows touched are 17.5%, 26.7%, 57.8% and
   85.8% with 4,000 rows a cluster, 12.6%, 17.8%, 39.4% and 76.4% with 1,000, and 9.4%, 13.4%, 27.1% and 64.5% with 250
   (research/reading-less/REPORT.md §2; in-distribution queries (corpus rows)).

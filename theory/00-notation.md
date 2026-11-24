@@ -124,6 +124,8 @@ has another meaning in these notes. Each chapter declares them in its symbol tab
 | 1 (§1.6) | ψ_ℓ, ψ_max | D_ℓ, D_max (kernel referee) | the dial of level ℓ and its largest value over the deterministic levels |
 | 1 (§1.6) | ū | u (kernel referee) | the f64 rounding unit 2⁻⁵³ |
 | 1 (§1.6) | ρ_e | ρ (kernel referee) | an item's true weighted error norm at a level |
+| 1 (§1.6) | c_ν | n (kernel referee) | a row's 4-bit norm code, the argument of ν_ℓ, X_ℓ, Rin_ℓ and Rout_ℓ |
+| 1 (§1.6) | δ_ℓ, δ°_ℓ | e_ℓ (integer-kernel design, kernel referee), e°_ℓ (this chapter before 24 November 2026) | the bound on the error of a level's table sums, and that bound less its multiplicative slack; e_ℓ is the coding error of §1.2 |
 | 3 (§3.6a, §3.7a) | ζ, ζ₀ | q, q₀ (confidence track) | the upper δ-quantile of one sphere coordinate, and a smaller trial value |
 | 3 (§3.7a) | ξ² | k | ζ²·tan²φ |
 | 3 (§3.6a, §3.7a) | v | s | the latitude Δ·y of the query relative to the item |

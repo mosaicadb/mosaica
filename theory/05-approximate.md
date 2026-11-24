@@ -1,49 +1,33 @@
 # 5. Approximate k-NN: the cluster order, the stop, statistical widths, hierarchies, visible sets
 
-An exact k-NN query (chapters 1 and 3) reads every cluster that could hold a neighbour, and reads each of its rows
-until a certificate, an interval sure to contain the row's score, lies wholly above or below the running k-th best
-score t̂. An approximate query may miss some of the true k nearest neighbours, and reads fewer bytes in return. It
-saves in two places.
+An exact k-NN query (chapters 1 and 3) reads every cluster that could hold a neighbour, and reads each row until its
+certificate lies wholly above or below the running k-th best score t̂. An approximate query trades recall for bytes in
+two ways. It **stops early**: it reads whole clusters in an order meant to put likely neighbours first, and stops while
+unread clusters could still hold some. And it **replaces certified widths by statistical ones**: at a level it drops a
+row once the row's estimate plus ψ estimated spreads of the remaining error falls below t̂. A certified half-width is 4
+to 10 times the spread of the scores it must separate (§5.9), so the statistical width drops far more rows
+(figure 5.2).
 
-- **It stops early.** It reads whole clusters in an order meant to put likely neighbours first, and stops while
-  unread clusters could still hold neighbours.
-- **It replaces certified widths by statistical ones.** At a level it drops a row once an estimate of the row's
-  score, plus ψ times an estimated spread of the error the estimate leaves, falls below t̂, instead of waiting for the
-  certified interval to fall below it. A certified half-width is 4 to 10 times the spread of the scores it must
-  separate (§5.9), so the statistical width drops far more rows (figure 5.2).
+**What is guaranteed, and what is modelled.** A returned row is visible and carries its exact score, so only recall
+(the share of the true k neighbours returned) and cost are at stake. Recall is not guaranteed: the order, the stop and
+the widths are derived under models of how scores spread within and across clusters (§5.1), or fitted, and checked by
+measurement. From first and second moments alone no order can certify recall (Proposition 5.9).
 
-**What is guaranteed, and what is modelled.** A returned row is visible and carries its exact score, so the answer
-never holds a wrong row or a wrong score. Only recall (the share of the true k nearest neighbours returned) and cost
-are at stake. How much recall a setting buys is not guaranteed: the order, the stop and the widths are derived under
-models of how scores spread within and across clusters (§5.1), or fitted, and checked by measurement. No part of the
-approximate query certifies its recall, and from first and second moments alone none can (Proposition 5.9).
+**The caller's multiplier ψ.** A unit (a cluster, or a row at a level) with estimate â and spread σ̂ is read further
+when â + ψσ̂ ≥ t̂ (chapter 0, §0.7); for a cluster â = μ_c and σ̂ = σ_c(q). A larger ψ reads more and misses less, and
+ψ = ∞ is the exact query. The levels' own dial ψ0 is tied to ψ in §5.9a.8.
 
-**The caller's multiplier ψ.** One number sets the trade. A unit (a cluster, or a row at a level) with estimate â and
-spread σ̂ is read further when â + ψσ̂ ≥ t̂ (chapter 0, §0.7). For a cluster, â is its centre score μ_c and σ̂ its
-spread σ_c(q). ψ = ∞ is the exact query, and a larger ψ reads more and misses less. The levels have their own dial ψ0,
-which §5.9a.8 ties to ψ.
-
-**Three parts.**
-
-- **Part I, which clusters to read and when to stop (§5.1–5.8a).** Under models of the scores, the best static order
-  is a knapsack by expected neighbours per row read (§5.2). Its index depends only on how far the k-th best score lies
-  above a cluster's mean, in units of the cluster's spread, and the linear rules μ_c + ψσ_c are its tangents (§5.3).
-  Adapting to the scores read gains a bounded amount (§5.4), errors in the statistics cost a bounded amount (§5.5),
-  and an order must be invariant under the shift that turns an in-distribution query into an OOD one (§5.6). Replays
-  (§5.7) led to the order and stop the library runs (§5.8); §5.8a tests two other stops.
-- **Part II, how wide a level's statistical interval is (§5.9–5.9a).** Rule 1 derives the width from the build alone
-  (§5.9). Measurement found it too narrow in some indexes and, more seriously, found that a true neighbour's error is
-  not a typical row's. A measured and fitted rule replaced it (§5.9a).
-- **Part III, hierarchies (§5.10).** A Gaussian model of a tree of centres bounds what a beam must keep and what any
-  algorithm must read. Then a node's key, the rule for expanding it, and what sub-clusters, groups and one planned
-  process gave.
-
-§5.11 treats approximate threshold queries, §5.12 visible sets and §5.13 what was rejected. Chapter 4, §4.7 gives the
-measured scaling law of the approximate read in N and cluster size.
-
-OOD queries matter most in Part I. An OOD query (a text prompt against image embeddings) scores every row lower and
-more alike, and the original radius order, which is not invariant under that change, lost half its recall on such
-queries (§5.6, §5.7).
+**Three parts.** Part I (§5.1–5.8a) asks which clusters to read and when to stop. Under models, the best static order
+is a knapsack by expected neighbours per row (§5.2). Its index depends only on the gap from a cluster's mean to the
+k-th best score in units of the cluster's spread, and the linear rules μ_c + ψσ_c are its tangents (§5.3). Adapting to
+the scores read (§5.4) and errors in the statistics (§5.5) change recall by bounded amounts, and an order must be
+invariant under the shift that turns an in-distribution query into an OOD one (§5.6): the original radius order is not,
+and lost half its recall on OOD queries (text prompts). Replays (§5.7) led to the order and stop the library runs
+(§5.8), and §5.8a tests two other stops. Part II (§5.9–5.9a) asks how wide a level's statistical interval should be.
+Rule 1 derives it from the build (§5.9); a measured and fitted rule replaced it once a true neighbour's error proved
+not to be a typical row's (§5.9a). Part III (§5.10) asks what a tree of centres buys, with floors from a Gaussian tree
+model. §5.11 to §5.13 treat threshold queries, visible sets and what was rejected. Chapter 4, §4.7 gives the measured
+scaling of the read in N and cluster size.
 
 **Map of results.**
 
@@ -65,8 +49,7 @@ queries (§5.6, §5.7).
 | §5.12 | Visible sets | |
 | §5.13 | What was rejected | |
 
-Results are numbered in one sequence; those of §5.9a and §5.10.1a, added later, are 5.29 to 5.35. The symbols the
-chapter adds are listed at its end.
+Results 5.29 to 5.35, in §5.9a and §5.10.1a, were added later. The symbols the chapter adds are listed at its end.
 
 *Status of the sources.* Most results in this chapter have not been refereed. The proofs of §5.1 to §5.12, outside
 §5.8a, §5.9a and §5.10.1a, come from four notes written by single authors, and no referee report covers them, so a
@@ -89,9 +72,8 @@ logs are named by absolute path.
 
 ### 5.1 Setting and models
 
-The theory of §5.2 to §5.6 takes a whole cluster as the unit of reading and asks in which order to read clusters and
-when to stop. This section fixes what an order may know before it reads, the models of the scores under which the
-later results hold, and the orders they compare.
+§5.2 to §5.6 take a whole cluster as the unit of reading. This section fixes what an order may know before reading,
+the models of the scores, and the orders compared.
 
 **Setting.** Let 𝒯(q) be the true top-k set of the visible rows and N_c = |𝒯(q) ∩ c|, so Σ_c N_c = k. The **recall**
 of a visited set V is Rec(V) = (1/k) Σ_{c∈V} N_c. A probe of cluster c scans all of c at cost w_c = n_c + o rows, o
@@ -126,10 +108,8 @@ For unit vectors rad_c² = E‖x − m_c‖² = 1 − ‖m_c‖², so rad_c carr
 
 ### 5.2 The optimal static order
 
-Expected recall is additive over clusters whatever the joint law of the scores, so choosing a static set of clusters
-under a budget is a knapsack with values g_c and weights w_c. This section solves that knapsack for one query
-(Theorems 5.2 and 5.3) and for a budget averaged over queries (Theorem 5.4), and gives the adaptive optimum for a
-related objective (Theorem 5.5).
+Expected recall is additive over clusters, so choosing a static set under a budget is a knapsack. This section solves
+it for one query and for a budget averaged over queries, and gives the adaptive optimum for a related objective.
 
 **Lemma 5.1** (recall is additive). For any static policy with visited set V = V(I) and any joint law of the scores,
 E[Rec(V) | I] = (1/k) Σ_{c∈V} g_c. [proved, unrefereed]
@@ -197,11 +177,10 @@ objective other than recall.
 
 ### 5.3 The index under a model
 
-Lemma 5.1 says what to rank by, the expected neighbours g_c = n_c p_c, but not how to find p_c from I. This section
-computes p_c under the models (Proposition 5.6), shows that under M3 only the standardised gap ζ_c = (τ_k − μ_c)/σ_c
-matters (Proposition 5.7), that moments alone guarantee nothing (Propositions 5.8 and 5.9), and that the linear rules
-μ_c + ψσ_c used in practice are tangents of the exact order (Proposition 5.10, figure 5.1). Write
-Λ(s) = Σ_c n_c F̄_c(s) for the expected number of rows scoring at least s.
+§5.2 ranks by g_c = n_c p_c but does not say how to find p_c from I. This section computes p_c under the models, shows
+that under M3 only the gap ζ_c = (τ_k − μ_c)/σ_c matters, that moments alone guarantee nothing, and that the linear
+rules μ_c + ψσ_c are tangents of the exact order (figure 5.1). Write Λ(s) = Σ_c n_c F̄_c(s) for the expected number of
+rows scoring at least s.
 
 **Proposition 5.6** (the exact Bayes index). Under M2, with τ_k the k-th largest of all scores,
 
@@ -289,8 +268,8 @@ constant multiplier.
 
 ### 5.4 Static against adaptive
 
-A static order ignores what the scores already read reveal about τ_k. Example 5.11 shows that adapting can raise
-recall; Theorem 5.12 bounds what any adaptive policy can gain, and (5.4) is the adaptive rule the models suggest.
+A static order ignores what the scores read reveal about τ_k. This section shows that adapting can raise recall,
+bounds the gain, and gives the adaptive rule the models suggest.
 
 **Example 5.11.** Take k = 1, unit costs and a budget of 2. Cluster A's best score is 2 or 0 with probability ½ each,
 B's is 1, and C's is 3 with probability 0.3 and 0 otherwise. The nearest neighbour lies in C, A, B with probabilities
@@ -331,9 +310,8 @@ found that (5.4) undershoots on real data and that re-solving it lets a wrong ta
 
 ### 5.5 Sensitivity to the statistics
 
-The orders of §5.3 run on estimated statistics. Theorem 5.13 says that if an estimated index is within a factor e^δ
-of the true one, recall at a given budget is within a factor e^(−2δ) of the best. That fixes how accurately μ_c and
-σ_c must be known, and explains why a multiplier below the model's acts as shrinkage of a noisy σ̂_c.
+The orders of §5.3 run on estimated statistics. An index within a factor e^δ of the true one loses at most a factor
+e^(−2δ) of recall (Theorem 5.13), which fixes how accurately μ_c and σ_c must be known.
 
 **Theorem 5.13** (margin identity and multiplicative guarantee). Fix a query and a budget, take o = 0, let V* be the
 optimal density prefix and V̂ the prefix of an order by an index p̂_c, of the same total weight (the last cluster
@@ -365,10 +343,9 @@ shrinkage argument §5 and §11. Editor's query 4 notes that the theorem needs o
 
 ### 5.6 Invariance under a query shift
 
-An OOD query, such as a text prompt against image embeddings, scores every row lower and more alike. This section
-shows that such a query is, to first order, a scaled and shifted copy of a query that changes no answer, and finds
-which orders are unchanged by the shift (Theorem 5.14). The radius order O0 is not, which is why it failed on OOD
-queries (§5.7). Proposition 5.15 shows when O2 is a linear rule in disguise.
+An OOD query (a text prompt against image embeddings) scores every row lower and more alike: to first order it is a
+scaled and shifted query with the same answer. This section finds the orders the shift leaves unchanged. The radius
+order O0 is not one, which is why it failed on OOD queries (§5.7).
 
 **Theorem 5.14** (invariance under a shift). Let 𝒩 be the set of directions v with Σ_c v = 0 for every c and v·m_c
 equal for every c. For a scale b > 0 and v ∈ 𝒩 let q′ = b·q + v. Every score changes by one affine map
@@ -400,7 +377,7 @@ Editor's query 12 records a second figure for the closeness of ξ′ = 0.4.
 
 ### 5.7 What the replays measured
 
-Before the library's order was built, the orders of §5.1 were compared in replays. A replay ranks the clusters of a
+The orders of §5.1 were first compared in replays. A replay ranks the clusters of a
 real fit under each order, for each query, and scores recall@10 against the share of rows scanned, reading whole
 clusters with exact search inside, so recall is decided by the order alone. It was checked against the index's own
 approximate query within 0.001. The replays' recommendations were superseded by the library's order (§5.8), which
@@ -439,10 +416,9 @@ and VIBE laion-clip-512 (OOD queries); 100 queries each. Scripts are in `scripts
 
 ### 5.8 The order and the stop as built
 
-The library runs one order and one stop, simpler than the rules of §5.3 to §5.5. Clusters are read in decreasing
-μ_c + ψ_oσ_c(q), with a multiplier ψ_o learnt from the rows read so far, and the query stops when no cluster in a short
-window can reach t̂ at the caller's ψ (figure 5.1). This section describes the design, says why the multiplier 3 is
-the right one, and gives the measurements behind each choice.
+The library reads clusters in decreasing μ_c + ψ_oσ_c(q), with ψ_o learnt from the rows read, and stops when no
+cluster in a short window reaches t̂ at the caller's ψ (figure 5.1). This section describes the design and why the
+multiplier is 3.
 
 **The design.**
 
@@ -462,9 +438,6 @@ the right one, and gives the measurements behind each choice.
 5. **Reads.** A cluster with at most 16 visible rows (n_c^vis ≤ 16) joins a batched direct read with no σ. Every other
    read is direct or on the index path, priced by constants timed at open; a group's setup is bought once the savings
    its directly read clusters forwent reach its cost.
-
-The stop is a heuristic: a cluster not yet in the window, whose σ_c is not computed, may still have a key above t̂
-(Measured).
 
 **Why μ + 3σ.** By Theorems 5.2 and 5.4 the recall gained per row read is the per-row chance Φ̄((τ_k − μ_c)/σ_c), and
 the cluster size cancels; by Proposition 5.10 μ + cσ is the threshold-free tangent of that order, and rows read are
@@ -519,9 +492,8 @@ multiplier matters little, and pooling the correction over every directly read c
 
 ### 5.8a The stop on expected misses, and the stop against a fixed cluster count
 
-The built stop is a heuristic. Two alternatives were tested: a stop on the expected number of true neighbours still
-unread, which was dropped, and reading the same number of clusters for every query. The second beats the built stop
-unfiltered on some datasets and loses elsewhere.
+The built stop is a heuristic: a cluster outside the window may still have a key above t̂. Two alternatives were
+tested.
 
 **The stop on expected misses was dropped.** The stop predicts the true neighbours left in the unread clusters,
 Σ_{c unread} n_c^vis·Ĝ(ζ_c(t̂)) for an estimated tail Ĝ of the standardised within-cluster scores, and stops when that
@@ -579,11 +551,9 @@ the pooled stop only unfiltered on arxiv, iNaturalist, glove and SIFT.
 
 ### 5.9 Rule 1: the statistical width of a level
 
-A cluster the stop admits still has most of its rows far below t̂. The exact query drops such a row at a level only
-when its certified interval lies below t̂, and a certified half-width is several times the spread of the scores it must
-separate. The approximate query drops the row when its estimate plus ψ estimated spreads lies below t̂ (figure 5.2).
-This section states that rule, derives the spread a deterministic level leaves from the build alone (rule 1,
-Proposition 5.16), and shows what a stage that explains little of a cluster's variance must lose (Proposition 5.17).
+Most rows of a cluster the stop admits lie far below t̂, yet a certified interval is too wide to drop them. This
+section states the statistical rule that drops them (figure 5.2), derives a level's spread from the build alone
+(rule 1), and shows what a stage that explains little of a cluster's variance must lose.
 
 **The rule.** The index holds, for every row of a cluster, ever finer descriptions: the centre and spread, the key, a
 code at each level and the stored vector. Each gives an estimate â of the row's score and leaves a residual of spread
@@ -617,8 +587,7 @@ and the weights are those of chapter 1, §1.2. Chapter 1's model "Deterministic 
 and E h² is taken as the product of these, (Σ_i a_i)². The gap is that product step, which assumes the two norms
 uncorrelated (Editor's query 5).
 
-Everything in (5.6) is the build's own: no query, fit or machine enters. On the suite's fits it is within 2 to 5% of
-the measured spread for in-distribution queries and about 15% above it for OOD ones, the safe side (Measured).
+Everything in (5.6) is the build's own: no query, fit or machine enters. It is checked against measurement below.
 
 **Proposition 5.17** (what a stage loses). Under the normal model, a row whose score is exactly t̂, in a cluster whose
 mean lies g spreads below t̂, passes a stage that explains a share ϑ of the cluster's variance with probability
@@ -681,14 +650,11 @@ it must separate, and the statistical width reads 6 to 10 times fewer bytes than
 
 ### 5.9a The level width, measured
 
-Rule 1 sets a level's width from the build alone. Measured on per-row dumps, it has two faults. The derived spread is
-too narrow when there are few groups for the dimension (§5.9a.1). More seriously, even with the right spread a width
-of ψ spreads loses about a fifth of the true neighbours, because a neighbour's error grows with its height above its
-cluster's mean and is not a typical row's (§5.9a.2, figure 5.3). The rule that replaced it, (5.8), adds that height to
-the width (§5.9a.3). It is measured and fitted, not derived, and it holds under a condition on how fast the error
-grows. The rest of the section treats filters (§5.9a.4), the tail of the error that is left (§5.9a.5), the sample
-the rule is estimated from (§5.9a.6), the referee's other repairs (§5.9a.7), and how the levels' dial should follow
-the stop's (§5.9a.8). The results are those of the approximate track that bear on the width
+Measured on per-row dumps, rule 1 has two faults. Its spread is too narrow when there are few groups for the
+dimension (§5.9a.1). And even with the right spread a width of ψ spreads loses about a fifth of the true neighbours,
+because a neighbour's error grows with its height above its cluster's mean (§5.9a.2, figure 5.3). The replacement,
+(5.8), adds that height to the width (§5.9a.3); it is fitted, not derived. §5.9a.4 to §5.9a.8 treat filters, the
+error's tail, the sample, the referee's other repairs, and the levels' dial against the stop's. The results are those of the approximate track that bear on the width
 (`program/approximate/CLAIMS.md` A4, refereed in `program/approximate/referee/referee-2.md`).
 
 **Notation.** At a deterministic level a row has the midpoint â of its certified interval, and its error is e = s − â.
@@ -807,9 +773,6 @@ items 2 and 4, refereed in `referee-2.md` §2.
 
 #### 5.9a.3 The rule
 
-The rule adds the threshold's height to the width, so that the dial sets the chance of keeping a neighbour whatever
-its height. It is fitted: it rests on a measured slope near 1 that no model yet derives.
-
 **The rule** [measured; a fitted rule, with the condition below]. Keep a row at a deterministic level when
 
     â ≥ t̂ − (m·max(ζ_c(t̂), 0) + ψ0·√ϑ)·σ̂,                                                (5.8)
@@ -887,9 +850,8 @@ where the plain rule at the same dial keeps 0.22 to 0.95.
 
 #### 5.9a.4 The whole-cluster height under a filter
 
-Under a filter the rule must decide whether the height and the error's law come from the whole cluster or from its
-visible rows. Lemma 5.31 says when whole-cluster quantities stay right: exactly when visibility at a given score does
-not depend on the error.
+Under a filter, should the height and the error's law come from the whole cluster or from its visible rows?
+Whole-cluster quantities stay right exactly when visibility at a given score does not depend on the error.
 
 **Lemma 5.31** (the whole-cluster height). Fix a query and a cluster, draw a row uniformly from the cluster, and let s
 be its score, e the level's error and Vis the event that it is visible. The law of e given (s, Vis) equals the law of
@@ -962,8 +924,7 @@ visible sample (A4.9 item 1) are [refuted] for filters that cut a cluster on sco
 
 #### 5.9a.5 The scatter's tail
 
-The rule's dial ψ0 means a chance of a miss only through the law of the scatter g. This subsection shows that the
-scatter's tail is heavier than Laplace, so that ψ0 is not a normal quantile and no closed form for its meaning holds.
+What ψ0 means depends on the law of the scatter g, whose tail is heavier than Laplace.
 
 The recorded misses of the sample form of (5.8) at ψ0 = 2 / 3 are 0.024 / 0.008 (yahoo), 0.031 / 0.015 and
 0.036 / 0.019 (LAION at 64 and 8), and 0.082 / 0.025 and 0.082 / 0.028 (iNaturalist at 12 and 1) [measured, by the
@@ -993,9 +954,8 @@ the two laws cross there.
 
 #### 5.9a.6 The sample: its error, and a cheaper source
 
-The rule takes σ̂ from n_s rows scored exactly, which costs reads of stored vectors. This subsection gives the
-width's error from a sample of that size, and shows that a sample read at a randomised level estimates the same
-statistics without reading any stored vector (Proposition 5.32).
+The rule takes σ̂ from n_s rows scored exactly. This subsection gives the width's error from such a sample, and a
+cheaper sample at a randomised level that reads no stored vector.
 
 **The sample's error** [model: normal rows, to first order; the formula is referee 2's repair and has not been
 re-read] (`referee-2.md` §5). With μ_c, σ_c, σ̂ and ϑ from n_s sampled rows, the width (ζ + ψ0·√ϑ)·σ̂ of the sample
@@ -1072,9 +1032,6 @@ group's rotations set up, so it pays only where they are cheap or already done. 
 bound used for v_R (`referee-2.md` §7).
 
 #### 5.9a.7 The referee's other repairs
-
-Four further statements of the track were repaired or withdrawn by referee 2. They concern the slope far up, the link
-between an efficient rule and a stable dial, and two statements of size.
 
 - **A4.4 item 2, the slope far up.** The track wrote the slope far up as √(PR(left)/PR(var)), with
   PR(x) = (Σx)²/Σx² the participation ratio, var_i the variance of coordinate i of the group's basis and left_i what
@@ -1216,17 +1173,11 @@ same time up to recall 0.95, and both are slower than the derived width where th
 
 ### 5.10 Hierarchies
 
-A cluster is one level of a tree: groups of clusters above it, sub-clusters below it, and below those each row's codes
-and stored vector. This section asks what reading through a tree of centres can buy. In a Gaussian model of the tree
-it counts the nodes a beam must keep (§5.10.1) and bounds from below the rows any algorithm must read (§5.10.1a). It
-then gives a node's key and the rule for expanding it (§5.10.2), shows that the multiplier does not depend on the
-unit's size (§5.10.3), and reports what sub-clusters (§5.10.4), groups (§5.10.5) and one planned process for every
-approximate mode (§5.10.6) gave.
+A cluster is one level of a tree: groups above it, sub-clusters and each row's codes below. In a Gaussian model of
+the tree this section counts what a beam must keep (§5.10.1) and bounds what any algorithm must read (§5.10.1a); then
+it gives a node's key and expansion rule (§5.10.2–5.10.3) and what sub-clusters, groups and one planned process gave.
 
 #### 5.10.1 A beam over a tree
-
-A beam keeps, at each level of the tree, the nodes whose value is high enough that a target below them is unlikely to
-be lost. Proposition 5.18 gives the cut and the number of nodes it keeps in a Gaussian model.
 
 **Model T.** A tree has levels j = 1..D with K_j nodes at level j, and its leaves are level D. A leaf's key is
 U = ε₁ + … + ε_D with independent ε_j ~ N(0, v_j − v_{j−1}) shared by the leaves under one level-j node, v_j being the
@@ -1248,8 +1199,7 @@ ancestor passes θ_j with probability exactly 1 − ε, and with more for u > T.
 
 With K_j = K^(ent_j), B_j ≈ K^(ent_j − ϑ_j) L^(ϑ_j) exp(z_εz_T√(ϑ_j(1 − ϑ_j)) − z_ε²(1 − ϑ_j)/2): a node's centre
 understates its best children by the variance it does not explain, and the beam is polynomial in K when a level
-explains less than its share of log K. On the suite's fits the law holds from groups to clusters within about 25% and
-is optimistic one and two levels below the clusters (Measured). No polylogarithmic ranking exists with a guarantee:
+explains less than its share of log K. No polylogarithmic ranking exists with a guarantee:
 exact top-nprobe over centres is maximum inner-product search over K points, and a sublinear index for it would refute
 the Orthogonal Vectors conjecture when n grows faster than log K [cited, unchecked, worst case]. Chapter 4's
 Proposition 4.2 proves the corresponding reduction from Orthogonal Vectors for threshold queries over the rows.
@@ -1264,10 +1214,8 @@ up to 5% more rows.
 
 #### 5.10.1a The tree as a random energy model, and the leaf floors
 
-This section reads model T as a random energy model, a class of Gaussian processes on trees whose search cost is
-known, and gives two floors on the leaves any algorithm must read. The floors (Theorems 5.34 and 5.35) are what
-transfers to the index: in the model they bound the rows read by any hierarchy, order, stop or beam. The search-cost
-theorem of the random-energy literature does not transfer, and the statements that applied it are withdrawn at the end.
+This section reads model T as a random energy model and gives two floors on the leaves any algorithm must read
+(Theorems 5.34 and 5.35). The search-cost theorem of that literature does not transfer to model T (end of section).
 
 The tree is **regular**: every level-(j − 1) node has the same number K_j/K_{j−1} of children. A level is branching
 when K_j > K_{j−1}. The leaves are level D, there are K_D of them, a leaf's value U has variance v_D, and
@@ -1468,9 +1416,8 @@ through a search summary and the description in Ho and Maillard, arXiv:2107.1146
 
 #### 5.10.2 The key of a node, and when to expand it
 
-A node of the tree can be scanned whole, as one cluster, or expanded into its children. This subsection shows that a
-node scanned whole is one more cluster with its own mean and spread (Identity 5.19), and gives the optimal rule for
-expanding under a price (Theorem 5.20 and Corollary 5.21).
+A node can be scanned whole, as one cluster with its own mean and spread, or expanded into its children. This
+subsection gives the optimal rule under a price.
 
 **Identity 5.19** (the spread of a node). For a node g with children c of row shares n_c/n_g and centre
 M_g = Σ (n_c/n_g) m_c, Σ_g = C_g + Σ_c (n_c/n_g) Σ_c with C_g = Σ_c (n_c/n_g)(m_c − M_g)(m_c − M_g)ᵀ, so
@@ -1523,8 +1470,8 @@ be carried below the cluster level; its collapse to z(10, 20) ≈ 0 under sparse
 
 #### 5.10.4 Sub-clusters
 
-Splitting each cluster into sub-clusters cuts the rows read severalfold. It did not cut time except in a layout that
-slows the exact queries, and sub-clusters were shelved.
+Sub-clusters cut the rows read severalfold but not the time, except in a layout that slows the exact queries, and
+were shelved.
 
 *Measured* [measured].
 
@@ -1571,11 +1518,10 @@ and re-applied in `037653e01` so that it can be timed against the earlier rule; 
 
 #### 5.10.6 One process for the approximate modes
 
-`hierarchy/policy.md` specified a single planned process for every approximate mode: each unit's value from a
-calibrated exceedance table, one price λ, groups opened when the index path's savings over their clusters exceed λ
-times the setup, and sub-clusters expanded by rule. Its theorems (Lemma 5.22 to Theorem 5.28) show that such a plan is
-optimal under calibration; the replay refuted the calibration, and the revision values each unit by its share of the
-answer. The process was nevertheless replaced by the plain key μ_c + ψσ_c in the ablation of §5.8.
+`hierarchy/policy.md` specified one planned process for every approximate mode: each unit's value from a calibrated
+exceedance table, one price λ, groups opened when the index path's savings over their clusters exceed λ times the
+setup, and sub-clusters expanded by rule. The plan is optimal under calibration; the replay refuted the calibration,
+and the revision values units by their share of the answer. The plain key μ_c + ψσ_c replaced the process (§5.8).
 
 The theorems assume (C1) additivity of recall, (C2) values fixed when the plan is made and (C3) calibration
 E[N_u | features] = n_u^vis P_u, with P_u a unit's per-row chance from the table. For a set of actions S, g(S) is the
@@ -1628,9 +1574,8 @@ least that index and is popped, refreshed and taken first. ∎
 Exactness is not saving: with the rank-0 bounds ‖q‖²·(least variance) ≤ σ_c² ≤ ‖q‖²·(largest variance), 499 of 500
 clusters were evaluated (`PLAN.md`, Phase 2).
 
-The replay of the process refuted its specification in three places (Measured), the worst being that the table was
-calibrated in the pool but wrong per query by a factor κ_q, a query's calibration factor. The revision rests on one
-fact: a k-NN answer has exactly k rows.
+The replay found the table calibrated in the pool but wrong per query by a calibration factor κ_q (Measured). The
+revision rests on one fact: a k-NN answer has exactly k rows.
 
 **Proposition 5.27** (shares). Under the error model E[N_u | features, q] = κ_q·n_u P_u(τ_k),
 s_u(t) = n_u P_u(t)/Σ_w n_w P_w(t) at t = τ_k is u's exact expected share of the answer, free of κ_q; at t = τ*, to
@@ -1655,7 +1600,7 @@ Theorem 5.28 is its Theorem C′. The refutation of the specification is §11.1 
 *Measured* [measured] (`hierarchy/policy_replay.md`, three datasets, 100 queries). The replay refuted the
 specification in three places: the cheapest spread tier, σ_μ(q) alone, gave an unusable table; re-solving τ̂_k at
 epochs did worse than τ* solved once; and the table was calibrated in the pool but wrong per query by a factor κ_q
-whose 10 to 90% range at k = 10 was e^(−2.5) to e^(+1.6). With values as shares, the true τ_k was worst and τ* once
+whose 10 to 90% range at k = 10 was e^(−2.5) to e^(+1.6). The true τ_k was worst and τ* once
 best on all three datasets, and the share-valued plans reached recall 0.9 at 0.52 to 0.92 of `spread`'s modelled
 cost; a synthetic check put re-solving at 1.08 and true τ_k with raw values at 1.34 of τ* once [model]
 (`hierarchy/theory/policy_check2.py`).
@@ -1677,7 +1622,6 @@ right linear multiplier, the marginal ζ, falls as the answer grows.
 support table drops those wholly below t (chapter 1's Proposition 1.7.1: the cluster cut, from the stored extremes of
 an anchor's dot product); it decides first from √(least variance)·‖q‖ ≤ σ_c ≤ √(largest variance)·‖q‖ and computes
 σ_c only for the undecided. On a visible set where the exact query scans first it is the exact query from the start.
-It keeps certified widths at the levels (§5.9).
 
 *Measured* [measured]. Large answers belong to the exact path; small ones gain from sub-clusters and from a key with
 nothing fitted.
@@ -1696,10 +1640,9 @@ nothing fitted.
 
 ### 5.12 Visible sets
 
-A filter leaves only some rows visible. How it does so decides which of the chapter's tools still work. The suite
-uses random sets (random-25, random-1: a uniformly random 25% or 1% of rows), region sets (region-25, region-1: rows
-in a share of 300 regions), the in-cluster bottom and top sets (each cluster's lowest- or highest-scoring quarter of
-rows), and correlated sets (the rows nearest one corpus row).
+How a filter picks the visible rows decides which of the chapter's tools still work. The suite's sets are named by
+kind and visible share: random-25 and random-1 are uniformly random, region-25 and region-1 are made of regions of the
+space, and the in-cluster bottom and top sets (bottom-25, top-25) take each cluster's lowest- or highest-scoring rows.
 
 **Random sets** thin each cluster: under a uniformly random visible set E[N_u^vis] = n_u^vis P_u with the same table
 [model] (`hierarchy/policy.md` §4.1), and a random visible set behaves as a subsample, the same share of the visible
@@ -1724,8 +1667,6 @@ correlated sets does not [proved for the common part by Proposition 5.27; measur
 (`hierarchy/policy.md` §11.3).
 
 ### 5.13 What was rejected
-
-Each entry names the section that gives the reason.
 
 - **O0, the radius order**, because it is not invariant under Theorem 5.14's shift and lost up to half its recall on
   OOD queries (text prompts) (§5.7).

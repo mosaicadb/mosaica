@@ -108,10 +108,10 @@ so it gives the same code and the same A, and its estimate is O·ŷ (so its erro
 on Ry, the law of E is invariant under every rotation fixing y. ∎
 
 The consequence for a query is what the chapter uses. For a query weight Δ_j fixed independently of ω, Lemma 3.1 gives
-Δ_j·E_j = A_j·‖P_{y⊥}Δ_j‖·U_j, with U_j one coordinate of a uniform unit vector in ℝ^(d_j). Blocks with separate rotations
-have independent U_j given the A_j. Since ‖P_{y⊥}Δ_j‖ ≤ ‖Δ_j‖ and E U_j² = 1/d_j, sd² bounds the variance of the level's
-error, with equality when every Δ_j is orthogonal to y_j. The row stores A_j, so the query knows the scale of its
-error and only the sign and size of U_j are random.
+Δ_j·E_j = A_j·‖P_{y⊥}Δ_j‖·U_j, with U_j one coordinate of a uniform unit vector in ℝ^(d_j). Blocks with separate
+rotations have independent U_j given the A_j. Since ‖P_{y⊥}Δ_j‖ ≤ ‖Δ_j‖ and E U_j² = 1/d_j, sd² bounds the variance of
+the level's error, with equality when every Δ_j is orthogonal to y_j. The row stores A_j, so the query knows the scale
+of its error and only the sign and size of U_j are random.
 
 **Conditions for using the lemma.** The proof needs the code to be a function of the item's own rotated vector and of
 nothing else that depends on ω. The referees attach these conditions.
@@ -141,8 +141,8 @@ rotation on the query side.
 
 - Lemma 3.1 is Lemma 8 of the consolidated proofs (`research/proofcheck/CONSOLIDATED_PROOFS.md` section 5), checked in
   `research/design-studies/surge/referee.txt` section 2 (see Editor's query 1).
-- The conditions: `research/design-studies/surge/referee.txt` section 2 and `research/design-studies/bounds3/referee/REFEREE.txt`
-  item 3.
+- The conditions: `research/design-studies/surge/referee.txt` section 2 and
+  `research/design-studies/bounds3/referee/REFEREE.txt` item 3.
 
 *Measured* [measured]. On real data the standardised error has the sphere's law, not a Gaussian's.
 
@@ -569,8 +569,8 @@ these notes).
 
 *Measured* [measured]. Leakage bounds are close to tight (`research/guarantees-per-bit/exp_b.py`). Predicting one item's
 error from B_z leaked sign bits of its error vector reaches 3.0 / 5.6 / 8.4 / 10.3 / 11.0 sd at B_z = 16 / 64 / 256 /
-1,024 / 4,096 for n_j = 128 (deterministic ceiling 11.3), and 3.1 / 6.0 / 10.0 / 13.6 / 15.2 for n_j = 256 (ceiling 16.0).
-A constant of 8 therefore falls to about 130 leaked bits, and 10 to 250–900.
+1,024 / 4,096 for n_j = 128 (deterministic ceiling 11.3), and 3.1 / 6.0 / 10.0 / 13.6 / 15.2 for n_j = 256
+(ceiling 16.0). A constant of 8 therefore falls to about 130 leaked bits, and 10 to 250–900.
 
 ## 3.5 Exact k-NN: a union over k items
 
@@ -740,8 +740,8 @@ width divided by √(1 + ξ²). On real data ξ² is small at the later levels, 
   wrote the guarantee in words. The five further facts are the second pass's (`research/design-studies/surge/bounds2.txt`
   section 2).
 - Theorem 3.11 is Theorem B of the level-0 report (section 1); (i), (ii) as repaired and (iii) are refereed in
-  `research/design-studies/surge/referee.txt` section 3, which checked the two-sided solution set against a grid in 20,000
-  random cases with no mismatch and gives the three repairs and the backstop's counter-example.
+  `research/design-studies/surge/referee.txt` section 3, which checked the two-sided solution set against a grid in
+  20,000 random cases with no mismatch and gives the three repairs and the backstop's counter-example.
 - Theorem 3.12 is R8 of the third constants pass (`research/design-studies/bounds3/REPORT.txt` section 2), refereed in
   `research/design-studies/bounds3/referee/REFEREE.txt` item 10 ("no errors found") and checked on 200,000 random cases
   (`checks.py`).
@@ -825,9 +825,9 @@ of ε, or 8.4·|S ∩ U₀|·L with half, and no dependence on N. A toy shows th
 **Theorem 3.16** (band rule, both sides). [proved, unrefereed] for the plain width; [sketch: gap named] for its use. Fix
 nominal scales s̄_ℓ(x) that do not depend on the seed and do not increase in ℓ, and a bracket β ≥ 1. An item whose
 realised scale exceeds β·s̄ uses the all-items constant c_far at that level; otherwise its scale is raised to at least
-s̄. Let L·N₀·δ(c_far) = ε₀, δ(c_acc) = ε₀/(2·𝒥·L(L + 1)) with 𝒥 the number of caps, and c_min = (β·c_far + c_acc)/(1 + β).
-At level ℓ use c_ℓ = max(c_min, c(M)) with L·δ(c(M)) = ε₀/M for a cap M, on both sides, and accept the level if the
-number D_ℓ of items still undecided after it is at most M. Then Pr[some wrong decision] ≤ 6ε₀.
+s̄. Let L·N₀·δ(c_far) = ε₀, δ(c_acc) = ε₀/(2·𝒥·L(L + 1)) with 𝒥 the number of caps, and c_min =
+(β·c_far + c_acc)/(1 + β). At level ℓ use c_ℓ = max(c_min, c(M)) with L·δ(c(M)) = ε₀/M for a cap M, on both sides, and
+accept the level if the number D_ℓ of items still undecided after it is at most M. Then Pr[some wrong decision] ≤ 6ε₀.
 
 *Proof.* For item x, level ℓ and constant c, let p_x = |q·x − t|/s̄_ℓ(x), which is seed-free.
 (i) Far or badly coded items: if p_x > β(c_far − c), a wrong decision at c needs a harmful error beyond
@@ -843,14 +843,14 @@ Every event is defined per (item, level, cap) and does not depend on which items
 choosing caps is free. The total is 6ε₀. Only per-item laws are used, each conditional on that item's own rotated
 vector, never a joint law. ∎
 
-The result is c_ℓ = max(c_min, c(12·L·D_ℓ)), with a floor of 8.12 / 8.21 / 8.30 at n = 512 / 768 / 1,536, five levels and
-β = 1.4. Two gaps are named. β needs a seed-free bracket on tan φ per level; at n = 768 the measured spread of tan φ
+The result is c_ℓ = max(c_min, c(12·L·D_ℓ)), with a floor of 8.12 / 8.21 / 8.30 at n = 512 / 768 / 1,536, five levels
+and β = 1.4. Two gaps are named. β needs a seed-free bracket on tan φ per level; at n = 768 the measured spread of tan φ
 makes β = 1.4 safe for 1–4 bits and calls for care at 6 (Measured). And the proof is written for the plain width;
 Theorem 3.11's width needs the same steps in its own units. The floor is an artefact of using Markov with no joint law.
-The third pass notes that T3 and T4 (Theorems 3.15 and 3.16) carry over to block rotations, because their proofs use only
-each item's own law, which is still symmetric and log-concave, and that their constants are the second pass's to within
-0.01, because the four-block worst case equals the single-sphere tail to 0.001 (`research/design-studies/bounds3/REPORT.txt`
-section 6). Step (ii) is transcribed as written (Editor's query 5).
+The third pass notes that T3 and T4 (Theorems 3.15 and 3.16) carry over to block rotations, because their proofs use
+only each item's own law, which is still symmetric and log-concave, and that their constants are the second pass's to
+within 0.01, because the four-block worst case equals the single-sphere tail to 0.001
+(`research/design-studies/bounds3/REPORT.txt` section 6). Step (ii) is transcribed as written (Editor's query 5).
 
 **Proposition 3.17** (expected wrong decisions). [proved, unrefereed] For a fixed constant c and one level,
 E[number of wrong decisions] ≤ K·δ(c)·E[number left undecided], with K = 2/(1 − 2δ(c)).
@@ -1061,8 +1061,8 @@ The comparison of caps in (c) is Lemma 3.34 in dimensions d − 1 and d, with C_
 C_{d−1}/C_d = [Γ(d/2)/Γ((d − 1)/2)]²·2/(d − 1) ≤ 1 by Wendel's inequality Γ(x + ½) ≤ √x·Γ(x) at x = (d − 1)/2, and
 d/(d − 1) ≤ 1 + 2/d for d ≥ 2. ∎
 
-Step (c′) is the sharper one. The event's probability for one uniform codeword was 0.83 to 0.96 of δ·I(θ) in four
-settings (d = 6, 12, 24; δ = 0.01, 0.002; 10 to 20 million draws) and never exceeded it, by simulation
+Step (c′) is the sharper one. By simulation, the event's probability for one uniform codeword was 0.83 to 0.96 of δ·I(θ)
+in four settings (d = 6, 12, 24; δ = 0.01, 0.002; 10 to 20 million draws) and never exceeded it
 [model; `c2_revision.py`].
 
 **Lemma 3.32** (any code, through the angle between two errors). [proved, unrefereed] For any fixed codebook
@@ -1077,11 +1077,11 @@ given (z_1, z_2) the rotated query Δ′ is uniform on the unit sphere of span(z
 −Δ′·e_i = r_i·W_i with r_i = ‖(e_i)_⊥‖ ≤ ‖e_i‖ = tan φ_i and W_i the coordinate of −Δ′ along (e_i)_⊥. On F_1 ∩ F_2 both
 W_i > ζ, so W_1 + W_2 > 2ζ, and W_1 + W_2 = √(2 + 2χ)·(a coordinate of a uniform unit vector of ℝ^(d−1)). ∎
 
-It is Proposition 3.24's method with two items in place of two levels. The bound is below δ·10⁻¹¹ when χ ≤ χ₀, with χ₀ = 0.52 / 0.45 / 0.34 / 0.33 at d = 95 /
-127 / 255 / 287 [computed, `c2_union.log` part 3; reproduced by the referee]. So for any code π₂ ≤ δ·10⁻¹¹ +
-Pr[F_1 and χ > χ₀]: the question is how often two unrelated items' errors are aligned by more than about a third (a half on
-the smallest block), given that one of them fails. Theorem 3.33 does not use this lemma; it is the route to the built
-code (gap G3 under Open).
+It is Proposition 3.24's method with two items in place of two levels. The bound is below δ·10⁻¹¹ when χ ≤ χ₀, with χ₀ =
+0.52 / 0.45 / 0.34 / 0.33 at d = 95 / 127 / 255 / 287 [computed, `c2_union.log` part 3; reproduced by the referee]. So
+for any code π₂ ≤ δ·10⁻¹¹ + Pr[F_1 and χ > χ₀]: the question is how often two unrelated items' errors are aligned by
+more than about a third (a half on the smallest block), given that one of them fails. Theorem 3.33 does not use this
+lemma; it is the route to the built code (gap G3 under Open).
 
 **Theorem 3.33** (the union over N is attained). [proved, unrefereed] Take one block of d degrees of
 freedom, one level, a random codebook of M = 2^B codewords shared by the items and independent of the shared Haar
@@ -1163,18 +1163,19 @@ factor L over levels is real (R7). The setting throughout is ε = 10⁻⁹, L = 
 (d_j = 95, 127, 255, 287). Before this work the code used Chernoff's bound, which gave 9.086 for four blocks (As built);
 the certified worst case is 8.774.
 
-**Theorem 3.18** (R1; scales may be rounded up). [proved, refereed] Let U_1, …, U_J be independent, each with a density symmetric about 0
-and non-increasing on [0, ∞). For x > 0, T(a; x) is non-decreasing in every a_j ≥ 0.
+**Theorem 3.18** (R1; scales may be rounded up). [proved, refereed] Let U_1, …, U_J be independent, each with a density
+symmetric about 0 and non-increasing on [0, ∞). For x > 0, T(a; x) is non-decreasing in every a_j ≥ 0.
 
 *Proof.* Fix j and let Z = Σ_{i≠j} a_i U_i. If Z = 0 then T = Pr[U_j ≥ x/a_j]. Otherwise Z has a density f_Z that is
 symmetric and unimodal, since a convolution of symmetric unimodal densities is. By the symmetry of U_j,
 T = E[(G(x − a_j|U_j|) + G(x + a_j|U_j|))/2] with G(y) = Pr[Z ≥ y]. For fixed u ≥ 0 the derivative in a_j of
 G(x − a_j u) + G(x + a_j u) is u(f_Z(x − a_j u) − f_Z(x + a_j u)) ≥ 0, because |x − a_j u| ≤ x + a_j u. ∎
 
-It applies because the coordinate's density is proportional to (1 − s²)^((d−3)/2), unimodal for d ≥ 3, and every block has d ≥ 15.
+It applies because the coordinate's density is proportional to (1 − s²)^((d−3)/2), unimodal for d ≥ 3, and every block
+has d ≥ 15.
 
-**Theorem 3.19** (R2; the exact half-width per item). [proved, refereed] For an item, a level and its coded blocks, let ā_j ≥
-A_j‖P_{y⊥}Δ_j‖ and h ≥ 0 be functions of the item's rotated vectors, its stored scalars and the query, with
+**Theorem 3.19** (R2; the exact half-width per item). [proved, refereed] For an item, a level and its coded blocks, let
+ā_j ≥ A_j‖P_{y⊥}Δ_j‖ and h ≥ 0 be functions of the item's rotated vectors, its stored scalars and the query, with
 T(ā; h) ≤ δ. Then Pr[error ≥ h] ≤ δ and Pr[error ≤ −h] ≤ δ. In particular h = H_δ(ā) is valid, and no function of ā
 alone can be smaller.
 
@@ -1182,11 +1183,12 @@ alone can be smaller.
 Pr[error ≥ h | rotated vectors] = T(a; h) ≤ T(ā; h) ≤ δ by Theorem 3.18. Integrate. ∎
 
 When stored scalars are calibrated on other rotated items the conditional step does not go through literally, and the
-argument that holds is pointwise, as stated after Lemma 3.1. c*·sd, R5 and R8 with barred quantities all satisfy it. Two consequences follow: scalars rounded up on any grid
-are covered, and the minimum of several upper bounds of H_δ is still one event per (item, level), since each is at least
-H_δ.
+argument that holds is pointwise, as stated after Lemma 3.1. c*·sd, R5 and R8 with barred quantities all satisfy it. Two
+consequences follow: scalars rounded up on any grid are covered, and the minimum of several upper bounds of H_δ is still
+one event per (item, level), since each is at least H_δ.
 
-**Theorem 3.20** (R3; the worst case over block shares). [proved, refereed] for the reduction. h = c*·sd is valid for every item, with c* = sup_w c(w).
+**Theorem 3.20** (R3; the worst case over block shares). [proved, refereed] for the reduction. h = c*·sd is valid for
+every item, with c* = sup_w c(w).
 
 *Proof.* H_δ(a) ≤ c*·sd for every a, so Theorem 3.19 applies. ∎
 
@@ -1243,19 +1245,19 @@ R4 gives 8.885 two-sided and 8.815 one-sided at n = 768, N = 10⁹, keeping 63% 
 one-dimensional numerics only, and it is the fallback for layouts without a certificate. The plain statement "four blocks
 are no worse than one sphere in d_Σ dimensions" is [refuted] by 0.0015.
 
-**Theorem 3.22** (R5; one constant per block). [proved, refereed] for the statement. If ĉ ∈ ℝ₊^J satisfies H_δ(a)² ≤ Σ_j ĉ_j² a_j²/d_j for every a, then
-h = √(Σ_j ĉ_j² ā_j²/d_j) is a valid half-width, and so is the smaller of it and c*·sd.
+**Theorem 3.22** (R5; one constant per block). [proved, refereed] for the statement. If ĉ ∈ ℝ₊^J satisfies H_δ(a)² ≤ Σ_j
+ĉ_j² a_j²/d_j for every a, then h = √(Σ_j ĉ_j² ā_j²/d_j) is a valid half-width, and so is the smaller of it and c*·sd.
 
 *Proof.* The hypothesis makes h ≥ H_δ(ā) pointwise, so Theorem 3.19 applies; the minimum of two such bounds is one
 event (Theorem 3.19, second consequence). ∎
 
-Planes of constants come from tangents. F(v) = H_δ(√(v_1 d_1), …)² is homogeneous of degree one, so its tangent plane at shares w⁰ is ∇F(w⁰)·v, and
-ĉ_j² = ∂_jF(w⁰) touches F at w⁰. F is concave as far as measured (400 random segments of the simplex, all second
-differences negative; 27,000 random points below three tangent planes), which would make every tangent plane valid, but
-that is a [conjecture]. Three planes are certified by the grid method on the ellipsoid (`plane_cert.py`; the referee
-confirmed them on a 1/24 grid with margin 0.010–0.011 but did not referee the script line by line). They are for
-n = 768, N = 10⁹, one-sided, anchored at the 50k dump's mean shares; the anchor decides only how tight a plane is,
-never whether it is valid.
+Planes of constants come from tangents. F(v) = H_δ(√(v_1 d_1), …)² is homogeneous of degree one, so its tangent plane at
+shares w⁰ is ∇F(w⁰)·v, and ĉ_j² = ∂_jF(w⁰) touches F at w⁰. F is concave as far as measured
+(400 random segments of the simplex, all second differences negative; 27,000 random points below three tangent planes),
+which would make every tangent plane valid, but that is a [conjecture]. Three planes are certified by the grid method on
+the ellipsoid (`plane_cert.py`; the referee confirmed them on a 1/24 grid with margin 0.010–0.011 but did not referee
+the script line by line). They are for n = 768, N = 10⁹, one-sided, anchored at the 50k dump's mean shares; the anchor
+decides only how tight a plane is, never whether it is valid.
 
 | Level | anchor shares | ĉ_j, blocks 0–3 | at the anchor |
 |---|---|---|---|
@@ -1422,13 +1424,13 @@ The confidence tax (Corollary 3.50) turns w* into bits. Nothing is proved outsid
 intersections the search loops make, the radial slack and several blocks, so the result is not a statement about the
 index's certificate beyond one block with the plain rule.
 
-*The model.* The build draws ω from a probability space, independently of the item and the query. The item's block is a unit vector
-y ∈ S^d ⊂ ℝ^(d+1); a lower bound for unit blocks is a lower bound for any scheme that must handle all norms, and the upper
-bound scales by ‖y‖ when ‖y‖ is stored outside the B bits. The stored message is **c** = enc(y, ω) ∈ {1, …, M},
-M = 2^B = 2^(νd), with enc any measurable function, and nothing else about y is kept. The query offset Δ ∈ ℝ^(d+1) is
-fixed independently of ω, and the quantity to bound is Δ·y. At query time the scheme outputs an estimate
-ŝ = est(**c**, Δ, ω) and a half-width h = hw(**c**, Δ, ω) ≥ 0, both any measurable functions; in particular h may
-depend on the message, so a stored scale such as ‖y‖ tan φ counts inside **c**. The scheme is *one-sided δ-valid* if
+*The model.* The build draws ω from a probability space, independently of the item and the query. The item's block is a
+unit vector y ∈ S^d ⊂ ℝ^(d+1); a lower bound for unit blocks is a lower bound for any scheme that must handle all norms,
+and the upper bound scales by ‖y‖ when ‖y‖ is stored outside the B bits. The stored message is **c** = enc(y, ω) ∈ {1,
+…, M}, M = 2^B = 2^(νd), with enc any measurable function, and nothing else about y is kept. The query offset Δ ∈
+ℝ^(d+1) is fixed independently of ω, and the quantity to bound is Δ·y. At query time the scheme outputs an estimate ŝ =
+est(**c**, Δ, ω) and a half-width h = hw(**c**, Δ, ω) ≥ 0, both any measurable functions; in particular h may depend on
+the message, so a stored scale such as ‖y‖ tan φ counts inside **c**. The scheme is *one-sided δ-valid* if
 Pr_ω[Δ·y − ŝ > h] ≤ δ for every (y, Δ), and *two-sided δ-valid* if Pr_ω[|ŝ − Δ·y| > h] ≤ δ for every (y, Δ). Since h is
 random, "the least half-width" means its mean over y and Δ uniform on S^d and over ω. A lower bound on that mean bounds
 the supremum over (y, Δ) of E_ω h; it says nothing about a single y, and a scheme may be narrow on a set of y of measure
@@ -1710,12 +1712,13 @@ in Δ. So one side costs at most one halving of δ.
 
 *Proof.* (i) At v = 0 the error is e_⊥·U, which is symmetric. (ii) Proposition 3.46. (iii) Linearity. ∎
 
-"Exactly one halving" would be wrong for ξ² not small. The two tails of Proposition 3.46 peak at v = ±ξ/√(1 + ξ²), and at either peak the other tail is
-negligible: the largest sum of the two tails over v, in units of T_d(ζ), is 1.0000 at d = 95 (ξ² = 0.19 and 1.38) and at
-d = 255, ξ² = 0.09; 1.035 at d = 255, ξ² = 0.018; and 1.91 at d = 255, ξ² = 0.001 (the referee computed 1.94)
-[computed, `c1_revision.log` part 3; `ref_num1.py`]. So for ξ² ≥ 0.09, Proposition 3.46 at ζ_d(δ) is already two-sided
-δ-valid to four digits, and the one-sided and two-sided optima in 𝓛 coincide. The effect is never more than
-ζ_d(δ/2)/ζ_d(δ) − 1 ≈ ln 2/(d·ζ²), which the track and the referee put at 0.5% at d = 255 (Editor's query 19).
+"Exactly one halving" would be wrong for ξ² not small. The two tails of Proposition 3.46 peak at v = ±ξ/√(1 + ξ²), and
+at either peak the other tail is negligible: the largest sum of the two tails over v, in units of T_d(ζ), is 1.0000 at
+d = 95 (ξ² = 0.19 and 1.38) and at d = 255, ξ² = 0.09; 1.035 at d = 255, ξ² = 0.018; and 1.91 at d = 255, ξ² = 0.001
+(the referee computed 1.94) [computed, `c1_revision.log` part 3; `ref_num1.py`]. So for ξ² ≥ 0.09, Proposition 3.46 at
+ζ_d(δ) is already two-sided δ-valid to four digits, and the one-sided and two-sided optima in 𝓛 coincide. The effect is
+never more than ζ_d(δ/2)/ζ_d(δ) − 1 ≈ ln 2/(d·ζ²), which the track and the referee put at 0.5% at d = 255
+(Editor's query 19).
 
 **The optimum in 𝓛.** Theorem 3.43 with Corollary 3.44, and Propositions 3.47 and 3.37, all above, give: among schemes
 in 𝓛, for one block, the least mean half-width at rate ν is, to first order in Corollary 3.44's regime,
@@ -1790,8 +1793,9 @@ formulae.
 
 ### The confidence tax
 
-**Corollary 3.50** (the confidence tax). [proved, unrefereed, given Proposition 3.47 and Theorem 3.43] In 𝓛, for one block, one-sided and to first order in
-Corollary 3.44's regime, a δ-certificate of mean half-width w (in units of ‖y‖‖Δ‖) needs
+**Corollary 3.50** (the confidence tax). [proved, unrefereed, given Proposition 3.47 and Theorem 3.43] In 𝓛, for one
+block, one-sided and to first order in Corollary 3.44's regime, a δ-certificate of mean half-width w
+(in units of ‖y‖‖Δ‖) needs
 
     R_cert(w) = ½·log₂(1 + ζ²·(1 − w²)/w²)
 
