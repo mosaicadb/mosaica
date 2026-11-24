@@ -76,99 +76,94 @@ uses it to recover the centre term of the score exactly.
 
 ## 3. Part I: the per-row certificate
 
-**§1.1 The decomposition of the score.** The score splits into a part that is known and a part that is not.
+**What a row stores.** Row x of a cluster with centre m is written x = m + r, with r its **residual**. The row stores
+a **key** â = x·m̂, its component along the centre's direction m̂ = m/‖m‖, in 16 bits. It then stores six
+**deterministic levels**, ending at 4, 8, 12, 16, 24 and 32 bytes, which together code r in its group's basis (§1.3):
 
-- *Lemma 1.1.1.* For any number α, put Δ = q − αm. Then q·x = q·m + α·m·r + Δ·r, where r = x − m is the row's
-  **residual**, its offset from the centre.
-- *Lemma 1.1.2.* Each row stores a **key**, â = x·m̂, the length of its component along its centre's direction
-  m̂ = m/‖m‖, in 16 bits. The key determines m·r exactly: m·r = ‖m‖â − ‖m‖². So once the key is read, only Δ·r is
-  unknown. (Part II reuses the same key to sort each cluster's rows.)
-- *Proposition 1.1.3.* α affects only the width of later bounds, never their soundness. Part (b) gives the α that makes
-  the bound narrowest. Part (a) gives the α that makes Δ orthogonal to m, which is the choice chapter 3 needs.
+- each coordinate gets a sign and then 1-bit refinements;
+- each level adds bits where they narrow the bound most;
+- after level ℓ the query knows an approximation r̂_ℓ, and the error e_ℓ = r − r̂_ℓ is unknown;
+- each level also stores a 4-bit upper bound ν_ℓ on ‖D⁻¹e_ℓ‖, the error's length under diagonal weights D that are
+  fixed at build time.
 
-**§1.2 One stored number bounds the unread part [old §1.3].** The deterministic levels code r more and more finely,
-ending at 4, 8, 12, 16, 24 and 32 bytes per row. Each level also stores a 4-bit code for the size of the error e that
-it leaves.
+**§1.1 Known and unknown parts of the score.**
 
-- *Proposition 1.2.1 (weighted Cauchy–Schwarz) [1.8].* For any positive diagonal weights D, |Δ·e| ≤ ‖DΔ‖·‖D⁻¹e‖. The
-  query computes the first factor once per cluster, and the second is the stored code. So one stored number bounds
-  the whole unread part.
-- *Lemma 1.2.2 [1.9].* The coding basis is stored in int8, which adds a small, explicitly bounded error term.
-- *1.2.3, the certificate as built [1.10].* Putting these together gives the interval the index actually uses. Its
-  algebra is proved. Its floating-point allowances are justified only in code comments, so it is tagged
-  [sketch: gap named].
-- *Proposition 1.2.4 [1.11].* With one stored norm, the weights are fixed when the index is built, and a query cannot
-  change them afterwards. This is why the fit of the weights to likely queries matters, above all for OOD queries.
-- *Proposition 1.2.5 [1.12].* Storing a second norm narrows the bound by only a few per cent, which does not repay its
-  bytes.
-- *A model at the end of §1.2.* Deterministic bounds add per-coordinate errors linearly, and randomised ones add them
-  in quadrature. The randomised gain is therefore negligible for short codes, which is why the first levels are
+- *Lemma 1.1.1.* For every number α, with Δ = q − αm, q·x = q·m + α(m·r) + Δ·r.
+- *Lemma 1.1.2.* For a unit row, m·r = ‖m‖â − ‖m‖². So the key gives the second term exactly, and only Δ·r is unknown.
+- *Proposition 1.1.3.* (a) α = q·m/‖m‖² makes Δ orthogonal to m, which chapter 3 needs. (b) α = ⟨Dq, Dm⟩/‖Dm‖²
+  minimises ‖DΔ‖, and so the width of the bound in §1.2; the index uses this one. Since Lemma 1.1.1 holds for every
+  α, the choice affects width, never correctness.
+
+**§1.2 Bounding the unread part.** After level ℓ, Δ·r = Δ·r̂_ℓ + Δ·e_ℓ. The query computes the first term from lookup
+tables and bounds the second.
+
+- *Proposition 1.2.1 (weighted Cauchy–Schwarz).* |Δ·e| ≤ ‖DΔ‖·‖D⁻¹e‖, so |Δ·e_ℓ| ≤ ‖DΔ‖·ν_ℓ. The query computes
+  ‖DΔ‖ once per cluster, and the row supplies ν_ℓ.
+- *Lemma 1.2.2.* Because the basis is stored in int8, the stored coordinates miss r by some ε with ‖ε‖ ≤ e_inv‖r‖.
+  This adds e_inv‖Δ‖‖r‖ to the bound.
+- *1.2.3, the certificate as built.* The interval the index uses at level ℓ has centre q·m + α(m·r) + Δ·r̂_ℓ and
+  half-width ‖DΔ‖·ν_ℓ plus small allowances for the 16-bit key, the int8 basis and f32 arithmetic. Those allowances
+  are argued only in code comments [sketch: gap named]. Verify mode found no violation in 1.8 billion checks.
+- *Proposition 1.2.4.* Given only ν = ‖W⁻¹e‖, the worst case of Δ·e is exactly ν‖WΔ‖, and other weights give a
+  bound at least as large. So the weights are fixed at build time, and fitting them to the expected queries matters.
+- *Proposition 1.2.5* [sketch: gap named]. A second stored norm, a ≥ ‖e‖², gives
+  |Δ·e|² ≤ (a + kν²)·Σ_i Δ_i²/(1 + kW_i⁻²) for every k ≥ 0. The measured gain, 0–10%, does not repay its bytes.
+- *A model, not a result.* With per-coordinate terms a_i, a deterministic bound grows like Σ_i a_i and a randomised
+  one like c·√(Σ_i a_i²). So randomising pays only once many coordinates are coded, and the first levels are
   deterministic.
 
-**§1.3 The best coordinates: the dual basis [old §1.4].** Cauchy–Schwarz holds in any norm:
-|Δ·r| ≤ ‖Δ‖_M·‖r‖_{M⁻¹}. The question is which M makes this tightest on average.
+**§1.3 Choosing the coordinates.** Cauchy–Schwarz holds in any norm: |Δ·r| ≤ ‖Δ‖_M·‖r‖_{M⁻¹}. Which M is best?
 
-- *Proposition 1.3.1 [1.13].* The M that minimises the product of the two expected squared norms gives the minimum
-  (Σ√γ_i)². It is the matrix geometric mean of Σ_Q⁻¹ and Σ_R, a published result. That matrix defines the
-  **dual basis**, the basis the index codes in. In it, the query side and the row side both have uncorrelated
-  coordinates with equal second moments, so every certificate written for an orthonormal basis carries over unchanged.
-- *Corollary 1.3.2 [1.14].* With no bits read, the dual-basis bound is within the arithmetic-to-geometric-mean ratio of
-  the √γ_i of the best possible certificate (chapter 2's floor).
+- *Proposition 1.3.1.* Let Σ_Q and Σ_R be the second-moment matrices of Δ and r, and γ_i the eigenvalues of
+  Σ_Q^½Σ_RΣ_Q^½. For every positive definite M, tr(MΣ_Q)·tr(M⁻¹Σ_R) ≥ (Σ_i √γ_i)². Equality holds at the matrix
+  geometric mean M = Σ_Q⁻¹ # Σ_R, a published result. The index codes in the basis this M defines, the **dual
+  basis**, where Δ and r both have uncorrelated coordinates of variance √γ_i.
+- *Corollary 1.3.2.* For Gaussian r and Δ with nothing read, the dual-basis bound has mean half-width at most
+  Σ_i √γ_i, and no sound certificate does better than n times the geometric mean of the √γ_i (chapter 2).
 
-**§1.4 The codes as built [old §1.6]** describes the deterministic and randomised codes and the stored scalars.
+**§1.4–1.5 The codes.** §1.4 describes the code as built: the deterministic levels, then four randomised levels to
+256 bytes (chapter 3), all scored by 16-entry table lookups on 4-bit units. §1.5 puts the deterministic levels at
+about 1.2 times chapter 2's conjectured floor and 1.4–1.7 times its proved one.
 
-**§1.5 How far the codes are from optimal [old §1.7]** compares them with chapter 2's floors. After the latest
-changes, the deterministic levels sit at about 1.2 times the conjectured floor and 1.4–1.7 times the proved one, and
-the section says where the remaining gap comes from.
+**§1.6 Evaluating the certificate in integers.** Per cluster, the index converts the lookup tables to 16-bit
+integers and the threshold to integer thresholds per row. Per row, it adds table entries, 32 rows at a time, and
+compares the sum with those thresholds.
 
-**§1.6 Evaluating the certificate in integers [old §1.8].** The index does not evaluate the certificate 1.2.3 in
-floating point for each row. It decodes 32 rows at a time with byte shuffles and 16-bit additions, then compares
-integer sums with per-row integer thresholds. Theorem 1.6.4 [1.19] shows that every integer **in** or **out** implies
-the real-valued certificate. Its ingredients each cover one place where integers stand in for real numbers:
-
-- the table sums (Lemma 1.6.1 [1.18]);
-- the thresholds (Lemma 1.6.2 [1.18a]);
-- the margins (Lemma 1.6.3 [1.18b]);
-- the 16-bit two-word compare (Lemma 1.6.5 [1.20]);
-- overflow and saturation (1.6.6 [1.21], which is refuted, and Proposition 1.6.7 [1.21′], which replaces it).
-
-Proposition 1.6.8 [1.22] extends the argument to the tables the default path builds by combining group and centre
-tables. The section ends with the last step of all, the full f16 vector, whose float32 rounding bound has no written
-proof [sketch: gap named].
+- *Theorem 1.6.4.* An integer **in** implies that the certificate's lower end is at least t − d. An integer **out**
+  implies that its upper end is below t, provided the caller's dial ψ is at least 1. So integers may lose decisions,
+  never make wrong ones.
+- *What the theorem rests on.* Lemmas 1.6.1–1.6.3: the integer sums, thresholds and margins err only in the safe
+  direction. Lemma 1.6.5 and Proposition 1.6.7: the saturating 16-bit compare is exact up to 64 units (127 tested).
+  Proposition 1.6.8: the same holds for tables combined from group and centre tables.
+- *The last step.* A row undecided after 256 bytes is scored from its f16 vector, whose float32 rounding bound is stated
+  only in code [sketch: gap named].
 
 ## 4. Part II: deciding rows without reading their codes
 
-**§1.7 The cluster cut and the sorted range [old §1.2].**
+**§1.7 The cluster cut and the sorted range.**
 
-- *Proposition 1.7.1, the cluster cut [1.4].* For each cluster and each of a set of fixed directions p̂, called
-  anchors, the build stores the smallest and largest values of p̂·x over the cluster's rows. Split q into a part along
-  the anchor nearest to it and a remainder. The stored extremes bound the first part, and Cauchy–Schwarz bounds the
-  second. The result is one interval that holds for every row of the cluster, so the whole cluster may be in or out.
-- *Lemmas 1.7.2, 1.7.3, 1.7.4, the sorted range [1.5a, 1.5b, 1.5].* The rows of a cluster are sorted by key, and the key
-  alone bounds each row. Geometrically, x lies at height â along m̂, and its remaining part has length at most
-  √(1 − â²).
-  - Lemma 1.7.2 turns this into an upper bound U(â) and a lower bound L(â).
-  - Lemma 1.7.3 shows that, as functions of the key, U is concave and L is convex, so each of {U ≥ t} and {L < t} is
-    a single interval of keys.
-  - Lemma 1.7.4 concludes that, in key order, the undecided rows form one contiguous run, with the decided rows at its
-    two ends.
+- *Proposition 1.7.1 (the cluster cut).* For each cluster and **anchor** direction p̂, the build stores the least and
+  greatest p̂·x over the cluster, lo_c and hi_c. Writing q = βp̂ + q_⊥, every row has q·x within ‖q_⊥‖‖x‖ of
+  [min(βlo_c, βhi_c), max(βlo_c, βhi_c)]. If that interval clears t, the whole cluster is decided unread.
+- *Lemma 1.7.2.* A row with key â lies at height â along m̂, with the rest of it of length at most √(1 − â²). This
+  gives an upper bound U(â) and a lower bound L(â) on q·x.
+- *Lemma 1.7.3.* U is concave and L convex in â, so {U ≥ t} and {L < t} are each one interval of keys.
+- *Lemma 1.7.4.* So, in key order, a cluster's undecided rows form one contiguous run, with the decided rows at its
+  ends. A query reads that run and nothing else.
+- *Proposition 1.7.5.* Sorting a cluster by the stored norm of each row's coded residual also works: the rows decided
+  from the centre's score form a prefix. Implemented, but not used by the measured index.
 
-  A query therefore reads one run of each cluster and nothing else.
-- *Proposition 1.7.5, sorting by the residual's norm [1.6].* This is an alternative ordering that borrows Part I's
-  stored norm. It is implemented but not used in the measured index.
+**§1.8 What cluster-level information can buy.**
 
-**§1.8 Why cluster-level information cannot do much more [old §1.5, with old Proposition 1.7].**
-
-- *Proposition 1.8.1 [1.7].* Any bound that knows only the angles of q and of x to one representative direction has
-  width 2 sin φ_q sin φ_x. That width is small only when both the query and the row are close to the representative,
-  which an OOD query never is.
-- *Proposition 1.8.2 [1.15].* Knowing which of K cells a row lies in is worth at most log₂K bits of that row's code,
-  however the cells are chosen. B_s bits shared by N_g rows with independent residuals are worth at most B_s/N_g bits
-  per row (from Corollary 2.4).
-- *Proposition 1.8.3 [1.16].* If the query may choose which of A summaries to read, it gains at most a term growing
-  like √(2 ln A).
-- *Remark 1.8.4 [1.17].* To decide a whole group, its most extreme member must clear the threshold, whereas each member
-  needs only its own score to clear. Certifying groups is therefore the harder target.
+- *Proposition 1.8.1.* Knowing only the angles φ_q and φ_x of q and x to one direction p, the best interval for q·x
+  has width 2 sin φ_q sin φ_x. It is narrow only if q and x are both near p, which an OOD query never is.
+- *Proposition 1.8.2.* Knowing a row's cell, in any partition into K cells, lowers chapter 2's floor on the width by
+  no more than log₂K extra bits of code would. B_s bits shared by N_g independent rows are worth at most B_s/N_g bits
+  each.
+- *Proposition 1.8.3.* Letting the query pick the best of A precomputed summaries beats the best fixed summary by at
+  most ν√(2λ_max(Σ_Q)·ln A) in expected width.
+- *Remark 1.8.4.* Deciding a whole group needs its most extreme member to clear t, whereas deciding a member needs
+  only that member to clear t. So groups are the harder target.
 
 **After the two parts.**
 
