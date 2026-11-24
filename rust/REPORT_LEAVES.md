@@ -849,3 +849,46 @@ of the gain coming at 9.65M on image queries. Against
 plain small clusters they are at par within the build-to-build spread, ahead by about 10% on image queries at recall
 0.9 to 0.95, and behind by 11 to 27% on image at 0.99. The simplest change that captures most of the gain over
 today's default is a smaller default cluster size, which is what study B tests.
+
+## Study A: why time to recall varies so much between builds
+
+Results and scripts are in `results/leaves/studyA/` (`anova.md` is the full breakdown).
+
+**Design.** LAION 4.82M, plain 2,000-row clusters and today's default (4,000), seeds 0 to 2: 6 builds. Each build
+was opened 6 times in alternation:
+- 3 opens with the cached cost constants deleted, so each open timed them again;
+- 3 opens with the constants the first open had timed.
+
+Each open was its own process on core 11. It timed 1,000 text and 1,000 image queries at psi 3 to 8 (3 repetitions,
+median and min ms) and recorded `explain_approx`'s counts on every query. The analysis is nested, on the log of time
+to recall (and of each count):
+- residual (the machine) is the spread between the fixed-constants opens of one build;
+- constants is the re-timed opens' spread beyond that;
+- build is the spread of build means beyond the within-build spread.
+
+**Result.** The partition dominates. The cost constants and the machine contribute almost nothing. Standard
+deviations, in % of time to recall:
+
+| arm, kind | recall 0.9: build / constants / machine | 0.95 | 0.99 |
+|---|---|---|---|
+| default, text | 1.9 / 0.0 / 1.0 | 7.1 / 0.0 / 1.3 | 8.9 / 1.2 / 0.8 |
+| default, image | 0.0 / 0.3 / 0.9 | 3.5 / 0.0 / 1.4 | 7.1 / 0.0 / 0.8 |
+| plain 2,000, text | 3.3 / 0.0 / 1.8 | 6.8 / 2.0 / 0.8 | 6.0 / 0.6 / 1.6 |
+| plain 2,000, image | 0.2 / 0.0 / 1.5 | 1.4 / 0.8 / 0.7 | 6.9 / 0.0 / 1.4 |
+
+- **The counts follow the builds.** Rows touched, stored vectors read and units read vary between builds by 2 to 9%
+  (19% for the default's stored vectors at text 0.99). Within a build they are identical with fixed constants, and
+  vary by under 2% with re-timed ones, where the constants move a few path choices.
+- **min_ms gives the same breakdown as median_ms,** with the machine at 0.4 to 1.8%.
+- **The constants themselves vary between opens of one build** by 4 to 20% CV (most in cut_row_us_4, cl_us and the
+  per-row index-path costs at sparse shares), and by up to 27% between builds. That moves time to recall by at most
+  about 2%, so it is not worth a fix now. If it ever were, the remedy would be timing each constant as the median of
+  several passes, or caching it per machine instead of per index.
+
+**What it means.**
+- Fixing the constants would not narrow the spread. Comparisons between configurations need several builds
+  (k-means seeds), and study B keeps 3 seeds with the constants re-timed at every open, as the library does.
+- At 4.82M the build spread is 2 to 9% (sd). 4a saw ±10 to 15% ranges at 9.65M with 3 builds, which is consistent
+  with an sd of about 5 to 8%.
+- With 3 seeds per configuration, a difference of about 2.5 x sqrt(2/3) x sd, roughly 8 to 15%, is resolvable at
+  about 2 sigma.
