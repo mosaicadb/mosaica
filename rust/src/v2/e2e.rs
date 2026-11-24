@@ -5525,20 +5525,47 @@ fn study_gate_force() {
 
 // ---------------- leaves ----------------
 
-/// synth4k built with leaves of 40 rows (about three a cluster).
+/// synth4k built with leaves of 40 rows (about three a cluster) and their support bounds.
 fn leaf_index() -> &'static Index2 {
+    static F: OnceLock<Index2> = OnceLock::new();
+    F.get_or_init(|| {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+        build(dir, &BuildOptions { leaves: 40, leaf_bounds: true, ..BuildOptions::default() }, &mut |_| {}).unwrap().1
+    })
+}
+
+/// synth4k with leaves of 40 rows and no support bounds (the default), and the default index with routing parents
+/// over its clusters (four clusters a parent, each parent's centre the int8 mean of theirs).
+fn leaf_index_plain() -> &'static Index2 {
     static F: OnceLock<Index2> = OnceLock::new();
     F.get_or_init(|| {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
         build(dir, &BuildOptions { leaves: 40, ..BuildOptions::default() }, &mut |_| {}).unwrap().1
     })
 }
+fn routed_index() -> &'static Index2 {
+    static F: OnceLock<Index2> = OnceLock::new();
+    F.get_or_init(|| {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+        let mut ix = build(dir, &BuildOptions::default(), &mut |_| {}).unwrap().1;
+        let (n, k) = (ix.n(), ix.k());
+        let first: Vec<u32> = (0..k).step_by(4).chain([k]).map(|c| c as u32).collect();
+        let mut centres = Vec::new();
+        for w in first.windows(2) {
+            let m: Vec<f64> = (0..n).map(|j| (w[0]..w[1]).map(|c| ix.centre(c as usize)[j] as f64).sum::<f64>() / (w[1] - w[0]) as f64).collect();
+            let sc = m.iter().fold(0f64, |a, v| a.max(v.abs())) / 127.0;
+            centres.extend(m.iter().map(|&v| ((v / sc).round() * sc) as f32));
+        }
+        ix.routing = Some(std::sync::Arc::new(leaf::Routing { first, centres }));
+        ix
+    })
+}
 
-/// Every plan of `plans`, and the default and the index path's without the leaves' support bounds.
+/// Every plan of `plans`, and the default and the index path's with the leaf cut.
 fn leaf_plans() -> Vec<(&'static str, Plan)> {
     let mut v = plans();
-    v.push(("default, no leaf cut", Plan { leaf_cut: false, ..Plan::default() }));
-    v.push(("index path, no leaf cut", Plan { leaf_cut: false, mode: PlanMode::Index, ..Plan::default() }));
+    v.push(("default, leaf cut", Plan { leaf_cut: true, ..Plan::default() }));
+    v.push(("index path, leaf cut", Plan { leaf_cut: true, mode: PlanMode::Index, ..Plan::default() }));
     v
 }
 
@@ -5583,7 +5610,13 @@ fn leaves_are_key_sorted_runs_of_their_clusters_rows() {
 /// the exact k best (up to f32) when psi is large enough to read every leaf, expanding clusters into their leaves.
 #[test]
 fn queries_on_leaves_answer_exactly() {
-    let (ix, f) = (leaf_index(), fixture());
+    for (which, ix) in [("leaves with bounds", leaf_index()), ("leaves", leaf_index_plain()), ("routing parents", routed_index())] {
+        queries_answer_exactly_on(which, ix);
+    }
+}
+
+fn queries_answer_exactly_on(which: &str, ix: &Index2) {
+    let f = fixture();
     let ads = [adaptive::Adaptive::new(ix, fixed_costs()).unwrap(), adaptive::Adaptive::new(ix, cheap_index(fixed_costs())).unwrap()];
     let mut expanded = 0;
     for (qi, q) in f.queries.iter().enumerate() {
@@ -5626,7 +5659,7 @@ fn queries_on_leaves_answer_exactly() {
             }
         }
     }
-    assert!(expanded > 0);
+    assert!(expanded > 0, "{which}: no parent expanded");
 }
 
 /// The cost model times reads of leaves, and an index with leaves is saved and opened as built: the same leaves, and
@@ -5637,7 +5670,7 @@ fn leaves_are_timed_saved_and_opened() {
     let tmp = tmp_dir("leaves");
     let edir = tmp.join("encoded");
     let edir = edir.to_str().unwrap();
-    let o = BuildOptions { leaves: 40, ..BuildOptions::default() };
+    let o = BuildOptions { leaves: 40, leaf_bounds: true, ..BuildOptions::default() };
     let (_, built) = rebuild_in(dir, edir, &o, &mut |_| {}).unwrap();
     let (_, opened) = open_in(dir, edir, &OpenOptions::default(), &mut |_| {}).unwrap();
     same_index(leaf_index(), &built);

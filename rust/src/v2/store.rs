@@ -896,7 +896,7 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
                 && (0..k).all(|ci| off[first[ci] as usize] as usize == cl[ci].r0 && off[first[ci + 1] as usize] as usize == cl[ci].r1)
                 && off.windows(2).all(|w| w[0] < w[1])
                 && cen.len() == nlv * n && rad.len() == nlv && lam.len() == nlv * r && dsc.len() == nlv * r && dirs8.len() == nlv * r * n
-                && lhi.len() == nanch * nlv && llo.len() == nanch * nlv;
+                && lhi.len() == if o.leaf_bounds { nanch * nlv } else { 0 } && llo.len() == lhi.len();
             if !good {
                 return Err(damaged("its leaves do not fit its clusters"));
             }
@@ -942,6 +942,7 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
         nent,
         wforms: Some(Arc::new(wforms)),
         leaves,
+        routing: None,
     };
     // what this open derived again (plans, codebooks, rotations, centres; with this library and its dependencies) must
     // be what the build derived; the f64 rotations, hashed here, are dropped (the queries read their f32 copy)
@@ -1099,6 +1100,9 @@ pub fn build_key_with(p: &Params, prof: &[f64], o: &BuildOptions, lib: &str) -> 
     if o.leaves > 0 {
         h.str("leaves");
         h.u64(o.leaves as u64);
+        if o.leaf_bounds {
+            h.str("leaf_bounds");
+        }
     }
     format!("{:016x}", h.finish())
 }

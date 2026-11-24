@@ -2726,14 +2726,14 @@ pub struct Plan {
     /// index's own choice (`Meta2::ddec`, from `BuildOptions::ddec`). A per-query choice: plans with different values
     /// run on one opened index. `Plan::check` refuses a level the index does not have.
     pub ddec: Option<u32>,
-    /// With leaves (`Index2::leaves`), threshold queries and exact k-NN decide each leaf of a cluster they cut by its
-    /// support bounds first (wholly out, wholly in), and search the sorted range only in the leaves left open; false:
-    /// the sorted range in every leaf.
+    /// With leaves built with their support bounds (`BuildOptions::leaf_bounds`), threshold queries and exact k-NN
+    /// decide each leaf of a cluster they cut by its bounds first (wholly out, wholly in), and search the sorted range
+    /// only in the leaves left open; false (the default): the sorted range in every leaf.
     pub leaf_cut: bool,
 }
 impl Default for Plan {
     fn default() -> Self {
-        Plan { mode: PlanMode::Auto, r_rows: R_ROWS, r_kappa: R_KAPPA, r_seed: R_SEED, int_det: true, gtab: true, repack: true, repack_mul: 1.0, tol: 0.0, pscan: false, io_us: 5.7, io_gbps: 3.3, ddec: None, leaf_cut: true }
+        Plan { mode: PlanMode::Auto, r_rows: R_ROWS, r_kappa: R_KAPPA, r_seed: R_SEED, int_det: true, gtab: true, repack: true, repack_mul: 1.0, tol: 0.0, pscan: false, io_us: 5.7, io_gbps: 3.3, ddec: None, leaf_cut: false }
     }
 }
 

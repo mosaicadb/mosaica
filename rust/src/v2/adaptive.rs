@@ -689,7 +689,8 @@ pub fn compute_key(ix: &Index2) -> String {
         None => "parent's".into(),
     };
     // the leaves only when there are some, so that an index without them keeps its key
-    let leaves = ix.leaves.as_ref().map_or(String::new(), |lv| format!("; leaves {}", lv.len()));
+    let leaves = ix.leaves.as_ref().map_or(String::new(), |lv| format!("; leaves {}", lv.len()))
+        + &ix.routing.as_ref().map_or(String::new(), |ro| format!("; routing parents {}", ro.first.len() - 1));
     format!("v{COMPUTE_KEY_VERSION}; machine {machine}; cpu {cpu}; isa {isa}; lib {}; n {}; rows {}; clusters {}; groups {}; plan {:016x}; nusort {}; vectors {rows}{leaves}",
             super::store::LIB_FINGERPRINT, ix.n(), ix.nrows, ix.k(), ix.groups.len(), ix.plan_hash(), !ix.nukey.is_empty())
 }
@@ -850,20 +851,27 @@ pub struct Adaptive {
     /// enter them (`KnnReader::gated`), at psi / c of its half-width, at most the certified width
     inv_c: Vec<f64>,
     ndl: usize,
-    /// the leaves' state, which k-NN reads in place of whole clusters (`leaf`)
+    /// the units k-NN reads behind a level of parents: leaves inside clusters (`leaf::Leaves`), or clusters inside
+    /// routing parents (`leaf::Routing`); None: the clusters, streamed directly
     leaves: Option<LeafUnits>,
 }
 
-/// The approximate k-NN's state of an index's leaves: their int8 centres (a row and a scale each), each leaf's spread's
-/// rest, and the leaves' pooled covariance, as `Adaptive` holds the clusters'.
+/// The approximate k-NN's state of the units it reads behind parents: their int8 centres (a row and a scale each),
+/// order state, spreads' rests and pooled covariance (the clusters' own, `Adaptive`'s, where the units are clusters),
+/// each parent's units, its centre (the cluster's, or a routing parent's int8 centre) and its reach.
 struct LeafUnits {
     cen8: Vec<i8>,
     csc: Vec<f32>,
-    st: std::sync::Arc<super::leaf::LeafState>,
-    rest: Vec<f64>,
-    pooled: super::order::Pooled,
-    /// per cluster, the largest over its leaves of the leaf centre's distance from the cluster's centre plus the leaf's
-    /// radius: the stream keys a cluster by it, so that its key reaches its leaves' keys
+    /// the leaves' state, or None where the units are the clusters
+    st: Option<std::sync::Arc<super::leaf::LeafState>>,
+    rest: Option<Vec<f64>>,
+    pooled: Option<super::order::Pooled>,
+    /// parent p's units are first[p]..first[p + 1]
+    first: Vec<u32>,
+    /// routing parents' int8 centres and scales (None: the parents are the clusters)
+    pcen: Option<(Vec<i8>, Vec<f32>)>,
+    /// per parent, the largest over its units of the unit centre's distance from the parent's centre plus the unit's
+    /// radius: the stream keys a parent by it, so that its key reaches its units' keys
     reach: Vec<f64>,
 }
 
@@ -924,20 +932,31 @@ impl Adaptive {
         let low = (0..ix.k()).map(|c| st.lam[c * r..(c + 1) * r].iter().fold(rest[c], |a, &l| a.min(l as f64)) * (1.0 - 1e-9)).collect();
         let sizes: Vec<usize> = ix.cl.iter().map(|c| c.r1 - c.r0).collect();
         let pooled = super::order::Pooled::new(&st, &sizes, ix.n());
-        let leaves = match &ix.leaves {
-            None => None,
-            Some(lv) => {
-                let (cen8, csc) = int8_centres(&lv.state.centres, ix.n()).ok_or("the leaves' centres are not int8 rows with a scale each; rebuild the index")?;
+        let n = ix.n();
+        // each parent's reach over its units (the parents' centres pc, P x n; the units' centres uc and radii)
+        let reach_of = |first: &[u32], pc: &[f32], uc: &[f32], urad: &dyn Fn(usize) -> f64| -> Vec<f64> {
+            (0..first.len() - 1).map(|p| (first[p] as usize..first[p + 1] as usize).map(|u| {
+                let d: f64 = uc[u * n..(u + 1) * n].iter().zip(&pc[p * n..(p + 1) * n]).map(|(&a, &b)| (a as f64 - b as f64).powi(2)).sum();
+                d.sqrt() + urad(u)
+            }).fold(0.0, f64::max)).collect()
+        };
+        let leaves = match (&ix.leaves, &ix.routing) {
+            (Some(_), Some(_)) => return Err("an index with both leaves and routing parents; rebuild it with one".into()),
+            (None, None) => None,
+            (Some(lv), None) => {
+                let (cen8, csc) = int8_centres(&lv.state.centres, n).ok_or("the leaves' centres are not int8 rows with a scale each; rebuild the index")?;
                 let lo = &lv.state.order;
                 let rest = (0..lv.len()).map(|l| lo.rest(l)).collect();
                 let sizes: Vec<usize> = lv.off.windows(2).map(|w| (w[1] - w[0]) as usize).collect();
-                let pooled = super::order::Pooled::new(lo, &sizes, ix.n());
-                let n = ix.n();
-                let reach = (0..ix.k()).map(|ci| (lv.first[ci] as usize..lv.first[ci + 1] as usize).map(|l| {
-                    let d: f64 = lv.state.centres[l * n..(l + 1) * n].iter().zip(ix.centre(ci)).map(|(&a, &b)| (a as f64 - b as f64).powi(2)).sum();
-                    d.sqrt() + lo.rad[l]
-                }).fold(0.0, f64::max)).collect();
-                Some(LeafUnits { cen8, csc, st: lv.state.clone(), rest, pooled, reach })
+                let pooled = super::order::Pooled::new(lo, &sizes, n);
+                let reach = reach_of(&lv.first, &ix.centres32, &lv.state.centres, &|l| lo.rad[l]);
+                Some(LeafUnits { cen8, csc, st: Some(lv.state.clone()), rest: Some(rest), pooled: Some(pooled), first: lv.first.clone(), pcen: None, reach })
+            }
+            (None, Some(ro)) => {
+                let (cen8, csc) = int8_centres(&ix.centres32, n).ok_or("the clusters' centres are not int8 rows with a scale each; refit")?;
+                let pcen = int8_centres(&ro.centres, n).ok_or("the routing parents' centres are not int8 rows with a scale each; refit")?;
+                let reach = reach_of(&ro.first, &ro.centres, &ix.centres32, &|c| st.rad[c]);
+                Some(LeafUnits { cen8, csc, st: None, rest: None, pooled: None, first: ro.first.clone(), pcen: Some(pcen), reach })
             }
         };
         Ok(Adaptive { m, centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c: inv_c_of(ix), ndl: ix.meta.ndl(), leaves })
@@ -1058,13 +1077,24 @@ impl Adaptive {
         pr.dial = self.dial(psi);
         // the units read: the clusters, or with leaves the leaves, whose clusters stream ahead of them (below)
         let lv = self.leaves.as_ref();
-        let (ust, urest, upooled) = match lv {
-            Some(l) => (&l.st.order, &l.rest[..], &l.pooled),
+        let (ust, urest, upooled) = match lv.and_then(|l| l.st.as_ref()) {
+            Some(st) => (&st.order, &lv.unwrap().rest.as_ref().unwrap()[..], lv.unwrap().pooled.as_ref().unwrap()),
             None => (&*self.st, &self.rest[..], &self.pooled),
         };
+        // the units are clusters (their coefficients on their order directions are the reader's): with no level of
+        // parents, or behind routing parents
+        let units_are_clusters = lv.is_none_or(|l| l.st.is_none());
         let nu = ix.units();
         let tc = tick();
-        let qmc = self.centres.centre_scores(ix, &pr.q32);
+        // the parents' centre scores: the clusters' (no parents, or leaves inside them), or the routing parents'
+        let qmc = match lv.and_then(|l| l.pcen.as_ref()) {
+            None => self.centres.centre_scores(ix, &pr.q32),
+            Some((c8, sc)) => {
+                let mut o = vec![0f32; sc.len()];
+                unsafe { crate::kernel::gemv_i8(&pr.q32, c8, n, &mut o) };
+                o.iter().zip(sc).map(|(&x, &s)| x as f64 * s as f64).collect()
+            }
+        };
         // the units' centre scores and visible rows: every cluster's here, a leaf's when its cluster is expanded
         let (mut qm, mut nvu) = match lv {
             None => (qmc.clone(), (0..k).map(nv_cl).collect::<Vec<usize>>()),
@@ -1093,13 +1123,15 @@ impl Adaptive {
         // and its leaves are found late: on LAION's text queries at 1M in clusters of 16,000 rows, recall 0.88 in
         // place of 0.92 at psi 5 for the same rows read.
         let s = stream_scale_of(upooled, &pr.q32, &mut p);
-        let preach = |ci: usize| lv.map_or(self.st.rad[ci], |l| l.reach[ci]);
+        let preach = |p: usize| lv.map_or(self.st.rad[p], |l| l.reach[p]);
         let stream_key = |qm: &[f64], id: usize, lam: f64| {
             if id < nu { Key(qm[id] + lam * ust.rad[id] * s, Reverse(id)) } else { Key(qmc[id - nu] + lam * preach(id - nu) * s, Reverse(id)) }
         };
         let mut stream: BinaryHeap<Key> = match lv {
             None => live.iter().map(|&ci| stream_key(&qm, ci, lam)).collect(),
-            Some(_) => live.iter().map(|&ci| stream_key(&qm, nu + ci, lam)).collect(),
+            Some(l) if l.pcen.is_none() => live.iter().map(|&ci| stream_key(&qm, nu + ci, lam)).collect(),
+            // routing parents holding a visible row
+            Some(l) => (0..l.first.len() - 1).filter(|&p| (l.first[p]..l.first[p + 1]).any(|c| nv_cl(c as usize) > 0)).map(|p| stream_key(&qm, nu + p, lam)).collect(),
         };
         let mut window: Vec<(usize, f64)> = Vec::with_capacity(LOOKAHEAD);
         let stop_key = |qm: &[f64], w: &[(usize, f64)], delta: f64, rho: f64| w.iter().map(|&(u, sg)| qm[u] + (delta + psi * rho) * sg).fold(f64::NEG_INFINITY, f64::max);
@@ -1145,12 +1177,11 @@ impl Adaptive {
             while window.len() < LOOKAHEAD {
                 let Some(Key(_, Reverse(u))) = stream.pop() else { break };
                 if u >= nu {
-                    // a cluster taken from the stream: its leaves' centre scores and visible rows, and those holding a
+                    // a parent taken from the stream: its units' centre scores and visible rows, and those holding a
                     // visible row into the stream
                     let te = tick();
-                    let (l, ci) = (lv.unwrap(), u - nu);
-                    let lvs = ix.leaves.as_ref().unwrap();
-                    let (l0, l1) = (lvs.first[ci] as usize, lvs.first[ci + 1] as usize);
+                    let (l, pi) = (lv.unwrap(), u - nu);
+                    let (l0, l1) = (l.first[pi] as usize, l.first[pi + 1] as usize);
                     let f = l1 - l0;
                     if lbuf.len() < f {
                         lbuf.resize(f, 0.0);
@@ -1158,7 +1189,7 @@ impl Adaptive {
                     unsafe { crate::kernel::gemv_i8(&pr.q32, &l.cen8[l0 * n..l1 * n], n, &mut lbuf[..f]) };
                     for (j, lf) in (l0..l1).enumerate() {
                         qm[lf] = lbuf[j] as f64 * l.csc[lf] as f64;
-                        let (a, b) = (lvs.off[lf] as usize, lvs.off[lf + 1] as usize);
+                        let (_, a, b) = ix.unit(lf);
                         nvu[lf] = vis.map_or(b - a, |v| v.rows_in(a, b).len());
                         if nvu[lf] > 0 {
                             stream.push(stream_key(&qm, lf, lam_stream));
@@ -1190,7 +1221,7 @@ impl Adaptive {
                     info.sigma_cost += m.sig_us;
                     info.priced.push(u as u32);
                     info.lam_priced.push(lam_stream);
-                    wcoef.push(lv.is_none().then(|| ust.coefs(u, &p[..ust.r])));
+                    wcoef.push(units_are_clusters.then(|| ust.coefs(u, &p[..ust.r])));
                     sg
                 } else {
                     wcoef.push(None);

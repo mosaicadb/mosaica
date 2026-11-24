@@ -56,6 +56,34 @@ impl Leaves {
     }
 }
 
+/// Routing parents over an index's clusters (a fit made by `results/leaves/scripts/leaf_fit.py`, whose clusters are
+/// k-means parts of a coarser fit's clusters): parent p's clusters are first[p]..first[p + 1], and its centre (int8
+/// times a scale, held as f32) is centres[p * n..]. The approximate k-NN streams the parents and reads the clusters
+/// (`adaptive`); nothing else reads them. From the fit's routing_first.npy, routing_mq8.npy and routing_msc.npy.
+pub struct Routing {
+    pub first: Vec<u32>,
+    pub centres: Vec<f32>,
+}
+
+/// Sets `ix.routing` from the fit in `dir` when it holds routing parents (routing_first.npy), checked against the
+/// index's clusters.
+pub fn attach_routing(ix: &mut Index2, dir: &str) -> Result<(), String> {
+    let f = |k: &str| format!("{dir}/routing_{k}.npy");
+    if !std::path::Path::new(&f("first")).exists() {
+        return Ok(());
+    }
+    let first: Vec<u32> = crate::util::try_read_npy(&f("first"))?.i64s().iter().map(|&x| x as u32).collect();
+    let mq8 = crate::util::try_read_npy(&f("mq8"))?.i8s();
+    let msc = crate::util::try_read_npy(&f("msc"))?.f64s();
+    let (n, k, p) = (ix.n(), ix.k(), first.len().saturating_sub(1));
+    if p == 0 || first[0] != 0 || first[p] as usize != k || !first.windows(2).all(|w| w[0] < w[1]) || mq8.len() != p * n || msc.len() != p {
+        return Err(format!("{dir}: the routing parents do not cover the {k} clusters in order, or their centres are not {p} x {n}; make the leaf fit again"));
+    }
+    let centres = (0..p * n).map(|i| (mq8[i] as f64 * msc[i / n]) as f32).collect();
+    ix.routing = Some(Arc::new(Routing { first, centres }));
+    Ok(())
+}
+
 /// The leaves a cluster of m rows is split into for leaves of about `leaf` rows: m / leaf rounded, at least 1, at most 255.
 pub fn count(m: usize, leaf: usize) -> usize {
     ((m + leaf / 2) / leaf.max(1)).clamp(1, 255)

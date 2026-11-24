@@ -79,6 +79,9 @@ pub struct BuildOptions {
     /// with its own centre and order state, which the approximate k-NN reads in place of whole clusters (0, the
     /// default: none, a cluster is one run). Not with the norm sort.
     pub leaves: usize,
+    /// With leaves, each leaf's support bounds against the anchors too (the exact queries' leaf cut, `q::Plan::leaf_cut`,
+    /// reads them); off by default, since they cost the build a support table over the leaves and the cut did not pay.
+    pub leaf_bounds: bool,
 }
 impl Default for BuildOptions {
     fn default() -> BuildOptions {
@@ -102,6 +105,7 @@ impl Default for BuildOptions {
             cal_items: CAL_ITEMS,
             tune_malloc: false,
             leaves: 0,
+            leaf_bounds: false,
         }
     }
 }
@@ -117,6 +121,9 @@ impl BuildOptions {
         // recorded only when set, so that an index without leaves records what it did before
         if self.leaves > 0 {
             v["leaves"] = serde_json::json!(self.leaves);
+        }
+        if self.leaf_bounds {
+            v["leaf_bounds"] = serde_json::json!(true);
         }
         v
     }
@@ -158,6 +165,10 @@ impl BuildOptions {
             leaves: match &v["leaves"] {
                 Value::Null => 0,
                 x => us(x).ok_or(bad("leaves"))?,
+            },
+            leaf_bounds: match &v["leaf_bounds"] {
+                Value::Null => false,
+                x => x.as_bool().ok_or(bad("leaf_bounds"))?,
             },
             ..BuildOptions::default()
         })
@@ -1391,6 +1402,8 @@ pub struct Index2 {
     pub wforms: Option<Arc<wrule::WForms>>,
     /// The leaves (`BuildOptions::leaves`), None without: each cluster is then one key-sorted run.
     pub leaves: Option<leaf::Leaves>,
+    /// Routing parents over the clusters, from the fit (`leaf::attach_routing`); None without.
+    pub routing: Option<Arc<leaf::Routing>>,
 }
 
 /// anchor . mhat for every (anchor, cluster), nanch x k (`Index2::apm`).
@@ -1654,6 +1667,7 @@ impl Index2 {
             wforms: self.wforms.clone(),
             // a run keeps the rows of it that are kept, in their order: still contiguous and key-sorted
             leaves: self.leaves.as_ref().map(|lv| leaf::Leaves { off: lv.off.iter().map(|&b| rows.partition_point(|&r| r < b) as u32).collect(), ..lv.clone() }),
+            routing: self.routing.clone(),
         }
     }
     /// Bytes this index holds of its own (codes, scalars, keys, ids, escapes and its own vectors), not the parts it
@@ -2449,7 +2463,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         if let Some(co) = co {
             unsafe { vecs.put(r0 * n, &it.x16) };
             // each leaf's support bounds, as its cluster's below
-            if let (Some(lv), true) = (leaves.as_mut(), nanch > 0) {
+            if let (Some(lv), true) = (leaves.as_mut(), nanch > 0 && o.leaf_bounds) {
                 let mut a = 0;
                 for &m in &lv.0 {
                     lv.3.push(support_bounds(&it.x16[a * n..(a + m) * n], n, &anchors, &anchors32));
@@ -2519,9 +2533,10 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         let n0 = order::spanned(&p.centres[..k * n], n);
         // the support bounds anchor by anchor, [a * L + l] as the clusters' [a * k + c]
         let nl = parts.len();
-        let (mut hi, mut lo) = (vec![0f32; nanch * nl], vec![0f32; nanch * nl]);
+        let nb = if o.leaf_bounds { nanch } else { 0 };
+        let (mut hi, mut lo) = (vec![0f32; nb * nl], vec![0f32; nb * nl]);
         for (l, (h, w)) in sup.iter().enumerate() {
-            for a in 0..nanch {
+            for a in 0..nb {
                 (hi[a * nl + l], lo[a * nl + l]) = (h[a], w[a]);
             }
         }
@@ -2610,6 +2625,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         nrows,
         wforms: None,
         leaves,
+        routing: None,
     };
     ix.plan_h = ix.plan_hash_with(&rots);
     drop(rots);
@@ -2788,6 +2804,7 @@ pub fn build(dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result
     let design_c = design_constants(&p, o, log);
     let mut ix = encode(&p, &prof, design_c.as_deref(), o, dir, None, log)?;
     set_repack(&mut ix, log);
+    leaf::attach_routing(&mut ix, dir)?;
     Ok((p, ix))
 }
 
@@ -2898,6 +2915,7 @@ fn open_once(dir: &str, edir: &str, oo: &OpenOptions, log: &mut dyn FnMut(String
     let t_open = t.s();
     set_repack(&mut ix, log);
     log(format!("[open] {:.3}s in all: fit read {t_fit:.3}s, key {:.3}s, index opened {:.3}s, repack timed {:.3}s; anon {:.0} MB", t.s(), t_key - t_fit, t_open - t_map, t.s() - t_open, crate::util::anon_mb()));
+    leaf::attach_routing(&mut ix, dir)?;
     Ok((p, ix))
 }
 
@@ -2958,6 +2976,7 @@ fn rebuild_with(dir: &str, edir: &str, o: &BuildOptions, anchors: Option<Option<
                 drop(lock);
                 log(format!("[build2] another rebuild just produced this index ({edir}); opened it instead of encoding again"));
                 set_repack(&mut ix, log);
+                leaf::attach_routing(&mut ix, dir)?;
                 return Ok((p, ix));
             }
         }
@@ -2993,5 +3012,6 @@ fn rebuild_with(dir: &str, edir: &str, o: &BuildOptions, anchors: Option<Option<
     }
     log(format!("[build2] saved to {edir}; store hash {h:016x}"));
     set_repack(&mut ix, log);
+    leaf::attach_routing(&mut ix, dir)?;
     Ok((p, ix))
 }
