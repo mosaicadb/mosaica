@@ -615,7 +615,7 @@ but not subtracted.
 
 *Status and sources.* `vexact-visitorder: research/visit-order/hierarchy/layered.md` (`layered.md` below): §0, §1 and
 §2 for the law (it writes γ and η for u and v, and S for n̄); its measurements, and the model at 100M and 1B of §8.1,
-are in chapter ⟦6⟧. Whether N^v is a floor for centre-keyed hierarchies is Editor's query ⟦14⟧.
+are in chapter ⟦6⟧. Whether N^v is a floor for centre-keyed hierarchies is chapter ⟦6⟧'s Editor's query 29.
 
 ### ⟦4.8⟧ Cluster size against N
 
@@ -675,12 +675,6 @@ answers; at 200,000 rows larger clusters touch more rows.
 - **Exponents beyond 1M**: one sample of 20 dense taxonomic slices over 1.5 decades; growth by unrelated content and
   the M-norm key across N untested [research/sublinear/REPORT.md §10].
 - **Cached cluster extremes**: how often query directions repeat [research/sublinear/REPORT.md §9].
-- **The approximate law at 100M and beyond**: u and v on Deep1B or BigANN/SIFT1B slices at 10M and 100M, and on
-  LAION-100M or MS-Turing 100M, decide whether leaves matter more (v under 0.3) or less (u under 0.3)
-  [`layered.md` §8.1].
-- **A floor for centre-keyed hierarchies**: `layered.md` §0 and §2 file "N^v is the best exponent" under [measured]; it
-  is an inference from fits, open until the PI rules (Editor's query ⟦14⟧).
-- **The approximate exponent as recall rises**: whether v tends to one as recall tends to 1; no source addresses it.
 - **Dimension**: no second embedding model or native large dimension; only a PCA truncation of one model
   [research/sublinear/REPORT.md §7].
 - **Cluster size for the exact path at scale**: the linear-in-N time model of
@@ -739,10 +733,7 @@ answers; at 200,000 rows larger clusters touch more rows.
     path's time; `layered.md` uses the build rule n̄ ∝ √N (2,000 at 1M) and keeps "the exact path's large clusters"
     while adding 2,000-row leaves for the approximate path. The sources do not reconcile these for the exact path at
     large N.
-14. **A floor stated under a measured heading.** `layered.md` §2 is headed [measured] but includes the statement that
-    N^v is the best exponent any hierarchy keyed by centre and spread reaches on these data. That is an inference from
-    the fits. It appears here under "Open" with the source's label stated beside it, rather than retagged as a
-    conjecture, because the rules do not let the editor change a source's status; the PI should rule on it.
+14. Moved to chapter ⟦6⟧, query 29.
 15. **Overshoot of the k-NN seed.** Proposition ⟦4.3.5⟧'s 5% to 22% is quoted by research/sublinear/REPORT.md from
     research/knn-numpy/REPORT.md, which is not a source of this chapter; research/knn-numpy/REPORT.md gives it in bytes
     excluding bases on 1M BioCLIP-2. The same report says "cost is linear in N" for exact k = 10 on the strength of the
@@ -755,10 +746,7 @@ answers; at 200,000 rows larger clusters touch more rows.
 17. **Dimension slack: "whatever the model".** research/sublinear/REPORT.md §7 marks the √n_eff slack "argued" and says
     it holds "whatever the model", yet gives no derivation of the 1/√n_eff factor. The tag [model] (from "argued")
     needs a stated model, which the source does not give; [sketch: gap named] may fit better.
-18. **Which term leads under 1% visible sets.** `layered.md` §8.1's summary table says the centre scan is the largest
-    term of "levels" at 1% visible (55 to 70% at 100M for n ≥ 384, 50 to 80% at 1B), but its own rows for glove
-    (n = 128) give tables 1.6 MB against centres 0.8 MB at 100M, and codes 4.4 MB and tables 2.3 MB at 1B with centres
-    not among the two largest terms. The chapter follows the rows. (The model and its rows are now in chapter ⟦6⟧.)
+18. Moved to chapter ⟦6⟧, query 30.
 19. **The OOD exponent of rows touched in |V|.** research/sublinear/REPORT.md §1 gives 0.96; its §5.5 table gives 0.97
     for the share not decided by the range. The chapter quotes both where the source does; the source does not say
     whether they are different fits.
