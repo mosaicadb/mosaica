@@ -452,197 +452,264 @@ energy across the levels.
 
 ### 1.4 The codes as built
 
-**The deterministic levels** (`design/system.md` §2.1, `research/per-item-code/REPORT.md`). The first six levels end at 4, 8, 12, 16, 24 and
-32 bytes per item. Each coordinate of z/η is coded additively, first as a tree field of depth 1, 2 or 4 on Gaussian
-centroids and then as 1-bit residual stages. A greedy nested allocation gives each next bit to the coordinate with the
-largest profile-weighted gain per bit, minimising Σ_i √(λ_i·Q_i·g_tree(b_i)), so every level refines the one before. A
-level's new bits are packed into self-contained 4-bit units and stored in blocks of 32 items with transposed nibbles, so
-a query scores a level by looking each unit up in a 16-entry table (the fast-scan layout). Each level also stores the
-4-bit norm code of §1.2. The item scale is η = ‖r‖/√(Σλ) with ‖r‖ from Lemma 1.1.2 (`research/per-item-code/REPORT.md` item 3); under the
-dual basis the denominator is the group's mean ‖r‖², because Σλ equals it only for an orthogonal basis
-(`research/dual-basis-prototype/REPORT.md` §4 change 2).
+The bounds of §1.2 hold for any code that stores ν_ℓ ≥ ‖D_ℓ⁻¹e_ℓ‖. This section describes the codes the index uses:
+the deterministic levels, the randomised levels of chapter 3, and the scalars stored with them.
 
-This fixed-rate tree code replaced an escape code (a sign, a unary index on a fixed grid, then halvings), which read
-13–30% fewer bytes than the first scalar code (`research/origins/DESIGN.md` §5) but decoded at 15–20 ns per coded byte
-(`research/design-review/REPORT.md` §1.1).
-The fixed-rate code costs 1.5–2.0% more bytes on BioCLIP-2 and decodes 10–17 times faster [measured, bytes;
-[model], times estimated from measured decode rates] (`research/per-item-code/REPORT.md`, "Bytes against time").
+**The deterministic levels.** The first six levels end at 4, 8, 12, 16, 24 and 32 bytes per row. They code z̃/η, the
+row's stored coordinates divided by the **item scale**
 
-What the encoder does on real residuals [measured] (`research/dual-basis-prototype/REPORT.md` §6, `VEXACT_CLIPSTATS`, all 1M items): every
-coded deterministic coordinate is a sign (±0.798, the mean of a half-Gaussian) followed by up to four 1-bit stages, and
-tree depths 2 and 4 are never chosen. Under the PCA basis, 31.7 / 28.2 / 25.5 / 23.3% of coded coordinates lie beyond
-the code's reach at 4 / 8 / 16 / 32 B, and that excess is 14.7 / 19.1 / 25.8 / 35.5% of the squared weighted error. The
-dual variants are within 2.5 points of these figures. Coded values beyond 3 and 4 standard deviations occur at 0.301% and
-0.0118% against 0.27% and 0.0063% for a Gaussian, and the kurtosis is 3.08. The excess is carried by ν, so it costs width
-and not soundness.
+    η = ‖r‖/√(Σλ),
 
-**The randomised levels** (`design/system.md` §2.1, `research/native-prototype/REPORT_BOUNDS.md` "The quantiser"). Four further levels end at 56, 96,
-160 and 256 bytes. They code the error that the 32-byte prefix leaves, weighted by the profile, ordered by importance and
-split into blocks at 1/8, 7/24 and 5/8 of n (96, 128, 256 and 288 positions at n = 768). Each block has its own Haar
-rotation drawn from ω and shared by every group. Each rotated coordinate is coded as a nested uniform binary expansion
-with a scale chosen per item from six values, and a block's rate only rises from one level to the next. The error law
-that this code supports (Lemma 8 of the consolidated proofs, Lemma 3.1 of chapter 3) and the constants are in chapter 3.
+with ‖r‖ taken from the key (Lemma 1.1.2) and Σλ the sum of the group's residual variances λ_i. Dividing by η puts every
+row on a common scale, so one code serves rows of every residual norm. Under the dual basis Σλ is replaced by the
+group's mean ‖r‖², which equals Σλ only for an orthogonal basis.
 
-**The stored scalars** (`design/system.md` §2.1, `research/native-prototype/REPORT_BOUNDS.md` Part 1). The first randomised level stores ‖y_j‖ per
-block in 8 bits, and each rise of a block stores the estimator's scale κ_j in 4 or 8 bits and tan φ_j in 4 bits. The
-tables are fitted to round up with the least excess, and each 256-entry table is the product of two 16-entry tables
-indexed by the two nibbles of the code, so decoding is two byte permutes and a multiply. The encoder rounds up against
-the stored tables, and the build asserts for every item, level and block that the decoded ‖y_j‖ and tan φ_j are at
-least the true values; values off the grids escape to exact floats, 41,393 of them at 1M. That a rounded-up scale only
-widens the bound is result R1 of `research/design-studies/bounds3/REPORT.txt` (Theorem 3.18 of chapter 3, with Theorem 3.19 for its
-use). One encoder bug shows why every rounding
-direction is checked: a relative block-norm code that rounded values below its grid up to the grid's minimum broke the
-reconstruction-scale bound in 542 cases, and a fallback on both sides removed them (`research/per-item-code/REPORT.md`) [measured].
+Each coordinate of z̃/η is coded additively: first a tree field of depth 1, 2 or 4 on Gaussian centroids, then 1-bit
+residual stages. A greedy nested allocation gives each next bit to the coordinate with the largest profile-weighted gain
+per bit, minimising Σ_i √(λ_i·Q_i·g_tree(b_i)), where Q_i is the profile's mean square offset (§1.2), b_i the bits
+given to coordinate i and g_tree(b) the distortion of a b-bit tree quantiser on a unit Gaussian. Because the allocation
+is nested, every level refines the one before. A level's new bits are packed into self-contained 4-bit **units**, stored
+in blocks of 32 rows with transposed nibbles, so a query scores a level by looking each unit up in a 16-entry table and
+adding (the fast-scan layout); ŝ_ℓ is the sum of these lookups. Each level also stores the 4-bit norm code c_ν of ν_ℓ
+(§1.2).
+
+On real residuals a quarter to a third of coded coordinates lie beyond the code's reach (Measured). That only makes
+ν_ℓ larger, so it costs width and not soundness.
+
+**The randomised levels.** Four further levels end at 56, 96, 160 and 256 bytes. They code the error that the 32-byte
+prefix leaves, weighted by the profile, ordered by importance and split into blocks at 1/8, 7/24 and 5/8 of n (96, 128,
+256 and 288 positions at n = 768). Each block has its own Haar rotation drawn from ω and shared by every group. Each
+rotated coordinate is coded as a nested uniform binary expansion with a scale chosen per row from six values, and a
+block's rate only rises from one level to the next. The code supports chapter 3's error law, Lemma 3.1: after the
+rotation, a block's coding error is orthogonal to the block y_j, has length ‖y_j‖ tan φ_j, and points in a uniformly
+random direction. The constants are in chapter 3.
+
+**The stored scalars.** The first randomised level stores ‖y_j‖ per block in 8 bits, and each rise of a block stores
+the estimator's scale κ_j in 4 or 8 bits and tan φ_j in 4 bits. Every one is rounded up: the encoder rounds up against
+the stored tables, and the build asserts for every row, level and block that the decoded ‖y_j‖ and tan φ_j are at
+least the true values; values off the grids escape to exact floats. Rounding up is safe by chapter 3's Theorem 3.18:
+the probability that the randomised error exceeds x is non-decreasing in each block's scale, so a larger stored scale
+only widens the bound (Theorem 3.19 applies this per row). The tables are fitted to round up with the least excess,
+and each 256-entry table is the product of two 16-entry tables indexed by the two nibbles of the code, so decoding is
+two byte permutes and a multiply.
 
 The randomised levels keep a deterministic part. A block not yet coded contributes ‖y_j‖·‖Δ_j‖ by Cauchy–Schwarz, and
-the 32-byte prefix's error, table and κ rounding and floating-point evaluation add further terms (`design/system.md` §2.2). On
-a dump of 9.7M intervals (50k index, 10 item and 10 text queries, `study/bounds_study.py`), the mean half-width at 56 B
-was 0.080, of which 0.062 was the Cauchy–Schwarz term on the three uncoded blocks; from 96 B on the random term was
-the whole half-width (`research/native-prototype/REPORT_BOUNDS.md` Part 2) [measured].
+the 32-byte prefix's error, table and κ rounding and floating-point evaluation add further terms.
+
+*Status and sources.*
+
+- The deterministic levels: `design/system.md` §2.1 and `research/per-item-code/REPORT.md`; the item scale:
+  `research/per-item-code/REPORT.md` item 3, and for the dual basis `research/dual-basis-prototype/REPORT.md` §4 change 2.
+- The randomised levels: `design/system.md` §2.1, `research/native-prototype/REPORT_BOUNDS.md` "The quantiser". Lemma 3.1
+  is Lemma 8 of the consolidated proofs.
+- The stored scalars: `design/system.md` §2.1, `research/native-prototype/REPORT_BOUNDS.md` Part 1. Rounding up is
+  result R1 of `research/design-studies/bounds3/REPORT.txt` (Theorem 3.18 of chapter 3, with Theorem 3.19 for its use).
+- The deterministic part of the randomised levels: `design/system.md` §2.2.
+
+*Measured* [measured]. The deterministic code is simple in practice, and from 96 B on the randomised half-width is all
+random term.
+
+- *What the encoder does on real residuals* (`research/dual-basis-prototype/REPORT.md` §6, `VEXACT_CLIPSTATS`, all 1M
+  rows). Every coded deterministic coordinate is a sign (±0.798, the mean of a half-Gaussian) followed by up to four
+  1-bit stages, and tree depths 2 and 4 are never chosen. Under the PCA basis, 31.7 / 28.2 / 25.5 / 23.3% of coded
+  coordinates lie beyond the code's reach at 4 / 8 / 16 / 32 B, and that excess is 14.7 / 19.1 / 25.8 / 35.5% of the
+  squared weighted error. The dual variants are within 2.5 points of these figures. Coded values beyond 3 and 4
+  standard deviations occur at 0.301% and 0.0118%, against 0.27% and 0.0063% for a Gaussian, and the kurtosis is 3.08.
+- *The code it replaced.* The fixed-rate tree code replaced an escape code (a sign, a unary index on a fixed grid, then
+  halvings), which read 13–30% fewer bytes than the first scalar code (`research/origins/DESIGN.md` §5) but decoded at
+  15–20 ns per coded byte (`research/design-review/REPORT.md` §1.1). The fixed-rate code costs 1.5–2.0% more bytes on
+  BioCLIP-2 and decodes 10–17 times faster (`research/per-item-code/REPORT.md`, "Bytes against time"; the times are
+  [model], estimated from measured decode rates).
+- *Escapes.* 41,393 stored scalars escape to exact floats at 1M (`research/native-prototype/REPORT_BOUNDS.md` Part 1).
+- *Why every rounding direction is checked.* A relative block-norm code that rounded values below its grid up to the
+  grid's minimum broke the reconstruction-scale bound in 542 cases, and a fallback on both sides removed them
+  (`research/per-item-code/REPORT.md`).
+- *The deterministic part at 56 B* (`research/native-prototype/REPORT_BOUNDS.md` Part 2, `study/bounds_study.py`, a
+  dump of 9.7M intervals on a 50k index, 10 in-distribution queries (corpus rows) and 10 OOD ones (text prompts)). The
+  mean half-width at 56 B was 0.080, of which 0.062 was the Cauchy–Schwarz term on the three uncoded blocks; from 96 B
+  on the random term was the whole half-width.
 
 ### 1.5 How far the codes are from optimal
 
+Chapter 2 proves **floors**: lower bounds on the mean half-width E h of any sound certificate with a given number of
+stored bits. This section measures the codes of §1.4 against them and says where the gap lies. With γ_i and κ_k as in
+chapter 0, the two floors are:
+
+- the **proved floor**, Corollary 2.3 [proved, refereed]: for Gaussian r and a message of at most B bits, every sound
+  certificate has E h ≥ κ_k·(γ₁⋯γ_k)^(1/2k)·2^(−B/k) for every k;
+- the **water-filling floor**, Conjecture 2.14: E h ≥ Σ_i √min(γ_i, θ), with θ the water level for B. Chapter 2 proves
+  it under the Gaussian model (Theorem 2.24, §2.9a).
+
 **The randomised quantiser.** [computed] A search over the ratio of successive steps at every depth, on Gaussian blocks
 of 128 and for the six rise schedules in use, found halving optimal in every case. At one rise of 2 bits the code's
-tan²φ is 0.133, the Lloyd–Max value for a Gaussian. Nesting costs something: at 2 bits the code reaches 0.179 against
-0.137 when the same block must also serve 3 and 6 bits, and unequal steps do not recover it (`research/native-prototype/REPORT_BOUNDS.md`,
-`study/quant_study.py`).
+tan²φ is 0.133, the Lloyd–Max value for a Gaussian (the least mean square error of a 2-bit scalar quantiser). Nesting
+costs something: at 2 bits the code reaches 0.179 against 0.137 when the same block must also serve 3 and 6 bits, and
+unequal steps do not recover it.
 
 **The deterministic levels against the floors.** [computed] With real residuals, Gaussian offsets and every stored bit
-counted, `research/per-item-code/REPORT.md` (`floor2.py`) places the deterministic levels on BioCLIP-2 at 1.34–1.37 times the conjectured
-floor (Conjecture 2.14) before its changes and 1.17–1.21 times after, which is 1.60–1.86 and 1.42–1.66 times the proved
-floor (Corollary 2.3); chapter 2 §2.9 gives the same figures with the item-offset profile's rows beside them, and its
-Editor's queries 12 and 17 say what `floor2.py` measures and which "before" it uses; on
-BioCLIP-2.5 (n = 1,024) the figures are 1.30–1.31 and 1.17–1.18 against the conjectured floor and 1.58–1.78 and
-1.44–1.65 against the proved one. At the early levels most of the gap was stored scalars and not the shape of the
-quantiser. What remains is the per-coordinate scalar quantiser's loss against the rate–distortion bound (1.13–1.46
-times) and, at the deep levels, the fixed-rate tree code against entropy coding (about 1.1–1.25 times). An E8 lattice
-could recover about 7% of width at depth 3 and beyond [conjecture]; it is not built.
+counted, the deterministic levels on BioCLIP-2 sit at 1.34–1.37 times the water-filling floor before the changes of
+`research/per-item-code/REPORT.md` and 1.17–1.21 times after, which is 1.60–1.86 and 1.42–1.66 times the proved floor.
+On BioCLIP-2.5 (n = 1,024) the figures are 1.30–1.31 and 1.17–1.18 against the water-filling floor and 1.58–1.78 and
+1.44–1.65 against the proved one. Chapter 2 §2.9 gives the same figures with the item-offset profile's rows beside them.
 
-The referee (`research/proofcheck/REFEREE.md`, "Headline claim") checked an earlier version of this comparison and narrowed it.
-Agent 1's escape code sits 1.36–1.42 times above the proved bound at 96–576 B, but only on synthetic Gaussian residuals
-with diagonal spectra and independent Gaussian offsets, and the earlier scalar code sat 1.5–1.7 times above it at
-96–192 B and 2.7–9 times beyond [computed]. Ratios that divided a certificate using three stored scalars by a floor that
-did not count them were corrected from 1.40 / 1.36 / 1.36 / 1.41 / 1.55 / 2.02 to 1.61 / 1.52 / 1.49 / 1.51 / 1.65 / 2.11.
-The referee also lists why no floor is proved for the real data: the residuals are non-Gaussian, the offsets were taken
-diagonal in the residual basis, queries are neither Gaussian nor independent of items, the shared local bases (about 600
-bits per item at 1M) are not counted, and the stored m·e scalar is information about r. See Editor's query 4.
+At the early levels most of the gap was stored scalars and not the shape of the quantiser. What remains is the
+per-coordinate scalar quantiser's loss against the rate–distortion bound (1.13–1.46 times) and, at the deep levels, the
+fixed-rate tree code against entropy coding (about 1.1–1.25 times). An E8 lattice could recover about 7% of width at
+depth 3 and beyond [conjecture]; it is not built.
 
-**Structure beyond second order** (`research/embedding-entropy/REPORT.md`). [measured] Held-out cross-entropy under explicit models gives
-lower bounds on the negentropy J that a code could exploit. On BioCLIP-2 (n = 768, 200k) J is 80 bits per item, and
-modelling it would lower the floor by a factor of 0.93, or 0.89 with an ICA rotation; a usable code at matched
-distortion saves 1.9–4.0% of bits, a finer Gaussian mixture about 9%, and prediction from neighbours 3.5%. On
-BioCLIP-2.5 the floor factor is 0.83 (0.79) and the usable saving 4.9–10.4%. On GloVe, NYTimes, ada-002 and
-text-embedding-3-large every marginal or scale model saves under 1%. The heavy tails of the image embeddings are almost
-entirely per-cluster and per-item scale variation. Bytes read would fall by at most 3–8% on BioCLIP and under 1% on the
-text sets. Closing the escape code's 1.36–1.42× quantiser gap (the referee's figure for agent 1's code, not the
-fixed-rate code as built) is estimated to be worth 1.3–1.6 times in bytes by the same cost law [conjecture].
+No floor is proved for the real data, for five reasons: the residuals are non-Gaussian; the offsets were taken
+diagonal in the residual basis; queries are neither Gaussian nor independent of rows; the shared local bases (about 600
+bits per row at 1M) are not counted; and the stored m·e scalar is information about r.
+
+**Structure beyond second order.** The floors use only second moments. A code could also exploit the negentropy J,
+how far the residuals' law is from a Gaussian with the same covariance. Held-out cross-entropy under explicit models
+bounds J from below; the possible gain is a few per cent (Measured).
+
+*Status and sources.*
+
+- The randomised quantiser: `research/native-prototype/REPORT_BOUNDS.md`, `study/quant_study.py`.
+- The floors comparison: `research/per-item-code/REPORT.md` (`floor2.py`). Chapter 2's Editor's queries 12 and 17 say
+  what `floor2.py` measures and which "before" it uses.
+- The referee (`research/proofcheck/REFEREE.md`, "Headline claim") checked an earlier version of this comparison,
+  narrowed it, and listed the five reasons above. [computed] Agent 1's escape code sits 1.36–1.42 times above the
+  proved bound at 96–576 B, but only on synthetic Gaussian residuals with diagonal spectra and independent Gaussian
+  offsets, and the earlier scalar code sat 1.5–1.7 times above it at 96–192 B and 2.7–9 times beyond. Ratios that
+  divided a certificate using three stored scalars by a floor that did not count them were corrected from
+  1.40 / 1.36 / 1.36 / 1.41 / 1.55 / 2.02 to 1.61 / 1.52 / 1.49 / 1.51 / 1.65 / 2.11. Editor's query 4 separates these
+  ranges from the ones above.
+- Structure beyond second order: `research/embedding-entropy/REPORT.md`.
+
+*Measured* [measured] (`research/embedding-entropy/REPORT.md`). Structure beyond second order is worth a few per cent
+at most.
+
+- On BioCLIP-2 (n = 768, 200k) J is 80 bits per row, and modelling it would lower the floor by a factor of 0.93, or 0.89
+  with an ICA rotation. A usable code at matched distortion saves 1.9–4.0% of bits, a finer Gaussian mixture about 9%,
+  and prediction from neighbours 3.5%. On BioCLIP-2.5 the floor factor is 0.83 (0.79) and the usable saving 4.9–10.4%.
+- On GloVe, NYTimes, ada-002 and text-embedding-3-large every marginal or scale model saves under 1%. The heavy tails of
+  the image embeddings are almost entirely per-cluster and per-row scale variation.
+- Bytes read would fall by at most 3–8% on BioCLIP and under 1% on the text sets. By the same cost law, closing the
+  escape code's 1.36–1.42× quantiser gap (the referee's figure for agent 1's code, not the fixed-rate code as built)
+  is estimated to be worth 1.3–1.6 times in bytes [conjecture].
 
 ### 1.6 Soundness of rounding in the integer kernel
 
-The index decides deterministic levels in integers: it decodes 32 items at a time with byte shuffles and 16-bit
-additions and compares integer sums with per-item thresholds, so no floating-point bound is evaluated per item
-(`design/system.md` §2.2). This section shows that every integer decision is implied by the real-valued certificate of §1.2.
-The randomised levels' integer form (Lemma R and Theorem R of `research/design-studies/surge/integer-kernel.txt` §2) belongs to
-chapter 3; the referee found both correct with repairs. Chapter 3 does not yet state them, and
-`06-open-problems.md` lists the omission.
+The certificate of 1.2.3 is a real inequality. The index does not evaluate it row by row in floating point: it decides
+the deterministic levels in integers, 32 rows at a time with byte shuffles and 16-bit additions, comparing integer sums
+with integer thresholds (`design/system.md` §2.2). This section proves that every integer decision is implied by the
+real certificate, so the integer kernel adds no error of its own; its roundings only make it decide a little less.
 
-This section states the kernel as built at commit 8c0b316f9, as the referee of the built kernel read it from the code
-(`program/kernel/referee-kernel.md` §1: `crates/liminal/src/v2/kern.rs` lines 386–412, `rtab`, `int_thresholds` at lines 518
-and 549, `cmp2w`, `int_level`; `crates/liminal/src/v2/q.rs` lines 1310–1320 for the thresholds, 1394–1413 for the margins,
-1578–1600 for the masks, and `check_det`). The design of `research/design-studies/surge/integer-kernel.txt`, which an earlier referee
-checked (`research/design-studies/surge/referee.txt` §6), differs from the build in the ways listed after Proposition 1.6.8. Lemmas 1.6.1
-and 1.6.5 are the design's, and they hold for the build with the same proofs. Lemmas 1.6.2 and 1.6.3, Theorem 1.6.4,
-Proposition 1.6.7 and Proposition 1.6.8 are stated as built. Their proofs are the kernel referee's, so they are tagged
-[proved, unrefereed]. The referee records a path it could not break as "no error found", not as "correct". Its
-numerical attacks run float64 and exact-rational transcriptions of the kernel's arithmetic on synthetic inputs, not the
-binary, so their counts are tagged [model].
+**What the kernel computes** (figure 1.3).
 
-In this section q·m, α, h_fix and m·r denote the f32 values the code uses (`qm`, `alr`, `fixed`, `mr`), widened to
-f64. σ is one f32 step shared by a cluster's deterministic levels, and η > 0 is the item scale, computed in f32 from
-the 16-bit key.
+- *Tables, once per cluster and level.* For each 4-bit unit u of the level, a table of 16 integers θ_u(v) in
+  [0, 65,535]: the unit's contribution to ŝ_ℓ for each value v of the nibble, less an offset b_u, on a grid of step σ.
+  The offsets of all units through level ℓ sum to B_ℓ.
+- *Margins, once per cluster and level.* For each norm code c_ν, two integers Rin_ℓ(c_ν) and Rout_ℓ(c_ν): the row's
+  half-width X_ℓ(c_ν) in steps of σ, adjusted by B_ℓ and by δ_ℓ, a bound on the error of the table sums (the sources
+  write e_ℓ).
+- *Thresholds, once per row.* Two integers T_in and T_out: the threshold t less the terms the row's key already gives
+  (q·m + α·m·r) and the fixed term h_fix, divided by η and σ.
+- *A compare, per row and level.* Θ is the sum of the entries the row's nibbles look up. The row is IN if
+  Θ − Rin_ℓ(c_ν) ≥ T_in and OUT if Θ + Rout_ℓ(c_ν) < T_out, evaluated on two 16-bit words.
 
-*Tables as built* (`referee-kernel.md` §1 and §3d). For a 4-bit unit u with ideal table L_u(v) (real arithmetic on the
-f32 weights), the stored entry θ_u(v) is an integer in [0, 65,535], held as a high part and a low byte, and b_u is the
-unit's offset. On the path with own tables (`build_lut`), the computed table t_u(v) is an f32 FMA chain over at most
-four fields, b_u is the f32 sum of the fields' minima, and θ_u(v) = rne((t_u(v) − b_u)·fl(1/σ)), clamped to
-[0, 65,535]. On the default path the tables are combined from the group's and the centre's (Proposition 1.6.8). B_ℓ is
-the signed sum of the offsets over the units through level ℓ, rounded to f32 per part. No remainder is taken, and no
-per-level constant is added to the accumulators, which are unsigned sums. e_ℓ is the sum of the error bounds of the
-parts through level ℓ, times (1 + 10⁻⁶). For a part of n_p units with own tables the bound is
+**How the results combine.** Theorem 1.6.4 is the soundness theorem: IN implies the lower end of the certificate of
+1.2.3, and OUT its upper end. It has four hypotheses, each proved separately:
+
+- the table sums are within δ_ℓ of ŝ_ℓ: Lemma 1.6.1, with Proposition 1.6.8 for the combined tables the index uses by
+  default;
+- the thresholds are rounded outward: Lemma 1.6.2;
+- the margins are rounded upward: Lemma 1.6.3;
+- the two-word compare equals the exact integer compare: Lemma 1.6.5 when no word overflows, and Proposition 1.6.7 with
+  the saturating arithmetic as built. The design's own argument that no word saturates, 1.6.6, is refuted.
+
+![Figure 1.3: the integer kernel, with the result that justifies each step](fig/1-integer-kernel.svg)
+
+The results describe the kernel as built at commit 8c0b316f9 (Status and sources). The randomised levels' integer form
+belongs to chapter 3.
+
+*Conventions.* In this section q·m, α, h_fix and m·r denote the f32 values the code uses, widened to f64. σ is one f32
+step shared by a cluster's deterministic levels, and η > 0 is the item scale, computed in f32 from the 16-bit key. A
+**part** is the set of units a level adds. For each unit, L_u(v) is the ideal table entry, computed in real arithmetic
+on the f32 weights, and ŝ_ℓ is the sum of the ideal entries the row looks up through level ℓ. This is 1.2.3's ŝ_ℓ on
+the f32 weights; e_fl covers the difference. ψ_ℓ is the caller's dial at level ℓ and ψ_max its largest value over the
+deterministic levels; tol is chapter 0's tolerance d as the kernel receives it.
+
+**The tables.** On the path with own tables, the computed table t_u(v) is an f32 fused multiply–add chain over at most
+four fields, b_u is the f32 sum of the fields' minima, and
+
+    θ_u(v) = rne((t_u(v) − b_u)·fl(1/σ)), clamped to [0, 65,535],
+
+held as a high part and a low byte, with rne rounding to nearest even. On the default path the tables are combined
+from the group's and the centre's (Proposition 1.6.8). B_ℓ is the signed sum of the offsets over the units through
+level ℓ, rounded to f32 per part. The accumulators are unsigned sums, and nothing is added to them per level. δ_ℓ is
+the sum of the error bounds of the parts through level ℓ, times (1 + 10⁻⁶). For a part of n_p units with own tables the
+bound is
 
     n_p·σ/2·(1 + 10⁻⁶) + (48 + 2n_p)·2⁻²⁴·Σ|w|·max|E| + 10⁻³⁰,
 
 where Σ|w|·max|E| is the code's bound on the magnitude of the part's table values (the weights' magnitudes times the
-largest decoded field values). The step is chosen so that the clamp never acts: σ ≥ (largest unit range)·(1 + 1/512)/
-65,535 (`int_sigma`) keeps every entry below 65,408, and a slightly negative t_u(v) − b_u rounds to 0 within the float
-term. The code asserts that the sum of the units' largest entries is at most 256·IHMAX, so Θ below lies in
-[0, THETA_MAX].
+largest decoded field values). The first term is half a step per unit, for rounding to the grid; the second covers the
+floating-point evaluation. The step is chosen so that the clamp never acts: σ ≥ (largest unit range)·(1 + 1/512)/65,535
+keeps every entry below 65,408, and a slightly negative t_u(v) − b_u rounds to 0 within the float term. The code
+asserts that the sum of the units' largest entries is at most 256·IHMAX, so Θ below lies in [0, THETA_MAX].
 
-**Lemma 1.6.1** (the accumulators; `research/design-studies/surge/integer-kernel.txt` §1.2, equation (1)). [proved, refereed] Let Hs be
-the sum of the high parts and Ls the sum of the low bytes looked up for an item through level ℓ, and Θ = 256·Hs + Ls.
-Then Θ is exactly the sum of the θ_u looked up. If, moreover, every entry looked up satisfies
-|σθ_u(v) + b_u − L_u(v)| ≤ δ_u, and B_ℓ = Σ b_u and e_ℓ ≥ Σ δ_u over the units through level ℓ, then
+**Lemma 1.6.1** (the accumulators). [proved, refereed] Let Hs be the sum of the high parts and Ls the sum of the low
+bytes looked up for a row through level ℓ, and Θ = 256·Hs + Ls. Then Θ is exactly the sum of the θ_u looked up. If,
+moreover, every entry looked up satisfies |σθ_u(v) + b_u − L_u(v)| ≤ δ_u, and B_ℓ = Σ b_u and δ_ℓ ≥ Σ δ_u over the
+units through level ℓ, then
 
-    |σΘ + B_ℓ − ŝ_ℓ| ≤ e_ℓ.                                                    (1)
+    |σΘ + B_ℓ − ŝ_ℓ| ≤ δ_ℓ.                                                    (1)
 
 *Proof.* 256·hi + lo reconstructs each θ_u exactly, so Θ = Σθ_u. Summing the per-unit bounds over the units read gives
 (1). ∎
 
-The design took B_ℓ as a remainder with |B_ℓ| < σ and added ⌊B_ℓ/σ⌋ to the accumulators. As built, B_ℓ is the whole
-signed sum. The kernel referee read the lemma in that form and found the proof unchanged, because it never uses
-|B_ℓ| < σ (`referee-kernel.md` §2), so (1) holds with the built B_ℓ whenever each unit's entry is within its
-share of e_ℓ of the ideal table. That the code's e_ℓ is such a bound is the referee's §3d
-[proved, unrefereed]. On the path with own tables, the referee's count of the float part is 9 units of
+So the query can work with the integer Θ in place of ŝ_ℓ at a known cost δ_ℓ. That the δ_ℓ built above bounds the units'
+errors is the kernel referee's count [proved, unrefereed]. On the path with own tables the float part needs 9 units of
 2⁻²⁴·Σ|w|·max|E| (the FMA chain 2, the offset 3.5, the subtraction 1, the product with 1/σ 2, the offset's cast 0.5)
-against the 48 allowed. The combined path is Proposition 1.6.8. Every `as f32` on an error bound rounds to nearest and
-can lose 3·10⁻⁸ relative, which is covered because each bound's leading term carries 1 + 10⁻⁶, e_ℓ carries a further
-1 + 10⁻⁶, and the float terms have a factor of 2 or more in hand. The float constants are the referee's count by hand,
-not a machine-checked analysis. In the referee's model (`k4_tables.py`: two seeds of 600 trials over five weight
-regimes, five level schedules up to 64 units and three table shapes, own and combined tables), the worst case of (1)
-over all codes reached 0.976·e_ℓ and never exceeded it in 3,600 level checks per seed, and no entry was clamped
-[model]. With own tables e_ℓ came to 0.51–0.63 steps σ per unit, against the design's 0.5.
+against the 48 allowed. Every `as f32` on an error bound rounds to nearest and can lose 3·10⁻⁸ relative, which is
+covered because each bound's leading term carries 1 + 10⁻⁶, δ_ℓ carries a further 1 + 10⁻⁶, and the float terms have
+a factor of 2 or more in hand. The combined path is Proposition 1.6.8. Editor's query 24 asks how B_ℓ's rounding meets
+the hypothesis B_ℓ = Σ b_u.
 
-*Margins as built* (`referee-kernel.md` §1; `rtab` in `crates/liminal/src/v2/kern.rs` line 462). For a norm code n < 15, in f64,
+**The margins.** For a norm code c_ν < 15, in f64,
 
-    X_ℓ(n) = dwa_ℓ·pconst_ℓ·(1 + 10⁻⁶)·ntab_ℓ[n] + ewdet,
+    X_ℓ(c_ν) = dwa_ℓ·pconst_ℓ·(1 + 10⁻⁶)·ntab_ℓ[c_ν] + ewdet,
 
-which is w_ℓ(n) + e_fl of 1.2.3: dwa_ℓ is the f32 upper bound on ‖D_ℓΔ‖, pconst_ℓ·ntab_ℓ[n] is the decoded norm
-ν_ℓ(n), and ewdet is the weight-rounding term e_fl. Then
+which is w_ℓ(c_ν) + e_fl of 1.2.3: dwa_ℓ is the f32 upper bound on ‖D_ℓΔ_V‖, pconst_ℓ·ntab_ℓ[c_ν] is the decoded norm
+ν_ℓ(c_ν), and ewdet is the weight-rounding term e_fl. Then
 
-    Rin_ℓ(n) = up((X_ℓ(n) + e_ℓ − B_ℓ)/σ),    Rout_ℓ(n) = up((B_ℓ + e_ℓ + ψ_ℓ·X_ℓ(n))/σ),    up(x) = ⌈x + (|x| + 1)·10⁻¹²⌉.
+    Rin_ℓ(c_ν) = up((X_ℓ(c_ν) + δ_ℓ − B_ℓ)/σ),    Rout_ℓ(c_ν) = up((B_ℓ + δ_ℓ + ψ_ℓ·X_ℓ(c_ν))/σ),
 
-A margin is kept only if RIN_MIN ≤ Rin_ℓ(n) < RSENT (ROUT_MIN ≤ Rout_ℓ(n) < RSENT). Otherwise, and for the escape code
-n = 15, it is RSENT. The constants are RIN_MIN = THETA_MAX − TMAX + 1 = −4,047,166, ROUT_MIN = TMIN = −6,144,000,
-RSENT = 8,388,352, THETA_MAX = 2,097,088 and TMAX = 6,144,255.
+with up(x) = ⌈x + (|x| + 1)·10⁻¹²⌉ rounding outward. A margin is kept only if RIN_MIN ≤ Rin_ℓ(c_ν) < RSENT
+(ROUT_MIN ≤ Rout_ℓ(c_ν) < RSENT). Otherwise, and for the escape code c_ν = 15, it is the sentinel RSENT. The constants
+are RIN_MIN = THETA_MAX − TMAX + 1 = −4,047,166, ROUT_MIN = TMIN = −6,144,000, RSENT = 8,388,352, THETA_MAX = 2,097,088
+and TMAX = 6,144,255.
 
-*Thresholds as built* (`referee-kernel.md` §1; `int_thresholds`, called from q.rs lines 1310–1320). Per item, once, in
-f64,
+**The thresholds.** Per row, once, in f64,
 
     K_in = (t − tol + h_fix − q·m − α·m·r)/η,          K_out = (t − ψ_max·h_fix − q·m − α·m·r)/η,
     T_in = clamp(⌈y_in + slack + |y_in|·2⁻⁴⁶⌉),        T_out = clamp(⌊y_out − slack − |y_out|·2⁻⁴⁶⌋),
 
-with y = fl(K/σ), slack = (|t| + |h_fix| + |q·m| + |α·m·r|)·2⁻⁴⁶/(ησ), and the clamp to [TMIN, TMAX]. When `out.iv` is
-set, K_in = +∞ and T_in = TMAX, so the integer levels take nothing in.
+with y = fl(K/σ), slack = (|t| + |h_fix| + |q·m| + |α·m·r|)·2⁻⁴⁶/(ησ), and the clamp to [TMIN, TMAX]. When the query
+asks for out decisions only (`out.iv`), K_in = +∞ and T_in = TMAX, so the integer levels take nothing in.
 
-*The rule.* With Θ the exact sum of the θ_u of every unit through level ℓ, as in Lemma 1.6.1,
+**The rule.** With Θ as in Lemma 1.6.1,
 
-    IN at level ℓ  iff  Θ − Rin_ℓ(n) ≥ T_in  (non-strict),       OUT at level ℓ  iff  Θ + Rout_ℓ(n) < T_out  (strict),
+    IN at level ℓ  iff  Θ − Rin_ℓ(c_ν) ≥ T_in  (non-strict),       OUT at level ℓ  iff  Θ + Rout_ℓ(c_ν) < T_out  (strict),
 
-both evaluated by the two-word compare of Lemma 1.6.5 and Proposition 1.6.7 and then masked by the live lanes. The real
-statement each is meant to imply, which `check_det` tests in verify mode, is, with est = q·m + α·m·r + η·ŝ_ℓ and
-hh = η·X_ℓ(n) + h_fix,
+both evaluated by the two-word compare and then masked by the live lanes. The real statement each is meant to imply,
+which verify mode tests, is, with est = q·m + α·m·r + η·ŝ_ℓ and hh = η·X_ℓ(c_ν) + h_fix,
 
     IN ⟹ est − hh ≥ t − tol,        OUT ⟹ est + ψ_ℓ·hh < t.
 
-**Lemma 1.6.2** (the thresholds in f64; `referee-kernel.md` §3b). [proved, unrefereed] Let ū = 2⁻⁵³, and let η, m·r, α,
-q·m, h_fix and σ be f32 values, exact in f64. Then, to first order in ū, the argument of the ceiling in T_in is at
-least K_in/σ, and the argument of the floor in T_out is at most K_out/σ, for any tol and any dial.
+**Lemma 1.6.2** (the thresholds in f64). [proved, unrefereed] Let ū = 2⁻⁵³, and let η, m·r, α, q·m, h_fix and σ be f32
+values, exact in f64. Then, to first order in ū, the argument of the ceiling in T_in is at least K_in/σ, and the
+argument of the floor in T_out is at most K_out/σ, for any tol and any dial.
 
 *Proof.* Write mag = |t| + h_fix + |q·m| and a = fl(α·m·r). The caller's c_in = fl(fl(fl(t − tol) + h_fix) − q·m)
 differs from its exact value by at most ū(|t − tol| + |t − tol + h_fix| + |c_in|) ≤ ū(3|c_in| + 2·mag), using
 |t − tol| ≤ |c_in| + h_fix + |q·m|. The same bound holds for c_out whatever ψ_max is, because
-ψ_max·h_fix ≤ |t| + |c_out| + |q·m|. Then a, the subtraction, the reciprocal fl(1/η) and two products each add a relative ū, so
+ψ_max·h_fix ≤ |t| + |c_out| + |q·m|. Then a, the subtraction, the reciprocal fl(1/η) and two products each add a
+relative ū, so
 
     |y − K/σ| ≤ 8ū·|K/σ| + (4ū·|a| + 2ū·mag)/(ησ)          (first order).
 
@@ -650,90 +717,73 @@ The slack as computed is at least 127ū·(mag + |a|)/(ησ) and the relative ter
 additions lose at most 2ū(|y| + slack). So the argument of the ceiling is at least K_in/σ and that of the floor at most
 K_out/σ, with a factor of about 14 to spare. ∎
 
-The argument is first order in u, as the report gives it. It was argued in no written source before, and it settles
-Editor's query 7: the dial above 1 is covered for any dial. The referee's attack (`k2_thresholds.py`: 1,700,000 cases
-against exact rationals, with η at its floor, |α| in the hundreds, dials to 10⁶, tol to 10³, t placed so that K/σ is an
-integer to f64 accuracy and stepped by ±3 ulps, and c_in − a at cancellation) found 0 violations [model]. The outward
-rounding cost 0 steps beyond the exact ceiling or floor in the best case, so the slack is not wasteful.
+The thresholds subtract nearly equal numbers and divide by a small η, so their error is absolute, not relative; the
+lemma shows that a slack proportional to the terms' sizes covers it.
 
-**Lemma 1.6.3** (the margins in f64; `referee-kernel.md` §3c). [proved, unrefereed] Let e°_ℓ be e_ℓ less its
-multiplicative slack (its two factors of 1 + 10⁻⁶). The report takes e°_ℓ still to bound the error in (1) without
-writing that step (Editor's query 16), and Theorem 1.6.4 assumes it. Then
+**Lemma 1.6.3** (the margins in f64). [proved, unrefereed] Let δ°_ℓ be δ_ℓ less its multiplicative slack (its two
+factors of 1 + 10⁻⁶). The report takes δ°_ℓ still to bound the error in (1) without writing that step (Editor's
+query 16), and Theorem 1.6.4 assumes it. Then
 
-(i) σ·Rout_ℓ(n) ≥ B_ℓ + e°_ℓ + ψ_ℓ·X_ℓ(n);
+(i) σ·Rout_ℓ(c_ν) ≥ B_ℓ + δ°_ℓ + ψ_ℓ·X_ℓ(c_ν);
 
-(ii) σ·Rin_ℓ(n) ≥ X_ℓ(n) + e_ℓ − B_ℓ when B_ℓ < 0;
+(ii) σ·Rin_ℓ(c_ν) ≥ X_ℓ(c_ν) + δ_ℓ − B_ℓ when B_ℓ < 0;
 
-(iii) in real arithmetic, pconst_ℓ·η·ntab_ℓ[n]·(1 + 10⁻⁶) exceeds the item's true weighted error norm ρ_e (the
-quantity that η·ν_ℓ bounds; the report writes ρ) by a factor of about 1 + 1.9·10⁻⁶, which covers the two f32 products and the f64
-roundings in X_ℓ(n).
+(iii) in real arithmetic, pconst_ℓ·η·ntab_ℓ[c_ν]·(1 + 10⁻⁶) exceeds the row's true weighted error norm ρ_e (the
+quantity that η·ν_ℓ bounds) by a factor of about 1 + 1.9·10⁻⁶, which covers the two f32 products and the f64
+roundings in X_ℓ(c_ν).
 
 *Proof.* (ii) When B_ℓ < 0, the usual case because B_ℓ is a sum of minima of tables that straddle 0, the quotient
-(X + e − B)/σ has no cancellation, so its f64 error is about 3·2⁻⁵³ relative and `up` covers it. (i) The quotient
-(B + e + ψ_ℓX)/σ can cancel. |B_ℓ|/σ is up to about 2²⁰ steps, so the f64 sum can be off by 2⁻⁵³·2²¹ ≈ 2·10⁻¹⁰ steps,
+(X + δ − B)/σ has no cancellation, so its f64 error is about 3·2⁻⁵³ relative and `up` covers it. (i) The quotient
+(B + δ + ψ_ℓX)/σ can cancel. |B_ℓ|/σ is up to about 2²⁰ steps, so the f64 sum can be off by 2⁻⁵³·2²¹ ≈ 2·10⁻¹⁰ steps,
 while `up` adds only 10⁻¹² when the quotient is near 0. So `up` alone does not prove the claim. What closes it is the
-slack in e_ℓ: a shortfall is at most 2·10⁻¹⁰ steps, and e_ℓ carries at least 4·10⁻⁶ steps beyond half a step per unit
-(its two factors of 1 + 10⁻⁶ on at least 8 units), so σ·Rout ≥ B + e°_ℓ + ψ_ℓX still holds. (iii) X is computed in f64
-from f32 factors, with three roundings. The encoder guarantees fl32(fl32(pconst·η)·ntab[n]) ≥ ρ_e(1 + 10⁻⁶) + 10⁻¹² for
-the true weighted error norm ρ_e (`crates/liminal/src/v2/mod.rs` lines 1693–1706, checked by a loop on the stored code), so the real
-pconst·η·ntab[n]·(1 + 10⁻⁶) exceeds ρ_e by a factor of about 1 + 1.9·10⁻⁶. That covers the two f32 products (1.2·10⁻⁷)
-and the f64 roundings. ∎
+slack in δ_ℓ: a shortfall is at most 2·10⁻¹⁰ steps, and δ_ℓ carries at least 4·10⁻⁶ steps beyond half a step per unit
+(its two factors of 1 + 10⁻⁶ on at least 8 units; Editor's query 25), so σ·Rout ≥ B + δ°_ℓ + ψ_ℓX still holds. (iii) X is computed in f64
+from f32 factors, with three roundings. The encoder guarantees fl32(fl32(pconst·η)·ntab[c_ν]) ≥ ρ_e(1 + 10⁻⁶) + 10⁻¹²
+for the true weighted error norm ρ_e (checked by a loop on the stored code), so the real
+pconst·η·ntab[c_ν]·(1 + 10⁻⁶) exceeds ρ_e by a factor of about 1 + 1.9·10⁻⁶. That covers the two f32 products
+(1.2·10⁻⁷) and the f64 roundings. ∎
 
-The report argues (ii) only for B_ℓ < 0 (Editor's query 16). The referee's attack (`k3_margins.py`: 296,012 cases placed
-at cancellation) found that the computed quotient fell below an integer that the exact one exceeded 63 times, all at
-|R| ≥ 1,859, by at most 1.0·10⁻¹⁰ steps, where `up` adds at least 1.9·10⁻⁹ [model]. Near small integers it never did,
-because integer multiples of σ lie on the f64 grid of the summands, σ being an f32. Rout was short of the exact quotient
-in 0 cases and Rin in 0.
+**Theorem 1.6.4** (integer decisions are implied by the real bound, as built). [proved, unrefereed] Suppose that (1)
+holds with the built B_ℓ and with an allowance δ°_ℓ ≤ δ_ℓ, that σ·Rin_ℓ(c_ν) ≥ X_ℓ(c_ν) + δ°_ℓ − B_ℓ and
+σ·Rout_ℓ(c_ν) ≥ B_ℓ + δ°_ℓ + ψ_ℓ·X_ℓ(c_ν) (Lemma 1.6.3), and that T_in ≥ K_in/σ and T_out ≤ K_out/σ (Lemma 1.6.2, for
+thresholds the clamp leaves unchanged; Proposition 1.6.7 deals with clamped ones). Let h_fix ≥ 0, X_ℓ(c_ν) ≥ 0 and
+ψ_ℓ ≤ ψ_max. Then
 
-**Theorem 1.6.4** (integer decisions are implied by the real bound, as built; Theorem D of
-`research/design-studies/surge/integer-kernel.txt` §1.3 for the design, renamed here to avoid the Theorem D of the consolidated proofs,
-which is Theorem 2.11 of chapter 2; statement and proof as built from `referee-kernel.md` §2 and §6).
-[proved, unrefereed] Suppose that (1) holds with the built B_ℓ and with an allowance e°_ℓ ≤ e_ℓ, that
-σ·Rin_ℓ(n) ≥ X_ℓ(n) + e°_ℓ − B_ℓ and σ·Rout_ℓ(n) ≥ B_ℓ + e°_ℓ + ψ_ℓ·X_ℓ(n) (Lemma 1.6.3), and that T_in ≥ K_in/σ and
-T_out ≤ K_out/σ (Lemma 1.6.2, for thresholds the clamp leaves unchanged; Proposition 1.6.7 deals with clamped ones).
-Let h_fix ≥ 0, X_ℓ(n) ≥ 0 and ψ_ℓ ≤ ψ_max. Then
+(i) IN at level ℓ implies est − hh ≥ t − tol, which is the lower end of the certificate of 1.2.3, whatever the dial;
 
-(i) IN at level ℓ implies est − hh ≥ t − tol, which is the lower end of the certificate of 1.2.3 at ψ = 1, whatever the
-dial;
-
-(ii) OUT at level ℓ implies est + ψ_ℓ·hh < t. For ψ_ℓ ≥ 1 this implies that the upper end of the certificate at ψ = 1
+(ii) OUT at level ℓ implies est + ψ_ℓ·hh < t. For ψ_ℓ ≥ 1 this implies that the upper end of the certificate of 1.2.3
 is below t; for ψ_ℓ < 1 it is a statistical exclusion and nothing more.
 
-*Proof.* (i) Θ ≥ T_in + Rin_ℓ(n) gives σΘ ≥ K_in + X + e°_ℓ − B_ℓ, so ŝ_ℓ ≥ σΘ + B_ℓ − e°_ℓ ≥ K_in + X by (1).
+*Proof.* (i) Θ ≥ T_in + Rin_ℓ(c_ν) gives σΘ ≥ K_in + X + δ°_ℓ − B_ℓ, so ŝ_ℓ ≥ σΘ + B_ℓ − δ°_ℓ ≥ K_in + X by (1).
 Multiplying by η > 0 gives q·m + α·m·r + η·ŝ_ℓ − (η·X + h_fix) ≥ t − tol, which is est − hh ≥ t − tol. (ii)
-Θ + Rout_ℓ(n) < T_out gives σΘ + B_ℓ + e°_ℓ + ψ_ℓ·X < σT_out ≤ K_out, so ŝ_ℓ + ψ_ℓ·X < K_out by (1), and
+Θ + Rout_ℓ(c_ν) < T_out gives σΘ + B_ℓ + δ°_ℓ + ψ_ℓ·X < σT_out ≤ K_out, so ŝ_ℓ + ψ_ℓ·X < K_out by (1), and
 q·m + α·m·r + η·ŝ_ℓ + ψ_ℓ·η·X + ψ_max·h_fix < t. Because h_fix ≥ 0 and ψ_max ≥ ψ_ℓ, est + ψ_ℓ(η·X + h_fix) < t. When
 ψ_ℓ ≥ 1, hh ≥ 0 gives est + hh ≤ est + ψ_ℓ·hh < t. ∎
 
-The design's Theorem 1.6.4 scaled both sides by one dial ψ, used |B_ℓ| with B_ℓ a remainder, and was found correct
-(`research/design-studies/surge/referee.txt` §6). The kernel referee shows that the built form follows by the same argument: the design's
-proof uses |B_ℓ| only through −|B_ℓ| ≤ B_ℓ ≤ |B_ℓ|, and putting B_ℓ itself in each place makes those two steps
-equalities, while the dial is set to 1 on the IN side. For ψ = 1 the built decisions are the design's with the tighter
-signed margin. Every rounding widens: Rin and Rout are rounded up, T_in up and T_out down. Ties fall on the safe side,
-because IN is non-strict and OUT strict at every step. An item whose score equals t therefore cannot be OUT while (A0)
-holds, and may be IN only if its lower bound equals its score; Θ + Rout = T_out leaves the item undecided
-(`referee-kernel.md` §4).
+So the integer kernel is as sound as the real certificate. Every rounding widens: Rin and Rout are rounded up, T_in up
+and T_out down. Ties fall on the safe side, because IN is non-strict and OUT strict at every step. A row whose score
+equals t therefore cannot be OUT while the certificate of 1.2.3 holds, and may be IN only if its lower bound equals its
+score; Θ + Rout = T_out leaves the row undecided.
 
-**Lemma 1.6.5** (the two-word compare; `research/design-studies/surge/integer-kernel.txt` §1.4). [proved, refereed] For integers d and
-g, 256d + g ≥ 0 if and only if d + ⌊g/256⌋ ≥ 0.
+**Lemma 1.6.5** (the two-word compare). [proved, refereed] For integers d and g, 256d + g ≥ 0 if and only if
+d + ⌊g/256⌋ ≥ 0.
 
 *Proof.* Write g = 256f + r with 0 ≤ r < 256. If d + f ≤ −1 then 256(d + f) + r ≤ −1. If d + f ≥ 0 the sum is at least
 0. ∎
 
-The kernel evaluates d = Hs − TH ∓ RH and g = Ls − TL ∓ RL on the high and low words of the thresholds and margins and
-tests d + (g >> 8) with an arithmetic shift, so the lemma makes the 16-bit compare equal to the full-width one when no
-word overflows. Proposition 1.6.7 deals with overflow.
+The kernel evaluates d = Hs − TH ∓ RH and g = Ls − TL ∓ RL on the high and low words (TH, TL and RH, RL) of the
+thresholds and margins, and tests d + (g >> 8) with an arithmetic shift. So the lemma makes the 16-bit compare equal to
+the full-width one when no word overflows. Proposition 1.6.7 deals with overflow.
 
 **1.6.6 Saturation (the design).** The source's range paragraph chose h = 7 and R_cap = 16,000 so that
 2U(2^h − 1) + R_cap + 64 ≤ 32,767 with U = 64 units, and concluded that the saturating additions never saturate.
 [refuted] The referee showed that the budget counts R_cap once: on unmasked lanes Hs − TH − RH reaches −48,256, which
-wraps to +17,280 under wrapping arithmetic and gives a false IN (`research/design-studies/surge/referee.txt` §6). Two repairs work:
-R_cap ≤ 8,222, or every operation saturating in the order (Hs − TH), then ∓RH, then +(g >> 8), which gave 0 sign
-mismatches in 4,000,000 random cases. The built kernel takes the second repair, with signed margins.
+wraps to +17,280 under wrapping arithmetic and gives a false IN. Two repairs work: R_cap ≤ 8,222, or every operation
+saturating in the order (Hs − TH), then ∓RH, then +(g >> 8), which gave 0 sign mismatches in 4,000,000 random cases.
+The built kernel takes the second repair, with signed margins.
 
-**Proposition 1.6.7** (saturation as built; `referee-kernel.md` §3a, from `cmp2w` and the comment at
-`crates/liminal/src/v2/kern.rs` lines 398–404). [proved, unrefereed] Suppose that the deterministic levels of a cluster hold at
-most 64 units, that every entry lies in [0, 65,535], that the sum of the units' largest entries is at most
+**Proposition 1.6.7** (saturation as built). [proved, unrefereed] Suppose that the deterministic levels of a cluster
+hold at most 64 units, that every entry lies in [0, 65,535], that the sum of the units' largest entries is at most
 256·IHMAX (so Θ ∈ [0, THETA_MAX] and Hs ∈ [0, 8,128]), that T_in and T_out are clamped to [TMIN, TMAX], and that each
 margin lies in [RIN_MIN, RSENT) on the IN side or [ROUT_MIN, RSENT) on the OUT side, or equals RSENT. Then
 
@@ -754,173 +804,221 @@ only a sum above 32,767, whose true value is positive, or below −32,768, whose
 kept. If d saturated high, the true d is at least 32,768, and both the computed word (at least 32,765)
 and the true value 256d + g are positive. If d saturated low, the true d is at most −32,769, the computed word is at
 most −32,704, and the true value is at most 256·(−32,769) + 16,575 < 0. (b) With R = RSENT,
-Θ − RSENT ≤ THETA_MAX − RSENT = −6,291,264 < TMIN ≤ T_in, so the item is never IN, and Θ + RSENT ≥ RSENT > TMAX ≥ T_out,
-so it is never OUT. (c) If T_in is lowered to TMAX, then Θ − Rin ≤ THETA_MAX − RIN_MIN = TMAX − 1, so the item is never
-IN. If T_out is raised to TMIN, then Θ + Rout ≥ ROUT_MIN = TMIN, which is never below TMIN, so the item is never OUT.
+Θ − RSENT ≤ THETA_MAX − RSENT = −6,291,264 < TMIN ≤ T_in, so the row is never IN, and Θ + RSENT ≥ RSENT > TMAX ≥ T_out,
+so it is never OUT. (c) If T_in is lowered to TMAX, then Θ − Rin ≤ THETA_MAX − RIN_MIN = TMAX − 1, so the row is never
+IN. If T_out is raised to TMIN, then Θ + Rout ≥ ROUT_MIN = TMIN, which is never below TMIN, so the row is never OUT.
 Raising T_in to TMIN or lowering T_out to TMAX makes the test harder to pass. All of this needs Θ ∈ [0, THETA_MAX], which
 holds because entries are clamped at 0 and the code asserts the sum of the units' largest entries. ∎
 
 *Up to 127 units.* [sketch: gap named] The report's verdict is that the compare is exact for at most 127 units
-("sound with the proof above for at most 127 units"), and its attack below found no mismatch at 127. The gap is that
-the report writes the ranges of its proof for 64 units only. The editor's reading of them for U units, which is not in
-the report and which no referee has read, is as follows. Ls ≤ 255U, so g lies in [−510, 255U] on the IN side and in
+("sound with the proof above for at most 127 units"), and its attack found no mismatch at 127. The gap is that the
+report writes the ranges of its proof for 64 units only. The editor's reading of them for U units, which is not in the
+report and which no referee has read, is as follows. Ls ≤ 255U, so g lies in [−510, 255U] on the IN side and in
 [−255, 255U + 255] on the OUT side; both lie in i16 for U ≤ 127, because 255·127 + 255 = 32,640, and then
 g >> 8 ∈ [−2, 127]. The bounds on Hs and Θ come from the assertion on the units' largest entries and not from U. The
 saturated-low step then reads −32,768 + 127 for the computed word and 256·(−32,769) + 255·127 + 255 for the true value,
 both negative (Editor's query 20).
 
-The comment in the code writes "Θ + Rout ≥ ROUT_MIN > TMIN"; it is "≥", which is enough because OUT is strict, and
-this chapter's earlier text repeated the ">". The referee's attack (`k1_compare.py`: 4,000,000 random cases per setting, half on the decision boundary, with
-thresholds and margins at their range ends, plus a sweep of every saturation corner) found 0 mismatches at 64 and at 127
-units, and the sentinel and the clamps never decided [model]. **At 128 units the OUT compare is wrong.** The first case
-found was Hs = 0, Ls = 32,639, T_out = −4,201,876, Rout = −4,234,514: the kernel says OUT and the exact compare says
-not, because Ls + RL passes 32,767 and the low word's shift turns negative. At 160 units both sides are wrong
-[model]. The shipped levels do not reach 128 units, but the code asserts the unit count on one path only (§1.9,
-defect 3).
+**At 128 units the OUT compare is wrong**, and at 160 units both sides are (Status and sources). The shipped levels do
+not reach 128 units, but the code asserts the unit count on one path only (§1.9, defect 3).
 
-The design's referee named two further gaps, both closed in the build. The design computed thresholds in f32 "with a
-relative 2⁻²⁰", which is not a proof, because K_in is a difference of nearly equal terms divided by η, so its error is
-absolute: (|t| + |ψ·h_fix| + |q·m| + |α·m·r|)·2⁻²²/(ησ) steps. The build computes them in f64 with an absolute and a
-relative slack (Lemma 1.6.2). That referee also noted that rounding (L_u(v) − b_u)/σ in f32 adds up to 2⁻⁸ of a step
-to each unit's error, which the built tables' float term counts (the subtraction and the product with 1/σ, above). The
-source left the range of the per-level centring constant unbounded, and the build has no such constant.
+**Centre tables.** On the default path the index does not build a cluster's tables from its own weights. It combines
+the group's float tables, built once per query, with tables of the centre stored at build time, keeping α
+(`design/system.md` §2.2). Proposition 1.6.8 shows that this gives the same estimate and a valid δ_ℓ.
 
-**Proposition 1.6.8** (centre tables as built; `research/design-studies/surge/integer-kernel.txt` §3 for the linearity,
-`referee-kernel.md` §3d for the construction and its bound). [proved, unrefereed]
+**Proposition 1.6.8** (centre tables as built). [proved, unrefereed]
 
-(i) *Linearity.* The weights of cluster c are w_c = w_q − α_c·w_m, with w_q per (query, group) and w_m = fl32(mv32·sig)
-(`Cl2::wm`) the centre in the same coordinates, which are the same f32 weights that the path with own tables and verify
-mode's f64 reference use. Tables are linear in the weights, so the real table of the combined path is
+(i) *Linearity.* The weights of cluster c are w_c = w_q − α_c·w_m, with w_q per (query, group) and w_m the centre in
+the same coordinates, rounded to f32; these are the same f32 weights that the path with own tables and verify mode's
+f64 reference use. Tables are linear in the weights, so the real table of the combined path is
 L^c_u(v) = L^q_u(v) − α_c·L^m_u(v), with L^q per (query, group, level) and L^m per cluster and independent of the query.
 The estimate and the real half-width are therefore those of the path with own tables.
 
-(ii) *The combine.* The combined tables (`combine_lut`, the default `gtab` path) compute, for each unit u and code e,
-v_u(e) = fl32(Tq_u(e) − θ^m_u(e)·fl32(α·σ_m)) by one fused operation, with Tq_u the group's f32 table and θ^m_u the
-stored centre table. μ_u is the exact minimum of the 16 computed values, θ_u(e) = rne((v_u(e) − μ_u)·fl(1/σ)) is
-saturated to 16 bits, and the part's offset is Σμ_u − α·Σlo^m_u, rounded to f32, with lo^m_u the centre table's
-offset. The error bound of a part, summed into e_ℓ, is
+(ii) *The combine.* The combined tables compute, for each unit u and code e, v_u(e) = fl32(Tq_u(e) − θ^m_u(e)·fl32(α·σ_m))
+by one fused operation, with Tq_u the group's f32 table, θ^m_u the stored centre table and σ_m its step. μ_u is the
+exact minimum of the 16 computed values, θ_u(e) = rne((v_u(e) − μ_u)·fl(1/σ)) is saturated to 16 bits, and the part's
+offset is Σμ_u − α·Σlo^m_u, rounded to f32, with lo^m_u the centre table's offset. The error bound of a part, summed
+into δ_ℓ, is
 
     err_q + |α|·err_m + σ·(n_p/2·(1 + 10⁻⁶) + Σ_u (4·2⁻²⁴·mag_u + 3·2⁻²⁴·65,536)) + 4·2⁻²⁴·|off| + 10⁻³⁰,
 
 with err_q = 8·2⁻²⁴·Σ|w_q|·max|E| the group table's float error, err_m the stored centre table's own bound (its grid
 step σ_m/2 per unit plus float terms), mag_u the code's bound on the unit's magnitude in steps, and off the part's
-offset. With this e_ℓ, (1) holds.
+offset. With this δ_ℓ, (1) holds.
 
-(iii) The design's bound e_ℓ ≤ 3Uσ does not hold for the built combine.
+(iii) The design's bound δ_ℓ ≤ 3Uσ does not hold for the built combine.
 
 *Proof.* (i) is linearity of the table in the weights, in real arithmetic on the f32 weights w_q − α·w_m. (ii) Each
 term covers what it names. The FMA's rounding and the rounded factor α·σ_m need 0.5·2⁻²⁴·(|α|σ_m·θ^m_max + max|v|)/σ
 steps against 4·2⁻²⁴·mag_u. The subtraction and the product with 1/σ need 1.5·2⁻²⁴·65,536 against 3·2⁻²⁴·65,536. The
 offset's cast needs 0.5·2⁻²⁴·|off| against 4·2⁻²⁴·|off|. err_q and |α|·err_m carry the float error of the group's table
 and the grid and float error of the centre's table, scaled by |α|. Saturation never acts, because
-σ ≥ (largest combined range)·(1 + 1/512)/65,533, computed by `det_spans` from the same f32 values that `combine_lut`
-recomputes. (iii) The centre table's grid enters as |α|·σ_m/2 per unit, in the centre table's step σ_m, which is
-unrelated to the cluster's step σ. When the query is close to α times the centre in the group's coordinates, the
-combined range, and with it σ, is small while |α|σ_m is not. ∎
+σ ≥ (largest combined range)·(1 + 1/512)/65,533, computed from the same f32 values that the combine recomputes.
+(iii) The centre table's grid enters as |α|·σ_m/2 per unit, in the centre table's step σ_m, which is unrelated to the
+cluster's step σ. When the query is close to α times the centre in the group's coordinates, the combined range, and
+with it σ, is small while |α|σ_m is not. ∎
 
-The float constants are the referee's count by hand. The design's statement, an integer combine by `mulhi` with
-0.5 + 0.5 + 2 fine steps per unit and so e_ℓ ≤ 3Uσ, describes a construction the build does not use, and that bound is
-false for the built form. The loss is of tightness and not of soundness. In the referee's model (`k4_tables.py`, as
-above), e_ℓ per unit with combined tables had a median of 0.6–0.84 fine steps and a maximum of 1.8 in the ordinary
-weight regimes, against the design's 3, but a median of 344–367 and a maximum of 1,750 when w_q = α·w_m·(1 ± 10⁻³)
-[model]. This is how the index builds each cluster's tables from the group's float tables and the stored centre tables
-while keeping α (`design/system.md` §2.2).
+Part (iii) is a loss of tightness, not of soundness: δ_ℓ can be many steps per unit when the query nearly cancels the
+centre (Status and sources).
 
-*Differences between the code and the design* (`referee-kernel.md` §§1–3, 6):
+**Full vectors.** [sketch: gap named] Rows still undecided after 256 bytes are scored from their f16 vector in float32,
+with an exact integer product only when the float score lies within its rounding bound of t. "Exact" means exact in f16
+arithmetic on the stored vectors and the query rounded to f16, so answers can differ from a float64 brute force only by
+rows whose score lies within f16 rounding of t. The gap: the float32 rounding bound is stated in code, and no written
+source proves it.
 
-- *Signed B_ℓ.* The design's margin is ⌈(ψ·X + e_ℓ + |B_ℓ|)/σ⌉ on both sides, with B_ℓ a remainder. The built margins
-  carry −B_ℓ on the IN side and +B_ℓ on the OUT side, with B_ℓ the whole sum. Theorem 1.6.4's argument covers it. The
-  margins can then be negative, down to RIN_MIN and ROUT_MIN, which changes the saturation argument (Proposition 1.6.7)
-  but not the implication.
-- *No centring constant.* The design adds ⌊B_ℓ/σ⌋ to the accumulators per level; the code adds nothing, and the
-  accumulators are unsigned sums. This removes the design referee's third gap.
-- *The dial on the OUT side only.* The built IN carries no dial, in K_in or in Rin, so every IN is certified at ψ = 1
-  whatever the dial. The built OUT carries ψ_ℓ on η·X_ℓ(n) and ψ_max on h_fix. This matches the f32 path
-  (`lb = est − hh`, `ub = est + hh·dial`) and `check_det`. The design scaled both sides by ψ, so its IN at ψ < 1 was not
-  a certificate.
-- *ψ_max on the fixed term.* One T_out serves every deterministic level, so the fixed term takes the largest dial. This
-  only lowers T_out, so the integer OUT asks for slightly more than the f32 path's `ub < t` at a level whose dial is
-  below the largest. It is conservative.
-- *tol.* K_in carries t − tol, so IN certifies score ≥ t − tol, the left inclusion of the guarantee with d = tol. The
-  design has no tol.
-- *`out.iv`.* With it set, K_in = +∞ and T_in = TMAX, so nothing is taken in by the integer levels.
-- *Thresholds* are computed in f64 with an absolute and a relative slack of 2⁻⁴⁶ (Lemma 1.6.2), not in f32 with a
-  relative 2⁻²⁰, and are clamped to [TMIN, TMAX].
-- *Margins* are computed in f64, rounded by `up`, and replaced by the sentinel RSENT outside their ranges and for code
-  15, in place of the design's R_ℓ ∈ [0, R_cap] with R_cap = 16,000.
-- *Entries* are 16-bit integers in [0, 65,535], where the design had [0, 2^(h+8) − 1] with h = 7.
-- *The compare* saturates in the design referee's order (Proposition 1.6.7).
-- *Centre tables* are combined in f32 by one fused operation, not in integers by `mulhi` (Proposition 1.6.8).
-- *The unit count* is asserted at most 64 only on the path with own tables (`int_sigma`, `crates/liminal/src/v2/kern.rs`
-  line 435), and not on the default path (§1.9, defect 3).
+*Status and sources.*
 
-*Checked, no error found* (`referee-kernel.md` §§2–6, in brief). The referee found no input on which an integer
-decision contradicts the real certificate (A0). It found no error in:
+- *The design and the build.* The design is `research/design-studies/surge/integer-kernel.txt`, which an earlier referee
+  checked (`research/design-studies/surge/referee.txt` §6). The build is that of commit 8c0b316f9, as the kernel referee
+  read it (`program/kernel/referee-kernel.md` §1). Lemmas 1.6.1 and 1.6.5 are the design's, refereed there, and hold for
+  the build with the same proofs. Lemmas 1.6.2 and 1.6.3, Theorem 1.6.4 and Propositions 1.6.7 and 1.6.8 are stated as
+  built; their proofs are the kernel referee's, so they are [proved, unrefereed], and their float constants are the
+  referee's count by hand, not a machine-checked analysis. The referee records a path it could not break as "no error
+  found", not as "correct". Its numerical attacks run float64 and exact-rational transcriptions of the kernel's
+  arithmetic on synthetic inputs, not the binary, so their counts are [model].
+- *Lemma 1.6.1:* equation (1) of `integer-kernel.txt` §1.2. The design took B_ℓ as a remainder with |B_ℓ| < σ and added
+  ⌊B_ℓ/σ⌋ to the accumulators. The kernel referee read the lemma with the built B_ℓ, the whole signed sum, and found the
+  proof unchanged, because it never uses |B_ℓ| < σ (`referee-kernel.md` §2). That the code's δ_ℓ is a bound of the kind
+  the lemma needs is §3d. In the referee's model (`k4_tables.py`: two seeds of 600 trials over five weight regimes, five
+  level schedules up to 64 units and three table shapes, own and combined tables), the worst case of (1) over all codes
+  reached 0.976·δ_ℓ and never exceeded it in 3,600 level checks per seed, and no entry was clamped [model]. With own
+  tables δ_ℓ came to 0.51–0.63 steps σ per unit, against the design's 0.5.
+- *Lemma 1.6.2:* `referee-kernel.md` §3b. It is first order in ū, as the report gives it, and was argued in no written
+  source before; it settles Editor's query 7: the dial above 1 is covered for any dial. The referee's attack
+  (`k2_thresholds.py`: 1,700,000 cases against exact rationals, with η at its floor, |α| in the hundreds, dials to 10⁶,
+  tol to 10³, t placed so that K/σ is an integer to f64 accuracy and stepped by ±3 ulps, and c_in − a at cancellation)
+  found 0 violations [model]. The outward rounding cost 0 steps beyond the exact ceiling or floor in the best case, so
+  the slack is not wasteful.
+- *Lemma 1.6.3:* `referee-kernel.md` §3c, which writes ρ for ρ_e and argues (ii) only for B_ℓ < 0 (Editor's query 16).
+  The referee's attack (`k3_margins.py`: 296,012 cases placed at cancellation) found that the computed quotient fell
+  below an integer that the exact one exceeded 63 times, all at |R| ≥ 1,859, by at most 1.0·10⁻¹⁰ steps, where `up`
+  adds at least 1.9·10⁻⁹ [model]. Near small integers it never did, because integer multiples of σ lie on the f64 grid
+  of the summands, σ being an f32. Rout was short of the exact quotient in 0 cases and Rin in 0.
+- *Theorem 1.6.4:* Theorem D of `integer-kernel.txt` §1.3 for the design, renamed here to avoid the Theorem D of the
+  consolidated proofs, which is Theorem 2.11 of chapter 2 (Editor's query 9); statement and proof as built from
+  `referee-kernel.md` §2 and §6. The design's theorem scaled both sides by one dial ψ, used |B_ℓ| with B_ℓ a remainder,
+  and was found correct (`referee.txt` §6). The kernel referee shows that the built form follows by the same argument:
+  the design's proof uses |B_ℓ| only through −|B_ℓ| ≤ B_ℓ ≤ |B_ℓ|, and putting B_ℓ itself in each place makes those two
+  steps equalities, while the dial is set to 1 on the IN side. For ψ = 1 the built decisions are the design's with the
+  tighter signed margin. The ties: `referee-kernel.md` §4.
+- *Lemma 1.6.5:* `integer-kernel.txt` §1.4. *1.6.6:* the range paragraph of `integer-kernel.txt`, refuted in
+  `referee.txt` §6.
+- *Proposition 1.6.7:* `referee-kernel.md` §3a, from `cmp2w` and the comment in the code. The referee's attack
+  (`k1_compare.py`: 4,000,000 random cases per setting, half on the decision boundary, with thresholds and margins at
+  their range ends, plus a sweep of every saturation corner) found 0 mismatches at 64 and at 127 units, and the
+  sentinel and the clamps never decided [model]. At 128 units the OUT compare fails, because the low word's shift
+  turns negative, and at 160 units both sides do; the first counterexample is in §1.9, defect 3 [model].
+- *Proposition 1.6.8:* `integer-kernel.txt` §3 for the linearity, `referee-kernel.md` §3d for the construction and its
+  bound. The design's statement, an integer combine by `mulhi` with 0.5 + 0.5 + 2 fine steps per unit and so
+  δ_ℓ ≤ 3Uσ, describes a construction the build does not use, and that bound is false for the built form. In the
+  referee's model (`k4_tables.py`, as above), δ_ℓ per unit with combined tables had a median of 0.6–0.84 fine steps and
+  a maximum of 1.8 in the ordinary weight regimes, against the design's 3, but a median of 344–367 and a maximum of
+  1,750 when w_q = α·w_m·(1 ± 10⁻³) [model].
+- *The randomised levels' integer form* (Lemma R and Theorem R of `integer-kernel.txt` §2) belongs to chapter 3; the
+  referee found both correct with repairs. Chapter 3 does not yet state them, and `06-open-problems.md` lists the
+  omission.
+- *Checked, no error found* (`referee-kernel.md` §§2–6). The referee found no input on which an integer decision
+  contradicts the real certificate (A0) of 1.2.3. It found no error in: Theorem 1.6.4 as built, given (1), the
+  thresholds, the margins and the compare; the compare for at most 127 units, the sentinel and the clamps; the f64
+  thresholds and margins; the tables, own and combined (in its model (1) was never exceeded, no entry was clamped, the
+  sum of the largest entries never exceeded `qsum` or 256·IHMAX, and of 72,711 decisions placed near the boundary,
+  11,567 of them within a few steps of it, none was not implied by the real certificate [model]); the linearity of the
+  combined tables; the item scale η and the query weights, the latter within the condition stated in §1.2's As built;
+  ties; a zero residual (η is floored, so K/σ is huge and both thresholds clamp to values that only withhold, although
+  the rows nearest their centre are the ones whose key is clamped, §1.9, defect 1); empty and single-row clusters
+  (`run_cluster` indexes `cands[0]`, so a caller must not call it with no candidates, a panic and not a wrong answer;
+  with one candidate the block's other 31 lanes are computed and masked out by `inm & act` and `outm & act`, and lanes
+  past the candidate count rounded up to 8 keep stale thresholds and are masked the same way); norm code 15, and a NaN
+  or out-of-range margin, which become RSENT on both sides and never decide at that level; widths that are not a
+  multiple of the SIMD width (a part's units are a multiple of 4, asserted in `Part::pack`; a block is always 32 padded
+  slots; `int_thresholds` rounds the row count up to 8 (4 on AVX2) inside arrays padded to whole blocks plus one; the
+  hand-over from f32 to integers at the first randomised level steps by 4 inside the same padding; `dot32` has a scalar
+  tail; and `qv_exact_v` asserts n % 32 = 0).
+- *Not settled without the binary* (`referee-kernel.md` §7 item 1): whether the transcriptions match the compiled
+  kernels (the lane orders of `order32`, `order16` and `look16`, and the AVX2 and AVX-512 `cmp2w`). The referee traced
+  them by hand and found no error. The crate's tests `two_word_compare_matches_i64`, `int_level_matches_scalar`,
+  `int_thresholds_match_scalar`, `combine_lut_within_bound` and `part_sums2_at_the_largest_part` in
+  `crates/liminal/src/v2/kern.rs` settle it, once built for AVX-512 and once for AVX2 without AVX-512.
+- *Full vectors:* `design/system.md` §§1, 2.2.
 
-- Theorem 1.6.4 as built, given (1), the thresholds, the margins and the compare;
-- the compare for at most 127 units, the sentinel and the clamps (Proposition 1.6.7, whose written proof covers 64
-  units; the sketch after it covers 127);
-- the f64 thresholds (Lemma 1.6.2) and the f64 margins (Lemma 1.6.3);
-- the tables, own and combined: in its model inequality (1) was never exceeded, no entry was clamped, the sum of the
-  largest entries never exceeded `qsum` or 256·IHMAX, and of 72,711 decisions placed near the boundary, 11,567 of them
-  within a few steps of it, none was not implied by the real certificate [model];
-- the linearity of the combined tables;
-- the item scale η and the query weights, the latter within the condition stated after 1.2.3;
-- ties: IN non-strict and OUT strict at every step;
-- a zero residual: η is floored, so K/σ is huge and both thresholds clamp to values that only withhold, although the
-  rows nearest their centre are the ones whose key is clamped (§1.9, defect 1);
-- empty and single-row clusters: `run_cluster` indexes `cands[0]`, so a caller must not call it with no candidates (a
-  panic, not a wrong answer); with one candidate, the block's other 31 lanes are computed and masked out by
-  `inm & act` and `outm & act`, and lanes past the candidate count rounded up to 8 keep stale thresholds and are masked
-  the same way;
-- norm code 15, and a NaN or out-of-range margin, which become RSENT on both sides and never decide at that level;
-- widths that are not a multiple of the SIMD width: a part's units are a multiple of 4 (asserted in `Part::pack`), a
-  block is always 32 padded slots, `int_thresholds` rounds the item count up to 8 (4 on AVX2) inside arrays padded to whole blocks
-  plus one, the hand-over from f32 to integers at the first randomised level steps by 4 inside the same padding, `dot32`
-  has a scalar tail, and `qv_exact_v` asserts n % 32 = 0.
+*As built* (the code at commit 8c0b316f9, which the referees read; paths in today's layout, line numbers of that
+commit).
 
-What the referee could not settle without the binary is whether its transcriptions match the compiled kernels (the lane
-orders of `order32`, `order16` and `look16`, and the AVX2 and AVX-512 `cmp2w`). It traced them by hand and found no
-error. The crate's tests `two_word_compare_matches_i64`, `int_level_matches_scalar`, `int_thresholds_match_scalar`,
-`combine_lut_within_bound` and `part_sums2_at_the_largest_part` in `crates/liminal/src/v2/kern.rs` settle it, once built for
-AVX-512 and once for AVX2 without AVX-512 (`referee-kernel.md` §7 item 1).
+- *Where the kernel is* (`referee-kernel.md` §1): `crates/liminal/src/v2/kern.rs` lines 386–412, `rtab` (line 462, the
+  margins), `int_thresholds` at lines 518 and 549, `cmp2w`, `int_level`; `crates/liminal/src/v2/q.rs` lines 1310–1320
+  for the thresholds, 1394–1413 for the margins, 1578–1600 for the masks, and `check_det`, which tests the real
+  statements in verify mode. q·m, α, h_fix and m·r are `qm`, `alr`, `fixed` and `mr`. The tables are `build_lut` (own)
+  and `combine_lut` (combined, the default `gtab` path); the step is `int_sigma` on the own path and `det_spans` on the
+  combined one; w_m is `Cl2::wm` = fl32(mv32·sig). The encoder's guarantee in Lemma 1.6.3 (iii) is
+  `crates/liminal/src/v2/mod.rs` lines 1693–1706. The range constants are kern.rs lines 406–412. The full-vector
+  rounding bound is `full_err_qn` in `crates/liminal/src/v2/q.rs`.
+- *Differences between the code and the design* (`referee-kernel.md` §§1–3, 6):
+  - *Signed B_ℓ.* The design's margin is ⌈(ψ·X + δ_ℓ + |B_ℓ|)/σ⌉ on both sides, with B_ℓ a remainder. The built margins
+    carry −B_ℓ on the IN side and +B_ℓ on the OUT side, with B_ℓ the whole sum. Theorem 1.6.4's argument covers it.
+    The margins can then be negative, down to RIN_MIN and ROUT_MIN, which changes the saturation argument
+    (Proposition 1.6.7) but not the implication.
+  - *No centring constant.* The design adds ⌊B_ℓ/σ⌋ to the accumulators per level; the code adds nothing, and the
+    accumulators are unsigned sums. This removes the design referee's third gap.
+  - *The dial on the OUT side only*, as in the f32 path (`lb = est − hh`, `ub = est + hh·dial`) and `check_det`. The
+    design scaled both sides by ψ, so its IN at ψ < 1 was not a certificate.
+  - *ψ_max on the fixed term.* One T_out serves every deterministic level, so the fixed term takes the largest dial.
+    This only lowers T_out, so the integer OUT asks for slightly more than the f32 path's `ub < t` at a level whose dial
+    is below the largest. It is conservative.
+  - *tol* and *`out.iv`*, which the design does not have. With tol, IN certifies score ≥ t − tol, the left inclusion
+    of the guarantee with d = tol.
+  - *Thresholds* are computed in f64 with an absolute and a relative slack of 2⁻⁴⁶ (Lemma 1.6.2), not in f32 with a
+    relative 2⁻²⁰, and are clamped to [TMIN, TMAX].
+  - *Margins* are computed in f64, rounded by `up`, and replaced by the sentinel RSENT outside their ranges and for code
+    15, in place of the design's R_ℓ ∈ [0, R_cap] with R_cap = 16,000.
+  - *Entries* are 16-bit integers in [0, 65,535], where the design had [0, 2^(h+8) − 1] with h = 7.
+  - *The compare* saturates in the design referee's order (Proposition 1.6.7).
+  - *Centre tables* are combined in f32 by one fused operation, not in integers by `mulhi` (Proposition 1.6.8).
+  - *The unit count* is asserted at most 64 only on the path with own tables (`int_sigma`,
+    `crates/liminal/src/v2/kern.rs` line 435), and not on the default path (§1.9, defect 3).
+- *The design referee's other two gaps*, both closed in the build. The design computed thresholds in f32 "with a
+  relative 2⁻²⁰", which is not a proof, because K_in is a difference of nearly equal terms divided by η, so its error is
+  absolute: (|t| + |ψ·h_fix| + |q·m| + |α·m·r|)·2⁻²²/(ησ) steps. The build computes them in f64 with an absolute and a
+  relative slack (Lemma 1.6.2). That referee also noted that rounding (L_u(v) − b_u)/σ in f32 adds up to 2⁻⁸ of a step
+  to each unit's error, which the built tables' float term counts (the subtraction and the product with 1/σ). The
+  source left the range of the per-level centring constant unbounded, and the build has no such constant.
+- *A comment.* The code's comment on the compare writes "Θ + Rout ≥ ROUT_MIN > TMIN"; it is "≥", which is enough
+  because OUT is strict, and this chapter's earlier text repeated the ">".
 
-**Full vectors** (`design/system.md` §§1, 2.2). [sketch: gap named] Items still undecided after 256 bytes are scored from
-their f16 vector in float32, with an exact integer product only when the float score lies within its rounding bound of
-t. "Exact" means exact in f16 arithmetic on the stored vectors and the query rounded to f16, so answers can differ from
-a float64 brute force only by items whose score lies within f16 rounding of t. The gap: the float32 rounding bound
-(`full_err_qn` in `crates/liminal/src/v2/q.rs`) is stated in code, and no written source proves it.
+*Measured* [measured]. End to end, every check found no wrong answer.
 
-Measured end to end [measured]: on a 50k index (200 item and 200 text queries, seven answer sizes, filtered visible
-sets, k-NN, float64 oracle, `check.sh`), every step of `research/native-prototype/REPORT_BOUNDS.md` gave 0 wrong answers, 0 deterministic and
-0 randomised violations in about 44M interval checks, 0 of 10.6M integer decisions not implied, and exact k-NN on 400 of
-400 queries. At 1M the index's answers were byte-identical to the plain f16 scan at every visible set (`design/system.md` §3).
+- On a 50k index (200 in-distribution queries (corpus rows) and 200 OOD ones (text prompts), seven answer sizes,
+  filtered visible sets, k-NN, float64 oracle, `check.sh`), every step of `research/native-prototype/REPORT_BOUNDS.md`
+  gave 0 wrong answers, 0 deterministic and 0 randomised violations in about 44M interval checks, 0 of 10.6M integer
+  decisions not implied, and exact k-NN on 400 of 400 queries.
+- At 1M the index's answers were byte-identical to the plain f16 scan at every visible set (`design/system.md` §3).
 
 ## Part II: deciding rows without reading their codes
 
 ### 1.7 The cluster cut and the sorted range
 
-Before any code byte is read, the query rules out or takes in whole clusters and the two ends of each remaining
-cluster. Every centre direction is an anchor in the index as built (`design/system.md` §2.1; the design of `research/origins/DESIGN.md` §2 also
-had 256 text-prompt anchors). For each anchor p̂ and cluster c the build stores lo_c ≤ p̂·x ≤ hi_c over the cluster's
-rows, rounded outward; how they are stored is listed with the code's other departures at the end of this section. A
-query uses one anchor for every cluster, the one nearest to it, chosen once per query (`anc_among`, `crates/liminal/src/v2/q.rs`
-line 117).
+Before reading any code, the query tries to decide rows from two cheap kinds of data: per-cluster extremes of an
+anchor's dot product with the rows, and each row's 16-bit key. The **cluster cut** (Proposition 1.7.1) uses the
+extremes to take in or skip whole clusters. In a cluster that survives, two bounds on q·x that depend only on the key
+(Lemma 1.7.2) are concave above and convex below (Lemma 1.7.3). So, with the rows sorted by key, the undecided rows form
+one contiguous range (Lemma 1.7.4), which the index finds by binary search without evaluating a bound per row.
+Proposition 1.7.5 gives a variant that sorts by a stored norm in place of the key.
 
-The statements of this section are those of the referee of the cluster cut and the sorted range
-(`program/kernel/referee-range.md`, "The statements and proofs as they should stand"), who read the code at commit
-8c0b316f9 and restated the chapter's earlier statements so that they cover the index as built. Each restatement is the
-referee's own and is therefore tagged [proved, unrefereed]. The referee read the earlier statements as well, and its
-verdict on each is given beside the restatement.
+**Setting.** A cluster has a stored centre m and its direction m̂ = m/‖m‖.
 
-*Setting.* A cluster has a unit direction m̂. Every row has ‖x‖² ≤ x₂; write R = √x₂ and â = x·m̂, so |â| ≤ R. The
-stored key ã satisfies |ã − â| ≤ δ_â, and the rows are sorted by ã. For an anchor vector p̂ the cluster stores
-lo_c ≤ p̂·x ≤ hi_c over its rows.
+- **Row norms.** x₂ is a number with ‖x‖² ≤ x₂ for every stored row. Rows are unit vectors stored in f16, so x₂ is 1
+  plus a small allowance for rounding (As built). Write R = √x₂.
+- **The key.** â = x·m̂, so |â| ≤ R. The stored key ã satisfies |ã − â| ≤ δ_â, where δ_â is a widening the index
+  allows for the key's rounding, and the rows of a cluster are sorted by ã.
+- **Anchors and the support table.** An anchor is a vector p̂, meant to be of unit length; in the index as built every
+  centre direction is an anchor. For each anchor and cluster c the build stores lo_c ≤ p̂·x ≤ hi_c over the cluster's
+  rows, rounded outward. A query uses one anchor for every cluster, the one nearest to it, chosen once per query.
+- **The query's split.** β is a number, meant to be q·p̂, and q_⊥ = q − βp̂ is the rest of the query; ρ_⊥ is a computed
+  number with ρ_⊥ ≥ ‖q_⊥‖. Write β̄_c = max(β·lo_c, β·hi_c) and β̲_c = min(β·lo_c, β·hi_c).
+- **Parts orthogonal to m̂.** For any vector v, v_m = v − (v·m̂)m̂, so ‖v_m‖² = ‖v‖² − (v·m̂)².
 
-**Proposition 1.7.1** (the cluster cut; `design/system.md` §2.2, `research/origins/DESIGN.md` §3 steps 1–2, `research/reading-less/REPORT.md` §2 C2;
-statement and proof as restated in `program/kernel/referee-range.md`). [proved, unrefereed] Let q and p̂ be any
-vectors and β any number, q_⊥ = q − βp̂, ρ_⊥ ≥ ‖q_⊥‖, β̄_c = max(β·lo_c, β·hi_c) and β̲_c = min(β·lo_c, β·hi_c).
-Then every row x of cluster c satisfies
+**Proposition 1.7.1** (the cluster cut). [proved, unrefereed] Let q and p̂ be any vectors and β any number, with q_⊥,
+ρ_⊥, β̄_c and β̲_c as above. Then every row x of cluster c satisfies
 
     β̲_c − ρ_⊥R ≤ q·x ≤ β̄_c + ρ_⊥R.
 
@@ -930,61 +1028,66 @@ If ‖p̂‖ = 1 and β = q·p̂, then ‖q_⊥‖² = ‖q‖² − β².
 order according to the sign of β, and hence in [β̲_c, β̄_c]. By Cauchy–Schwarz, |q_⊥·x| ≤ ‖q_⊥‖‖x‖ ≤ ρ_⊥R. For the
 last claim, ‖q − βp̂‖² = ‖q‖² − 2β(q·p̂) + β²‖p̂‖² = ‖q‖² − β². ∎
 
-The referee found no error in the chapter's earlier statement, which took ρ_⊥ = ‖q_⊥‖, and restated it for any p̂ and
-any β once ρ_⊥ ≥ ‖q − βp̂‖ ("Verdicts"). The generality matters, because neither ‖p̂‖ = 1 nor β = q·p̂ holds exactly
-in floating point: a loaded anchor is admitted at norm 1 ± 10⁻¹² (`check_anchors` in `crates/liminal/src/index.rs`), and β is a
-computed dot product. The index computes ρ_⊥ = √max(‖q‖² − β², 0)·(1 + 10⁻¹²) + 10⁻¹² (`anc_of`, `crates/liminal/src/v2/q.rs`
-line 182), and that number is not always at least ‖q_⊥‖ (§1.9, defect 2).
-
 A cluster whose lower bound reaches t is taken in unread, and one whose upper bound is below t is skipped unread. For a
-unit query and a unit anchor, with β = q·p̂ exact, ρ_⊥ = √(1 − β²) suffices. The extremes stay valid when rows are
-deleted and need only widen when rows are inserted, which is why the design keeps them for the write path
-(`research/reading-less/REPORT.md` §2; the write path is not built).
+unit query and a unit anchor, with β = q·p̂ exact, ρ_⊥ = √(1 − β²) suffices. The statement allows any p̂ and β because
+in floating point neither ‖p̂‖ = 1 nor β = q·p̂ holds exactly; what soundness needs is only ρ_⊥ ≥ ‖q − βp̂‖ (§1.9,
+defect 2). The extremes stay valid when rows are deleted and need only widen when rows are inserted, which is why the
+design keeps them for the write path (not built).
 
-In each cluster that survives the cut, the query bounds each row from its key alone, in two ways.
+In each cluster that survives the cut, the query bounds each row from its key alone, in two ways. The idea is
+geometric (figure 1.4): the key fixes the row's component along m̂, and the rest of the row is short.
 
-**Lemma 1.7.2** (two bounds from the key; `research/reading-less/REPORT.md` §2 C1 for the annulus, the chapter's earlier text for
-the table plus remainder; statement and proof as restated in `program/kernel/referee-range.md`). [proved, unrefereed] For every
-row x of the cluster,
+![Figure 1.4: what the key says about a row, in the plane of m̂ and the query](fig/1-key-bound.svg)
+
+**Lemma 1.7.2** (two bounds from the key). [proved, unrefereed] For every row x of the cluster,
 
 (i) (annulus) |q·x − (q·m̂)â| ≤ ‖q_m‖·√(R² − â²);
 
 (ii) (table plus remainder) β̲_c + (q_⊥·m̂)â − ‖(q_⊥)_m‖·√(R² − â²) ≤ q·x ≤ β̄_c + (q_⊥·m̂)â + ‖(q_⊥)_m‖·√(R² − â²).
 
-Here ‖v_m‖² = ‖v‖² − (v·m̂)², and q_⊥·m̂ = q·m̂ − β·p̂·m̂ is one number per (query, cluster).
+Here q_⊥·m̂ = q·m̂ − β·p̂·m̂ is one number per (query, cluster).
 
 *Proof.* Write x = âm̂ + x_m with x_m ⟂ m̂, so ‖x_m‖² = ‖x‖² − â² ≤ R² − â². For any vector v,
 v·x = (v·m̂)â + v·x_m = (v·m̂)â + v_m·x_m, because x_m ⟂ m̂, and |v_m·x_m| ≤ ‖v_m‖·√(R² − â²). Taking v = q gives (i).
 For (ii), q·x = β(p̂·x) + q_⊥·x. The first term lies in [β̲_c, β̄_c] as in Proposition 1.7.1, and v = q_⊥ bounds the
 second. ∎
 
-Each bound has the form U(a) = a₀ + a₁a + a₂√(R² − a²) or L(a) = b₀ + a₁a − a₂√(R² − a²) on [−R, R] with a₂ ≥ 0. A
-bound stays valid when a₂ and a₀ are replaced by larger numbers and b₀ by a smaller one, which is what lets the index
-round these constants outward. (The referee writes c, p, r and c′ for a₀, a₁, a₂ and b₀; this chapter keeps c for a
-cluster and r for a residual.)
+Bound (i) is tight when the query is close to m̂; bound (ii) lets the support table absorb the query's component along
+the anchor and applies the same geometry to the rest. Each bound has the form
 
-**Lemma 1.7.3** (the shape of the bounds; statement and proof as written in `program/kernel/referee-range.md`).
-[proved, unrefereed] U is concave and L convex on [−R, R], and both are continuous. For every t, {a : U(a) ≥ t} is a
-closed interval and {a : L(a) < t} an interval open in [−R, R]; either may be empty. With a = R cos θ, θ ∈ [0, π],
-ϱ = √(a₁² + a₂²) and φ = atan2(a₂, a₁) ∈ [0, π],
+    U(a) = a₀ + a₁a + a₂√(R² − a²)    or    L(a) = b₀ + a₁a − a₂√(R² − a²),    a ∈ [−R, R], a₂ ≥ 0,
+
+an upper bound U and a lower bound L on q·x for a row with key a. In (i), a₀ = b₀ = 0, a₁ = q·m̂ and a₂ = ‖q_m‖; in
+(ii), a₀ = β̄_c, b₀ = β̲_c, a₁ = q_⊥·m̂ and a₂ = ‖(q_⊥)_m‖. Write U₁, L₁ for the pair from (i) and U₂, L₂ for the pair
+from (ii). A bound stays valid when a₂ and a₀ are replaced by larger numbers and b₀ by a smaller one, which is what lets
+the index round these constants outward.
+
+**Lemma 1.7.3** (the shape of the bounds). [proved, unrefereed] U is concave and L convex on [−R, R], and both are
+continuous. For every t, {a : U(a) ≥ t} is a closed interval and {a : L(a) < t} an interval open in [−R, R]; either may
+be empty. With a = R cos θ, θ ∈ [0, π], ϱ = √(a₁² + a₂²) and φ = atan2(a₂, a₁) ∈ [0, π],
 
     U = a₀ + ϱR cos(θ − φ),    L = b₀ + ϱR cos(θ + φ).
 
 *Proof.* The map a ↦ √(R² − a²) is continuous on [−R, R], with second derivative −R²(R² − a²)^(−3/2) < 0 inside, so
-it is concave. Since a₂ ≥ 0 and a₁a is linear, U is concave and L convex. If U(a₁′) ≥ t and U(a₂′) ≥ t, then for
-λ ∈ [0, 1], U(λa₁′ + (1 − λ)a₂′) ≥ λU(a₁′) + (1 − λ)U(a₂′) ≥ t, so the set is convex, hence an interval, and it is
-closed by continuity. The same argument with L(λa₁′ + (1 − λ)a₂′) ≤ λL(a₁′) + (1 − λ)L(a₂′) < t gives the second
+it is concave. Since a₂ ≥ 0 and a₁a is linear, U is concave and L convex. If U(a′) ≥ t and U(a″) ≥ t, then for
+λ ∈ [0, 1], U(λa′ + (1 − λ)a″) ≥ λU(a′) + (1 − λ)U(a″) ≥ t, so the set is convex, hence an interval, and it is
+closed by continuity. The same argument with L(λa′ + (1 − λ)a″) ≤ λL(a′) + (1 − λ)L(a″) < t gives the second
 claim. The trigonometric forms follow from a₁ = ϱ cos φ, a₂ = ϱ sin φ and √(R² − a²) = R sin θ. ∎
 
 Nothing here depends on the sign of a₁ (that is, of q·m̂ or q_⊥·m̂), on the sign or size of t, or on α, which does not
-occur. At a = ±R the square root is 0, and both bounds equal their constant plus or minus a₁R. (In the proof, a₁′ and
-a₂′ are two key values; the referee writes a₁ and a₂.)
+occur. At a = ±R the square root is 0, and both bounds equal their constant plus or minus a₁R. The trigonometric form
+is what the index solves in closed form.
 
-**Lemma 1.7.4** (one contiguous undecided range, for the stored key; `research/reading-less/REPORT.md` §2 C1, `research/combined-design/REPORT.md`
-item 2, `research/origins/DESIGN.md` §3 step 3; statement and proof as restated in `program/kernel/referee-range.md`).
-[proved, unrefereed] Let U₁, U₂ and L₁, L₂ be the bounds of Lemma 1.7.2, t a threshold, I_U = {U₁ ≥ t} ∩ {U₂ ≥ t} and
-I_L = {L₁ < t} ∩ {L₂ < t}. Let J_U ⊇ I_U and J_L ⊇ I_L be intervals, and J⁺ the set of points within δ_â of an
-interval J. Call a row *out* if ã ∉ J_U⁺, *in* if ã ∈ J_U⁺ and ã ∉ J_L⁺, and *undecided* if ã ∈ J_U⁺ ∩ J_L⁺. Then
+Figure 1.5 shows the consequence. The keys where the upper bound reaches t form one interval, and so do the keys where
+the lower bound stays below t. A row is out when its key lies outside the first, in when it lies outside the second,
+and undecided when it lies in both.
+
+![Figure 1.5: the bounds of Lemma 1.7.2 (i) against the key, for q·m̂ = 0.9, ‖q_m‖ = √0.19, R = 1 and t = 0.55; in this example the out rows lie at low keys and the in rows at high keys, but either can lie at either end](fig/1-key-range.svg)
+
+**Lemma 1.7.4** (one contiguous undecided range, for the stored key). [proved, unrefereed] Let U₁, U₂ and L₁, L₂ be the
+bounds of Lemma 1.7.2, t a threshold, I_U = {U₁ ≥ t} ∩ {U₂ ≥ t} and I_L = {L₁ < t} ∩ {L₂ < t}. Let J_U ⊇ I_U and
+J_L ⊇ I_L be intervals, and J⁺ the set of points within δ_â of an interval J. Call a row *out* if ã ∉ J_U⁺, *in* if
+ã ∈ J_U⁺ and ã ∉ J_L⁺, and *undecided* if ã ∈ J_U⁺ ∩ J_L⁺. Then
 
 (a) every out row has q·x < t;
 
@@ -1005,53 +1108,27 @@ their intersection. Membership of a row in each depends on ã alone, so rows wit
 whose sort key lies in an interval are contiguous in the sort order. The in rows are those of the first range outside
 the second, which is nested in it. (d) is the definition. ∎
 
-*What the index takes.* `sorted_range2` (`crates/liminal/src/v2/q.rs` line 715) does not evaluate a bound row by row. It solves
-U ≥ t and L < t in the closed forms of Lemma 1.7.3 (`sup_set`, `inf_set`, `isect`) and takes
+The intervals J_U and J_L and the widening δ_â are there for the index, which solves U ≥ t and L < t in the closed form
+of Lemma 1.7.3, widens the solutions slightly, and finds the rows whose stored key lies in J_U⁺ and J_L⁺ by binary
+search (As built). No bound is evaluated at a rounded key, so the set returned is a range of rows by construction. The
+visible rows in the undecided range are the cluster's **candidates**, which go on to the levels of Part I.
 
-    J_U = cl{U₁ ≥ t − 10⁻⁹} ∩ cl{U₂ ≥ t − 10⁻⁹},    J_L = cl{L₁ < t + 10⁻⁹} ∩ cl{L₂ < t + 10⁻⁹},    δ_â = DA + 10⁻⁹,
+*Which end.* [sketch: gap named] For the annulus bound alone, with ϑ the angle of q to m̂ and
+ϑ_t = arccos(t/(‖q‖√x₂)), the referee states that the high-key end is out when ϑ > ϑ_t and in when ϑ < ϑ_t, and that
+the low-key end is out when ϑ + ϑ_t < π and in when ϑ + ϑ_t > π. The gap is that the report gives the rule without a
+proof. The description in `design/system.md` §2.2 ("certain matches above it and certain non-matches below") is
+therefore wrong in general (Editor's query 6).
 
-with DA = 0.5/32767 + 10⁻⁷. It then finds the rows whose stored key lies in J_U⁺ and in J_L⁺ with two `partition_point`
-calls each. No bound is evaluated at a rounded key, so the set returned is a range of rows by construction. The lemma
-then applies under two hypotheses that the code does not secure in every case: |ã − â| ≤ DA, which the clamp of the
-key breaks (§1.9, defect 1), and the outward rounding of the bounds' constants, which the square roots of cancelling
-differences break (§1.9, defect 2). The visible rows in the undecided range are the cluster's candidates.
+Lemma 4.10 of chapter 4 states the annulus case of the exact-key lemma and uses it for the "range" cut of its scaling
+measurements.
 
-The referee's verdict on the chapter's earlier statement, which was about rows sorted by the true key â, is that it
-and its proof are correct for exact keys; that statement is part (d) here. For the index the lemma had to be restated
-for the stored key with a widening, and it must not say at which end the decided rows lie.
+**Sorting by a norm.** The sorted range needs the key and, for bound (ii), the support table. A row's coded residual
+gives another one-number summary: its length. Here V is the group's stored basis, z̃_x the stored coordinates of
+r = x − m, and ε = r − Vz̃_x the basis error of Lemma 1.2.2.
 
-Numerical checks [model] (`referee-range.md` F2, F7; float64 transcriptions of `anc_of`, `cut_params2`, `sup_set`,
-`inf_set`, `isect`, `sorted_range2`, `support_pre`, `bound_up` and `bound_down`, the key and x₂ of the build, on small
-synthetic indexes with n = 3 to 32, f16 rows, 8-bit centres and adversarial queries and thresholds, with exact
-rational comparisons near t):
-
-- `closed_form_check.py` compared `sup_set` and `inf_set` with the bound on a grid of 4,003 keys for 20,000 random
-  coefficient sets, including a₂ down to 10⁻⁹ and a₁ = 0. No grid point satisfying the inequality fell outside the
-  returned interval, and none failed it by more than 10⁻⁹ inside, so the code's interval is the lemma's.
-- Over seeds 2, 3 and 5 (872,256 checks, 26.8M rows decided), the real-valued undecided set at the true keys was never
-  non-contiguous in true-key order. Read in the stored order it was non-contiguous in 3,887 checks, through rows at
-  equal stored keys with different true keys; this is why the lemma is stated for ã. All 1,729 wrong decisions were
-  rows with |x·m̂| > 1 + DA (defect 1), and none occurred with the key in range.
-- Along increasing key, with O for out, I for in and u for undecided, seed 2 gave the arrangements u 107,135; uO 36,872;
-  uI 36,267; Ou 25,858; OuI 25,332; Iu 24,459; OuO 24,056; IuI 20,695; O 20,476; IuO 18,683; I 12,798; OI 2,215;
-  IO 1,438. So out rows and in rows each occur at either end, and no arrangement had an out run and an in run at the
-  same end.
-
-*Which end.* For the annulus bound alone, with ϑ the angle of q to m̂ and ϑ_t = arccos(t/(‖q‖√x₂)), the referee states
-that the high-key end is out when ϑ > ϑ_t and in when ϑ < ϑ_t, and that the low-key end is out when ϑ + ϑ_t < π and in
-when ϑ + ϑ_t > π [sketch: gap named] (`referee-range.md`, "Verdicts"; the referee writes φ and ψ for ϑ and ϑ_t, and the
-gap is that the report gives the rule without a proof). The description in `design/system.md` §2.2 ("certain matches above it
-and certain non-matches below") is therefore wrong in general (Editor's query 6).
-
-Lemma 4.10 of chapter 4 states the annulus case of the earlier lemma, from the same source (`research/reading-less/REPORT.md` §2 C1),
-and uses it for the "range" cut of its scaling measurements.
-
-**Proposition 1.7.5** (sorting by the residual's norm; `research/groupings/REPORT.md` §3.3, `research/origins/DESIGN.md` §9 item 2, the comment on
-`NuCut` in `crates/liminal/src/v2/q.rs` lines 634–635; statement and proof as restated in `program/kernel/referee-range.md`).
-[proved, unrefereed] Let V_q be the stored basis, and for each row let z̃_x be the stored coordinates of r = x − m and
-ε = r − V_q z̃_x, with ‖ε‖ ≤ e_inv‖r‖. Let ν_x ≥ ‖z̃_x‖, and let b_min ≤ m·r ≤ b_max and r_max ≥ ‖r‖ over the
-cluster. For any α chosen from q and the cluster alone, with Δ = q − αm, D_α ≥ ‖V_qᵀΔ‖ and
-E_α ≥ e_inv(‖q‖ + |α|‖m‖)r_max,
+**Proposition 1.7.5** (sorting by the residual's norm). [proved, unrefereed] Suppose ‖ε‖ ≤ e_inv‖r‖ for every row. Let
+ν_x ≥ ‖z̃_x‖, and let b_min ≤ m·r ≤ b_max and r_max ≥ ‖r‖ over the cluster. For any α chosen from q and the cluster
+alone, with Δ = q − αm, D_α ≥ ‖VᵀΔ‖ and E_α ≥ e_inv(‖q‖ + |α|‖m‖)r_max,
 
     q·m + min(αb_min, αb_max) − D_α·ν_x − E_α ≤ q·x ≤ q·m + max(αb_min, αb_max) + D_α·ν_x + E_α.
 
@@ -1061,126 +1138,174 @@ below t form a prefix, the rows whose lower end is at least t form a prefix, and
 non-empty.
 
 *Proof.* q·x = q·m + q·r = q·m + α(m·r) + Δ·r (Lemma 1.1.1). The term α(m·r) lies between αb_min and αb_max. Next,
-Δ·r = Δ·V_q z̃_x + Δ·ε = (V_qᵀΔ)·z̃_x + Δ·ε. By Cauchy–Schwarz, |(V_qᵀΔ)·z̃_x| ≤ ‖V_qᵀΔ‖‖z̃_x‖ ≤ D_αν_x, and
+Δ·r = Δ·Vz̃_x + Δ·ε = (VᵀΔ)·z̃_x + Δ·ε. By Cauchy–Schwarz, |(VᵀΔ)·z̃_x| ≤ ‖VᵀΔ‖‖z̃_x‖ ≤ D_αν_x, and
 |Δ·ε| ≤ ‖Δ‖e_inv‖r‖ ≤ (‖q‖ + |α|‖m‖)e_inv r_max ≤ E_α. This gives the two inequalities. Since D_α ≥ 0, the ends are
 monotone in ν_x; a minimum of non-decreasing functions is non-decreasing, and a maximum of non-increasing functions is
 non-increasing. A monotone condition on the sort key holds on a prefix. If both prefixes were non-empty, the first row
 would have its upper end below t and its lower end at least t, which contradicts lower end ≤ q·x ≤ upper end. ∎
 
-For the exact dual basis, ‖z̃_x‖ = ‖r‖_{M⁻¹} and ‖V_qᵀΔ‖ = ‖Δ‖_M by §1.3; the referee notes that it did not referee
-§1.3. `research/groupings/REPORT.md` §3.3 states the bound in one sentence, in exact coordinates and without E_α. The referee found
-no error in the chapter's earlier statement of this proposition or in its proof, basis term included (Editor's query
-13). Its restatement adds the last claim, that at most one prefix is non-empty, and the extension to the best of
-several values of α, which the code uses: `NuCut` takes the tighter of the bounds for the three values of α that its comment names,
-α ∈ {qv·mv/‖mv‖², q·m/‖m‖², 0} (q.rs line 634, with qv and mv the query and centre in the group's coordinates).
+For the exact dual basis, ‖z̃_x‖ = ‖r‖_{M⁻¹} and ‖VᵀΔ‖ = ‖Δ‖_M by §1.3. Sorting by ν_x decides a prefix of each
+cluster with one stored number per row and no support table or anchors. The index implements it but has not run it
+(As built).
 
-The referee's model of `NuCut` (`nucut_attack.py`: int8 basis with one scale per vector, Newton-polished inverse, e_inv,
-ν rounded up to 16 bits on the cluster's grid, b_min, b_max and r_max from the stored keys, three values of α, the
-cut-offs and their margins; n = 4 to 32; seeds 1 to 3) made 244,800 checks with 15.0M row decisions offered and 1.87M
-taken [model]. It found 748 wrong decisions and 979 exact scores outside the bounds of their norm code, all of them rows
-with |x·m̂| > 1 + DA, whose m·r leaves [b_min, b_max] because b_min and b_max come from the clamped key (§1.9,
-defect 1); it found none otherwise. The hypothesis ‖ε‖ ≤ e_inv‖r‖ is not established by the code as a bound (§1.9,
-defect 7).
+*Status and sources.*
 
-The index as measured sorts by the stored key ã. The ν-sort is implemented in the code (`NuCut`), but
-`research/dual-basis-prototype/REPORT.md` §7 lists it as not run natively, and `design/system.md` does not use it. With it, the support table and
-its anchors could be dropped.
+- The statements are those of the referee of the cluster cut and the sorted range (`program/kernel/referee-range.md`,
+  "The statements and proofs as they should stand"), who read the code at commit 8c0b316f9 and restated the chapter's
+  earlier statements so that they cover the index as built. Each restatement is the referee's own and so is
+  [proved, unrefereed]. Its verdicts on the earlier statements are in "Verdicts".
+- Proposition 1.7.1: `design/system.md` §2.2, `research/origins/DESIGN.md` §3 steps 1–2, `research/reading-less/REPORT.md`
+  §2 C2. The referee found no error in the earlier statement, which took ρ_⊥ = ‖q_⊥‖, and restated it for any p̂ and any
+  β once ρ_⊥ ≥ ‖q − βp̂‖. The write path: `research/reading-less/REPORT.md` §2.
+- Lemma 1.7.2: `research/reading-less/REPORT.md` §2 C1 for the annulus, the chapter's earlier text for the table plus
+  remainder. The referee writes c, p, r and c′ for a₀, a₁, a₂ and b₀; this chapter keeps c for a cluster and r for a
+  residual.
+- Lemma 1.7.3: as written in `referee-range.md`, which writes a₁ and a₂ for the two key values a′ and a″ of the proof.
+- Lemma 1.7.4: `research/reading-less/REPORT.md` §2 C1, `research/combined-design/REPORT.md` item 2,
+  `research/origins/DESIGN.md` §3 step 3. The referee's verdict on the earlier statement, which was about rows sorted by
+  the true key â, is that it and its proof are correct for exact keys; that statement is part (d). For the index the
+  lemma had to be restated for the stored key with a widening, and it must not say at which end the decided rows lie.
+  Lemma 4.10 of chapter 4 comes from the same source.
+- *Numerical checks* [model] (`referee-range.md` F2, F7; float64 transcriptions of `anc_of`, `cut_params2`, `sup_set`,
+  `inf_set`, `isect`, `sorted_range2`, `support_pre`, `bound_up` and `bound_down`, the key and x₂ of the build, on small
+  synthetic indexes with n = 3 to 32, f16 rows, 8-bit centres and adversarial queries and thresholds, with exact
+  rational comparisons near t):
+  - `closed_form_check.py` compared `sup_set` and `inf_set` with the bound on a grid of 4,003 keys for 20,000 random
+    coefficient sets, including a₂ down to 10⁻⁹ and a₁ = 0. No grid point satisfying the inequality fell outside the
+    returned interval, and none failed it by more than 10⁻⁹ inside, so the code's interval is the lemma's.
+  - Over seeds 2, 3 and 5 (872,256 checks, 26.8M rows decided), the real-valued undecided set at the true keys was
+    never non-contiguous in true-key order. Read in the stored order it was non-contiguous in 3,887 checks, through rows
+    at equal stored keys with different true keys; this is why the lemma is stated for ã. All 1,729 wrong decisions
+    were rows with |x·m̂| > 1 + DA (defect 1), and none occurred with the key in range.
+  - Along increasing key, with O for out, I for in and u for undecided, seed 2 gave the arrangements u 107,135;
+    uO 36,872; uI 36,267; Ou 25,858; OuI 25,332; Iu 24,459; OuO 24,056; IuI 20,695; O 20,476; IuO 18,683; I 12,798;
+    OI 2,215; IO 1,438. So out rows and in rows each occur at either end, and no arrangement had an out run and an in
+    run at the same end.
+- *Which end:* `referee-range.md`, "Verdicts", which writes φ and ψ for ϑ and ϑ_t.
+- Proposition 1.7.5: `research/groupings/REPORT.md` §3.3, `research/origins/DESIGN.md` §9 item 2, the comment on `NuCut`
+  in `crates/liminal/src/v2/q.rs` lines 634–635. `research/groupings/REPORT.md` §3.3 states the bound in one sentence,
+  in exact coordinates and without E_α. The referee found no error in the chapter's earlier statement or its proof,
+  basis term included (Editor's query 13), and its restatement adds the claim that at most one prefix is non-empty and
+  the extension to the best of several values of α. It notes that it did not referee §1.3, on which the remark on the
+  exact dual basis rests. The report writes V_q for V. The referee's model of `NuCut` (`nucut_attack.py`: int8 basis
+  with one scale per vector, Newton-polished inverse, e_inv, ν rounded up to 16 bits on the cluster's grid, b_min,
+  b_max and r_max from the stored keys, three values of α, the cut-offs and their margins; n = 4 to 32; seeds 1 to 3)
+  made 244,800 checks with 15.0M row decisions offered and 1.87M taken [model]. It found 748 wrong decisions and 979
+  exact scores outside the bounds of their norm code, all of them rows with |x·m̂| > 1 + DA, whose m·r leaves
+  [b_min, b_max] because b_min and b_max come from the clamped key (§1.9, defect 1); it found none otherwise.
 
-*Departures of the code from the earlier text of this section* (`referee-range.md` F0 and F8, from the code at commit
-8c0b316f9):
+*As built* (the code at commit 8c0b316f9, which the referees read; paths in today's layout, line numbers of that
+commit; `referee-range.md` F0 and F8).
 
+- *Anchors.* Every centre direction is an anchor (`design/system.md` §2.1; the design of `research/origins/DESIGN.md` §2
+  also had 256 text-prompt anchors). The query picks its nearest anchor once (`anc_among`,
+  `crates/liminal/src/v2/q.rs` line 117). A loaded anchor is admitted at norm 1 ± 10⁻¹² (`check_anchors` in
+  `crates/liminal/src/index.rs`), and β is a computed dot product.
+- *ρ_⊥.* The index computes ρ_⊥ = √max(‖q‖² − β², 0)·(1 + 10⁻¹²) + 10⁻¹² (`anc_of`, q.rs line 182), and that number is
+  not always at least ‖q_⊥‖ (§1.9, defect 2).
 - *The support table.* lo_c and hi_c are stored as f32 on a grid of 2⁻¹⁵, 4 bytes a value in memory (`Index2::hi`,
-  `Index2::lo`), and not in 2 bytes each as this section said before. Each is the exact f64 extreme moved outward by
-  10⁻⁹ and then rounded outward to the grid (`bound_up`, `bound_down` in `crates/liminal/src/v2/mod.rs`). The f32 screen in
-  `support_bounds`, which recomputes in f64 every row within twice the f32 error of the f32 extreme, is argued
-  correctly for unit anchors and any summation order. The referee found no error in it. Editor's query 15 asks about
-  the size on disk.
-- *The key and DA.* `rows_of` (`crates/liminal/src/v2/mod.rs` line 1583) computes â = x·m̂ in f64 from the f16 row and the f64
-  direction m̂ = m/‖m‖ of the stored centre, stores round(clamp(â, −1, 1)·32767) as an i16 (line 1589), and sorts the
-  cluster by (stored key, row). DA = 0.5/32767 + 10⁻⁷ is half the key's quantum plus 10⁻⁷, whereas this chapter called
-  δ_â the quantum. The clamp is defect 1 of §1.9.
-- *x₂.* x₂ = 1 + max over rows of (‖x‖² − 1)·(1 + 10⁻⁹) + 10⁻¹², and never below 1 + 10⁻¹², from the f16 rows in f64.
-- *The threshold.* `sorted_range2` puts 10⁻⁹ on the threshold as well as widening the key interval, whereas this
-  section mentioned only the widening.
-- *The single anchor.* The query uses one anchor, the nearest, for every cluster, and the remark ρ_⊥ = √(1 − β²) needs
-  ‖p̂‖ = 1 and β = q·p̂ exactly, which floating point does not give. This is why Proposition 1.7.1 is stated for any p̂ and
-  β, and why the rounding of ρ_⊥ matters (defect 2).
-- *e_inv.* e_inv = (the computed Frobenius defect of V·X)·(1 + 10⁻⁶) + 10⁻¹² (`crates/liminal/src/v2/mod.rs` line 747), where X
-  is the computed inverse. It does not bound the rounding of z̃ = fl(X·r) or of the defect itself. The referee
-  estimates that rounding, with standard bounds, at up to about 5·10⁻¹⁰ relative at n = 768 and condition 227, and
-  typically far less [model]. The +10⁻⁹ in `NuCut`'s E_α (q.rs line 654) and the 4·10⁻⁶ in the levels' fixed term
-  (q.rs line 574) absorb it, but no source says so. It belongs with the gap named in 1.2.3 (§1.9, defect 7).
-- *The centre's 8 bits.* They have no effect on soundness, because the key, q·m and p̂·m̂ all use the same stored centre
-  and the same m̂ = m/‖m‖ in f64.
+  `Index2::lo`), and not in 2 bytes each as this section said before (Editor's query 15). Each is the exact f64
+  extreme moved outward by 10⁻⁹ and then rounded outward to the grid (`bound_up`, `bound_down` in
+  `crates/liminal/src/v2/mod.rs`). The f32 screen in `support_bounds`, which recomputes in f64 every row within twice
+  the f32 error of the f32 extreme, is argued correctly for unit anchors and any summation order; the referee found no
+  error in it.
+- *The key and DA.* `rows_of` (`crates/liminal/src/v2/mod.rs` line 1583) computes â = x·m̂ in f64 from the f16 row and
+  the f64 direction m̂ = m/‖m‖ of the stored centre, stores round(clamp(â, −1, 1)·32767) as an i16 (line 1589), and
+  sorts the cluster by (stored key, row). DA = 0.5/32767 + 10⁻⁷ is half the key's quantum plus 10⁻⁷, whereas this
+  chapter's earlier text called δ_â the quantum. The clamp is §1.9, defect 1.
+- *x₂* = 1 + max over rows of (‖x‖² − 1)·(1 + 10⁻⁹) + 10⁻¹², and never below 1 + 10⁻¹², from the f16 rows in f64.
+- *The sorted range.* `sorted_range2` (q.rs line 715) solves U ≥ t and L < t in the closed forms of Lemma 1.7.3
+  (`sup_set`, `inf_set`, `isect`) and takes
 
-Measured effects of the cut and the range [measured]:
+      J_U = cl{U₁ ≥ t − 10⁻⁹} ∩ cl{U₂ ≥ t − 10⁻⁹},    J_L = cl{L₁ < t + 10⁻⁹} ∩ cl{L₂ < t + 10⁻⁹},    δ_â = DA + 10⁻⁹,
+
+  so it puts 10⁻⁹ on the threshold as well as widening the key interval. It then finds the rows whose stored key lies
+  in J_U⁺ and in J_L⁺ with two `partition_point` calls each. Lemma 1.7.4 then applies under two hypotheses that the code
+  does not secure in every case: |ã − â| ≤ DA, which the clamp of the key breaks (§1.9, defect 1), and the outward
+  rounding of the bounds' constants, which the square roots of cancelling differences break (§1.9, defect 2).
+- *The norm sort.* `NuCut` takes the tighter of the bounds for three values of α, α ∈ {qv·mv/‖mv‖², q·m/‖m‖², 0} (q.rs
+  line 634, with qv and mv the query and centre in the group's coordinates). The index as measured sorts by the stored
+  key ã: `research/dual-basis-prototype/REPORT.md` §7 lists the ν-sort as not run natively, and `design/system.md` does
+  not use it. With it, the support table and its anchors could be dropped.
+- *e_inv* does not bound the rounding of z̃, so the hypothesis ‖ε‖ ≤ e_inv‖r‖ of Proposition 1.7.5 is not
+  established as a bound (§1.9, defect 7).
+- *The centre's 8 bits* have no effect on soundness, because the key, q·m and p̂·m̂ all use the same stored centre and
+  the same m̂ = m/‖m‖ in f64.
+
+*Measured* [measured]. The cut and the range decide many rows for in-distribution queries and few for OOD ones; the
+support table matters, and the norm sort does about as well as the table.
 
 - In the index at a 1% answer, the candidates are 22% of rows for in-distribution queries and 95% for OOD queries
   (`design/system.md` §2.2).
-- In the native version 2 prototype, the share of items touched after the cut and the range was 13 / 22 / 47 / 84% for
-  item queries and 75 / 83 / 94 / 99.6% for text at answers of 0.01 / 0.1 / 1 / 5%, the same in every basis variant
-  (`research/dual-basis-prototype/REPORT.md` §3, 200 item and 369 text queries). See Editor's query 3.
-- With exact coordinates (`research/groupings/REPORT.md` §3.1, `scripts/measure.py`, K = 1,000), the sorted range on â alone left
-  80.2 / 86.6 / 95.6 / 99.7% of rows undecided for text and 30.9 / 44.8 / 72.7 / 97.7% for items; adding the support
-  table with 1,000 anchors left 74.8 / 82.7 / 94.1 / 99.6% and 13.8 / 23.2 / 47.8 / 84.2%. An oracle that knew each
-  cluster's exact extremes would leave 0.97 / 3.32 / 15.1 / 44.8% and 0.66 / 1.57 / 6.54 / 28.3%.
-- The table depends on the ratio of anchors to clusters. For item queries at 1M, rows touched rose from
-  12.9 / 20.6 / 38.9 / 76.0% with 1,000 anchors to 27.6 / 39.9 / 59.8 / 96.3% with the range alone, and at the
-  0.01% answer every centre was opened with 16 anchors or fewer (68% with 1,000) (`research/design-review/REPORT.md` §1.3,
-  `e1_anchors.py`). The review conjectures that 16–64
-  anchors is the regime comparable to 10⁹ rows [conjecture].
-- Sorting by the norm of Proposition 1.7.5 left 61.1 / 70.8 / 85.7 / 97.0% of rows for text and
-  13.3 / 22.1 / 47.0 / 83.8% for items under the data-only fit, with nothing read per member and no table
-  (`research/groupings/REPORT.md` §3.3, numpy, exact coordinates).
+- In the native version 2 prototype, the share of rows touched after the cut and the range was 13 / 22 / 47 / 84% for
+  in-distribution queries (corpus rows) and 75 / 83 / 94 / 99.6% for OOD ones (text prompts) at answers of
+  0.01 / 0.1 / 1 / 5%, the same in every basis variant (`research/dual-basis-prototype/REPORT.md` §3, 200 and 369
+  queries). See Editor's query 3.
+- With exact coordinates (`research/groupings/REPORT.md` §3.1, `scripts/measure.py`, K = 1,000), the sorted range on â
+  alone left 80.2 / 86.6 / 95.6 / 99.7% of rows undecided for OOD queries (text prompts) and 30.9 / 44.8 / 72.7 / 97.7%
+  for in-distribution ones (corpus rows); adding the support table with 1,000 anchors left 74.8 / 82.7 / 94.1 / 99.6%
+  and 13.8 / 23.2 / 47.8 / 84.2%. An oracle that knew each cluster's exact extremes would leave
+  0.97 / 3.32 / 15.1 / 44.8% and 0.66 / 1.57 / 6.54 / 28.3%.
+- The table depends on the ratio of anchors to clusters. For in-distribution queries (corpus rows) at 1M, rows touched
+  rose from 12.9 / 20.6 / 38.9 / 76.0% with 1,000 anchors to 27.6 / 39.9 / 59.8 / 96.3% with the range alone, and at
+  the 0.01% answer every centre was opened with 16 anchors or fewer (68% with 1,000) (`research/design-review/REPORT.md`
+  §1.3, `e1_anchors.py`). The review conjectures that 16–64 anchors is the regime comparable to 10⁹ rows [conjecture].
+- Sorting by the norm of Proposition 1.7.5 left 61.1 / 70.8 / 85.7 / 97.0% of rows for OOD queries (text prompts) and
+  13.3 / 22.1 / 47.0 / 83.8% for in-distribution ones (corpus rows) under the data-only fit, with nothing read per row
+  and no table (`research/groupings/REPORT.md` §3.3, numpy, exact coordinates).
 
-### 1.8 What a grouping and a group summary can buy
+### 1.8 What cluster-level information can buy
 
-The cluster-level steps of §1.7 decide whole groups of items from shared data. The results of this section bound how
-much any such sharing can buy, and they explain why the design decides items one by one.
+The steps of §1.7 decide rows from information shared by a cluster: a representative direction, a label, extremes.
+This section bounds what any such sharing can buy. One representative leaves a slack that is the product of two
+distances, neither of which can be made small (Proposition 1.8.1). A label is worth at most log₂K bits per row
+(Proposition 1.8.2), and a summary shared by many rows is worth its bits divided among them (chapter 2's Corollary 2.4).
+Letting the query choose among summaries gains at most a term growing as √(ln A) (Proposition 1.8.3). This is why the
+index decides rows one by one, from per-row codes.
 
-**Proposition 1.8.1** (one representative; `research/groupings/REPORT.md` §2.1). [proved, unrefereed] For unit q, x and p with
-φ_q = ∠(q, p) and φ_x = ∠(x, p), and n ≥ 3, the tightest interval for q·x that depends on φ_q and φ_x alone is
+**Proposition 1.8.1** (one representative). [proved, unrefereed] For unit q, x and p with φ_q = ∠(q, p) and
+φ_x = ∠(x, p), and n ≥ 3, the tightest interval for q·x that depends on φ_q and φ_x alone is
 [cos(φ_q + φ_x), cos(φ_q − φ_x)], of width 2 sin φ_q sin φ_x.
 
 *Proof.* Write q = cos φ_q·p + sin φ_q·u and x = cos φ_x·p + sin φ_x·v with u, v unit vectors orthogonal to p. Then
 q·x = cos φ_q cos φ_x + sin φ_q sin φ_x·(u·v), and for fixed u the product u·v takes every value in [−1, 1] as v
 ranges over the unit sphere of p^⊥. ∎
 
-Lemma 2.7 of chapter 2 is the same result from the same source; its Editor's query 7 discusses the case n = 2.
+The annulus bound of Lemma 1.7.2 is this proposition with p = m̂. Its slack is the product of the query's distance from
+the representative and the row's. Neither factor can be made small: the row's distance falls only as K^(−0.053) as the
+clusters get finer (after Proposition 1.8.2 below), and the query's needs a representative near every fresh query,
+which an OOD query does not have. Lemma 2.7 of chapter 2 is the same result.
 
-The annulus bound is this proposition with p = m̂. The slack is the product of the query's distance from the
-representative and the member's, and `research/groupings/REPORT.md` §2.1 argues that neither factor can be made small: the member's
-distance falls only as K^(−0.053) (after Proposition 1.8.2 below), and the query's needs a representative near a fresh query.
-
-**Proposition 1.8.2** (a grouping is worth at most log₂K bits per item; Proposition 1 of `research/groupings/REPORT.md` §2.2).
-[proved, unrefereed] Let x have a density, let V₁, …, V_K be a partition of space with fixed centres m_j, and let
-r = x − m_j for x ∈ V_j, with j the cell label. Hold the law of Δ fixed, Gaussian and independent of x, and write
-x′ = Σ_Q^½x. For any encoder of r with message **c** and any sound certificate, for every k-dimensional subspace S,
+**Proposition 1.8.2** (a grouping is worth at most log₂K bits per row). [proved, unrefereed] Let x have a density, let
+V₁, …, V_K be a partition of space with fixed centres m_j, and let r = x − m_j for x ∈ V_j, with j the cell label. Hold
+the law of Δ fixed, Gaussian and independent of x, and write x′ = Σ_Q^½x. For any encoder of r with message **c** and
+any sound certificate, for every k-dimensional subspace S,
 
     E h ≥ E‖g_k‖ · ω_k^(−1/k) · exp((H(P_S x′) − H(j) − H(**c** | j))/k),    with H(j) ≤ ln K,
 
-where H(P_S x′) is a differential entropy in nats, as in chapter 2.
+where P_S is the orthogonal projection onto S, H(P_S x′) a differential entropy in nats, g_k a standard Gaussian vector
+in ℝᵏ and ω_k the volume of the unit ball of ℝᵏ, as in chapter 2.
 
-*Proof.* Apply Theorem 1 of the consolidated proofs (Theorem 2.2 of chapter 2, [proved, refereed]) within each cell.
-Given j, r′ is a translate of x′, so H(P_S r′ | j) = H(P_S x′ | j) = H(P_S x′) − I(P_S x′; j) ≥ H(P_S x′) − H(j). Average
-over j and use the convexity of exp. ∎
+*Proof.* Apply chapter 2's Theorem 2.2 [proved, refereed] within each cell. It states that for r′ = Σ_Q^½r with
+P_S r′ of differential entropy H_S, and Δ = Σ_Q^½g with g standard Gaussian and independent of r, every encoder and
+sound certificate have E h ≥ E‖g_k‖·ω_k^(−1/k)·exp((H_S − H(**c**))/k). Given j, r′ is a translate of x′, so
+H(P_S r′ | j) = H(P_S x′ | j) = H(P_S x′) − I(P_S x′; j) ≥ H(P_S x′) − H(j). Average over j and use the convexity of
+exp. ∎
 
-Proposition 2.8 of chapter 2 is the same result from the same source, with the reading of "hold the law of Δ fixed"
-set out in its Editor's query 14.
-
-The label therefore enters the floor exactly as the bit budget B does: any K-way grouping, by any rule, lowers the
-floor by at most the factor K^(−1/k). `research/groupings/REPORT.md` reads the measured radius law, residual ∝ K^(−0.053), as this
+So the label enters the floor exactly as the bit budget B does: any K-way grouping, by any rule, lowers the floor by at
+most the factor K^(−1/k). `research/groupings/REPORT.md` reads the measured radius law, residual ∝ K^(−0.053), as this
 statement with k ≈ 19. A k-means partition of N ≫ K points fits the hypothesis of fixed centres up to the dependence of
-a centre on one member, which is of order one over the group size.
+a centre on one member, which is of order one over the group size. Proposition 2.8 of chapter 2 is the same result,
+with the reading of "hold the law of Δ fixed" set out in its Editor's query 14.
 
-A summary of B_s bits shared by N_g items with independent residuals is worth at most B_s/N_g bits per item (Corollary 2
-of the consolidated proofs, which is Corollary 2.4 of chapter 2, [proved, refereed]). The referee added that the independence is needed, because
-near-duplicates let a shared message inform every item (`research/proofcheck/REFEREE.md`, "Fixes to the floor").
+A summary of B_s bits shared by N_g rows with independent residuals is worth at most B_s/N_g bits per row: chapter 2's
+Corollary 2.4 [proved, refereed] gives the floor of Corollary 2.3 with B replaced by B + B_s/N_g. The independence is
+needed, because near-duplicates let a shared message inform every row.
 
-**Proposition 1.8.3** (summaries the query chooses; Proposition 2 of `research/groupings/REPORT.md` §2.3). [proved, unrefereed]
-Let the query choose a = a(Δ) among A read sets, the choice not depending on the data. Under read set a, let w_a(g) be
-half the width, in direction g, of the set of residuals consistent with everything read, in the coordinates
-r′ = Σ_Q^½r, with Δ = Σ_Q^½g and g standard Gaussian. Let every residual satisfy ‖r‖ ≤ ν. Then
+**Proposition 1.8.3** (summaries the query chooses). [proved, unrefereed] Let the query choose a = a(Δ) among A read
+sets, the choice not depending on the data. Under read set a, let w_a(g) be half the width, in direction g, of the set
+of residuals consistent with everything read, in the coordinates r′ = Σ_Q^½r, with Δ = Σ_Q^½g and g standard Gaussian.
+Let every residual satisfy ‖r‖ ≤ ν. Then
 
     E w_{a(g)}(g) ≥ min_a E w_a(g) − ν·√(2·λ_max(Σ_Q)·ln A),
 
@@ -1194,47 +1319,79 @@ E Φ_{a(g)}(g) ≥ E min_a Φ_a(g) ≥ min_a EΦ_a − L√(2 ln A). ∎
 Each min_a E w_a is bounded below by the floor at the rate read under a. When offsets spread over D directions, the
 correction is the Cauchy–Schwarz slack times √(2 ln A / D), which is the cosine of the angle to the nearest of A random
 anchors, so an anchor table helps only when ln A is comparable to D. On this data the statement is weak: λ_max(Σ_Q) is
-18% of the trace for text (`offsets.py`), so the correction exceeds the slack at A = 1,000. The proposition does not
-cover choices that depend on bits already read. Proposition 2.9 of chapter 2 is the same result from the same source.
+18% of the trace for the OOD queries (text prompts; `offsets.py`), so the correction exceeds the slack at A = 1,000.
+The proposition does not cover choices that depend on bits already read. Proposition 2.9 of chapter 2 is the same
+result.
 
-**Remark 1.8.4** (why cluster extremes are the wrong target; `research/groupings/REPORT.md` §2.5). [model] A group is cut only when
-its largest member clears the threshold by the slack, and for Gaussian scores the largest of about 1,000 members sits
-more than three within-group standard deviations above the group mean. A member is decided when its own score clears.
-Certifying a group's extremes to ±δ therefore asks for more precision than deciding its members one by one, and an
-oracle's count of undecided groups is neither a floor nor a target for a scheme that reads per member.
+**Remark 1.8.4** (why cluster extremes are the wrong target). [model] A group is cut only when its largest member clears
+the threshold by the slack, and for Gaussian scores the largest of about 1,000 members sits more than three
+within-group standard deviations above the group mean. A member is decided when its own score clears. Certifying a
+group's extremes to ±δ therefore asks for more precision than deciding its members one by one, and an oracle's count of
+undecided groups is neither a floor nor a target for a scheme that reads per member.
 
-Measured effects [measured] (`research/groupings/REPORT.md` §§3.1–3.2, numpy, 1M, K = 1,000, PCA bases, % of items not decided at
-answers of 0.01 / 0.1 / 1 / 5%):
+*Status and sources.*
+
+- Proposition 1.8.1: `research/groupings/REPORT.md` §2.1, which also argues that neither factor of the slack can be made
+  small. Chapter 2's Editor's query 7 discusses the case n = 2.
+- Proposition 1.8.2: Proposition 1 of `research/groupings/REPORT.md` §2.2. Theorem 2.2 is Theorem 1 of the consolidated
+  proofs.
+- Corollary 2.4 is Corollary 2 of the consolidated proofs. The referee added that the independence is needed
+  (`research/proofcheck/REFEREE.md`, "Fixes to the floor").
+- Proposition 1.8.3: Proposition 2 of `research/groupings/REPORT.md` §2.3.
+- Remark 1.8.4: `research/groupings/REPORT.md` §2.5.
+- Propositions 1.8.2 and 1.8.3 are short proofs that no referee has checked; `research/groupings/REPORT.md` §5 says
+  the same of its Propositions 1–3, the third of which is Proposition 1.3.1.
+
+*Measured* [measured] (`research/groupings/REPORT.md` §§3.1–3.2, numpy, 1M, K = 1,000, PCA bases, % of rows not
+decided at answers of 0.01 / 0.1 / 1 / 5%). Shared summaries decide far fewer rows than the same bytes spent per row.
 
 - An idealised group summary that knows the exact extremes in a group's first 64 local coordinates leaves
-  89.0 / 93.9 / 98.9 / 99.9% for text and 32.9 / 49.9 / 78.4 / 98.6% for items, while the same 64 coordinates held per
-  member leave 15.9 / 24.1 / 45.1 / 72.4% and 0.51 / 2.12 / 12.1 / 44.5%. Block norms alone as a summary leave
-  99.9–100% for text.
-- Finer groups do not pay. Going from 1,000 to 15,880 groups (4 more bits of label) saved a text query 4.5 of 45
-  coordinates per item at the 0.01% answer and cost 11.4 coordinates per item in centres; across 1,000 to 58,750 groups
+  89.0 / 93.9 / 98.9 / 99.9% for OOD queries (text prompts) and 32.9 / 49.9 / 78.4 / 98.6% for in-distribution ones
+  (corpus rows), while the same 64 coordinates held per member leave 15.9 / 24.1 / 45.1 / 72.4% and
+  0.51 / 2.12 / 12.1 / 44.5%. Block norms alone as a summary leave 99.9–100% for OOD queries.
+- Finer groups do not pay. Going from 1,000 to 15,880 groups (4 more bits of label) saved an OOD query 4.5 of 45
+  coordinates per row at the 0.01% answer and cost 11.4 coordinates per row in centres; across 1,000 to 58,750 groups
   the rms residual fell from 0.3765 to 0.3034, as K^(−0.053).
-- A text query's scores had standard deviation 0.040 (0.020 within groups), against a plain Cauchy–Schwarz slack of
-  0.296 and a block slack of 0.250 with a threshold 0.074–0.200 above the median, and 75% of a text query's score
-  variance lay between groups (84% for items).
+- An OOD query's scores (text prompts) had standard deviation 0.040 (0.020 within groups), against a plain
+  Cauchy–Schwarz slack of 0.296 and a block slack of 0.250 with a threshold 0.074–0.200 above the median, and 75% of
+  an OOD query's score variance lay between groups (84% for in-distribution queries).
 
 ## After the two parts
 
 ### 1.9 Open defects of the build
 
-This section lists the defects that the two referees of the program's kernel track found in the code at commit
-8c0b316f9 (`program/kernel/referee-range.md`, `program/kernel/referee-kernel.md`), and one that the partition
-experiment found in the build's grouping (`program/partition/experiment/RESULTS.md`). The first seven are [model]:
-they rest on the referees' reading of the code at commit 8c0b316f9 and, for defects 1, 2, 3 and 5, on float64 or
-numpy transcriptions of it, and none was reproduced in a binary. In each transcription the referee rewrote the named
-Rust functions in Python by reading the code, ran them in float64 on small synthetic indexes or on synthetic inputs to
-one routine, and compared the decisions with exact scores in rational arithmetic; the binary's summation order and lane
-order were not reproduced. Defects 4 and 6 come from reading the code alone, and defect 7 from an estimate with
-standard rounding bounds. Defect 8 is [measured]. Verify mode cannot reach the first
-two in the cut and the sorted range, because it compares answers with brute force but takes its thresholds from answer
-sizes (`referee-range.md`, "Not settled without the binary or the data", item 2). The kernel referee names a verify
-run on a purpose-built index that could confirm defect 1 in the certificate, though a zero there would not clear it
-(entry 1 below). All eight were passed to the implementing
-session on 21 November 2026. None is repaired at commit 8c0b316f9.
+The referees of the program's kernel track found seven places where the code does not secure a hypothesis of this
+chapter's statements, or not in every case, and the partition experiment found an eighth, in the grouping. The table
+summarises them; each entry gives what the code does, the breaking input, the proposed repair and what would settle it
+on a binary.
+
+*Which code.* Defects 1–7 describe the code at commit 8c0b316f9, which the referees read
+(`program/kernel/referee-range.md`, `program/kernel/referee-kernel.md`); file paths are given in today's layout, and
+line numbers are those of that commit (Editor's query 22 records what has changed since). Defect 8 is from
+`program/partition/experiment/RESULTS.md`. All eight were passed to the implementing session on 21 November 2026. None
+is repaired at commit 8c0b316f9.
+
+*Evidence.* Defects 1–7 are [model]: they rest on the referees' reading of the code at commit 8c0b316f9 and, for
+defects 1, 2, 3 and 5, on float64 or numpy transcriptions of it, and none was reproduced in a binary. In each
+transcription the referee rewrote the named Rust functions in Python by reading the code, ran them in float64 on small
+synthetic indexes or on synthetic inputs to one routine, and compared the decisions with exact scores in rational
+arithmetic; the binary's summation order and lane order were not reproduced. Defects 4 and 6 come from reading the code
+alone, and defect 7 from an estimate with standard rounding bounds. Defect 8 is [measured]. Verify mode cannot reach the
+first two in the cut and the sorted range, because it compares answers with brute force but takes its thresholds from
+answer sizes (`referee-range.md`, "Not settled without the binary or the data", item 2). The kernel referee names a
+verify run on a purpose-built index that could confirm defect 1 in the certificate, though a zero there would not clear
+it (entry 1 below).
+
+| Defect | What it can break | Seen on a real index? | Proposed repair |
+|---|---|---|---|
+| 1. The key clamp | the cut, the sorted range, the norm sort and the certificate, for rows with x·m̂ > 1 + DA | No: no such row on eight built indexes | add each cluster's largest clamp excess to its key allowance (the owner's decision) |
+| 2. The square root of a cancelling difference | the cut and the sorted range, when ρ_⊥ or the norms of q_m and (q_⊥)_m are near 0, as for a query equal to a centre | Not tested; verify mode cannot reach it | add the rounding error before the square root |
+| 3. The missing unit-count guard | the two-word compare, for schedules of 128 units or more | No: shipped schedules have at most 64 units | assert at most 127 (or 64) units, or refuse such a schedule at build |
+| 4. The NaN threshold | a threshold query with t = NaN takes in every row whose margin is not the sentinel | Not run | clamp so that NaN goes to TMAX, or refuse a NaN threshold |
+| 5. The m·r allowance | the certificate's fixed term, when \|α\|·‖m‖ > 23 | Not measured | DA = 0.5/32767 + 3·10⁻⁷ |
+| 6. The table cache keyed by level only | integer tables with the wrong step | Unreachable | assert that a cached table's step is σ |
+| 7. e_inv does not bound the rounding of z̃ | the hypothesis of Lemma 1.2.2 and Proposition 1.7.5; absorbed by margins no source names | No breaking input | none in the report; the editor's reading: write the absorbing argument, or add the rounding to e_inv |
+| 8. Groups with fewer rows than the dimension | bytes read, not soundness | Yes, on a 200k sample | none in the source; the editor's reading: a floor of 3n fit rows a group |
 
 1. **The key clamp** (`referee-range.md` F1, F2, F6, F7; `referee-kernel.md` §3e (b), finding K3). The two referees
    found this defect independently.
@@ -1391,7 +1548,7 @@ session on 21 November 2026. None is repaired at commit 8c0b316f9.
      200 B at w* = 0.06, against a mean of 36 B, which by itself adds about 0.7 B to the mean. Build seed 2 made two
      groups of one cell each, with 1 and 3 fit rows. Over groups of at least 3n fit rows, the seed spread of the coding
      score falls from 1.08 B to about 0.6 B. The defect costs bytes and not soundness, because every bound of this
-     chapter holds for any basis (§1.3, "The fit as built").
+     chapter holds for any basis (§1.3, As built).
    - *Repair proposed.* `RESULTS.md` proposes none for the build. Its experiments B and C hold a floor of 3n = 2,304
      fit rows a group, B by refusing moves out of a smaller group and C by reverting them; the editor's reading is that
      such a floor in `fit.py` would be one repair.
@@ -1399,7 +1556,7 @@ session on 21 November 2026. None is repaired at commit 8c0b316f9.
      1M index's fit show whether any group there has fewer than n rows.
 
 A further precondition that the code does not assert, the largest decoded coordinate value behind e_fl, is recorded
-after 1.2.3; the kernel referee did not list it as a finding.
+in §1.2's As built; the kernel referee did not list it as a finding.
 
 ### 1.10 Prior work
 
@@ -1424,7 +1581,7 @@ survey read in full is tagged [cited]; one known from an abstract, a summary or 
 
 The numbers refer to the bibliography of `theory/related-work.md`. The survey judged the following parts new or partly new: the
 weighting of a stored norm by query offsets applied to the quantisation error of every prefix of a nested code, with
-outward-rounded log-grid scalars charged in the rate; a mixture of item and text queries applied to the allocation and
+outward-rounded log-grid scalars charged in the rate; a mixture of in-distribution and OOD queries (corpus rows and text prompts) in the fit of the allocation and
 certificate weights of an exact method; and, as "possibly new and small", the concave-above, convex-below lemma behind
 Lemma 1.7.4. It found no single prior scheme carrying deterministic certificates in its first levels and randomised ones
 after. The Lloyd–Max quantiser of §1.5 and the matrix geometric mean of §1.3 are used in the sources without a
@@ -1432,38 +1589,41 @@ citation.
 
 ### Open
 
-- Propositions 1.3.1, 1.8.2 and 1.8.3 are short proofs that no referee has checked (`research/groupings/REPORT.md` §5 says the same
-  of Propositions 1–3). Chapter 2's Propositions 2.8 and 2.9 are the same results and share this status. The earlier,
-  exact-key form of Lemma 1.7.4, which is Lemma 4.10 of chapter 4 in its annulus case, has now been checked by the
-  referee of the cluster cut and found correct (§1.7); the restatements of §1.7 (Proposition 1.7.1, Lemmas 1.7.2, 1.7.3
-  and 1.7.4, Proposition 1.7.5) are that referee's own and await a referee.
-- The statements of §1.6 as built (Lemmas 1.6.2 and 1.6.3, Theorem 1.6.4, Propositions 1.6.7 and 1.6.8) are the kernel
-  referee's own proofs, with float constants counted by hand, and await a referee. The extension of Proposition 1.6.7
-  from 64 to 127 units is a sketch whose ranges no source writes (Editor's query 20).
-- The floating-point allowances of the f32 certificate (§1.2, 1.2.3: e_fl, `edet`, `fl` and the constant 4·10⁻⁶), the
-  float32 rounding bound of the full-vector step and the two-norm bound of Proposition 1.2.5 need written proofs. The
-  integer kernel's own allowances (thresholds, margins, tables) are now argued in §1.6, and parts of e_fl and h_fix
-  are argued after 1.2.3 under conditions the code does not assert.
-- The eight defects of §1.9 are open at commit 8c0b316f9.
-- The ν-sort of Proposition 1.7.5 has not been run natively. It would remove the support table, whose size and anchor
-  ratio at 10⁹ rows are unresolved (`research/design-review/REPORT.md` §1.3), and the atomic widening of the table on insert.
-- Two measures of the dual basis's zero-bit slack disagree (for text with the data-only fit, 0.232 → 0.228 for the
-  plain ball in `research/dual-basis-prototype/REPORT.md` §6 against 0.250 → 0.213 for the block bound in `research/groupings/REPORT.md` §3.3) and have
-  not been reconciled.
-- One Σ_Q serves every group and one ridge value was tried (`research/groupings/REPORT.md` §5, `research/dual-basis-prototype/REPORT.md` caveats). The
-  text evidence for the mixed fit is optimistic, because test and training prompts came from the same templates
-  (`research/design-review/REPORT.md` §1.6).
-- No floor is proved for the real data (§1.5). The deterministic code's remaining gap to the rate–distortion bound
-  (1.13–1.46 per coordinate, 1.1–1.25 against entropy coding at deep levels) is untouched; lattice and trellis codes
-  are not built, and entropy coding in randomised blocks (about 3% on text) is not table-decodable.
-- Proposition 1.8.3 does not cover summaries chosen from bits already read, and it is numerically weak on this data.
-- The sorted-range lemma does not transfer to non-unit vectors or to L2 distance, where the bound on the part of x
-  orthogonal to m̂ changes (`research/design-studies/surge/stage2-design.txt` §1.8(b)); the fixed-point definition of similarity on
-  stored integers asked for in `research/design-review/REPORT.md` §1.10 is covered for unit f16 rows only through x₂.
-- Prior art for the matrix-geometric-mean metric has been searched by the program's librarian. Proposition 1.3.1 is
-  Theorem 2 of Bhatia, Jain and Lim (§1.3, [cited]; `program/floors/referee/referee-extensions.md`, B1), and no
-  search, quantisation or sketching paper was found that uses the metric (`program/library/theory.md`, item 2;
-  [cited, unchecked]; chapter 6 §6.4).
+- *Unrefereed proofs.* Propositions 1.3.1, 1.8.2 and 1.8.3 are short proofs that no referee has checked
+  (`research/groupings/REPORT.md` §5 says the same of Propositions 1–3), and chapter 2's Propositions 2.8 and 2.9, the
+  same results, share this status. The restatements of §1.7 (Proposition 1.7.1, Lemmas 1.7.2, 1.7.3 and 1.7.4,
+  Proposition 1.7.5) are the range referee's own and await a referee; that referee found the earlier, exact-key form of
+  Lemma 1.7.4 (Lemma 4.10 of chapter 4 in its annulus case) correct.
+- *The kernel as built.* The statements of §1.6 as built (Lemmas 1.6.2 and 1.6.3, Theorem 1.6.4, Propositions 1.6.7
+  and 1.6.8) are the kernel referee's own proofs, with float constants counted by hand, and await a referee. The
+  extension of Proposition 1.6.7 from 64 to 127 units is a sketch whose ranges no source writes (Editor's query 20).
+- *Unwritten allowances.* The floating-point allowances of the f32 certificate (1.2.3: e_fl, `edet`, `fl` and the
+  constant 4·10⁻⁶), the float32 rounding bound of the full-vector step and the two-norm bound of Proposition 1.2.5 need
+  written proofs. The integer kernel's own allowances (thresholds, margins, tables) are argued in §1.6, and parts of
+  e_fl and h_fix are argued in §1.2's As built under conditions the code does not assert.
+- *Defects.* The eight defects of §1.9 are open at commit 8c0b316f9.
+- *The ν-sort* of Proposition 1.7.5 has not been run natively. It would remove the support table, whose size and anchor
+  ratio at 10⁹ rows are unresolved (`research/design-review/REPORT.md` §1.3), and the atomic widening of the table on
+  insert.
+- *Zero-bit slack.* Two measures of the dual basis's zero-bit slack disagree (for OOD queries (text prompts) with the
+  data-only fit, 0.232 → 0.228 for the plain ball in `research/dual-basis-prototype/REPORT.md` §6 against
+  0.250 → 0.213 for the block bound in `research/groupings/REPORT.md` §3.3) and have not been reconciled.
+- *The fit.* One Σ_Q serves every group and one ridge value was tried (`research/groupings/REPORT.md` §5,
+  `research/dual-basis-prototype/REPORT.md` caveats). The evidence on OOD queries for the mixed fit is optimistic,
+  because test and training prompts came from the same templates (`research/design-review/REPORT.md` §1.6).
+- *The floors.* No floor is proved for the real data (§1.5). The deterministic code's remaining gap to the
+  rate–distortion bound (1.13–1.46 per coordinate, 1.1–1.25 against entropy coding at deep levels) is untouched;
+  lattice and trellis codes are not built, and entropy coding in randomised blocks (about 3% on text) is not
+  table-decodable.
+- *Chosen summaries.* Proposition 1.8.3 does not cover summaries chosen from bits already read, and it is numerically
+  weak on this data.
+- *Other similarities.* The sorted-range lemma does not transfer to non-unit vectors or to L2 distance, where the bound
+  on the part of x orthogonal to m̂ changes (`research/design-studies/surge/stage2-design.txt` §1.8(b)); the fixed-point
+  definition of similarity on stored integers asked for in `research/design-review/REPORT.md` §1.10 is covered for unit
+  f16 rows only through x₂.
+- *Prior art for the metric.* The program's librarian has searched it. Proposition 1.3.1 is Theorem 2 of Bhatia, Jain
+  and Lim (§1.3, [cited]; `program/floors/referee/referee-extensions.md`, B1), and no search, quantisation or sketching
+  paper was found that uses the metric (`program/library/theory.md`, item 2; [cited, unchecked]; chapter 6 §6.4).
 
 ### Editor's queries
 
@@ -1495,7 +1655,7 @@ citation.
    reads as the usual arrangement for q·m̂ > 0, and the editor has not checked whether in rows can lie on both sides in
    other cases.
    *Settled, 21 November 2026,* by `program/kernel/referee-range.md` (F2 and "Verdicts"). In rows can lie at either
-   end, and so can out rows: in the referee's model the decided rows took every arrangement listed after Lemma 1.7.4,
+   end, and so can out rows: in the referee's model the decided rows took every arrangement listed in §1.7's Status and sources,
    OuO, IuI and IuO among them [model]. The description in `design/system.md` §2.2 is wrong in general, and Lemma 1.7.4 now
    says that it does not fix the ends. The referee's rule for the annulus bound alone is given after Lemma 1.7.4
    [sketch: gap named]. `design/system.md` itself is unchanged.
@@ -1515,7 +1675,7 @@ citation.
 10. `research/origins/DESIGN.md` §2 describes a 1-byte error norm per level and a level-0 norm byte; `design/system.md` and `research/per-item-code/REPORT.md`
     describe a 4-bit norm code per level and no level-0 norm. This chapter follows `design/system.md`, which follows the code.
     *Note, 21 November 2026:* the kernel referee's reading of the code (`program/kernel/referee-kernel.md` §1 and §4:
-    margins for norm codes n < 15, with code 15 the escape) agrees with `design/system.md`. The point about `research/origins/DESIGN.md`
+    margins for norm codes c_ν < 15, with code 15 the escape) agrees with `design/system.md`. The point about `research/origins/DESIGN.md`
     stands.
 11. Proposition 1.1.3(a) is refereed for α = q·m/‖m‖² in the randomised setting of `research/design-studies/surge/level0/REPORT.txt`. The
     index computes a different α, a least-squares coefficient in the weighted coordinates, which Lemma 1.1.1 makes sound at
@@ -1526,7 +1686,7 @@ citation.
     PCA basis with the mixed fit (`research/groupings/tables/bases.txt`), while dualproto's own 0.232 → 0.228 is for the data-only
     fit; the like-for-like block figure is 0.250 → 0.213. The two measures still differ (plain ball against block-by-block
     bound, quantised against exact coordinates), but part of the apparent disagreement was a mismatched comparison.
-13. Proposition 1.7.5 is stated here in the stored-basis quantities that `NuCut` uses (‖z̃‖, ‖V_qᵀΔ‖ and the basis term
+13. Proposition 1.7.5 is stated here in the stored-basis quantities that `NuCut` uses (‖z̃‖, ‖VᵀΔ‖ and the basis term
     E), because the exact-coordinate form of `research/groupings/REPORT.md` §3.3 omits the basis rounding that Lemma 1.2.2 requires of
     the built index. The proof combines Lemmas 1.1.1 and 1.2.2 and Cauchy–Schwarz; no source writes it out, and the tag is
     kept at [proved, unrefereed]. The code also takes the tighter of the bounds for three values of α, which is sound
@@ -1541,24 +1701,24 @@ citation.
 14. The built kernel (comment at `crates/liminal/src/v2/kern.rs` lines 386–404, and `q.rs` where `int_thresholds` is called)
     differs from the design of `research/design-studies/surge/integer-kernel.txt` §1.3 in two places. It uses the signed remainder,
     −B_ℓ in the IN margin and +B_ℓ in the OUT margin, which the proof of Theorem 1.6.4 covers. It also applies the dial
-    to the OUT side only (K_in carries h_fix and R_in carries w_ℓ(n) + e_fl without ψ), so for ψ ≠ 1 the built IN test
+    to the OUT side only (K_in carries h_fix and R_in carries w_ℓ(c_ν) + e_fl without ψ), so for ψ ≠ 1 the built IN test
     is that of ψ = 1. Neither change is in a written source, and neither was refereed.
     *Settled, 21 November 2026,* by `program/kernel/referee-kernel.md` §2 and §6. Both changes are sound by the
     theorem's own argument, and Theorem 1.6.4 is now stated as built: B_ℓ the signed full sum, no centring constant,
-    the dial on the OUT side only (ψ_ℓ on η·X_ℓ(n) and ψ_max on h_fix), and t − tol on the IN side. Every IN is
+    the dial on the OUT side only (ψ_ℓ on η·X_ℓ(c_ν) and ψ_max on h_fix), and t − tol on the IN side. Every IN is
     certified at ψ = 1 whatever the dial, and OUT at a dial below 1 is a statistical exclusion. The statement and proof
     are the kernel referee's, so they are tagged [proved, unrefereed]. The referee lists further differences, given
-    after Proposition 1.6.8.
+    in §1.6's As built.
 15. The earlier text of §1.7 said the support table stores lo_c and hi_c "in 2 bytes each". The referee of the cluster
     cut found them stored as f32 on a 2⁻¹⁵ grid, 4 bytes a value in memory (`referee-range.md` F8). Neither report says
     how they are stored on disk, and the chapter named no source for the 2-byte figure. `design/system.md` §2.1 and the
     on-disk format should be checked, because the size of the table at 10⁹ rows is one of the open questions of §1.7.
 16. Lemma 1.6.3 (ii) is argued in `referee-kernel.md` §3c only for B_ℓ < 0, which the report calls the usual case. For
-    B_ℓ ≥ 0 the quotient (X + e − B)/σ can cancel as Rout's can, and the report gives no argument; its attack found Rin
-    short of the exact quotient in 0 cases [model]. The editor's reading is that the slack of e_ℓ used for Rout would
+    B_ℓ ≥ 0 the quotient (X + δ − B)/σ can cancel as Rout's can, and the report gives no argument; its attack found Rin
+    short of the exact quotient in 0 cases [model]. The editor's reading is that the slack of δ_ℓ used for Rout would
     cover the same shortfall, but no source writes that step, so Theorem 1.6.4 takes the IN margin inequality as a
-    hypothesis. The proof of (i) also needs e°_ℓ, e_ℓ less its two factors of 1 + 10⁻⁶, still to bound the error in
-    (1). The report says only that σ·Rout ≥ B_ℓ + e°_ℓ + ψ_ℓX "still holds", and its §3d uses part of the same factors
+    hypothesis. The proof of (i) also needs δ°_ℓ, δ_ℓ less its two factors of 1 + 10⁻⁶, still to bound the error in
+    (1). The report says only that σ·Rout ≥ B_ℓ + δ°_ℓ + ψ_ℓX "still holds", and its §3d uses part of the same factors
     to cover the `as f32` rounding of each error bound, so the step is not written; Theorem 1.6.4 takes it as a
     hypothesis too.
 17. The referee of the cluster cut read Lemmas 1.1.1 and 1.1.2, the earlier statement of Proposition 1.7.1 and the earlier,
@@ -1596,6 +1756,15 @@ citation.
 23. Proposition 1.3.1 needs Σ_Q positive definite for Σ_Q^(−½) to exist, and Σ_R non-singular for the minimiser M to
     be positive definite. Neither the source nor the statement says so; the fit's ridge makes Σ_Q positive definite in
     the build.
+24. Lemma 1.6.1 asks for B_ℓ = Σ b_u, while the built B_ℓ is the sum of the offsets rounded to f32 per part (§1.6, the
+    tables). The kernel referee's count puts that rounding inside δ_ℓ (the offset's cast, 0.5 of the 48 units of
+    2⁻²⁴·Σ|w|·max|E| on the path with own tables, and 4·2⁻²⁴·|off| on the combined path), so (1) holds if each δ_u is
+    read as including its share of the cast. The lemma's hypothesis, as stated, asks for the exact sum. The statement
+    should allow B_ℓ to differ from Σ b_u by an amount counted in δ_ℓ, or the report should write that step.
+25. The proof of Lemma 1.6.3 (i) uses that δ_ℓ covers at least 8 units ("its two factors of 1 + 10⁻⁶ on at least 8
+    units"), which the statement does not list as a hypothesis. It holds for the built schedules, whose first level ends
+    at 4 bytes, that is 8 units, because δ_ℓ sums every unit through level ℓ. A schedule with a shorter first level would
+    need the step argued again.
 
 ### Symbols
 
@@ -1612,21 +1781,21 @@ The symbols of chapter 0 apply. This chapter adds the following, each defined wh
 | v_m | v − (v·m̂)m̂ for any vector v, the part orthogonal to m̂ (so q_m and x_m below) |
 | lo_c, hi_c | the stored extremes of p̂·x over cluster c, rounded outward |
 | x₂, R | x₂ is a bound on ‖x‖² for every stored row (1 up to f16 rounding); R = √x₂ (§1.7 only) |
-| a, U, L (§1.7 only) | a is a key value in [−R, R]; U(a) and L(a) are an upper and a lower bound on q·x for a row with key a, and U₁, U₂, L₁, L₂ the two pairs of Lemma 1.7.2 |
+| a, U, L, a₀, a₁, a₂, b₀ (§1.7 only) | a is a key value in [−R, R]; U(a) = a₀ + a₁a + a₂√(R² − a²) and L(a) = b₀ + a₁a − a₂√(R² − a²) are an upper and a lower bound on q·x for a row with key a, and U₁, U₂, L₁, L₂ the two pairs of Lemma 1.7.2 (the referee writes c, p, r, c′ for a₀, a₁, a₂, b₀) |
 | ϱ, φ (Lemma 1.7.3 only) | the polar form of a bound's coefficients |
 | ϑ, ϑ_t (§1.7 only) | the angle of q to m̂, and arccos(t/(‖q‖√x₂)); the referee writes φ and ψ |
-| E_α (Proposition 1.7.5) | the basis-rounding term of the norm sort for a given α |
+| ν_x, D_α, E_α, b_min, b_max (Proposition 1.7.5) | a row's stored bound on ‖z̃_x‖, a bound on ‖VᵀΔ‖, the basis-rounding term of the norm sort for a given α, and bounds on m·r over the cluster |
 | ε_r (§1.9 only) | the absolute rounding error of a computed difference of squares before its square root |
 | I_U, I_L, J_U, J_L, J⁺ (§1.7 only) | the key intervals of Lemma 1.7.4, the intervals the index computes in their place, and J⁺ the set of points within δ_â of an interval J |
 | D, D_ℓ | the positive diagonal weights of a deterministic level ℓ |
 | e, e_ℓ | the coding error a level leaves, e_ℓ = z̃/η − ẑ_ℓ |
 | ν_ℓ | the stored, rounded-up value of ‖D_ℓ⁻¹e_ℓ‖ |
 | V, z̃, Δ_V | a group's stored basis (int8), the coordinates the encoder stores for r (z̃ ≈ V⁻¹r), and VᵀΔ, the query offset in those coordinates |
-| ẑ_ℓ, c_ν | the approximation of z̃/η known after level ℓ, and a row's 4-bit norm code |
-| O, r″ (§1.3 only) | the orthogonal eigenvectors of B, and V⁻¹r in the exact dual basis |
+| ẑ_ℓ, c_ν | the approximation of z̃/η known after level ℓ, and a row's 4-bit norm code, the argument of ν_ℓ, w_ℓ, X_ℓ, Rin_ℓ and Rout_ℓ (the kernel referee writes n, which chapter 0 keeps for the dimension) |
+| O, V°, r″ (§1.3 only) | the orthogonal eigenvectors of B, the exact dual basis Σ_Q^(−½)OΓ^¼ (the stored V is its int8 rounding), and V°⁻¹r |
 | η | the item scale derived from the key (the sources write s, which chapter 0 keeps for the score) |
 | ŝ_ℓ(x) | the decoded partial score of x through level ℓ, a sum of table entries |
-| ψ | the caller's dial on the deterministic half-width; ψ = 1 gives the guarantee |
+| ψ_ℓ, ψ_max | the caller's dial at level ℓ on the out side of the deterministic half-width (`Prep2::dial[ℓ]`), and its largest value over the deterministic levels; ψ is the design's single dial (§1.6). The kernel referee writes D_ℓ and D_max |
 | σ | the integer kernel's table step (unsubscripted; chapter 5's σ_c does not appear here) |
 | **c** | the message an encoder stores for one item, as in chapter 2 |
 | N_g, B_s | the number of items that share a summary and the summary's bits, as in chapter 2's Corollary 2.4 (the sources write M and S, which chapter 0 keeps for the metric and the answer set) |
@@ -1636,15 +1805,14 @@ The symbols of chapter 0 apply. This chapter adds the following, each defined wh
 | g(b), g_tree(b) | the distortion of a b-bit uniform or tree quantiser on a unit Gaussian (§1.2, §1.4); g in §1.6 is a word of the compare |
 | B (§1.3 only) | the matrix Σ_Q^½ Σ_R Σ_Q^½, as in `research/groupings/REPORT.md` §2.4; elsewhere B is a number of bits, as in chapter 0 |
 | k | in Proposition 1.2.5 the free parameter of the two-norm bound, as in the sources; in Corollary 1.3.2 and Proposition 1.8.2 the dimension of a subspace, as in chapter 2; elsewhere the number of neighbours, as in chapter 0 |
-| K_in, K_out, T_in, T_out, R_ℓ, B_ℓ, Θ, U, h, d, g (§1.6 only) | the integer kernel's thresholds, margins, sum of table offsets, accumulator, unit count, high-part width and the two words of its compare, as in `research/design-studies/surge/integer-kernel.txt`; they do not carry chapter 0's meanings there |
-| Rin_ℓ(n), Rout_ℓ(n), X_ℓ(n), up(·) (§1.6 only) | the built kernel's IN and OUT margins for norm code n, the half-width in table units they carry, and the outward rounding of a margin, as in `program/kernel/referee-kernel.md` §1 |
+| K_in, K_out, T_in, T_out, R_ℓ, R_cap, B_ℓ, Θ, U, h, d, g (§1.6 only) | the integer kernel's thresholds, the design's margin and its cap, the sum of table offsets, the accumulator, the unit count, the high-part width and the two words of its compare, as in `research/design-studies/surge/integer-kernel.txt`; they do not carry chapter 0's meanings there |
+| θ_u(v), b_u, L_u(v), t_u(v) (§1.6 only) | unit u's stored 16-bit table entry for nibble value v, its offset, its ideal entry in real arithmetic on the f32 weights, and its computed f32 entry |
+| Rin_ℓ(c_ν), Rout_ℓ(c_ν), X_ℓ(c_ν), up(·) (§1.6 only) | the built kernel's IN and OUT margins for norm code c_ν, the half-width they carry, and the outward rounding of a margin, as in `program/kernel/referee-kernel.md` §1 |
 | Hs, Ls, TH, TL, RH, RL (§1.6 only) | the high and low words of the accumulator, of a threshold and of a margin |
-| ψ_ℓ, ψ_max (§1.6 only) | the dial of level ℓ (`Prep2::dial[ℓ]`) and its largest value over the deterministic levels; the referee writes D_ℓ and D_max, which this chapter keeps for weights |
 | tol (§1.6 only) | the tolerance d of chapter 0 as the kernel receives it; d in §1.6 is a word of the compare |
-| est, hh, e°_ℓ (§1.6 only) | the estimate q·m + α·m·r + η·ŝ_ℓ, the half-width η·X_ℓ(n) + h_fix, and e_ℓ less its multiplicative slack |
-| n (as the argument of X_ℓ, Rin_ℓ, Rout_ℓ, ν_ℓ, w_ℓ) | a 4-bit norm code; elsewhere n is the dimension, as in chapter 0 |
-| δ_u, mag_u (§1.6 only) | a bound on the error of unit u's table entries (Lemma 1.6.1), and the per-unit magnitude of Proposition 1.6.8 |
-| ū, ρ_e (§1.6 only) | the f64 rounding unit 2⁻⁵³ (the report writes u, which §1.6 keeps as a unit's index), and an item's true weighted error norm at a level (the report writes ρ) |
+| est, hh (§1.6 only) | the estimate q·m + α·m·r + η·ŝ_ℓ and the half-width η·X_ℓ(c_ν) + h_fix |
+| δ_ℓ, δ°_ℓ, δ_u, mag_u (§1.6 only) | the bound on the error of a level's table sums (the sources write e_ℓ, which this chapter keeps for the coding error), δ_ℓ less its multiplicative slack, a bound on the error of unit u's table entries (Lemma 1.6.1), and the per-unit magnitude of Proposition 1.6.8 |
+| ū, ρ_e (§1.6 only) | the f64 rounding unit 2⁻⁵³ (the report writes u, which §1.6 keeps as a unit's index), and a row's true weighted error norm at a level (the report writes ρ) |
 | THETA_MAX, TMIN, TMAX, RIN_MIN, ROUT_MIN, RSENT, IHMAX (§1.6 only) | the kernel's range constants in `crates/liminal/src/v2/kern.rs` lines 406–412 |
 | w_q, w_m, σ_m, n_p (§1.6 only) | a group's query weights, a cluster's centre weights, the step of the stored centre tables, and the number of units in a part |
 
