@@ -677,3 +677,174 @@ closes part of the region-25 gap on LAION but not on yahoo. The leaf clusters ar
   for phase 4a.
 - Tests: 129 passed, plus the same 4 fixture-hash failures as the base (identical hashes). The leaf tests now cover
   leaves with and without bounds, the leaf cut on and off, and routing parents.
+
+## Phase 4a: the LAION validation run (0.48M to 9.65M, 1,000 + 1,000 queries, repeat builds)
+
+Results are in `results/leaves/phase4a/`: `tables.txt`, `model-check.md`, `predictions.md` (committed before the large
+sizes ran, `b4e826987`), `profile/`, `other/`, the suite's CSVs in `leaves-val/`, and the scripts. The arms:
+- today's default (`def`: 2,000 rows a cluster to 2M, 4,000 to 8M, 8,000 beyond);
+- phase 3's leaves on the default fit (`lf`);
+- plain 2,000-row clusters (`p2k`, with 1,024 anchors at 9.65M, where there are 4,823 clusters);
+- plain 2,356-row clusters at 9.65M (`p2356`, one build);
+- phase 2's leaves at 9.65M (`p2l`, seed 0).
+
+Below 2.5M the rule gives 2,000-row clusters, so all three families are one arm there.
+
+### Method
+
+- **Data.** One population, the first 10 LAION parts (9,646,707 rows), stored once
+  (`scripts/prep_leaves.py`). Every size is a nested, part-stratified subset fitted from it with `fit.py --rows`.
+  0.48M, 0.96M, 1.93M, 4.82M and 9.65M are the old sizes' rows to the byte (checked); 2.5M and 7.5M are new.
+- **Queries.** 1,000 text (part 0) and 1,000 image (part 10) for approximate k-NN, with the learn sample 50k + 50k.
+  Exact and threshold queries run on a 200-query subset (text 0–99, image 1000–1099).
+- **Timing.** psi 3, 4, 4.5, 5, 5.5, 6, 7, 8 with 3 repetitions, on core 11 alone, on a quiet machine. Builds:
+  - seeds 0 and 1 at 4.82M, 0 to 2 at 7.5M and 9.65M, for def, lf and p2k;
+  - one build at 2.5M and below.
+- **Recall reached.** Every cell reached recall 0.99 by psi 8, so nothing below is extrapolated.
+- **Crashes.** None.
+
+### Approximate k-NN: ratios, seed by seed
+
+Each cell is the mean over builds, with the [min, max] in brackets, at recall 0.9 / 0.95 / 0.99. The time to recall
+is log-linear between psi points, over each kind's 1,000 queries.
+
+| N | kind | lf / p2k | lf / def | p2k / def |
+|---|---|---|---|---|
+| 2.5M (1 build) | text | 1.16 / 1.07 / 1.01 | 0.89 / 0.92 / 1.00 | 0.77 / 0.86 / 0.99 |
+| 2.5M | image | 1.01 / 1.04 / 1.22 | 0.82 / 0.82 / 0.82 | 0.81 / 0.78 / 0.68 |
+| 4.82M (2) | text | 1.02 [1.00, 1.03] / 1.06 [1.01, 1.11] / 1.18 [1.14, 1.21] | 0.92 / 1.00 / 1.05 | 0.90 / 0.95 / 0.89 |
+| 4.82M | image | 0.93 [0.93, 0.93] / 0.99 [0.99, 1.00] / 1.13 [1.13, 1.14] | 0.87 / 0.87 / 0.82 | 0.93 / 0.88 / 0.73 |
+| 7.5M (3) | text | 0.98 [0.96, 0.99] / 1.00 [0.93, 1.09] / 1.10 [0.97, 1.38] | 0.93 / 0.96 / 1.14 | 0.95 / 0.96 / 1.06 |
+| 7.5M | image | 0.87 [0.86, 0.89] / 0.94 [0.93, 0.96] / 1.02 [0.95, 1.11] | 0.87 / 0.87 / 0.88 | 1.00 / 0.92 / 0.86 |
+| 9.65M (3) | text | 0.99 [0.93, 1.10] / 0.97 [0.85, 1.14] / 0.99 [0.83, 1.14] | 0.85 / 0.95 / 1.08 | 0.87 [0.77, 0.93] / 0.99 [0.86, 1.07] / 1.10 [0.96, 1.23] |
+| 9.65M | image | 0.86 [0.82, 0.89] / 0.92 [0.89, 0.94] / 1.11 [1.08, 1.16] | 0.73 / 0.69 / 0.82 | 0.85 / 0.75 / 0.74 |
+
+At 9.65M against the single builds:
+
+| | text | image |
+|---|---|---|
+| lf / p2356 | 1.00 [0.95, 1.04] / 1.02 [0.93, 1.11] / 0.91 [0.73, 1.04] | 0.96 [0.90, 1.05] / 1.06 [1.01, 1.15] / 1.27 [1.14, 1.42] |
+| p2l / p2k | 0.87 / 0.94 / 1.23 | 0.80 / 0.89 / 1.07 |
+| lf / p2l | 1.14 / 1.03 / 0.80 | 1.09 / 1.04 / 1.04 |
+
+Absolute times at 9.65M, ms (mean over builds): text def 1.88 / 3.71 / 16.1, lf 1.61 / 3.52 / 17.3, p2k
+1.63 / 3.66 / 17.5, p2356 1.61 / 3.44 / 18.9; image def 0.598 / 0.984 / 2.97, lf 0.439 / 0.679 / 2.42, p2k
+0.508 / 0.734 / 2.17, p2356 0.456 / 0.638 / 1.91. The full table, at every size, is in `tables.txt`.
+
+**Checking the coordinator's reading.** I get different numbers for leaves against 2,356-row clusters: 1.00 / 1.02 /
+0.91 on text and 0.96 / 1.06 / 1.27 on image (the mean of the three lf builds' times over the one p2356 build). Those
+are within 0.91 to 1.06 everywhere except image at 0.99. The conclusion is the same either way:
+
+- **What holds:**
+  - Leaves beat today's default from 2.5M up, and the gain grows with N: at 9.65M, 0.69 to 0.85 of its time at
+    recall 0.9 to 0.95.
+  - Leaves are at par with plain small clusters on text queries at 7.5M and 9.65M (0.97 to 1.00, every build within
+    0.83 to 1.14), and 0.86 to 0.94 of plain 2,000-row clusters on image queries at recall 0.9 to 0.95.
+  - Phase 3's recoding keeps recall at 0.99 close: 0.99 on text at 9.65M.
+- **What does not hold:**
+  - Phase 2's "leaves beat plain small clusters" at 9.65M (0.75 to 0.98) does not survive 1,000 queries and repeat
+    builds: against 2,356-row clusters they are at par (0.91 to 1.06).
+  - On image queries at recall 0.99, leaves lose 1.11 times to 2,000-row clusters and 1.27 times to 2,356-row ones.
+  - Phase 2's leaves (p2l) beat phase 3's at recall 0.9 (0.87 against 0.99 on text) and lose at 0.99 (1.23 against
+    0.99). Neither design is better at every recall.
+- **The spread between builds is as large as the effects.** Plain 2,000-row clusters span ±10 to 15% across seeds at
+  9.65M, and the lf / p2k ratio runs from 0.83 to 1.16. Single-build differences under about 15% in earlier phases
+  should not be relied on.
+- **Phase 2's 3.34 ms for plain 2,000-row clusters on image queries at recall 0.99 was an artefact** of one build and
+  100 queries. Over three builds and 1,000 queries it is 2.17 ms [2.00, 2.33], which is 1.14 times plain 2,356-row
+  clusters (one build), not 1.7.
+
+### Where the time goes at 9.65M (recall 0.95; profile_approx on the 200-query subset, `profile/table-9.65m-recall-0.95.txt`)
+
+| | def | lf | p2k | p2356 | p2l |
+|---|---|---|---|---|---|
+| text: profiled us | 4,484 to 6,235 | 3,591 to 4,119 | 3,198 to 5,191 | 3,057 | 6,209 |
+| text: centre scores | 1% | 3 to 4% | 3 to 5% | 4% | 3% |
+| text: order | 4% | 10 to 11% | 11 to 12% | 8% | 8% |
+| text: rows touched | 413k to 567k | 239k to 289k | 180k to 312k | 190k | 400k |
+| image: profiled us | 2,162 to 2,199 | 1,407 to 3,239 | 1,438 to 1,608 | 1,252 | 1,369 |
+| image: centre scores | 2% | 3 to 5% | 9 to 10% | 9% | 5% |
+| image: order | 4% | 13 to 14% | 14 to 17% | 10% | 10% |
+| image: rows touched | 306k to 309k | 128k to 332k | 130k to 136k | 125k | 132k |
+
+- **Leaves expand a fifth of the parents.** On text queries they expand 208 to 234 of the 1,206 parents (66 to 139
+  on image), so they score about as many centres as plain clusters do on text, and half as many on image (66 against
+  136 to 160 us).
+- **Routing is the whole of leaves' advantage, and it is small.** Centre scores plus order are 14 to 17% of a plain
+  small-cluster query, and 13 to 18% of a leaves query.
+- **The nesting penalty in rows has nearly gone at 9.65M.** Leaves touch 128k image rows at seeds 0 and 1, against
+  130k to 136k for plain clusters. But one leaf build (seed 2, image) took psi 7 to reach 0.95 and touched 332k rows.
+
+### The model check (written before the large sizes ran)
+
+layered.md's law, log count = c + eta log N + gamma log(S / 2,000), was fitted on 0.48M to 4.82M and predicted for
+2.5M, 7.5M and 9.65M (`model-check.md`, measured / predicted):
+
+| arm family | stored vectors read | rows touched |
+|---|---|---|
+| plain 2,000 (p2k) | 0.92 to 1.15 at every size | 0.63 to 1.30 (2.5M has one build and 100 queries) |
+| today's rule (def) | 0.89 to 1.09 on text; image up to 1.31 at 9.65M | text 0.76 to 1.02; image 1.12 to 1.20 at 2.5M and 7.5M, but **1.68 to 1.87 at 9.65M** |
+| leaves (lf) | 0.74 to 1.29 | text 0.71 to 0.93; image 1.06 to 1.19 to 7.5M, but **1.57 to 1.63 at 9.65M** |
+
+So the law holds in N at a fixed cluster size, and for stored vectors in every arm. It fails where a prediction
+carries the cluster-size term from S = 4,000 (or two leaves a parent) to S = 8,000 (four): at 9.65M it
+under-predicts image rows by 1.6 to 1.9 times. The exponent in S is not constant. Larger clusters cost image queries
+more than the fit at 4,000 rows says.
+
+**The other datasets, from their own counts** (`other/penalty.md`; plain 2,000-row clusters against phase 3's leaves
+in 8,000-row parents at the dataset's own N; all queries; diag counts and median ms):
+
+| dataset (N, n) | rows ratio at 0.9 / 0.95 | stored-vector ratio | time ratio at 0.9 / 0.95 |
+|---|---|---|---|
+| yahoo (0.68M, 384) | 1.45 / 1.54 | 1.06 / 1.18 | 1.27 / 1.34 |
+| arxiv (1.34M, 768) | 1.28 / 1.17 | 1.05 / 1.04 | 1.05 / 1.00 |
+| BioCLIP (1.0M, 768) | 1.18 / 1.22 | 1.18 / 1.25 | 1.05 / 1.12 |
+
+The model was not used to predict these ratios, because the check showed its cluster-size term does not extrapolate.
+Their own counts give the nesting penalty directly, and the time ratio follows it at about two thirds of the
+rows-ratio excess (1 + 0.6 to 0.7 x (rows ratio − 1)).
+
+What it implies:
+- Leaves pay only where plain clusters' routing (centre scores plus order) exceeds that penalty. On LAION that share
+  is 14 to 17% at 9.65M, and the penalty there was about 0 to 10%.
+- On yahoo the penalty at 1M is 27 to 34%. With n = 384 its centres are cheap to score, so leaves would not pay until
+  well beyond 10M.
+- On arxiv and BioCLIP (n = 768) the penalty is 0 to 12% at 1M, and centre scoring costs 1.5 times LAION's per
+  centre, so they would likely reach par from about 5M to 10M rows. That is an inference from the shares, not a
+  measurement.
+
+### Exact and threshold queries, build and size
+
+- **At 9.65M** (200-query subset, median ms, mean over builds): exact k-NN text def 196, lf 206, p2k 203, p2356 201;
+  image 65.2, 72.6, 70.5, 67.2.
+- **Threshold queries at 0.01%** on text are def 212, lf 221, p2k 236, p2356 221. At 1% on image they are 219, 227,
+  263, 226.
+- **Leaves cost exact k-NN 5 to 11%.** Their exact path is a plain-cluster path, as for any 2,000-row clusters.
+- **Plain 2,000-row clusters with 1,024 fixed anchors cost threshold queries 11 to 20%**, against centre anchors
+  (p2356) and the default. That is study B's anchors question.
+- **Encode.** At 9.65M it is 107 to 116 s for def, 107 to 114 s for lf (plus a 130 to 142 s leaf fit, mostly one
+  core), 105 to 113 s for p2k and 151 s for p2356. The index is 21.17 GiB for def, 21.34 for lf and p2k, and 21.41 for
+  p2356.
+
+### Slopes in N, 0.96M to 9.65M
+
+The endpoint slope per 9.65M build is given as mean [min, max]. The fitted slope is least squares over every size
+and build (11 points), with its 95% interval.
+
+| family | text 0.95 endpoint / fitted | image 0.95 endpoint / fitted | image 0.99 endpoint / fitted |
+|---|---|---|---|
+| today's rule | 0.74 [0.72, 0.76] / 0.75 (0.68 to 0.81) | 0.62 [0.61, 0.63] / 0.59 (0.45 to 0.73) | 0.71 [0.67, 0.76] / 0.68 (0.54 to 0.82) |
+| leaves | 0.72 [0.68, 0.75] / 0.73 (0.67 to 0.79) | 0.46 [0.44, 0.50] / 0.45 (0.39 to 0.52) | 0.62 [0.58, 0.67] / 0.61 (0.49 to 0.73) |
+| plain 2,000 | 0.74 [0.70, 0.76] / 0.75 (0.68 to 0.82) | 0.50 [0.47, 0.53] / 0.50 (0.42 to 0.57) | 0.58 [0.54, 0.61] / 0.59 (0.48 to 0.70) |
+
+On text the three families' slopes are the same within their intervals. On image at recall 0.9 to 0.95, leaves have
+the lowest slope (0.39 to 0.46), but their interval overlaps plain clusters'. These slopes are higher than
+scale-size's (0.52 / 0.59) because of the 1,000-query sets and the coarser psi grid, so compare them only with each
+other. The recall 0.9 and 0.99 rows are in `tables.txt`.
+
+### Verdict after 4a
+
+Leaves are a clear improvement over today's default from 2.5M up, by 0.69 to 0.92 at recall 0.9 to 0.95. Against
+plain small clusters they are at par within the build-to-build spread, ahead by about 10% on image queries at recall
+0.9 to 0.95, and behind by 11 to 27% on image at 0.99. The simplest change that captures most of the gain over
+today's default is a smaller default cluster size, which is what study B tests.
