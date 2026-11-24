@@ -97,19 +97,31 @@ floating point and in integers, and which of the referees' own proofs a second r
   a351f13 of 21 November 2026; defect 7 (e_inv does not bound the rounding of z̃) is open; and defect 8 (groups with
   fewer rows than the dimension) has changed: the default grouping rule now gives about 0.5n² rows a group, but no
   floor on a group's size was added. Chapter 1 §1.9 gives the commits and evidence; query 22 there is settled, and
-  query 26 asks whether 1.2.3 should be restated with the cluster's clamp excess. The end-to-end tests of the repairs
-  were not run. Chapter 1 §1.9 and Open.
+  query 26, settled on 24 November 2026, restated 1.2.3 with the cluster's clamp excess. The end-to-end tests of the
+  repairs were not run. Since 24 November 2026 the rounding counts behind the repairs of defects 1, 2 and 5 are proved
+  ([proved, refereed], `program/soundness-det/`), and defect 7 is analysed ([proved, refereed]): e_inv misses a
+  rounding of z̃ bounded by e_z ≈ 1.8·10⁻⁹ at n = 768 [model], which the fixed term's 4·10⁻⁶ covers under the size
+  condition C8 and `NuCut`'s 10⁻⁹ is not proved to cover; the repair, adding e_z to e_inv, is a to-do in
+  `design/roadmap.md`. Chapter 1 §1.9 and Open.
 - **The floating-point allowances** of the f32 certificate (§1.2 item 1.2.3, whose half-width η·(w_ℓ + e_fl) + h_fix
-  contains e_fl and, in h_fix, the constant 4·10⁻⁶, and to which the f32 evaluation adds `edet` and `fl`; all four are
-  justified only in code comments) still need written proofs. The f64 threshold slack, which this entry also listed, is
-  argued since 21 November 2026 in Lemma 1.6.2 [proved, unrefereed; first order in the rounding unit, query 19], and
-  chapter 1's query 7 is settled. Parts of e_fl and h_fix are argued after 1.2.3 under conditions that the code at
-  8c0b316f9 did not assert and the code at 041729cf3 asserts or covers: the largest decoded coordinate is asserted
-  below 3.5, and DA = 0.5/32767 + 5·10⁻⁷ with centre norms at most 1.09 covers the f32 evaluation of m·r for every α.
-  The bounds that these repairs and the repair of the root in the cut rest on (the f32 error of m·r, the rounding
-  under the roots) are likewise counted only in code comments. Chapter 1 §1.2, §1.6 and Open.
-- **The full-vector rounding bound** (`full_err_qn`, [sketch: gap named]): the f32 rounding allowance when the full
-  vector is read. Stated in code only. Chapter 1 §1.6 and Open.
+  contains e_fl and, in h_fix, the constant 4·10⁻⁶, and to which the f32 evaluation adds `edet` and `fl`). Since 24
+  November 2026 all four are proved under conditions C1–C8 (chapter 1, Theorem A, [proved, unrefereed]: the soundness
+  track's restatement after its referee, whose extension to queries with f16 values of 2 or more before scaling is
+  unchecked), and the integer path is sound for the score itself under the same conditions and the straddle condition
+  C9 ([proved, unrefereed]). The f64 thresholds (Lemma 1.6.2) and margins (Lemma 1.6.3 (i), (ii)) are [proved,
+  refereed], to every order. What stays open is the conditions the code does not assert: C4 (the sum of a coordinate's
+  field maxima at most 8.3), C5 (row norms at most 41), C7 (no overflow), C8 (the dust, which grows with |α|, at most
+  3.9·10⁻⁶) and C9 (every deterministic field straddles zero, integer path with own tables); `design/roadmap.md` holds
+  the code changes for C8 and C9 and none for C4 and C5 (chapter 1, query 29). The code's comment on `ewdet` overstates
+  its reach with own tables (3.003 against the asserted 3.5); no shipped index is affected. The track and its referee
+  disagree on one constant of the dust (query 30). The rounding counts under the roots of the cut are proved (§1.9,
+  defect 2), and so is the bound behind DA = 0.5/32767 + 5·10⁻⁷, which with centre norms at most 1.09 covers the f32
+  evaluation of m·r for every α (defect 5). Chapter 1 §1.2, §1.6 and Open.
+- **The full-vector rounding bound** (`full_err_qn`): the f32 rounding allowance when the full vector is read. Proved
+  since 24 November 2026 for both kernels: `dot_f16` on AVX2 [proved, refereed]; `dot_f16_x4`, which makes the bulk
+  decisions, [proved, unrefereed], with two rounding units to spare; on AVX-512 both rest on hypothesis (R), that
+  `_mm512_reduce_add_ps` has depth at most 4, which nobody has checked against a binary or the toolchain's source and
+  which `dot_f16_x4` needs at every n (chapter 1, query 28). Chapter 1 §1.6 and Open.
 - **The two-norm bound** (Proposition 1.2.5, [sketch: gap named]: a row that stores a ≥ ‖e‖² and ν ≥ ‖W⁻¹e‖ has
   |Δ·e|² ≤ (a + kν²)·Σᵢ Δᵢ²/(1 + kWᵢ⁻²) for every k ≥ 0). The step the sources assert is written only in the editor's
   reading. Chapter 1 §1.2 and Open.
@@ -121,9 +133,10 @@ floating point and in integers, and which of the referees' own proofs a second r
   Theorem 1.6.4 (the integer kernel decides only what the real bound decides) is now stated as built, [proved,
   unrefereed], because the statement and proof are the referee's. Chapter 1 §1.6 (query 14).
 - **The kernel as built awaits a second reader.** Lemmas 1.6.2 and 1.6.3, Theorem 1.6.4 and Propositions 1.6.7 and 1.6.8
-  are the kernel referee's own proofs, with float constants counted by hand, and are [proved, unrefereed]. Theorem 1.6.4
-  takes two steps as hypotheses: the IN margin of Lemma 1.6.3 (ii) for B_ℓ ≥ 0, and the slack δ°_ℓ (query 16). The
-  extension of Proposition 1.6.7 (no integer overflow) from 64 to 127 units is [sketch: gap named] (query 20). Chapter 1
+  are the kernel referee's own proofs, with float constants counted by hand, and are [proved, unrefereed]; Lemma 1.6.2
+  and Lemma 1.6.3 (i), (ii) are [proved, refereed] since 24 November 2026, by the soundness track's proofs. The two
+  steps Theorem 1.6.4 took as hypotheses, the IN margin for B_ℓ ≥ 0 and the slack δ°_ℓ, are proved (query 16,
+  settled). The extension of Proposition 1.6.7 (no integer overflow) from 64 to 127 units is [sketch: gap named] (query 20). Chapter 1
   §1.6 and Open.
 - **The randomised levels' integer form.** Lemma R and Theorem R of `research/design-studies/surge/integer-kernel.txt`
   §2, which the surge referee found correct with repairs, are assigned to chapter 3 by chapter 1 §1.6 and are still not
@@ -377,12 +390,16 @@ that its chapter marks settled or answered says so, with the date.
 15. The support table's lo_c and hi_c are f32 in memory, not 2 bytes each; their size on disk is unknown.
 16. Lemma 1.6.3 (ii) is argued only for B_ℓ < 0, and the slack δ°_ℓ is not written; Theorem 1.6.4 takes both as
     hypotheses. One unit, not eight, gives δ_ℓ the slack the proof needs; the open point is that the same slack is also
-    spent on the `as f32` rounding.
+    spent on the `as f32` rounding. Settled on 24 November 2026 by the soundness track (Lemmas B2, B3, refereed): (ii)
+    holds for either sign, and δ°_ℓ bounds (1), the float term paying for the grid term's shortfall.
 17. Whether the statements the range referee read and found correct (Lemmas 1.1.1, 1.1.2, the earlier Proposition 1.7.1
     and Lemma 1.7.4, and Lemma 4.4.1) now enter as [proved, refereed]; for the PI.
 18. Other chapters still described the kernel's allowances and departures as unargued. This chapter's §7.1 is revised
     on 21 November 2026, and chapter 4's Lemma 4.4.1 now points to Lemma 1.7.4.
 19. Lemma 1.6.2's proof is first order in ū, and the float constants and mag_u are the referee's count by hand.
+    Settled in part on 24 November 2026: Lemma 1.6.2 is proved to every order and refereed; the tables' count is 11
+    units with own tables, and mag_u is as the code computes it; the combined count's constants beyond their leading
+    terms rest on a numerical check.
 20. Proposition 1.6.7 is proved for 64 units; the ranges for up to 127 are the editor's, [sketch: gap named].
 21. Defect 8's account of the grouping rule gives no line numbers in `fit.py` and no size for the eigenvalue floor.
 22. The As-built blocks and §1.9 described commit 8c0b316f9. Settled on 24 November 2026: they now describe 041729cf3;
@@ -391,13 +408,24 @@ that its chapter marks settled or answered says so, with the date.
 23. Proposition 1.3.1 needs Σ_Q positive definite and Σ_R non-singular, which neither source nor statement says; the
     fit's ridge makes Σ_Q positive definite in the build.
 24. Lemma 1.6.1 asks for B_ℓ = Σ b_u, while the built B_ℓ is rounded to f32 per part. The code's δ_ℓ covers the
-    rounding; the one-line repair is δ_ℓ ≥ Σ δ_u + |B_ℓ − Σ b_u|.
+    rounding; the one-line repair is δ_ℓ ≥ Σ δ_u + |B_ℓ − Σ b_u|. Settled on 24 November 2026: (1) holds with the built
+    B_ℓ, given the straddle condition C9 on the path with own tables ([proved, unrefereed]).
 25. Folded into query 16.
 26. 1.2.3's h_fix is stated with DA alone, the code at 8c0b316f9; the build at 041729cf3 allows DA plus the cluster's
-    key-clamp excess. Whether to restate 1.2.3, and re-examine its gap, is for the next referee.
+    key-clamp excess. Whether to restate 1.2.3, and re-examine its gap, is for the next referee. Settled on 24 November
+    2026: 1.2.3 is restated with DA + ξ_c, Theorem A proves its allowances under C1–C8 ([proved, unrefereed]), and its
+    gap is narrowed to the conditions the code does not assert (query 29).
 27. §1.6 calls ψ_ℓ "the caller's dial", and 1.2.3 says a caller may set it; at 041729cf3 it is held per (query,
     cluster), and approximate k-NN sets it from its level-width rule, to a value in [0, 1]. Theorem 1.6.4 holds for any
     dial up to ψ_max, so only the wording is narrower than the build; the statements are unchanged.
+28. Hypothesis (R): the full-vector bound on AVX-512 assumes `_mm512_reduce_add_ps` has depth at most 4; `dot_f16_x4`
+    needs it at every n, `dot_f16` only below n = 320. Unchecked; the disassembly or the `stdarch` source would settle
+    it (a to-do in `design/roadmap.md`).
+29. The conditions of Theorem A and of the integer decisions against the score that the code does not assert (C4, C5,
+    C7, C8, C9), and the second query branch, written after the referee and unchecked. `design/roadmap.md` has items
+    for C8 (a clamp on α, with defect 7's repair) and C9 (an assertion that fields straddle zero), and none for C4 or C5.
+30. The dust's encoder constant: the soundness track writes 28.1, its referee 24.6. The code's s·sig is a product of two
+    f32 values, exact in f64, so only one product rounds; the chapter states 24.6.
 
 ### Chapter 2
 
@@ -585,7 +613,7 @@ This section records what the first pass of the program left in progress, owed o
 
 | Item | Where it stands |
 |---|---|
-| A second reader for the referee-written proofs of chapter 1 (§1.7 and §1.6) | [proved, unrefereed]; no second reader |
+| A second reader for the referee-written proofs of chapter 1 (§1.7 and §1.6), and for the soundness track's restatements after its referee (Theorem A, r_max ≥ ‖r‖, the count after Lemma 1.6.1, the integer decisions against the score, the full-vector bound for `dot_f16_x4`) | [proved, unrefereed]; no second reader |
 | A second reader for the twelve unrefereed results of chapter 3's Part II (3.14.4, 3.14.6, 3.15.1–3.15.4, 3.16.1, 3.17.2–3.17.6) | [proved, unrefereed] |
 | A referee for the revised tree model and leaf floors of chapter 6 §6.20 | revised after referee 1, not re-read |
 | The Editor's queries opened in the first pass | chapter 1, 15 to 21; chapter 3, 13 to 20; chapter 4, 24; chapter 5, 1 to 6; chapter 6, 14 to 26 |
@@ -598,12 +626,14 @@ This section records what the first pass of the program left in progress, owed o
 | Item | Purpose |
 |---|---|
 | The build defects of chapter 1 §1.9: the end-to-end tests of the repairs of defects 1, 2, 4 and 5 (they need the uncommitted `testdata/synth4k` arrays); the kernel tests passed on AVX-512 and on AVX2 alone at 041729cf3 | to confirm the repairs on a binary |
+| The lowering of `_mm512_reduce_add_ps` in the AVX-512 build (chapter 1, query 28), by disassembly of `dot_f16_x4` or the toolchain's `stdarch` source | to settle hypothesis (R) of the full-vector bound |
 | The first randomised level: one wider block at the same 24 B, two blocks, and the `--design-exact` layout with phases recorded | to measure the cost of a scalar read rather than infer it (chapter 5) |
 | A fit with the text training prompts at a share of 0.2, against the shipped mixed fit (floors B4d) | the share of text prompts the single fit should use |
 | The 24-scale encoder | low priority: about one point of the last level's width, at an encode loop four times longer (chapter 8 §8.2) |
 
 **Decisions that are the owner's.** How to proceed on the build defects still open, e_inv (defect 7) and a floor on a
-group's size (defect 8); whether the seed is drawn at build and stored, where as built it is a public constant; a basis
+group's size (defect 8); which of the conditions chapter 1's proofs need and the code does not assert to turn into
+assertions (chapter 1, query 29; `design/roadmap.md`); whether the seed is drawn at build and stored, where as built it is a public constant; a basis
 per query family, or a lower share of text training prompts in the single fit; and whether to redesign the first
 randomised level.
 

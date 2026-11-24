@@ -29,6 +29,9 @@ the tracks found. None is applied; the chapters record each as an open condition
   of norm exactly 0 produces one.
 - **Check how `_mm512_reduce_add_ps` is lowered** in the AVX-512 build (hypothesis (R) of soundness-det's Lemma C1): the
   full-vector bound of `dot_f16_x4` has two rounding units to spare and needs a reduction of depth 4.
+- **Assert the two remaining size conditions of chapter 1's Theorem A**: the sum of each deterministic field's largest
+  decoded value at most 8.3 (condition C4; `DetTab::new` asserts only the largest decoded value, below 3.5), and row
+  norms at most 41 (C5; nothing asserts a row's norm). Both hold for the shipped fits and unit rows.
 - **Optional:** a query-side guard against overflow at magnitudes above about 10³⁷ (soundness-rand/open, O7).
 
 Theory work still open on the same tracks: the referee of the open items O1–O8 is running; once it reports, the refereed

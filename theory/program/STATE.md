@@ -11,6 +11,7 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
 | 1, §1.7 | The cluster cut, the sorted range for the stored key (Lemmas 1.7.2, 1.7.3, 1.7.4) and the norm sort, restated by a referee | [proved, unrefereed]: the referee wrote the statements and proofs; no second reader |
 | 1, §1.6 | The integer kernel as built: 1.6.4, 1.6.7 (proof to 64 units; 127 units tested, a sketch), 1.6.8, the f64 thresholds and margins | [proved, unrefereed], as above |
 | 1, §1.9 | Eight open defects of the build | [model] or [measured]; none reproduced in a binary |
+| 1, §§1.2, 1.6, 1.9 | `soundness-det` (24 November 2026, referee report 1): the floating-point allowances of 1.2.3 (Theorem A, under C1–C8, of which C4, C5, C7, C8 are not asserted); the hypotheses of Theorem 1.6.4 (Lemmas 1.6.2, 1.6.3 (i), (ii) to every order; δ°_ℓ; (1) with the built B_ℓ under the straddle condition C9); integer decisions against the score; the full-vector bound for `dot_f16` and `dot_f16_x4`, on AVX-512 under (R); the `ewdet` comment's reach with own tables; defects 1, 2 and 5's counts proved; defect 7 analysed; r_max ≥ ‖r‖ | [proved, refereed]: 1.6.2, 1.6.3 (i), (ii), the slack δ°_ℓ, the `ewdet` finding, `dot_f16` on AVX2, the key, m·r, the roots, defect 7's bound. [proved, unrefereed]: Theorem A, the count after 1.6.1, the integer decisions, `dot_f16_x4` and AVX-512, r_max (restated or extended after the referee). 1.2.3 stays [sketch: gap named] for the unasserted conditions; one constant disputed (chapter 1, query 30) |
 | 2, §2.3 | The water-filling floor (Theorem 2.3.6, settling Conjecture 2.9.1), Theorem 2.3.7, Corollary 2.3.8 | [proved, refereed] |
 | 3, §3.3, §3.5, §3.11 | The rounded-rotation allowance; what a seed promises; the seed as built | 3.3.1 to 3.11.3 |
 | 3, §3.17 | R9 as worded refuted; the quantile form; the union over N attained for the plain rule, one block, a random code | 3.17.2 to 3.17.6 |
@@ -24,7 +25,8 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
 
 ## Owed
 
-- A second reader for the referee-written proofs of chapter 1 and the twelve unrefereed results of chapter 3.
+- A second reader for the referee-written proofs of chapter 1 and the twelve unrefereed results of chapter 3, and for
+  the `soundness-det` restatements in chapter 1 (Theorem A, the integer decisions against the score, `dot_f16_x4`).
 - The Editor's queries opened in this pass: chapter 1, 15 to 21; chapter 3, 13 to 20; chapter 4, 21 to 27; chapter 6,
   14 to 26.
 - Floors: the extensions and the transport claims have a referee's report (`floors/referee/referee-extensions.md`) and

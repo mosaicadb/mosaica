@@ -257,7 +257,7 @@ of each field's largest magnitude; v′_max ≥ v_max, with equality when every 
 Write E_c = z̃_c − η·(ẑ_ℓ)_c = η·(e_ℓ)_c for the absolute coding error of coordinate c, Vᵀq and Vᵀm for the exact
 coordinates of the query and the centre, and δqv_c and δmv_c for the errors of the f64 numbers the code holds for them:
 δmv_c ≤ g_{n+1}·‖V_c‖·‖m‖ with V_c the c-th basis vector, and δqv_c = 2ū·|(Vᵀq)_c| when every f16 value of the query
-before its scaling is below 2, and otherwise δqv_c = 2ū·|(Vᵀq)_c| + ū·Σ_i|V_ci|·(|q_i| + 2·2^(−sh)), with 2^(−sh) the
+before its scaling is below 2, and otherwise δqv_c = 2ū·|(Vᵀq)_c| + ū·Σ_i|(V_c)_i|·(|q_i| + 2·2^(−sh)), with 2^(−sh) the
 power of two by which the query is scaled at the entry (§1.1, As built). With the bound e_z = 2g_{n+2}·‖|V||X|‖_F on the
 rounding of z̃ (§1.9, defect 7; X is the stored inverse of the basis and |·| is taken entrywise), the **dust** of a row
 at level ℓ is
@@ -820,7 +820,7 @@ hypothesis on the hardware reduction.
 **How the results combine.** Per cluster and level the kernel keeps 16-bit tables and integer margins, one pair per
 norm code c_ν; per row it computes integer thresholds; a row is IN or OUT when the sum Θ of the table entries it looks
 up clears a threshold by a margin (figure 1.3). Theorem 1.6.4 shows that IN implies the lower end of the certificate of
-1.2.3 and OUT its upper end, under four hypotheses, each proved for the build:
+1.2.3 and OUT its upper end, under four hypotheses, each proved for the build (the first given C9 on the path with own tables):
 
 - the table sums are within δ_ℓ of ŝ_ℓ, and within δ°_ℓ, δ_ℓ less its multiplicative slack: Lemma 1.6.1 with the count
   and the slack after it, and Proposition 1.6.8 for the combined tables the index uses by default;
@@ -858,8 +858,8 @@ own tables the bound is
     n_p·σ/2·(1 + 10⁻⁶) + (48 + 2n_p)·2⁻²⁴·Σ|w|·max|E| + 10⁻³⁰,
 
 where Σ|w|·max|E| is the code's bound on the magnitude of the part's table values (the weights' magnitudes times max|E|,
-the largest decoded field value; E is not the coding error e). Write Sa_u for the same quantity over the fields of one
-unit u. The first term is half a step per unit, for rounding to the grid; the second covers the floating-point
+the largest decoded field value; E is not the coding error e). Write Sa_p for it on part p, and Sa_u for the same
+quantity over the fields of one unit u. The first term is half a step per unit, for rounding to the grid; the second covers the floating-point
 evaluation. The step is chosen so that the clamp never acts: if every deterministic field straddles zero (the least of
 its 16 values is at most 0 and the largest at least 0; condition C9), then σ ≥ (largest unit range)·(1 + 1/512)/65,535
 keeps every entry below 65,408, and an entry's float error is below 0.04 steps, so the bound `qsum` on the sum of the
@@ -1000,11 +1000,27 @@ Multiplying by η > 0 gives q·m + α·m·r + η·ŝ_ℓ − (η·X + h_fix) ≥
 q·m + α·m·r + η·ŝ_ℓ + ψ_ℓ·η·X + ψ_max·h_fix < t. Because h_fix ≥ 0 and ψ_max ≥ ψ_ℓ, est + ψ_ℓ(η·X + h_fix) < t. When
 ψ_ℓ ≥ 1, hh ≥ 0 gives est + hh ≤ est + ψ_ℓ·hh < t. ∎
 
-So, under these hypotheses, an integer decision is never one the real certificate does not imply. Every rounding
-widens: Rin and Rout are rounded up, T_in up
+So, under these hypotheses, an integer decision is never one the real certificate does not imply, and the hypotheses
+are proved for the build. Every rounding widens: Rin and Rout are rounded up, T_in up
 and T_out down. Ties fall on the safe side, because IN is non-strict and OUT strict at every step. A row whose score
 equals t therefore cannot be OUT while the certificate of 1.2.3 holds, and may be IN only if its lower bound equals its
 score; Θ + Rout = T_out leaves the row undecided.
+
+**Integer decisions against the score.** [proved, unrefereed] Assume C1–C8 of Theorem A and, on the path with own
+tables, C9. On the integer path with own or combined tables, IN at level ℓ implies q·x ≥ t − tol, and OUT at level ℓ
+with ψ_ℓ ≥ 1 implies q·x < t.
+
+*Proof.* Lemmas 1.6.1–1.6.3, with the count and the slack after Lemma 1.6.1, are the hypotheses of Theorem 1.6.4, and
+Proposition 1.6.7 is the compare (C1 gives its 64 units, and C9 its bound on Θ through `qsum`). So IN gives
+est − hh ≥ t − tol and OUT gives est + ψ_ℓ·hh < t. It remains that |q·x − est| ≤ hh. This is Theorem A's decomposition
+with no table term: the key, the basis term, q·m and the dust are within h_fix; the unread part is within η·X_ℓ(c_ν) by
+Lemma 1.6.3 (iii) with the bounds on the main term in Theorem A's proof; and the weights are within η·`ewdet` with
+combined tables. With own tables the weights may exceed η·`ewdet` by η·2⁻²⁴·Σ_p Sa_p ("With own tables", §1.2); the
+slack after Lemma 1.6.1 leaves 42·2⁻²⁴·Σ_p Sa_p of δ°_ℓ unused, so the proof of Theorem 1.6.4 yields
+est − hh ≥ t − tol + 42η·2⁻²⁴·Σ_p Sa_p and est + ψ_ℓ·hh < t − 42η·2⁻²⁴·Σ_p Sa_p, which covers it. ∎
+
+So, under the conditions of Theorem A and C9, the integer path is sound for the score itself, not only for the real
+certificate; the conditions the code does not assert are those of §1.2, As built, with C9 (As built below).
 
 **Lemma 1.6.5** (the two-word compare). [proved, refereed] For integers d and g, 256d + g ≥ 0 if and only if
 d + ⌊g/256⌋ ≥ 0.
@@ -1104,11 +1120,58 @@ with it σ, is small while |α|σ_m is not. ∎
 Part (iii) is a loss of tightness, not of soundness: δ_ℓ can be many steps per unit when the query nearly cancels the
 centre (Status and sources).
 
-**Full vectors.** [sketch: gap named] Rows still undecided after 256 bytes are scored from their f16 vector in float32,
+**Full vectors.** Rows still undecided after 256 bytes are scored from their f16 vector in float32,
 with an exact integer product only when the float score lies within its rounding bound of t. "Exact" means exact in f16
 arithmetic on the stored vectors and the query rounded to f16, so answers can differ from a float64 brute force only by
-rows whose score lies within f16 rounding of t. The gap: the float32 rounding bound is stated in code, and no written
-source proves it.
+rows whose score lies within f16 rounding of t.
+
+Two kernels compute the f32 score s, and every caller compares it with the same coded bound
+
+    e_v = (⌊n/16⌋ + 6 + n mod 16)·2⁻²⁴·‖q‖·√x₂·1.01 + 10⁻¹²
+
+(`full_err_qn`): a row is in if s ≥ fl(t + e_v), out if s < fl(t − e_v), and otherwise scored exactly. `dot_f16`, one row
+at a time, sums the products in 16-lane accumulators by fused operations (two on AVX-512, four 8-lane ones on AVX2),
+adds the accumulators, reduces the lanes, then adds the last n mod 16 dimensions one at a time. `dot_f16_x4`, four rows
+a pass, which makes the bulk decisions of a threshold query and the scores of the exact scan, has one 16-lane
+accumulator per row on AVX-512 (two 8-lane ones on AVX2), then the same reduction and tail. Write
+
+    h₁ = ⌈⌊n/16⌋/2⌉ + 5 + (n mod 16)  for `dot_f16`,        h₄ = ⌊n/16⌋ + 4 + (n mod 16)  for `dot_f16_x4`
+
+for the largest number of rounded operations one product passes through, and let **(R)** be the hypothesis that on
+AVX-512 `_mm512_reduce_add_ps` adds its 16 lanes as a tree of depth at most 4. The AVX2 kernels write their reductions
+out and need no assumption.
+
+**The full-vector bound.** For `dot_f16` on AVX2, [proved, refereed]; for `dot_f16_x4` on AVX2, and for both kernels on
+AVX-512 under (R), [proved, unrefereed]. Let q be the scaled query (f16 values times a power of two), x a stored row and
+h′ the count of the kernel used. Then
+
+    |s − q·x| ≤ ((1 + 2⁻²⁴)^h′ − 1)·Σ_i|q_i x_i| ≤ h′·2⁻²⁴·(1 + 1.01·h′·2⁻²⁴)·‖q‖·‖x‖.
+
+If moreover x₂ ≥ ‖x‖², n ≤ 4096 and ‖q‖·√x₂ ≤ 4,000, then for either kernel s ≥ fl(t + e_v) implies q·x ≥ t, and
+s < fl(t − e_v) implies q·x < t, for every f64 t.
+
+*Proof.* A product of `dot_f16` passes through its lane's fused chain, the sum of the accumulators, the reduction (at
+most four additions deep, by (R) on AVX-512) and the n mod 16 tail additions: at most h₁ rounded operations. A product
+of `dot_f16_x4` passes through a chain of ⌊n/16⌋ operations, then the reduction of 16 lanes (four by (R)) on AVX-512,
+or the sum of the two accumulators and a reduction three additions deep on AVX2, then the tail: at most h₄. A tail term
+is rounded as a product and passes through fewer additions. The f16-to-f32 conversions are exact, and no product
+underflows (f16 magnitudes are at least 2⁻²⁴ and the query's scaling is by a power of two between 2⁻⁴⁰ and 2⁴⁰). So the
+standard bound for a sum of products evaluated in any order applies: the error is at most ((1 + v)^h − 1)·Σ|a_i b_i|,
+with v the unit roundoff and h the largest number of rounded operations any one term passes through (Higham, *Accuracy
+and Stability of Numerical Algorithms*, §3.1 and §4.2 [cited, unchecked]). Cauchy–Schwarz gives the second form. For
+the decisions: the computed norm of q is at least ‖q‖(1 − (n/2 + 2)ū), so
+e_v ≥ (⌊n/16⌋ + 6 + n mod 16)·1.0099·2⁻²⁴·‖q‖·‖x‖ + 0.99·10⁻¹². The coded count is h₄ + 2, and at least
+h₁ + ⌊n/16⌋/2 + ½; and 1.01·h′²·2⁻²⁴ ≤ 2 + 0.0099·h′ for h′ ≤ 275, which n ≤ 4096 secures. So e_v − |s − q·x| ≥ 0.99·10⁻¹²
+for either kernel. fl(t ± e_v) is within ū(|t| + e_v) of t ± e_v, which is below 0.99·10⁻¹² when |t| + e_v ≤ 8,900; then
+s ≥ fl(t + e_v) gives q·x ≥ s − |s − q·x| ≥ t, and likewise below. When |t| + e_v > 8,900, |s| ≤ 4,001 < |t| − e_v − 1, so
+only the branch that agrees with the sign of t can be taken, and it is right because |q·x| ≤ 4,000 < |t|. ∎
+
+The build meets the size conditions: n ≤ 2048 (C1), and the query is scaled to a norm of at most 2^½ (§1.1, As built).
+The coded count is about twice h₁ but only h₄ + 2, so for `dot_f16_x4` it has two units to spare at every n and the bound
+is nearly attained (Status and sources); it must not be halved on the strength of `dot_f16`. (R) is load-bearing. For
+`dot_f16` it matters only below n = 320, because from there any lowering of the 16-lane reduction, of depth at most 15,
+is covered. For `dot_f16_x4` the coded count allows a reduction of depth at most 6, so (R) is needed at every n. It has
+not been checked against a binary or the toolchain's source (Editor's query 28).
 
 *Status and sources.*
 
@@ -1127,8 +1190,31 @@ source proves it.
   level schedules up to 64 units and three table shapes, own and combined tables), the worst case of (1) over all codes
   reached 0.976·δ_ℓ and never exceeded it in 3,600 level checks per seed, and no entry was clamped [model]. With own
   tables δ_ℓ came to 0.51–0.63 steps σ per unit, against the design's 0.5.
-- *Lemma 1.6.2:* `referee-kernel.md` §3b. It is first order in ū, as the report gives it, and was argued in no written
-  source before; it settles Editor's query 7: the dial above 1 is covered for any dial. The referee's attack
+- *The count and the slack after Lemma 1.6.1:* `program/soundness-det/CLAIMS.md` Lemmas B1 and B2, and Lemma A3 (a)
+  for the per-entry count. Until 24 November 2026 the chapter gave the kernel referee's count (`referee-kernel.md` §3d,
+  [proved, unrefereed]): on the path with own tables the float part needs 9 units of 2⁻²⁴·Σ|w|·max|E| (the FMA chain 2,
+  the offset 3.5, the subtraction 1, the product with 1/σ 2, the offset's cast 0.5) against the 48 allowed, and every
+  `as f32` on an error bound, which rounds to nearest and can lose 3·10⁻⁸ relative, is covered because each bound's
+  leading term carries 1 + 10⁻⁶, δ_ℓ carries a further 1 + 10⁻⁶, and the float terms have a factor of 2 or more in
+  hand. The soundness track counts 11 units (12 with the fused part value, 17 with the additions of the f32 path; its
+  referee confirmed these counts) and shows that after the casts the grid term of δ°_ℓ is short of half a step per
+  unit, which the float term pays. Its referee (`program/soundness-det/referee/referee-1.md`) found B2 correct as
+  written, so the slack is [proved, refereed]; it found B1 correct under the condition on the tables, which it asked to
+  be restated as the straddle condition (R7, with the argument for `qsum`), and the track's restatement has no second
+  reader, so the count is [proved, unrefereed]. The shipped tables satisfy C9: all six tree moves and every ±δ stage
+  have range twice their largest magnitude (`referee/ref_tables_shipped.py`). Checks [model]: `check_tables.py`, 7,500
+  (part, codes) a path on four paths, 0 above the proved bounds or the code's `err`, largest error over `err`
+  0.908–0.968, and 0 entries clamped with a common step (largest 65,407.3); the referee's end-to-end model gave
+  |σΘ + B_ℓ − ŝ_ℓ| ≤ 0.646·δ°_ℓ and no entry at the clamp.
+- *Lemma 1.6.2:* `referee-kernel.md` §3b for the statement. The report's proof is first order in ū: c_in's error at
+  most ū(3|c_in| + 2·mag), so |y − K/σ| ≤ 8ū·|K/σ| + (4ū·|a| + 2ū·mag)/(ησ) to first order, against a slack of at least
+  127ū·(mag + |a|)/(ησ) and a relative term of at least 127ū·|y|, with a factor of about 14 to spare. It was argued in
+  no written source before. The proof above keeps every term (`program/soundness-det/CLAIMS.md`, Lemma B4); its referee
+  (`program/soundness-det/referee/referee-1.md`) found it correct as written, so the lemma is [proved, refereed] since
+  24 November 2026, and the first-order constants stand (the spare is 14.7). Checks [model] (`check_int2.py`): 400,000
+  cases against exact rationals, η from 10⁻⁷, |α| to 10³, dials to 10⁶, tol to 10³, K/σ placed on integers and stepped
+  an ulp: 0 arguments on the wrong side, least spare 15.4 times the bound. The lemma settles Editor's query 7: the dial
+  above 1 is covered for any dial. The referee's attack
   (`k2_thresholds.py`: 1,700,000 cases against exact rationals, with η at its floor, |α| in the hundreds, dials to 10⁶,
   tol to 10³, t placed so that K/σ is an integer to f64 accuracy and stepped by ±3 ulps, and c_in − a at cancellation)
   found 0 violations [model]. The outward rounding cost 0 steps beyond the exact ceiling or floor in the best case, so
@@ -1137,14 +1223,28 @@ source proves it.
   The referee's attack (`k3_margins.py`: 296,012 cases placed at cancellation) found that the computed quotient fell
   below an integer that the exact one exceeded 63 times, all at |R| ≥ 1,859, by at most 1.0·10⁻¹⁰ steps, where `up`
   adds at least 1.9·10⁻⁹ [model]. Near small integers it never did, because integer multiples of σ lie on the f64 grid
-  of the summands, σ being an f32. Rout was short of the exact quotient in 0 cases and Rin in 0.
+  of the summands, σ being an f32. Rout was short of the exact quotient in 0 cases and Rin in 0. The kernel referee's
+  proofs of (i) and (ii), which the chapter gave until 24 November 2026, were: (ii) when B_ℓ < 0, the usual case
+  because B_ℓ is a sum of minima of tables that straddle 0, the quotient has no cancellation, its f64 error is about
+  3·2⁻⁵³ relative and `up` covers it; (i) the quotient can cancel, |B_ℓ|/σ is up to about 2²⁰ steps, so the f64 sum can
+  be off by 2⁻⁵³·2²¹ ≈ 2·10⁻¹⁰ steps while `up` adds only 10⁻¹² near 0, and the slack of δ_ℓ, at least 4·10⁻⁶ steps
+  beyond half a step per unit on at least 8 units, closes it. Parts (i) and (ii) as stated now, for B_ℓ of either sign,
+  are `program/soundness-det/CLAIMS.md` Lemma B3 with Lemma B2, found correct as written by that track's referee, so
+  [proved, refereed]. Checks [model] (`check_int2.py`): 200,017 margins against exact rationals, quotients placed next
+  to integers up to 3·10⁶, 66,684 of them with B_ℓ ≥ 0; Rin or Rout below the exact bound in 0. Part (iii) is the
+  kernel referee's, [proved, unrefereed].
 - *Theorem 1.6.4:* Theorem D of `integer-kernel.txt` §1.3 for the design, renamed here to avoid the Theorem D of the
   consolidated proofs, which is Theorem 2.6.1 of chapter 2 (Editor's query 9); statement and proof as built from
   `referee-kernel.md` §2 and §6. The design's theorem scaled both sides by one dial ψ, used |B_ℓ| with B_ℓ a remainder,
   and was found correct (`referee.txt` §6). The kernel referee shows that the built form follows by the same argument:
   the design's proof uses |B_ℓ| only through −|B_ℓ| ≤ B_ℓ ≤ |B_ℓ|, and putting B_ℓ itself in each place makes those two
   steps equalities, while the dial is set to 1 on the IN side. For ψ = 1 the built decisions are the design's with the
-  tighter signed margin. The ties: `referee-kernel.md` §4.
+  tighter signed margin. The ties: `referee-kernel.md` §4. Until 24 November 2026 the theorem took two of its steps as
+  hypotheses, the IN margin for B_ℓ ≥ 0 and δ°_ℓ in (1) (Editor's query 16); both are now proved, and the theorem's
+  own proof stays the kernel referee's.
+- *Integer decisions against the score:* `program/soundness-det/CLAIMS.md` Corollary B5. The track's referee found it
+  correct given Theorem A as repaired, resting on Theorem 1.6.4 and Proposition 1.6.7 and on the straddle condition for
+  1.6.7's bound on Θ (R7). As restated it has no second reader: [proved, unrefereed].
 - *Lemma 1.6.5:* `integer-kernel.txt` §1.4. *1.6.6:* the range paragraph of `integer-kernel.txt`, refuted in
   `referee.txt` §6.
 - *Proposition 1.6.7:* `referee-kernel.md` §3a, from `cmp2w` and the comment in the code. The referee's attack
@@ -1180,7 +1280,21 @@ source proves it.
   `int_thresholds_match_scalar`, `combine_lut_within_bound` and `part_sums2_at_the_largest_part` in
   `crates/liminal/src/v2/kern.rs` settle it, once built for AVX-512 and once for AVX2 without AVX-512. Both builds
   passed at 041729cf3 (Measured).
-- *Full vectors:* `design/system.md` §§1, 2.2.
+- *Full vectors:* `design/system.md` §§1, 2.2. Until 24 November 2026 the step was [sketch: gap named]: the float32
+  rounding bound was stated in code, and no written source proved it. The bound is `program/soundness-det/CLAIMS.md`
+  Lemma C1 and `PROPOSED-TEXT.md` P6. The track's referee found it correct for `dot_f16` as written (on AVX2 it needs
+  no assumption) and incomplete as a claim about the step, because the bulk decisions use `dot_f16_x4`, for which the
+  coded count has two units of room and not half (R8); the track extended the lemma to that kernel after the report,
+  and the extension has no second reader. Whether the AVX-512 reduction has depth 4 was read by neither the track nor
+  its referee (the referee recalls, unchecked, that `stdarch` reduces by halves). Checks [model] (`check_full.py`,
+  `out_full.txt`: both builds of both kernels, n from 16 to 4096, unit rows and queries, a query next to the row, a tie
+  pattern in which every addition rounds down, a few large coordinates, row norms to 1.0003; exact products in
+  integers): 19,280 cases, 0 above the proved or the coded bound; `dot_f16_x4` reached 0.9636 of the coded bound at
+  n = 4096, 0.9384 at 2048 and 0.8618 at 768, and 0.9807 of its proved bound; `dot_f16` reached 0.4799 of the coded
+  bound and 0.9549 of its proved one. The referee's own transcription (`referee/ref_full.py`) gave the same figures and
+  0 wrong decisions at thresholds on the exact score and next to s ∓ e_v, in 6,204 cases and 1,551 more with a sequential
+  reduction. The prior attempt's run of the compiled `dot_f16` (`out_dotf16.txt`, not re-run) reached 0.36 of the coded
+  bound; it says nothing about `dot_f16_x4` or (R).
 
 *As built* (at 041729cf3).
 
@@ -1194,6 +1308,20 @@ source proves it.
   on the combined one; w_m is `Cl2::wm` = fl32(mv32·sig) (`crates/liminal/src/v2/mod.rs` line 1287). The encoder's
   guarantee in Lemma 1.6.3 (iii) is mod.rs lines 1724–1737. The full-vector rounding bound is `full_err_qn` (q.rs line
   1057).
+- *The full-vector kernels.* `dot_f16` is `crates/liminal/src/kernel.rs` lines 80–103 (AVX-512) and 143–166 (AVX2),
+  used one row at a time by `exact_ge2` (q.rs lines 1067–1081). `dot_f16_x4` is kernel.rs lines 108–128 and 172–193,
+  used by the bulk decisions `decide_full_from` (q.rs lines 2893–2898) and `decide_full_packed` (q.rs lines 2927–2952),
+  and by `topk_f16` (`crates/liminal/src/query.rs` lines 134–165, called with `full_err_qn` at q.rs line 2869; its use
+  of the bound was read at the call only). The kernels' own doc comment (kernel.rs lines 77 and 141,
+  "(n/16 + 4)·2⁻²⁴·Σ|q_i x_i|") has no term for the tail and is short for n not a multiple of 16; `full_err_qn` does not
+  use it. How `_mm512_reduce_add_ps` is lowered in the AVX-512 build, hypothesis (R), is a to-do in `design/roadmap.md`,
+  "Soundness: code changes the proofs point to".
+- *The straddle condition C9* is not asserted. `DetTab::new` asserts only the decoded maximum (§1.2, As built); a fit
+  carrying tables other than the shipped `crates/liminal/src/tree_tables.json` is constrained only by it. Without C9
+  an entry with own tables and a common step can reach the clamp with an unbounded error, and `qsum` (kern.rs line 70,
+  asserted at most 256·IHMAX at q.rs line 1709) stops being a bound. One assertion in `DetTab::new` would secure it
+  (`design/roadmap.md`, as above). It is not needed on the f32 path, which has a step per part, where a clamped entry
+  stays within its bound.
 - *Unchanged since 8c0b316f9; checked.* Between 8c0b316f9 and 041729cf3, `kern.rs` changed only in the unit-count guard
   below and its test's range. `build_lut`, `combine_lut`, `group_tab`, `det_spans`, `rtab`, `int_thresholds`, `cmp2w`
   and `int_level` are unchanged, as are the step and budget of `int_sigma` and `enable_int`, the margins' formula,
@@ -1457,8 +1585,8 @@ each cluster with one stored number per row and no support table or anchors. The
 - *ρ_⊥.* The index computes ρ_⊥ = √(max(‖q‖² − β², 0) + (4n + 16)·2⁻⁵³·‖q‖² + 2·10⁻¹²·β²)·(1 + 10⁻¹²), putting a
   bound on the rounding of the difference under the root (`root_up` and `anc_of`, q.rs lines 275–284). The norms of
   q_m and (q_⊥)_m in Lemma 1.7.2 are computed the same way, with their own rounding bounds (s1 and rp, q.rs lines 930
-  and 938). The bounds are counted in code comments (q.rs lines 279–281, 928–929 and 936–937), not in a written
-  source. At 8c0b316f9, which the referee read, ρ_⊥ = √max(‖q‖² − β², 0)·(1 + 10⁻¹²) + 10⁻¹², and likewise s1 and
+  and 938). The bounds are counted in code comments (q.rs lines 279–281, 928–929 and 936–937) and are now proved (§1.9,
+  defect 2); the third comment is one rounding short, and the coded slack covers it. At 8c0b316f9, which the referee read, ρ_⊥ = √max(‖q‖² − β², 0)·(1 + 10⁻¹²) + 10⁻¹², and likewise s1 and
   rp, and that number was not always at least ‖q_⊥‖ (§1.9, defect 2, repaired).
 - *The support table.* lo_c and hi_c are stored as f32 on a grid of 2⁻¹⁵, 4 bytes a value in memory (`Index2::hi`,
   `Index2::lo`, `crates/liminal/src/v2/mod.rs` lines 1236–1237), not 2 bytes each (Editor's query 15). Each is the
@@ -1488,14 +1616,16 @@ each cluster with one stored number per row and no support table or anchors. The
 - *The norm sort.* `NuCut` (q.rs line 860) takes the tighter of the bounds for three values of α,
   α ∈ {qv·mv/‖mv‖², q·m/‖m‖², 0} (q.rs line 874, with qv and mv the query and centre in the group's coordinates), with
   b_min and b_max widened by ‖m‖·(DA + ξ_c) (mod.rs lines 2304–2305) and r_max computed from the keys less DA + ξ_c
-  (mod.rs lines 1928–1931). The index as measured sorts by the stored key ã: `research/dual-basis-prototype/REPORT.md`
+  (mod.rs lines 1928–1931), which is at least ‖r‖ for row norms up to 41 (§1.2, "r_max bounds the residual"). The index as measured sorts by the stored key ã: `research/dual-basis-prototype/REPORT.md`
   §7 lists the ν-sort as not run natively, and `design/system.md` does not use it. With it, the support table and its
   anchors could be dropped.
 - *Intervals returned in f32* with the rows taken in by the key, the norm sort or the support table are rounded outward
   from f64 (`f32_outward`, q.rs line 3258; commit fe17620). At 8c0b316f9 they were rounded to nearest, so a tight upper
   bound could fall below the row's exact score, which exact k-NN's selection relies on.
 - *e_inv* does not bound the rounding of z̃, so the hypothesis ‖ε‖ ≤ e_inv‖r‖ of Proposition 1.7.5 is not
-  established as a bound (§1.9, defect 7, open).
+  established as a bound (§1.9, defect 7, open). What is proved is ‖ε‖ ≤ (e_inv − 10⁻¹² + e_z)‖r‖, so the proposition
+  holds with e_inv + e_z in place of e_inv; the +10⁻⁹ in `NuCut`'s E_α (q.rs line 877) is not proved to cover the
+  difference.
 - *The centre's 8 bits* have no effect on soundness, because the key, q·m and p̂·m̂ all use the same stored centre and
   the same m̂ = m/‖m‖ in f64. A fit with a zero centre, or one of norm above 1.09, is refused when it is read
   (`centres_of`, index.rs lines 118–135).
@@ -1640,7 +1770,9 @@ numbers of that commit. Each entry then ends with its status at 041729cf3, with 
 `program/partition/experiment/RESULTS.md`. All eight were passed to the implementing session on 21 November 2026. None
 is repaired at 8c0b316f9. At 041729cf3 defects 1–6 are repaired, all by commits of the branch "fix/soundness-corners",
 merged in a351f13 on 21 November 2026; defect 7 is open; and defect 8 has changed with the grouping rule (Editor's
-query 22).
+query 22). Since 24 November 2026 the soundness track (`program/soundness-det/`) has proved the rounding counts behind
+the repairs of defects 1, 2 and 5, and has settled defect 7 in part: the missing rounding is bounded, and is covered by
+one margin under a condition and not proved to be covered by the other.
 
 *Evidence.* Defects 1–7 are [model]: they rest on the referees' reading of the code and, for defects 1, 2, 3 and 5,
 on float64 or numpy transcriptions of it, and none was reproduced in a binary. In each
@@ -1655,13 +1787,13 @@ it (entry 1 below).
 
 | Defect | What it can break | Seen on a real index? | Proposed repair | Status at 041729cf3 |
 |---|---|---|---|---|
-| 1. The key clamp | cut, range, norm sort and certificate, for rows with \|x·m̂\| > 1 + DA | No, on eight built indexes | add each cluster's largest clamp excess to its key allowance | repaired (30510af, fb4c5b2), as proposed |
-| 2. The square root of a cancelling difference | cut and range, when ρ_⊥ or ‖q_m‖ is near 0 | Not tested | add the rounding error before the root | repaired (0b69ff3), as proposed |
+| 1. The key clamp | cut, range, norm sort and certificate, for rows with \|x·m̂\| > 1 + DA | No, on eight built indexes | add each cluster's largest clamp excess to its key allowance | repaired (30510af, fb4c5b2), as proposed; the key's bound proved |
+| 2. The square root of a cancelling difference | cut and range, when ρ_⊥ or ‖q_m‖ is near 0 | Not tested | add the rounding error before the root | repaired (0b69ff3), as proposed; its rounding counts proved |
 | 3. The missing unit-count guard | the compare, for 128 units or more | No: shipped levels have at most 64 | assert at most 127 (or 64) units | repaired (ef7e3ce): at most 64, and refused at build |
 | 4. The NaN threshold | a query with t = NaN takes in rows wrongly | Not run | send NaN to TMAX, or refuse it | repaired (20a52f0): refused at every threshold entry |
-| 5. The m·r allowance | the certificate's fixed term, when \|α\|·‖m‖ > 23 | Not measured | DA = 0.5/32767 + 3·10⁻⁷ | repaired (a99c883), otherwise: 5·10⁻⁷ and centre norms at most 1.09 |
+| 5. The m·r allowance | the certificate's fixed term, when \|α\|·‖m‖ > 23 | Not measured | DA = 0.5/32767 + 3·10⁻⁷ | repaired (a99c883), otherwise: 5·10⁻⁷ and centre norms at most 1.09; the comment's bound proved |
 | 6. The table cache keyed by level only | tables with the wrong step | Unreachable | assert the cached step is σ | repaired (c94b9a2), as proposed |
-| 7. e_inv does not bound the rounding of z̃ | Lemma 1.2.2 and Proposition 1.7.5's hypothesis | No breaking input | (editor) write the argument, or widen e_inv | open |
+| 7. e_inv does not bound the rounding of z̃ | Lemma 1.2.2 and Proposition 1.7.5's hypothesis | No breaking input | (editor) write the argument, or widen e_inv; (soundness track) add e_z to e_inv | open; the rounding is bounded by e_z and covered by the fixed term's 4·10⁻⁶ under C8, not proved covered by `NuCut`'s 10⁻⁹ |
 | 8. Groups with fewer rows than the dimension | bytes read, not soundness | Yes, on a 200k sample | (editor) at least 3n fit rows a group | changed (037653e): far larger groups by default; no floor |
 
 1. **The key clamp** (`referee-range.md` F1, F2, F6, F7; `referee-kernel.md` §3e (b), finding K3). The two referees
@@ -1724,6 +1856,14 @@ it (entry 1 below).
      that the clamp broke, |ã − â| ≤ δ_â in Lemma 1.7.4, b_min ≤ m·r ≤ b_max and r_max ≥ ‖r‖ in Proposition 1.7.5,
      and the key's share of h_fix in 1.2.3, now hold for the build, the last with DA + ξ_c in place of DA (Editor's
      query 26). No tag changes.
+   - *The key's bound, proved* (`program/soundness-det/CLAIMS.md`, Lemma E2; found correct by that track's referee).
+     [proved, refereed] For a row x of cluster c with stored key k, ã = k/32767 and m̂ = m/‖m‖,
+     |ã − x·m̂| ≤ max(0.5/32767 + ū, ξ_c) + δ_a with δ_a ≤ (1.5n + 3)ū·‖x‖. *Proof.* The build computes â in f64 with n
+     products and sums, one rounding in each m̂_i and the relative error (n/2 + 1)ū of the centre's norm, so it is within
+     δ_a of x·m̂. If |â| ≤ 1 the key is the rounding of fl(32767â), within 0.5 + 32767ū of 32767â. If |â| > 1 the key is
+     ±32767 and |ã − â| = |â| − 1, which is at most the excess `key_of` returns, rounded up by 1 + 4ū, and so at most
+     ξ_c. ∎ For row norms up to 41, δ_a ≤ 1.4·10⁻¹¹, far inside the 5·10⁻⁷ of DA, which is the editor's reading above,
+     now proved. A key is rounded or clamped, never both, which is what Theorem A uses (§1.2).
 
 2. **The square root of a cancelling difference** (`referee-range.md` F3).
    - *What the code does.* ρ_⊥ = √max(‖q‖² − β², 0)·(1 + 10⁻¹²) + 10⁻¹² (`anc_of`, `crates/liminal/src/v2/q.rs` line 182), and
@@ -1764,6 +1904,25 @@ it (entry 1 below).
      now scaled to a norm near 1 (§1.1, As built), so ‖q‖ in these terms is at most 2^½. With the counts, the
      hypotheses of Proposition 1.7.1 and Lemma 1.7.2, ρ_⊥ ≥ ‖q_⊥‖ and the constants rounded outward, hold for the build.
      No tag changes.
+   - *The rounding counts, proved* (`program/soundness-det/CLAIMS.md`, Lemma E3; the lemma found correct by that
+     track's referee). [proved, refereed] Let n ≤ 4096, q the scaled query, β the computed f64 product of q with the
+     anchor p, with |‖p‖² − 1| ≤ 2·10⁻¹² + (n + 2)ū, and rm the computed q_⊥·m̂. With the slacks as coded, ρ_⊥ ≥ ‖q − βp‖,
+     s1 ≥ √(‖q‖² − (q·m̂)²) and rp ≥ √(‖q − βp‖² − ((q − βp)·m̂)²). *Proof.* `root_up(d, slack)` has square at least
+     (max(d, 0) + slack)(1 + 2·10⁻¹² − 6ū), so it suffices that the exact square X is at most d + slack for the computed
+     d and slack. For ρ_⊥, X = ‖q‖² − β² + β²(‖p‖² − 1) + 2β(β − q·p); ‖q‖² is within (n + 1.01)ū of the square of the
+     computed norm, |2β(β − q·p)| ≤ 2.0001nū·‖q‖², the three roundings of d lose 2.01ū·‖q‖², and the anchor's norm adds
+     (2·10⁻¹² + (n + 2)ū)β², all inside (4n + 16)ū·‖q‖² + 2·10⁻¹²·β². For s1, q·m̂ as computed is within (1.5n + 2)ū‖q‖
+     of its value, and X ≤ d + (4n + 7.1)ū·‖q‖². For rp, rm is within (2.5n + 5.1)ū·‖q‖ of (q − βp)·m̂, and with the
+     bound for ρ_⊥, X ≤ d + 3.01ū(ρ_⊥² + rm²) + 2|rm|(2.5n + 5.1)ū·‖q‖, inside the coded slack. ∎ The exact squares
+     therefore exceed the computed differences by at most (4n + 6.1)·2⁻⁵³·‖q‖² (ρ_⊥), (4n + 8.1)·2⁻⁵³·‖q‖² (s1) and
+     2|rm|·(2.5n + 5.1)·2⁻⁵³·‖q‖ + 3.01·2⁻⁵³·(ρ_⊥² + rm²) (rp), each inside the coded slack. The comments' counts for ρ_⊥
+     and s1 (4n + 8 and 4n + 10) are right; the comment for rm (2.5n + 4, q.rs lines 936–937) is one rounding short,
+     and the coded 3n + 8 covers it. The anchor-norm condition holds for the default anchors, the centres' directions,
+     within (n + 2)ū by construction; for loaded anchors the track did not read the check, and by the editor's reading
+     `check_anchors` (§1.7, As built), which admits norm 1 ± 10⁻¹², secures it. Checks [model] (`check_root.py`): 12,750
+     cases against exact rationals at n from 8 to 768, queries equal to or near a centre or an anchor, two summation
+     orders: 0 short for ρ_⊥, s1 and rp, while the form at 8c0b316f9 was short in 1,537 (ρ_⊥) and 952 (s1) of the same
+     cases; the cases never drew on rp's slack, so (c) rests on the proof.
 
 3. **The missing unit-count guard** (`referee-kernel.md` §3a, finding K1).
    - *What the code does.* "At most 64 deterministic units" is asserted only in `int_sigma` (`crates/liminal/src/v2/kern.rs`
@@ -1838,6 +1997,16 @@ it (entry 1 below).
      order count that no written source proves. The test `centres_past_the_norm_the_key_covers_are_refused`
      (`crates/liminal/src/v2/e2e.rs` line 1559) checks the refusal; the editor did not run it. The m·r share of h_fix in
      1.2.3 now holds for the build with DA + ξ_c in place of DA (Editor's query 26). No tag changes.
+   - *The comment's bound, proved* (`program/soundness-det/CLAIMS.md`, Lemma E1; found correct by that track's
+     referee). [proved, refereed] With k a stored key, ã = k/32767 and the centre's norm computed in f64 and cast to
+     f32, the f32 evaluation mr = fl(fl(‖m‖₃₂·fl(ã)) − fl(‖m‖₃₂²)) satisfies, for n ≤ 4096 and with no underflow,
+     |mr − (‖m‖ã − ‖m‖²)| ≤ 4·2⁻²⁴·(1 + ‖m‖)·‖m‖·(1 + 2·10⁻⁶), at most 4.983·10⁻⁷·‖m‖ for ‖m‖ ≤ 1.09. *Proof.* ‖m‖₃₂ is
+     within 2⁻²⁴(1 + 4·10⁻⁶) of ‖m‖ relatively, fl(ã) within 2⁻²⁴ of ã, and the two products and the difference each add
+     a rounding of at most 2⁻²⁴. With |ã| ≤ 1 the product is within 3·2⁻²⁴(1 + 1.5·10⁻⁶)·‖m‖ of ‖m‖ã and the square
+     within 3·2⁻²⁴(1 + 1.5·10⁻⁶)·‖m‖² of ‖m‖², and the difference adds 2⁻²⁴(‖m‖ + ‖m‖²)(1 + 3.1·2⁻²⁴). The sum is the
+     bound. ∎ The margin to the 5·10⁻⁷·‖m‖ in DA is 1.7·10⁻⁹·‖m‖, so CENTRE_NORM_MAX cannot be raised past 1.097 without a
+     wider DA. Checks [model] (`check_mr.py`): every key times 18,005 centre norms in (0, 1.09], 1,179,957,675 cases,
+     0 above the bound; the largest error was 0.918 of it, 4.39·10⁻⁷·‖m‖ at ‖m‖ = 1.0066.
 
 6. **The table cache keyed by level only** (`referee-kernel.md` §4; latent).
    - *What the code does.* `cq.luts[l]` (`crates/liminal/src/v2/q.rs` lines 1369–1384) caches a cluster's tables by level only.
@@ -1871,6 +2040,30 @@ it (entry 1 below).
      and the margins that absorb the missing rounding are unchanged: the +10⁻⁹ in `NuCut`'s E_α
      (`crates/liminal/src/v2/q.rs` line 877) and the 4·10⁻⁶ in the levels' fixed term (q.rs line 792). No commit
      between 8c0b316f9 and 041729cf3 touches the point.
+   - *Analysis* (`program/soundness-det/CLAIMS.md`, Lemma D1; found correct by that track's referee, with the index
+     n + 2 and its symbols repaired, R9). [proved, refereed] For n ≤ 4096 and every row, with V the real basis, X the
+     stored inverse, ε = r − Vz̃ and e_z = 2g_{n+2}·‖|V||X|‖_F (entrywise absolute values),
+     ‖ε‖ ≤ (e_inv − 10⁻¹² + e_z)·‖r‖. *Proof.* With V̂ the f64 basis and r̂ = fl(x − m),
+     ε = (I − V̂X)r − (V − V̂)z̃ − V̂(z̃ − Xr̂) − V̂X(r̂ − r). A product of n terms in any order gives |z̃ − Xr̂| ≤ g_n|X||r̂|
+     entrywise, so the third term is at most g_n·‖|V||X|‖_F·‖r‖(1 + ū). |V − V̂| ≤ ū|V| and |r̂ − r| ≤ ū|r| give the
+     second and fourth terms at most 2.01ū·‖|V||X|‖_F·‖r‖. The computed product T = fl(V̂X) has |T − V̂X| ≤ g_n|V̂||X|,
+     so ‖I − V̂X‖_F ≤ ‖T − I‖_F + g_n·‖|V||X|‖_F, and the computed defect is at least ‖T − I‖_F(1 − n²ū), which the
+     factor 1 + 10⁻⁶ in e_inv covers. Summing gives the bound. ∎ So e_inv is a proved bound only when e_z ≤ 10⁻¹².
+     Since ‖|V||X|‖_F ≥ ‖VX‖_F ≈ √n, that needs n ≤ 270 at best; at n = 768 and condition 227, e_z ≈ 1.8·10⁻⁹ [model],
+     a worst-case bound above the range referee's estimate. The excess (e_z − 10⁻¹²)·(‖q‖ + |α|‖m‖)·r_max must come from
+     the outer margins. The 4·10⁻⁶ of the levels' fixed term covers it under C8 of Theorem A (§1.2), which holds while
+     (‖q‖ + |α|‖m‖)·r_max ≤ 2,100; no assertion secures that for large |α|. The +10⁻⁹ of `NuCut` does not cover it in
+     the worst case: it would need (‖q‖ + |α|‖m‖)·r_max ≤ 0.55, and ‖q‖ alone is at least 2^(−½). So the statement
+     above, that these margins absorb the missing rounding, is proved for the fixed term under C8 and not proved for the
+     norm sort. No row above e_inv was found: in 2,000 rows with ε in exact rationals (n ≤ 128, conditions to 10⁶,
+     `check_basis.py`) the largest ‖ε‖/‖r‖ was 0.79·e_inv, and 0.022·e_inv at condition 227; at n = 768 and condition
+     250 the referee's eight rows reached 0.017·e_inv (`referee/ref_chi.py`, which reproduced e_z = 1.78·10⁻⁹ at
+     condition 247) [model]. The worst-case count assumes n aligned rounding errors, so in practice e_inv's own 10⁻¹²
+     absorbs the rounding, with a factor of about 50 in hand at the shipped sizes; that is an observation [model], not a
+     proof. The repair the track proposes is to add e_z to e_inv at build (one n × n product a group), about 2·10⁻⁹ at
+     n = 768: it widens h_fix by at most 2·10⁻⁹·(‖q‖ + |α|‖m‖)·r_max and `NuCut`'s E_α visibly but slightly, takes the
+     last term out of the dust, and makes Proposition 1.7.5's hypothesis hold for every basis (`design/roadmap.md`,
+     "Soundness: code changes the proofs point to"). The defect stays open.
 
 8. **Groups with fewer rows than the dimension** (`program/partition/experiment/RESULTS.md`, item 1 notes, item 2 "Where
    the coding spread comes from", and "Limits of the evidence").
@@ -1903,7 +2096,12 @@ it (entry 1 below).
 
 A further precondition that the code at 8c0b316f9 did not assert, the largest decoded coordinate value behind e_fl,
 is recorded in §1.2's As built; the kernel referee did not list it as a finding. At 041729cf3 the build asserts it
-below DECODED_MAX = 3.5 (`crates/liminal/src/v2/mod.rs` lines 270 and 297; commit a99c883).
+below DECODED_MAX = 3.5 (`crates/liminal/src/v2/mod.rs` lines 270 and 297; commit a99c883). With own tables e_fl alone
+covers the weights only up to 3.003, so the comment that justifies e_fl by that limit overstates its reach; the
+certificate is sound all the same, and the shipped tables decode to at most 2.778 (§1.2, "With own tables"). The
+soundness track also names conditions of its proofs that the code does not assert, C4, C5, C7, C8 and C9 (§1.2 and
+§1.6, As built); they are not listed as defects, because no built index is known to violate them, and they are listed with
+the code changes that would secure them in `design/roadmap.md` (Editor's query 29).
 
 ### 1.10 Prior work
 
@@ -1940,18 +2138,28 @@ mean of §1.3 are used in the sources without a citation.
   (`research/groupings/REPORT.md` §5 says the same of Propositions 1–3), and chapter 2's Propositions 2.5.2 and 2.5.3, the
   same results, share this status. The restatements of §1.7 (Proposition 1.7.1, Lemmas 1.7.2, 1.7.3 and 1.7.4,
   Proposition 1.7.5) are the range referee's own and await a referee; that referee found the earlier, exact-key form of
-  Lemma 1.7.4 (Lemma 4.4.1 of chapter 4 in its annulus case) correct.
-- *The kernel as built.* The statements of §1.6 as built (Lemmas 1.6.2 and 1.6.3, Theorem 1.6.4, Propositions 1.6.7
-  and 1.6.8) are the kernel referee's own proofs, with float constants counted by hand, and await a referee. The
-  extension of Proposition 1.6.7 from 64 to 127 units is a sketch whose ranges no source writes (Editor's query 20).
-- *Unwritten allowances.* The floating-point allowances of the f32 certificate (1.2.3: e_fl, `edet`, `fl` and the
-  constant 4·10⁻⁶), the float32 rounding bound of the full-vector step and the two-norm bound of Proposition 1.2.5 need
-  written proofs. The integer kernel's own allowances (thresholds, margins, tables) are argued in §1.6, and parts of
-  e_fl and h_fix are argued in §1.2's As built under conditions the code at 041729cf3 asserts or covers. The rounding
-  bounds now put under the roots of the cut and the range, and the bound on the f32 evaluation of m·r behind DA, are
-  likewise counted only in code comments.
+  Lemma 1.7.4 (Lemma 4.4.1 of chapter 4 in its annulus case) correct. In §1.2, Theorem A and the bound r_max ≥ ‖r‖ are
+  the soundness track's restatements after its referee and await a second reader.
+- *The kernel as built.* Theorem 1.6.4, Lemma 1.6.3 (iii) and Propositions 1.6.7 and 1.6.8 are the kernel referee's
+  own proofs, with float constants counted by hand, and await a referee; Lemma 1.6.2 and Lemma 1.6.3 (i), (ii) are
+  refereed since 24 November 2026. The count after Lemma 1.6.1 and the integer decisions against the score are the
+  soundness track's restatements after its referee, and await a second reader. The extension of Proposition 1.6.7 from
+  64 to 127 units is a sketch whose ranges no source writes (Editor's query 20).
+- *The floating-point allowances.* Theorem A proves the allowances of the f32 certificate (e_fl, `edet`, `fl` and the
+  constant 4·10⁻⁶) under C1–C8; it is the soundness track's restatement after its referee, its extension to queries
+  whose f16 values reach 2 before scaling has no check, and it awaits a second reader. The conditions the code does not
+  assert are C4 (the sum of field maxima), C5 (row norms), C7 (no overflow) and C8 (the dust, which grows with |α|),
+  with C9 (fields straddle zero) on the integer path with own tables; `design/roadmap.md` holds the code changes that
+  would secure C8 and C9, and none yet for C4 and C5 (Editor's query 29). The constant of the dust's encoder term is
+  disputed between the track and its referee (Editor's query 30). The rounding counts under the roots of the cut and the
+  range, and the bound on the f32 evaluation of m·r behind DA, are proved (§1.9, defects 2 and 5).
+- *The full-vector step.* The bound is proved for both kernels, on AVX-512 under hypothesis (R), that the hardware
+  reduction has depth 4, which nobody has checked (Editor's query 28); the extension to `dot_f16_x4`, which makes most
+  full-vector decisions, awaits a second reader.
+- *The two-norm bound* of Proposition 1.2.5 needs a written proof.
 - *Defects.* Of the eight defects of §1.9, all open at commit 8c0b316f9, six are repaired at 041729cf3; defect 7
-  (e_inv) is open, and defect 8 (small groups) has changed with the grouping rule and has no floor.
+  (e_inv) is open, and analysed: the missing rounding is bounded by e_z and is covered by the fixed term under C8, not
+  proved covered by `NuCut`'s margin; defect 8 (small groups) has changed with the grouping rule and has no floor.
 - *The ν-sort* of Proposition 1.7.5 has not been run natively. It would remove the support table, whose size and anchor
   ratio at 10⁹ rows are unresolved (`research/design-review/REPORT.md` §1.3), and the atomic widening of the table on
   insert.
@@ -2011,7 +2219,8 @@ mean of §1.3 are used in the sources without a citation.
 7. The referee's absolute slack for the f32 thresholds includes |α·m·r|; does `int_thresholds`
    (`crates/liminal/src/v2/kern.rs`) cover it, with |h_fix| in its scale where the referee writes |ψ·h_fix|?
    *Settled, 21 November 2026,* by `program/kernel/referee-kernel.md` §3b. The f64 slack, with 2⁻⁴⁶ in place of 2⁻²²,
-   is argued in Lemma 1.6.2 ([proved, unrefereed], first order in the rounding unit; Editor's query 19), and |h_fix|
+   is argued in Lemma 1.6.2 ([proved, unrefereed], first order in the rounding unit; Editor's query 19; proved to every
+   order and refereed since 24 November 2026), and |h_fix|
    in place of |ψ·h_fix| is covered for any dial, because ψ_max·h_fix ≤ |t| + |c_out| + |q·m|.
 8. Proposition 1.2.5 and the coordinate facts after Proposition 1.3.1 contain steps written out by the editor: the
    enclosing-ellipsoid argument for the former and the substitution checks for the latter. The sources assert both
@@ -2061,6 +2270,11 @@ mean of §1.3 are used in the sources without a citation.
     steps, and the shortfall of 2·10⁻¹⁰ steps does not grow with n, so one unit suffices by three orders of magnitude
     (and `Part::pack` asserts a multiple of 4 units). The open point is that the same slack is also spent on the
     `as f32` rounding.
+    *Settled, 24 November 2026,* by `program/soundness-det/CLAIMS.md`, Lemmas B2 and B3, found correct by that track's
+    referee (`referee/referee-1.md`): Lemma 1.6.3 (ii) holds for B_ℓ of either sign with a loss of 1.0002ū|B_ℓ|, and
+    δ°_ℓ bounds (1), although its grid term is 3·10⁻⁸ of a step short per unit after the f32 casts, because the float
+    term covers the shortfall (§1.6, the slack after Lemma 1.6.1). Both are [proved, refereed], and Theorem 1.6.4 no
+    longer takes them as hypotheses.
 17. The referee of the cluster cut read Lemmas 1.1.1 and 1.1.2, the earlier statement of Proposition 1.7.1 and the earlier,
     exact-key Lemma 1.7.4 (now part (d) of Lemma 1.7.4) and found no error in any of them ("Verdicts"). Their tags were not
     raised in this transcription, because the referee's attack was aimed at the code and its own restatements replace
@@ -2076,6 +2290,13 @@ mean of §1.3 are used in the sources without a citation.
     the built tables (after Lemma 1.6.1) and of Proposition 1.6.8 are likewise the referee's count by hand. Proposition
     1.6.8 also uses a per-unit magnitude mag_u, which the report does not define beyond comparing 4·2⁻²⁴·mag_u with
     0.5·2⁻²⁴·(|α|σ_m·θ^m_max + max|v|)/σ; that it is a bound in steps is the editor's reading of that comparison.
+    *Settled in part, 24 November 2026.* For Lemma 1.6.2: `program/soundness-det/CLAIMS.md`, Lemma B4, keeps every
+    order, its referee found it correct, and the constants of the first-order proof stand (Lemma 1.6.2 is now [proved,
+    refereed]). For the tables: Lemma A3 there gives 11 units with own tables, where the kernel referee counted 9, and
+    writes the combined path's count with mag_u as the code computes it (`crates/liminal/src/v2/kern.rs` line 1024),
+    which confirms the editor's reading of mag_u; the referee read the combined count for structure only, and its
+    constants beyond the leading terms rest on the track's numerical check. Proposition 1.6.8 stays the kernel
+    referee's proof.
 20. Proposition 1.6.7 is stated for at most 64 units, because `referee-kernel.md` §3a writes its proof with the ranges
     for 64 (g ∈ [−510, 16,320] or [−255, 16,575], g >> 8 ∈ [−2, 64], a saturated-low word at most −32,704). The same
     report's verdict, and its attack at 127 units [model], put the limit at 127 units, and the code's own comment
@@ -2097,7 +2318,7 @@ mean of §1.3 are used in the sources without a citation.
     guard and the dial's source changed (§1.6, As built). 1.2.3's three conditions are now asserted or covered (§1.2,
     As built). Two points are carried to queries 26 and 27. Not determined: the end-to-end tests of the repairs were
     not run, for want of the uncommitted test arrays, and the rounding counts behind the repairs of defects 2 and 5 are
-    code comments, not written proofs.
+    code comments, not written proofs (proved since 24 November 2026, §1.9).
 23. Proposition 1.3.1 needs Σ_Q positive definite for Σ_Q^(−½) to exist, and Σ_R non-singular for the minimiser M to
     be positive definite. Neither the source nor the statement says so; the fit's ridge makes Σ_Q positive definite in
     the build.
@@ -2105,6 +2326,9 @@ mean of §1.3 are used in the sources without a citation.
     2⁻²⁴·Σ|w|·max|E| within the 48 allowed on the path with own tables, and 4·2⁻²⁴·|off| on the combined path
     (`referee-kernel.md` §1, §3d), so the code's δ_ℓ covers it, but the hypothesis as stated asks for the exact sum.
     The one-line repair: require δ_ℓ ≥ Σ δ_u + |B_ℓ − Σ b_u| and apply the triangle inequality.
+    *Settled, 24 November 2026,* by `program/soundness-det/CLAIMS.md`, Lemma B1: the per-part bound is proved for
+    σ·S + (the f32 offset), so (1) holds with the built B_ℓ, given the straddle condition C9 on the path with own
+    tables (§1.6, the count after Lemma 1.6.1, [proved, unrefereed]).
 25. Folded into query 16.
 26. 1.2.3 states h_fix = |α|·‖m‖·DA + e_inv·(‖q‖ + |α|·‖m‖)·r_max + 4·10⁻⁶ and cites `q.rs` line 574, which is the
     code at 8c0b316f9, where DA = 0.5/32767 + 10⁻⁷. At 041729cf3 the fixed term is |α|·‖m‖·(DA + ξ_c) + e_inv·(‖q‖ +
@@ -2115,6 +2339,38 @@ mean of §1.3 are used in the sources without a citation.
     statement and its tag are left as they were. Whether 1.2.3 should be restated with DA + ξ_c, and its gap
     re-examined now that its conditions on η, the decoded values and m·r are asserted or covered, is for the next
     referee.
+    *Settled, 24 November 2026.* The soundness track proposed the restatement with DA + ξ_c and proved the f32 form
+    (`program/soundness-det/PROPOSED-TEXT.md`, P1; `CLAIMS.md`, Theorem A). 1.2.3 is restated with DA + ξ_c, and
+    Theorem A (§1.2) proves its allowances under C1–C8, [proved, unrefereed]. Its gap is re-examined and narrowed to the
+    conditions the code does not assert, C4, C5, C7 and C8 (query 29), and it keeps [sketch: gap named]. e_inv ≤ 10⁻⁶
+    and r_max ≥ ‖r‖, hypotheses of the track's first version, are not needed.
+28. *Hypothesis (R).* The full-vector bound on AVX-512 assumes that `_mm512_reduce_add_ps` adds its 16 lanes as a tree
+    of depth at most 4 (§1.6, Full vectors). For `dot_f16_x4`, which makes the bulk full-vector decisions, the coded
+    count has two rounding units to spare, so a lowering deeper than 6 would break the bound at every n; for `dot_f16`
+    (R) matters only below n = 320. Neither the soundness track nor its referee read a binary or the toolchain's
+    `stdarch` source; the referee recalls, unchecked, that it reduces by halves. The disassembly of `dot_f16_x4` in the
+    AVX-512 build, or that source, would settle it (`design/roadmap.md`, "Soundness: code changes the proofs point
+    to"). Until then the AVX-512 half of the full-vector bound is a proof under a named hypothesis.
+29. *Conditions the code does not assert.* Theorem A (§1.2) and the integer decisions against the score (§1.6) hold
+    under conditions the code does not assert: C4, v′_max ≤ 8.3, where `DetTab::new` asserts only v_max < 3.5; C5,
+    every row of norm at most 41; C7, no f32 or f64 underflow or overflow; C8, dust ≤ 3.9·10⁻⁶, which grows with |α|,
+    and nothing bounds α; and C9, every deterministic field straddles zero (integer path with own tables). The
+    referee's report covers only queries whose f16 values are below 2 before scaling; the dust's term for the others
+    was written by the track after the report, from the referee's sketch, and no check exercises it. A sixth point is not a condition of the theorem: with own tables e_fl stands
+    alone only for v_max ≤ 3.003, while the code's comment on `ewdet` cites 3.5 (§1.2, "With own tables"). For the
+    shipped tables and the indexes on record each condition holds with room (v′_max = 2.778, row norms at most
+    1 + 4.0·10⁻⁴, the dust below 10⁻⁸ for |α| of order 1). `design/roadmap.md`, "Soundness: code changes the proofs
+    point to", lists a clamp on α, the straddle assertion, the comment on `ewdet` and the repair of defect 7; it has no
+    item for C4 or C5 (an assertion on the sum of field maxima, and on the clamp excess `kx`, at build). Which of these
+    to turn into assertions is the owner's decision; until then the gap of 1.2.3 stays named.
+30. *The dust's encoder constant.* The soundness track and its referee disagree on the fourth term of the dust (§1.2):
+    the track writes 28.1·ū·η·‖(√λ_c/D_ℓ,c)_c‖, counting two rounded products in the encoder's `s * sig * val`
+    (`crates/liminal/src/v2/mod.rs` line 1712) and six roundings of the sum of up to seven fields; the referee writes
+    24.6 (R5), counting one product. In the code s is the f32 item scale and sig[c] an f32 group scale, both widened to
+    f64, so s·sig[c] is a product of two f32 values and exact in f64, and only the product with val[c] rounds. The
+    chapter states 24.6, which the code supports; the track's `CLAIMS.md` and `PROPOSED-TEXT.md` keep 28.1. The
+    difference changes only the dust: with 28.1 the dust is larger, so C8 asks more and Theorem A with it is also true.
+    The track should record the correction in its claims, or show a second rounded product the editor missed.
 27. §1.6's conventions call ψ_ℓ "the caller's dial", and 1.2.3 says a caller may set it. At 041729cf3 the dial is held
     per (query, cluster), and approximate k-NN sets it from its level-width rule, to a value in [0, 1] (§1.6, As
     built). Theorem 1.6.4 is stated for any dial with ψ_ℓ ≤ ψ_max, so the integer decisions are still those the real
@@ -2151,6 +2407,7 @@ The symbols of chapter 0 apply. This chapter adds the following, each defined wh
 | ν_ℓ | the stored, rounded-up value of ‖D_ℓ⁻¹e_ℓ‖ |
 | w_ℓ, e_fl, h_fix | the unread part's bound ‖D_ℓΔ_V‖·ν_ℓ(c_ν)·(1 + 10⁻⁶), the allowance for rounding the weights to f32, and the fixed term of the half-width (1.2.3) |
 | ε, e_inv, r_max | the basis error r − Vz̃ of Lemma 1.2.2, a bound on ‖ε‖/‖r‖, and the largest residual norm in the cluster |
+| e_z | 2g_{n+2}·‖\|V\|\|X\|‖_F, with X the stored inverse of the basis and \|·\| entrywise: the bound on the rounding of z̃ that e_inv leaves out, ‖ε‖ ≤ (e_inv − 10⁻¹² + e_z)‖r‖ (§1.9, defect 7; the soundness track first wrote χ, which chapter 0 keeps for the hazard rate) |
 | λ_i, Σλ, Q_i | the residual variance in coordinate i and its sum over the group's coordinates; the profile's mean square of Δ_V in coordinate i (§1.2, §1.4) |
 | V, z̃, Δ_V | a group's stored basis (int8), the coordinates the encoder stores for r (z̃ ≈ V⁻¹r), and VᵀΔ, the query offset in those coordinates |
 | ẑ_ℓ, c_ν | the approximation of z̃/η known after level ℓ, and a row's 4-bit norm code, the argument of ν_ℓ, w_ℓ, X_ℓ, Rin_ℓ and Rout_ℓ (the kernel referee writes n, which chapter 0 keeps for the dimension) |
@@ -2165,6 +2422,7 @@ The symbols of chapter 0 apply. This chapter adds the following, each defined wh
 | φ_q, φ_x (Proposition 1.8.1 only) | the angles of q and x to a representative p, as in chapter 2's Lemma 2.5.1 |
 | ν (Propositions 1.2.4, 1.2.5) | a stored value of ‖W⁻¹e‖ for weights W, as ν_ℓ is of ‖D_ℓ⁻¹e_ℓ‖ (the source writes s, which chapter 0 keeps for the score) |
 | g(b), g_tree(b) | the distortion of a b-bit uniform or tree quantiser on a unit Gaussian (§1.2, §1.4); g in §1.6 is a word of the compare |
+| g_k | kū/(1 − kū), the f64 rounding unit accumulated over k operations (§1.2, §1.9; the soundness track first wrote γ_k, which chapter 0 keeps for the eigenvalues); not the distortion g(b) |
 | B (§1.3 only) | the matrix Σ_Q^½ Σ_R Σ_Q^½, as in `research/groupings/REPORT.md` §2.4; elsewhere B is a number of bits, as in chapter 0 |
 | k | in Proposition 1.2.5 the free parameter of the two-norm bound, as in the sources; in Corollary 1.3.2 and Proposition 1.8.2 the dimension of a subspace, as in chapter 2; elsewhere the number of neighbours, as in chapter 0 |
 | K_in, K_out, T_in, T_out, R_ℓ, R_cap, B_ℓ, Θ, U, h, d, g (§1.6 only) | the integer kernel's thresholds, the design's margin and its cap, the sum of table offsets, the accumulator, the unit count, the high-part width and the two words of its compare, as in `research/design-studies/surge/integer-kernel.txt`; they do not carry chapter 0's meanings there |
@@ -2174,7 +2432,16 @@ The symbols of chapter 0 apply. This chapter adds the following, each defined wh
 | tol (§1.6 only) | the tolerance d of chapter 0 as the kernel receives it; d in §1.6 is a word of the compare |
 | est, hh (§1.6 only) | the estimate q·m + α·m·r + η·ŝ_ℓ and the half-width η·X_ℓ(c_ν) + h_fix |
 | δ_ℓ, δ°_ℓ, δ_u, mag_u (§1.6 only) | the bound on the error of a level's table sums (the sources write e_ℓ, which this chapter keeps for the coding error), δ_ℓ less its multiplicative slack, a bound on the error of unit u's table entries (Lemma 1.6.1), and the per-unit magnitude of Proposition 1.6.8 |
-| ū, ρ_e (§1.6 only) | the f64 rounding unit 2⁻⁵³ (the report writes u, which §1.6 keeps as a unit's index), and a row's true weighted error norm at a level (the report writes ρ) |
+| ū, ρ_e | the f64 rounding unit 2⁻⁵³ (§1.2, §1.6, §1.9; the kernel report writes u, which §1.6 keeps as a unit's index), and a row's true weighted error norm at a level (§1.2, §1.6; the report writes ρ) |
+| v_max, v′_max (§1.2, §1.6) | the largest magnitude a standardised deterministic coordinate decodes to at any level, and the largest sum over a coordinate's fields of each field's largest magnitude (the soundness track writes M and M′; M is the metric of §0.3) |
+| E_c, v_c (§1.2 only) | z̃_c − η·(ẑ_ℓ)_c = η·(e_ℓ)_c, the absolute coding error of coordinate c, and (ẑ_ℓ)_c/√λ_c, the value coordinate c decodes to |
+| δqv_c, δmv_c, sh (§1.2 only) | the errors of the f64 coordinates the code holds for Vᵀq and Vᵀm in coordinate c, and the query's entry scaling 2^(−sh) |
+| dust (§1.2, §1.6, §1.9) | the sum of the absolute f64 roundings that grow with 1 + \|α\|, displayed before Theorem A; C8 asks dust ≤ 3.9·10⁻⁶ (the soundness track writes D, which this chapter keeps for the weights) |
+| C1–C9 | the conditions of Theorem A (C1–C8, §1.2) and the straddle condition on the tables (C9, §1.6); C4, C5, C7, C8 and C9 are not asserted by the code. The soundness track writes H1, H2, H3a, H3b, H4, H7, H8, (S) and H4b |
+| est*, G, N₁–N₆ (Theorem A's proof only) | the computed centre of the interval in exact arithmetic on the code's numbers, the computed half-width, and the six error terms |
+| δ_a (§1.2, §1.9 only) | the error of the key â as computed in f64, at most (1.5n + 3)ū·‖x‖ |
+| Sa_u, Sa_p (§1.2, §1.6) | Σ\|w\|·max\|E\| over the fields of one unit u, and over a part p |
+| s, e_v, h₁, h₄, h′, (R) (§1.6, full vectors only) | the f32 score of a full vector, the coded bound `full_err_qn`, the operation counts of `dot_f16` and `dot_f16_x4` and the count of the kernel used, and the hypothesis on the depth of the AVX-512 reduction; h₁ and h₄ are not the high-part width h of the compare |
 | THETA_MAX, TMIN, TMAX, RIN_MIN, ROUT_MIN, RSENT, IHMAX (§1.6 only) | the kernel's range constants in `crates/liminal/src/v2/kern.rs` lines 406–412 |
 | w_q, w_m, σ_m, n_p (§1.6 only) | a group's query weights, a cluster's centre weights, the step of the stored centre tables, and the number of units in a part |
 
