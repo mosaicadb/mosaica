@@ -1,0 +1,12 @@
+mutant=noh16 configs=600 seed=21: interval ends checked 460800, violations 10577, least slack -10556543567.580 U*hh
+   comb  generic  checks    41472  least slack    -17.654 U*hh
+   comb  half     checks    39936  least slack -371326882.034 U*hh
+   comb  mid      checks    36096  least slack     13.728 U*hh
+   comb  near     checks    72960  least slack -1068819.572 U*hh
+   comb  tight    checks    39936  least slack -310324209.377 U*hh
+   own   generic  checks    38400  least slack      2.778 U*hh
+   own   half     checks    53760  least slack -184930.121 U*hh
+   own   mid      checks    39168  least slack     10.340 U*hh
+   own   near     checks    59904  least slack -41158752.556 U*hh
+   own   tight    checks    39168  least slack -10556543567.580 U*hh
+first violation: {'path': np.str_('own'), 'regime': np.str_('near'), 'level': 0, 'item': 3, 'msz': [64, 64, 32, 16], 'plan': [([0, 1, 3], [0, 0, 0, 0], [2, 2, 0, 2]), ([0, 1, 2, 3], [2, 2, 0, 2], [3, 4, 2, 3]), ([0, 1, 3], [3, 4, 2, 3], [4, 6, 2, 4]), ([0, 3], [4, 6, 2, 4], [5, 6, 2, 6])], 'al': 0.035726409405469894, 'lb': -0.4128747284412384, 'ub': -0.41286519169807434, 'low': -0.41287474101983734, 'high': -0.41286518443762155, 'hh': 4.782395080837887e-06, 'excess_over_Uhh': 44127.23500683617, 'eta': [0.146452591883921, 0.08323226458411415, 0.0, 0.03413646218848432], 'kap': [0.0002117215481121093, 0.01456111017614603, 0.0, 0.020968681201338768], 'ej': [7.508986321624889e-09, 2.863555503829218e-10, 0.0, 2.553038846997424e-08], 'ewj': [1.590802014561632e-07, 6.222417425760796e-08, 5.434983307850416e-08, 2.319371184000829e-08]}

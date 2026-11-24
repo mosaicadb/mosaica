@@ -1,0 +1,11 @@
+mutant=None configs=1500 seed=11: interval ends checked 1152000, violations 0, least slack 13.386 U*hh
+   comb  generic  checks   103680  least slack     14.132 U*hh
+   comb  half     checks    99840  least slack  49213.134 U*hh
+   comb  mid      checks    92928  least slack     14.141 U*hh
+   comb  near     checks   182784  least slack     18.074 U*hh
+   comb  tight    checks    90624  least slack    470.051 U*hh
+   own   generic  checks   116736  least slack     13.655 U*hh
+   own   half     checks    83712  least slack     21.811 U*hh
+   own   mid      checks   113664  least slack     13.386 U*hh
+   own   near     checks   177408  least slack     17.551 U*hh
+   own   tight    checks    90624  least slack     26.870 U*hh

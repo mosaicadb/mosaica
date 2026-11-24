@@ -1,0 +1,4 @@
+18005 centre norms in (0, 1.09] x 65535 keys = 1179957675 cases
+largest error / |m|: 4.3918e-07 at (|m|, key) = (np.float64(1.0066366791631838), -32669)
+largest error / (4 u (1 + |m|) |m|): 0.9180; largest error / (5e-7 |m|): 0.8784; cases above the bound of Lemma E1: 0
+spare of DA's 5e-7 at |m| = 1.09 by the lemma: 1.705e-09; at |m| = 1: 2.316e-08

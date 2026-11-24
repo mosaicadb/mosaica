@@ -1,0 +1,14 @@
+# Falsification harness of the soundness-det track: calls the library's own functions (the compiled arithmetic), and
+# modifies no tracked source. Build out of tree:
+#   RUSTFLAGS="-C target-cpu=native" CARGO_TARGET_DIR=<scratch>/target cargo build --release
+[package]
+name = "emu"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+liminal-index = { path = "../../../../crates/liminal" }
+matrixmultiply = "0.3"
+roaring = "0.10"
+[profile.release]
+debug = 0
+[workspace]

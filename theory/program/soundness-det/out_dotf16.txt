@@ -1,0 +1,21 @@
+dot_f16 (the compiled kernel) against exact_dot; bound as coded: (n/16 + 6 + n%16) u |q| |x| 1.01 + 1e-12; bound as proved: (ceil((n/16)/2) + 5 + n%16) u sum |q_i x_i| / (1 - h u)
+  n    16: 400000 cases; largest error / coded bound 0.3605; largest error / proved bound 0.5200
+  n    31: 400000 cases; largest error / coded bound 0.2539; largest error / proved bound 0.3183
+  n    32: 400000 cases; largest error / coded bound 0.3530; largest error / proved bound 0.6008
+  n    33: 400000 cases; largest error / coded bound 0.3322; largest error / proved bound 0.5700
+  n    47: 400000 cases; largest error / coded bound 0.3035; largest error / proved bound 0.3575
+  n    48: 400000 cases; largest error / coded bound 0.3118; largest error / proved bound 0.4192
+  n    63: 400000 cases; largest error / coded bound 0.3272; largest error / proved bound 0.3605
+  n    64: 400000 cases; largest error / coded bound 0.3145; largest error / proved bound 0.4679
+  n    79: 400000 cases; largest error / coded bound 0.3421; largest error / proved bound 0.3926
+  n   100: 400000 cases; largest error / coded bound 0.2522; largest error / proved bound 0.4228
+  n   128: 400000 cases; largest error / coded bound 0.2496; largest error / proved bound 0.3922
+  n   255: 60000 cases; largest error / coded bound 0.1768; largest error / proved bound 0.2882
+  n   256: 60000 cases; largest error / coded bound 0.1468; largest error / proved bound 0.2509
+  n   257: 60000 cases; largest error / coded bound 0.1347; largest error / proved bound 0.2235
+  n   768: 60000 cases; largest error / coded bound 0.0948; largest error / proved bound 0.1782
+  n   783: 60000 cases; largest error / coded bound 0.0975; largest error / proved bound 0.1755
+  n  1000: 60000 cases; largest error / coded bound 0.0657; largest error / proved bound 0.1346
+  n  1024: 60000 cases; largest error / coded bound 0.0613; largest error / proved bound 0.1171
+  n  2048: 15000 cases; largest error / coded bound 0.0389; largest error / proved bound 0.0763
+  n  4096: 15000 cases; largest error / coded bound 0.0360; largest error / proved bound 0.0717

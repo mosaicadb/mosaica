@@ -1,0 +1,11 @@
+mutant=ewj1 configs=600 seed=21: interval ends checked 460800, violations 0, least slack 13.685 U*hh
+   comb  generic  checks    41472  least slack     14.472 U*hh
+   comb  half     checks    39936  least slack   8243.065 U*hh
+   comb  mid      checks    36096  least slack     14.544 U*hh
+   comb  near     checks    72960  least slack     16.459 U*hh
+   comb  tight    checks    39936  least slack    129.174 U*hh
+   own   generic  checks    38400  least slack     15.460 U*hh
+   own   half     checks    53760  least slack     25.281 U*hh
+   own   mid      checks    39168  least slack     13.685 U*hh
+   own   near     checks    59904  least slack     35.282 U*hh
+   own   tight    checks    39168  least slack     73.021 U*hh

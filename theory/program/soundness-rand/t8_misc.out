@@ -1,0 +1,13 @@
+(a) log10 of the bound on Pr[cos(phi) < 1e-9], rise coding k' of m positions
+   m =    96: k' = 16, 32, 96:     -87.3   -174.7    -   
+   m =   128: k' = 16, 32, 96:     -86.2   -172.3   -523.6
+   m =   256: k' = 16, 32, 96:     -83.7   -166.9   -502.2
+   m =   288: k' = 16, 32, 96:     -83.3   -166.1   -499.2
+   m =  1024: k' = 16, 32, 96:     -78.8   -156.9   -469.7
+   m =  4096: k' = 16, 32, 96:     -74.0   -147.2   -440.1
+(b) tau0 = sqrt(1e7 (2m + 8) 2^-53): {96: 0.000471, 128: 0.000541, 256: 0.00076, 288: 0.000805, 1024: 0.001511, 4096: 0.003017}
+(c) rotation defect, one draw per size
+   m = 96: |R^T R - I|_2 = 2.29e-15, |fl(R x) - R x| / |x| = 2.07e-16; needed 2.70e-15 |Delta||y|; spare 9 U c tan / sqrt(d) at c = 6.9, tan = 0.004: 1.52e-09 |Delta||y|
+   m = 128: |R^T R - I|_2 = 2.66e-15, |fl(R x) - R x| / |x| = 2.10e-16; needed 3.08e-15 |Delta||y|; spare 9 U c tan / sqrt(d) at c = 6.9, tan = 0.004: 1.31e-09 |Delta||y|
+   m = 256: |R^T R - I|_2 = 3.03e-15, |fl(R x) - R x| / |x| = 2.80e-16; needed 3.59e-15 |Delta||y|; spare 9 U c tan / sqrt(d) at c = 6.9, tan = 0.004: 9.27e-10 |Delta||y|
+   m = 288: |R^T R - I|_2 = 2.96e-15, |fl(R x) - R x| / |x| = 2.69e-16; needed 3.50e-15 |Delta||y|; spare 9 U c tan / sqrt(d) at c = 6.9, tan = 0.004: 8.74e-10 |Delta||y|

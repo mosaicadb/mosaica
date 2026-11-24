@@ -1,0 +1,8 @@
+population items  rises  |y| low  tan low (table)  tan low (escape)  kappa off   cos clamped  of which tan low   largest shortfall of tan outside the clamp
+haar       3000  12925      0          0                0            0            0            0        0.000e+00  None
+subbit     3000   9000      0          0                0            0            0            0        0.000e+00  None
+near       3000   3000      0          0                9            0            0            0        4.701e-03  ('tan_esc_bad', 2.2245239961193874e-07, 2.2350301707484579e-07)
+clamp      3000   3000      0          0             3000            0         3000         3000        0.000e+00  None
+a breaking input for 'stored tan >= tan(phi)' (escape path), block of 16 positions, every position at depth 6
+  stored tan 3.0387892024918983e-07 true tan 3.0469550090765573e-07 shortfall 0.002679989222136192
+  y (hex doubles): ['0x1.ff9fcd5f2a754p-13', '-0x1.5fbdd03219654p-9', '0x1.4fc0dea546852p-8', '0x1.17cb564ae8617p-7', '0x1.47c25f35cee43p-7', '0x1.d7a743687a89cp-7', '-0x1.1fc9e93ae4186p-9', '-0x1.77b95d3764703p-7', '0x1.0fccdad2f301bp-8', '-0x1.ff9fc3e7beb32p-13', '0x1.97b35180e16fdp-7', '-0x1.1fc9c7be782a5p-9', '-0x1.ff9dbe54294fdp-13', '-0x1.87b652c48063cp-7', '-0x1.efa2d772b75e2p-8', '-0x1.cfa8caddabf6ep-8']

@@ -1,0 +1,22 @@
+index: n 64, N 6000, K 40, groups 3, deterministic levels [4, 8, 12, 16, 24, 32], x2 - 1 = 6.290e-4
+  largest centre norm 0.988133, largest key-clamp excess xi_c 3.153e-5, e_inv per group [1.010119188277707e-12, 1.0093213942312135e-12, 1.009178712495212e-12]
+part 1: 40 queries, 5280 threshold runs in verify mode (thresholds on exact scores and one ulp either side)
+  plan                                                checked  viol_det  viol_rnd imp_checked imp_fail cert_viol     det in    det out      full  fallback  wrong
+  f32 path, own tables                                6135838         0         0     1053533        0         0     264006     789527    167534     28882      0
+  f32 path, combined tables                           6136291         0         0     1053236        0         0     263976     789260    167999     28882      0
+  integer path, own tables                             662819         0         0      869946        0         0     214665     655281    167765     28882      0
+  integer path, combined tables (default kernel)       663089         0         0      869676        0         0     214626     655050    168227     28882      0
+  full vectors only                                         0         0         0           0        0         0          0          0   1532765     28882      0
+  default plan                                         561120         0         0      867870        0         0     214095     653775    274918     28882      0
+part 2, f32 path, own tables: 1440000 intervals (every row of every cluster, every deterministic level, 40 queries); exact score outside its interval: 0
+    largest |score - midpoint| / half-width per level: ["0.6964", "0.6457", "0.6302", "0.5912", "0.6227", "0.7787"]
+part 2, f32 path, combined tables: 1440000 intervals (every row of every cluster, every deterministic level, 40 queries); exact score outside its interval: 0
+    largest |score - midpoint| / half-width per level: ["0.6964", "0.6457", "0.6302", "0.5912", "0.6225", "0.7785"]
+weights on the index: 1600 (query, cluster) pairs; largest |alpha| 2.000; M_max (sum of a coordinate's field maxima) 1.8100
+    sum_c |g_c sig_c - w_c| M_c / ewdet, largest: own tables 0.1300 (net of u |w_c|, charged to the tables: 0.0630); combined tables 0.0746   (each must be <= 1)
+basis: group 0: inverse recomputed by the replica of quant_basis (e_inv replica 1.010119e-12, stored 1.010119e-12)
+basis, group 0: e_inv 1.010e-12; |V|_F 6.035, |X|_F 12.614, | |V||X| |_F 43.656; worst-case bound of the excess (n+2) u (| |V||X| |_F + 2 |V|_F |X|_F) = 1.435e-12; largest |r - V z| / |r| over 263 rows 1.739e-15 (within e_inv)
+basis: group 1: inverse recomputed by the replica of quant_basis (e_inv replica 1.009321e-12, stored 1.009321e-12)
+basis, group 1: e_inv 1.009e-12; |V|_F 5.483, |X|_F 13.726, | |V||X| |_F 43.482; worst-case bound of the excess (n+2) u (| |V||X| |_F + 2 |V|_F |X|_F) = 1.421e-12; largest |r - V z| / |r| over 345 rows 1.370e-15 (within e_inv)
+basis: group 2: inverse recomputed by the replica of quant_basis (e_inv replica 1.009179e-12, stored 1.009179e-12)
+basis, group 2: e_inv 1.009e-12; |V|_F 5.135, |X|_F 15.073, | |V||X| |_F 45.037; worst-case bound of the excess (n+2) u (| |V||X| |_F + 2 |V|_F |X|_F) = 1.464e-12; largest |r - V z| / |r| over 265 rows 1.344e-15 (within e_inv)

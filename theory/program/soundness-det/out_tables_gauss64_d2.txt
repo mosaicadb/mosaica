@@ -1,0 +1,6 @@
+tables on the level plans of the index (3 groups, deterministic levels [16, 32], units per level [32, 32])
+  every deterministic field's values straddle zero: true; largest max|value| / range over the fields: 0.5000
+  own tables, common step: 8000 parts; largest (worst error over all codes) / err 0.8814; float share used, in units of u * sum|w| max|E|, at most 0.00; entries at 65535: 0; levels whose largest entries exceed qsum: 0
+  own tables, a step per part: 8000 parts; largest (worst error over all codes) / err 0.8632; float share used, in units of u * sum|w| max|E|, at most 0.00; entries at 65535: 11912; levels whose largest entries exceed qsum: 0
+  combined tables, common step: 8000 parts; largest (worst error over all codes) / err 0.9017; float share used, in units of u * sum|w| max|E|, at most 707.40; entries at 65535: 0; levels whose largest entries exceed qsum: 0
+  combined tables, a step per part: 8000 parts; largest (worst error over all codes) / err 0.8938; float share used, in units of u * sum|w| max|E|, at most 706.73; entries at 65535: 0; levels whose largest entries exceed qsum: 0
