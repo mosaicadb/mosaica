@@ -28,12 +28,13 @@ reader has checked.
 
 A **floor** is a lower bound on the mean half-width E h that any code of a given size must leave (chapter 2).
 
-- **The full floor** (Conjecture 2.14: for Gaussian residuals, E h ≥ Σᵢ √min(γᵢ, θ), with θ the water level at which
-  Σᵢ ½ ln⁺(γᵢ/θ) equals the code's entropy). Settled: Theorem 2.24 proves it for Gaussian residuals and Gaussian offsets
-  independent of them, [proved, refereed], and Theorem 2.25 adds Corollary 2.3's constant κ_k on the head. What it
-  leaves open is in chapter 2's Open list: a floor for the real data, offsets that are not Gaussian, a code that attains
-  the floor in the mean, and codes whose cells couple the head and the tail in high dimension, which nobody has tested.
-  Chapter 2 §2.9a and §2.10 (`program/floors/CLAIMS.md`, "For the notes"; `program/floors/referee/referee-core.md`).
+- **The full floor** (Conjecture 2.14: for Gaussian residuals, E h ≥ Σᵢ √min(γᵢ, θ), with θ the water level at which Σᵢ
+  ½ ln⁺(γᵢ/θ) equals B ln 2, B the code's bits). Settled on 21 November 2026: Theorem 2.24 proves it for Gaussian
+  residuals and Gaussian offsets independent of them, [proved, refereed], and Theorem 2.25 adds Corollary 2.3's constant
+  κ_k on the head. What it leaves open is in chapter 2's Open list: a floor for the real data, offsets that are not
+  Gaussian, a code that attains the floor in the mean, and codes whose cells couple the head and the tail in high
+  dimension, which nobody has tested. Chapter 2 §2.9a and §2.10 (`program/floors/CLAIMS.md`, "For the notes";
+  `program/floors/referee/referee-core.md`).
 - **The floors track's extensions and the transport claims.** They have a referee's report
   (`program/floors/referee/referee-extensions.md`) and have not entered the chapters (`program/STATE.md`, "Owed").
 - **The least value of κ_k − k.** κ_k is the constant of Corollary 2.3, E h ≥ κ_k·(γ₁⋯γ_k)^(1/2k)·2^(−B/k) for a code of
@@ -59,10 +60,11 @@ A **floor** is a lower bound on the mean half-width E h that any code of a given
 - **Floors for randomised certificates.** Chapter 2's floors cover deterministic, sound certificates only. Changed on 21
   November 2026: chapter 3 §3.7a proves a lower bound for the confidence constant in a class 𝓛 of one-block schemes
   whose estimate is linear in Δ and whose half-width is a multiple of ‖Δ‖ (Theorem 3.43, [proved, refereed]; its
-  first-order form, Corollary 3.44, [proved, unrefereed], gives E h₁ ≥ ζ/√(4^ν − 1 + ζ²)·(1 − o(1)) at ν bits per degree
-  of freedom). The bound is met in 𝓛 (Proposition 3.46), and nothing is proved outside 𝓛. R9, the earlier nearest
-  statement, is corrected in chapter 3 §3.6a (below). What remains is G1 to G3 and the items after them in that list.
-  Chapter 2's Open list now says so (comparison query 7).
+  first-order form, Corollary 3.44, [proved, unrefereed], gives E h₁ ≥ ζ/√(4^ν − 1 + ζ²)·(1 − o(1)), with h₁ the
+  half-width at ‖Δ‖ = 1, ζ the upper δ-quantile of one sphere coordinate and ν here the bits per degree of freedom).
+  The bound is met in 𝓛 (Proposition 3.46), and nothing is proved outside 𝓛. R9, the earlier nearest statement, is
+  corrected in chapter 3 §3.6a (the R9 entry below). What remains is G1 to G3 and the items after them in that list.
+  Chapter 2's Open list now records the lower bound in 𝓛 and R9's correction (comparison query 7, settled).
 - **Instance-optimality across encodings.** Theorem 2.11: for a fixed stream of level prefixes, every exact
   deterministic reader reads at least ℓ*(x, q, t) levels of each row x, and the reader that stops when the exact range
   of the score excludes t reads exactly that many. The stream is fixed, and the scheme's weighted Cauchy–Schwarz
@@ -76,8 +78,9 @@ A **floor** is a lower bound on the mean half-width E h that any code of a given
   probability at most ε reads at least H(S(q, t) | q) − h₂(ε) − εN bits in expectation) has no useful content unless
   index size is capped, and no bound with a cap is stated; the claim that an unbounded index attains it has no
   construction. Chapter 2 §2.8 and Open, chapter 4 §4.1.
-- **Summaries chosen from bits already read.** Propositions 1.8.3 and 2.9: a query that chooses among A read sets,
-  independently of the data, gains at most ν·√(2·λ_max(Σ_Q)·ln A) over the best fixed set. They cover only choices that
+- **Summaries chosen from bits already read.** Propositions 1.8.3 and 2.9: for residuals of norm at most ν, a query
+  that chooses among A read sets, independently of the data, gains at most ν·√(2·λ_max(Σ_Q)·ln A) over the best fixed
+  set. They cover only choices that
   do not depend on the data, and the bound is numerically weak on this data. Chapter 1 Open, chapter 2 Open.
 - **Unconditional separation.** Nothing known separates polylogarithmic from linear work for exact search with a
   near-linear index. Chapter 4 §4.2 and Open.
@@ -90,8 +93,9 @@ floating point and in integers, and which of the referees' own proofs a second r
 - **The defects of the build.** Chapter 1 §1.9 lists eight defects found by the referees of the kernel and of the
   sorted range and by the partition experiment, with what would settle each on a binary. They are open at commit
   8c0b316f9 and are not repeated here. Chapter 1 §1.9 and Open.
-- **The floating-point allowances** of the f32 certificate (§1.2 item 1.2.3, whose half-width ψ·(η·(w_ℓ + e_fl) + h_fix)
-  carries e_fl, `edet`, `fl` and 4·10⁻⁶, justified only in code comments) still need written proofs. The f64 threshold
+- **The floating-point allowances** of the f32 certificate (§1.2 item 1.2.3, whose half-width η·(w_ℓ + e_fl) + h_fix
+  contains e_fl and, in h_fix, the constant 4·10⁻⁶, and to which the f32 evaluation adds `edet` and `fl`; all four are
+  justified only in code comments) still need written proofs. The f64 threshold
   slack, which this entry also listed, is argued since 21 November 2026 in Lemma 1.6.2 [proved, unrefereed; first order
   in the rounding unit, query 19], and chapter 1's query 7 is settled. Parts of e_fl and h_fix are argued after 1.2.3
   under conditions the code does not assert. Chapter 1 §1.2, §1.6 and Open.
@@ -115,12 +119,12 @@ floating point and in integers, and which of the referees' own proofs a second r
 - **The randomised levels' integer form.** Lemma R and Theorem R of `research/design-studies/surge/integer-kernel.txt`
   §2, which the surge referee found correct with repairs, are assigned to chapter 3 by chapter 1 §1.6 and are still not
   transcribed in chapter 3.
-- **Unrefereed short proofs.** Changed on 21 November 2026 for Lemma 1.7.4 (the rows a key range leaves undecided form
-  one contiguous range). The referee of the cluster cut found the earlier, exact-key form (= Lemma 4.10 in its annulus
-  case) correct; it is now part (d) of a Lemma 1.7.4 for the stored key that the referee restated, [proved, unrefereed],
-  as are Proposition 1.7.1, Lemmas 1.7.2 and 1.7.3 and Proposition 1.7.5. Whether the statements the referee read now
-  enter as [proved, refereed] is the PI's decision (chapter 1, query 17). Propositions 1.3.1, 1.8.2 (= 2.8) and
-  1.8.3 (= 2.9) still need a referee. Chapter 1 §1.7 and Open.
+- **Unrefereed short proofs.** Lemma 1.7.4 (the rows a key range leaves undecided form one contiguous range),
+  Proposition 1.7.1, Lemmas 1.7.2 and 1.7.3 and Proposition 1.7.5 are the range referee's restatements,
+  [proved, unrefereed]; the earlier exact-key form of 1.7.4 (= Lemma 4.10 in its annulus case), which that referee found
+  correct, is its part (d). Whether the statements the referee read now enter as [proved, refereed] is the PI's decision
+  (chapter 1, query 17). Propositions 1.3.1, 1.8.2 (= 2.8) and 1.8.3 (= 2.9) still need a referee. Chapter 1 §1.7 and
+  Open.
 - **The ν-sort** (Proposition 1.7.5: in a cluster sorted by the norm ν_x of each row's stored coordinates, the rows
   decided out, or in, by a bound that widens with ν_x form a prefix). Restated by the range referee,
   [proved, unrefereed] (query 13, settled 21 November 2026); still not run natively. It would remove the support table,
@@ -142,10 +146,8 @@ floating point and in integers, and which of the referees' own proofs a second r
 - **The deterministic code's gap to the rate–distortion bound** (1.13–1.46 per coordinate, 1.1–1.25 against entropy
   coding at deep levels). Lattice and trellis codes are not built for the deterministic levels; an E8 lattice's 7% is a
   [conjecture]. Chapter 1 §1.5 and Open, chapter 2 §2.9.
-- **Better codes for the randomised levels.** Closed as a drop-in on 21 November 2026 (chapter 7 §7.2). With the
-  schedule, the nesting and the decode kept, the best package narrows the last level by 8.2%, below the 10% bar; nested
-  codes keep 6 to 8% of their one-rate gain, and E8 nested keeps nothing [measured]. What would reopen it is listed
-  there: a schedule whose variance-carrying blocks rise once, a lower bound on the nesting loss, and the runs not done.
+- **Better codes for the randomised levels.** Closed as a drop-in on 21 November 2026; the bar, the result kept (the
+  nesting loss) and what would reopen it are in chapter 7 §7.2.
 - **Entropy coding in randomised blocks** (about 3% on OOD queries (text prompts)) is not table-decodable. Chapter 1
   Open.
 - **Closing the escape code's quantiser gap** is estimated at 1.3–1.6 times in bytes, a [conjecture]. Chapter 1 §1.5.
@@ -154,29 +156,35 @@ floating point and in integers, and which of the referees' own proofs a second r
 
 ### Randomised levels and constants
 
-A randomised level's certificate may fail with probability δ over the build's seed (chapter 3). What is open is the
-cost of the union over N items and L levels, lower bounds outside the class 𝓛, and several steps of the constants.
+A randomised level's certificate may fail, in the model, with probability δ over the build's seed (chapter 3). What is
+open is the cost of the union over N items and L levels, lower bounds outside the class 𝓛, and several steps of the
+constants.
 
 - **R9** (that no per-item rule can beat a per-item budget of about ε/N; the gap was a construction of N items whose
   failure events overlap negligibly under shared rotations). Settled on 21 November 2026 as far as the sources go, by
   chapter 3 §3.6a. R9 as worded is [refuted]; its true form is Corollary 3.30 [proved, unrefereed]
-  (Pr_ω[p(ω) ≥ x/N] ≤ ε/(1 − e^(−x)) for the mean failure probability p(ω) of an i.i.d. corpus at the threshold);
+  (if the answer is wrong with probability at most ε on every corpus of N items, then for items drawn i.i.d. at the
+  threshold and every x > 0, Pr_ω[p(ω) ≥ x/N] ≤ ε/(1 − e^(−x)), p(ω) being one item's failure probability given the
+  seed ω);
   Theorem 3.29's latitude corpus is the construction, and Theorem 3.33 [proved, unrefereed] shows its overlap negligible
   for one block, one level, the plain rule and a random shared codebook. The next five entries are what remains.
 - **The factor N·L in Theorem 3.33** [sketch: gap named]. The pair overlap of two items at two different levels, whose
   codes are nested refinements. Chapter 3 Open.
-- **Theorem 3.33 for other rules and several blocks** [sketch: gap named]. Lemma 3.31's terms relative to the rule's own
+- **Theorem 3.33 for other rules and several blocks** [sketch: gap named]. Theorem 3.33 (the union over N items is
+  attained, so the per-item budget must be about ε/N) is proved for the plain rule and one block. Missing: Lemma 3.31's
+  terms relative to the rule's own
   p̄, and a several-block Lemma 3.31. Chapter 3 Open.
 - **G3: the built code's pair tail** [sketch: gap named]. Pr[χ > χ₀ | F_1] at 10⁻¹¹ for the index's scalar code, where χ
-  is the cosine between two items' normalised errors and F_1 the first item's failure; the measurements describe the
-  bulk only. Chapter 3 §3.7a and Open.
+  is the cosine between the components of two items' errors orthogonal to span(z₁, z₂), z_i the items' rotated
+  codewords, and F_1 the first item's failure; the measurements describe the bulk only. Chapter 3 §3.7a and Open.
 - **Where the union starts to be attained for small codes**, between one codeword and the 30 to 41 bits of Theorem
   3.33's sufficient sizes. Chapter 3 Open.
 - **k-NN under Corollary 3.30 and Theorem 3.33.** Neither covers a decision that depends on other items' intervals.
   Chapter 3 Open.
 - **G1: a lower bound outside 𝓛** [sketch: gap named; conjecture]. Missing: a trimmed Urysohn inequality (among sets of
   given measure, the cap minimises the mean width that holds all but a δ-fraction of the mass). The conjectured optimum
-  is R8's half-width ζ·tan θ_ν·√(1 + ξ² − v²)/(1 + ξ²). Chapter 3 §3.7a and Open.
+  is R8's half-width ζ·tan θ_ν·√(1 + ξ² − v²)/(1 + ξ²), with sin θ_ν = 2^(−ν), ξ² = ζ²·tan²φ and v = Δ·y the
+  query's latitude relative to the item. Chapter 3 §3.7a and Open.
 - **G2: the first-order constant for δ fixed as d → ∞** [sketch: gap named]. Corollary 3.44 needs ln(1/δ) ≫ ln d.
   Chapter 3 §3.7a and Open.
 - **A lower bound for the index's certificate as built.** Several blocks, intersections across levels and with the
@@ -188,15 +196,19 @@ cost of the union over N items and L levels, lower bounds outside the class 𝓛
   it to chapter 1's deterministic terms, where it is not yet listed.
 - **A drawn seed.** As built the seed is a public constant (§3.4), so no probability over ω exists outside the model.
   Whether to draw it at build is a design question, and it is the owner's (§6.3). Chapter 3 §3.4 and Open.
-- **Concavity of F** (Theorem 3.22, [conjecture]; measured on random segments). F maps a level's block shares to the
-  square of its exact half-width. A proof would make every tangent plane a valid set of per-block constants without a
-  certificate. Chapter 3 §3.7 and Open.
-- **T5's rule** δ(c) = ε/(K·L·D_ℓ) ([conjecture]). Missing: a lower-tail bound for the undecided count D_ℓ under one
-  shared rotation that beats Markov. Chapter 3 §3.6 and Open.
+- **Concavity of F.** Theorem 3.22 [proved, refereed] makes per-block constants valid whenever the linear function they
+  define lies above F, with F (chapter 3's function, not chapter 0's Σᵢ √γᵢ) mapping a level's block shares to the
+  square of its exact half-width. That F is concave, remarked after the theorem and measured on random segments, is a
+  [conjecture]. A proof would make every tangent plane a valid set of per-block constants without a certificate.
+  Chapter 3 §3.7 and Open.
+- **T5's rule** δ(c) = ε/(K·L·D_ℓ) ([conjecture]: a per-event budget that unions only over the D_ℓ items still
+  undecided, with K = 2/(1 − 2δ(c)) from Proposition 3.17). Missing: a lower-tail bound for the undecided count D_ℓ
+  under one shared rotation that beats Markov. Chapter 3 §3.6 and Open.
 - **T4's gaps** (Theorem 3.16, the band rule: a per-level constant c_ℓ = max(c_min, c(M)) accepted when at most M items
-  stay undecided keeps the total failure below 6ε₀). A seed-free bracket on tan φ at 6 bits, and the proof for Theorem
+  stay undecided keeps the total failure at most 6ε₀). A seed-free bracket on tan φ at 6 bits, and the proof for Theorem
   3.11's width. Chapter 3 §3.6 and Open.
-- **A tighter certify-in constant.** The surge referee's route is unproved for ties at the boundary of V_a, several
+- **A tighter certify-in constant** (a constant for certifying items in that is below the all-items one, set from the
+  items actually undecided). The surge referee's route is unproved for ties at the boundary of V_a, several
   levels, the self-normalised width and blocks above 1,024 dimensions, and untested. Chapter 3 Open
   (`research/design-studies/surge/referee.txt` §4).
 - **A global grid fitted on rotated items.** Unproved that it keeps Lemma 3.1's law (after a Haar rotation a block's
@@ -246,13 +258,15 @@ Chapter 4 fits how bytes and rows read grow with N. Its exponents come from subs
   §4.9.2 and Open.
 - **The rate–margin law under a visible set**, and with the zero-bit normalisation of its frontier table: both
   untested (query 22). Chapter 4 §4.9.3 and Open.
-- **The two wrong inputs at 1M.** Whether the margins term (×1.68) and the scale term (×1.28) carry from the 50k dump to
-  the 1M index, and why the 1M index reads 133.2 B at item 10% where the 50k index reads 69.6 B. Chapter 4 §4.9.3 and
-  Open.
-- **A lower bound on h*(B) over all layouts.** h*(B) is the least half-width, as a share of F, over the layouts at B
-  bits. The frontier is a local search and an upper bound, and a continuous relaxation does not give a lower one.
-  Chapter 4 §4.9 and Open.
-- **The built rates at 96 and 160 B** are indicative of a misallocation and are not a finding. Chapter 4 Open.
+- **The two wrong inputs at 1M.** On the 50k dump the rate–margin law's model is wrong in two inputs: its Gaussian
+  margins (scores are denser near the threshold than a Gaussian) and the scale η of an entrant after the prefix. Whether
+  the margins term (×1.68) and the scale term (×1.28) carry from the 50k dump to the 1M index, and why the 1M index
+  reads 133.2 B at item 10% where the 50k index reads 69.6 B. Chapter 4 §4.9.3 and Open.
+- **A lower bound on h*(B) over all layouts.** h*(B) is the least half-width, as a share of F = Σᵢ √γᵢ (chapter 0), over
+  the layouts at B bits. The frontier is a local search and an upper bound, and a continuous relaxation does not give a
+  lower one. Chapter 4 §4.9 and Open.
+- **The built rates at 96 and 160 B** (how the built index splits those levels' bits among blocks) are indicative of a
+  misallocation and are not a finding. Chapter 4 Open.
 
 ### Approximate search
 
@@ -269,13 +283,19 @@ widths are fitted rather than derived.
 - **The size of the adaptivity gap** on real data ([sketch: gap named] after Theorem 5.12, which bounds the recall of
   any adaptive policy by the best choice of clusters within the budget, each valued given the other clusters'
   scores). Chapter 5 §5.4 and Open.
-- **Shrinkage** ([sketch: gap named]). The identification of H's α_H with shrinkage of σ̂_c is an interpretation.
+- **Shrinkage** ([sketch: gap named]: the order H's multiplier α_H < 1 on a cluster's estimated spread σ̂_c acts as
+  shrinkage of σ̂_c towards a pooled value). The identification of H's α_H with shrinkage of σ̂_c is an interpretation.
   Chapter 5 §5.5.
-- **ξ₀ against n′** ([sketch: gap named]). It assumes ψ ≈ 3 for in-distribution and OOD queries alike. Chapter 5 §5.6.
-- **Calibrated shares on OOD queries**, and whether a learned level or features F1–F4 close part of the gap to the
-  clairvoyant order. Chapter 5 Open.
+- **ξ₀ against n′** ([sketch: gap named]: the fitted radius weight ξ₀ of the order μ_c + ξ₀·rad_c corresponds to an
+  effective dimension n′, with 1/n′ = qᵀΣ_c q/tr Σ_c). It assumes ψ ≈ 3 for in-distribution and OOD queries alike.
+  Chapter 5 §5.6.
+- **Calibrated shares on OOD queries** (a unit's estimated share of the answer, right on average for OOD queries), and
+  whether a learned level or features F1–F4 (the mixture over sub-clusters, a fitted effect per unit, the stored
+  extremes, and what is already found; `hierarchy/policy.md` §11.5) close part of the gap to the clairvoyant order, the
+  order that knows each cluster's true count. Chapter 5 Open.
 - **Per-cluster visible centres**: measured in rows, not built or timed. Chapter 5 §5.8 and Open.
-- **Rule 1 in time**: the build at `370580d8e` is untimed. Its width (Proposition 5.16) is a [model] whose product step
+- **Rule 1 in time** (rule 1 reads a unit further when â + ψσ̂ ≥ t̂, with σ̂ a level's statistical width ρ_{g,ℓ}·h): the
+  build at `370580d8e` is untimed. Its width (Proposition 5.16) is a [model] whose product step
   assumes uncorrelated norms (query 5, in part answered on 21 November 2026 by an exact statement for a fixed offset,
   which leaves the product step of (5.6) unchanged). Chapter 5 §5.9a now replaces the derived width with a measured
   rule. Chapter 5 §5.9 and Open.
@@ -291,25 +311,25 @@ widths are fitted rather than derived.
 - **The width's corrected shift and the narrower σ̂ under a cut on score.** The build's shift is not yet measured, and
   σ̂ from a visible sample is 13 to 21% too narrow under a quarter cut on score in the linear model. Chapter 5 §5.9a.4
   and Open, item 16.
-- **The group count** G = N/(κn²): re-applied in `037653e01`, not yet timed. Chapter 5 §5.10.5 and Open.
+- **The group count** G = N/(κn²) (one basis per κn² rows, balancing a basis's setup cost against what its tightness
+  saves): re-applied in `037653e01`, not yet timed. Chapter 5 §5.10.5 and Open.
 - **Scale**: the leaf, basis and sketch rules of `layered.md` §§8.6–8.7, and sub-clusters at 8,000 rows a cluster.
   Chapter 5 Open.
 - **The branching-bandit index** for nodes ([cited, unchecked]), supported only by an exhaustive check on small
   instances. Chapter 5 §5.10.2 and Open.
-- **The tree law beyond 38,000 leaves**, and the regression slopes of experiment E5 (not run). Chapter 5 Open.
-- **The leaf floors of the tree model** (Proposition 5.33, Theorems 5.34 and 5.35: in the tree model, any search that
-  finds a share r of the targets must query at least a stated number of leaves) were revised after referee 1 and are
+- **The tree law beyond 38,000 leaves**, and the regression slopes of σ_c(q) on σ̂_{c,r} and σ_μ(q)·rad_c that
+  `theory.md` §5 predicts (experiment E5, not run). Chapter 5 Open.
+- **The leaf floors of the tree model** (Proposition 5.33 identifies the tree model with a generalised random energy
+  model; Theorems 5.34 and 5.35: any search that finds a share r of the targets in expectation queries at least a stated
+  expected number of leaves) were revised after referee 1 and are
   [proved, unrefereed] until a referee reads the revision. Chapter 5 §5.10.1a (query 24).
 - **Sub-centres as coded rows** ([conjecture]): the code's error is as large as the spread it must rank. Chapter 5 Open.
 
 ### Ruled out
 
-Chapter 7 records the proposals the program tested and did not adopt, each with what would reopen it: block norms for
-OOD queries (§7.1), better codes for the randomised levels (§7.2, above), the stop on expected misses (§7.3),
-alternatives to k-means for the partition (§7.4), structured rotations (§7.5), a shared dither (§7.6), the confidence
-track's withdrawn statements (§7.7), and the stage 0 attack on the floor (§7.8). Its conjectures stay there: a lattice
-dither in 8 to 24 dimensions (G10, §7.6), the non-existence of a pair-uniform ensemble with o(n²) parameters (H6,
-§7.5), and that the harness replay will not overturn A2.6's ranking (A2.8, §7.3).
+Chapter 7 records the proposals the program tested and did not adopt, each with what would reopen it. Three conjectures
+stay there: a lattice dither in 8 to 24 dimensions (G10, §7.6), the non-existence of a pair-uniform ensemble with o(n²)
+parameters (H6, §7.5), and that the harness replay will not overturn A2.6's ranking (A2.8, §7.3).
 
 ## 6.2 Editor's queries
 
@@ -371,8 +391,7 @@ that its chapter marks settled or answered says so, with the date.
 15. The [proved, refereed] tag of the random-W identity rests on a referee remark.
 16. Which of three points are the referee's "two small fixes".
 17. `floor2.py`'s "before" differs from the bytes-read "before" of `research/per-item-code/REPORT.md`.
-18. That κ_k − k is least at k = 1 (√e − 1) is stated without a tag or proof. It is [computed] over every k ≤ 5,000
-    and a grid to 10⁷, and not proved; Lemma 2.23's tag covers κ_k ≥ k only.
+18. That κ_k − k is least at k = 1 (√e − 1) is stated without a tag or proof; see §6.1, "The least value of κ_k − k".
 
 ### Chapter 3
 
@@ -470,9 +489,6 @@ that its chapter marks settled or answered says so, with the date.
 
 ### Chapter 7
 
-An earlier query is settled and no longer in chapter 7: Section 1.8a had no heading when 7.4 cited it. Chapter 1 now
-has that section, as §1.9, and its defect 8 is the one 7.4 names.
-
 1. The brief's "recomputed rates in E7": the rotations claims have no E7; 7.5 gives the referee's B4 rates.
 2. [estimate] is outside the tag scheme and is carried as given.
 3. "Free" for the 24 encoder scales is withdrawn on the PI's note; the measurement stands.
@@ -492,21 +508,20 @@ has that section, as §1.9, and its defect 8 is the one 7.4 names.
    inferred] and [model, measured]. Agent 1's synthetic Monte Carlo (2.r) is [measured] on synthetic data, and the grid
    check of Conjecture 2.18 is [computed] though it evaluates no proved inequality. [estimate], carried in chapters 4
    and 7 from the program's files, is a further one (chapter 4, query 21; chapter 7, query 2).
-4. **A result assigned to no chapter.** Lemma R and Theorem R of `research/design-studies/surge/integer-kernel.txt` §2
-   (the randomised levels' integer form) are assigned to chapter 3 by chapter 1, and chapter 3 does not state them.
+4. **A result assigned to no chapter.** Lemma R and Theorem R, the randomised levels' integer form, are assigned to
+   chapter 3 by chapter 1, and chapter 3 does not state them (§6.1, "The randomised levels' integer form").
 5. **Proposition 1.8.1 and Lemma 2.7** state the same result with and without the condition n ≥ 3; chapter 2's query 7
    says the conclusion holds at n = 2.
 6. **Proposition 2.13 and Theorem 4.1** state the same bound under different names, with the same open points (chapter
    2 queries 4 and 5, chapter 4 queries 6 and 16); the recomputed ratio is 685–1,280× unrounded in chapter 2 and about
    670–1,280× rounded in chapter 4.
-7. **R9 in chapter 2.** Chapter 2's Open list ("Randomised certificates") still calls chapter 3's R9 the nearest
-   statement of a lower bound. Chapter 3 §3.6a now marks R9 as worded [refuted], and §3.7a proves a lower bound in the
-   class 𝓛. Chapter 2's entry should be revised by its editor. Settled: chapter 2's entry now names §3.7a and
-   Corollary 3.30, and marks R9 refuted as worded.
+7. **R9 in chapter 2.** Chapter 2's Open list ("Randomised certificates") called chapter 3's R9 the nearest statement
+   of a lower bound, after §3.6a had marked R9 as worded [refuted] and §3.7a had proved a lower bound in 𝓛. Settled on
+   21 November 2026: chapter 2's entry names §3.7a and Corollary 3.30 and marks R9 refuted as worded.
 8. **Lemma 2.23 in the ledger.** `LEDGER.md` gives one tag, [proved, refereed], to a row that holds both κ_k ≥ k and the
    least value √e − 1 at k = 1; the second is [computed] only (chapter 2, query 18).
-9. **The `ewj` term.** Chapter 3's Open list assigns the f32 cast's allowance when ‖x_j‖ ≫ ‖Δ_j‖ to chapter 1's
-   deterministic terms, and chapter 1 does not list it.
+9. **The `ewj` term.** Chapter 3's Open list assigns it to chapter 1's deterministic terms, and chapter 1 does not list
+   it (§6.1, "The `ewj` term when ‖x_j‖ ≫ ‖Δ_j‖").
 
 ## 6.3 In progress and owed
 
