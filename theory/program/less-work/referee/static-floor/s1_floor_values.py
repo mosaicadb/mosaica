@@ -1,12 +1,13 @@
 """s1. Theorem 1.3's numbers recomputed independently, and the steps of its proof checked numerically.
 
-(a) the floor Sh_fl and Law (1.2) at the six configurations of proposal 01's table;
+(a) the floor Sh_fl and Law (1.2) at configurations of proposal 01's tables;
 (b) Remark (iii): Sh_fl <= Law (1.2) everywhere on a grid;
 (c) the concavity of xi -> J_rho(eta, xi) used in the Jensen step, by second differences;
 (d) the monotonicity of eta -> J_rho(eta, xi)/eta (smaller cells are better per unit of mass), used by the referee's
     statement for unequal cells;
 (e) the hypercontractive (Andoni-Laarhoven-Razenshteyn-Waingarten, Lemma 6.2) form r^q K^(-(t + rho^2)/(1 + t)) against
-    the sharp floor.
+    the sharp floor;
+(f) the floor's defining equation by two other quadratures, and what proposal 01's printed values give.
 """
 import numpy as np
 from sf_lib import J, floor_share, closed_share, Phibar, Phibar_inv
@@ -49,3 +50,17 @@ for K, rho, r in [(256, 0.8, 0.9), (1024, 0.8, 0.95), (4096, 0.9, 0.9), (65536, 
     hc = np.max(r ** (1 + rho * rho / ts) * K ** (-(ts + rho * rho) / (1 + ts)))
     print("  K=%6d rho=%.2f r=%.2f  hypercontractive %.5f   sharp %.5f   K^-rho^2 %.5f" % (
         K, rho, r, hc, floor_share(K, rho, r), K ** (-rho * rho)))
+
+print("(f) the floor's defining equation by two other quadratures (scipy's bivariate normal; scipy quad), and the")
+print("    conditional probability that proposal 01's printed floor values give")
+from scipy.stats import multivariate_normal, norm
+from scipy.integrate import quad
+for K, rho, r, printed in [(256, 0.8, 0.9, 0.0609), (256, 0.8, 0.95, 0.0934), (1024, 0.8, 0.9, 0.0301), (256, 0.9, 0.9, 0.0214)]:
+    a = float(Phibar_inv(1.0 / K))
+    sh = floor_share(K, rho, r); b = float(Phibar_inv(sh))
+    mv = multivariate_normal(mean=[0, 0], cov=[[1, rho], [rho, 1]]).cdf([-a, -b]) * K
+    qd = quad(lambda g: norm.pdf(g) * norm.sf((b - rho * g) / np.sqrt(1 - rho * rho)), a, np.inf, epsabs=1e-14)[0] * K
+    bp = float(Phibar_inv(printed))
+    qp = quad(lambda g: norm.pdf(g) * norm.sf((bp - rho * g) / np.sqrt(1 - rho * rho)), a, np.inf, epsabs=1e-14)[0] * K
+    print("  K=%4d rho=%.1f r=%.2f: floor %.5f; conditional probability there: %.12f (bivariate normal), %.12f (quad);"
+          " at the printed %.4f it is %.4f" % (K, rho, r, sh, mv, qd, printed, qp))

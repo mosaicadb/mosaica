@@ -14,3 +14,9 @@
   K=  1024 rho=0.80 r=0.95  hypercontractive 0.00656   sharp 0.04797   K^-rho^2 0.01184
   K=  4096 rho=0.90 r=0.90  hypercontractive 0.00056   sharp 0.00295   K^-rho^2 0.00119
   K= 65536 rho=0.80 r=0.90  hypercontractive 0.00028   sharp 0.00332   K^-rho^2 0.00083
+(f) the floor's defining equation by two other quadratures (scipy's bivariate normal; scipy quad), and the
+    conditional probability that proposal 01's printed floor values give
+  K= 256 rho=0.8 r=0.90: floor 0.05953; conditional probability there: 0.900000000000 (bivariate normal), 0.900000000000 (quad); at the printed 0.0609 it is 0.9032
+  K= 256 rho=0.8 r=0.95: floor 0.09144; conditional probability there: 0.950000000000 (bivariate normal), 0.950000000000 (quad); at the printed 0.0934 it is 0.9519
+  K=1024 rho=0.8 r=0.90: floor 0.02935; conditional probability there: 0.900000000000 (bivariate normal), 0.900000000000 (quad); at the printed 0.0301 it is 0.9031
+  K= 256 rho=0.9 r=0.90: floor 0.02072; conditional probability there: 0.900000000000 (bivariate normal), 0.900000000000 (quad); at the printed 0.0214 it is 0.9049

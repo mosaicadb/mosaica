@@ -105,3 +105,12 @@ recall ≥ 0.9 are the isolated ones, and the other half says nothing about them
 int64 argpartition indices. Killed; chunk cut to 10,000 rows (and `accum.py`'s to 10,000) and restarted. The glove and
 yahoo runs used the same code at 50,000 rows and n ≤ 384 without exceeding 4 GB; their outputs are unaffected. The
 machine is shared with gates B and C and the harness from here on, so wall-clock times below are not comparable.
+
+**23:16.** `knn_sample.py laion` done (136 s): 4,995 of 5,000 sampled images found themselves in their top 11; the
+other 5 have more than ten exact duplicates (LAION holds duplicate images), and their "neighbours" are duplicates at
+cosine 1. `seeds10.py laion` made seeds 3 to 9 at 2,000 rows a cluster (K = 500; seeds 3 to 5 leave a cluster of one
+row, as the build's k-means can when it re-seeds an empty cluster in the last pass).
+
+**23:16. LAION prep restarted by someone else** (its log restarts at 23:15:54; not by this gate). The corpus is
+rewritten by the restarted job with identical content (the load is deterministic). The sample and the seven partitions
+were made from the file before the restart; they are re-checked against the rewritten corpus below before use.
