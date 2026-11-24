@@ -23,7 +23,8 @@ A number from quadrature or a grid is [computed]; a number from a simulation of 
 **Local symbols.** Proposal 01's: Sh for the share of rows read, r for recall, η_c and ξ_c for the masses of a cell and
 of its read region, J_ρ, a_K, z_r, Sh_fl(K, ρ, r) for the floor of its Theorem 1.3. Proposal 02's ϱ_i for canonical
 correlations and λ for the water level. Added here: β(·) for the Neyman–Pearson function of a partition (§6), A(r) for
-the adaptive floor, W(R) for the water-filling function, Y for side information, ψ_η(ξ) = J_ρ(η, ξ)/η.
+the adaptive floor, W(R) for the water-filling function, Y for side information, Ψ_η(ξ) = J_ρ(η, ξ)/η (not chapter
+0's ψ), M_ch for the channel's metric of §7 (not chapter 0's M), Cost for the mass a reader reads.
 
 ## Summary
 
@@ -44,7 +45,7 @@ four qualifications is needed, and I have a computed case for each:
   which is 5 to 11 times lower at the sizes of interest (Theorem U (iv), referee's).
 - *The partition must not depend on the answer's row* (R2). Every built index violates this, since the answer is one
   of the rows k-means was fitted on. In the model the same partition reads 10% fewer rows at 940 rows a cell and
-  31% fewer at 117 when the answers are in the fit (D = 64).
+  31% fewer at 117 when the answers are in the fit (D = 64; 25% and 45% at D = 256).
 - *Equal cells are not extremal at every recall* (R4). Conjecture 1.4 (a) is false: two half-space cells of masses
   0.84 and 0.16 reach recall 0.1 at share 0.0262 where the equal-cell floor is 0.0503 (ρ = 0.8, exact). For K ≥ 256
   and recall of 0.5 or more (ρ ≤ 0.9) the equal-cell floor does hold for all masses [computed].
@@ -140,8 +141,7 @@ proposal's tables are 2.3% too high (R7).
 *Remark (i)* ("the read regions are arbitrary, so the floor holds whatever summary of a cluster the router holds, of
 any size"). True if the summary is a function of the cell as a region of space, or of rows other than the answer.
 False for a summary computed from the cell's own rows, which include the answer: at any size it is false trivially
-(a summary that lists the cell's rows lets the router go straight to the answer's cell), and at the size of one
-centre it already moves the count by 10 to 50% (R2). **Wrong as worded; stands with the hypothesis added.**
+(a summary that lists the cell's rows lets the router go straight to the answer's cell), and at the size of one centre it already moves the count by 10 to 58% (R2). **Wrong as worded; stands with the hypothesis added.**
 
 *Remark (ii)* (adaptive rules). The sketch says: given the other rows the rule is a family of read regions, and the
 bound is concave in the share. The first half is right for the *recall* and wrong for the *cost*: the reader's cost
@@ -160,8 +160,7 @@ floor and is not derived for k-means; its tag [model, fitted] is the right one.
 
 1. *"The clairvoyant gap is the realisation … by any order, key or cluster summary over this partition, a factor of at
    most about 1.5."* **Gap named.** What is established, in the model: a static rule whose data do not depend on the
-   answer reads at least Sh_fl, and k-means with the centre score was 1.38 to 1.68 times that in four configurations
-   at D ≥ 64 (the proposal's ratios, corrected by R7). What is not: (a) a reader that stops (R1), which in the same
+   answer reads at least Sh_fl, and k-means with the centre score was 1.38 to 1.70 times that in four configurations at D ≥ 64 (the proposal's ratios, corrected by R7). What is not: (a) a reader that stops (R1), which in the same
    toy reads 2.3 to 5.5 times *less* than the static floor; (b) a router whose summaries are functions of the realised
    rows (R2); (c) data with unequal correlations, where the floor is at ρ₁ and far below every built partition (R3).
    The clairvoyant order uses the realisation, and a reader that stops also uses it, in part.
@@ -211,8 +210,9 @@ fixed corpus the inequality becomes the clairvoyant bound shows the distinction 
 Proposition W. **Stand.**
 
 **Model 1.2 (the Gaussian bottleneck).** The stationarity condition, the rates R_i = ½ ln⁺(ϱ_i²(1 − λ)/(λ(1 − ϱ_i²)))
-and dIB/dR = λ are right (I re-derived them). With β = 1/λ and λ_i^{CGTW} = 1 − ϱ_i² they are Chechik et al.'s
-I_β(T; X) = ½ Σ ln((β − 1)(1 − λ_i)/λ_i) and I_β(T; Y) = I(T; X) − ½ Σ ln β(1 − λ_i), their equation (14) [cited:
+and dIB/dR = λ are right (I re-derived them). With their trade-off parameter b = 1/λ and their
+eigenvalues l_i = 1 − ϱ_i² they are Chechik et al.'s I(T; X) = ½ Σ ln((b − 1)(1 − l_i)/l_i) and
+I(T; Y) = I(T; X) − ½ Σ ln(b(1 − l_i)), their equation (14) [cited:
 read in the paper's text; agreement to 10⁻¹⁶ in `s7_misc.py`, (d)]. That paper does not prove that the best T is
 Gaussian: it cites an unpublished report of Globerson and Tishby. Proposition W proves it here. **Stands.**
 
@@ -262,9 +262,9 @@ class. A(r) is 4.7 to 11 times below Sh_fl(r) at K = 256 to 1,024, ρ = 0.78 to 
 is which cells happen to hold the k rows" is a statement about static rules only. A reader that learns from what it
 reads has, in the same model, a floor 5 to 11 times lower, so the pair model does not settle the audit's question
 about the clairvoyant gap; it moves it to "how much of what a stopping reader could gain is attainable". (b) The
-model overstates that gain: a planted answer is recognisable, a true k-th neighbour is not. On data the per-query
-stop took between 0.6 and 1.9 of the rows of a fixed cluster count (§6.9, Measured), so the real figure is nearer 1
-than 5. The honest reading is that the static floor is a floor for the nprobe curve, which is what §6.11 measured,
+model overstates that gain: a planted answer is recognisable, a true k-th neighbour is not. On data, unfiltered, a fixed cluster count
+took between 0.6 and 1.9 times the rows of the per-query stop (§6.9, Measured): the stop gains at most 1.9 and often
+loses, so the real figure is nearer 1 than 5. The honest reading is that the static floor is a floor for the nprobe curve, which is what §6.11 measured,
 and says nothing about stops. (c) *On proposal 05.* Its Proposition 2.2 gives adaptive rules a lower floor because
 leaves of one clump share a hidden term that a reader learns by reading. Theorem 1.3 does not contradict it and does
 not cover it: its statement is for read regions, which is the static class. What contradicts both 05 and the
@@ -277,11 +277,24 @@ small.** Theorem 1.3's partition and read regions may depend on anything indepen
 means of the corpus rows, and the answer is one of them. In the pair model, scoring the same k-means partition and
 key with the answer held out of the fit and with the answer in the fit (`s8_leak.py`; ρ = 0.8, recall 0.9 / 0.95):
 
-S8TABLE
+| D | rows a cell (K) | answers held out | answers in the fit | in the fit over held out | floor Sh_fl | in the fit over floor |
+|---|---|---|---|---|---|---|
+| 64 | 938 (64) | 0.171 / 0.236 | 0.154 / 0.217 | 0.90 / 0.92 | 0.119 / 0.171 | 1.29 / 1.27 |
+| 64 | 117 (512) | 0.064 / 0.101 | 0.044 / 0.069 | 0.69 / 0.68 | 0.042 / 0.066 | 1.05 / 1.04 |
+| 64 | 20 (3,000) | 0.044 / 0.068 | 0.022 / 0.038 | 0.51 / 0.55 | 0.017 / 0.029 | 1.33 / 1.31 |
+| 64 | 5 (8,000) | 0.071 / 0.100 | 0.030 / 0.047 | 0.42 / 0.47 | 0.010 / 0.018 | 3.00 / 2.65 |
+| 256 | 938 (64) | 0.173 / 0.239 | 0.129 / 0.179 | 0.75 / 0.75 | 0.119 / 0.171 | 1.09 / 1.05 |
+| 256 | 117 (512) | 0.081 / 0.119 | 0.044 / 0.069 | 0.55 / 0.58 | 0.042 / 0.066 | 1.06 / 1.05 |
+| 256 | 20 (3,000) | 0.090 / 0.123 | 0.043 / 0.062 | 0.48 / 0.50 | 0.017 / 0.029 | 2.53 / 2.15 |
 
-So the leak is worth 10% of the rows at about 940 rows a cell and 30% at about 120 when D = 64, and it grows with
-D/n̄ (the answer adds ρ‖x‖²/n_c to its own cell's key). The proposal noticed it ("two configurations dipped below"),
-dealt with it by holding answers out, and then stated the floor for "any summary of any size". Three consequences.
+So the leak is worth 10% of the rows at about 940 rows a cell and 31% at about 120 when D = 64, and 25% and 45% when
+D = 256: it grows with D/n̄ (the answer adds about ρ‖x‖²/n_c to its own cell's key). In none of these did the count
+with answers in the fit go below the floor; it comes down to 1.04 to 1.09 of it. In the limit of one row a cell the
+floor fails trivially: the centre is the row, the key is the score, and the share read is 1/N. The proposal noticed
+the leak ("two configurations dipped below"; its floor values being 2.3% high by R7, I cannot say whether they were
+below the true floor), dealt with it by holding answers out, and then stated the floor for "any summary of any
+size". What the analogue of D is for a real index (a row's private energy against the spread of centre scores) I
+did not measure. Three consequences.
 (a) Remark (i) needs the hypothesis. (b) The floor is a floor for the *held-out* count; a built index's count may lie
 under the held-out count by this margin, and a comparison "k-means over floor" must say which it used. (c) The share
 in the theorem is a mass; in rows, Σ_c (n_c/N)·ξ_c ≥ min_c (n_c/(N·η_c))·Σ_c η_c ξ_c, a further factor of about
@@ -366,7 +379,7 @@ tail on every fiftieth grid point and repeats it, a left-endpoint rule that unde
 By two independent quadratures (`s1_floor_values.py`; scipy's bivariate normal and `quad` agree to 10⁻¹²) the floor at
 K = 256, ρ = 0.8 is 0.0595 / 0.0914 at recall 0.9 / 0.95, not 0.0609 / 0.0934; at K = 1,024 it is 0.0294 / 0.0480,
 not 0.0301 / 0.0491; at K = 256, ρ = 0.9 it is 0.0207 / 0.0308, not 0.0214 / 0.0317. The proposal's own shares give
-a conditional probability of 0.9032 and 0.9519. The "k-means over floor" column becomes 1.42 / 1.45, 1.53 / 1.52,
+a conditional probability of 0.9032 and 0.9519. The "k-means over floor" column becomes 1.42 / 1.40, 1.53 / 1.52,
 1.38 / 1.42, 1.70 / 1.69, 1.76 / 1.73 and 2.13 / 2.07. In §4.2, "copies read fall below the single-assignment floor
 (0.0611 against 0.0627)" becomes 0.0611 against 0.0613, which is no evidence either way. Nothing else changes.
 
@@ -413,7 +426,7 @@ when two correlations are 0.97 (§7, table).
 |---|---|---|
 | Borell 1985, as in Mossel and Neeman 2015 | Theorem 1.1: for any 0 < ρ < 1 and measurable A₁, A₂ ⊂ ℝⁿ, Pr_ρ(X ∈ A₁, Y ∈ A₂) ≤ Pr_ρ(X ∈ B₁, Y ∈ B₂), B_i = {x₁ ≤ Φ⁻¹(γ_n(A_i))}; reversed for −1 < ρ < 0. Theorem 1.2: E J(f(X), g(Y)) ≤ J(E f, E g) for f, g into [0, 1] [cited: statement read] | Applied within hypotheses. Two sets of given measure, any dimension. It says nothing by itself about K cells, unequal correlations, the sphere, or adaptivity; §6 does those reductions |
 | Andoni, Laarhoven, Razenshteyn, Waingarten 2017 | List-of-points model (Definition 1.5): lists L_i = P ∩ A_i, a query scans the lists of I(q). Theorem 1.6/7.1: for random instances in the Hamming cube with d = ω(log n), space n^(1+ρ_u) and query time n^(ρ_q − o(1)) force c√ρ_q + (c − 1)√ρ_u ≥ √(2c − 1). Proof by hypercontractivity: Lemma 6.2, the *robust expansion* Φ_r(1/m, γ) ≥ γ^q·m^(1+q/p−q) for (q − 1)(p − 1) = σ² [cited: statements read] | The formula is quoted correctly. At ρ_u = 0 it gives ρ_q ≥ 1 − σ², σ = 1 − 1/c the correlation of a near pair: the exponent K^(1−ρ²) is a correct translation *for the Hamming cube*; for the sphere the paper proves the matching upper bound, and a lower bound only for one cell probe. The lower bound is not for the sphere and not through Borell |
-| Panigrahy, Talwar, Wieder 2010 | Robust expansion Φ_r(δ, γ): how large a set must be to catch a share γ of the neighbours of a set of measure δ; lower bounds follow from it. Examples on the Hamming cube and ℓ∞ [cited: definition and theorems read, garbled in part] | Not cited by either proposal. Theorem 1.3's function ξ ↦ ψ_η(ξ) *is* the robust expansion of Gauss space, computed exactly |
+| Panigrahy, Talwar, Wieder 2010 | Robust expansion Φ_r(δ, γ): how large a set must be to catch a share γ of the neighbours of a set of measure δ; lower bounds follow from it. Examples on the Hamming cube and ℓ∞ [cited: definition and theorems read, garbled in part] | Not cited by either proposal. Theorem 1.3's function ξ ↦ Ψ_η(ξ) *is* the robust expansion of Gauss space, computed exactly |
 | Dubiner 2010 | Bucketing codes: T pairs of subsets (B_{0,t}, B_{1,t}) of the two point sets, a point may lie in several buckets; finite alphabets, product laws; Theorem 10.1 covers products of different matrices; the bound is tight in the limit (Theorem 10.2). No Gaussian or sphere example. For bits agreeing with probability p, n^(1/p+ε) comparisons suffice; optimality of 1/p is its Conjecture 7.1 [cited: read through a summary] | 02 cites it correctly as the nearest prior art and as unread. It is about all pairs between two sets, with replication; a partition is the case of one bucket a point on one side |
 | Ahlswede and Csiszár 1986 | Testing against independence with one side compressed at rate R: exponent max{I(U; Y) : I(U; X) ≤ R}, and a strong converse [cited, unchecked: the paper itself not opened; this is how four later papers describe it] | 02's reading is right |
 | Rahman and Wagner 2012; Zaidi and Estella Aguerri 2020 | Scalar Gaussian testing against independence (R–W, Theorem 7); the vector Gaussian case, with Gaussian test channels optimal (Z–E, Theorem 2; K = 1, no side information). Exponent regions for a fixed ε, no strong converse claimed [cited: Z–E statement read; R–W as Z–E describe it] | Not cited. They are the first-order water-filling law |
@@ -434,7 +447,7 @@ when two correlations are 0.97 (§7, table).
 | Unequal cells, K = 2 exact; all K at the level of the bound | `s2_unequal_cells.py`, `s2b_k2_high_recall.py` | the equal-cell floor is broken at low recall (R4) |
 | Routers that read several cells, randomised routers | all of the above | the optimal router reads as many cells as the price allows; covered by the theorem and never below it |
 | A reader that stops when it finds the answer | `s4_adaptive.py` | below the static floor by 2.1 to 5.8 (R1); never below A(r) |
-| The answer among the fitted rows | `s8_leak.py` | 10 to 57% fewer rows than held out (R2); S8MIN |
+| The answer among the fitted rows | `s8_leak.py` | 8 to 58% fewer rows than held out; down to 1.04 of the floor and not below (R2) |
 | The information inequality along the whole static frontier, K = 2 to 4,096 slabs | `s5_information.py`, (a) | kl(r‖Sh) − I(C; Q) ≤ −0.07 everywhere |
 | Proposition W on scalar and product quantisers | `s5_information.py`, (c), (d) | I(C; Q) below W(ln K) in all 27 cases; closest 0.999 (256 slabs) |
 | Theorem U (iv) (the referee's own) | `s4_adaptive.py`, (b) | the stopping reader is 1.3 to 4.1 times the partition's own adaptive floor ∫₀^r β⁻¹, never below |
@@ -501,11 +514,11 @@ P(C = c | q)/η_c > t, with the boundary randomised" has share s and recall β(s
 Sh ≥ exp(−(I(C; Q) + KL(π‖η) + h(r))/r).
 
 (iii) *Gaussian form.* Let (X, Q) be jointly Gaussian with canonical correlations 1 > ρ₁ ≥ ρ₂ ≥ … ≥ 0, let the rows
-have the law of X (so π = η), and let ξ_c = E φ(Q, Y, c). Write ρ for ρ₁ and ψ_η(ξ) = J_ρ(η, ξ)/η. Then
+have the law of X (so π = η), and let ξ_c = E φ(Q, Y, c). Write ρ for ρ₁ and Ψ_η(ξ) = J_ρ(η, ξ)/η. Then
 r ≤ Σ_c J_ρ(η_c, ξ_c), and consequently
 
-  (a) r ≤ ψ_{η_min}(Sh), with η_min the least mass among the cells the rule ever reads;
-  (b) for cells of equal mass, r ≤ ψ_{1/K}(Sh) = Pr[G₂ ≥ Φ̄⁻¹(Sh) | G₁ ≥ a_K], that is Sh ≥ Sh_fl(K, ρ₁, r);
+  (a) r ≤ Ψ_{η_min}(Sh), with η_min the least mass among the cells the rule ever reads;
+  (b) for cells of equal mass, r ≤ Ψ_{1/K}(Sh) = Pr[G₂ ≥ Φ̄⁻¹(Sh) | G₁ ≥ a_K], that is Sh ≥ Sh_fl(K, ρ₁, r);
   (c) for cells of any masses, Sh ≥ sup_{λ>0} (r − K·ĝ_λ(1/K))/λ, where g_λ(η) = max_ξ [J_ρ(η, ξ) − λ·η·ξ] and ĝ_λ is
       the least concave function above g_λ on [0, 1].
 
@@ -515,9 +528,9 @@ Q separately, in particular when both are normalised to the unit sphere.
 (iv) *A reader that stops.* Let the corpus be X together with rows Y₁, …, Y_{N−1}, and let a reader, knowing Q and its
 coins, name cells one at a time, see the rows of each cell it names, and stop when it chooses, each choice depending
 on what it has seen. Suppose (Y₁, …, Y_{N−1}, coins) is independent of X given Q. Let its recall be r = Pr[the cell
-of X is read] and its cost C the mass Σ η_c of the cells it reads. Then
+of X is read] and its cost, written Cost, the mass Σ η_c of the cells it reads. Then
 
-    E C ≥ A(r) = ∫₀^r β⁻¹(u) du,        β⁻¹(u) = inf{s : β(s) ≥ u},
+    E Cost ≥ A(r) = ∫₀^r β⁻¹(u) du,        β⁻¹(u) = inf{s : β(s) ≥ u},
 
 and A(r) ≤ r·β⁻¹(r). In the Gaussian case with equal cells, A(r) ≥ ∫₀^r Sh_fl(K, ρ₁, u) du. With k answers a query
 that are independent given the query and recall the mean share found, the same bound holds.
@@ -525,7 +538,8 @@ that are independent given the query and recall the mean share found, the same b
 *Proof.* (i) Put g(c, q) = E[φ(q, Y, c) | Q = q]. Because Y is independent of X given Q, it is independent of C given
 Q, so E[φ(Q, Y, C) | Q, C] = g(C, Q) and r = ∫ g dP₁. And Sh = E Σ_c η_c·E[φ(Q, Y, c) | Q] = ∫ g dP₀. So r ≤ β(Sh) by
 the definition of β. The Neyman–Pearson lemma gives the maximiser: for any g with ∫ g dP₀ ≤ s and g* the threshold
-rule with ∫ g* dP₀ = s, ∫ (g* − g)(dP₁/dP₀ − t) dP₀ ≥ 0 pointwise in sign. Concavity: a mixture of two rules is a rule.
+rule with ∫ g* dP₀ = s, ∫ (g* − g)(dP₁/dP₀ − t) dP₀ ≥ 0, the integrand being non-negative at every
+point (if π is not dominated by η, the cells of zero row mass are read first, at no cost). Concavity: a mixture of two rules is a rule.
 
 (ii) The map (c, q) ↦ a coin of bias g(c, q) sends P₁ to Bernoulli(r) and P₀ to Bernoulli(Sh), and relative entropy
 does not increase under a channel. KL(P₁‖η ⊗ P_Q) = KL(P₁‖π ⊗ P_Q) + KL(π‖η) = I(C; Q) + KL(π‖η). Last,
@@ -552,11 +566,11 @@ with E f̃ = γ(A) = η_c and E g_c = ξ_c. Step 1 gives at most J_{ρ₁}(η_c,
 *Step 3, images.* If rows are a(X) and queries b(Q), a partition of the rows is the partition c∘a of X-space with
 the same masses, and a rule on b(Q) is a rule on Q. Nothing else changes.
 
-*(a).* ψ_η(ξ) = Pr[G₂ ≥ Φ̄⁻¹(ξ) | G₁ ≥ Φ̄⁻¹(η)]. Given G₁ = g the probability is Φ̄((b − ρg)/√(1 − ρ²)), increasing in g,
-and the law of G₁ given G₁ ≥ a increases stochastically with a; so ψ_η(ξ) is non-increasing in η. It is concave in ξ
-(the proposal's step 3) with ψ_η(0) = 0. Let m ≤ 1 be the mass of the cells with ξ_c > 0. Then
-r ≤ Σ_c η_c ψ_{η_c}(ξ_c) ≤ Σ_c η_c ψ_{η_min}(ξ_c) ≤ m·ψ_{η_min}(Sh/m) ≤ ψ_{η_min}(Sh), by Jensen and by
-m·ψ(s/m) ≤ ψ(s) for concave ψ vanishing at 0. *(b)* is (a) with η_min = 1/K, or the proposal's Jensen step.
+*(a).* Ψ_η(ξ) = Pr[G₂ ≥ Φ̄⁻¹(ξ) | G₁ ≥ Φ̄⁻¹(η)]. Given G₁ = g the probability is Φ̄((b − ρg)/√(1 − ρ²)), increasing in g,
+and the law of G₁ given G₁ ≥ a increases stochastically with a; so Ψ_η(ξ) is non-increasing in η. It is concave in ξ
+(the proposal's step 3) with Ψ_η(0) = 0. Let m ≤ 1 be the mass of the cells with ξ_c > 0. Then
+r ≤ Σ_c η_c Ψ_{η_c}(ξ_c) ≤ Σ_c η_c Ψ_{η_min}(ξ_c) ≤ m·Ψ_{η_min}(Sh/m) ≤ Ψ_{η_min}(Sh), by Jensen and by
+m·Ψ(s/m) ≤ Ψ(s) for concave Ψ vanishing at 0. *(b)* is (a) with η_min = 1/K, or the proposal's Jensen step.
 *(c).* For λ > 0, r − λ·Sh = Σ_c [J_ρ(η_c, ξ_c) − λ η_c ξ_c] ≤ Σ_c g_λ(η_c) ≤ Σ_c ĝ_λ(η_c) ≤ K·ĝ_λ(1/K), by Jensen for
 the concave ĝ_λ and Σ_c η_c = 1.
 
@@ -566,13 +580,13 @@ names c(X). Hence the reader reads c(X) if and only if the ghost does, and if th
 the reader's cost is at least the mass M_t of the ghost's first t cells. For s ∈ [0, 1] let W_s be the set of the
 ghost's cells c_t with M_t ≤ s. W_s is a function of (Q, Y, coins), so it is a static rule with side information
 (Y, coins), of mass at most s for every outcome; by (i) and the monotonicity of β, Pr[c(X) ∈ W_s] ≤ β(s). The event
-{C ≤ s} is contained in {the ghost never reads c(X)} ∪ {c(X) ∈ W_s}, of probability at most (1 − r) + β(s). So
-Pr[C > s] ≥ (r − β(s))₊ and
+{Cost ≤ s} is contained in {the ghost never reads c(X)} ∪ {c(X) ∈ W_s}, of probability at most (1 − r) + β(s). So
+Pr[Cost > s] ≥ (r − β(s))₊ and
 
-    E C = ∫₀¹ Pr[C > s] ds ≥ ∫₀¹ (r − β(s))₊ ds = ∫₀^r β⁻¹(u) du,
+    E Cost = ∫₀¹ Pr[Cost > s] ds ≥ ∫₀¹ (r − β(s))₊ ds = ∫₀^r β⁻¹(u) du,
 
 the last by Fubini, since the set {s : β(s) < u} has length β⁻¹(u). A(r) ≤ r·β⁻¹(r) because β⁻¹ is non-decreasing.
-In the Gaussian case β(s) ≤ ψ_{1/K}(s), so β⁻¹(u) ≥ Sh_fl(K, ρ₁, u). With k answers, apply the argument to each
+In the Gaussian case β(s) ≤ Ψ_{1/K}(s), so β⁻¹(u) ≥ Sh_fl(K, ρ₁, u). With k answers, apply the argument to each
 answer X_j with the other answers added to the side information, which is allowed when they are independent of X_j
 given Q, and average over j. ∎
 
@@ -681,15 +695,15 @@ the active sets agree because w_i > θ exactly when ϱ_i² > λ. Equivalently: t
 have the stationarity condition w_i D_i = constant. ∎
 
 So proposal 01's weight ρ_i²/(1 − ρ_i²) and proposal 02's canonical-correlation form **agree exactly**, as rate
-allocations. In matrix form, with B = Σ_QX Σ_X⁻¹ the regression of the query on its answer and Σ_{Q|X} its residual
-covariance, the metric is M = Bᵀ Σ_{Q|X}⁻¹ B, and **the partition the model recommends is k-means on the rows mapped by
-x ↦ Σ_{Q|X}^(−½)·B·x**: cluster each row by the query it predicts, in units of the prediction's noise. Directions with
+allocations. In matrix form, with Σ_QX Σ_X⁻¹ the regression of the query on its answer and Σ_{Q|X} the
+covariance of its residual, the metric is M_ch = Σ_X⁻¹ Σ_XQ Σ_{Q|X}⁻¹ Σ_QX Σ_X⁻¹ (the channel's metric; not chapter 0's M),
+and **the partition the model recommends is k-means on the rows mapped by x ↦ Σ_{Q|X}^(−½)·Σ_QX·Σ_X⁻¹·x**: cluster each row by the query it predicts, in units of the prediction's noise. Directions with
 ϱ_i² at or below the water level λ(K) get no cells; the router reads in decreasing P(c | q)/η_c. The table above bears
 it out within product quantisers: that weighting finds the exhaustive optimum or comes within 0.007 nats of it; the
 small-ρ weight ϱ_i² (02's toy C, and P1.7's form) loses 0.54 nats, a factor 1.64 in rows at recall 0.9, when two
 correlations are 0.97; plain k-means on white rows loses 0.37 nats on a graded spectrum (1.35 in rows at recall 0.9). Two cautions. Proposition M
-is about Gaussian test channels; that the Voronoi cells of k-means in the metric M approach the bottleneck's
-partition at finite K is 01's named gap and stays one. And M needs Σ_{Q|X}, the scatter of queries about what their
+is about Gaussian test channels; that the Voronoi cells of k-means in the metric M_ch approach the bottleneck's
+partition at finite K is 01's named gap and stays one. And M_ch needs Σ_{Q|X}, the scatter of queries about what their
 answers predict, estimated from (query, neighbour) pairs; with 7,300 pairs in 768 dimensions (02, §1.9) it is not
 estimable without shrinkage or a low rank.
 
@@ -702,11 +716,11 @@ estimable without shrinkage or a low rank.
 | U (iii, b) = 01 Theorem 1.3 | the *robust expansion* of Panigrahy, Talwar and Wieder (2010), evaluated for Gauss space by Borell's theorem. The exponent K^(−ρ²) is Andoni et al. (2017), Lemma 6.2, by hypercontractivity. The exact finite-K form through Borell I did not find stated for partition indexes in one search; it is two lines from a 1985 theorem. Routine consequence, possibly unstated |
 | U (iii): ρ₁ for unequal correlations; cones for the sphere; (a), (c) for unequal cells | routine (a Markov coupling; a change of variables; Jensen). The falsity of "equal cells are extremal" at low recall is in line with Heilman, Mossel and Neeman |
 | U (iv): the integral floor for a reader that stops | the layer-cake formula on top of (i). I did not search for it; it is elementary. Optimal search for one hidden object in order of probability over cost is classical |
-| Proposition W | the Gaussian information bottleneck (Chechik et al. 2005), whose optimality proof by the entropy power inequality is attributed there to an unpublished report; the same argument is the Gaussian case of source coding with a helper. Known |
+| Proposition W | the Gaussian information bottleneck (Chechik et al. 2005), whose optimality proof by the entropy power inequality is attributed there to an unpublished report; the same argument is the usual one for Gaussian source coding with a helper [from memory]. Known |
 | First-order water-filling exponent | published: Ahlswede and Csiszár 1986; Rahman and Wagner 2012; Zaidi and Estella Aguerri 2020 |
 | Proposition M | an observation; I did not find it stated, and it is three lines |
 | Law (1.2) as a description of measured probe counts; the cap law's u and v | new as far as two short searches show, and empirical: their standing is the gate's, not a proof's |
-| The metric M = Bᵀ Σ_{Q|X}⁻¹ B for a query-aware partition | the Gaussian bottleneck's projection is canonical correlation analysis with a known scaling (Chechik et al.); its use to *partition a vector index* I did not find. Empirical competitors exist (learned and query-aware partitions; 01 cites two) |
+| The metric M_ch for a query-aware partition | the Gaussian bottleneck's projection is canonical correlation analysis with a known scaling (Chechik et al.); its use to *partition a vector index* I did not find. Empirical competitors exist (learned and query-aware partitions; 01 cites two) |
 
 **Is any of it publishable in its own right?** Not as mathematics. Every proved statement here is a short corollary
 of a named theorem, and the one piece that would be a theorem of substance, a sharp single-shot floor that sees both
@@ -714,7 +728,7 @@ the dimension and the recall, is not proved and in its cleanest form is an open 
 could carry a paper is empirical, and depends on results the track does not have yet: (1) if the gate confirms a
 one-parameter law of probe cost across cluster sizes and corpora, then "an inverted file's nprobe curve is the
 Gaussian robust-expansion curve with one fitted correlation, and here is the floor it sits 1.4 times above" is a
-clean short paper for a systems or information-retrieval venue; (2) if k-means in the metric M reads 1.25 times fewer
+clean short paper for a systems or information-retrieval venue; (2) if k-means in the metric M_ch reads 1.25 times fewer
 rows for out-of-distribution queries on real data, the closed-form metric with its derivation is a contribution next
 to the learned partitions, which have no such form. Neither exists today. The floor and the stopping-reader
 separation would be the theory section of such a paper, not a paper.
@@ -772,7 +786,7 @@ Keep:
 2. Theorem 1.3 as the floor for the fixed-count curve in the isotropic model, with ρ₁ in general.
 3. The information floor with Proposition W as the only model-free statement, and the only one that sees a spectrum.
 4. The allocation ρ_i²/(1 − ρ_i²), on which the two proposals agree and which the product-quantiser computation
-   supports; and the metric M as the thing to test for out-of-distribution queries.
+   supports; and the metric M_ch as the thing to test for out-of-distribution queries.
 5. Law (1.2) as a fitted description awaiting the gate.
 
 ## 11. Not refereed, and the scripts
@@ -805,14 +819,14 @@ output in the `.out` file of the same name:
 |---|---|
 | Sh, r, K | share of rows read (a mass); mean recall; number of cells |
 | η_c, π_c, ξ_c | a cell's share of rows, its share of answers, the mass of its read region |
-| J_ρ(η, ξ), ψ_η(ξ) | Pr[G₁ ≥ Φ̄⁻¹(η), G₂ ≥ Φ̄⁻¹(ξ)] at correlation ρ; J_ρ(η, ξ)/η |
+| J_ρ(η, ξ), Ψ_η(ξ) | Pr[G₁ ≥ Φ̄⁻¹(η), G₂ ≥ Φ̄⁻¹(ξ)] at correlation ρ; J_ρ(η, ξ)/η |
 | a_K, z_r | Φ̄⁻¹(1/K); Φ⁻¹(r) |
 | Sh_fl(K, ρ, r) | the equal-cell floor: Φ̄(b) with Pr[G₂ ≥ b | G₁ ≥ a_K] = r |
 | P₁, P₀, β, β⁻¹ | the law of (answer's cell, query); η ⊗ P_Q; the Neyman–Pearson function of P₁ against P₀ and its inverse |
-| A(r) | ∫₀^r β⁻¹(u) du, the floor for a reader that stops |
+| A(r), Cost | ∫₀^r β⁻¹(u) du, the floor for a reader that stops; the mass of the cells a reader reads |
 | Y | side information, independent of the answer given the query |
 | g_λ, ĝ_λ, Sh_any | max_ξ [J_ρ(η, ξ) − ληξ]; its least concave majorant; the floor for cells of any masses |
 | ρ_i (01), ϱ_i (02) | canonical correlations of (query, answer), ρ₁ the largest |
 | f_i(R), W(R), λ | −½ ln(1 − ϱ_i²(1 − e^(−2R))); the water-filling function (= IB of 02's Model 1.2); the water level |
-| w_i, M | ϱ_i²/(1 − ϱ_i²); the metric Bᵀ Σ_{Q|X}⁻¹ B, B = Σ_QX Σ_X⁻¹ |
+| w_i, M_ch | ϱ_i²/(1 − ϱ_i²); the channel's metric Σ_X⁻¹ Σ_XQ Σ_{Q|X}⁻¹ Σ_QX Σ_X⁻¹ |
 | kl(·‖·), h(·) | binary relative entropy and entropy, in nats |

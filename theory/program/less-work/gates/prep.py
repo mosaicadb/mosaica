@@ -9,7 +9,7 @@
 #                         by the build's own k-means (crates/liminal/tools/core.py `kmeans`: spherical, 12 iterations,
 #                         fitted on a 200,000-row sample, as crates/liminal/tools/fit.py does)
 #   nbr.npz               for every row in the 30 best of any test query: its 32 nearest corpus rows other than itself
-#   meta.json             sizes and what each query kind is
+#   meta.json             sizes and what each query kind is (written before nbr.npz, which is the slow step and comes last)
 # Nothing here touches the library's reader; counts made from these files are of an idealised reader.
 import json, os, sys, time
 import numpy as np, h5py, faiss
@@ -18,6 +18,7 @@ DL = "/home/user/liminal-data/dl"
 OUT = "/home/user/liminal-data/prep"
 PCS = [1000, 2000, 4000, 8000]
 SEEDS = [0, 1, 2]
+NBR_TOP = int(os.environ.get("NBR_TOP", "30"))  # neighbour lists for rows among this many best of a test query
 T0 = time.time()
 
 
@@ -78,24 +79,17 @@ def main():
     X, Qs, Qtr, kinds = load(name)
     N, n = X.shape
     log(name, "corpus", X.shape)
-    np.save(f"{out}/corpus.npy", X)
+    if not os.path.exists(f"{out}/corpus.npy"):
+        np.save(f"{out}/corpus.npy", X)
     index = faiss.IndexFlatIP(n); index.add(X)
     for tag, group in (("q", Qs), ("qtrain", Qtr)):
         for kind, Q in group.items():
+            if os.path.exists(f"{out}/truth_{tag}_{kind}.npz"):   # a resumed run keeps what is already written
+                continue
             np.save(f"{out}/{tag}_{kind}.npy", Q)
             S, I = index.search(Q, 100)
             np.savez(f"{out}/truth_{tag}_{kind}.npz", ids=I.astype(np.int32), scores=S)
             log(tag, kind, Q.shape, "tau_10 mean", float(S[:, 9].mean()))
-    # neighbour lists of the rows that are among the 30 best of any test query
-    rows = np.unique(np.concatenate([np.load(f"{out}/truth_q_{k}.npz")["ids"][:, :30].ravel() for k in Qs]))
-    S, I = index.search(X[rows], 33)
-    nb = np.empty((len(rows), 32), np.int32)
-    for j, r in enumerate(rows):
-        row = I[j][I[j] != r][:32]
-        nb[j] = row
-    np.savez(f"{out}/nbr.npz", rows=rows.astype(np.int32), nbr=nb)
-    log("neighbour lists for", len(rows), "rows")
-    del index
     for pc in PCS:
         for seed in SEEDS:
             rng = np.random.default_rng(1000 * pc + seed)
@@ -110,6 +104,15 @@ def main():
             log(f"partition pc {pc} seed {seed}: K {len(keep)}, sizes min {cnt.min()} median {int(np.median(cnt))} max {cnt.max()}")
     json.dump(dict(name=name, N=int(N), n=int(n), kinds=kinds, train={k: int(len(v)) for k, v in Qtr.items()},
                    per_cluster=PCS, seeds=SEEDS), open(f"{out}/meta.json", "w"), indent=1)
+    # neighbour lists of the rows that are among the 30 best of any test query
+    rows = np.unique(np.concatenate([np.load(f"{out}/truth_q_{k}.npz")["ids"][:, :NBR_TOP].ravel() for k in Qs]))
+    S, I = index.search(X[rows], 33)
+    nb = np.empty((len(rows), 32), np.int32)
+    for j, r in enumerate(rows):
+        row = I[j][I[j] != r][:32]
+        nb[j] = row
+    np.savez(f"{out}/nbr.npz", rows=rows.astype(np.int32), nbr=nb)
+    log("neighbour lists for", len(rows), "rows")
     log("done")
 
 

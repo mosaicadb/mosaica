@@ -118,9 +118,8 @@ for K, rho in ((256, 0.8), (1024, 0.8), (256, 0.9)):
     print("  K=%d rho=%.1f (cv of cell sizes %.2f; stop at cosine >= %.2f: answers below it %.4f of %d, queries with another"
           " row above it %d; largest cosine of any other row %.3f)" % (
               K, rho, sizes.std() / sizes.mean(), THR, 1 - recog.mean(), nq, int((cmax >= THR).sum()), cmax.max()))
-    for r in (0.9, 0.95, 0.99, 1.0):
+    for r in (0.9, 0.95, 0.99):
         budget = cs[int(np.ceil(r * nq)) - 1]                         # static: every query reads mass up to this budget
         adapt = float(np.where(recog, np.minimum(cost, budget), budget).mean())   # stop when found, give up at the budget
-        rr = min(r, 1 - 1e-6)
         print("    r=%.2f static (fixed budget) %.4f  stop-when-found %.4f | static floor %.4f  adaptive floor %.4f" % (
-            r, budget, adapt, floor_share(K, rho, rr), adaptive_floor(K, rho, rr)))
+            r, budget, adapt, floor_share(K, rho, r), adaptive_floor(K, rho, r)))

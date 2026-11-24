@@ -1,0 +1,47 @@
+rows as routers: summary (idealised reader: whole clusters, exact scores; not the library's reader)
+
+coverage test (bar: list / static >= 1.3 at J = 8 and J = 32, in-distribution queries)
+  item pc 1000 J 8: list 0.364 static 0.436 ratio 0.83 (seeds 0.81-0.86) -> fail
+  item pc 1000 J 16: ratio 0.84
+  item pc 1000 J 32: list 0.600 static 0.692 ratio 0.87 (seeds 0.86-0.88) -> fail
+  item pc 4000 J 8: list 0.414 static 0.460 ratio 0.90 (seeds 0.87-0.93) -> fail
+  item pc 4000 J 16: ratio 0.90
+  item pc 4000 J 32: list 0.647 static 0.716 ratio 0.90 (seeds 0.88-0.92) -> fail
+
+replay at recall 0.95: static best rows / arm rows per seed (bar: >= 1.25 on every seed)
+  item pc 1000 clair            rows       4928  gain 3.38 3.34 3.62  
+  item pc 1000 list_J16         rows      17984  gain 0.93 0.89 1.01  fail
+  item pc 1000 list_J32         rows      18271  gain 0.95 0.90 0.94  fail
+  item pc 1000 list_J8          rows      17642  gain 0.97 0.94 0.98  fail
+  item pc 1000 oracle_J16       rows      17502  gain 0.95 0.94 1.02  fail
+  item pc 1000 oracle_J32       rows      18153  gain 0.94 0.92 0.94  fail
+  item pc 1000 oracle_J8        rows      16659  gain 1.02 0.98 1.06  fail
+  item pc 1000 static_best      rows      16978  gain 1.00 1.00 1.00  
+  item pc 1000 static_mu        rows      21543  gain 0.79 0.80 0.78  
+  item pc 4000 clair            rows      16633  gain 2.37 2.49  
+  item pc 4000 list_J16         rows      42255  gain 0.92 1.00  fewer than 3 seeds
+  item pc 4000 list_J32         rows      42290  gain 0.93 0.98  fewer than 3 seeds
+  item pc 4000 list_J8          rows      42219  gain 0.93 0.98  fewer than 3 seeds
+  item pc 4000 oracle_J16       rows      42023  gain 0.92 1.01  fewer than 3 seeds
+  item pc 4000 oracle_J32       rows      42815  gain 0.92 0.96  fewer than 3 seeds
+  item pc 4000 oracle_J8        rows      41127  gain 0.96 1.01  fewer than 3 seeds
+  item pc 4000 static_best      rows      40451  gain 1.00 1.00  
+  item pc 4000 static_mu        rows      48140  gain 0.83 0.85  
+
+reference-reader time / static best (median over passes; min-max) -- NOT the library
+  item pc 1000 recall 0.9 static_best      1.00 (1.00-1.00)
+  item pc 1000 recall 0.9 list_J32         1.43 (0.90-1.59)
+  item pc 1000 recall 0.9 oracle_J32       1.28 (0.78-1.42)
+  item pc 1000 recall 0.9 clair            0.54 (0.35-0.67)
+  item pc 1000 recall 0.95 static_best      1.00 (1.00-1.00)
+  item pc 1000 recall 0.95 list_J32         1.07 (0.87-1.08)
+  item pc 1000 recall 0.95 oracle_J32       0.89 (0.83-1.34)
+  item pc 1000 recall 0.95 clair            0.45 (0.28-0.46)
+  item pc 4000 recall 0.9 static_best      1.00 (1.00-1.00)
+  item pc 4000 recall 0.9 list_J32         1.05 (0.89-1.10)
+  item pc 4000 recall 0.9 oracle_J32       1.01 (0.90-1.12)
+  item pc 4000 recall 0.9 clair            0.47 (0.47-0.48)
+  item pc 4000 recall 0.95 static_best      1.00 (1.00-1.00)
+  item pc 4000 recall 0.95 list_J32         1.01 (0.94-1.19)
+  item pc 4000 recall 0.95 oracle_J32       1.09 (0.96-1.14)
+  item pc 4000 recall 0.95 clair            0.47 (0.43-0.50)
