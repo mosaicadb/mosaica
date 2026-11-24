@@ -83,8 +83,11 @@ a **key** â = x·m̂, its component along the centre's direction m̂ = m/‖m�
 - each coordinate gets a sign and then 1-bit refinements;
 - each level adds bits where they narrow the bound most;
 - after level ℓ the query knows an approximation r̂_ℓ, and the error e_ℓ = r − r̂_ℓ is unknown;
-- each level also stores a 4-bit upper bound ν_ℓ on ‖D⁻¹e_ℓ‖, the error's length under diagonal weights D that are
-  fixed at build time.
+- each level also stores a 4-bit upper bound ν_ℓ on ‖D⁻¹e_ℓ‖, the error's length under the level's **weights** D.
+
+D is a positive weight per coordinate, fixed at build time: D_i = (v_i/Q_i)^(1/4), with v_i the variance of the level's
+coding error in coordinate i and Q_i the mean square of query offsets there, estimated from a profile of queries.
+Among diagonal weights, this choice minimises the average size of the bound in §1.2.
 
 **§1.1 Known and unknown parts of the score.**
 
