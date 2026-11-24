@@ -1,5 +1,5 @@
 // Builds and serves DiskANN's SSD index (microsoft/DiskANN, C++ at tag 0.7.0, the release diskannpy 0.7.0 wraps) for
-// bench/suite. install/diskann.sh builds it.
+// bench/. install/diskann.sh builds it.
 //
 //   diskann_bench build CORPUS.bin PREFIX R L SEARCH_RAM_GB BUILD_RAM_GB THREADS
 //       build_disk_index<float> with L2 over the unit vectors (the same order as inner product): graph degree R,

@@ -5,10 +5,10 @@
 import numpy as np
 
 INK, MUTED, GRID, LEADER = "#0b0b0b", "#52514e", "#e4e3df", "#c9c8c2"
-COLOURS = {"vexact": "#2a78d6", "faiss-flat": "#1baf7a", "faiss-flat-mmap": "#1baf7a", "faiss-panorama": "#6250d6",
+COLOURS = {"liminal": "#2a78d6", "faiss-flat": "#1baf7a", "faiss-flat-mmap": "#1baf7a", "faiss-panorama": "#6250d6",
            "pdx-bond": "#8c6d31", "faiss-hnsw": "#eb6834", "faiss-ivf-disk": "#eda100", "acorn": "#c2185b",
            "diskann": "#7a7a7a", "pgvector": "#008300"}
-NAMES = {"vexact": "LIMINAL", "faiss-flat": "faiss flat", "faiss-flat-mmap": "faiss flat (mapped)",
+NAMES = {"liminal": "LIMINAL", "faiss-flat": "faiss flat", "faiss-flat-mmap": "faiss flat (mapped)",
          "faiss-panorama": "faiss Panorama", "pdx-bond": "PDX-BOND", "faiss-hnsw": "faiss HNSW",
          "faiss-ivf-disk": "faiss IVF (on disk)", "acorn": "ACORN-γ", "diskann": "DiskANN", "pgvector": "pgvector"}
 
@@ -27,7 +27,7 @@ def name(system, setting="", approx=False):
     n = NAMES.get(system, system)
     if setting and setting not in ("default",):
         n += f", {setting.replace('compacted', 'compacted copy')}"
-    if approx and system == "vexact":
+    if approx and system == "liminal":
         n += " approximate"
     return n
 

@@ -11,11 +11,11 @@ from matplotlib.ticker import FixedLocator, NullLocator
 
 root, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 KIND = sys.argv[3] if len(sys.argv) > 3 else "threshold"
-dss = sorted(d.name for d in root.iterdir() if (d / "check.csv").exists() and (d / "vexact.csv").exists())
+dss = sorted(d.name for d in root.iterdir() if (d / "check.csv").exists() and (d / "liminal.csv").exists())
 FILTERS = [("none", "Unfiltered"), ("random-25", "random-25"), ("region-25", "region-25"),
            ("random-1", "random-1"), ("region-1", "region-1")]
 # (system, compacted?, label, colour)
-SYSTEMS = [("vexact", False, "LIMINAL", "#2a78d6"),
+SYSTEMS = [("liminal", False, "LIMINAL", "#2a78d6"),
            ("faiss-flat", True, "faiss flat, pre-compacted copy", "#eb6834"),
            ("faiss-panorama", False, "faiss Panorama", "#1baf7a")]
 if KIND == "exact":
@@ -50,7 +50,7 @@ for ax, (filt, title) in zip(axes, FILTERS):
                 continue
             x = i - 0.35 + w * (j + 0.5)
             gm = math.exp(sum(map(math.log, sp)) / len(sp))
-            ours = sysn == "vexact"
+            ours = sysn == "liminal"
             ax.plot([x, x], [min(sp), max(sp)], color=col, lw=2.4 if ours else 1.6, alpha=0.55,
                     solid_capstyle="round", zorder=2)
             ax.scatter(x, gm, s=60 if ours else 40, color=col, edgecolor="white", lw=1.2, zorder=3)

@@ -4,13 +4,13 @@ use numpy::{PyArray1, PyReadonlyArray1, PyReadonlyArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use roaring::RoaringBitmap;
-use vexact::index::Params;
+use liminal::index::Params;
 use std::sync::atomic::Ordering::Relaxed;
-use vexact::v2::adaptive::{measured_constants, Adaptive, AdaptiveInfo, PSI};
-use vexact::v2::q::{disk_constants, knn2, knn2_fast, prep2, query_ok, threshold2, threshold_ok, to_bitmap2, Approx, KnnOut2, Opts2, Plan, PlanMode, Vis2};
-use vexact::v2::{disk, open, rebuild, saved_options, BuildOptions, Full2, Index2, OpenOptions};
+use liminal::v2::adaptive::{measured_constants, Adaptive, AdaptiveInfo, PSI};
+use liminal::v2::q::{disk_constants, knn2, knn2_fast, prep2, query_ok, threshold2, threshold_ok, to_bitmap2, Approx, KnnOut2, Opts2, Plan, PlanMode, Vis2};
+use liminal::v2::{disk, open, rebuild, saved_options, BuildOptions, Full2, Index2, OpenOptions};
 
-#[pyclass(module = "vexact_py")]
+#[pyclass(module = "pyliminal")]
 struct Index {
     _p: Params,
     ix: Index2,
@@ -132,7 +132,7 @@ impl Index {
             let approx = Approx::spread(&ix);
             let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().map_err(|e| PyValueError::new_err(e.to_string()))?;
             if let Some(cpu) = core {
-                pool.install(|| vexact::util::pin(cpu));
+                pool.install(|| liminal::util::pin(cpu));
             }
             let adaptive = pool.install(|| measured_constants(&ix, &dir, &mut log)).and_then(|m| Adaptive::new(&ix, m));
             if rule == "measured" {
@@ -244,15 +244,15 @@ impl Index {
         t.map_or(Ok(()), threshold_ok).map_err(PyValueError::new_err)?;
         let (ix, plan, vis) = (&self.ix, self.plan, self.vis.as_ref());
         Ok(py.detach(|| self.pool.install(|| {
-            vexact::v2::q::PROF.store(true, Relaxed);
+            liminal::v2::q::PROF.store(true, Relaxed);
             let (tm, c0) = (std::time::Instant::now(), unsafe { core::arch::x86_64::_rdtsc() });
             let mut st = match t {
                 Some(t) => ad.threshold(ix, q, t, vis, psi, plan).0.st,
                 None => ad.knn(ix, q, k, vis, psi, plan).0.st,
             };
             let c1 = unsafe { core::arch::x86_64::_rdtsc() };
-            vexact::v2::q::PROF.store(false, Relaxed);
-            st.cyc[vexact::v2::q::P_QUERY] = c1 - c0;
+            liminal::v2::q::PROF.store(false, Relaxed);
+            st.cyc[liminal::v2::q::P_QUERY] = c1 - c0;
             (st.cyc.to_vec(), (c1 - c0) as f64 / tm.elapsed().as_secs_f64())
         })))
     }
@@ -359,12 +359,12 @@ impl Index {
         check_query(&self.ix, q, Some(k))?;
         let (ix, ap, plan, vis) = (&self.ix, &self.approx, self.plan, self.vis.as_ref());
         let (cyc, hz) = py.detach(|| self.pool.install(|| {
-            vexact::v2::q::PROF.store(true, Relaxed);
+            liminal::v2::q::PROF.store(true, Relaxed);
             let (t, c0) = (std::time::Instant::now(), unsafe { core::arch::x86_64::_rdtsc() });
             let mut o = knn2_fast(ix, ap, q, k, vis, nprobe, None, plan);
             let c1 = unsafe { core::arch::x86_64::_rdtsc() };
-            vexact::v2::q::PROF.store(false, Relaxed);
-            o.st.cyc[vexact::v2::q::P_QUERY] = c1 - c0;
+            liminal::v2::q::PROF.store(false, Relaxed);
+            o.st.cyc[liminal::v2::q::P_QUERY] = c1 - c0;
             (o.st.cyc.to_vec(), (c1 - c0) as f64 / t.elapsed().as_secs_f64())
         }));
         Ok((cyc, hz))
@@ -449,7 +449,7 @@ fn ids<'py>(py: Python<'py>, ents: &[(f64, u32)], k: usize) -> Bound<'py, PyArra
 }
 
 #[pymodule]
-fn vexact_py(m: &Bound<'_, PyModule>) -> PyResult<()> {
+fn pyliminal(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Index>()?;
     Ok(())
 }

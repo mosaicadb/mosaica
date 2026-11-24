@@ -9,11 +9,11 @@
 set -euo pipefail
 DIR=$1
 HERE=$(cd "$(dirname "$0")" && pwd)
-TDB=$HERE/../../threshold-db
+NATIVE=$HERE/../native
 [ -e "$DIR/.git" ] || git clone https://github.com/stanford-futuredata/ACORN.git "$DIR"
 cd "$DIR"
 git checkout -q c259f11cdbec880671658eaa0d8747e2cc9de79d
-git apply --check "$TDB/acorn.patch" 2>/dev/null && git apply "$TDB/acorn.patch"
+git apply --check "$HERE/acorn.patch" 2>/dev/null && git apply "$HERE/acorn.patch"
 BLAS=${BLAS:-$(ls /usr/lib/x86_64-linux-gnu/libblas.so* /usr/lib/x86_64-linux-gnu/libopenblas.so* 2>/dev/null | head -1 || true)}
 LAPACK=${LAPACK:-$(ls /usr/lib/x86_64-linux-gnu/liblapack.so* 2>/dev/null | head -1 || true)}
 mkdir -p build
@@ -21,6 +21,6 @@ cmake -S . -B build -DFAISS_ENABLE_GPU=OFF -DFAISS_ENABLE_PYTHON=OFF -DBUILD_TES
   -DCMAKE_SKIP_INSTALL_RULES=ON -DCMAKE_BUILD_TYPE=Release -DBLA_VENDOR=Generic \
   -DBLAS_LIBRARIES="$BLAS" -DLAPACK_LIBRARIES="$LAPACK" > build/cmake.log
 make -C build -j"$(nproc)" faiss_avx2 > build/make.log
-g++ -O3 -std=c++17 -mavx2 -mfma -mf16c -fopenmp -I. "$TDB/acorn_bench.cpp" build/faiss/libfaiss_avx2.a \
+g++ -O3 -std=c++17 -mavx2 -mfma -mf16c -fopenmp -I. "$NATIVE/acorn_bench.cpp" build/faiss/libfaiss_avx2.a \
   "$BLAS" "$LAPACK" -o acorn_bench
 echo "built $DIR/acorn_bench"

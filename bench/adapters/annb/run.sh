@@ -9,7 +9,7 @@ set -euo pipefail
 AB=$(cd "$1" && pwd)
 shift
 DATASETS=${*:-glove-25-angular glove-100-angular nytimes-256-angular coco-t2i-512-angular dbpedia-openai-1000k-angular}
-ALGOS=${ALGOS:-vexact-exact vexact-approx bruteforce-blas hnswlib hnsw(faiss) faiss-ivfpqfs scann glass pynndescent vamana(diskann)}
+ALGOS=${ALGOS:-liminal-exact liminal-approx bruteforce-blas hnswlib hnsw(faiss) faiss-ivfpqfs scann glass pynndescent vamana(diskann)}
 PY=${PYTHON:-python3}
 cd "$AB"
 for d in $DATASETS; do

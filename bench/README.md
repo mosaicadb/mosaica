@@ -20,10 +20,10 @@ For each type the suite names the standard system and the frontier one, beside o
 
 | type | ours | standard | frontier | database (full only) |
 |---|---|---|---|---|
-| exact k-NN | vexact (`knn`) | faiss `IndexFlatIP` | PDX-BOND; faiss Panorama (`IndexFlatIPPanorama`) | pgvector |
-| threshold | vexact (`threshold`) | faiss `IndexFlatIP.range_search` | faiss Panorama | pgvector |
-| approximate k-NN, filtered | vexact (`knn_approx`) | faiss HNSW + `IDSelectorBitmap` | ACORN-γ | |
-| approximate k-NN, unfiltered | VIBE / ANN-Benchmarks: vexact-approx, hnswlib, faiss IVF-PQ fast scan, glass (quick); the suites' default lists (full) |||
+| exact k-NN | liminal (`knn`) | faiss `IndexFlatIP` | PDX-BOND; faiss Panorama (`IndexFlatIPPanorama`) | pgvector |
+| threshold | liminal (`threshold`) | faiss `IndexFlatIP.range_search` | faiss Panorama | pgvector |
+| approximate k-NN, filtered | liminal (`knn_approx`) | faiss HNSW + `IDSelectorBitmap` | ACORN-γ | |
+| approximate k-NN, unfiltered | VIBE / ANN-Benchmarks: liminal-approx, hnswlib, faiss IVF-PQ fast scan, glass (quick); the suites' default lists (full) |||
 
 ## Quick and full
 
@@ -69,20 +69,21 @@ Both are plain dicts in `suites.py`; `params` there holds each system's build an
 - `capmem.py`: the optional memory cap (cgroup v1 and v2) and its evidence; `prep_scale.py`: the LAION scale suites'
   prep; `machine.py`: the machine record a run keeps with its results.
 - `systems/`: one adapter per system (`base.py` has the interface). `install/`: builds of PDX-BOND, ACORN and DiskANN;
-  `native/`: DiskANN's driver and the header that builds it against OpenBLAS.
+  `native/`: the ACORN and DiskANN drivers, and the header that builds DiskANN against OpenBLAS. `bioclip/`: the
+  BioCLIP-2 fetch and prep. `adapters/`: LIMINAL as an algorithm in ANN-Benchmarks (`annb/`) and VIBE (`vibe/`).
 
 ## Running it
 
 ```bash
 # once: the bindings (see bench/adapters/annb/README.md), faiss, and optionally PDX-BOND and ACORN
-cd python && RUSTFLAGS="-C target-cpu=native" maturin build --release -o /tmp/wheels && pip install /tmp/wheels/vexact_py-*.whl
+cd python && RUSTFLAGS="-C target-cpu=native" maturin build --release -o /tmp/wheels && pip install /tmp/wheels/pyliminal-*.whl
 pip install faiss-cpu h5py matplotlib pyyaml        # faiss 1.13 or later has Panorama; 1.16.0 was used
 bash bench/install/pdx.sh ~/src/pdx           # pdxearch with BOND
 bash bench/install/acorn.sh ~/src/acorn       # then export ACORN_BENCH=~/src/acorn/acorn_bench
 
 export SUITE_DATA=~/suite-data                      # outside the tree; HDF5 files are downloaded here
 python3 -I bench/run.py quick                 # prep, run, check, report on every quick dataset
-python3 -I bench/run.py quick --datasets yahoo-minilm-384-normalized --systems vexact,faiss-flat \
+python3 -I bench/run.py quick --datasets yahoo-minilm-384-normalized --systems liminal,faiss-flat \
     --types exact,threshold --filters none,random-1
 python3 -I bench/run.py quick --stages public --vibe ~/vibe --annb ~/ann-benchmarks
 bash bench/install/diskann.sh ~/src/diskann  # then export DISKANN_BENCH=~/src/diskann/diskann_bench
@@ -109,7 +110,7 @@ search call's own time, as in the earlier `threshold-db/ann.py`.
 
 Exactness: `check.py` compares every exact answer with the f64 truth. An item that differs is within the rounding
 allowance when |s - t| is at most what rounding the stored vectors and the query can move its similarity (f16 systems,
-i.e. vexact: 2^-11 on each; f32 systems: 2^-24 on each plus an f32 accumulation bound of n 2^-24 sum_i |q_i x_i|). The
+i.e. liminal: 2^-11 on each; f32 systems: 2^-24 on each plus an f32 accumulation bound of n 2^-24 sum_i |q_i x_i|). The
 approximate runs report recall against the same truth (the k nearest visible items).
 
 ## The public suites (`--stages public`)
@@ -136,9 +137,9 @@ Add it to `datasets.py` (source `vibe` or `annb` take the public HDF5 files; ano
 
 ## Systems: versions and forms
 
-- **vexact**: the working tree's `crates/liminal/` through `python` (built with `-C target-cpu=native`), built as
-  `bench/adapters/annb/vexact/module.py` does: `crates/liminal/tools/fit.py --basis dual` (with `--query-sample` from the learn sample on
-  out-of-distribution sets), then `vexact_py.Index` (planner `auto`) with the library's default build: clusters and
+- **liminal**: the working tree's `crates/liminal/` through `python` (built with `-C target-cpu=native`), built as
+  `bench/adapters/annb/liminal/module.py` does: `crates/liminal/tools/fit.py --basis dual` (with `--query-sample` from the learn sample on
+  out-of-distribution sets), then `pyliminal.Index` (planner `auto`) with the library's default build: clusters and
   groups by N, two deterministic levels at 16 and 32 bytes (the parameter `dlv`; `dlv=[]` builds the fit's six). Exact k-NN is `knn`, the threshold query the
   bindings' `threshold` (`threshold2` through the planner, entity ids), approximate `knn_approx` (psi 3.5, 4.5, 6 in
   the quick suite), all under `set_visible`. With the parameter `fit_from` (the `compare` suite: `fit`) the index is
@@ -176,13 +177,13 @@ Every query type under every filter (none, random-1, random-25, region-1, region
 approximate k-NN run unfiltered on this runner too, so that the public suites' graph and quantisation indexes are timed
 exactly as the filtered systems are. Exact k-NN at k = 10; threshold at 0.01%, 1% and 10% unfiltered and 1% of the
 visible set under a filter. Approximate k-NN at k = 10 over grids that reach from about recall 0.8 to as high as each
-system goes (`suites.py`, `COMPARE`): vexact psi 1.5 to 9; faiss HNSW and ACORN ef 10 to 16,384; faiss IVF-Panorama
+system goes (`suites.py`, `COMPARE`): liminal psi 1.5 to 9; faiss HNSW and ACORN ef 10 to 16,384; faiss IVF-Panorama
 nprobe 1 to 4,096; IVF-PQ fast scan nprobe 1 to 128 by k_factor 4, 16, 64 and 256; hnswlib ef 10 to 1,000 on M 16 and
-36; glass ef 10 to 1,000; pynndescent epsilon 0 to 0.36 on two graphs. vexact is built from the fits under
+36; glass ef 10 to 1,000; pynndescent epsilon 0 to 0.36 on two graphs. liminal is built from the fits under
 `DATA/fit/<dataset>` (`fit_from`), not refitted.
 
 `report.py` adds, for any suite with approximate k-NN, a table of each system's time at recall 0.8, 0.9, 0.95 and 0.99
-(the fastest grid point that reaches it, and its ratio to vexact's), an at-a-glance table against faiss HNSW and the
+(the fastest grid point that reaches it, and its ratio to liminal's), an at-a-glance table against faiss HNSW and the
 fastest other system, and `approx_panels.png` (recall@10 against ms per query, one panel per dataset and filter, log
 time axis).
 
@@ -199,7 +200,7 @@ python3 -I bench/run.py compare --datasets inaturalist-resnet-2048-cosine --stag
 ```
 
 Results: `results/compare/` (all eight datasets, 2026-11-22, a Ryzen 9 5900X under WSL2, AVX2 without AVX-512; timing on core 11 with its
-sibling 10 idle, builds on cores 0-7). The vexact rows were rerun on 2026-11-23 with the bindings and library at liminal's
+sibling 10 idle, builds on cores 0-7). The liminal rows were rerun on 2026-11-23 with the bindings and library at liminal's
 ce07b42 (branch claude/sleepy-gauss-oxn4mm, the approximate k-NN speed-up), on the same fits and machine; the other
 systems' rows are from 2026-11-22. Not run: qsgngt, which ANN-Benchmarks installs as a
 prebuilt wheel and binaries from a third-party repository with no source. The iNaturalist cells of faiss HNSW and
@@ -246,14 +247,14 @@ process the OOM killer stops under the cap, are recorded as `does not fit` in `c
 finished before an OOM kill are kept. An in-memory system named on the axis (faiss HNSW) is built inside each capped
 process and the cap set after it, so a cap below what it holds is refused or ends in an OOM kill: `does not fit`.
 
-**Cold and warm.** Each cell first times one cold query (query 0, once): vexact drops its full vectors (the codes stay),
+**Cold and warm.** Each cell first times one cold query (query 0, once): liminal drops its full vectors (the codes stay),
 the other systems their group's page cache (anonymous memory, such as faiss IVF's centroids and DiskANN's PQ codes,
 stays). Then the warm repetitions run as everywhere (20 queries, 5 repetitions; the mapped faiss scan, which reads its
 whole file per query once the file no longer fits the cache, 5 queries once).
 
 **The systems under a cap** (`disk = True` in `systems/`):
 
-- **vexact, disk mode**: the saved index opened with `v2::open` (its codes are mapped from their files, so they are
+- **liminal, disk mode**: the saved index opened with `v2::open` (its codes are mapped from their files, so they are
   page cache too, not anonymous memory) and the full vectors moved to a file of their own (`full_file`:
   `Rows::to_file`, a fresh file outside the saved index's `encoded-*` directory, which `to_file` refuses), read as the
   earlier capped runs read them: `MADV_RANDOM`, pread through io_uring with `willneed` ahead of each batch, O_DIRECT for
@@ -303,9 +304,9 @@ Items of an exact k-NN answer that differ from that truth are examined with chec
 and query, 2^-11 each), plus n 2^-24 for the truth's f32 sums (`scale_diffs.csv`, marked `~` or `WRONG` in the report).
 The streaming truth itself applies no allowance. In the scale test the few that differ are exact ties (two rows with
 bit-identical stored vectors, one in the answer and one not) or pairs within about 2e-6 of each other whose order flips
-when the query is rounded to f16, as vexact rounds it: with the f16 query vexact's item is the larger one.
+when the query is rounded to f16, as liminal rounds it: with the f16 query liminal's item is the larger one.
 
-**Systems**: vexact (exact, threshold, approximate; disk mode: its saved index mapped, the full vectors on file),
+**Systems**: liminal (exact, threshold, approximate; disk mode: its saved index mapped, the full vectors on file),
 faiss flat over f16 (`IndexScalarQuantizer` QT_fp16, mapped; 10 queries once: a scan at 100M reads 100 GB), and for
 approximate k-NN faiss IVF on disk, DiskANN's SSD index and faiss HNSW over f16 (`IndexHNSWSQ` QT_fp16, M 16,
 efConstruction 200; in memory). `scale-test` is the same code on two parts: 200k inside 500k inside 1M.
@@ -318,7 +319,7 @@ report labels each size's regime against that RAM: the f16 vectors and each syst
 what an in-memory system holds; and its build's peak RSS) `fits` (at most half the RAM), `partly fits` (up to the
 RAM) or `exceeds RAM`. The in-memory systems run too: one the OOM killer stops, or that refuses (DiskANN when its
 build would not fit on the disk), is reported as `does not fit`, not skipped. Each query's last repetition records its
-storage reads (KiB its processes read, major faults, vexact's io_uring reads, DiskANN's reads and rounds), in the
+storage reads (KiB its processes read, major faults, liminal's io_uring reads, DiskANN's reads and rounds), in the
 `stats` column and the report's "Storage reads per query". The sizes are fixed, so runs on different machines share
 data points.
 
@@ -332,18 +333,18 @@ linearly above that; nothing above 3M has been measured for the index (`research
 | download (streamed, one 1 GB part on disk at a time) | all 100 parts whatever the size, 100 GB, plus 1 GB of text | 101 GB | 101 GB | 101 GB |
 | prep time (download-bound here: 60-110 s a part) | | 2-3 h | 2-3 h | 2-3 h |
 | corpus16.npy | 1.0 GB | 10 GB | 41 GB | 102 GB |
-| vexact files: Xs.npy (fit) + saved index (vectors.bin, codes) + the disk-mode copy of the vectors | 2.3 GB + 1.0 GB | 34 GB | 136 GB | 340 GB |
-| vexact codes alone (on file in disk mode, so page cache under a cap) | 0.3-0.4 GB (0.43 GiB at 768-d, threshold-db) | 4 GB | 16 GB | 40 GB |
-| vexact query process in disk mode: anonymous memory at open | 152 MiB at 1M (90 MiB at yahoo's 677k) | ~1.5 GiB | ~6 GiB | ~15 GiB |
-| vexact build: peak RSS (fit.py, then the encode, which holds the f16 vectors on the heap) | 2.0 / 2.4 / 3.0 GiB at 0.2 / 0.5 / 1M | ~15 GiB | ~54 GiB | ~130 GiB |
-| vexact build time (3 threads) | 350 s (fit 139 s, encode 127 s) | ~1 h | ~4 h | ~10 h |
-| vexact exact k-NN, k = 10, one thread | 53 ms (11 ms at 200k, 27 ms at 500k) | | | |
+| liminal files: Xs.npy (fit) + saved index (vectors.bin, codes) + the disk-mode copy of the vectors | 2.3 GB + 1.0 GB | 34 GB | 136 GB | 340 GB |
+| liminal codes alone (on file in disk mode, so page cache under a cap) | 0.3-0.4 GB (0.43 GiB at 768-d, threshold-db) | 4 GB | 16 GB | 40 GB |
+| liminal query process in disk mode: anonymous memory at open | 152 MiB at 1M (90 MiB at yahoo's 677k) | ~1.5 GiB | ~6 GiB | ~15 GiB |
+| liminal build: peak RSS (fit.py, then the encode, which holds the f16 vectors on the heap) | 2.0 / 2.4 / 3.0 GiB at 0.2 / 0.5 / 1M | ~15 GiB | ~54 GiB | ~130 GiB |
+| liminal build time (3 threads) | 350 s (fit 139 s, encode 127 s) | ~1 h | ~4 h | ~10 h |
+| liminal exact k-NN, k = 10, one thread | 53 ms (11 ms at 200k, 27 ms at 500k) | | | |
 | faiss flat f16, mapped: file / one scan | 1.0 GB / 150 ms from the page cache | 10 GB / 1.5 s | 41 GB / 6 s | 102 GB / 15 s from the cache, about 50 s from a 2 GB/s disk |
 | DiskANN: index / disk during the build (f32 corpus file, the graph build's copy, the index) / build peak RSS / build time | 6.0 GB / 8.4 GB / 4.1 GiB at 500k / 1,040 s (at 500k: 519 s) | 60 GB / 84 GB | 240 GB / 340 GB | 600 GB / 840 GB |
 | faiss HNSW f16 (in memory): index / build peak RSS / build time | 1.07 GB / 2.8 GiB / 230 s | 11 GB / ~25 GiB / ~40 min | 43 GB / ~100 GiB | 107 GB / ~250 GiB: exceeds most machines' RAM |
 | faiss IVF on disk: files / build peak RSS (lists are built in memory, then moved to disk) | 1.0 GB / 3.3 GiB | 10 GB / ~30 GiB | 41 GB / ~130 GiB | 102 GB / ~330 GiB: build in shards (faiss's `merge_ondisk`) |
 
-The vexact rows assume the in-memory build (`v2::rebuild`) that the bindings use; at 100M its heap copy of the vectors
+The liminal rows assume the in-memory build (`v2::rebuild`) that the bindings use; at 100M its heap copy of the vectors
 alone is 100 GB, so build where memory allows or with a build that writes the vectors to file as it goes (the earlier
 capped runs built in memory, then moved the vectors to a file).
 
@@ -371,7 +372,7 @@ scale suite), queries 100-199 image embeddings of part 10, outside the populatio
 records the kind of each (`query_kinds`) and the rows they came from (`query_source`); the plot and the report split
 every figure by kind, so each is a median over 100 queries. The truth for all 200 comes from the same streaming pass
 as the scale suite's (top 100, k-NN boundaries, thresholds at 0.01% and 1%); on the 50k test set it agrees exactly
-with a brute-force f64 top 10, and every threshold answers its share. vexact's learn sample is mixed to match the
+with a brute-force f64 top 10, and every threshold answers its share. liminal's learn sample is mixed to match the
 queries: 50,000 other text rows of part 0 and 50,000 other image rows of part 10 (none of them a query).
 
 **Recall and duplicates.** LAION holds many exact duplicate images. Where bit-identical vectors straddle the 10th
@@ -383,12 +384,12 @@ suites too). Exact k-NN's `nonmatch` is unchanged: items differing from the stre
 
 **Systems** (`suites.py`, `size_suite`):
 
-- **vexact** in memory (not disk mode): fitted here by `fit.py --basis dual --query-sample learn.npy` on 8 threads,
+- **liminal** in memory (not disk mode): fitted here by `fit.py --basis dual --query-sample learn.npy` on 8 threads,
   as the adapter does when no `fit_from` is given, then encoded; exact k-NN (k = 10), threshold (0.01% and 1%) and
   approximate k-NN over the compare suite's psi grid (1.5 to 9). The queries run on the saved index reopened after the
-  encode (`reopen`: `vexact_py.Index` on the directory again, which takes `v2::open`, mapping the saved index and
+  encode (`reopen`: `pyliminal.Index` on the directory again, which takes `v2::open`, mapping the saved index and
   encoding nothing, as any later process does), not on the index the encode (`v2::rebuild`) left in the process: at
-  9.65M that one crashed twice, a segfault in `vexact::v2::q::run_cluster` (an out-of-bounds 32-byte AVX2 read, at
+  9.65M that one crashed twice, a segfault in `liminal::v2::q::run_cluster` (an out-of-bounds 32-byte AVX2 read, at
   offsets 0x24c606 and 0x24abf1 of the bindings built from liminal ce07b42), once in the 1% threshold cell and once in
   exact k-NN, while the reopened index ran the whole sequence (exact, then both thresholds, 5 repetitions of 200
   queries each) twice without a fault. The library is not changed here; the fault is flagged for it. The fit and
@@ -407,19 +408,19 @@ suites too). Exact k-NN's `nonmatch` is unchanged: items differing from the stre
   NNDescent's normalised copy are 18 GiB each, and the build peaks well above both); the machine has 47 GiB, so they
   are recorded as `does not fit`.
 
-Approximate k-NN for all four; exact and threshold for vexact only. The protocol is the compare suite's: one query at
+Approximate k-NN for all four; exact and threshold for liminal only. The protocol is the compare suite's: one query at
 a time on core 11, 5 repetitions, a query's figure the median of its 5, a cell's the median over the kind's queries;
 builds on cores 0-7. Each system's process runs under `systemd-run --user --scope -p MemoryMax=40G
 -p MemorySwapMax=2G` (the suite's `mem_max` and `swap_max`): an OOM kill is recorded as `does not fit` in
 `builds.csv`. A process still running after 6 hours (`timeout_h`) is stopped by pid and recorded as `not run`.
-`builds.csv` holds each build's time, peak RSS (with vexact's fit.py; it includes the pages of the memory-mapped
+`builds.csv` holds each build's time, peak RSS (with liminal's fit.py; it includes the pages of the memory-mapped
 corpus a build reads, about 1 GiB per million rows), the index's size, and in `detail` the process's memory after the
 build: `rss_after_build_gib` (VmRSS), `anon_after_build_gib` (RssAnon) and `held_after_build_gib` (anonymous memory
-plus the resident pages of files mapped from the system's work directory, such as vexact's saved index: what the index
+plus the resident pages of files mapped from the system's work directory, such as liminal's saved index: what the index
 holds in memory, without the mapped corpus).
 
 Results: `results/scale-size/` (2026-11-23, a Ryzen 9 5900X under WSL2, 47 GiB, AVX2; the bindings and library at
-liminal ce07b42). Every cell is from one run, except that vexact ran at every size again on its reopened index (and
+liminal ce07b42). Every cell is from one run, except that liminal ran at every size again on its reopened index (and
 twice at 9.65M, both complete); faiss IVF-PQ at 0.48M again on the grid widened to nprobe 4,096; and faiss HNSW and
 IVF-PQ at 0.48M to 1.93M, and pynndescent at 0.48M and 0.96M, again so that their builds record the memory they hold
 and pynndescent's peak without the adapter's copy. On the same build, the reopened index's exact k-NN took the same
@@ -427,7 +428,7 @@ time as the freshly encoded one's (4.82M: 81.4 ms both; 9.65M: 148.5 against 146
 
 `plot_scale.py` draws `scale_size.png` (log-log, rows against ms per query; per kind: approximate k-NN at recall 0.9,
 0.95 and 0.99, the fastest grid point whose mean recall over that kind's queries reaches the target, a gap and a
-hollow marker at the best point where it does not; and vexact's exact and threshold queries) and writes `REPORT.md`
+hollow marker at the best point where it does not; and liminal's exact and threshold queries) and writes `REPORT.md`
 with the same numbers, the log-log slope from the smallest size to the largest, and the builds.
 
 ```bash
@@ -479,12 +480,12 @@ queries exactly; single queries up to a tenth either way where exact-duplicate v
 `results/scale-size-count/` holds `scale_size_count.png` and `REPORT.md`, with the fixed-share lines for comparison.
 The slopes are 0.73 to 0.89 (text) and 0.74 to 0.76 (image), against 0.90 to 0.97 for fixed shares: the time still
 grows nearly linearly, so most of a threshold query's work at these sizes does not depend on its answer. Twice a run
-stage segfaulted in the library (`vexact_py.abi3.so` at 0x24abb8 and 0x24ac31, beside the earlier 0x24abf1 and
+stage segfaulted in the library (`pyliminal.abi3.so` at 0x24abb8 and 0x24ac31, beside the earlier 0x24abf1 and
 0x24c606) on the reopened index, at 0.48M and 4.82M; both ran clean when repeated, so `reopen` makes the fault rarer
 but does not avoid it.
 
 ```bash
-python3 -I bench/run.py scale-size-pc2000 --stages run --core 11 --build-cores 0-7 --systems vexact
+python3 -I bench/run.py scale-size-pc2000 --stages run --core 11 --build-cores 0-7 --systems liminal
 python3 -I bench/plot_scale.py                                  # adds the dashed line to results/scale-size/
 python3 -I bench/profile_size.py laion-p10-10m DIR/index results/scale-size/profile/laion-p10-10m-default.csv --core 11
 python3 -I bench/profile_size_report.py                         # results/scale-size/profile/REPORT.md
@@ -518,8 +519,8 @@ inaturalist-resnet-2048-cosine and glove-100-angular: `results/quick/REPORT.md`.
 - **The scale suite** was tested end to end on its small sizes (`scale-test`: 200k, 500k and 1M from two LAION parts;
   `results/scale-test/REPORT.md`, which records the machine); `scale` itself (10M to 100M) is for a machine with the
   disk and memory above.
-- **vexact in `results/quick` is on `crates/liminal/` at d999606** (the adaptive approximate order over psi, the library's
-  default levels) on all four datasets, rerun alone (`--systems vexact`); the other systems' rows are from the earlier
+- **liminal in `results/quick` is on `crates/liminal/` at d999606** (the adaptive approximate order over psi, the library's
+  default levels) on all four datasets, rerun alone (`--systems liminal`); the other systems' rows are from the earlier
   run, as their code did not change.
 
 ## The scripts this suite replaced
@@ -528,11 +529,16 @@ The suite replaced these scripts, which were removed after its first quick run; 
 
 - `bench/`: `run.sh` (the Rust-timed filtered runs: `crates/liminal-cli/src/ann.rs`, scored by `score.py`), `annlib.py`,
   `baselines.py`, `convert.py`, `filters.py`, `score.py`, `report.py`, `remeasure.sh`.
-- `research/early-benchmarks/threshold-db/`: `ann.py`, `check.py`, `dbrun.py`, `load.py`, `clickhouse.sh`, `summarise.py`, `plot.py`,
+- `bench/threshold-db/`: `ann.py`, `check.py`, `dbrun.py`, `load.py`, `clickhouse.sh`, `summarise.py`, `plot.py`,
   `plot_filtered.py`, `table_filtered.py` (ClickHouse is replaced by pgvector).
-- `research/early-benchmarks/topk/`: `ann_topk.py`, `plot.py`.
+- `bench/topk/`: `ann_topk.py`, `plot.py`.
 
-Kept: `threshold-db/prep.py` (its output is what `crates/liminal-cli/src/run2.rs` and `threshold-db/capped/` read),
-`ch-user-files.xml` (mounted by `capped/clickhouse_capped.sh`), `research/early-experiments/fetch.py`, `fetch_species.py`, `taxa.py`,
-`clusters.py`, `acorn_bench.cpp`, `acorn.patch`, and `research/early-benchmarks/oracle.py` and `oracle_thr.py` (they check the Rust runner's
-truth files). The REPORT files and results directories are the historical record of those runs.
+What was left of `bench/threshold-db/` and `bench/topk/` is now in
+[`research/early-benchmarks/`](../research/early-benchmarks/), as the historical record of those runs, except the files
+the suite still uses: the BioCLIP-2 fetch and prep (`bioclip/fetch.py`, `bioclip/prep.py`) and ACORN's patch and driver
+(`install/acorn.patch`, `native/acorn_bench.cpp`).
+
+## Results
+
+`results/<suite>/` keeps each suite's `REPORT.md`, its figures and the machine record. The raw rows (the CSV files the
+reports were generated from, and the logs) are not kept in the repository; a run writes them again.

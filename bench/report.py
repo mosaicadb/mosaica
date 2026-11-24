@@ -19,7 +19,7 @@ import suites as S  # noqa: E402
 
 ROLE_ORDER = {"ours": 0, "standard": 1, "frontier": 2, "database": 3, "in memory": 4}
 # the systems' order in the plots (their colours are plotting.COLOURS)
-SYSTEM_ORDER = ["vexact", "faiss-flat", "faiss-flat-mmap", "faiss-hnsw", "faiss-ivf-disk", "faiss-panorama", "pdx-bond",
+SYSTEM_ORDER = ["liminal", "faiss-flat", "faiss-flat-mmap", "faiss-hnsw", "faiss-ivf-disk", "faiss-panorama", "pdx-bond",
                 "acorn", "diskann", "pgvector"]
 FILTER_ORDER = {f: i for i, f in enumerate(["none"] + list(S.FILTERS))}
 
@@ -196,7 +196,7 @@ def report(suite):
         if rows:
             out += ["## Storage reads per query", "",
                     "Medians over the queries of each query's last repetition: KiB the system's processes read from "
-                    "storage (/proc), major page faults, and the system's own counters (vexact's io_uring reader reads; "
+                    "storage (/proc), major page faults, and the system's own counters (liminal's io_uring reader reads; "
                     "DiskANN's QueryStats reads and rounds). Zero where the data sat in the page cache.", "",
                     "| dataset | type | filter | param | system | KiB read | major faults | own counters |",
                     "|---|---|---|---|---|---|---|---|"] + rows + [""]
@@ -219,7 +219,7 @@ def report(suite):
 
 
 RECALL_TARGETS = (0.8, 0.9, 0.95, 0.99)
-OURS = "vexact"
+OURS = "liminal"
 
 
 def curves(cells, keys):
@@ -239,12 +239,12 @@ def cost_at(points, target):
 
 def at_recall(cells, keys):
     """A table per dataset: each system's time at recall 0.8 / 0.9 / 0.95 / 0.99 under each filter, and its ratio to
-    vexact's (above 1: vexact is that many times faster)."""
+    liminal's (above 1: liminal is that many times faster)."""
     cv = curves(cells, keys)
     systems = sorted({s for _, _, s in cv}, key=lambda s: (s != OURS, s))
     out = ["## Approximate k-NN at fixed recall", "",
            "Each cell is the median ms per query of the fastest grid point whose mean recall@10 reaches the target (no "
-           "interpolation between grid points), then in brackets that time over vexact's: above 1, vexact is that many "
+           "interpolation between grid points), then in brackets that time over liminal's: above 1, liminal is that many "
            "times faster; below 1, the other system is faster. `max r` when the system's grid never reaches the "
            "target: r is the best recall it reached. Empty: not run under that filter.", ""]
     out += summary_at_recall(cv)
@@ -272,11 +272,11 @@ def at_recall(cells, keys):
 
 
 def summary_at_recall(cv, standard="faiss-hnsw"):
-    """At a glance: per dataset and filter, at each recall target, faiss HNSW's time over vexact's and the fastest
-    other system's (named), as ratios (above 1: vexact is that many times faster)."""
-    out = ["### At a glance: vexact against faiss HNSW and against the fastest other system", "",
-           "Each cell: `HNSW ratio / fastest other ratio (system)`, each the other system's time over vexact's at that "
-           "recall (above 1: vexact is faster). `-` when the system never reaches the recall; `vexact -` when vexact "
+    """At a glance: per dataset and filter, at each recall target, faiss HNSW's time over liminal's and the fastest
+    other system's (named), as ratios (above 1: liminal is that many times faster)."""
+    out = ["### At a glance: liminal against faiss HNSW and against the fastest other system", "",
+           "Each cell: `HNSW ratio / fastest other ratio (system)`, each the other system's time over liminal's at that "
+           "recall (above 1: liminal is faster). `-` when the system never reaches the recall; `liminal -` when liminal "
            "does not.", "",
            "| dataset | filter | " + " | ".join(f"recall {t:g}" for t in RECALL_TARGETS) + " |",
            "|---" * (2 + len(RECALL_TARGETS)) + "|"]
@@ -286,7 +286,7 @@ def summary_at_recall(cv, standard="faiss-hnsw"):
             for t in RECALL_TARGETS:
                 ours = cost_at(cv.get((ds, f, OURS), []), t)
                 if ours is None:
-                    line.append("vexact -")
+                    line.append("liminal -")
                     continue
                 h = cost_at(cv.get((ds, f, standard), []), t)
                 others = [(cost_at(pts, t), s) for (d2, f2, s), pts in cv.items()
@@ -471,7 +471,7 @@ def caps_section(suite):
                 io_rows.append("| " + " | ".join(line) + " |")
         if io_rows:
             out += ["", "Storage reads per query (medians over the warm queries, from the last repetition): DiskANN's "
-                    "own QueryStats (reads, rounds, bytes), vexact's reader (io_uring reads), major page faults, and the "
+                    "own QueryStats (reads, rounds, bytes), liminal's reader (io_uring reads), major page faults, and the "
                     "bytes the system's processes read from storage (/proc).", "",
                     "| type | filter | param | system | " + " | ".join(
                         "uncapped" if c == "uncapped" else f"{c}%" for c in caps) + " |", "|---" * (4 + len(caps)) + "|"]

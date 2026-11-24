@@ -3,7 +3,7 @@
 # visited, read directly and on the index path, clusters given a spread, groups set up, rows touched, rows past the
 # deterministic levels, stored vectors read) and the cycles of every profiler slot (profile_approx, second of two
 # passes), with the query timed unprofiled (knn_approx, median of --reps). Writes one CSV row per (psi, query) and
-# prints the means per (psi, kind). The library is the suite's (vexact_py as installed); nothing is changed in it.
+# prints the means per (psi, kind). The library is the suite's (pyliminal as installed); nothing is changed in it.
 # usage: SUITE_DATA=... python -I bench/profile_size.py DATASET INDEX_DIR OUT.csv [--psi 1.5,4.5,5] [--core 11]
 #        [--reps 5] [--label default]
 import argparse
@@ -17,7 +17,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import Prep, prep_dir  # noqa: E402
 
-import vexact_py  # noqa: E402
+import pyliminal  # noqa: E402
 
 # Stats::cyc slots (crates/liminal/src/v2/q.rs at liminal ce07b42): phases in cycles, then counts
 P = dict(ANCHOR=0, CUT=1, BASIS=2, ROT=3, CLSETUP=4, TABLES=5, REPACK=6, DECODE=7, BOUNDS=8, FULL=9, INIT=10, PLAN=11,
@@ -42,12 +42,12 @@ def main():
     prep = Prep(prep_dir(os.environ["SUITE_DATA"], a.dataset))
     os.sched_setaffinity(0, {a.core})
     t = time.time()
-    ix = vexact_py.Index(a.index, core=a.core)
+    ix = pyliminal.Index(a.index, core=a.core)
     kinds = prep.meta["query_kinds"]
     Q = prep.queries()
     qb = np.zeros(ix.dim, np.float32)
     print(f"{a.dataset} ({a.label}): {ix.clusters} clusters, {prep.N} rows; opened in {time.time() - t:.1f} s; "
-          f"vexact_py {vexact_py.__file__}", flush=True)
+          f"pyliminal {pyliminal.__file__}", flush=True)
     cols = ["dataset", "label", "N", "clusters", "psi", "query", "kind", "unprof_us"] + INFO + list(P) + list(C) + ["hz"]
     rows = []
     for psi in [float(x) for x in a.psi.split(",")]:

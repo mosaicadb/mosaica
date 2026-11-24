@@ -74,7 +74,7 @@ def rss_kib(field="VmRSS"):
 
 def held_kib(work):
     """The memory the process holds for its index: anonymous memory plus the resident pages of files mapped from the
-    system's work directory (vexact maps its saved index); the mapped corpus and other inputs are left out."""
+    system's work directory (liminal maps its saved index); the mapped corpus and other inputs are left out."""
     tot, mine = 0, False
     work = os.path.realpath(work) + os.sep
     for l in open("/proc/self/smaps"):
@@ -221,7 +221,7 @@ def duplicate_hits(X, extra, missed):
 
 
 def snap(sysobj):
-    """Counters around one query (outside its timing): the system's own (vexact's reader reads), the storage bytes its
+    """Counters around one query (outside its timing): the system's own (liminal's reader reads), the storage bytes its
     processes read, and this process's major faults."""
     c = dict(sysobj.counters())
     c["proc_read_kb"] = capmem.io_read_bytes(sysobj.io_pids()) / 1024
@@ -488,7 +488,7 @@ def run(a, suite, ds, sname, prep, cls, sysobj, plan, reps, data, cg):
     if cg is not None:
         status(a, ds, sname, cg.limit or 0, "ok", cg.report())
     else:
-        # what the index holds once warm (an index mapped from its files, as vexact's, faults its pages in as the
+        # what the index holds once warm (an index mapped from its files, as liminal's, faults its pages in as the
         # queries read them), added to the build's row
         held = round(held_kib(sysobj.work) / 2 ** 20, 2)
         setting = getattr(a, "setting", "")

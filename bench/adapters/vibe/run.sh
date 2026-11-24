@@ -12,7 +12,7 @@ shift
 DATASETS=${*:-yahoo-minilm-384-normalized glove-200-cosine imagenet-clip-512-normalized arxiv-nomic-768-normalized \
   landmark-dino-768-cosine inaturalist-resnet-2048-cosine laion-clip-512-normalized imagenet-align-640-normalized \
   yandex-200-cosine}
-ALGOS=${ALGOS:-vexact-exact vexact-approx hnswlib hnsw(faiss) ivfpqfs(faiss) scann glass pynndescent vamana(diskann)}
+ALGOS=${ALGOS:-liminal-exact liminal-approx hnswlib hnsw(faiss) ivfpqfs(faiss) scann glass pynndescent vamana(diskann)}
 cd "$VIBE"
 for d in $DATASETS; do
   for a in $ALGOS; do

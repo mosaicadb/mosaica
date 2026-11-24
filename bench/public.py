@@ -81,7 +81,7 @@ def run(suite, datasets, a):
         env = dict(os.environ)
         if spec.get("algos"):
             env["ALGOS"] = " ".join(spec["algos"])
-        script = os.path.join(REPO, "bench", kind, "run.sh")
+        script = os.path.join(REPO, "bench", "adapters", kind, "run.sh")
         with overlay(checkout, kind, spec.get("overlay", {})) as touched:
             log(f"{kind}: overlaid {touched}; running {script} on {dss} with ALGOS={env.get('ALGOS', '(default)')}")
             r = subprocess.run(["bash", script, checkout] + dss, env=env)

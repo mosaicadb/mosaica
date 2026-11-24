@@ -33,7 +33,7 @@ COUNTS = [("clusters in the index", "clusters"), ("clusters priced (spread)", "s
 def psi_at(suite, ds, kind, target):
     """(psi, mean recall, median ms) of the suite's fastest psi reaching target for the kind's queries."""
     g = collections.defaultdict(lambda: ([], []))
-    for r in csv.DictReader(open(HERE / "results" / suite / ds / "vexact.csv")):
+    for r in csv.DictReader(open(HERE / "results" / suite / ds / "liminal.csv")):
         q = int(r["query"])
         if r["type"] == "approx" and (q < 100) == (kind == "text"):
             k = json.loads(r["param"])["psi"]
@@ -64,7 +64,7 @@ def main():
     runs.sort(key=lambda r: (r["kind"] != "text", r["N"], r["label"]))
     name = lambda r: f"{r['N'] / 1e6:.3g}M {'2,000/cl' if r['label'] == 'pc2000' else 'default'}"  # noqa: E731
     out = [f"# Where an approximate k-NN query's time goes, by corpus size (recall {a.target})", "",
-           "LIMINAL (liminal ce07b42, the suite's vexact_py), one thread on core 11, unfiltered. Per index and query "
+           "LIMINAL (liminal ce07b42, the suite's pyliminal), one thread on core 11, unfiltered. Per index and query "
            f"kind, at the psi whose mean recall@10 first reaches {a.target} in the suite's run of that index "
            "(`scale-size`, or `scale-size-pc2000` for 2,000 items per cluster); means over the kind's 100 queries. "
            "Counts from `explain_approx`; times from `profile_approx` (the library's own time-stamp-counter slots, "

@@ -4,16 +4,16 @@
 derivative with modern embedding datasets, including out-of-distribution ones in which text queries search image
 embeddings. It runs each algorithm in an Apptainer (Singularity) image on one core, with k = 100 by default.
 
-The adapter is the same as for ANN-Benchmarks: `bench/adapters/annb/vexact/module.py` over the bindings in
-`python`. This folder holds only what differs: the image definition, the parameter grid and the
+The adapter is the same as for ANN-Benchmarks: `bench/adapters/annb/liminal/module.py` over the bindings in
+`python/`. This folder holds only what differs: the image definition, the parameter grid and the
 scripts.
 
-- `vexact/image.def`: builds the bindings on VIBE's base image. `install.sh` fills in the path of the sources.
-- `vexact/config.yml`: `vexact-exact`, `vexact-approx` (psi 2 to 7) and `vexact-nprobe` (the legacy arm, nprobe 1 to
-  512) for the `cosine` and `normalized` datasets; also `vexact-approx-lc` (the levels-clusters candidates A, B and C
+- `liminal/image.def`: builds the bindings on VIBE's base image. `install.sh` fills in the path of the sources.
+- `liminal/config.yml`: `liminal-exact`, `liminal-approx` (psi 2 to 7) and `liminal-nprobe` (the legacy arm, nprobe 1 to
+  512) for the `cosine` and `normalized` datasets; also `liminal-approx-lc` (the levels-clusters candidates A, B and C
   in the legacy arm, as in `bench/adapters/annb/README.md`), which `run.sh` runs only when named in `ALGOS`.
 - `install.sh`: copies the algorithm into a checkout, with `crates/liminal/` taken from the revision pinned in
-  `bench/adapters/annb/install.sh`, and builds `images/vexact.sif`.
+  `bench/adapters/annb/install.sh`, and builds `images/liminal.sif`.
 - `run.sh`: every algorithm on every dataset, then VIBE's result export.
 
 ## Running it
@@ -22,8 +22,8 @@ scripts.
 git clone https://github.com/vector-index-bench/vibe.git ~/vibe
 cd ~/vibe && git checkout 1e7f776    # the revision these files were checked against
 for a in hnswlib faiss scann glass pynndescent diskann; do ./install.sh --algorithm $a; done
-bash /path/to/mosaica/bench/vibe/install.sh ~/vibe
-PARALLELISM=6 bash /path/to/mosaica/bench/vibe/run.sh ~/vibe
+bash /path/to/liminal/bench/adapters/vibe/install.sh ~/vibe
+PARALLELISM=6 bash /path/to/liminal/bench/adapters/vibe/run.sh ~/vibe
 ./plot.sh --dataset yahoo-minilm-384-normalized     # after building plot.sif; see VIBE's README
 ```
 
@@ -65,6 +65,6 @@ The index is built with `fit.py --basis dual`. VIBE gives an algorithm marked `o
 distribution (`fit_ood`), and on those datasets the adapter passes it to `fit.py --query-sample`, which fits the
 basis's query side to where the queries point. On the in-distribution datasets the basis is fitted to the corpus alone.
 
-`vexact-approx` is the library's approximate k-NN (`knn_approx`, its knob psi); `vexact-nprobe` is the legacy arm
+`liminal-approx` is the library's approximate k-NN (`knn_approx`, its knob psi); `liminal-nprobe` is the legacy arm
 (the `spread` order by nprobe), kept for comparison. The arm that fitted the order and dials on the query sample
-(`vexact-approx-queries`, build argument `order: queries`) was taken out with the fitted orders.
+(`liminal-approx-queries`, build argument `order: queries`) was taken out with the fitted orders.

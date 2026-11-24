@@ -30,7 +30,7 @@ from matplotlib.ticker import FuncFormatter, LogLocator  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import suites as S  # noqa: E402
 from datasets import DATASETS  # noqa: E402
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "rust",
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "crates", "liminal",
                                 "tools"))
 from rules import per_cluster  # noqa: E402
 
@@ -43,7 +43,7 @@ nt = suite["queries"]["text"]
 KINDS = [("text", "Text queries (out of distribution)", range(0, nt)),
          ("image", "Image queries (in distribution)", range(nt, nt + suite["queries"]["image"]))]
 TARGETS = (0.9, 0.95, 0.99)
-SYSTEMS = [("vexact", "LIMINAL", "#2a78d6"), ("faiss-hnsw", "faiss HNSW", "#eb6834"),
+SYSTEMS = [("liminal", "LIMINAL", "#2a78d6"), ("faiss-hnsw", "faiss HNSW", "#eb6834"),
            ("pynndescent", "pynndescent", "#6250d6"), ("faiss-ivfpqfs", "faiss IVF-PQ fast scan", "#e34948")]
 EXACT = [(("exact", '{"k":10}'), "exact k-NN, k = 10", "-", "o"),
          (("threshold", '{"share":0.0001}'), "threshold, 0.01% answer", "--", "s"),
@@ -65,7 +65,7 @@ def fixed_base(ds):
     the fixed suite's (None when that has not run at ds)."""
     if per_cluster(NS[ds]) == FIXED[1]:
         return root
-    return fixed_root if (fixed_root / ds / "vexact.csv").exists() else None
+    return fixed_root if (fixed_root / ds / "liminal.csv").exists() else None
 
 
 def cells(ds, sysn, qtype, qs, base=None):
@@ -111,13 +111,13 @@ def main():
     if suite["types"]["threshold"].get("counts"):
         return count_main()
     approx = {(s, kind, ds): cells(ds, s, "approx", qs) for s, *_ in SYSTEMS for kind, _, qs in KINDS for ds in dss}
-    exact = {(key, kind, ds): cells(ds, "vexact", key[0], qs) for key, *_ in EXACT for kind, _, qs in KINDS
+    exact = {(key, kind, ds): cells(ds, "liminal", key[0], qs) for key, *_ in EXACT for kind, _, qs in KINDS
              for ds in dss}
     xs = [NS[d] for d in dss]
     if has_fixed:
         fb = {ds: fixed_base(ds) for ds in dss}
-        fapprox = {(kind, ds): cells(ds, "vexact", "approx", qs, fb[ds] or False) for kind, _, qs in KINDS for ds in dss}
-        fexact = {(key, kind, ds): cells(ds, "vexact", key[0], qs, fb[ds] or False) for key, *_ in EXACT
+        fapprox = {(kind, ds): cells(ds, "liminal", "approx", qs, fb[ds] or False) for kind, _, qs in KINDS for ds in dss}
+        fexact = {(key, kind, ds): cells(ds, "liminal", key[0], qs, fb[ds] or False) for key, *_ in EXACT
                   for kind, _, qs in KINDS for ds in dss}
 
     fig, axes = plt.subplots(2, 4, figsize=(17, 8.6), sharex=True)
@@ -141,13 +141,13 @@ def main():
                 table[(kind, f"approximate k-NN, recall {t}", name)] = (ys, best)
                 if not any(y is not None or b is not None for y, b in zip(ys, best)):
                     continue
-                lw = 2.4 if sysn == "vexact" else 1.6
+                lw = 2.4 if sysn == "liminal" else 1.6
                 # a line through consecutive sizes that reach the target; a gap where one does not
                 segx, segy = [], []
                 for x, y in zip(xs + [None], ys + [None]):
                     if y is None:
                         if segx:
-                            ax.plot(segx, segy, color=colr, lw=lw, marker="o", ms=5 if sysn == "vexact" else 4,
+                            ax.plot(segx, segy, color=colr, lw=lw, marker="o", ms=5 if sysn == "liminal" else 4,
                                     zorder=3)
                         segx, segy = [], []
                     else:
@@ -242,7 +242,7 @@ def main():
     interp = collections.OrderedDict()
     for kind, _, _ in KINDS:
         for t in TARGETS:
-            interp[(kind, t, "LIMINAL")] = [interp_at(approx[("vexact", kind, ds)], t) for ds in dss]
+            interp[(kind, t, "LIMINAL")] = [interp_at(approx[("liminal", kind, ds)], t) for ds in dss]
             if has_fixed:
                 interp[(kind, t, FIXED[2])] = [interp_at(fapprox[(kind, ds)], t) for ds in dss]
     write_report(table, xs, interp)
@@ -250,13 +250,13 @@ def main():
 
 def held(sysn, d):
     """The memory held after the build: runsys's held_after_build_gib (anonymous memory plus the resident pages mapped
-    from the system's work directory); for rows from before it was recorded, anonymous memory, and for vexact (whose
+    from the system's work directory); for rows from before it was recorded, anonymous memory, and for liminal (whose
     build process maps its saved index and does not read the corpus itself) the process's whole RSS."""
     if "held_after_queries_gib" in d:
         return d["held_after_queries_gib"]
     if "held_after_build_gib" in d:
         return d["held_after_build_gib"]
-    return d.get("rss_after_build_gib" if sysn == "vexact" else "anon_after_build_gib", "?")
+    return d.get("rss_after_build_gib" if sysn == "liminal" else "anon_after_build_gib", "?")
 
 
 def mlabel(x):
@@ -299,12 +299,12 @@ def write_report(table, xs, interp):
                      + f" | {'' if sl is None else f'{sl:.2f}'} |")
     lines += ["", "## Builds", "",
               "Per system and size: build seconds on 8 threads (cores 0-7) / the build's peak RSS in GiB (the larger "
-              "of the process's and its children's, vexact's fit.py; it includes the pages of the memory-mapped "
+              "of the process's and its children's, liminal's fit.py; it includes the pages of the memory-mapped "
               "corpus file the build read, about 1 GiB per million rows) / the memory the query process holds once its "
               "queries have run, GiB: anonymous memory plus the resident pages of files mapped from its work "
-              "directory (vexact maps its saved index), the mapped corpus excluded (for rows from before that was "
+              "directory (liminal maps its saved index), the mapped corpus excluded (for rows from before that was "
               "recorded, the same just after the build) / the index's size, "
-              "GiB (vexact: its work directory on disk, the fit's Xs.npy and the saved index; faiss: vectors and "
+              "GiB (liminal: its work directory on disk, the fit's Xs.npy and the saved index; faiss: vectors and "
               "graph or codes, computed; pynndescent: its f32 vectors and search graph).", "",
               "| system | build | " + " | ".join(mlabel(x) for x in xs) + " |",
               "|" + "---|" * (len(xs) + 2)]
@@ -349,13 +349,13 @@ def count_main():
         for m, colr in zip(counts, COUNT_COLOURS):
             ys = []
             for ds in dss:
-                pt = [v for k, v in cells(ds, "vexact", "threshold", qs).items() if json.loads(k[1]).get("count") == m]
+                pt = [v for k, v in cells(ds, "liminal", "threshold", qs).items() if json.loads(k[1]).get("count") == m]
                 ys.append(pt[0][1] if pt else None)
             lines_.append((kind, f"{m:,} rows", ys, colr, "-"))
         for key, label, *_ in EXACT[1:]:
             ys = []
             for ds in dss:
-                pt = [v for k, v in cells(ds, "vexact", key[0], qs, share_root).items() if k[1] == key[1]]
+                pt = [v for k, v in cells(ds, "liminal", key[0], qs, share_root).items() if k[1] == key[1]]
                 ys.append(pt[0][1] if pt else None)
             lines_.append((kind, label.replace("threshold, ", "").replace(" answer", " of the corpus"), ys, MUTED,
                            "--" if "0.01%" in label else ":"))

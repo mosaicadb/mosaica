@@ -11,11 +11,11 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import FixedLocator, NullLocator
 
 root, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-dss = sorted(d.name for d in root.iterdir() if (d / "check.csv").exists() and (d / "vexact.csv").exists())
+dss = sorted(d.name for d in root.iterdir() if (d / "check.csv").exists() and (d / "liminal.csv").exists())
 TARGETS = (0.8, 0.9, 0.95, 0.99)
 FILTERS = [("none", "Unfiltered"), ("random-25", "random-25"), ("region-25", "region-25"),
            ("random-1", "random-1"), ("region-1", "region-1")]
-SYSTEMS = [("vexact", "LIMINAL", "#2a78d6"), ("faiss-hnsw", "faiss HNSW", "#eb6834"),
+SYSTEMS = [("liminal", "LIMINAL", "#2a78d6"), ("faiss-hnsw", "faiss HNSW", "#eb6834"),
            ("acorn", "ACORN-γ", "#1baf7a"), ("faiss-ivf-panorama", "faiss IVF-Panorama", "#eda100"),
            ("hnswlib", "hnswlib", "#e87ba4"), ("glass", "glass", "#008300"),
            ("pynndescent", "pynndescent", "#6250d6"), ("faiss-ivfpqfs", "faiss IVF-PQ fast scan", "#e34948")]
@@ -68,9 +68,9 @@ for ax, (filt, title) in zip(axes, FILTERS):
             x = i - 0.4 + w * (j + 0.5)
             gm = math.exp(sum(map(math.log, sp)) / len(sp))
             full = len(sp) == len(ran)
-            lw = 2.4 if sysn == "vexact" else 1.6
+            lw = 2.4 if sysn == "liminal" else 1.6
             ax.plot([x, x], [min(sp), max(sp)], color=col, lw=lw, alpha=0.55, solid_capstyle="round", zorder=2)
-            ax.scatter(x, gm, s=60 if sysn == "vexact" else 40, zorder=3, lw=1.4,
+            ax.scatter(x, gm, s=60 if sysn == "liminal" else 40, zorder=3, lw=1.4,
                        facecolor=col if full else "white", edgecolor=col if not full else "white")
             if not full:
                 ax.text(x, gm * 0.8, f"{len(sp)}/{len(ran)}", fontsize=6.5, color=MUTED, ha="center", va="top")

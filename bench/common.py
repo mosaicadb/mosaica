@@ -6,13 +6,13 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
+REPO = os.path.dirname(HERE)
 RESULTS = os.path.join(HERE, "results")
 
 
 def data_dir(arg=None):
-    """The data directory (outside the tree): --data, else $SUITE_DATA, else ~/vexact-suite-data."""
-    d = arg or os.environ.get("SUITE_DATA") or os.path.expanduser("~/vexact-suite-data")
+    """The data directory (outside the tree): --data, else $SUITE_DATA, else ~/liminal-suite-data."""
+    d = arg or os.environ.get("SUITE_DATA") or os.path.expanduser("~/liminal-suite-data")
     if os.path.realpath(d).startswith(os.path.realpath(REPO) + os.sep):
         sys.exit(f"the data directory {d} is inside the repository; put it outside the tree")
     return d
