@@ -9,7 +9,7 @@ profiles) is the section "Phase 2" at the end, and its summary is here.
   reach recall 0.9 / 0.95 / 0.99 in 0.98 / 0.75 / 0.83 of plain 2,000-row clusters' time on text queries, and in
   0.76 / 0.97 / 0.79 on image queries. Against 2,356-row clusters (the most the library takes without anchors) the
   ratios are 1.08 / 0.73 / 0.75 on text and 0.81 / 0.98 / 1.36 on image. Against their own parents (today's
-  default) they take 0.69 to 0.91 of the time.
+  default) they take 0.68 to 0.91 of the time.
 - **Why: routing grows with N, and leaves pay less for it.** At 9.65M the fixed cost a query pays before reading
   anything (the centre scores of every cluster, building the stream, the order work) is about 0.3 ms for 4,823 plain
   clusters, against 0.14 ms with leaves. Centre scoring alone is 18% of an image query on plain 2,000-row clusters and
@@ -32,7 +32,7 @@ profiles) is the section "Phase 2" at the end, and its summary is here.
   | scale-size, for comparison | 0.52 / 0.59 |
   | scale-size-pc2000, for comparison | 0.54 / 0.42 |
 
-  Leaves lower the slope of text queries by about 0.15 over every other arm.
+  Leaves lower the slope of text queries by 0.12 to 0.15 against every other arm.
 - **Exact and threshold queries** run at 0.95 to 1.06 of plain 2,000-row clusters at 9.65M. The runs cost image
   exact k-NN 5 to 8% in a paired probe at 4.82M, and about 18% unpaired at 9.65M; text exact k-NN and threshold
   queries are unaffected.
@@ -536,7 +536,7 @@ against 2,356-row clusters (1.08) and image at 0.99 against them (1.36). The pro
 1. **Routing is a cost at 9.65M, and leaves pay less of it.** Scoring 4,823 centres costs 141 to 155 us a query and
    4,095 centres 123 to 133 us, against 66 to 120 us with leaves (1,206 centres, then the leaves of the 66 to 197
    clusters expanded). The order work (stream, spreads, stop) is 363 / 125 us on plain 2,000-row clusters against
-   220 / 119 us with leaves. Together they are 17 to 34% of a plain small-cluster query, against 14 to 17% with
+   220 / 119 us with leaves. Together they are 13 to 34% of a plain small-cluster query, against 14 to 17% with
    leaves. At the low end of the curve, routing is all of the difference (0.30 against 0.14 ms at psi 1.5).
 2. **At this N, nested leaves read about what plain clusters read.** At recall 0.95: 185k rows and 7.6k stored
    vectors with leaves, against 196k and 12k for plain 2,000-row clusters (text). The image counts are 117k / 2.4k
@@ -546,7 +546,7 @@ against 2,356-row clusters (1.08) and image at 0.99 against them (1.36). The pro
 3. **The penalties remain at recall 0.99 on image queries**: 1.36 times 2,356-row clusters, where 2,356-row clusters
    reach 0.99 at psi 7.
 
-They also beat their own parents (today's rule) by 0.69 to 0.91, because a parent is read whole. That is the 1.7 to
+They also beat their own parents (today's rule): 0.68 to 0.91 of the time, because a parent is read whole. That is the 1.7 to
 2.2 times as many rows touched in the profiles (382k against 185k on text).
 
 **16,000-row parents with leaves do not pay at 9.65M.** They read twice the leaves for the same recall (172 against
