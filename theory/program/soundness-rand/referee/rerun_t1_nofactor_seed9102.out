@@ -1,0 +1,11 @@
+mutant=nofactor configs=150 seed=9102: interval ends checked 115200, violations 0, least slack 13.373 U*hh
+   comb  generic  checks     6144  least slack     16.026 U*hh
+   comb  half     checks     9216  least slack  27564.376 U*hh
+   comb  mid      checks     8448  least slack     15.925 U*hh
+   comb  near     checks    20736  least slack     39.798 U*hh
+   comb  tight    checks     9984  least slack     20.996 U*hh
+   own   generic  checks    13824  least slack     13.373 U*hh
+   own   half     checks    10752  least slack     20.264 U*hh
+   own   mid      checks     9216  least slack     14.832 U*hh
+   own   near     checks    19968  least slack     58.467 U*hh
+   own   tight    checks     6912  least slack    757.947 U*hh

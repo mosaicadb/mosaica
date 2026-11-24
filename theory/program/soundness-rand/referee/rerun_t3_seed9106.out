@@ -1,0 +1,9 @@
+tables mode   regime     rows   violations   largest |adet - s_det| / edet
+comb   float  generic      320        0        0.8251
+comb   float  near         960        0        0.7667
+comb   int    generic      320        0        0.8105
+comb   int    near         960        0        0.7666
+own    float  generic      320        0        0.7793
+own    float  near         960        0        0.8323
+own    int    generic      320        0        0.7979
+own    int    near         960        0        0.8498

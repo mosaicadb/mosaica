@@ -1,0 +1,4 @@
+regime     blocks  violations  least nd/|Delta_j| - 1    largest nd/|Delta_j|
+generic       80        0      7.325e-08             1.000e+00
+near         160        0      9.405e-07             2.580e+05
+uneven        80        0      5.758e-08             1.000e+00
