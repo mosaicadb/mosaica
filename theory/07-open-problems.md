@@ -141,9 +141,10 @@ floating point and in integers, and which of the referees' own proofs a second r
   margin for B_ℓ ≥ 0 [proved, refereed], and δ°_ℓ in (1), whose refereed part is need_ℓ ≤ δ°_ℓ and which rests on the
   count after Lemma 1.6.1 [proved, unrefereed]. The extension of Proposition 1.6.7 (no integer overflow) from 64 to 127 units is [sketch: gap named] (query 20). Chapter 1
   §1.6 and Open.
-- **The randomised levels' integer form.** Lemma R and Theorem R of `research/design-studies/surge/integer-kernel.txt`
-  §2, which the surge referee found correct with repairs, are assigned to chapter 3 by chapter 1 §1.6 and are still not
-  transcribed in chapter 3.
+- **The randomised levels' integer form.** Settled on 24 November 2026: the build has none. The randomised levels are
+  evaluated in f32, and chapter 3 §3.10 states and proves that form (Theorem 3.10.8, refereed to first order; Corollary
+  3.10.10 is Theorem R as built). Lemma R (`research/design-studies/surge/integer-kernel.txt` §2) bounds a
+  multiplier the build does not have and is not transcribed.
 - **Unrefereed short proofs.** Lemma 1.7.4 (the rows a key range leaves undecided form one contiguous range),
   Proposition 1.7.1, Lemmas 1.7.2 and 1.7.3 and Proposition 1.7.5 are the range referee's restatements,
   [proved, unrefereed]; the earlier exact-key form of 1.7.4 (= Lemma 4.4.1 in its annulus case), which that referee found
@@ -215,11 +216,30 @@ constants.
   deterministic bound, and the radial slack are outside 𝓛; the factor L over levels is a sketch. Chapter 3 Open.
 - **An f32 build** (§3.3) [sketch: gap named]. Encoding against a rounded matrix costs a factor E[2^Q] on δ plus
   several slacks that were not worked out; the present rule, encoding against f64, avoids it. Chapter 3 Open.
-- **The `ewj` term when ‖x_j‖ ≫ ‖Δ_j‖.** The rotations referee observed, without checking, that today's allowance for
-  the f32 cast sits inside the kernel's 10⁻⁶ only while ‖x_j‖ is within about ten times ‖Δ_j‖. Chapter 3 Open assigns
-  it to chapter 1's deterministic terms, where it is not yet listed. At the head of the branch on 24 November 2026 the
-  slot `ekw` carries the factor (1 + dmxj[j]), which looks like §3.3's repair 1, so this entry may be out of date
-  (chapter 3, query 21).
+- **The `ewj` term when ‖x_j‖ ≫ ‖Δ_j‖.** Settled on 24 November 2026 (chapter 3, query 21): the term is the
+  randomised levels' allowance for the rounding of the rotated weights and belongs to chapter 3 (Lemma 3.10.6); with
+  the slot's factor (1 + dmxj), which is §3.3's repair 1 and is in the code, it is covered for every ratio
+  ‖x_j‖/‖Δ_j‖ (Lemma 3.10.7). Both refereed.
+- **The conditions of Lemma 3.10.2 (b)** (the stored tan φ at least the true one). The build asserts neither
+  cos φ_j ≥ 10⁻⁹ nor tan φ_j ≥ τ₀(n_j), and outside them the statement is [refuted] (Claim 3.10.13: the clamp,
+  cancellation, underflow, a stale code). In the model they fail with probability at most 1.05·10⁻⁷⁴ and 10⁻⁸⁶
+  (Proposition 3.10.12). Repairs: a build assertion that every tan-table value is at least τ₀ (Lemma 3.10.2′,
+  [proved, unrefereed]; it closes the cancellation case only), or the encoder repair below. Chapter 3 §3.10 and Open.
+- **The encoder repair, not applied** (`program/soundness-rand/open/CODE-REPAIR.md`; a to-do in
+  `design/roadmap.md`). With it the stored tan is at least the true one for every input and a degenerate rise decides
+  nothing; if moreover every stored tan is at least 2⁻⁴⁰ and η_κ,j ≤ ½, a decision at an overflow needs the constant
+  part and the slots to reach 3·10³⁸. Its statements (open O4, O5, O7 (c′)) enter chapter 3 only when it is in the
+  code. Chapter 3 Open.
+- **The f32 deterministic levels before a randomised level** (Lemma 3.10.4′). (a), own tables, is [sketch: gap named]:
+  its count is stated, not derived. (b), combined tables, needs no sign property of the tables (open O6) and is
+  [proved, unrefereed] given (a)'s count and Proposition 1.6.8 (ii). Chapter 3 §3.10 and Open.
+- **The rotation in floating point.** Covered a priori for blocks up to 438 positions (Proposition 3.10.16); larger
+  blocks need a build-time assertion [sketch: gap named]; the effect of rounding on the law, E[2^Q], stays open.
+  Chapter 3 §3.2, §3.10 and Open (query 22).
+- **Overflow.** At HEAD a decision at an overflow needs two clamp events in one row (Proposition 3.10.14); a
+  query-side guard would remove every condition (optional to-do in `design/roadmap.md`). Chapter 3 Open.
+- **§3.10 awaits a reader** for Propositions 3.10.10′ and 3.10.11, Lemmas 3.10.2′, 3.10.4′ (b) and 3.10.5′, and Remark
+  3.10.14′; the open items' text as repaired has not been re-read by its referee.
 - **A drawn seed.** As built the seed is a public constant (§3.11), so no probability over ω exists outside the model.
   Whether to draw it at build is a design question, and it is the owner's (§7.3). Chapter 3 §3.11 and Open.
 - **Concavity of F.** Theorem 3.8.5 [proved, refereed] makes per-block constants valid whenever the linear function they
@@ -491,7 +511,20 @@ that its chapter marks settled or answered says so, with the date.
     event; whether a one-sided proof of the capped end exists is for the PI.
 21. At the head of the branch on 24 November 2026 the slot `ekw` carries the factor (1 + dmxj[j]), which looks like
     §3.3's repair 1; repair 1's "shortfall" and the Open item on the `ewj` term may be out of date, for the PI to check
-    against the code.
+    against the code. Settled on 24 November 2026: the factor is repair 1's, and `ewj` belongs to chapter 3 (Lemmas
+    3.10.6, 3.10.7).
+22. §3.2's fourth condition says the width carries a slack for the rotation's rounding; the build names no term for
+    it, and the unused part of e_w,j covers it up to 438 positions.
+23. Lemma 3.10.2 (b) assumes no underflow; a block whose squares underflow breaks it (harm below 10⁻¹⁵⁰·‖Δ_j‖).
+24. `rand_choose` keeps the previous row's code when its objective is +∞ for every scale, so Lemma 3.2.1's premise
+    fails for that row.
+25. A zero block's κ grid search subtracts 1 from i64::MIN.
+26. `select_knn` panics on a NaN bound in a candidate's first interval.
+27. Whether `derive::design` can emit a positive rate below 1/n_j was not checked.
+28. Settled: a result that rests on unrefereed steps is [proved, unrefereed]; Lemma 3.10.4′ (b) is so tagged.
+29. Counts on a Python transcription are tagged [model]; README has no tag for them.
+30. The deterministic weights by path: the soundness referee's R1 against Proposition 1.6.8 (i)'s wording.
+31. The reach of ε₁ ≤ 1.4·10⁻⁷ in Proposition 3.10.16 (d) is 3,308 positions, not the referee's 3,318.
 
 ### Chapter 4
 
@@ -595,8 +628,9 @@ that its chapter marks settled or answered says so, with the date.
    inferred] and [model, measured]. Agent 1's synthetic Monte Carlo (2.r) is [measured] on synthetic data, and the grid
    check of Conjecture 2.9.5 is [computed] though it evaluates no proved inequality. [estimate], carried in chapters 5
    and 8 from the program's files, is a further one (chapter 5, query 1; chapter 8, query 2).
-4. **A result assigned to no chapter.** Lemma R and Theorem R, the randomised levels' integer form, are assigned to
-   chapter 3 by chapter 1, and chapter 3 does not state them (§7.1, "The randomised levels' integer form").
+4. **A result assigned to no chapter.** Lemma R and Theorem R, the randomised levels' integer form, were assigned to
+   chapter 3 by chapter 1, and chapter 3 did not state them. Settled on 24 November 2026: the build has no integer
+   form, and chapter 3 §3.10 proves the f32 form it has (§7.1, "The randomised levels' integer form").
 5. **Proposition 1.8.1 and Lemma 2.5.1** state the same result with and without the condition n ≥ 3; chapter 2's query 7
    says the conclusion holds at n = 2.
 6. **Proposition 2.7.1 and Theorem 4.1.1** state the same bound under different names, with the same open points (chapter
@@ -607,9 +641,9 @@ that its chapter marks settled or answered says so, with the date.
    21 November 2026: chapter 2's entry names §§3.12–3.16 and Corollary 3.17.3 and marks R9 refuted as worded.
 8. **Lemma 2.3.5 in the ledger.** `LEDGER.md` gives one tag, [proved, refereed], to a row that holds both κ_k ≥ k and the
    least value √e − 1 at k = 1; the second is [computed] only (chapter 2, query 18).
-9. **The `ewj` term.** Chapter 3's Open list assigns it to chapter 1's deterministic terms, and chapter 1 does not list
-   it (§7.1, "The `ewj` term when ‖x_j‖ ≫ ‖Δ_j‖"); chapter 3's query 21 suggests it may be out of date at the branch
-   head.
+9. **The `ewj` term.** Chapter 3's Open list assigned it to chapter 1's deterministic terms, and chapter 1 did not list
+   it. Settled on 24 November 2026: it is chapter 3's (Lemma 3.10.6), and chapter 3's Open item is withdrawn (§7.1,
+   "The `ewj` term when ‖x_j‖ ≫ ‖Δ_j‖").
 
 ## 7.3 In progress and owed
 
@@ -622,8 +656,10 @@ This section records what the first pass of the program left in progress, owed o
 |---|---|
 | A second reader for the referee-written proofs of chapter 1 (§1.7 and §1.6), and for the soundness track's restatements after its referee (Theorem A, r_max ≥ ‖r‖, the count after Lemma 1.6.1, the integer decisions against the score, the full-vector bound for `dot_f16_x4`) | [proved, unrefereed]; no second reader |
 | A second reader for the twelve unrefereed results of chapter 3's Part II (3.14.4, 3.14.6, 3.15.1–3.15.4, 3.16.1, 3.17.2–3.17.6) | [proved, unrefereed] |
+| A second reader for chapter 3 §3.10's unrefereed results (Propositions 3.10.10′, 3.10.11; Lemmas 3.10.2′, 3.10.4′ (b), 3.10.5′; Remark 3.10.14′), and a derivation of the sketch 3.10.4′ (a) | [proved, unrefereed]; [sketch: gap named] |
+| A re-reading of `program/soundness-rand/open/` as repaired after its referee | repairs made, not re-read |
 | A referee for the revised tree model and leaf floors of chapter 6 §6.20 | revised after referee 1, not re-read |
-| The Editor's queries opened in the first pass | chapter 1, 15 to 21 (and 28 to 31, opened on 24 November 2026); chapter 3, 13 to 20; chapter 4, 24; chapter 5, 1 to 6; chapter 6, 14 to 26 |
+| The Editor's queries opened in the first pass | chapter 1, 15 to 21 (and 28 to 31, opened on 24 November 2026); chapter 3, 13 to 20 (and 22 to 31, opened on 24 November 2026; 21 and 28 settled); chapter 4, 24; chapter 5, 1 to 6; chapter 6, 14 to 26 |
 | Floors: the extensions and the transport claims | a referee's report (`floors/referee/referee-extensions.md`); not in the chapters |
 | Confidence: G1, G2, G3, the factor L, the union for other rules and for several blocks, k-NN | open (§7.1) |
 | Level width: a derivation of the slope; filters that select on the coded part of a row; the plain rule at equal rows | open (§7.1) |
@@ -640,7 +676,8 @@ This section records what the first pass of the program left in progress, owed o
 
 **Decisions that are the owner's.** How to proceed on the build defects still open, e_inv (defect 7) and a floor on a
 group's size (defect 8); which of the conditions chapter 1's proofs need and the code does not assert to turn into
-assertions (chapter 1, query 29; `design/roadmap.md`); whether the seed is drawn at build and stored, where as built it is a public constant; a basis
+assertions (chapter 1, query 29; `design/roadmap.md`), and of chapter 3's (§3.10: the tan-table floor τ₀, the clamp),
+and whether to apply the encoder repair of `program/soundness-rand/open/CODE-REPAIR.md`; whether the seed is drawn at build and stored, where as built it is a public constant; a basis
 per query family, or a lower share of text training prompts in the single fit; and whether to redesign the first
 randomised level.
 

@@ -247,6 +247,33 @@ chapter cites them; paths are those of the chapter.
 | 3.aj | The stored scale was 2.45% too large; refit of the tan φ table | [measured] | 3.9 | `scale_check.py`; `research/native-prototype/REPORT_CONST.md` step 4 |
 | 3.ak | Native index steps 1–4; 0 wrong; largest error 5.47 sd | [measured] | 3.9 | `research/native-prototype/results/const/`; `research/native-prototype/REPORT_CONST.md` |
 | 3.al | N from the index's size is sound under the referee's condition | [proved, refereed] | 3.10 | `bounds3/referee/REFEREE.txt` item 2 |
+| 3.10.1 | The real interval: under Hypothesis D (chapter 1's 1.2.3 before its unread part is bounded), for a query fixed independently of ω, q·x leaves Ŝ_ℓ ± H̄_ℓ on a given side with probability at most δ; rounding the scales up is an inclusion of events | [proved, refereed] | 3.10 | `program/soundness-rand/CLAIMS.md` C1; `soundness-rand/referee/referee-1.md` §1 (C1, R5) |
+| 3.10.2 | The stored scalars: ȳ_j ≥ ‖y_j‖; t̄_j ≥ tan φ_j if cos φ_j ≥ 10⁻⁹ and tan φ_j ≥ τ₀(n_j) (first order in ū, no underflow of the squares; chapter 3, Editor's query 23); κ̂_j within η_κ,j of κ_j; query and encoder decode the same f32 values | [proved, refereed] | 3.10 | `CLAIMS.md` C2 (a), (b), (d); `referee-1.md` §1 (R4, R5) |
+| 3.10.2′ | t̄_j ≥ tan φ_j if cos φ_j ≥ 10⁻⁹ and every value of the block's tan table at the rise is at least τ₀(n_j) | [proved, unrefereed] | 3.10 | `referee-1.md` R3 (the referee's statement and proof); `CLAIMS.md` C2 (b′) |
+| 3.10.3 | Δ̄_j ≥ ‖Δ_j‖ for every block, for an index of dimension n ≤ 3,900 (first order in u) | [proved, refereed] | 3.10 | `CLAIMS.md` C3; `referee-1.md` §1 |
+| 3.10.4 | \|adet − ŝ\| ≤ edet where the deterministic levels are decided in integers, given Lemma 1.6.1 (1) for the built B_ℓ and δ_ℓ | [proved, refereed] | 3.10 | `CLAIMS.md` C5 (a); `referee-1.md` §1 |
+| 3.10.4′ (a) | The same where the deterministic levels are f32, own tables: the own-table count is stated, not derived, and no referee read it | [sketch: gap named] | 3.10 | `CLAIMS.md` C5 (b); `PROPOSED-TEXT.md` 3.X.4′ |
+| 3.10.4′ (b) | The same, combined tables, whatever the signs of the fields' tables (first order in u), given (a)'s count and Proposition 1.6.8 (ii); its referee found it correct given those | [proved, unrefereed] | 3.10 | `program/soundness-rand/open/CLAIMS.md` O6; `open/referee/referee-1.md` O6 (chapter 3, Editor's query 28, settled) |
+| 3.10.5 | A block's tables, own tables: \|Â_j − ⟨W_j, ō_j⟩\| ≤ e_tab,j·(1 − 11u) (first order in u) | [proved, refereed] | 3.10 | `CLAIMS.md` C6; `referee-1.md` §1 |
+| 3.10.5′ | The same, combined tables, given Proposition 1.6.8 (ii) | [proved, unrefereed] | 3.10 | `CLAIMS.md` C6; `referee-1.md` §1, §5 |
+| 3.10.6 | `ewj`: the rotated weights' rounding is at most 0.76·e_w,j with own tables and 0.26·e_w,j with combined ones; the term is chapter 3's, stated against x_j and the centre (first order in u) | [proved, refereed] | 3.10 | `CLAIMS.md` C7; `referee-1.md` §1 |
+| 3.10.7 | κ's rounding and the slot: \|κ̂_ja − κ_jA\| ≤ dκ_jκ̂_j\|a\| + κ̂_j(1 + dκ_j)E; the factor (1 + dκ_j) at q.rs line 1824 is §3.3's repair 1, and without it the slot is short by up to dκ_jκ̂_j·min(E, \|A*_j\|) | [proved, refereed] | 3.10 | `CLAIMS.md` C8; `referee-1.md` §1 |
+| 3.10.8 | The computed f32 interval of a randomised level contains the real one, as built (first order in u); the stored constant fl32(c·(1 + 10⁻⁶)) ≥ c·(1 + 15.7u) | [proved, refereed] | 3.10 | `CLAIMS.md` C9, C4; `referee-1.md` §1 (R2) |
+| 3.10.9 | The f32 compares against the rounded-up thresholds decide as the real compares; a NaN decides nothing | [proved, refereed] | 3.10 | `CLAIMS.md` C10; `referee-1.md` §1 |
+| 3.10.10 | Theorem R as built: for every ω a wrong decision lies outside the real interval of its path on its harmful side | [proved, refereed] | 3.10 | `CLAIMS.md` C10′; `referee-1.md` §1; `research/design-studies/surge/integer-kernel.txt` §2 and `referee.txt` §6 |
+| 3.10.10′ | The events F⁺, F⁻ of the random part contain every wrong out and in, do not depend on the code path, and have probability at most δ | [proved, unrefereed] | 3.10 | `soundness-rand/referee/referee-1.md` R1 (the referee's statement and proof); `CLAIMS.md` Proposition C10″ |
+| 3.10.11 | The budget as built: a threshold answer has Pr[S(t) ⊆ R ⊆ S(t′)] ≥ 1 − N₀Lδ and exact k-NN is exact with probability ≥ 1 − NLδ, under Theorem 3.10.8's hypotheses, Hypothesis D, Lemma 3.10.2 (b) or 3.10.2′, ψ = 1 | [proved, unrefereed] | 3.10 | `CLAIMS.md` C11; `referee-1.md` R1, R6 |
+| 3.ca | The level emulated: 0 violations of 3.10.8 in 4,608,000 interval ends (track) and 2,048,000 (referee, exact integers); without the final factor, the 16u term of the constant part or e_w,j it breaks; without the slot's factor it breaks only for a coarse κ grid at ‖x_j‖/‖Δ_j‖ of 10² to 10³, by at most 0.22% of the half-width | [model] | 3.10 | `soundness-rand/t1_interval.py`, `t2_ekw.py`; `referee/ref_interval.py` |
+| 3.cb | Rows built to break Lemma 3.10.2 (b) store a tan below the true one, up to a total shortfall, for true tan up to 0.24·τ₀; none with a table floored at τ₀ | [model] | 3.10 | `soundness-rand/t5_scalars.py`; `referee/ref_scalars.py` |
+| 3.cc | The law on the built encoder: 594 one-sided tail frequencies within 3.39 standard errors of the law | [model] | 3.10 | `soundness-rand/t6_law.py` |
+| 3.10.12 | In the model, Pr[cos φ < 10⁻⁹] ≤ 1.05·10⁻⁷⁴ per (row, block, rise) for blocks up to 4,096 positions (10⁻¹¹² for the rises the build makes), and Pr[tan φ < τ₀] ≤ 10⁻⁸⁶ at n_j = 96 and depth 8; the figures are [computed] | [proved, refereed] | 3.10 | `program/soundness-rand/open/CLAIMS.md` O1, O2; `open/referee/referee-1.md` O1, O2 |
+| 3.10.13 | "The stored tan φ is at least the true one for every input" at HEAD: it fails through the clamp, cancellation, underflow of ‖y‖² and a stale code in `rand_choose` | [refuted] | 3.10 | `open/CLAIMS.md` O3; `open/referee/referee-1.md` O3 (`out_stale_rs.txt`, the compiled routine) |
+| 3.10.14 | If the estimate's terms are finite, a decision at an f32 overflow needs two of them of at least 2¹⁰⁰; at HEAD, two clamp events in one row, below 10⁻¹⁴⁷ in the model ([computed]) | [proved, refereed] | 3.10 | `open/CLAIMS.md` O7 (a), (b); `open/referee/referee-1.md` O7 |
+| 3.10.14′ | When the half-width is finite the estimate's terms are finite | [proved, unrefereed] | 3.10 | `open/referee/referee-1.md` R1 (i) (the referee's addition); `open/CLAIMS.md` O7 (a) |
+| 3.10.15 | One Householder reflector applied in f64 errs by at most (4n + 6)·2⁻⁵³·‖q‖, for n ≤ 4,096 | [proved, refereed] | 3.10 | `open/CLAIMS.md` Lemma O8.1; `open/referee/referee-1.md` O8, R5 |
+| 3.10.16 | `haar_rotation`'s matrix is within (2m² + 8m)·√m·2⁻⁵³·(1 + 10⁻⁸) of an orthogonal one; the identity's extra term is covered by the unused part of e_w,j up to 438 positions (636 with combined tables), and an uncoded block up to 3,308 ([computed]; the referee's 3,318 is a slip, chapter 3, Editor's query 31) | [proved, refereed] | 3.10 | `open/CLAIMS.md` O8; `open/referee/referee-1.md` O8 |
+| 3.cd | The open items emulated: at HEAD a stored tan below the true one in 18,917 of 101,606 rises built to break it; 1,405 decisions at an overflow in 200,000 random rows, each with two terms ≥ 2¹⁰⁰; `haar_rotation`'s defect 5 to 9·10⁻¹⁵, about 10⁻⁵ of the a priori bound | [model] | 3.10 | `open/o1_tan.py`, `o3_overflow.py`, `o4_rot.py`; the referee's `ref_tan.py`, `ref_overflow.py`, `ref_rot.py` |
+| 3.ce | The encoder repair (`open/CODE-REPAIR.md`), not in the code: with it the stored tan is at least the true one for every input (O4), a degenerate rise decides nothing (O5), and, if every stored tan is at least 2⁻⁴⁰ (an escape always is; a table value only if asserted or the diff uses .max(2⁻⁴⁰)) and η_κ,j ≤ ½, a decision at an overflow needs \|c0\| + Σ_j κ̂_j·e_slot,j > 3·10³⁸ (O7 (c′), the referee's). Statements about a proposal; recorded in chapter 3's Open only | [proved, unrefereed] | 3 (Open) | `open/CLAIMS.md` O4, O5, O7 (c′); `open/referee/referee-1.md` |
 | 3.11.1 | The law holds for every codebook exactly when every orthonormal pair goes to a uniform point of V₂(ℝⁿ); a density ratio M costs a factor M (M^J over J blocks) | [proved, refereed] | 3.11 | `program/rotations/CLAIMS.md` A1; `referee-1.md` "A1" |
 | 3.11.2 | A rotation with finitely many values is a function of z for almost every y, and some codebook then puts the error at its Cauchy–Schwarz size | [proved, refereed] | 3.11 | `rotations/CLAIMS.md` A2; `referee-1.md` "A2" |
 | 3.av | 3.11.2 applies to the index's own seeded dense matrix, so it cannot be the reason to reject sign–Hadamard products | [proved, unrefereed] | 3.11 | `referee-1.md` "A2" |
@@ -596,28 +623,28 @@ chapter cites them; paths are those of the chapter.
 
 | Tag | Rows |
 |---|---|
-| [proved, refereed] | 74 |
-| [proved, unrefereed] | 123 |
-| [sketch: gap named] | 16 |
+| [proved, refereed] | 88 |
+| [proved, unrefereed] | 130 |
+| [sketch: gap named] | 17 |
 | [conjecture] | 16 |
-| [refuted] | 32 |
+| [refuted] | 33 |
 | [measured] | 139 |
 | [computed] | 49 |
-| [model] | 105 |
+| [model] | 109 |
 | [cited] | 8 |
 | [cited, unchecked] | 15 |
-| total | 577 |
+| total | 604 |
 
 | Chapter | Rows |
 |---|---|
 | 1 | 103 |
 | 2 | 59 |
-| 3 | 130 |
+| 3 | 157 |
 | 4 | 38 |
 | 5 | 41 |
 | 6 | 115 |
 | 8 | 91 |
-| total | 577 |
+| total | 604 |
 
 Rows are claims as the chapters group them, so a measured row often holds several figures, and a row's secondary tags
 (a [conjecture] inside a [measured] row, for example) are not counted. Six results and one measurement appear in two
@@ -694,13 +721,19 @@ Each of these rests on one proof that nobody else has checked, or on a sketch, a
   Editor's query 12 doubts the argument for Ê > b. The R8 part of 3.15.3 rests on the same reading (chapter 3, Editor's
   query 20).
 - **3.as, the referee's repairs to the use of 3.3.1.** A rounded rotation on the query side through the kernel's slot is
-  sound only with repair 1's factor (1 + dk_j).
+  sound only with repair 1's factor (1 + dk_j), which the code at HEAD carries (3.10.7, refereed).
+- **3.10.10′ and 3.10.11, the events and the budget as built.** The index spends its δ on the events F⁺ and F⁻, which
+  are the soundness-rand referee's own restatement (R1), and 3.10.11 counts them; neither has a second reader. They
+  also rest on 3.10.2 (b)'s conditions, which the build does not assert (3.10.13, 3.10.12), and, for the f32
+  deterministic levels and combined tables, on 3.10.4′ (a), a sketch, and on 3.10.4′ (b) and 3.10.5′, which rest on
+  Proposition 1.6.8 (ii).
 - **6.2.2, 6.2.4 and 6.3.5.** The built order μ_c + 3σ_c(q) is justified in §6.8 by these results, and 6.6.1 by the stand-in
   key's invariance. Rule 1 (§6.12) rests on 6.12.1, which is a model and not a proof; the visit-order session's build has
   since taken the measured rule 6.an, which is fitted and not derived, and whose shift as built is not measured.
 
 The constants the index uses (chapter 3 §3.10) rest on refereed results (3.8.1–3.8.4, 3.8.6 (i), 3.al) and on computed
-values. Two computations behind them were not refereed line by line: the Chernoff fallback's implementation (3.ab) and
+values; the f32 evaluation of the levels rests on 3.10.8, refereed to first order, and its count of events on
+3.10.10′ and 3.10.11, unrefereed. Two computations behind them were not refereed line by line: the Chernoff fallback's implementation (3.ab) and
 `plane_cert.py` (3.8.5).
 
 ## Disagreements found while rebuilding

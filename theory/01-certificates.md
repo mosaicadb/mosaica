@@ -710,13 +710,15 @@ the estimator's scale κ_j in 4 or 8 bits and tan φ_j in 4 bits. ‖y_j‖ and 
 up against the stored tables, and the build asserts for every row, level and block that the decoded ‖y_j‖ and tan φ_j
 are at least the true values; values off the grids escape to exact floats. Rounding these up is safe by chapter 3's
 Theorem 3.8.1: the probability that the randomised error exceeds x is non-decreasing in each block's error scale, so a
-larger stored scale only widens the bound (Theorem 3.8.2 applies this per row). The rounding of κ_j is covered by a
+larger stored scale only widens the bound (Theorem 3.8.2 applies this per row; for the plain rule it is an inclusion
+of events, chapter 3's Proposition 3.10.1). The rounding of κ_j is covered by a
 deterministic term (below). The tables are fitted to round up with the least excess,
 and each 256-entry table is the product of two 16-entry tables indexed by the two nibbles of the code, so decoding is
 two byte permutes and a multiply.
 
 The randomised levels keep a deterministic part. A block not yet coded contributes ‖y_j‖·‖Δ_j‖ by Cauchy–Schwarz, and
-the 32-byte prefix's error, table and κ rounding and floating-point evaluation add further terms.
+the 32-byte prefix's error, table and κ rounding, the rounding of the rotated weights and floating-point evaluation
+add further terms. Chapter 3, §3.10 proves these terms sufficient (Theorem 3.10.8).
 
 *Status and sources.*
 
@@ -847,7 +849,9 @@ decisions against the score, after Theorem 1.6.4).
 ![Figure 1.3: the integer kernel, with the result that justifies each step](fig/1-integer-kernel.svg)
 
 The results describe the kernel at 8c0b316f9, which the kernel referee read. Its arithmetic is unchanged at 041729cf3
-(As built). The randomised levels' integer form belongs to chapter 3.
+(As built). The randomised levels are not decided in integers: the build converts the accumulators to an f32 sum at
+the first of them (chapter 3, Lemma 3.10.4) and evaluates them in f32. Chapter 3, §3.10 proves that evaluation sound
+(Theorem 3.10.8); the design's Lemma R is not built.
 
 *Conventions.* In this section q·m, α, h_fix and m·r denote the f32 values the code uses, widened to f64. σ is one f32
 step shared by a cluster's deterministic levels, and η > 0 is the item scale, computed in f32 from the 16-bit key. A
@@ -1281,9 +1285,10 @@ not been checked against a binary or the toolchain's source (Editor's query 28).
   referee's model (`k4_tables.py`, as above), δ_ℓ per unit with combined tables had a median of 0.6–0.84 fine steps and
   a maximum of 1.8 in the ordinary weight regimes, against the design's 3, but a median of 344–367 and a maximum of
   1,750 when w_q = α·w_m·(1 ± 10⁻³) [model].
-- *The randomised levels' integer form* (Lemma R and Theorem R of `integer-kernel.txt` §2) belongs to chapter 3; the
-  referee found both correct with repairs. Chapter 3 does not yet state them, and `07-open-problems.md` lists the
-  omission.
+- *The randomised levels' integer form* (Lemma R and Theorem R of `integer-kernel.txt` §2), which the referee found
+  correct with repairs, was not built: the randomised levels are evaluated in f32. Chapter 3, §3.10 proves the f32
+  form (Theorem 3.10.8, and Corollary 3.10.10, which is Theorem R as built); Lemma R, which bounds a fixed-point
+  multiplier the build does not have, is not transcribed (`program/soundness-rand/CLAIMS.md` C0).
 - *Checked, no error found* (`referee-kernel.md` §§2–6). The referee found no input on which an integer decision
   contradicts the real certificate (A0) of 1.2.3. In its model of the tables, own and combined, (1) was never exceeded,
   no entry was clamped, the sum of the largest entries never exceeded `qsum` or 256·IHMAX, and of 72,711 decisions

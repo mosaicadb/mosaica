@@ -20,7 +20,7 @@ the tracks found. None is applied; the chapters record each as an open condition
   Proposition 3.10.12), but the code does not rule
   them out.
 - **A cheaper, partial alternative:** assert at fit that every tan-table value is at least τ₀(n_j) (chapter 3,
-  Lemma 3.10.2 (b′)). It closes the cancellation case only, not the clamp, underflow or `rand_choose` cases.
+  Lemma 3.10.2′). It closes the cancellation case only, not the clamp, underflow or `rand_choose` cases.
 - **Clamp α** (`alr`), which nothing bounds today: any α is sound, and a clamp secures the size condition (S) the
   f32 certificate 1.2.3 needs (soundness-det, Theorem A).
 - **Assert that every deterministic table field straddles zero** on the integer path with own tables, which the
