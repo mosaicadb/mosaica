@@ -659,7 +659,7 @@ The recall at each psi shows where the improvement comes from (LAION 1.93M, imag
 
 | query | P2 leaves | P3 leaves |
 |---|---|---|
-| unfiltered (all four datasets) | 0.92 to 1.03 | 1.00 to 1.09 |
+| unfiltered (all four datasets) | 0.91 to 1.03 | 0.99 to 1.09 |
 | region-25, LAION | 1.13 to 1.14 | 1.06 |
 | region-25, yahoo | 1.11 to 1.12 | 1.10 to 1.12 |
 
@@ -671,7 +671,7 @@ closes part of the region-25 gap on LAION but not on yahoo. The leaf clusters ar
 
 - Coding leaves about their own centres is the fix for the recall lost at high psi: on image queries at recall 0.99,
   1.58 times plain clusters instead of 3.58 at 1.93M.
-- At 1M to 2M neither leaf design beats plain 2,000-row clusters: 1.0 to 1.8 times, depending on dataset and filter.
+- At 1M to 2M neither leaf design beats plain 2,000-row clusters: 0.87 to 1.8 times, depending on dataset and filter.
   The remaining cost is the nested partition, and at this N there is no routing cost for leaves to save.
 - Whether the P3 design keeps phase 2's win at 9.65M (where routing was 13 to 34% of a plain small-cluster query) is
   for phase 4a.
