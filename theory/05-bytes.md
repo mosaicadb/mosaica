@@ -1,11 +1,10 @@
 # 5. How a row's bytes are spent
 
-Chapter 4 counted rows as N grows. This chapter holds N fixed and looks inside one row's stream. It asks at how many
-bytes a randomised level starts to beat a deterministic one (§5.2), how many bytes a row at a given margin must read
-(§5.3), and what each coded block costs once the time of its stored scalars is counted (§5.4 to §5.6). The
-answers come from one model of the data (§5.1), tested where possible on a dump of a 50k index's decisions. The shell
-idea of chapter 4 returns: a row reads until a level's half-width, in units of the row's own scale, falls below its
-margin.
+Chapter 4 counted rows as N grows. This chapter holds N fixed and looks inside one row's stream: at how many bytes a
+randomised level starts to beat a deterministic one, how many bytes a row at a given margin (its score's distance from
+t) must read, and what each coded block costs once the time of its stored scalars is counted. The answers come from one
+model of the data, tested where possible on a dump of a 50k index's decisions. The shell idea of chapter 4 returns: a
+row reads until a level's half-width, in units of the row's own scale, falls below its margin.
 
 **What a row's stream holds**, as the sources describe it (chapter 3 §3.1). Six deterministic levels at 4, 8, 12, 16, 24
 and 32 B of code, which together are the 256-bit prefix; then four randomised levels, named 56, 96, 160 and 256 B. The
@@ -27,6 +26,10 @@ many bytes a row at a given margin reads, the second tested on the dump. §5.4 p
 in bytes and in time, and §5.5 and §5.6 redo the first randomised level with that price charged: one change survives
 as a candidate, a measured cap bounds what any change could save, and coding every block there is withdrawn.
 
+The chapter uses chapter 2's water-filling floor W_T(H) (Theorem 2.3.6) as the price of deterministic bits, chapter 3's
+error law (Lemma 3.2.1), plain rule and self-normalised intervals (Theorems 3.6.2, 3.6.3) for a rotated block, and
+chapter 4's shell identity (Lemma 4.3.1); each is restated where it is used.
+
 **Map of results.**
 
 | Section | Question | Results |
@@ -45,9 +48,12 @@ The symbols it adds are listed at its end.
 DESIGN-CLAIMS), the dump test `confidence/dump-test/RESULTS.md` (RESULTS), the referee's report
 `confidence/referee/referee-design.md` (the referee), and `codes/REPORT.md` for the nesting figures. The referee checked
 the derivations, reran the programme and corrected several readings; where it corrected a figure, the corrected figure
-is given and sourced to the referee. Editor's query 1 covers the status tags, and query 3 the builds and constants.
-Cells are named by query class and answer size: "item 50%" is item queries (held out) at a 50% answer, "OOD 1%" OOD
-queries (text prompts) at 1%.
+is given and sourced to the referee. The codes track is the program's track on table-decodable codes for the randomised
+levels (`codes/`); the native trial is the native prototype's trial of three coded blocks at the 56-byte level
+(`--design-exact`, `research/native-prototype/REPORT_BOUNDS.md` Part 2); groups 12 and 6 are the spectra of two groups
+of a 200k PCA subset, on which the model is evaluated (§5.1). Editor's query 1 covers the status tags, and query 3 the
+builds and constants. Cells are named by query class and answer size: "item 50%" is item queries (held out) at a 50%
+answer, "OOD 1%" OOD queries (text prompts) at 1%.
 
 ### 5.1 The model
 
@@ -62,16 +68,20 @@ positions and d_j = n_j − 1. Its half-width and its bits are
     h = W_D(H_D) + c·√( Σ_j W_{T_j}(H_j)²·t(R_j)/d_j ),     bits = (H_D + Σ_j H_j)/ln 2 + Σ_j n_j R_j,
 
 with c the confidence constant and t(R) = 1/(4^R − 1), the cap bound on tan²φ at rate R [proved, unrefereed in
-`codes/REPORT.md`]. The deterministic term is chapter 2's floor, Theorem 2.3.6: a sound certificate of a coordinate set T
-with H nats has mean half-width at least W_T(H) = Σ_{i∈T} min(√γᵢ, λ_w), where Σ_{i∈T} ln⁺(√γᵢ/λ_w) = H. The block term
-is chapter 3's Lemma 3.2.1 (after a random rotation, a block's coding error points in a uniformly random direction) at the
-sphere bound. So an "ideal" comparison sets a floor against an achievable ideal, and does not say which built code wins.
-The **built** curves multiply tan φ by the codes track's one-rate ratio ρ_c(R) (1.305 at 1 bit, 1.41 at 2, 1.69 at 7)
-and by 1.0245 for the stored scale, and multiply the deterministic floor by 1.19, all measured. In the layout programme
-that factor instead rises from 1 at no bits to 1.19, a ramp the source calls an estimate, and each coded block is
-charged 16 bits of scalars [model]. The spectra are groups 12 and 6 of `research/code-tightening/spec_v1.json`, a 200k
-PCA subset with pseudo-query offsets, not the 1M index's dual basis, and c is 8 unless stated. The **frontier** h*(B)
-is the least half-width, as a share of F, that a local search finds over layouts at B bits; B*(·) is its inverse.
+`codes/REPORT.md`]. t(R) is the codes track's sphere bound: for any 2^(nR) codewords and a uniformly random direction,
+Pr[φ ≤ θ] is at most 2^(nR) times the normalised measure of a cap of angle θ, and t(R) is the value of tan²φ at which
+that product reaches one in high dimension, so "at the sphere bound" below means tan²φ = t(R). The deterministic term is
+chapter 2's floor, Theorem 2.3.6: a sound certificate of a coordinate set T with H nats has mean half-width at least
+W_T(H) = Σ_{i∈T} min(√γᵢ, λ_w), where Σ_{i∈T} ln⁺(√γᵢ/λ_w) = H. The block term is chapter 3's Lemma 3.2.1 (after a
+random rotation, a block's coding error points in a uniformly random direction) at the sphere bound. So an "ideal"
+comparison sets a floor against an achievable ideal, and does not say which built code wins. The **built** curves
+multiply tan φ by the codes track's one-rate ratio ρ_c(R) (1.305 at 1 bit, 1.41 at 2, 1.69 at 7) and by 1.0245 for the
+stored scale, and multiply the deterministic floor by 1.19, all measured. In the layout programme (the search over
+layouts that finds the frontier below) that factor instead rises from 1 at no bits to 1.19, a ramp the source calls an
+estimate, and each coded block is charged 16 bits of scalars [model]. The spectra are groups 12 and 6 of
+`research/code-tightening/spec_v1.json`, a 200k PCA subset with pseudo-query offsets, not the 1M index's dual basis, and
+c is 8 unless stated. The **frontier** h*(B) is the least half-width, as a share of F, that a local search finds over
+layouts at B bits; B*(·) is its inverse.
 
 The referee adds four omissions. (1) **Nesting**: the built block 0 at 56 B is a nested code that also serves the later
 rises, and it is 1.625 times the sphere bound at its 2-bit rise (nesting 1.157), or 1.65 with the stored scale on the
@@ -126,7 +136,8 @@ levels are read with a statistical width rather than against W. At equal bytes t
 1.7 ns a block-rise, lies inside the decode-alone range of 1.4 to 2.8 ns, so "one rather than none" is not robust. The
 "none" side also uses 1.19·W at 556 to 1,044 bits, beyond the 296 bits at which 1.19 was measured, so this stays open.
 
-**Under R8.** Chapter 3's Theorem 3.6.2 (R8) gives an interval [proved, refereed] there. Taken at its worst-case
+**Under R8.** Chapter 3's R8 (Theorem 3.6.3, and Theorem 3.6.2 (ii) for one block) gives an interval
+[proved, refereed] there (centre Ê/(1 + ξ²), never wider than the plain rule). Taken at its worst-case
 half-width (Ê = 0, with Ê chapter 3's estimate of Δ·r), a coded block is never wider than its own Cauchy–Schwarz bound,
 so B₀ disappears; and a flat block with d_T > c² beats the same bits spent deterministically from its first bit, while
 one with d_T ≤ c² never does [model]. On the built layout this is worth little, because chapter 3 records ξ² = 0.092 at
@@ -152,7 +163,7 @@ level's half-width to the sd of its estimate's error (c at a randomised level, a
 1. *Per row.* A row is decided at the first level whose half-width is below its margin, up to the error of the estimate:
    it survives a level of normalised width w̃ exactly when |ũ_i + (w̃/c_e)·Z| ≤ w̃, with Z the standardised error. So
    the bytes a row reads are a function of ũ_i and the estimate's error, a staircase that steps at the level widths
-   (figure 4.1, bottom, in these units).
+   (chapter 4's figure 4.1, bottom, in these units).
 2. *Per query.* bytes = Σ_ℓ b_ℓ·#{i : ũ_i < w̃_(ℓ−1)}, which is Lemma 4.3.1's shell count with the margin measured in
    units of each row's own scale.
 3. *Local form.* With n_⋆(ũ), the dimension in play, defined as the bits that halve the width along the frontier at
@@ -270,8 +281,9 @@ analyses of DESIGN-CLAIMS C3 and C4 counted the first and not the second, and th
 *Status and sources.* The byte shares, the inferred count, τ_byte, τ_lvl, the full vector and the constants:
 DESIGN-CLAIMS C5.1; the factor of 2 and the bias: the referee §4.1, with the entering shares from design/system.md §4.1
 and the phases from `bd_p2c.out` (Editor's query 24 of chapter 4). The all-in figure:
-`research/native-prototype/REPORT_BOUNDS.md` Part 2 ("8–24% slower at 1M"), as read in C5.1; the factor 3.3: the
-referee §4.1. The 11 block-rises: C5.5, entered by the referee §7. The design rule: C5 and the measurements below (Editor's query 1).
+`research/native-prototype/REPORT_BOUNDS.md` Part 2 ("8–24% slower at 1M"), as read in C5.1; the factor 3.3: the referee
+§4.1. The 11 block-rises: C5.5, entered by the referee §7. The design rule: C5 and the measurements below (Editor's
+query 1).
 
 *Measured* [measured]. The scalars are a few per cent of the bytes and up to an eighth of the time.
 
@@ -279,7 +291,7 @@ referee §4.1. The 11 block-rises: C5.5, entered by the referee §7. The design 
   and 276.3, and a row entering the first randomised level reads 29.5 B (`bd_p2c.out` build line and design/system.md
   §2.1, §5, as read in DESIGN-CLAIMS C5.1; checked by the referee §4.1).
 - The profiled phases (design/system.md §4.2 = `bd_p2c.out`, 999,000 BioCLIP-2 rows, one thread; item queries (held
-  out) and OOD queries (text prompts), as in the timed cost of §4.4):
+  out) and OOD queries (text prompts), as in the timed cost of chapter 4, §4.4):
 
   | ms per query at 1M | Item 1% | Item 50% | OOD 1% | OOD 50% |
   |---|---|---|---|---|
@@ -488,7 +500,7 @@ source's letter where it differs; s_i and b_ℓ are chapter 4's.
 | h*(B) | the least half-width, as a share of F, over the layouts of §5.1 at B bits; B*(·) is its inverse |
 | n_⋆(ũ) | the dimension in play: the bits that halve the width along the frontier at normalised margin ũ (the source writes k(u)) |
 | η_i | always subscripted: row i's scale. In the law as stated it is the zero-bit Cauchy–Schwarz bound in the group's metric; in the dump test it is Σ_j ‖y_j‖‖Δ_j‖ over the four blocks after the 32-byte prefix (the sources write η; the unsubscripted η of chapter 4's Proposition 4.2.1 is unrelated) |
-| ũ_i, w̃_ℓ, w̄_ℓ | row i's normalised margin \|s_i − t\|/η_i; level ℓ's half-width over η_i; the geometric mean of w̃_ℓ over a level's entrants (the sources write u_i, w and w̄; u is chapter 4's exponent of the approximate law) |
+| ũ_i, w̃_ℓ, w̄_ℓ | row i's normalised margin \|s_i − t\|/η_i; level ℓ's half-width over η_i; the geometric mean of w̃_ℓ over a level's entrants (the sources write u_i, w and w̄; u is chapters 4 and 6's exponent of the approximate law) |
 | c_e | the ratio of a level's half-width to the sd of its estimate's error: c at a randomised level, about √n_eff at a deterministic one |
 | J | the number of coded blocks at a level |
 | b_blk | the bytes charged per coded block in the layout programme (the source writes s) |
@@ -503,8 +515,8 @@ source's letter where it differs; s_i and b_ℓ are chapter 4's.
 ### Concordance
 
 The chapter was reordered and renumbered on 24 November 2026; files written before then use the old numbers. Until then
-it was §4.9 of chapter 4, and its Editor's queries were chapter 4's queries 21, 22, 23, 25, 26 and 27. It has no
-numbered results or figures. The Content column gives the old titles.
+it was §4.9 of chapter 4, and its Editor's queries were chapter 4's queries 21, 22, 23, 25, 26 and 27; its Open list
+is the last seven items of chapter 4's. It has no numbered results or figures. The Content column gives the old titles.
 
 | Old | New | Content |
 |---|---|---|

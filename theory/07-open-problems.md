@@ -312,8 +312,7 @@ than derived.
 - **Rule 1 in time** (rule 1 reads a unit further when â + ψσ̂ ≥ t̂, with σ̂ a level's statistical width ρ_{g,ℓ}·h): the
   build at `370580d8e` is untimed. Its width (Model 6.12.1) is a [model] whose product step
   assumes uncorrelated norms (query 5, in part answered on 21 November 2026 by an exact statement for a fixed offset,
-  which leaves the product step of (6.6) unchanged). Chapter 6 §6.13 now replaces the derived width with a measured
-  rule. Chapter 6 §6.12 and Open.
+  which leaves the product step of (6.6) unchanged). Chapter 6 §6.15 now replaces the derived width with a measured rule. Chapter 6 §6.12 and Open.
 - **The slope of the level width** (the slope m of (6.7), the rule that keeps a row at a deterministic level when
   â ≥ t̂ − (m·max(ζ_c(t̂), 0) + ψ0·√ϑ)·σ̂). It is fitted (m = 1), not derived: the track's model gives 0.67 to 0.80
   where 0.89 to 1.21 was measured. A derivation and a fit at build are open. Chapter 6 §6.15 and Open, item 11; the

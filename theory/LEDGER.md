@@ -600,9 +600,10 @@ chapter cites them; paths are those of the chapter.
 | 1 | 90 |
 | 2 | 59 |
 | 3 | 130 |
-| 4 | 83 |
-| 6 | 142 |
-| 8 | 60 |
+| 4 | 38 |
+| 5 | 41 |
+| 6 | 115 |
+| 8 | 91 |
 | total | 564 |
 
 Rows are claims as the chapters group them, so a measured row often holds several figures, and a row's secondary tags
@@ -610,10 +611,17 @@ Rows are claims as the chapters group them, so a measured row often holds severa
 chapters (1.7.4 (d) = 4.4.1, 1.8.1 = 2.5.1, 1.8.2 = 2.5.2, 1.8.3 = 2.5.3, 2.5.4 = 4.2.2, 2.7.1 = 4.1.1, and 2.l = 4.i), and each appearance
 has its own row; so do the cap bound of `codes/REPORT.md` (3.bi, 5.ah) and the nesting figure 6 to 8% (5.bs, inside
 8.g). Conjecture 2.9.1 and Theorem 2.3.6 are one statement within chapter 2, and each has its own row. The letters 2.x to
-2.ad follow 2.w although section 2.3 comes before section 2.9, and the letters added in chapters 1, 3, 4 and 6 follow
-each chapter's last letter in the same way, so that no earlier letter changes. Chapter 8's sections 8.7 and most of 8.3
-restate rows of chapters 3, 4 and 6 (3.R9, 3.17.3, 3.15.1 to 3.15.3, 3.bc, 3.bd, 5.bi to 5.bl, 8.cx to 6.af) and add no row
-of their own beyond those listed.
+2.ad follow 2.w although section 2.3 comes before sections 2.4 to 2.10, and the letters added in chapters 1, 3, 4, 5 and
+6 follow each chapter's last letter in the same way, so that no earlier letter changes. When the chapters were
+reordered and renumbered on 24 November 2026, each numbered result's row took the result's new number, and each lettered
+row kept its letter under the number of the chapter it now sits in. So chapter 5's rows, which were chapter 4's §4.9,
+begin at 5.ag; a row that moved into chapter 6 or 8 and found its letter taken there continues that chapter's sequence
+(6.dd to 6.df, 8.cx to 8.df); the two remarks keep the number of the result they follow (2.1.1R, 2.9.4′); and R9 and R10
+of chapter 3 are 3.17.1 and 3.8.8. Chapter 8's sections 8.7 and most of 8.3 restate rows of chapters 3, 5 and 6 and of
+its own §8.9 (3.17.1, 3.17.3, 3.15.1 to 3.15.3, 3.bc, 3.bd, 5.bi to 5.bl, 6.ad to 6.af, 8.cx and 8.cy) and add no row of
+their own beyond those listed. Its §8.9 holds the statements of chapter 6's approximate track that a referee refuted or
+the track withdrew, with the figures stated beside them; their rows moved there from chapter 6, which keeps the rows of
+what each statement leaves.
 
 ## Tags outside the scheme
 
@@ -642,7 +650,7 @@ mapped to the weakest README tag that fits, with the qualifier moved into the ch
 
 Rows that use a README tag outside its definition: 2.r is [measured] on synthetic data, and the grid check of 2.9.5 is
 [computed] although it evaluates no proved inequality. Defects 4 and 6 of §1.9 (1.be, 1.bg) are [model] although
-nothing was run, and defect 7 (1.bh) is an estimate with standard rounding bounds. Chapters 4 and 8 no longer use
+nothing was run, and defect 7 (1.bh) is an estimate with standard rounding bounds. Chapters 5 and 8 no longer use
 [estimate]: the figures the sources tag so enter as [model] with the word "estimate" kept (5.aj, 5.ba, 8.h, 8.j).
 
 ## Unrefereed results that other chapters or the built index rely on
@@ -684,9 +692,9 @@ Three found earlier are resolved by the mapping above: the estimate of the tail 
 [measured]), Proposition 3.15.1's upper end against the plain end (3.bl and §8.7 are both [model]), and the hand-over
 budgets for group 6 (§5.2 now tags groups 12 and 6 alike [model]).
 
-- **Tags of §§3.12–3.16, §3.3, §3.5 and §3.11 against their tracks.** The confidence and rotations tracks mark every proof
-  unrefereed; chapter 3 tags [proved, refereed] the results whose text the referee read unchanged (3.3.1 to 3.11.3, 3.12.1
-  to 3.14.3, 3.14.5, 3.14.7), after an audit (chapter 3, Editor's queries 14 and 15). The chapter is consistent with itself,
+- **Tags of §3.3, §3.11 and §§3.12–3.16 against their tracks.** The confidence and rotations tracks mark every proof
+  unrefereed; chapter 3 tags [proved, refereed] the results whose text the referee read unchanged (3.3.1, 3.11.1 to
+  3.11.3, 3.12.1 to 3.14.3, 3.14.5, 3.14.7), after an audit (chapter 3, Editor's queries 14 and 15). The chapter is consistent with itself,
   so the ledger keeps its tags; the PI may downgrade them.
 - **Proposition 6.14.1's last clause.** Chapter 6 keeps it [proved, refereed] while its Editor's query 26 notes that
   slope 1 needs e to be an increasing linear function of s, not any linear function. The tag is the chapter's.

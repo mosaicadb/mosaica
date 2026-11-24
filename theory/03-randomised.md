@@ -1081,7 +1081,7 @@ quantile is 8.912 and the single-item constant 6.15, which is not attainable.
 
 *Status and sources.* The section is the third constants pass (`research/design-studies/bounds3/REPORT.txt`), refereed in
 `research/design-studies/bounds3/referee/REFEREE.txt`, which found nothing unsound and reproduced the four main
-constants. Theorems 3.8.1 to 3.8.7 are its R1 to R7.
+constants. Theorems 3.8.1–3.8.6 and Proposition 3.8.7 are its R1 to R7.
 
 - Theorem 3.8.1: referee item 5 (Birnbaum's peakedness theorem; 360 corner-against-interior cases).
 - Theorem 3.8.2: R2, with the referee's wording fix (item 3) on scalars calibrated on other rotated items.
@@ -1239,13 +1239,17 @@ rule for N is sound under the referee's condition (`research/design-studies/boun
 
 ## Part II: what any rule must pay
 
-Part I computes the constant that a given rule needs. Part II asks what any rule must pay. §3.11 asks what the error
-law needs of the rotation, and what a rotation drawn from a seed with finitely many values can promise. §3.12 to
-§3.16 bound, for one block coded in B bits, the least mean half-width of a δ-valid interval within a class 𝓛 of
-schemes that contains the plain rule: the model and the measure of caps (§3.12), a random code that achieves the
-bound (§3.13), the converse in 𝓛 (§3.14), a scheme in 𝓛 that meets it (§3.15), and its price in bits, the
-confidence tax (§3.16). §3.17 asks whether a per-item rule can avoid the union over N, with the caps and random codes
-of the sections before it. §3.18 gathers what Part II leaves unproved.
+Part I computes the constant that a given rule needs, and Part II asks what any rule must pay. It begins with the
+model itself: what the Haar assumption is needed for, and that the built seed is a public constant.
+
+**What Part II borrows.** Five results of Part I are used below, each stated there in full: Lemma 3.2.1, the error
+law (after a Haar rotation the coding error is A·u with u uniform on the unit sphere of y^⊥, whatever the code); Theorem
+3.4.4, a bound on the error that holds with high probability for every query offset at once, at a price √k_W for a
+subspace W of dimension k_W fixed independently of ω; Theorem
+3.6.2, the centre-corrected, self-normalised interval for one block, whose repaired upper end is capped at b; Theorem
+3.6.3 (R8), the same interval for several blocks; and Proposition 3.8.7, which bounds the probability that two of
+one item's events both fail by Pr[Z ≥ 2], Z being the sum of the two normalised errors, again a sum of scaled sphere
+coordinates.
 
 ### 3.11 What the law needs of the rotation, and the seed's width
 
@@ -1364,11 +1368,11 @@ design/system.md speaks of "a public seed" (referee, "C2").
 
 ### 3.12 The model and the caps
 
-Part I computes the constant that a given rule needs. This section and the four after it ask what any rule must pay:
-for one block coded in B bits, how narrow can a δ-valid half-width be? This section states the model in which the
-question is asked and the measure of a cap, which every count of codewords below uses. Write T_d(x) = Pr[U ≥ x] for U
-one coordinate of a uniform unit vector in ℝ^d, ζ = ζ_d(δ) for its upper δ-quantile, so that T_d(ζ) = δ and ζ·√d is
-the one-block constant c, ν = B/d for the rate in bits per degree of freedom, and θ_ν for the angle with sin θ_ν = 2^(−ν), the angle a code of rate ν can reach.
+For one block coded in B bits, how narrow can a δ-valid half-width be? This section and the four after it answer
+within a class of schemes; this one states the model in which the question is asked and the measure of a cap, which
+every count of codewords below uses. Write T_d(x) = Pr[U ≥ x] for U one coordinate of a uniform unit vector in ℝ^d,
+ζ = ζ_d(δ) for its upper δ-quantile, so that T_d(ζ) = δ and ζ·√d is the one-block constant c, ν = B/d for the rate in
+bits per degree of freedom, and θ_ν for the angle with sin θ_ν = 2^(−ν), the angle a code of rate ν can reach.
 
 The answer is proved for a class 𝓛 of schemes that contains the index's plain rule on one block, and the least mean
 half-width in 𝓛 is, to first order, w* = ζ/√(4^ν − 1 + ζ²). The argument has three parts.
@@ -1394,13 +1398,6 @@ the message, so a stored scale such as ‖y‖ tan φ counts inside **c**. The s
 Pr_ω[Δ·y − ŝ > h] ≤ δ for every (y, Δ), and *two-sided δ-valid* if Pr_ω[|ŝ − Δ·y| > h] ≤ δ for every (y, Δ). Since h is
 random, "the least half-width" means its mean over y and Δ uniform on S^d and over ω.
 
-**What Part II borrows.** Four results of Part I are used below, each stated there in full: Lemma 3.2.1, the error
-law (after a Haar rotation the coding error is A·u with u uniform on the unit sphere of y^⊥, whatever the code); Theorem
-3.6.2, the centre-corrected, self-normalised interval for one block, whose repaired upper end is capped at b; Theorem
-3.6.3 (R8), the same interval for several blocks; and Proposition 3.8.7, which bounds the probability that two of
-one item's events both fail by Pr[Z ≥ 2], Z being the sum of the two normalised errors, again a sum of scaled sphere
-coordinates.
-
 **Lemma 3.12.1** (cap measure). [proved, refereed] On S^d ⊂ ℝ^(d+1), for 0 ≤ θ < π/2, the normalised measure of
 a cap of angle θ is Ω_d(θ) = C_d·∫₀^θ sin^(d−1)t dt with C_d = Γ((d+1)/2)/(√π·Γ(d/2)), and
 
@@ -1412,7 +1409,7 @@ derivative of sin^dt/(d·cos t) is sin^(d−1)t + sin^(d+1)t/(d·cos²t) ≥ sin
 Since C_d/d = (2πd)^(−½)(1 + O(1/d)),
 Ω_d(θ)^(1/d) = sin θ·(1 + O(ln d/d)) for θ bounded away from π/2.
 
-A lower bound on the mean half-width of the model bounds the supremum over (y, Δ) of E_ω h; it says nothing about a single
+On the model's mean: a lower bound on the mean half-width of the model bounds the supremum over (y, Δ) of E_ω h; it says nothing about a single
 y, and a scheme may be narrow on a set of y of measure up to M·Ω_d(θ) (the confidence track's referee,
 `referee-lower-bounds.md` section 1(c)).
 
@@ -1544,7 +1541,7 @@ e·u′ = e_⊥·U with U a coordinate of a uniform unit vector of ℝ^d, indepe
 failure probability is T_d((h₁ + v·e_∥)/(√(1 − v²)·e_⊥)). ∎
 
 Averaging over u′ is legitimate because each Δ(u′) is a fixed query and u′ is independent of ω. The queries that bind are
-those correlated with the item (v ≠ 0); this is where tan φ, rather than sin φ, enters (see the end of the section).
+those correlated with the item (v ≠ 0); this is where tan φ, rather than sin φ, enters (see "Why tan φ and not sin φ", §3.15).
 
 **Lemma 3.14.3** (a grid of latitudes and the steep tail). [proved, refereed] Let v_i = sin(−π/2 + iπ/(m − 1)),
 i = 0, …, m − 1, m ≥ 2, and ψ_m = π/(2(m − 1)). Fix ζ₀ ∈ (0, 1). For every y,
@@ -1783,7 +1780,7 @@ proved lower bound in 𝓛 is 4 to 6% below the proved upper bound, and 1 to 5% 
 finite-d cost of the union over the grid of latitudes (2 to 3%) and of the integral over the steep tail (about 1%). The
 plain half-width exceeds w* by √(1 + ξ²): 54% at ¼ bit and 9% at 1 bit on the block of 96 positions, 28% and 4% on the
 block of 256, and under 2% from 2 bits up. These are one block at the ideal angle, inside 𝓛, not savings for the index
-(see "What 𝓛 contains and what it leaves out"); its built code also has a tan φ 1.3 to 1.8 times the ideal
+(see "What 𝓛 contains and what it leaves out", §3.14); its built code also has a tan φ 1.3 to 1.8 times the ideal
 (`theory/program/codes/REPORT.md`), which makes ξ² larger. Where ζ·tan θ_ν > 1 (¼ bit) the plain half-width exceeds the
 deterministic bound |Δ·y| ≤ ‖Δ‖‖y‖, an interval cut there is outside 𝓛, and w* is 0.76 and 0.63 of the deterministic
 bound at d = 95 and 255; so the low-rate rows say least about the index.
@@ -1876,15 +1873,13 @@ the whole shared seed. A **per-item rule** is any rule under which item i's deci
 read on) is a function of item i's own stored messages, the seed ω and the query. Item i **fails** (event F_i) if some
 level excludes it although it matches, or includes it although it does not. Δ′ = (R_jΔ_j)_j is the rotated query.
 
-**Claim 3.17.1** (R9; what no per-item rule can beat). [refuted as worded, 21 November 2026]. R9 claimed that a
-per-item rule exact with probability 1 − ε on every corpus of N items must keep each item's failure probability below
-(ε/N)(1 + o(1)). This section gives the counter-example, the true quantile form (Corollary 3.17.3) and the case where
-the union is attained (Theorem 3.17.6); the original claim, sketch and gap are in Status and sources.
+**Claim 3.17.1** (R9; what no per-item rule can beat). [refuted as worded, 21 November 2026]. If every decision at a
+randomised level is a function of that item alone, and the answer must be exact with probability 1 − ε on every corpus
+of N items, then Σ_ℓ T(a_ℓ; h_ℓ) ≤ (ε/N)(1 + o(1)) for every scale vector that occurs; the item's own exact quantile
+with ε split over levels cannot be undercut, and N cannot be replaced by anything smaller.
 
 **R9 as worded is false**
-[refuted; the counter-example is the confidence track's referee's, `referee-lower-bounds.md` section 6]. R9 claimed that
-for any per-item rule an answer exact with probability 1 − ε on every corpus of N items forces the per-item failure
-probability below (ε/N)(1 + o(1)). Fix a set S′ of rotated queries with Pr[Δ′ ∈ S′] = ε, and let the rule exclude every
+[refuted; the counter-example is the confidence track's referee's, `referee-lower-bounds.md` section 6]. Fix a set S′ of rotated queries with Pr[Δ′ ∈ S′] = ε, and let the rule exclude every
 item when Δ′ ∈ S′ and otherwise read every item to the end. This is a per-item rule. The answer is wrong with
 probability exactly ε on every corpus that has a match, and the mean per-item failure probability is ε, not ε/N. So the
 union is avoided by any rule that makes its items fail together. Such a rule gains nothing by it, and Corollary 3.17.3
@@ -1939,9 +1934,8 @@ When p(ω) is nearly constant in ω the union over N is attained. The rest of th
 level, the plain rule and a random shared codebook. Both lemmas below are for the *equator corpus*: one block, one
 level, ‖y‖ = ‖Δ‖ = 1 and v = Δ·y = 0, so items are uniform on the unit sphere of Δ^⊥; and the plain one-sided rule with
 exact φ, half-width ζ·tan φ with ζ = ζ_d(δ), so p̄ = δ up to Pr[φ ≥ π/2] ≤ 2^(−M). In the rotated frame, with z_i = R·y_i,
-x_i item i's codeword and φ_i its angle, F_i = {−Δ′·x_i > ζ·sin φ_i} (and φ_i < π/2). Ω_d(θ) is the normalised measure
-of a cap of angle θ on S^d, and C_d·sin^(d−1)φ the density of the angle between a fixed point and a uniform one
-(Lemma 3.12.1). T_d(x) = Pr[U ≥ x] for U a coordinate of a uniform unit vector in ℝ^d, and ζ_d(δ) its upper δ-quantile.
+x_i item i's codeword and φ_i its angle, F_i = {−Δ′·x_i > ζ·sin φ_i} (and φ_i < π/2) (Ω_d, T_d, ζ_d as in §3.12).
+C_d·sin^(d−1)φ is the density of the angle between a fixed point and a uniform one (Lemma 3.12.1).
 
 **Lemma 3.17.4** (a random codebook: the pair term). [proved, unrefereed] Let the codebook be M independent
 uniform points of S^d, shared by all items and independent of the rotation. For every θ ∈ (0, π/2), with
@@ -1996,7 +1990,7 @@ It is Proposition 3.8.7's method with two items in place of two levels. The boun
 0.52 / 0.45 / 0.34 / 0.33 at d = 95 / 127 / 255 / 287 [computed, `c2_union.log` part 3; reproduced by the referee]. So
 for any code π₂ ≤ δ·10⁻¹¹ + Pr[F_1 and χ > χ₀]: the question is how often two unrelated items' errors are aligned by
 more than about a third (a half on the smallest block), given that one of them fails. Theorem 3.17.6 does not use this
-lemma; it is the route to the built code (gap G3 under Open).
+lemma; it is the route to the built code (gap G3, §3.18).
 
 **Theorem 3.17.6** (the union over N is attained). [proved, unrefereed] Take one block of d degrees of
 freedom, one level, a random codebook of M = 2^B codewords shared by the items and independent of the shared Haar
@@ -2067,12 +2061,9 @@ and its referee, `theory/program/confidence/referee/referee-lower-bounds.md` sec
 - Theorem 3.17.6 is Theorem D of the track (C2.3). The referee found no error in the version it read (section 6, "for what
   it states"); the revision narrowed the title and statement to this scope and added step (c′), and nobody has re-read
   it.
-- Claim 3.17.1 (R9) as first stated, tagged sketch: gap named, unchecked by the referee; refuted when the confidence track's referee
-  gave a per-item rule whose items fail together, with mean per-item failure probability ε rather than ε/N. *Claim:* if
-  every decision at a randomised level is a function of that item alone, and the answer must be exact with probability
-  1 − ε on every corpus of N items, then Σ_ℓ T(a_ℓ; h_ℓ) ≤ (ε/N)(1 + o(1)) for every scale vector that occurs; the
-  item's own exact quantile with ε split over levels cannot be undercut, and N cannot be replaced by anything
-  smaller. *Sketch:* take N items at the threshold, half just above and half just below. An item at margin zero is
+- Claim 3.17.1 is R9 of the third pass (`research/design-studies/bounds3/REPORT.txt`), tagged there sketch: gap named and
+  not checked by the third pass's referee; refuted when the confidence track's referee gave a per-item rule whose items
+  fail together, with mean per-item failure probability ε rather than ε/N. *Sketch:* take N items at the threshold, half just above and half just below. An item at margin zero is
   wrongly decided at level ℓ with probability T(a_ℓ; h_ℓ) on its harmful side, the levels' events are disjoint up to
   e^−15 (Proposition 3.8.7), and if the items' events are nearly independent the probability of some error is the
   sum. *Gap:* N items whose failure events overlap negligibly under the index's shared rotations; within a group the
@@ -2331,10 +2322,10 @@ The symbols of chapter 0 apply. This chapter adds the following, each defined wh
 | 𝒞, x₀, Δ′ | a codebook; the decoded direction Rᵀ·(codeword), a unit vector; the rotated query offset R·Δ (per block, Δ′_j) |
 | Ω_d(θ), C_d | the normalised measure of a cap of angle θ on S^d; C_d = Γ((d+1)/2)/(√π·Γ(d/2)) (the track writes κ_d) |
 | θ, θ_ν | a cap angle; sin θ_ν = 2^(−ν), so tan θ_ν = (4^ν − 1)^(−½) (the track writes θ_R) |
-| 𝓛, ŷ, κ, h₁, e_∥, e_⊥ (§3.14 to §3.18) | the class of schemes with estimate Δ·ŷ(**c**, ω) and half-width h₁(**c**, ω)·‖Δ‖; κ = ‖ŷ‖; with e = ŷ − y, e_∥ = e·y and e_⊥ = ‖ŷ − (ŷ·y)y‖ (the track writes η, a and b) |
+| 𝓛, ŷ, κ, h₁, e_∥, e_⊥ (§3.12 to §3.18) | the class of schemes with estimate Δ·ŷ(**c**, ω) and half-width h₁(**c**, ω)·‖Δ‖; κ = ‖ŷ‖; with e = ŷ − y, e_∥ = e·y and e_⊥ = ‖ŷ − (ŷ·y)y‖ (the track writes η, a and b) |
 | ŝ, h (§3.12 to §3.18) | a scheme's estimate of Δ·y and its half-width, any functions of (**c**, Δ, ω) in the model; Ê keeps its meaning, the unbiased estimate Δ·x₀/cos φ |
 | W_ζ(φ) | ζ·tan φ/√(1 + ζ²tan²φ) for φ < π/2, and 1 for φ ≥ π/2 (the track writes H_q) |
-| ξ² (§3.13 to §3.18) | ζ²·tan²φ, which is Theorem 3.6.2's ξ² for one block of unit norm (the track writes k) |
+| ξ² (§3.12 to §3.18) | ζ²·tan²φ, which is Theorem 3.6.2's ξ² for one block of unit norm (the track writes k) |
 | v (§3.12 to §3.18) | Δ·y for ‖y‖ = ‖Δ‖ = 1, the latitude of the query relative to the item (the track writes s); it is §3.6's v in these units; in Lemma 3.14.3, v_i are grid latitudes, not block contributions |
 | ψ_m | the half-spacing π/(2(m − 1)) of the grid of Lemma 3.14.3 (the track writes ε_m) |
 | w*, R_cert, R_sd | the least mean half-width in 𝓛 at rate ν, and the rates a certificate and a standard deviation of a given size need (§3.15, §3.16) |

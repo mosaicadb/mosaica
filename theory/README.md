@@ -101,7 +101,7 @@ outcome now stands in the chapters; `program/STATE.md` gives the statuses and wh
 4. **Codes** (`codes/`): table-decodable codes for the randomised levels. The track closed them as a drop-in, and its
    result, the nesting loss, is in chapter 8, §8.2.
 5. **Approximate** (`approximate/`): the stop on expected misses, the per-query spread, the level width and the tree
-   model. They are in chapter 6, §6.9, §6.13 and §6.20, and the dropped stop is in chapter 8, §8.3.
+   model. They are in chapter 6, §6.9, §6.13 to §6.18 and §6.20, and the dropped stop is in chapter 8, §8.3.
 6. **Partition** (`partition/`): whether k-means is the right way to group rows. No alternative cleared its bar
    (chapter 8, §8.4), and the defect it found in the grouping is chapter 1, §1.9, defect 8.
 7. **Rotations** (`rotations/`): structured rotations, a shared dither, and a rounded rotation on the query side. The
