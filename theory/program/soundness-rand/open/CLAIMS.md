@@ -89,7 +89,7 @@ depth to every position otherwise. ∎
 The largest over all 17 ≤ m ≤ 4,096 and 16 ≤ k′ < m (8.3·10⁶ pairs) is 10⁻⁷³·⁹⁸; with r = 1 it is 10⁻¹¹²·⁴⁹. Against
 the closed form I_x(1, b) = 1 − (1 − x)^b (k′ = 2): 985 cases, the bound never below it. By simulation with a depth-1
 rise of 16 positions (4·10⁶ directions each, m = 20 to 96, c = 0.05 to 0.2): the frequency of {‖y_K‖²/‖y‖² < 16c²}
-is 0.25 to 0.66 of the bound (for instance 188 events against 283 expected from the bound at m = 24, c = 0.1), and
+is 0.24 to 0.66 of the bound (for instance 188 events against 283 expected from the bound at m = 24, c = 0.1), and
 {cos φ < c} did not occur.
 
 *Remark.* `../CLAIMS.md` C2 says "below 10⁻⁷⁴" with r = 2⁻⁸; with the exact r₈ = 1/255 the bound at m = 4,096 is
@@ -123,8 +123,8 @@ cos θ = 1/√(1 + τ²) this is the bound. ∎
 
 The cap bound against Simpson's rule: 36 cases (m = 3 to 288, τ = 10⁻³ to 3), never below the integral, and within
 10⁻⁴ of it for small τ. By simulation at depth 1 (the code is the sign vector, the caps are disjoint, so the
-probability is 2^m times a cap exactly): m = 6, τ = 0.3: 87,604 of 4·10⁶ against 87,776 expected and 88,888 from the
-bound; m = 8, τ = 0.25: 7,514 against 7,530 and 7,582.
+probability is 2^m times a cap exactly): m = 6, τ = 0.3: 87,661 of 4·10⁶ against 87,776 expected and 88,888 from the
+bound; m = 8, τ = 0.25: 7,405 against 7,530 and 7,582.
 
 *Remarks.* (i) The quoted 10^(3 − 0.59·n_j) is not a bound at n_j = 4,096 and depth 8 (it gives 10⁻²⁴¹⁴ where the
 union of caps gives 10⁻⁴⁵⁹); at the index's sizes it is weaker than O2. (ii) The breaking input of `t5_scalars.out`
@@ -157,8 +157,8 @@ rational (‖ō‖²‖y‖² − ⟨ō, y⟩²)/⟨ō, y⟩² of the same y and
    (`../referee/referee-1.md` §3.3: 168 and 151 of 3,000 on the escape path, total shortfalls, failures up to
    6.2·10⁻⁵ = 0.24·τ₀ at 96 positions, none at or above τ₀).
 3. *Underflow of ‖y‖²* (new). If every |y_p| is below 2⁻⁵³⁷ the squares vanish, yn = 0, the computed cosine is
-   dot̃/10⁻³⁰⁰, which clamps to 1, and tanf = 0 whatever the angle. Rows of norm 10⁻²⁰⁰ and 10⁻¹⁶⁰ in `o1_tan.py`: the
-   stored tan is the table's first value or 2⁻⁴⁰. The harm is bounded by ‖y_j‖‖Δ_j‖ < 10⁻¹⁵⁰·‖Δ_j‖.
+   dot̃/10⁻³⁰⁰, which clamps to 1, and tanf = 0 whatever the angle. Rows of norm 10⁻²⁰⁰ in `o1_tan.py` (6,000 rises with a
+   computed tan of 0): the stored tan is the table's first value or 2⁻⁴⁰. The harm is bounded by ‖y_j‖‖Δ_j‖ < 10⁻¹⁵⁰·‖Δ_j‖.
 4. *A stale code* (new). `rand_choose` (mod.rs:409–445) starts from `best = +∞` and takes a scale only if
    `obj < best` (line 437). The objective is +∞ when some rise has ⟨ō, y⟩² ≤ 10⁻³⁰⁰ and ‖ō‖²‖y‖² ≥ 1.8·10⁸ (line 435:
    the quotient overflows), and NaN when ‖y‖² overflows. Then no scale is taken, and `out` and `dc` keep what the
@@ -241,6 +241,18 @@ below, κ ≥ ‖y‖/‖ō‖ ≥ 10⁻³⁰/√m. Both ends are normal f32 mag
 objective is +∞ or NaN for a rise, that rise has ⟨ō, y⟩ ≤ 10⁻¹⁵⁰ with ‖ō‖‖y‖ ≥ 1.3·10⁴, or yn = +∞: in both cases
 the test for regular fails, and the rise is degenerate. ∎
 
+*Any table.* (a) is proved for tneed, and the stored value is at least tneed whatever the table holds: a table
+value is taken only if it is at least tneed ≥ 10⁻¹⁰⁰. So O4 needs nothing of the calibration; in particular an
+uncalibrated table of zeros stores every regular rise as an escape and is sound.
+
+*The referee's condition, for comparison.* `../referee/referee-1.md` (R3) proposes to keep the formula of HEAD and
+to assert at build that every value of a block's tan table is at least τ₀(n_j): then a stored value is at least τ₀,
+and C2 (b) covers tan φ ≥ τ₀. That is sound for the cancellation (case 2 of O3) under cos φ ≥ 10⁻⁹, and it is one
+line. It does not touch cases 1, 3 and 4, it refuses a group whose table is uncalibrated, and it floors every stored
+tan at τ₀ (0.0005 to 0.0008 at 96 to 288 positions; the referee measured tables starting at 28·τ₀, so the floor
+costs nothing today). The two are compatible. With O4's formula the assertion is not needed; if only one line may
+change, R3's assertion is the one, and the clamp event keeps its probability from O1.
+
 *Why a fused operation.* With kappa·ō_p rounded before the subtraction the error per position is ū·|κō_p|, of the
 size of ū·|y_p|, not of ū·|d_p|: (1) is then lost again when tan φ is below about 10⁻⁹. `f64::mul_add` is correctly
 rounded on every target.
@@ -275,8 +287,8 @@ or the escape rounds it up, a stricter test than the claim) [model]:
 | **all** | **90,572** | **14,289** | 6,000 / 46,493 / 38,079 | **0** | **0** |
 
 No regular κ falls outside the normal f32 range (0 of 38,079). Mutants of the repair: with the product and the
-subtraction rounded separately, tneed is below the true tan in 561 of the 3,000 rows within 10⁻¹⁷…10⁻⁷ of a code
-point, by up to 4.8%; the stored value never was, because the escape's floor and its 3.5% steps hide it. Without the
+subtraction rounded separately, tneed is below the true tan in 565 of the 3,000 rows within 10⁻¹⁷…10⁻⁷ of a code
+point, by up to 4.0%; the stored value never was, because the escape's floor and its 3.5% steps hide it. Without the
 constant 10⁻¹⁰⁰ nothing was found (the inputs it is for have ‖κō − y‖ below 10⁻¹³⁰·‖y‖ and non-zero).
 
 ## O5. An infinite scale decides nothing
@@ -302,13 +314,13 @@ next rise, which stores its own scalars. Stored values ȳ_j > 0 always (a grid v
 mod.rs:1794–1809); Δ̄_j = 0 only if the query's and the centre's weights on the block both vanish (q.rs:781–784), and
 then the bounds are NaN: still no decision.
 
-*A hazard that exists at HEAD.* `select_knn` sorts bounds with `partial_cmp(..).unwrap()` (q.rs:4294), which panics
+*A hazard that exists at HEAD.* `select_knn` sorts bounds with `partial_cmp(..).unwrap()` (q.rs:4293), which panics
 on a NaN. NaN bounds can already arise at HEAD (C0: an overflow gives ∞ − ∞). The repair adds one way to reach one:
 a degenerate rise in a block where Δ̄_j = 0. `CODE-REPAIR.md` lists the one-line floor on Δ̄_j that removes it.
 
 *Numerical check* (`o3_overflow.py`, Part 1): for the two constructed rows of O7 and the repair's values,
-lb = −∞ and ub = +∞; with Δ̄_j = 0 both are NaN. Among 200,000 random rows evaluated with the repair's values, 0
-decisions at an overflow outside condition (M) of O7.
+lb = −∞ and ub = +∞; with Δ̄_j = 0 both are NaN. Among 200,000 random rows evaluated with the repair's values there
+is no decision at an overflow under condition (M) of O7.
 
 ## O6. The f32 deterministic prefix with combined tables closes without the sign property
 
@@ -380,11 +392,11 @@ allowance having been cast once more), and the float terms from their spares. So
 *Remark.* The sign property would give T_u ≥ max_f |w_f|·max|E_f| ≥ s_u/4, a lower bound on what the earlier count
 wanted to borrow. The count above needs only the upper bound T_u ≤ s_u·(1 + 4u), which always holds.
 
-*An assertion, if one is wanted anyway.* In `DetTab::new` after mod.rs:297:
-`for (a, b) in [(0, 1), (0, 2), (0, 4), (1, 2), (1, 4), (2, 4)] { let e: Vec<f32> = (0..1usize << b).map(|i| cent[b][i] - cent[a][i >> (b - a)]).collect(); assert!(e.iter().any(|&x| x <= 0.0) && e.iter().any(|&x| x >= 0.0)); }`.
-Under it C5 (b)'s own count would close as written, by T_u ≥ s_u/4·(1 − 4u) and 3.5u·T_u... it does not: 3.5u·s_u/4
-is 0.875u·s_u against the 2u·s_u that count is short. So the assertion alone does not repair the earlier count; O6
-does, with or without it. The assertion is not proposed.
+*The one-line assertion, and why it is not proposed.* The property could be asserted in `DetTab::new` after
+mod.rs:297 (for each of the six moves a → b between depths 0, 1, 2, 4, the values cent_b[i] − cent_a[i >> (b − a)]
+contain one ≤ 0 and one ≥ 0). It would give T_u ≥ s_u/4 to first order (the field with the largest term, the others
+chosen with its sign or zero). The earlier count needs 2u·s_u from 3.5u·mag_u ≥ 3.5u·T_u, and 3.5u·s_u/4 is only
+0.875u·s_u: the assertion does not close that count either. O6 closes it with or without the assertion.
 
 *Numerical check* (`o2_prefix.py`, `o2_prefix.out`; `t3_prefix.py`'s emulation of `group_tab`, `build_lut`,
 `combine_lut` and of the accumulation, imported unchanged; 600 configurations per kind of table, seed 5) [model].
@@ -593,7 +605,7 @@ with columns scaled over 200 decades, one with two zero columns, one triangular,
 | ‖fl(R̃x) − R̃x‖ against γ_m‖R̃‖_F‖x‖, left-to-right and numpy's | 960 | 0 | 0.042 |
 | \|⟨Δ, w⟩ − ⟨R̃Δ, fl(R̃w)⟩\| against (2ε_Q + ε_Q² + ε_P(1 + ε_Q))‖Δ‖‖w‖, random and worst singular pair | 480 | 0 | 3.7·10⁻³ |
 
-The measured defect ‖R̃ᵀR̃ − I‖₂ is 4.8 to 6.8·10⁻¹⁵ at m = 96, 7.6 to 8.8·10⁻¹⁵ at m = 288 for Gaussian G, and at most
+The measured defect ‖R̃ᵀR̃ − I‖₂ is about 5·10⁻¹⁵ at m = 96 and 8 to 9·10⁻¹⁵ at m = 288 for Gaussian G, and at most
 1.8·10⁻¹⁴ over all 40 matrices; `../t8_misc.out` (c) has 2 to 3·10⁻¹⁵ with numpy's pairwise sums. In units of
 u/√m the worst identity defect is 5·10⁻⁶: the a priori bound of (a) is about 10⁵ times what is measured, and (d)
 holds with that bound.
@@ -619,6 +631,7 @@ holds with that bound.
 | `PROPOSED-TEXT.md` | the text proposed for chapter 3 (and the replacement for C5 (b)) |
 | `o1_prob.py`, `o1_prob.out` | O1, O2: the bounds evaluated; closed forms, Simpson's rule and simulations |
 | `o1_tan.py`, `o1_tan.out` | O3, O4: stored tan at HEAD and with the repair against the exact tan; mutants |
+| `o1_i64.rs`, `o1_i64.out` | O3: the three lines of the κ grid search on a zero block, compiled with and without overflow checks |
 | `o2_prefix.py`, `o2_prefix.out` | O6: the f32 prefix with combined tables and one-signed field tables; the shipped tables' signs |
 | `o3_overflow.py`, `o3_overflow.out` | O5, O7: `rand_half` in f32 at an overflow and at t̄ = +∞ |
 | `o4_rot.py`, `o4_rot.out` | O8: `haar_rotation` transcribed; the step, the defect, the products, the identity |

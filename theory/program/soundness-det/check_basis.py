@@ -3,7 +3,7 @@
 (lines 705-755: int8 basis with one scale per vector, Newton-Schulz inverse from the transpose or from an inverse,
 e_inv = defect (1 + 1e-6) + 1e-12) and of rows_of's z = X r (mod.rs 1626-1629), with eps = r - V z in exact rationals.
 numpy's matrix products stand for dgemm; the bound of Lemma D1 holds for any summation order.
-Lemma D1: |eps| / |r| <= e_inv - 1e-12 + chi,  chi = 2 gamma_(n+1) | |V| |X| |_F,  gamma_k = k ub / (1 - k ub).
+Lemma D1: |eps| / |r| <= e_inv - 1e-12 + chi,  e_z = 2 g_(n+2) | |V| |X| |_F,  g_k = k ub / (1 - k ub) (the column chi; CLAIMS.md writes e_z).
 Columns: the largest |eps| / (e_inv |r|) over the rows, rows above e_inv, rows above the bound of Lemma D1, and chi
 against the 1e-12 of e_inv (chi <= 1e-12 is condition C7 under which e_inv is a proved bound)."""
 import math, sys
@@ -35,7 +35,7 @@ for n in (16, 32, 64, 128):
         vq, v8, vsc = basis(n, cond)
         x, e_inv = quant_inverse(vq)
         G = math.sqrt(((np.abs(vq) @ np.abs(x)) ** 2).sum())
-        gam = (n + 1) * ub / (1 - (n + 1) * ub)
+        gam = (n + 2) * ub / (1 - (n + 2) * ub)
         chi = 2 * gam * G
         VF = [[F(float(vq[i, c])) for c in range(n)] for i in range(n)]
         rows = 120 if n <= 64 else 40
