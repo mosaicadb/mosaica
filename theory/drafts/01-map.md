@@ -53,7 +53,9 @@ filter that the query runs first. It answers two questions:
 
 The second answer is the link between the parts. Information shared across a cluster is provably worth only a few
 bits per row (§1.8), so the real investment has to go into per-row codes. The measurements agree. At a 1% answer, the
-Part II steps leave about 95% of rows undecided for OOD queries (the text prompts) and 22% for in-distribution ones.
+Part II steps leave about 95% of rows undecided for OOD queries (the text prompts) and about half for in-distribution
+ones. The in-distribution figure is 47–48% in three sources, but `design/system.md` gives 22%; Editor's query 3 records
+the disagreement.
 
 OOD queries are hard for both parts, for different reasons, and only one of those reasons can be fixed:
 
