@@ -80,7 +80,9 @@ uses it to recover the centre term of the score exactly.
 
 - *Lemma 1.1.* For any number α, put Δ = q − αm. Then q·x = q·m + α·m·r + Δ·r, where r = x − m is the row's
   **residual**, its offset from the centre.
-- *Lemma 1.2.* The key determines m·r exactly, so once the key is read only Δ·r is unknown.
+- *Lemma 1.2.* Each row stores a **key**, â = x·m̂, the length of its component along its centre's direction
+  m̂ = m/‖m‖, in 16 bits. The key determines m·r exactly: m·r = ‖m‖â − ‖m‖². So once the key is read, only Δ·r is
+  unknown. (Part II reuses the same key to sort each cluster's rows.)
 - *Proposition 1.3.* α affects only the width of later bounds, never their soundness. Part (b) gives the α that makes
   the bound narrowest. Part (a) gives the α that makes Δ orthogonal to m, which is the choice chapter 3 needs.
 
