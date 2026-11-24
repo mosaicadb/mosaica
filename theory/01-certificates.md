@@ -40,7 +40,7 @@ OOD queries are hard for both parts, for different reasons. In Part I, the weigh
 time to a profile of query offsets, and a query cannot re-weight afterwards (Proposition 1.2.4). An OOD query's offsets
 fall outside a profile fitted to the rows, so its interval is wider. Adding a sample of the expected queries to the
 profile recovers much of the loss (§1.3). In Part II, the steps work only when the query is close to some centre or
-anchor (Proposition 1.8.1), and the measured OOD queries are close to none (§1.8). Proposition 1.8.3 limits what more
+anchor (Proposition 1.8.1), and the measured OOD queries are close to none (§1.7, Measured). Proposition 1.8.3 limits what more
 anchors could recover.
 
 **Map of results.**
@@ -368,13 +368,13 @@ The minimiser is a published result: Theorem 2 of Bhatia, Jain and Lim [cited].
 
 **The dual basis.** Diagonalise B = OΓOᵀ, with O orthogonal and Γ = diag(γ_i), and put V° = Σ_Q^(−½)OΓ^¼. The pair
 
-    Δ_V = V°ᵀΔ = Γ^¼OᵀΣ_Q^(−½)Δ,    r″ = V°⁻¹r = Γ^(−¼)OᵀΣ_Q^½r
+    Δ° = V°ᵀΔ = Γ^¼OᵀΣ_Q^(−½)Δ,    r″ = V°⁻¹r = Γ^(−¼)OᵀΣ_Q^½r
 
-satisfies Δ_V·r″ = Δ·r, ‖Δ_V‖ = ‖Δ‖_M and ‖r″‖ = ‖r‖_{M⁻¹} at the optimal M, and E Δ_VΔ_Vᵀ = E r″r″ᵀ = Γ^½. In these
+satisfies Δ°·r″ = Δ·r, ‖Δ°‖ = ‖Δ‖_M and ‖r″‖ = ‖r‖_{M⁻¹} at the optimal M, and E Δ°Δ°ᵀ = E r″r″ᵀ = Γ^½. In these
 coordinates, the **dual basis**, the query side and the residual side both have uncorrelated coordinates with equal
 second moments √γ_i. Any certificate written for an orthonormal basis (prefix codes, block norms, sorted ranges) carries
-over unchanged, because it uses only the identity Δ_V·r″ = Δ·r and Cauchy–Schwarz. The index stores V, the int8 rounding
-of V° with one scale per vector. The identities above hold for V° and approximately for V, and soundness never depends
+over unchanged, because it uses only the identity Δ°·r″ = Δ·r and Cauchy–Schwarz. The index stores V, the int8 rounding
+of V° with one scale per vector. The identities above hold for V° and approximately for V (where Δ° becomes the Δ_V = VᵀΔ of §1.2), and soundness never depends
 on them (Lemma 1.2.2): the query side is Vᵀq with the centre removed in the same coordinates, and the row side z̃ is r″
 up to that rounding (§1.2).
 
@@ -397,9 +397,9 @@ only when Σ_Q and Σ_R commute.
 - Proposition 1.3.1: Proposition 3 of `research/groupings/REPORT.md` §2.4, a short proof no referee has checked. It
   is Theorem 2 of Bhatia, Jain and Lim (Expo. Math. 2019; arXiv:1712.01504), eq. (16), minimiser included, as a referee
   confirmed from the paper's source ([cited]; `program/floors/referee/referee-extensions.md`, B1).
-- The dual basis: the source states these facts. The editor checked them by substitution: Δ_V·r″ =
+- The dual basis: the source states these facts. The editor checked them by substitution: Δ°·r″ =
   ΔᵀΣ_Q^(−½)OΓ^¼Γ^(−¼)OᵀΣ_Q^½r = Δ·r, and E r″r″ᵀ = Γ^(−¼)OᵀBOΓ^(−¼) = Γ^½. (The source writes V for O, V_q for V° and
-  g″ for Δ_V.)
+  g″ for Δ°.)
 - Corollary 1.3.2: `research/groupings/REPORT.md` §2.4, which states the rms form ("an rms slack of Σ √γᵢ"). The floor
   is Corollary 1 of the consolidated proofs; κ_k ≥ k is from `research/proofcheck/constants.py` and the remarks on
   Corollary 2.3. The remark on the PCA design is from the same section.
