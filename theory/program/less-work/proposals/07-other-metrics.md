@@ -26,7 +26,7 @@ other scores satisfy them, and what must change for the rest?
    and the index uses β = q·p̂. That choice is not the best one. Minimised over β the two statements become the exact
    range of the stored data (Proposition S, §4.1), with no new soundness proof and nothing stored
    [proved, unrefereed]. On synthetic data shaped like embeddings the sharp form leaves 26% to 40% fewer rows where
-   Part II is effective, and 1% to 2% fewer where it is not [model: synthetic].
+   Part II is effective, and under 2% fewer where it is not [model: synthetic].
 4. Two of the brief's questions are already answered inside the program, in tracks that have not entered the chapters:
    no norm pair beats the geometric-mean metric for Gaussian laws and scale mixtures (floors B2), and among Haar
    measures on subgroups only O(n), SO(n), G₂ at n = 7 and Spin(7) at n = 8 carry the error law (rotations H1, H5).
@@ -81,6 +81,7 @@ x⁺ is the **lifted row**, which the index codes; q⁺ is the **lifted query**,
 | Hamming on {0, 1}ⁿ, Ham = (n − s)/2 | 2x − 1 | 2q − 1 | 0 | ‖x⁺‖² = n |
 | Jaccard on sets, at threshold t | x | q | −t·\|x\|/(1 + t) | binary |
 | Explicit feature map φ (polynomial kernel) | φ(x) | φ(q) | 0 | none |
+| Asymmetric bilinear, qᵀWx (two encoders) | x | Wᵀq | 0 | none |
 
 Here 𝒢 is a strictly convex differentiable function, 𝒢* its convex conjugate, and
 D_𝒢(x ‖ y) = 𝒢(x) − 𝒢(y) − ∇𝒢(y)·(x − y) its Bregman divergence (𝒢(x) = ½‖x‖² gives ½‖x − y‖², and
@@ -165,7 +166,7 @@ that carries a figure from a synthetic run says so.
 | C. Propositions 1.2.1, 1.2.4 | verbatim ᴾ | verbatim ᴾ | verbatim ᴾ | verbatim ᴾ | verbatim; for KL the key gives ‖r‖₁, so the pair ℓ_∞, ℓ₁ arises ᴾ | verbatim ᴾ | verbatim ᴾ |
 | D. Proposition 1.3.1 | verbatim, Σ_Q from q − m ᴾ | verbatim ᴾ | verbatim ᴾ | verbatim; γᵢ unchanged ᴾ | verbatim, Σ_Q from the gradient offsets ᴾ | verbatim, in the centre's frame ᴾ | verbatim ᴾ |
 | E. Proposition 1.7.1 | change: R is the cluster's largest ‖r‖, or the triangle form on distances to anchor points ᴾ | change: R is the largest norm of the cluster or of a norm bucket ᴾ | verbatim ᴾ | as Euclidean ᴾ | change: a supremum over a Bregman ball, a search in one variable ˢ | change: √(R² − u²) becomes √(u² − 1) ᴾ | verbatim; Jaccard per size bucket ˢ |
-| F. Lemmas 1.7.2 to 1.7.4 | change: sort by ‖r‖ (Theorem K) ᴾ | fails for one key; change: one range per norm bucket (Theorem K in two keys) ᴾ | verbatim, but 1.3 to 2.3 times (MIPS) and about 2 times (Euclidean) more candidate rows than native [model: synthetic] | as Euclidean ᴾ | change: sort by D_𝒢(x ‖ m); holds for every 𝒢 (Theorem K) ᴾ | change: √(R² − a²) becomes √(a² − 1), then verbatim (Theorem K) ᴾ | verbatim; Jaccard per size bucket ˢ |
+| F. Lemmas 1.7.2 to 1.7.4 | change: sort by ‖r‖ (Theorem K) ᴾ | fails for one key; change: one range per norm bucket (Theorem K in two keys) ᴾ | verbatim, but 1.2 to 2.3 times (MIPS) and 1.0 to 2.7 times (Euclidean) the candidate rows of the native key [model: synthetic] | as Euclidean ᴾ | change: sort by D_𝒢(x ‖ m); holds for every 𝒢 (Theorem K) ᴾ | change: √(R² − a²) becomes √(a² − 1), then verbatim (Theorem K) ᴾ | verbatim; Jaccard per size bucket ˢ |
 | G. Theorems 2.2.1, 2.3.6 | verbatim for Δ·r, the scalar counted in B; a joint floor when the scalar is stored coarsely ᶜ | verbatim ᴾ | verbatim; F rises by at most √(E α²·ρ̄²·Var ρ) ᴾ | verbatim ᴾ | verbatim on the simplex's hyperplane; the Gaussian model of the offsets is doubtful ˢ | verbatim for q⃗′·x⃗′; offsets heavy-tailed ˢ | fails as a floor: binary residuals have no density ᴾ |
 | H. Lemma 3.2.1 | verbatim ᴾ | verbatim ᴾ | verbatim ᴾ | verbatim ᴾ | verbatim ᴾ | verbatim ᴾ | verbatim ᴾ |
 | I. Lemma 4.3.1 to Corollary 4.3.3 | verbatim ᴾ | verbatim ᴾ | verbatim ᴾ | verbatim ᴾ | verbatim ᴾ | verbatim ᴾ | verbatim ᴾ |
@@ -319,7 +320,8 @@ ball trees prune (Cayton, 2008); the gap is that I have not written the proof. *
 the rows that the key alone fails to certify out. For inner product at answers of 0.01%, 0.1% and 1%: native (key and
 norm) 0.36 / 2.49 / 14.0% against lifted 0.64 / 3.27 / 20.4% at log-norm spread 0.4, and 2.5 / 15.5 / 75.8% against
 5.9 / 28.1 / 92.1% at spread 0.1. For Euclidean distance: native (sort by ‖r‖) 44 / 59 / 96% against lifted
-89 / 93 / 99%. The lift keeps every proof and loses much of Part II.
+89 / 93 / 99% at spread 0.4, and 34 / 47 / 98% against 92 / 95 / 100% at spread 0.1. The lift keeps every proof and
+loses much of Part II.
 
 **G, the floors, and what a reduction costs.** Theorems 2.2.1 and 2.3.6 are statements about the pairing Δ·r under
 laws for Δ and r. They hold for any lifted row, with every stored scalar counted in B as Proposition 2.1.1 requires.
@@ -381,8 +383,8 @@ the triangle inequality is left: cell F with the key d(x, m).
 
 **The literature's bounds in the notes' language.** A metric space has the **four-point property** when every four
 points embed isometrically in ℝ³ (Connor, Vadicamo, Cardillo and Rabitti call such spaces supermetric). Every space
-that embeds in a Hilbert space has it, and the unit sphere with the chordal distance √(2 − 2q·x) is one. Three bounds
-come from it.
+that embeds in a Hilbert space has it, and the unit sphere with the chordal distance √(2 − 2q·x) is one. Four bounds
+of that literature are stated here.
 
 - *One pivot* (the triangle inequality for angles; Schubert 2021, [cited] in chapter 1, §1.10). For unit p,
   q·x ≤ (q·p)(x·p) + √(1 − (q·p)²)·√(1 − (x·p)²). With p = m̂ this is the annulus bound, Lemma 1.7.2 (i), and
@@ -393,13 +395,17 @@ come from it.
   numbers when n ≥ k + 2, by the construction in the proof of Proposition 1.8.1. A deterministic level in exact
   orthonormal coordinates with unit weights is this bound with k the number of coded coordinates and the stored norm
   as the remainder; the weights, the dual basis and the codes go beyond it.
-- *Hilbert exclusion and the Ptolemaic bound.* For two centres, a row assigned to the nearer one lies on its side of
-  the bisecting hyperplane, x·(m̂_c − m̂_j) ≥ 0 for assignment by cosine: a halfspace for nothing stored. The support
-  table stores the exact extremes of every anchor's dot product over each cluster, which no halfspace through the
-  bisector can beat, so exclusion adds nothing to the table [proved, unrefereed: an exact extreme is at least as tight
-  as any valid bound on it]. Ptolemy's inequality (Hetland, Skopal, Lokoč and Beecks) bounds d(q, x) from the same
-  five distances as the two-pivot simplex bound, which is the exact range, so it is never tighter
-  [proved, unrefereed, by exactness].
+- *Hilbert exclusion.* A row assigned to the nearer of two centres lies on its side of the bisecting hyperplane.
+  For assignment by largest cosine to a centre direction this reads p̂·x ≤ m̂·x = â when the anchor p̂ is another
+  centre's direction: a cap on the anchor coordinate that costs nothing to store and is linear in the key. The table's
+  hi_c is a cap that does not depend on the key. Neither contains the other: exclusion is the tighter one for a row
+  whose key is below hi_c. Being linear in (â, u), it is one more halfspace cutting Theorem K's convex set, so it
+  can be added to Proposition S (b) without losing the sorted range [proved, unrefereed, as algebra]. It holds only
+  if the build assigns every row to its nearest stored centre, which the notes do not state and a build would have to
+  assert. I did not measure how often it binds.
+- *The Ptolemaic bound* (Hetland, Skopal, Lokoč and Beecks) bounds d(q, x) from the same five distances as the
+  two-pivot simplex bound. That bound is the exact range, so Ptolemy's is never tighter [proved, unrefereed, by
+  exactness].
 
 **Where the index stands.** The annulus bound equals the sharp one-pivot form. The cluster cut and the second key
 bound do not equal the sharp forms for the data they use, and both can be made to at no cost.
@@ -428,13 +434,14 @@ interval of keys that occur. The lower bounds L♯, obtained by applying (a) and
 
 (d) *The sorted range.* Lemma 1.7.4 holds with I_U = {U♯ ≥ t} and I_L = {L♯ < t}.
 
-*Proof.* (a) Write x = u·p̂ + x_⊥ with x_⊥ ⟂ p̂, so ‖x_⊥‖² ≤ R² − u² and q·x = β₀u + (q − β₀p̂)·x_⊥ ≤ β₀u + ρ√(R² − u²).
-The right side is concave in u, with its maximum over [−R, R] at u*, so over an interval it is largest at the nearest
-point to u*. It is attained by x_⊥ parallel to q − β₀p̂, which needs n ≥ 2. The index's bound is β₀ū′ + ρR for some
-ū′ ∈ {lo_c, hi_c} with β₀ū′ ≥ β₀ū, which gives the gap. For the last claim put g(β) = β·hi_c + R√(ρ² + (β₀ − β)²) for
-β ≥ 0. Its derivative vanishes where (β₀ − β)/√(ρ² + (β₀ − β)²) = hi_c/R, that is at β₀ − β = ρ·hi_c/√(R² − hi_c²), and
-there √(ρ² + (β₀ − β)²) = ρR/√(R² − hi_c²), so g = β₀hi_c − ρhi_c²/√(R² − hi_c²) + ρR²/√(R² − hi_c²) = β₀hi_c + ρ√(R² − hi_c²).
-The condition hi_c < u* is β₀²(R² − hi_c²) > ρ²hi_c², which is β > 0.
+*Proof.* (a) Write x = u·p̂ + x_⊥ with x_⊥ ⟂ p̂, so ‖x_⊥‖² ≤ R² − u² and q·x = β₀u + (q − β₀p̂)·x_⊥ ≤ β₀u + ρ√(R² −
+u²). The right side is concave in u, with its maximum over [−R, R] at u*, so over an interval it is largest at the
+nearest point to u*. It is attained by x_⊥ parallel to q − β₀p̂, which needs n ≥ 2. The index's bound is β₀u_e + ρR
+for the end u_e ∈ {lo_c, hi_c} with the larger β₀u_e, and β₀u_e ≥ β₀ū, which gives the gap. For the last claim put
+g(β) = β·hi_c + R√(ρ² + (β₀ − β)²) for β ≥ 0. Its derivative vanishes where (β₀ − β)/√(ρ² + (β₀ − β)²) = hi_c/R, that
+is at β₀ − β = ρ·hi_c/√(R² − hi_c²), and there √(ρ² + (β₀ − β)²) = ρR/√(R² − hi_c²), so g = β₀hi_c − ρhi_c²/√(R² −
+hi_c²) + ρR²/√(R² − hi_c²) = β₀hi_c + ρ√(R² − hi_c²). The condition hi_c < u* is β₀²(R² − hi_c²) > ρ²hi_c², which is β
+> 0.
 (b) Write x = âm̂ + u′p̂′ + x″ with x″ orthogonal to m̂ and p̂′. Then ‖x″‖² ≤ w² − u′², p̂·x = c₀â + s₀u′, and
 q·x = (q·m̂)â + b′u′ + q″·x″ ≤ (q·m̂)â + b′u′ + ρ″√(w² − u′²). The table's constraint is u′ ∈ [(lo_c − c₀â)/s₀,
 (hi_c − c₀â)/s₀]. The right side is concave in u′ with its maximum at b′w/√(b′² + ρ″²), and it is attained by x″
@@ -473,8 +480,9 @@ anchor, the query's nearest anchor used. Rows not certified out (upper bounds on
 | 0.45; 0.59 (clusters overlap) | 0.01% | 98.4% | 95.0% | 93.4% | not run | 100% → 100% |
 | | 0.1% | 99.5% | 98.5% | 98.1% | not run | 100% → 100% |
 
-Where Part II decides most rows, the sharp form leaves 26% to 40% fewer of the rest and three values of β recover
-nearly all of it. Where Part II decides almost nothing it still decides almost nothing. The data is synthetic, and the
+The rows counted are non-matching rows. Where Part II decides most rows, the sharp form leaves 26% to 40% fewer of
+the rest (a third seed of the second shape gave 36% and 37%), and three values of β recover nearly all of it. Where
+Part II decides almost nothing the sharp form removes under 2% of the rest. The data is synthetic, and the
 real figures of chapter 1, §1.7 (13.8 / 23.2 / 47.8 / 84.2% undecided for item queries with the table) lie between
 the two regimes, so the gain on real data is not known. For OOD queries β₀ is small and no gain is expected.
 
@@ -502,10 +510,11 @@ The brief asks for the certificate in the language of a dual pair of normed spac
 ever beats the geometric-mean metric. `program/floors/CLAIMS.md` §§9 to 12 (B1 to B4, with a referee's report, not yet
 in the chapters) answers most of it:
 
-- B2a, B2b: for Gaussian Δ and r, and for scale mixtures of Gaussians (B2c), no norm with its dual, and no bound of
-  product form a(Δ)·b(r), has a smaller mean or a smaller root-mean-square than the M-ellipsoid, M = Σ_Q⁻¹ # Σ_R. The
-  argument is M·M* ≥ 1 after the change of variables that makes the two laws one. This also settles chapter 1's
-  Editor's query 1: in the Gaussian model the dual pair does minimise the mean width itself.
+- B2a, B2b: for Gaussian Δ and r, no norm with its dual, and no bound of product form a(Δ)·b(r), has a smaller
+  root-mean-square or a smaller mean than the M-ellipsoid, M = Σ_Q⁻¹ # Σ_R; B2c extends the statement for norms to
+  scale mixtures of Gaussians. The argument is M·M* ≥ 1 after the change of variables that makes the two laws one.
+  This also settles chapter 1's Editor's query 1: in the Gaussian model the dual pair does minimise the mean width
+  itself.
 - The counter-example for laws far from elliptical is there too: offsets on ±e₁, ±e₂ against residuals on
   ±(e₁ ± e₂)/√2, where ℓ₁ against ℓ_∞ certifies 1/√2 and every ellipsoid certifies 1.
 - B4a: several stored norms are an intersection of bodies and the bound an infimal convolution. B4b: one metric for a
@@ -552,10 +561,10 @@ bound by the best value, or by two or three values. State the sorted range once,
 serves cosine, Euclidean distance and hyperbolic distance.
 
 **Statements.** Theorem K and Proposition S, both [proved, unrefereed] above. Target for a referee: Proposition S (b)
-restated for the stored key and outward-rounded constants, as Lemma 1.7.4 was. A further statement, [conjecture]: with
-the j nearest anchors in place of one, the exact range of q·x on the ball cut by j slabs and the key's hyperplane is
-concave in the key (true by Theorem K) and is computable in O(j³) per cluster; each anchor's bound alone is already
-sound, and the table already holds every (anchor, cluster) pair.
+restated for the stored key and outward-rounded constants, as Lemma 1.7.4 was. An extension: with the j nearest
+anchors in place of one, the exact range of q·x on the ball cut by j slabs and the key's hyperplane is concave in the
+key by Theorem K, and it is a convex programme in j variables per cluster; each anchor's bound alone is already
+sound, and the table already holds every (anchor, cluster) pair. Whether more than one anchor pays is not known.
 
 **Why it would be new.** The mathematics is not: (a) is Schubert's inequality with an interval for x·p, and (b) is a
 two-pivot simplex bound. What is new is that the notes' own statements contain both once β is freed, that the interval
@@ -574,7 +583,7 @@ stage 2 design has only for the triangle form.
 
 **The prize.** Tied to chapter 1, §1.7, Measured: the table took the undecided share of item queries from
 30.9 / 44.8 / 72.7 / 97.7% to 13.8 / 23.2 / 47.8 / 84.2% at answers of 0.01 / 0.1 / 1 / 5%. On synthetic data the sharp
-form removes a further 26% to 40% of what the built form leaves in the regime of the first two columns and 1% to 2% in
+form removes a further 26% to 40% of what the built form leaves in the regime of the first two columns and under 2% in
 the regime of the last (§4.1). My guess for the real figures is 5% to 25% fewer candidate rows for in-distribution
 queries at answers up to 0.1%, nothing for OOD queries, and a rise in the clusters skipped by the cut alone, which
 saves the per-cluster set-up that the headroom audit ranks fourth. [conjecture]
@@ -605,8 +614,8 @@ through, natively at the key.
 **Statements.**
 
 - *Transfer.* [proved, unrefereed, cell by cell in §3.2; to be written as one theorem and refereed] Every result of
-  rows A, C, D, G, H, I and K of table 3a holds with Δ = q⁺ − αp, r the residual of x⁺, and Σ_Q, Σ_R their second
-  moments.
+  rows A, C, D, H, I and K of table 3a, and of row G when the residual has a density, holds with Δ = q⁺ − αp, r the
+  residual of x⁺, and Σ_Q, Σ_R their second moments.
 - *Keys.* [proved, unrefereed] Theorem K, with the table of cases.
 - *The cost of the lift.* [proved, unrefereed] F of the lifted problem is at most F + √(E α²·ρ̄²·Var_c ρ_x).
   [conjecture] At B bits the water-filling floor of the lifted problem exceeds the native one by at most one term
@@ -660,8 +669,9 @@ on the token rows, one threshold query per query token, and compose the certific
 - *M2, a certified centroid interaction.* [proved, unrefereed] If 𝒞(𝒟) is the set of clusters that hold a token of
   𝒟, then s(𝒬, 𝒟) ≤ Σᵢ max_{c∈𝒞(𝒟)} U_c(qᵢ), with U_c the cut's upper bound (Proposition 1.7.1, or S (a)).
   *Proof.* h_𝒟 ≤ max_c h_c. ∎ It needs only the list of clusters per document, which PLAID stores.
-- *M3, completeness.* [proved, unrefereed] Run the exact threshold query of token i at tᵢ. Then every document has
-  s(𝒬, 𝒟) ≤ Σᵢ max(h_𝒟(qᵢ) if it reached tᵢ, else tᵢ), and a document that no query returned has s < Σᵢ tᵢ. So the
+- *M3, completeness.* [proved, unrefereed] Run the exact threshold query of token i at tᵢ, and let vᵢ(𝒟) be h_𝒟(qᵢ)
+  if it returned a token of 𝒟, and tᵢ if not. Then s(𝒬, 𝒟) ≤ Σᵢ vᵢ(𝒟) for every document, and a document that no
+  query returned has s < Σᵢ tᵢ. So the
   top k are among the returned documents once Σᵢ tᵢ is at most the k-th best exact score found. *Proof.* A token row
   not returned for i scores below tᵢ. ∎ This is the threshold algorithm of Fagin, Lotem and Naor with a threshold
   query as sorted access, and it makes XTR's imputation a sound bound.
@@ -669,7 +679,9 @@ on the token rows, one threshold query per query token, and compose the certific
   3.6.1 with documents as entities, a document dropped only by Σᵢ max_x U_ℓ(i, x) < t̂, and no randomised lower bound
   used, Pr_ω[result wrong] ≤ k·n_q·L·δ. *Proof.* If the upper bounds of the n_q rows that carry the maxima of a true
   top-k document all hold, its bound is at least its score, which is at least t̂. ∎ The union is over k·n_q rows, not
-  over the token corpus: at k = 10, n_q = 32 it adds ln 320 to ln(1/δ), about 0.4 to c.
+  over the token corpus. Against a single-vector k-NN it grows by the factor n_q, which at n_q = 32 adds about
+  2·ln 32 ≈ 6.9 to c², or about 0.5 to a constant near 6 [computed from c² ≈ 2·ln(1/δ), not from chapter 3's exact
+  tails].
 - *M5, pooled offsets.* [proved, unrefereed] If one row carries the maximum for the query tokens of a set I, its
   contribution is (Σ_{i∈I} Δᵢ)·r, one pairing, and Proposition 1.2.1 and Lemma 3.2.1 apply to the summed offset, whose
   norm is at most Σ‖Δᵢ‖.
@@ -679,8 +691,8 @@ on the token rows, one threshold query per query token, and compose the certific
   given the stored scales, and chapter 3's constants for several blocks apply to the pair as to two blocks.
 - *M7, how deep each token's query should go.* [model] Minimising Σᵢ N·F̄ᵢ(tᵢ) subject to Σᵢ tᵢ fixed gives
   fᵢ(tᵢ) equal for all i: equal densities at the thresholds, not equal counts. Under Gaussian tails with log-normal
-  spreads it saves 2%, 8% and 18% of the rows over equal counts at log-spreads 0.2, 0.4 and 0.6
-  (`maxsim_alloc.py`).
+  spreads, equal counts read 1.02, 1.08 and 1.18 times the rows of that optimum at log-spreads 0.2, 0.4 and 0.6
+  (`maxsim_alloc.py`). The gain is small.
 
 **Why it would be new.** The pieces are known: interval arithmetic, the threshold algorithm, imputation in XTR,
 centroid interaction in PLAID. I found no late-interaction system whose answer is certified, and Col-Bandit
@@ -719,12 +731,16 @@ centre and pay for the curvature with a term the key bounds.
 build, then f(q, x) ∈ f(q, m) ± L(q)·d(x, m): a cluster-level bound, monotone in the stored d(x, m), so rows sorted by
 it are decided in a prefix (the form of Proposition 1.7.5). (ii) *Lipschitz gradient.* The Taylor bound of §3.2, cell
 A: the offset is ∇ₓf(q, m) − αp, every per-row result holds for it, and ½β‖r‖² is added to every half-width.
-(iii) *Kernels.* The landmark bound of §3.2. (iv) *Minimal regularity.* [proved, unrefereed] If f(q, ·) is not
-uniformly continuous on a cluster in any metric the build can store distances in, no bound from the centre exists:
-for every candidate width there are a row and a query that exceed it. This is the definition, restated; (i) is its
-converse. Target, [conjecture]: for a two-layer network f(q, x) = wᵀσ(W_q q + W_x x) with ReLU σ, the score is
-affine in x on each activation region, and a row whose prefix code places it inside one region, with a certified
-margin, has an exact affine certificate there.
+(iii) *Kernels.* The landmark bound of §3.2.
+
+*Remark* (the least regularity). A bound from the centre that holds for every row of a cluster, and narrows as the
+cluster does, is a modulus of continuity of f(q, ·) in the metric that measures the cluster. So uniform continuity in
+x, in a metric known at build, is the least a cluster-level bound needs, and a Lipschitz constant per query is the
+form in which it can be used: (i) is then the whole of Part II, and Part I needs (ii).
+
+Target, [conjecture]: for a two-layer network f(q, x) = wᵀσ(W_q q + W_x x) with ReLU σ, the score is affine in x on
+each activation region, and a row whose prefix code places it inside one region, with a certified margin, has an exact
+affine certificate there.
 
 **Why it would be new.** Lipschitz pruning is the oldest idea in metric search. The use of the gradient at the centre
 as the offset, so that the dual basis, the floors and the error law apply to a non-bilinear score, I have not seen.
@@ -802,8 +818,8 @@ projection. The result may only confirm that the ellipsoid is good enough.
 after cosine, and they change least. Chapters 2 and 3 need no change. Chapter 1 changes in Lemma 1.1.2 (two scalars,
 or one for Euclidean distance at α = 1) and in §1.7 (Theorem K in place of Lemma 1.7.3; norm buckets for inner
 products). Chapter 4 changes in one hypothesis and chapter 6 in σ_c. The repository has the Euclidean design already.
-Carry them natively at the key: the lift to the sphere keeps every proof but, on the synthetic check, costs 1.3 to 2.3
-times the candidate rows for inner products and about twice for Euclidean distance. Use the lift only where a proof
+Carry them natively at the key: the lift to the sphere keeps every proof but, on the synthetic check, costs 1.2 to 2.3
+times the candidate rows for inner products and up to 2.7 times for Euclidean distance. Use the lift only where a proof
 is wanted before the native arithmetic is re-derived, and note that it changes what "exact" means for Euclidean
 distance.
 
