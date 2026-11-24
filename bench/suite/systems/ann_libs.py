@@ -106,12 +106,23 @@ class PyNNDescent(Multi):
         numba.set_num_threads(threads)
         X = np.ascontiguousarray(self.prep.corpus(), dtype=np.float32)
         ix = pynndescent.NNDescent(X, metric="dot", low_memory=True, compressed=True, n_jobs=threads, **b)
+        # NNDescent keeps a normalised copy of its own (it copies an f32 array it is given), so this one is released
+        # before prepare(), which reorders that copy into another
+        del X
         ix.prepare()
         return ix
 
     def single_thread(self):
         import numba
         numba.set_num_threads(1)
+
+    def index_bytes(self):
+        # what the query process holds: the f32 vectors and the search graph (CSR), per build
+        tot = 0
+        for ix in self.ixs.values():
+            g = ix._search_graph
+            tot += ix._raw_data.nbytes + g.data.nbytes + g.indices.nbytes + g.indptr.nbytes
+        return tot
 
     def approx(self, q, k, p):
         ix = self.ixs[self.setting]

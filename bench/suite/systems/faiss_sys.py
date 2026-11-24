@@ -199,7 +199,9 @@ class FaissIVFPanorama(FaissBase):
 class FaissIVFPQfs(FaissBase):
     """faiss IVF-PQ fast scan with a flat refine, as ANN-Benchmarks' faiss-ivfpqfs and VIBE's ivfpqfs(faiss):
     index_factory "IVF{nlist},PQ{d/2}x4fs" (inner product) under IndexRefineFlat; the grid's nprobe and k_factor (the
-    refine reranks k x k_factor candidates on the f32 vectors). Unfiltered only, as in the public suites."""
+    refine reranks k x k_factor candidates on the f32 vectors). Unfiltered only, as in the public suites.
+    params nlist "by-n": the power of two nearest 4 sqrt(N), trained on max(200,000, 40 nlist) rows; refine "f16": the
+    refine reranks on f16 vectors (IndexRefine over IndexScalarQuantizer QT_fp16), half the memory of the flat one."""
     name = "faiss-ivfpqfs"
     types = ("approx",)
     filters = False
@@ -209,21 +211,29 @@ class FaissIVFPQfs(FaissBase):
         X = self.prep.corpus()
         N, d = X.shape
         nlist = self.params.get("nlist", 1024)
+        if nlist == "by-n":
+            nlist = int(2 ** round(np.log2(4 * np.sqrt(N))))
+        ntrain = min(N, max(200_000, 40 * nlist))
         self.base = f.index_factory(d, f"IVF{nlist},PQ{d // 2}x4fs", f.METRIC_INNER_PRODUCT)
-        self.base.train(_train_sample(X))
-        self.ix = f.IndexRefineFlat(self.base)
+        rng = np.random.default_rng(1)
+        self.base.train(np.ascontiguousarray(X[np.sort(rng.choice(N, ntrain, replace=False))], dtype=np.float32))
+        self.refine = self.params.get("refine", "flat")
+        if self.refine == "f16":
+            self.rix = f.IndexScalarQuantizer(d, f.ScalarQuantizer.QT_fp16, f.METRIC_INNER_PRODUCT)
+            self.ix = f.IndexRefine(self.base, self.rix)
+        else:
+            self.ix = f.IndexRefineFlat(self.base)
         _add(self.ix, X)
-        return dict(nlist=nlist, pq=f"PQ{d // 2}x4fs")
+        return dict(nlist=nlist, pq=f"PQ{d // 2}x4fs", refine=self.refine, train=ntrain)
 
     def index_bytes(self):
-        return self.prep.N * (self.prep.d * 4 + self.prep.d // 4)
+        return self.prep.N * (self.prep.d * (2 if self.params.get("refine") == "f16" else 4) + self.prep.d // 4)
 
     def approx(self, q, k, p):
         sp = self.faiss.IndexRefineSearchParameters(
             k_factor=float(p["k_factor"]), base_index_params=self.faiss.SearchParametersIVF(nprobe=p["nprobe"]))
         _, I = self.ix.search(self._q(q), k, params=sp)
         return I[0][I[0] >= 0]
-
 
 class FaissFlatMmap(FaissBase):
     """The scan baseline under a memory cap: IndexFlatIP (or, with params storage "f16", IndexScalarQuantizer QT_fp16,

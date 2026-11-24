@@ -199,7 +199,9 @@ python3 -I bench/suite/run.py compare --datasets inaturalist-resnet-2048-cosine 
 ```
 
 Results: `results/compare/` (all eight datasets, 2026-11-22, a Ryzen 9 5900X under WSL2, AVX2 without AVX-512; timing on core 11 with its
-sibling 10 idle, builds on cores 0-7), with vexact at 7510c55. Not run: qsgngt, which ANN-Benchmarks installs as a
+sibling 10 idle, builds on cores 0-7). The vexact rows were rerun on 2026-11-23 with the bindings and library at liminal's
+ce07b42 (branch claude/sleepy-gauss-oxn4mm, the approximate k-NN speed-up), on the same fits and machine; the other
+systems' rows are from 2026-11-22. Not run: qsgngt, which ANN-Benchmarks installs as a
 prebuilt wheel and binaries from a third-party repository with no source. The iNaturalist cells of faiss HNSW and
 IVF-Panorama under region-1, and of IVF-PQ fast scan, were rerun after their grids were widened; every other cell is
 from one run per dataset.
@@ -353,6 +355,143 @@ capped runs built in memory, then moved the vectors to a file).
   by-n rule reaches from about 32M.
 - `fit.py` fits its k-means on a 200,000-row sample, whatever N.
 - Build memory above 3M is unmeasured (`rust/REPORT_SCALING.md` stops there).
+
+## How query time grows with N (`scale-size`, `scale-size-test`)
+
+Speed only, unfiltered: how each system's time per query grows as the corpus goes from half a million rows to ten
+million, all in memory on one machine. The answer is in `results/scale-size/REPORT.md` and `scale_size.png`.
+
+**Sizes.** One population, the first 10 parts of LAION-400M (9,646,707 rows: some parts are shorter than 1,000,448),
+taken by `prep_scale.py` exactly as the scale suite takes its sizes: 5%, 10%, 20%, 50% and 100% of every part's rows,
+nested and stratified by part, so `laion-p10-500k`, `-1m`, `-2m`, `-5m` and `-10m` hold 482,332, 964,673, 1,929,345,
+4,823,354 and 9,646,707 rows (the names round). Each size is its own f16 file, 17.9 GB in all.
+
+**Queries.** 200 in one set: queries 0-99 are text embeddings of part 0 (out of distribution, as VIBE's laion and the
+scale suite), queries 100-199 image embeddings of part 10, outside the population (in distribution). `meta.json`
+records the kind of each (`query_kinds`) and the rows they came from (`query_source`); the plot and the report split
+every figure by kind, so each is a median over 100 queries. The truth for all 200 comes from the same streaming pass
+as the scale suite's (top 100, k-NN boundaries, thresholds at 0.01% and 1%); on the 50k test set it agrees exactly
+with a brute-force f64 top 10, and every threshold answers its share. vexact's learn sample is mixed to match the
+queries: 50,000 other text rows of part 0 and 50,000 other image rows of part 10 (none of them a query).
+
+**Recall and duplicates.** LAION holds many exact duplicate images. Where bit-identical vectors straddle the 10th
+place, the truth's choice among them is arbitrary, and on the 20k test set it alone held every system below recall
+0.997. At scale, approximate recall therefore counts a returned item as found when its stored vector is bit-identical
+to a truth item that was not returned, matched one to one (`runsys.py`, `duplicate_hits`; it applies to the `scale`
+suites too). Exact k-NN's `nonmatch` is unchanged: items differing from the streaming truth are examined in
+`scale_diffs.csv` as before.
+
+**Systems** (`suites.py`, `size_suite`):
+
+- **vexact** in memory (not disk mode): fitted here by `fit.py --basis dual --query-sample learn.npy` on 8 threads,
+  as the adapter does when no `fit_from` is given, then encoded; exact k-NN (k = 10), threshold (0.01% and 1%) and
+  approximate k-NN over the compare suite's psi grid (1.5 to 9). The queries run on the saved index reopened after the
+  encode (`reopen`: `vexact_py.Index` on the directory again, which takes `v2::open`, mapping the saved index and
+  encoding nothing, as any later process does), not on the index the encode (`v2::rebuild`) left in the process: at
+  9.65M that one crashed twice, a segfault in `vexact::v2::q::run_cluster` (an out-of-bounds 32-byte AVX2 read, at
+  offsets 0x24c606 and 0x24abf1 of the bindings built from liminal ce07b42), once in the 1% threshold cell and once in
+  exact k-NN, while the reopened index ran the whole sequence (exact, then both thresholds, 5 repetitions of 200
+  queries each) twice without a fault. The library is not changed here; the fault is flagged for it. The fit and
+  saved index live in the work directory and are removed after each size's run.
+- **faiss HNSW** over f16 (`IndexHNSWSQ` QT_fp16) at every size, M 16, efConstruction 200, ef 10 to 16,384.
+- **faiss IVF-PQ fast scan**: the compare suite's `PQ{d/2}x4fs`, but the refine reranks on f16 vectors
+  (`IndexRefine` over `IndexScalarQuantizer` QT_fp16, not `IndexRefineFlat`), so the 10M index is half the size;
+  nlist the power of two nearest 4 sqrt(N) (2,048, 4,096, 4,096, 8,192, 16,384), trained on max(200,000, 40 nlist)
+  rows; nprobe 1 to 4,096 (faiss caps it at nlist) by k_factor 4, 16, 64 and 256. At 9.65M (nlist 16,384) recall
+  0.99 first comes at nprobe 4,096.
+- **pynndescent**: the compare suite's NN-40 and NN-80-accurate graphs over an f32 copy of the vectors in memory,
+  each build in a process of its own (`split_builds`; its rows carry the build as `setting`). NNDescent copies an f32
+  array it is given (to normalise it) and `prepare()` reorders that copy into another, so the adapter releases its own
+  f32 array before `prepare()`. Its build still peaks at about 6 GiB per million rows (34 GiB at 4.82M): at 9.65M both
+  builds were stopped by the OOM killer under the 40 GiB cap about two minutes in (the adapter's f32 array and
+  NNDescent's normalised copy are 18 GiB each, and the build peaks well above both); the machine has 47 GiB, so they
+  are recorded as `does not fit`.
+
+Approximate k-NN for all four; exact and threshold for vexact only. The protocol is the compare suite's: one query at
+a time on core 11, 5 repetitions, a query's figure the median of its 5, a cell's the median over the kind's queries;
+builds on cores 0-7. Each system's process runs under `systemd-run --user --scope -p MemoryMax=40G
+-p MemorySwapMax=2G` (the suite's `mem_max` and `swap_max`): an OOM kill is recorded as `does not fit` in
+`builds.csv`. A process still running after 6 hours (`timeout_h`) is stopped by pid and recorded as `not run`.
+`builds.csv` holds each build's time, peak RSS (with vexact's fit.py; it includes the pages of the memory-mapped
+corpus a build reads, about 1 GiB per million rows), the index's size, and in `detail` the process's memory after the
+build: `rss_after_build_gib` (VmRSS), `anon_after_build_gib` (RssAnon) and `held_after_build_gib` (anonymous memory
+plus the resident pages of files mapped from the system's work directory, such as vexact's saved index: what the index
+holds in memory, without the mapped corpus).
+
+Results: `results/scale-size/` (2026-11-23, a Ryzen 9 5900X under WSL2, 47 GiB, AVX2; the bindings and library at
+liminal ce07b42). Every cell is from one run, except that vexact ran at every size again on its reopened index (and
+twice at 9.65M, both complete); faiss IVF-PQ at 0.48M again on the grid widened to nprobe 4,096; and faiss HNSW and
+IVF-PQ at 0.48M to 1.93M, and pynndescent at 0.48M and 0.96M, again so that their builds record the memory they hold
+and pynndescent's peak without the adapter's copy. On the same build, the reopened index's exact k-NN took the same
+time as the freshly encoded one's (4.82M: 81.4 ms both; 9.65M: 148.5 against 146.1 ms over all 200 queries).
+
+`plot_scale.py` draws `scale_size.png` (log-log, rows against ms per query; per kind: approximate k-NN at recall 0.9,
+0.95 and 0.99, the fastest grid point whose mean recall over that kind's queries reaches the target, a gap and a
+hollow marker at the best point where it does not; and vexact's exact and threshold queries) and writes `REPORT.md`
+with the same numbers, the log-log slope from the smallest size to the largest, and the builds.
+
+```bash
+export SUITE_DATA=...                                  # about 18 GB for the corpora, 23 GB more during the 10M run
+python3 -I bench/suite/run.py scale-size-test --stages prep,run --core 11 --build-cores 0-7   # 20k and 50k, 3 GB download
+python3 -I bench/suite/plot_scale.py bench/suite/results/scale-size-test scale-size-test
+python3 -I bench/suite/run.py scale-size --stages prep                # 12 parts downloaded one at a time, about 30 min
+python3 -I bench/suite/run.py scale-size --stages run --core 11 --build-cores 0-7 --datasets laion-p10-500k
+python3 -I bench/suite/plot_scale.py                                  # results/scale-size/
+```
+
+### Why LIMINAL's approximate query time grows with N
+
+Two experiments on the same corpora and queries (2026-11-23, same machine and library).
+
+**A fixed cluster size (`scale-size-pc2000`).** fit.py's default cluster size grows with N above 2M rows (4,000 at
+4.82M, 8,000 at 9.65M). The suite `scale-size-pc2000` refits LIMINAL at 4.82M with 2,000 items per cluster and at
+9.65M with 2,356, the fewest that keep the clusters within the 4,096 the library encodes without anchors (at 2,000 it
+would have 4,823, and the encode refuses: "a K x K support table would take 0.2 GB"); groups stay by N. The adapter
+takes `per_cluster` (and `groups`) and raises a cluster size that would pass that limit. Below 2M the default fit
+already has 2,000 per cluster, so its rows serve. `scale_size.png` draws this LIMINAL dashed, and `REPORT.md` adds its
+rows and a table interpolated between psi grid points (the grid's steps move single cells by up to half). Interpolated,
+0.48M to 9.65M: image queries at recall 0.95 go from 0.172 to 0.612 ms with fixed clusters against 0.893 ms by default
+(slope 0.42 against 0.55), and at 0.99 from 0.515 to 1.87 against 3.59 ms (0.43 against 0.65); text queries gain at
+0.9 (0.77 against 0.95 ms) and 0.99 (8.35 against 13.8 ms) but not at 0.95 (1.85 against 1.79 ms). Exact k-NN and
+threshold queries do not change.
+
+**B where a query's time goes (`profile_size.py`, `profile_size_report.py`).** At each index's psi for recall 0.95
+(the suite's own pick), per query: what `explain_approx` reports (clusters priced and read, groups set up, rows
+touched, rows past the deterministic levels, stored vectors read) and the library's own time-stamp-counter slots
+(`profile_approx`, which the installed bindings already have; nothing rebuilt), grouped into phases. Results:
+`results/scale-size/profile/REPORT.md` and one CSV per index. On the index path every row of a cluster read is scored
+at the first level, so the rows touched are the clusters read times their size, and the time follows the rows touched.
+From 0.48M to 9.65M by default, image queries read 3.4 times the clusters (8.4 to 28.9), each 4 times the size, so 14
+times the rows (18k to 265k), and the per-row work grows from 38% to 56% of the query; text queries read about as many
+clusters (47 to 50) and 4 times the rows. With fixed clusters at 9.65M, image queries read 39 clusters and 117k rows.
+The centre scores, the order, group setup and per-cluster setup take 2 to 11% each. The profiler's own cost inflates
+the profiled times (by up to 2 times on text queries), so the phase shares are approximate.
+
+### Threshold queries with a fixed answer size (`scale-size-count`)
+
+With a fixed share of the corpus the threshold is the same quantile at every N, so the answer, and its work, grows
+linearly. `scale-size-count` asks LIMINAL (default fit, reopened index, the same protocol) for 1,000, 25,000, 50,000,
+100,000 and 500,000 rows at every size: each query's threshold is the midpoint between its m-th and (m+1)-th
+similarity, from `prep_scale.add_counts` (a second streaming pass over the stored corpus with the prep's own products,
+written to `thresholds_counts.npy`; it reproduces `thresholds.npy` at the shares to 2.4e-7). A count the corpus does
+not exceed (500,000 at 0.48M) is not applicable and not run. The answers have the size asked for (the median over
+queries exactly; single queries up to a tenth either way where exact-duplicate vectors tie at the threshold).
+`results/scale-size-count/` holds `scale_size_count.png` and `REPORT.md`, with the fixed-share lines for comparison.
+The slopes are 0.73 to 0.89 (text) and 0.74 to 0.76 (image), against 0.90 to 0.97 for fixed shares: the time still
+grows nearly linearly, so most of a threshold query's work at these sizes does not depend on its answer. Twice a run
+stage segfaulted in the library (`vexact_py.abi3.so` at 0x24abb8 and 0x24ac31, beside the earlier 0x24abf1 and
+0x24c606) on the reopened index, at 0.48M and 4.82M; both ran clean when repeated, so `reopen` makes the fault rarer
+but does not avoid it.
+
+```bash
+python3 -I bench/suite/run.py scale-size-pc2000 --stages run --core 11 --build-cores 0-7 --systems vexact
+python3 -I bench/suite/plot_scale.py                                  # adds the dashed line to results/scale-size/
+python3 -I bench/suite/profile_size.py laion-p10-10m DIR/index results/scale-size/profile/laion-p10-10m-default.csv --core 11
+python3 -I bench/suite/profile_size_report.py                         # results/scale-size/profile/REPORT.md
+python3 -I bench/suite/run.py scale-size-count --stages prep          # thresholds_counts.npy for every size
+python3 -I bench/suite/run.py scale-size-count --stages run --types threshold --core 11 --build-cores 0-7
+python3 -I bench/suite/plot_scale.py bench/suite/results/scale-size-count scale-size-count
+```
 
 ## Status
 
