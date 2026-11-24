@@ -42,16 +42,16 @@ otherwise. Local symbols are in §11.
    not a cap (two exact counter-examples; the cap that holds for any dependence is R₁ ≤ h·R); part 3 is a correct
    computation in a model that is neither model T nor model C, and its gain grows as exp(c·√ln N), which is no
    change of exponent.
-4. **The two toys do not contradict each other** (R4, §5). Proposal 03's "steering" is proposal 05's reader F4, a
-   key recomputed from the centres' statistics with the found row as the query. It gains nothing or loses in all
-   seven cells of corpus × query law that I ran (0.31 to 1.06 over both readers and their weights). Proposal 05's
-   stored lists gain on in-distribution queries of its two clumped corpora (1.34 to 1.69), do nothing on proposal
-   03's corpus in distribution, where the answer lies in 1.2 cells and there is nothing to gain, and lose on the
-   unclumped control and on OOD queries of all three corpora (0.74 to 0.95), proposal 03's included. Proposal 03 tested steering on OOD queries only. The
-   sign follows one property of the data: whether an answer row is among the nearest rows of another answer row.
-   The share of answer pairs within one another's 32 nearest rows is 0.65 to 0.87 where lists gain or have no room
-   and 0.15 to 0.31 where they lose. The cosine between answer rows does not show it: it exceeds τ_k² in all seven
-   cells, and by most where lists lose.
+4. **The two toys do not contradict each other** (R4, §5). Proposal 03's "steering" is proposal 05's reader F4, a key
+   recomputed from the centres' statistics with the found row as the query. It gains nothing or loses in all seven
+   cells of corpus × query law that I ran (0.31 to 1.06 over both readers and their weights). Proposal 05's stored
+   lists gain on in-distribution queries of its two clumped corpora (1.34 to 1.69), do nothing on proposal 03's corpus
+   in distribution, where the answer lies in 1.2 cells and there is nothing to gain, and lose on the unclumped control
+   and on OOD queries of all three corpora (0.74 to 0.95), proposal 03's included. Proposal 03 tested steering on OOD
+   queries only. The sign follows one property of the data: whether an answer row is among the nearest rows of another
+   answer row. The share of answer pairs within one another's 32 nearest rows is 0.65 to 0.87 where lists gain or have
+   no room and 0.15 to 0.31 where they lose. The cosine between answer rows does not show it: it exceeds τ_k² in all
+   seven cells, and by most where lists lose.
 5. **Chapter 6 does not forbid the gain, and proposal 01's Theorem 1.3 does not either** (R7, R8). Identity (6.3)
    holds for any law, as the proposal says (checked by exhaustive enumeration, largest error 7·10⁻¹⁶). The one
    hypothesis Theorem 6.4.2 uses beyond it is that a cluster's scores are independent of everything outside the
@@ -396,7 +396,9 @@ order's as N^0.07 to N^0.14" and builds §1.5 and §2.5 on the difference.
    (clairvoyant), where the proposal's design gives 0.34, 0.07 and 0. The same reader on the same family of corpora
    has an "exponent" of 0.07 or of 0.61 according to how the generator is scaled. In this design too the corpus
    drifts with N (the last two columns), because the three super-classes stay while the classes multiply. The
-   generator has no scaling in which N alone changes.
+   generator has no scaling in which N alone changes. The filament model in the same design, at 25k, 100k and
+   400k, gives 3,172, 9,874 and 28,184 rows for the static order, 2,799, 5,844 and 12,840 for the lists and 2,089,
+   3,321 and 4,722 for the clairvoyant order: exponents 0.79, 0.55 and 0.29, and gains of 1.13, 1.69 and 2.19.
 4. *What is stable.* In both designs, once N ≥ 50k, the lists recover a steady share of the logarithm of the
    clairvoyant gap: 0.45, 0.48, 0.48, 0.42 in mine, and 0.44, 0.46, 0.52, 0.59 (clumped) and 0.31, 0.42, 0.49, 0.46
    (filament) in the proposal's [my arithmetic]. The gain grows because the clairvoyant gap grows, and that gap
@@ -531,6 +533,9 @@ Read down the columns:
   as steering does. So proposal 05's positive result would have been negative on proposal 03's queries.
 - **The schedule is not the difference.** The list used once, after two cells, gains nearly what the list re-made
   after every read gains (1.41 / 1.47 against 1.34 / 1.69; 1.39 / 1.36 against 1.50 / 1.60).
+- **The loss on OOD queries does not depend on the size.** In the scaling runs of §3 the static order's rows
+  over the lists' are 0.81 to 1.01 on the OOD queries at recall 0.95, at every N from 25k to 400k and in both
+  models, while the same ratio in distribution grows from 1.1 to 2.2.
 - **Proposal 03's corpus has no room in distribution.** Its in-distribution answers lie in 1.22 cells (95% of a
   row's 10 nearest rows are in its own cell), the static order reaches recall 0.95 in two cells, and the
   clairvoyant order is no better. No reader can show a gain or a loss there.
@@ -685,9 +690,10 @@ proposal words its test, model T fails it.
 - *A remark on M1 itself.* I holds μ_c = q·m_c for K centres. When the centres span ℝⁿ (K ≥ n, as in the worked
   example with K = 999 and n = 768), I determines q, and for a fixed corpus every score. If the query is the only
   thing random, then "given I" nothing is, and Lemma 6.2.1's g_c = E[N_c | I] is N_c. M1 is therefore a statement
-  about what an order chooses to ignore, not a property a corpus has or lacks. A test of it must name the coarse statistic conditioned on (for instance ζ_c), and
-  Proposition 0.1 (1) should say "depends on the law only through E[N_c | the statistics the order uses]". This
-  touches chapter 6, not only the proposal, and I record it for the Editor.
+  about what an order chooses to ignore, not a property a corpus has or lacks. A test of it must name the coarse
+  statistic conditioned on (for instance ζ_c), and Proposition 0.1 (1) should say "depends on the law only through
+  E[N_c | the statistics the order uses]". This touches chapter 6, not only the proposal, and I record it for the
+  Editor.
 
 Theorem 6.20.2 is the same: its remark extends it to "any further information independent of the level-D
 increments", and a list is not. Theorem A is its extension to information that depends on the increments of a

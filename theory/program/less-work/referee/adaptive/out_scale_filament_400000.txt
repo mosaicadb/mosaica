@@ -15,3 +15,9 @@ own-cluster share of a row's 10 nearest rows 0.562
     answer pairs: mean cosine 0.617 (tau_k 0.594, product law tau_k^2 0.355); rank of one answer row among another's neighbours: median 1833 = 183.3 k; share within its 8 nearest 0.082, within its 32 nearest 0.184
     coverage of the answer's other clusters from the first answer row found, J = 8: its list names 1.46 clusters and covers 0.120; as many further static clusters cover 0.102; as many clusters by the centre key of the found row cover 0.069   [list/static 1.18]
     coverage of the answer's other clusters from the first answer row found, J = 32: its list names 4.26 clusters and covers 0.199; as many further static clusters cover 0.212; as many clusters by the centre key of the found row cover 0.147   [list/static 0.94]
+    reader     par     rows to mean recall .90 / .95     static rows over this reader's     recall at 3% / 5% of rows (minus static)
+    static    0           46142     60345             1.00   1.00                 0.614 (+0.000)  0.730 (+0.000)
+    clair     0            6319      7345             7.30   8.22                 0.998 (+0.384)  1.000 (+0.270)
+    rowlist   1           52176     66723             0.88   0.90                 0.542 (-0.073)  0.684 (-0.045)
+    oracle    1000        49734     62783             0.93   0.96                 0.565 (-0.050)  0.697 (-0.033)
+total 596s

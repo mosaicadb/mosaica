@@ -7,6 +7,7 @@ model C, thA 0.3, thB 0.15, h 2, N 1e+06, recall 0.9; expected targets 9.989 (sh
   static, key A_i + +0.20 * (best mate's parent):          94,033 leaves   (1.106 of the plain static rule)
   static, key A_i + +0.50 * (best mate's parent):         142,372 leaves   (1.675 of the plain static rule)
   told every B_g, key A_i + B_g (not a reader of model C):     20,026 leaves   <- should equal B_leaf(r; thA + thB)
+  told every B_g, sharper sample (2e+08 leaves, the top 4% kept; expected targets normalised to 10):     20,606 leaves   (B_leaf(0.9; 0.45) = 20,735 by quadrature)
 model C, thA 0.3, thB 0.15, h 3, N 1e+06, recall 0.9; expected targets 9.989 (should be 10); 2.0e+06 clumps sampled
   static, key A_i (the rule of Theorem 6.20.2):              85,021 leaves
   static, key A_i + -0.50 * (best mate's parent):         124,136 leaves   (1.460 of the plain static rule)
@@ -16,3 +17,4 @@ model C, thA 0.3, thB 0.15, h 3, N 1e+06, recall 0.9; expected targets 9.989 (sh
   static, key A_i + +0.20 * (best mate's parent):          91,166 leaves   (1.072 of the plain static rule)
   static, key A_i + +0.50 * (best mate's parent):         123,913 leaves   (1.457 of the plain static rule)
   told every B_g, key A_i + B_g (not a reader of model C):     24,213 leaves   <- should equal B_leaf(r; thA + thB)
+  told every B_g, sharper sample (2e+08 leaves, the top 4% kept; expected targets normalised to 10):     20,581 leaves   (B_leaf(0.9; 0.45) = 20,735 by quadrature)

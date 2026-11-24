@@ -159,13 +159,48 @@ def open_index(path):
     return pyliminal.Index(path, core=None)  # the process is already pinned to core 3 (taskset)
 
 
-def counts(paths):
+def counts(paths, concurrent=False):
+    """concurrent: run beside this harness's builds (counts do not depend on load), stopping the builds (SIGSTOP)
+    only while an index's first open times its cost constants."""
+    if concurrent:
+        counts_(paths, pause=True)
+        return
     wait_free(BUILD_LOCK, "a build")
     with Lock(TIME_LOCK):  # the first open times the cost constants: no build of ours may run meanwhile
         counts_(paths)
 
 
-def counts_(paths):
+def build_pids():
+    out = []
+    for d in os.listdir("/proc"):
+        if d.isdigit() and int(d) != os.getpid():
+            try:
+                cl = open(f"/proc/{d}/cmdline", "rb").read().replace(b"\0", b" ").decode()
+            except OSError:
+                continue
+            if IDX in cl and ("fit" in cl or "--rebuild" in cl) and "counts" not in cl:
+                out.append(int(d))
+    return out
+
+
+def open_first(p, pause):
+    """Open an index; if its cost constants are not cached yet and `pause`, stop this harness's builds meanwhile."""
+    import signal
+    if not pause or os.path.exists(os.path.join(p, "compute-constants.txt")):
+        return open_index(p)
+    pids = build_pids()
+    for q in pids:
+        os.kill(q, signal.SIGSTOP)
+    try:
+        time.sleep(2)
+        log("constants timed with builds stopped:", pids)
+        return open_index(p)
+    finally:
+        for q in pids:
+            os.kill(q, signal.SIGCONT)
+
+
+def counts_(paths, pause=False):
     for p in paths:
         p = idx_path(p)
         out = os.path.join(p, "counts.json")
@@ -173,7 +208,7 @@ def counts_(paths):
             log("have", out)
             continue
         b = json.load(open(os.path.join(p, "build.json")))
-        ix = open_index(p)  # the first open times and caches the cost constants (compute-constants.txt) on core 3
+        ix = open_first(p, pause)  # the first open times and caches the cost constants (compute-constants.txt) on core 3
         res = dict(index=os.path.basename(p), K=ix.clusters, N=ix.n, measured_costs={k: v for k, v in ix.measured_costs.items()},
                    kinds={})
         for kind in kinds_of(b["data"]):
@@ -417,6 +452,7 @@ def main():
         s.add_argument("--passes", type=int, default=3)
     c = sub.add_parser("counts")
     c.add_argument("idx", nargs="+")
+    c.add_argument("--concurrent", action="store_true")
     t = sub.add_parser("time")
     t.add_argument("idx", nargs="+")
     t.add_argument("--passes", type=int, default=3)
@@ -431,7 +467,7 @@ def main():
     if a.cmd == "build":
         build(a)
     elif a.cmd == "counts":
-        counts(a.idx)
+        counts(a.idx, a.concurrent)
     elif a.cmd == "time":
         p = time_arms(a.idx, a.passes, a.out, a.tol, a.max_redo)
         txt, _ = summarise(p, a.baseline)

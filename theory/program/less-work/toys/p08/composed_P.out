@@ -1,0 +1,14 @@
+model P seed 0: N=200000 n=64 K1=100; parents' share theta_c=0.863
+  parents: rows to recall 0.9: centre order 2,445; mu+psi*sigma 2,445; B_leaf(theta_c) 97
+
+ F=16 cells a parent (about 125 rows)
+  free cells, exact means : share 0.938 | rows .9: key only 679 (x3.60 fewer than parents' centre order), with exact spread 666 (x3.67) | B_leaf ratio predicts x3.01
+  free cells, leave-out   : rows .9 key only 695 (x1.02 of exact means); with leave-out spread 695 (x1.04 of exact mean and spread; x3.52 fewer than parents); mean shift of an answer cell's key 0.04 sd of the offsets' scores
+  free cells, noisy key   : rho_e=0.25: rows 946, keeps 0.74 of the log gain (model 0.78); rho_e=1.0: rows 1,289, keeps 0.50 of the log gain (model 0.47); rho_e=4.0: rows 1,864, keeps 0.21 of the log gain (model 0.19)
+  composed, G= 1, pooled spread per (group, codeword): rows .9 1,766 (x1.38 fewer than parents with spread)
+  composed, G= 1          : membership share 0.929, key share 0.895, heterogeneity 0.033, lambda 0.43 | rows .9: composed key 1,766 (x1.38), same cells exact mean 1,135 (x2.15); composed key + parent's spread 1,766 (x1.38), exact mean + exact spread 1,079 (x2.27) | B_leaf at key share predicts x1.56
+  composed, G=10, pooled spread per (group, codeword): rows .9 1,323 (x1.85 fewer than parents with spread)
+  composed, G=10          : membership share 0.928, key share 0.918, heterogeneity 0.009, lambda 0.73 | rows .9: composed key 1,336 (x1.83), same cells exact mean 1,173 (x2.08); composed key + parent's spread 1,336 (x1.83), exact mean + exact spread 1,115 (x2.19) | B_leaf at key share predicts x2.19
+
+ F=64 cells a parent (about 31 rows)
+  free cells, exact means : share 0.953 | rows .9: key only 335 (x7.31 fewer than parents' centre order), with exact spread 301 (x8.12) | B_leaf ratio predicts x3.87
