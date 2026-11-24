@@ -6,11 +6,9 @@ it: a bound that can never fail must cover the error's worst direction. After 32
 chapter asks how narrow such an interval can be, and how the failure probabilities of many intervals add up to the
 guarantee of chapter 0: Pr_ω[S(t) ⊆ R ⊆ S(t − d)] ≥ 1 − ε for the whole answer.
 
-**What a randomised level stores.** The error the deterministic prefix leaves is split into four blocks. A row's block
-y_j is multiplied by a rotation R_j drawn from ω under the Haar measure (the uniform law on rotations), and the rotated
-vector R_j y_j is coded: the row stores a codeword ō_j and a few scalars, namely ‖y_j‖, the estimator's scale κ_j and
-tan φ_j, with φ_j the angle between ō_j and R_j y_j. The query rotates its own offset Δ_j by the same R_j and reads an
-estimate of Δ_j·y_j from the code (§3.1).
+**What a randomised level stores.** A row's block y_j of the error the deterministic prefix leaves is multiplied by a
+rotation R_j drawn from ω under the Haar measure (the uniform law on rotations), and R_j y_j is coded as a codeword ō_j
+with a few scalars: ‖y_j‖, the estimator's scale κ_j and tan φ_j, φ_j being the angle between ō_j and R_j y_j (§3.1).
 
 **Why the rotation helps.** The decoded estimate ŷ_j = κ_j·R_jᵀō_j is scaled so that its component along y_j is exact.
 Its error E_j is therefore orthogonal to y_j, and its length A_j = ‖y_j‖·tan φ_j is stored. Its direction is uniform on
@@ -19,28 +17,25 @@ the Haar law (Lemma 3.1, figure 3.1). For a query offset fixed independently of 
 then A_j·‖P_{y⊥}Δ_j‖ times one coordinate U_j of a uniform unit vector in ℝ^(d_j), with d_j = n_j − 1: a law known
 exactly, with variance 1/d_j.
 
-![Figure 3.1: the coding error of one block, and the intervals it allows (d = 255, one-sided δ = 2.5·10⁻¹⁹)](fig/3-error-law.svg)
+![Figure 3.1: the coding error of one block, and the intervals it allows (d = 255; one-sided δ = 2.5·10⁻¹⁹, that is N = 10⁹, L = 4)](fig/3-error-law.svg)
 
 **From the law to an interval.** The level's error is Σ_j a_j U_j, with standard deviation at most sd (chapter 0,
 §0.5). An interval of half-width c·sd about the estimate fails on a given side with probability at most δ once c is
 large enough that T(a; c·sd) ≤ δ. A bound that never fails needs √d_j·sd for one block, the length of the error times
-‖Δ_j‖. The randomised interval needs about 7 to 9 sd, so at a million rows it is 1.4 to 2 times narrower on the
-index's blocks (√d_j = 9.7 to 16.9), and the gain grows with the block.
+‖Δ_j‖. The randomised interval needs about 7 to 8 sd at a million rows (6.93 and 7.96, §3.9), so on the index's blocks
+(√d_j = 9.75 to 16.9) it is 1.4 to 2.1 times narrower, and the gain grows with the block.
 
 **From events to the answer.** Each (row, level) pair whose interval is used is one event, and a wrong answer needs some
 event to fail on its harmful side (Proposition 3.9). The union bound then gives the answer-level guarantee with
 δ = ε/(number of events). For exact k-nearest-neighbour (k-NN) queries only the upper bounds of the k true neighbours
-count, k·L events (Theorem 3.10). For a threshold set every row that reaches a randomised level counts, and the index
-takes δ = ε/(N·L) one-sided (Theorem 3.13, §3.9). Because the tail falls like exp(−c²/2) or faster, the union over N
-rows costs about 2·ln N in c²: against a single row it adds 1.3 to 1.8 to c at a million rows (figure 3.2). Two
-limits frame this: the probability is over ω for a query fixed before ω is drawn (§3.4), and no per-item rule escapes
-the union over N except by making its failures fall together on a few seeds (§3.6a).
+count, k·L events (Theorem 3.10). The index's k-NN loop also certifies from lower bounds and pays N·L (Theorem 3.23
+(iii), §3.9). For a threshold set every row that reaches a randomised level counts, and the index takes δ = ε/(N·L)
+one-sided (Theorem 3.13, §3.9). Because the tail falls like exp(−c²/2) or faster, the union over N rows costs about
+2·ln N in c²: against a single row it adds 1.3 to 1.8 to c at a million rows (figure 3.2). Two limits frame this: the
+probability is over ω for a query fixed before ω is drawn (§3.4), and no per-item rule escapes the union over N except
+by making its failures fall together on a few seeds (§3.6a).
 
 ![Figure 3.2: the constant against the number of events in the union [computed from the exact tail of §3.3]](fig/3-union-constant.svg)
-
-**The parts.** §3.1 to §3.3 give the law and its tails; §3.4 says what a probability over ω promises; §3.5 to §3.6a
-give the guarantees and the events they pay for; §3.7 to §3.9 compute the constants, measure them and record those the
-index uses; and §3.7a bounds from below what any rule in a natural class must pay in one block.
 
 **Map of results.**
 
@@ -60,11 +55,10 @@ index uses; and §3.7a bounds from below what any rule in a natural class must p
 | §3.9 | Which constants does the index use? | a description; the rule for N |
 | §3.10 | Prior work | |
 
-Results are numbered in the order they entered the chapter, so results 3.25 to 3.50 sit in the lettered sections
-and in the second half of §3.4. R1 to R10 are the results of the third constants pass, and Theorems 3.18 to 3.24 carry
-both names. Unless a passage says otherwise, "the index" is chapter 0's (1M BioCLIP-2, n = 768), ε = 10⁻⁹, and a
-"one-sided" budget is δ = ε/(N·L) on the harmful side of each event only, while "two-sided" is δ = ε/(2NL) per side,
-which the code used before the third pass. The symbols this chapter adds are listed at its end. Chapter 1 treats the
+R1 to R7 are Theorems 3.18–3.23 and Proposition 3.24, R8 is Theorem 3.12, and R9 and R10 are unnumbered statements in
+§3.7; the other source names are listed at the end of the chapter. Unless a passage says otherwise, "the index" is
+chapter 0's (1M BioCLIP-2, n = 768), ε = 10⁻⁹, and a "one-sided" budget is δ = ε/(N·L) on the harmful side of each event
+only, while "two-sided" is δ = ε/(2NL) per side, which the code used before the third pass. Chapter 1 treats the
 deterministic levels in front of these, and chapter 5 the approximate mode that reuses their intervals.
 
 ## 3.1 What a randomised level stores
@@ -230,7 +224,10 @@ large blocks and is unusable from depth 4. Accumulating the product naively in f
 4.3 / 59% at n_j = 768 and depths 1 / 4 / 8, so the product must be accumulated in f64, in exact integers, or in blocked
 f32 sums with the kernel's bound as corrected in repair 4 and against the vector of repair 3 (As built).
 
-Read with repairs 1 and 2: f32 on the query side is free at every block size and depth, whether through Proposition
+The kernel carries such allowances in a **slot**: `ekw`, its per-block allowance for the f32 cast of the rotated
+weights, which the level kernel multiplies by the decoded κ. The **slot form** of the allowance is √n_j·ρ_R,j·‖Δ_j‖
+carried there, and dk_j is the relative rounding of the decoded κ_j (As built, repairs 1 and 2). Read with those
+repairs: f32 on the query side is free at every block size and depth, whether through Proposition
 3.25's form or the slot; it halves the bytes (4.97 MB at n = 2,048). int16 quarters them (2.48 MB) and costs under 0.3%
 of the random term up to depth 4 in Proposition 3.25's form, or 0.4 to 0.7% at depth 4 and 6 to 13% at depth 8 in the
 slot form. The slot form is valid only when its term carries repair 1's factor (1 + dk_j). Nothing was timed.
@@ -330,7 +327,8 @@ as tight.
 (λ²/(2m))^i/i!. Blocks use independent rotations, so by Lemma 3.1 the U_j are independent given the A_j. Apply
 Chernoff. ∎
 
-This is the constant 9.33 the index used before the third pass (§3.7). The series matches Monte Carlo at m = 5 and 30
+This bound gives 9.33 (two-sided, N = 10⁹, L = 4), the constant the code used before it took the exact tail (§3.7,
+As built). The series matches Monte Carlo at m = 5 and 30
 (`research/proofcheck/constants.py`).
 
 **Proposition 3.4** (the sub-bit sketch). [proved, refereed] Keep the signs of the first k′ of
@@ -389,7 +387,8 @@ that promises. The first part asks how far it extends: to a client that adapts i
 client that sees more than answers, and to a decoder with its own randomness; and it states the union bound over
 (item, level) events that every later guarantee uses. The second part asks what Lemma 3.1 needs of the rotation's
 distribution, and what a seed with finitely many values can promise. Two answers limit everything else: against a
-client that reads the seed no randomised guarantee holds, and the seed as built is a public constant.
+client that reads the seed no randomised guarantee holds except the class-uniform bound of Theorem 3.5, and the seed as
+built is a public constant.
 
 **Theorem 3.6** (adaptive queries, d = 0). [proved, refereed] Suppose Pr_ω[R(q, t, ω) ≠ S(q, t)] ≤ ε
 for every (q, t) fixed independently of ω. Let a client issue n_q queries, each a function of its own coins and the
@@ -645,7 +644,7 @@ until the item is re-encoded. Theorem 3.6 applies because 𝒯_k is unique.
   union bound loses only a factor 1 − ε/2.
 - *One-sided tail* [proved, unrefereed; see Editor's query 12]. Theorem 3.11's upper end needs only the event
   v − Ê ≤ ξ√(b² − v²): the left side minus the right is decreasing and then increasing in v, so the event implies that
-  v is at most the larger root. The surge referee found, a day earlier, that with the upper event alone the formula's
+  v is at most the larger root. The surge referee found that with the upper event alone the formula's
   end is wrong when Ê > b and right only with the cap at b (below Theorem 3.11), so the one-sided constants are sound
   only with that cap.
 
@@ -747,7 +746,7 @@ width divided by √(1 + ξ²). On real data ξ² is small at the later levels, 
   (`checks.py`).
 
 *Measured* [measured]. The theorem's algorithm class behaves as proved, the uncorrected width does not, and the
-self-normalised interval roughly halves survivors.
+self-normalised interval cuts survivors by 1.2 to 2.2 times at the same constant.
 
 - A Monte Carlo on Theorem 3.10's algorithm class (`research/design-studies/surge/referee_work/thmA_mc.py`: n = 16,
   1,501 items, 12 clusters, k = 5, two levels, 60% visible, a tie at rank k, 8 queries × 3,000 rotations, c = 2.2). Some
@@ -758,7 +757,7 @@ self-normalised interval roughly halves survivors.
   holding. On glove, where ‖Δ‖ = 0.80, its effective constant is 4.80 in place of 6, a per-event tail of 1.9·10⁻⁷
   against a budget of 1.7·10⁻¹¹ (11,500 times); on nytimes, at ‖Δ‖ = 0.93, it is 27 times
   (`research/design-studies/surge/referee.txt` section 2).
-- Two items' normalised errors under one rotation correlate 0.00 / 0.02 / 0.09 / 0.38 / 0.77 / 0.92 at residual cosine
+- [model; by simulation] Two items' normalised errors under one rotation correlate 0.00 / 0.02 / 0.09 / 0.38 / 0.77 / 0.92 at residual cosine
   0 / 0.3 / 0.6 / 0.9 / 0.99 / 0.999 (`pairdep.py`, n = 100, 1 bit, 400,000 rotations).
 - On glove (N = 1,183,514, k = 10, all clusters scanned) the interval of Theorem 3.11 cuts survivors by 1.2 to 2.2
   times at the same constant (`research/design-studies/surge/level0/lvl0c.py`). With the plain width the 2-bit level
@@ -904,10 +903,10 @@ the depth of the last code level and the tolerance d move exact reads far more t
 **Certifying in from codes.** Two points about threshold answers that certify items in from codes. The answer is no
 longer made of exactly scored items, so the deterministic statement weakens to S(t + G) ⊆ R ⊆ S(t − G), with G the
 largest gap between the deterministic and randomised ends among the decisions made, about 1.6 to 2.7 times the
-randomised width at n ≥ 512. And there is no proof of a certify-in constant below the all-items one from an observed
-count: an observed undecided count depends on ω and the undecided set is a subset of the near-threshold set, the wrong
-direction for a union bound. Theorem 3.16, written a day later, is the first such rule and is unrefereed; the surge
-referee's own route is under Open.
+randomised width at n ≥ 512. And the surge referee found no proof of a certify-in constant below the all-items one
+from an observed count: an observed undecided count depends on ω and the undecided set is a subset of the near-threshold
+set, the wrong direction for a union bound. Theorem 3.16, written after that report, is the first such rule and is
+unrefereed; the referee's own route is under Open.
 
 *Status and sources.*
 
@@ -1307,7 +1306,8 @@ coordinates, one per block, of variance 1/c_ℓ² + 1/c_ℓ′² + 2ρ/(c_ℓ c_
 
 *Proof.* On both events Z ≥ 2, and error_ℓ and error_ℓ′ are linear in the same uniform vectors. ∎
 
-For one block coded at both levels, Z ≥ 2 has exactly the probability of U ≥ s*·√(2/(1 + ρ)). One item's errors at
+For one block coded at both levels, Z ≥ 2 has exactly the probability of U ≥ s*·√(2/(1 + ρ)), with s* = c_ℓ/√d the
+level's quantile, Pr[U ≥ s*] = δ. One item's errors at
 successive levels correlate at ρ = 0.22 to 0.47 (Measured). At ρ = 0.47 this gives
 Pr[both fail]/δ ≤ e^−31 for one block and e^−15.6 for four blocks at the worst shares; e^−10.7 at ρ = 0.6 and e^−4.7 at
 0.8 [computed]. The first level (block 0 alone) against the second (four blocks, block 0 unchanged) overlaps by 7·10⁻¹⁰
@@ -1390,12 +1390,12 @@ Proposition 3.3's Chernoff bound with the exact function, so it needed no new ar
 refereed. Before that commit the sub-Gaussian 9.33 was used everywhere (9.46 with the earlier fourteen levels,
 `research/native-prototype/REPORT_RAND.md`). §3.9 gives what the index uses now.
 
-*Measured* [measured]. The one-sided k-NN loop fails as Theorem 3.23 (ii) says, and errors at successive levels are only
-moderately correlated.
+*Measured* [measured]. Errors at successive levels are only moderately correlated; simulations confirm that the
+one-sided `knn2d` loop fails as Theorem 3.23 (ii) says.
 
-- `knn_onesided.py`, transcribing the `knn2d` loop, gave 0 wrong in 4,000 with intervals valid on both sides and 554
-  wrong in 4,000 with intervals valid on the harmful side only; the changed counts gave 0 in 4,000. The referee's
-  adversarial run (`knn_adv.py`, 2 seeds × 20,000 trials, integer arithmetic so that ties are exact, a harmless side
+- [model; by simulation] `knn_onesided.py`, transcribing the `knn2d` loop, gave 0 wrong in 4,000 with intervals valid on both sides and 554
+  wrong in 4,000 with intervals valid on the harmful side only; the changed counts gave 0 in 4,000.
+- [model; by simulation] The referee's adversarial run (`knn_adv.py`, 2 seeds × 20,000 trials, integer arithmetic so that ties are exact, a harmless side
   wrong by up to 30 half-widths, a harmful side tight 15% of the time) gave 2,214 and 2,201 wrong sets for the old loop
   and 0 for the changed rule. Clamping exact scores to earlier bounds left the sets right but carried a wrong score in
   604 and 578 of them.
