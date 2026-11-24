@@ -1,4 +1,43 @@
-# Leaves (rule 2 of `hierarchy/layered.md`), phase 1: up to 2M rows
+# Leaves (rule 2 of `hierarchy/layered.md`): 0.48M to 9.65M rows
+
+Phase 1 (up to 2M rows, with filters) comes first. Phase 2 (4.82M and 9.65M, unfiltered, with slopes in N and
+profiles) is the section "Phase 2" at the end, and its summary is here.
+
+## Phase 2 in short
+
+- **At 9.65M, leaves beat plain small clusters, mostly.** Leaves of 2,000 rows inside today's 8,000-row clusters
+  reach recall 0.9 / 0.95 / 0.99 in 0.98 / 0.75 / 0.83 of plain 2,000-row clusters' time on text queries, and in
+  0.76 / 0.97 / 0.79 on image queries. Against 2,356-row clusters (the most the library takes without anchors) the
+  ratios are 1.08 / 0.73 / 0.75 on text and 0.81 / 0.98 / 1.36 on image. Against their own parents (today's
+  default) they take 0.69 to 0.91 of the time.
+- **Why: routing grows with N, and leaves pay less for it.** At 9.65M the fixed cost a query pays before reading
+  anything (the centre scores of every cluster, building the stream, the order work) is about 0.3 ms for 4,823 plain
+  clusters, against 0.14 ms with leaves. Centre scoring alone is 18% of an image query on plain 2,000-row clusters and
+  6% with leaves (5% of a text query either way). For the same recall, leaves also read fewer stored vectors (7.6k
+  against 12k on text) for about the same rows.
+- **Where they still lose.** At recall 0.99 on image queries, against 2,356-row clusters, leaves take 1.36 times
+  as long. That is phase 1's two penalties: a leaf cannot cross its parent's boundary, and its rows are coded about
+  the parent's centre.
+- **16,000-row parents with leaves** are no better than plain 2,000-row clusters at 9.65M (1.02 to 1.51).
+- **At 4.82M** (two leaves per 4,000-row parent) leaves are at par or worse: 1.07 to 1.17 of plain 2,000-row
+  clusters on text, and 1.12 to 1.98 on image.
+- **Slopes in N from 0.96M to 9.65M**, time to recall 0.95, text / image:
+
+  | arm | slope |
+  |---|---|
+  | today's rule | 0.57 / 0.54 |
+  | the rule with leaves | 0.42 / 0.39 |
+  | plain 2,000-row clusters | 0.54 / 0.40 |
+  | plain 2,356-row clusters at 9.65M | 0.56 / 0.40 |
+  | scale-size, for comparison | 0.52 / 0.59 |
+  | scale-size-pc2000, for comparison | 0.54 / 0.42 |
+
+  Leaves lower the slope of text queries by about 0.15 over every other arm.
+- **Exact and threshold queries** run at 0.95 to 1.06 of plain 2,000-row clusters at 9.65M. The runs cost image
+  exact k-NN 5 to 8% in a paired probe at 4.82M, and about 18% unpaired at 9.65M; text exact k-NN and threshold
+  queries are unaffected.
+- **Build and size at 9.65M**: the encode goes from 110 s to 162 s (+47%), the index from 21.17 to 21.26 GiB (+0.4%),
+  and peak RSS from 22.8 to 23.8 GiB.
 
 Branch `research/leaves` (worktree `liminal-leaves`), on liminal `ce07b42`. Timed 2026-11-23 on the Ryzen 9 5900X
 (WSL2, AVX2), one query thread pinned to core 11, builds on other cores. Results and scripts: `results/leaves/`
@@ -341,3 +380,183 @@ If leaves still lose at 9.65M, the next candidates are:
     allowance, the same as pc2000.
   - Threshold answers are checked by the crate's tests with `verify`, the leaf cut on and off.
 - **Segfault.** No crash in any run.
+
+
+## Phase 2: 4.82M and 9.65M
+
+**Method.** As in phase 1, with these differences:
+- The datasets are the size suite's LAION parts: laion-p10-5m (4,823,354 rows) and laion-p10-10m (9,646,707), plus
+  laion-p10-500k (482,337) for the slopes. All unfiltered, 100 text and 100 image queries.
+- Every arm ran on a quiet machine (the crash agent had stopped): builds on cores 0 to 10, queries on core 11 alone,
+  under a 36G memory cap. Each arm had its own fit, built and timed by the suite, then profiled, then deleted, so one
+  index was on disk at a time.
+- At 9.65M the peak was 21 GB in use (15 GB left free). No run crashed.
+- The plain 2,000-row arm at 9.65M (4,823 clusters) was built with `anchors.npy` written by `fit::write_anchors`
+  (1,024 image anchors, the fit's seed; `scripts/anchors-tool-main.rs`). Every other arm uses the clusters' centres as
+  its anchors.
+- Profiles are `profile_size.py` (with a `--leaves` option added) at psi 4 to 8 on each index. They are tabulated at
+  the psi whose mean recall first reaches 0.95 in the suite's run of that arm (`scripts/proftab.py`). "Centre scores"
+  is the `PLAN` slot: the clusters' centre scores, and with leaves every expansion (the leaves' centre scores and
+  visible counts).
+- Results: `results/leaves/leaves-size/`, `tables-{500k,5m,10m}.txt`, `slopes.txt` and `profile/`.
+
+### Approximate k-NN, ms to recall 0.9 / 0.95 / 0.99 (ratio to plain 2,000-row clusters at the same N)
+
+| N | queries | pc2000 | today's rule (parents) | rule + leaves | pc16000 + leaves | pc2356 |
+|---|---|---|---|---|---|---|
+| 4.82M | text | 0.618 / 1.27 / 6.47 | pc4000: 0.679 (1.10) / 1.27 (1.00) / 6.71 (1.04) | 0.66 (1.07) / 1.48 (1.17) / 6.93 (1.07) | 0.649 (1.05) / 1.15 (0.90) / 9.44 (1.46) | |
+| 4.82M | image | 0.27 / 0.384 / 0.904 | pc4000: 0.344 (1.28) / 0.551 (1.44) / 1.33 (1.47) | 0.303 (1.12) / 0.428 (1.12) / 1.79 (1.98) | 0.308 (1.14) / 0.466 (1.22) / 2.00 (2.21) | |
+| 9.65M | text | 0.864 / 1.91 / 8.69 | pc8000: 1.06 (1.23) / 2.02 (1.06) / 10.2 (1.17) | 0.844 (0.98) / 1.43 (0.75) / 7.26 (0.83) | 0.933 (1.08) / 1.95 (1.02) / 13.1 (1.51) | 0.78 (0.90) / 1.97 (1.03) / 9.67 (1.11) |
+| 9.65M | image | 0.487 / 0.606 / 3.34 | pc8000: 0.546 (1.12) / 0.827 (1.36) / 2.89 (0.86) | 0.372 (0.76) / 0.588 (0.97) / 2.63 (0.79) | 0.427 (0.88) / 0.879 (1.45) / 3.98 (1.19) | 0.46 (0.95) / 0.601 (0.99) / 1.94 (0.58) |
+
+At 0.48M, against plain 2,000-row clusters (text 0.258 / 0.466 / 1.65, image 0.141 / 0.192 / 0.545), 16,000-row
+parents with leaves (30 parents) take 1.57 / 1.87 / 1.62 on text and 1.28 / 1.45 / 0.96 on image.
+
+Two of the 9.65M baselines need reading with care:
+- **Plain 2,000-row clusters at recall 0.99 on image queries** (3.34 ms) are slower than 2,356-row clusters (1.94).
+  Their recall flattens at 0.97 to 0.99 between psi 6 and 8. The two indexes differ in their anchors (1,024 fixed
+  anchors against the 4,095 centres) as well as in their cluster count. Take the 0.99 image column as uncertain to
+  within a factor of about 1.5.
+- **The fixed cost at the smallest psi.** The time at psi 1.5 is 0.30 ms for plain 2,000-row clusters, 0.25 ms for
+  2,356-row ones, and 0.14 ms for leaves in 8,000-row parents. That gap is routing: every cluster's centre scored,
+  the stream built and the pooled scale. It is the floor under the whole curve.
+
+### Exact k-NN (k 10) and threshold queries, median ms (ratio to pc2000)
+
+| N | query | pc2000 | rule (parents) | rule + leaves | pc16000 + leaves | pc2356 |
+|---|---|---|---|---|---|---|
+| 4.82M | exact, text | 104 | 103 (0.99) | 106 (1.02) | 104 (1.00) | |
+| 4.82M | exact, image | 30.8 | 30.3 (0.98) | 33.8 (1.10) | 35.3 (1.15) | |
+| 4.82M | threshold 0.01%, text / image | 111 / 47.7 | 107 (0.97) / 44.9 (0.94) | 108 (0.97) / 46.2 (0.97) | 106 (0.96) / 46.7 (0.98) | |
+| 4.82M | threshold 1%, text / image | 165 / 110 | 160 (0.97) / 108 (0.98) | 160 (0.97) / 107 (0.97) | 157 (0.95) / 104 (0.95) | |
+| 9.65M | exact, text | 206 | 196 (0.95) | 203 (0.99) | 198 (0.97) | 198 (0.96) |
+| 9.65M | exact, image | 58.3 | 51.9 (0.89) | 61.1 (1.05) | 62.1 (1.06) | 55.6 (0.95) |
+| 9.65M | threshold 0.01%, text / image | 218 / 90.4 | 208 (0.95) / 83.6 (0.92) | 210 (0.96) / 88.4 (0.98) | 210 (0.96) / 88.8 (0.98) | 217 (0.99) / 87.1 (0.96) |
+| 9.65M | threshold 1%, text / image | 325 / 215 | 316 (0.97) / 208 (0.97) | 314 (0.97) / 206 (0.95) | 317 (0.98) / 208 (0.97) | 327 (1.01) / 211 (0.98) |
+
+- **A one-off outlier at 4.82M.** In the first run, the rule-with-leaves arm's exact text queries took 147 ms against
+  101 ms for its parents (kept in `leaves-size/laion-p10-5m-first-run`). I rebuilt and timed both again. The suite
+  gave 106 against 103 ms, and a paired probe of `knn2` (`scripts/knnprobe.rs`, `ab-4.82m-exact.txt`, two rounds
+  alternating) gave identical work and times on text (109.2 against 109.0 ms). So the 147 was not reproduced; the
+  table shows the rerun.
+- **The runs' real cost.** On image queries the same paired probe gives 36.8 to 37.4 against 34.5 to 35.2 ms: 5 to 8%,
+  all in the sweep, for the same rows and decisions. That is the level kernel gathering candidates from two runs
+  instead of one range.
+- **Text exact k-NN reads every row.** At 4.82M it touched all 4.8M rows on both indexes, which is why runs cost text
+  queries nothing.
+
+### Where the time goes, recall 0.95 (profile_approx, means over each kind's 100 queries)
+
+Text queries:
+
+| | 4.82M pc2000 | 4.82M pc4000 | 4.82M pc4000 + leaves | 4.82M pc16000 + leaves | 9.65M pc2000 | 9.65M pc2356 | 9.65M pc8000 | 9.65M pc8000 + leaves | 9.65M pc16000 + leaves |
+|---|---|---|---|---|---|---|---|---|---|
+| psi (suite's recall) | 5.5 (0.965) | 5 (0.953) | 5.5 (0.962) | 5 (0.950) | 5.5 (0.963) | 5.5 (0.957) | 5 (0.957) | 5 (0.954) | 5.5 (0.967) |
+| unprofiled us (median) | 1,611 | 1,223 | 1,861 | 1,063 | 2,500 | 2,208 | 2,199 | 1,201 | 2,667 |
+| clusters in the index | 2,412 | 1,206 | 1,206 | 301 | 4,823 | 4,095 | 1,206 | 1,206 | 603 |
+| clusters expanded | | | 195 | 124 | | | | 197 | 220 |
+| units read | 77 | 38 | 115 | 96 | 93 | 81 | 48 | 90 | 172 |
+| rows touched | 157k | 155k | 229k | 196k | 196k | 201k | 382k | 185k | 351k |
+| stored vectors read | 9,759 | 8,560 | 10,687 | 6,784 | 12,058 | 12,394 | 13,744 | 7,613 | 13,193 |
+| profiled us (QUERY) | 2,336 | 1,940 | 3,195 | 2,242 | 3,099 | 3,086 | 3,639 | 2,429 | 4,461 |
+| **centre scores** | **75 (3%)** | **41 (2%)** | **99 (3%)** | **82 (4%)** | **155 (5%)** | **133 (4%)** | **42 (1%)** | **120 (5%)** | **164 (4%)** |
+| order (spreads, heap, stop, choice) | 208 (9%) | 120 (6%) | 287 (9%) | 202 (9%) | 363 (12%) | 268 (9%) | 161 (4%) | 220 (9%) | 403 (9%) |
+| group setup | 161 (7%) | 140 (7%) | 202 (6%) | 142 (6%) | 224 (7%) | 221 (7%) | 215 (6%) | 190 (8%) | 282 (6%) |
+| index-path unit setup | 200 (9%) | 118 (6%) | 354 (11%) | 227 (10%) | 241 (8%) | 224 (7%) | 174 (5%) | 243 (10%) | 445 (10%) |
+| index-path rows | 835 (36%) | 791 (41%) | 1,193 (37%) | 952 (42%) | 1,039 (34%) | 1,067 (35%) | 1,802 (50%) | 928 (38%) | 1,784 (40%) |
+| stored vectors | 613 (26%) | 534 (28%) | 732 (23%) | 403 (18%) | 776 (25%) | 878 (28%) | 890 (24%) | 486 (20%) | 921 (21%) |
+
+Image queries:
+
+| | 4.82M pc2000 | 4.82M pc4000 | 4.82M pc4000 + leaves | 4.82M pc16000 + leaves | 9.65M pc2000 | 9.65M pc2356 | 9.65M pc8000 | 9.65M pc8000 + leaves | 9.65M pc16000 + leaves |
+|---|---|---|---|---|---|---|---|---|---|
+| psi (suite's recall) | 5 (0.963) | 5.5 (0.953) | 5.5 (0.957) | 6 (0.957) | 5 (0.955) | 5.5 (0.969) | 5.5 (0.954) | 6 (0.957) | 7 (0.967) |
+| unprofiled us (median) | 404 | 522 | 420 | 503 | 586 | 707 | 810 | 619 | 1,200 |
+| clusters expanded | | | 51 | 41 | | | | 66 | 84 |
+| units read | 20 | 22 | 34 | 47 | 26 | 39 | 19 | 57 | 124 |
+| rows touched | 48k | 103k | 69k | 97k | 65k | 116k | 174k | 117k | 255k |
+| stored vectors read | 1,952 | 3,355 | 2,005 | 2,194 | 1,921 | 2,606 | 6,244 | 2,367 | 3,145 |
+| profiled us (QUERY) | 532 | 825 | 684 | 839 | 782 | 1,073 | 1,368 | 1,097 | 2,149 |
+| **centre scores** | **74 (14%)** | **36 (4%)** | **48 (7%)** | **34 (4%)** | **141 (18%)** | **123 (12%)** | **38 (3%)** | **66 (6%)** | **75 (3%)** |
+| order (spreads, heap, stop, choice) | 56 (11%) | 58 (7%) | 75 (11%) | 82 (10%) | 125 (16%) | 108 (10%) | 60 (4%) | 119 (11%) | 233 (11%) |
+| group setup | 38 (7%) | 53 (6%) | 47 (7%) | 55 (7%) | 48 (6%) | 71 (7%) | 69 (5%) | 78 (7%) | 133 (6%) |
+| index-path unit setup | 38 (7%) | 49 (6%) | 76 (11%) | 91 (11%) | 51 (7%) | 81 (8%) | 50 (4%) | 123 (11%) | 259 (12%) |
+| index-path rows | 196 (37%) | 396 (48%) | 280 (41%) | 388 (46%) | 255 (33%) | 452 (42%) | 672 (49%) | 475 (43%) | 1,023 (48%) |
+| stored vectors | 66 (12%) | 132 (16%) | 79 (12%) | 90 (11%) | 74 (10%) | 110 (10%) | 320 (23%) | 116 (11%) | 182 (8%) |
+
+(The suite times and the profiled times disagree on the 4.82M text order of rule-with-leaves against pc2000: 1.17
+times in time-to-recall, 1.16 in unprofiled us. They agree on everything else in sign.)
+
+### Slopes in N
+
+Time to recall, the exponent from 0.96M (and from 0.48M) to 9.65M; per arm family, using today's rule's cluster
+size where the arm follows it. Full table with every N in `slopes.txt`.
+
+| family | text 0.9 / 0.95 / 0.99 from 0.96M | image 0.9 / 0.95 / 0.99 from 0.96M | text 0.95 / image 0.95 from 0.48M |
+|---|---|---|---|
+| today's rule (2,000 to 2M, 4,000 at 4.82M, 8,000 at 9.65M) | 0.57 / 0.57 / 0.62 | 0.52 / 0.54 / 0.72 | 0.49 / 0.49 |
+| the rule with 2,000-row leaves (leaves off below 4M) | 0.47 / 0.42 / 0.48 | 0.35 / 0.39 / 0.68 | 0.38 / 0.37 |
+| 16,000-row parents with leaves | 0.24 / 0.21 / 0.43 | 0.26 / 0.38 / 0.60 | 0.27 / 0.38 |
+| plain 2,000 (anchors at 9.65M) | 0.48 / 0.54 / 0.56 | 0.47 / 0.40 / 0.78 | 0.47 / 0.38 |
+| plain 2,000, 2,356 at 9.65M | 0.43 / 0.56 / 0.60 | 0.44 / 0.40 / 0.54 | 0.48 / 0.38 |
+| scale-size (ce07b42, default; for comparison) | 0.49 / 0.52 / 0.73 | 0.51 / 0.59 / 0.83 | 0.44 / 0.55 |
+| scale-size-pc2000 (for comparison) | 0.40 / 0.54 / 0.51 | 0.42 / 0.42 / 0.55 | 0.45 / 0.42 |
+
+The 16,000-row family's low slope comes from its slow start: it is 1.6 to 1.9 times plain clusters at 0.48M, and
+only reaches par at 9.65M. Exact and threshold queries grow as N^0.75 to N^1.0 in every arm (exact image 0.75 to 0.82,
+everything else 0.88 to 1.00), so leaves do not change their exponent.
+
+### Build time, fit time and size
+
+| N | arm | fit s | encode s | index GiB (work dir, with the fit's vectors) | peak RSS GiB |
+|---|---|---|---|---|---|
+| 4.82M | pc2000 | 290 | 69.0 | 10.70 | 11.6 |
+| 4.82M | pc4000 / + leaves | 282 | 60.0 / 91.6 (rerun 56.3 / 73.0) | 10.62 / 10.67 | 11.8 / 12.3 |
+| 4.82M | pc16000 + leaves | 271 | 71.9 | 10.60 | 12.9 |
+| 9.65M | pc2000 (anchors) | 585 | 105.4 | 21.34 | 22.8 |
+| 9.65M | pc2356 | 585 | 146.7 | 21.41 | 22.9 |
+| 9.65M | pc8000 / + leaves | 556 | 110.4 / 162.0 | 21.17 / 21.26 | 22.8 / 23.8 |
+| 9.65M | pc16000 + leaves | 522 | 142.0 | 21.21 | 24.0 |
+
+**Encode.** Leaves cost 30 to 50% of the encode at scale, against 5 to 24% at 1M to 2M. Each leaf computes:
+- its support bounds against every anchor. Here those are the K cluster centres, so the cost grows as K x L.
+- its own order state.
+
+The leaf cut is the only user of the support bounds. It did not help unfiltered, so skipping them by default would
+take most of that back.
+
+**Size.** Leaves add about 50 to 90 MB at 4.82M and 9.65M, under 0.5% of the index. Plain small clusters cost about
+as much again (pc2000 and pc2356 are 0.17 to 0.24 GiB above pc8000 at 9.65M).
+
+### Do leaves beat plain small clusters at 9.65M, and why
+
+Yes at recall 0.9 to 0.95 and at 0.99 on text queries, against both plain arms. The exceptions are text at 0.9
+against 2,356-row clusters (1.08) and image at 0.99 against them (1.36). The profiles say why.
+
+1. **Routing is a cost at 9.65M, and leaves pay less of it.** Scoring 4,823 centres costs 141 to 155 us a query and
+   4,095 centres 123 to 133 us, against 66 to 120 us with leaves (1,206 centres, then the leaves of the 66 to 197
+   clusters expanded). The order work (stream, spreads, stop) is 363 / 125 us on plain 2,000-row clusters against
+   220 / 119 us with leaves. Together they are 17 to 34% of a plain small-cluster query, against 14 to 17% with
+   leaves. At the low end of the curve, routing is all of the difference (0.30 against 0.14 ms at psi 1.5).
+2. **At this N, nested leaves read about what plain clusters read.** At recall 0.95: 185k rows and 7.6k stored
+   vectors with leaves, against 196k and 12k for plain 2,000-row clusters (text). The image counts are 117k / 2.4k
+   against 65k / 1.9k. The nesting penalty of phase 1 (1.5 to 1.7 times the rows at 2M) has shrunk on text and stays
+   on image. Leaves also read fewer stored vectors than plain clusters, which I did not expect: their parents' wider
+   level intervals did not cost survivors here.
+3. **The penalties remain at recall 0.99 on image queries**: 1.36 times 2,356-row clusters, where 2,356-row clusters
+   reach 0.99 at psi 7.
+
+They also beat their own parents (today's rule) by 0.69 to 0.91, because a parent is read whole. That is the 1.7 to
+2.2 times as many rows touched in the profiles (382k against 185k on text).
+
+**16,000-row parents with leaves do not pay at 9.65M.** They read twice the leaves for the same recall (172 against
+90 on text, 124 against 57 on image), and they expand about 220 of 603 parents on text. Here the nesting penalty
+grows with the number of leaves a parent holds.
+
+**The case for rule 2 as stated** (leaves inside the rule's clusters, from the first N at which those exceed 2,000
+rows) holds from 9.65M on text, and on image up to recall 0.95. Two things would make it hold at 0.99 and lower the
+image slope further:
+- per-leaf coding (penalty 3 of phase 1);
+- a cheaper level width for leaves.
+
+At 4.82M, with only two leaves a parent, it is not yet worth having.

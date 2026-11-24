@@ -1,6 +1,6 @@
-diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/common.py bench/suite/common.py
+diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/common.py /home/joe/code/liminal-leaves-env/bench/suite/common.py
 --- /home/joe/code/vexact-comp/bench/suite/common.py	2026-11-23 18:13:49.266880486 +0000
-+++ bench/suite/common.py	2026-11-23 20:47:10.821260141 +0000
++++ /home/joe/code/liminal-leaves-env/bench/suite/common.py	2026-11-23 20:47:10.821260141 +0000
 @@ -13,7 +13,7 @@
  def data_dir(arg=None):
      """The data directory (outside the tree): --data, else $SUITE_DATA, else ~/vexact-suite-data."""
@@ -10,10 +10,36 @@ diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/sui
          sys.exit(f"the data directory {d} is inside the repository; put it outside the tree")
      return d
  
-diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/suites.py bench/suite/suites.py
+diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/profile_size.py /home/joe/code/liminal-leaves-env/bench/suite/profile_size.py
+--- /home/joe/code/vexact-comp/bench/suite/profile_size.py	2026-11-23 17:36:50.622828198 +0000
++++ /home/joe/code/liminal-leaves-env/bench/suite/profile_size.py	2026-11-23 22:49:45.597308143 +0000
+@@ -25,7 +25,7 @@
+          CHOICE=30)
+ C = dict(C_TABLES=20, C_UNITS=21, C_TSURV=22, C_TSMALL=23, C_SPREADS=26, C_DIRECT=27, C_INDEX=28, C_GROUPS=29,
+          C_VISITED=31)
+-INFO = ["path", "visited", "direct", "index", "groups", "spreads", "touched", "past_det", "full_reads", "clusters_open"]
++INFO = ["path", "expanded", "visited", "direct", "index", "groups", "spreads", "touched", "past_det", "full_reads", "clusters_open"]
+ 
+ 
+ def main():
+@@ -38,11 +38,12 @@
+     ap.add_argument("--reps", type=int, default=5)
+     ap.add_argument("--k", type=int, default=10)
+     ap.add_argument("--label", default="default")
++    ap.add_argument("--leaves", type=int, default=0, help="the index's leaves (a build option: it must match the saved index)")
+     a = ap.parse_args()
+     prep = Prep(prep_dir(os.environ["SUITE_DATA"], a.dataset))
+     os.sched_setaffinity(0, {a.core})
+     t = time.time()
+-    ix = vexact_py.Index(a.index, core=a.core)
++    ix = vexact_py.Index(a.index, core=a.core, **(dict(leaves=a.leaves, leaf_cut=False) if a.leaves else {}))
+     kinds = prep.meta["query_kinds"]
+     Q = prep.queries()
+     qb = np.zeros(ix.dim, np.float32)
+diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/suites.py /home/joe/code/liminal-leaves-env/bench/suite/suites.py
 --- /home/joe/code/vexact-comp/bench/suite/suites.py	2026-11-23 18:13:49.267302330 +0000
-+++ bench/suite/suites.py	2026-11-23 21:02:53.010978166 +0000
-@@ -315,7 +315,28 @@
++++ /home/joe/code/liminal-leaves-env/bench/suite/suites.py	2026-11-23 23:03:43.905907102 +0000
+@@ -315,7 +315,29 @@
  # the same code on part 0 (20k in 50k), image queries from part 1, to test the path end to end
  SCALE_SIZE_TEST = size_suite("scale-size-test", ["laion-p1-20k", "laion-p1-50k"], 1, dict(text=5_000, image=5_000))
  
@@ -22,7 +48,8 @@ diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/sui
 +# parents of 8,000 or 16,000 rows without leaves, the same with 2,000-row leaves, and plain 2,000-row clusters
 +LEAF_GRID = [dict(psi=x) for x in (1.5, 1.75, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 7, 8, 9)]
 +LEAF_ARMS = {"vx-pc2000": ("fit-pc2000", 0), "vx-pc8000": ("fit-pc8000", 0), "vx-pc8000-leaves": ("fit-pc8000", 2000),
-+             "vx-pc16000": ("fit-pc16000", 0), "vx-pc16000-leaves": ("fit-pc16000", 2000)}
++             "vx-pc16000": ("fit-pc16000", 0), "vx-pc16000-leaves": ("fit-pc16000", 2000),
++             "vx-pc4000": ("fit-pc4000", 0), "vx-pc4000-leaves": ("fit-pc4000", 2000), "vx-pc2356": ("fit-pc2356", 0)}
 +LEAF_PARAMS = {a: dict(basis="dual", fit_from=f, leaves=lv, approx=LEAF_GRID, **(dict(leaf_cut=False) if lv else {}))
 +               for a, (f, lv) in LEAF_ARMS.items()}
 +# the leaves with the exact queries' leaf cut (Plan::leaf_cut) on; the arms above run it off (before it existed)
@@ -30,7 +57,7 @@ diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/sui
 +                    for pc in (8000, 16000)})
 +LEAF_SYS = list(LEAF_ARMS)
 +LEAF_EXACT = LEAF_SYS + ["vx-pc8000-leafcut", "vx-pc16000-leafcut"]
-+LEAVES_SIZE = dict(SCALE_SIZE, name="leaves-size", datasets=["laion-p10-1m", "laion-p10-2m"],
++LEAVES_SIZE = dict(SCALE_SIZE, name="leaves-size", datasets=["laion-p10-500k", "laion-p10-1m", "laion-p10-2m", "laion-p10-5m", "laion-p10-10m"],
 +                   systems=dict(exact=dict(ours=LEAF_EXACT), threshold=dict(ours=LEAF_EXACT), approx=dict(ours=LEAF_SYS)),
 +                   params=dict(SYSTEM_PARAMS, **LEAF_PARAMS), mem_max="36G", swap_max="2G")
 +LEAVES_COMPARE = dict(COMPARE, name="leaves-compare",
@@ -43,21 +70,21 @@ diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/sui
            "order-default": ORDER_DEFAULT, "compare": COMPARE,
            "scale-size": SCALE_SIZE, "scale-size-pc2000": SCALE_SIZE_PC2000,
            "scale-size-count": SCALE_SIZE_COUNT, "scale-size-test": SCALE_SIZE_TEST}
-diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/systems/__init__.py bench/suite/systems/__init__.py
+diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/systems/__init__.py /home/joe/code/liminal-leaves-env/bench/suite/systems/__init__.py
 --- /home/joe/code/vexact-comp/bench/suite/systems/__init__.py	2026-11-22 01:07:55.532454537 +0000
-+++ bench/suite/systems/__init__.py	2026-11-23 20:50:47.377837305 +0000
++++ /home/joe/code/liminal-leaves-env/bench/suite/systems/__init__.py	2026-11-23 22:49:45.596315536 +0000
 @@ -11,3 +11,8 @@
  
  REGISTRY = {c.name: c for c in (Vexact, FaissFlat, FaissPanorama, FaissHNSW, FaissFlatMmap, FaissIVFDisk, DiskANN,
                                  PdxBond, Acorn, PgVector, FaissIVFPanorama, FaissIVFPQfs, HnswLib, Glass, PyNNDescent)}
 +
 +# liminal-leaves: the arms of the leaves study, each the index from its own fit (fit_from) with or without leaves
-+ARMS = ["vx-pc2000", "vx-pc8000", "vx-pc8000-leaves", "vx-pc16000", "vx-pc16000-leaves", "vx-pc8000-leafcut", "vx-pc16000-leafcut"]
++ARMS = ["vx-pc2000", "vx-pc8000", "vx-pc8000-leaves", "vx-pc16000", "vx-pc16000-leaves", "vx-pc8000-leafcut", "vx-pc16000-leafcut", "vx-pc4000", "vx-pc4000-leaves", "vx-pc2356"]
 +for _a in ARMS:
 +    REGISTRY[_a] = type(_a.replace("-", "_"), (Vexact,), {"name": _a})
-diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/systems/vexact.py bench/suite/systems/vexact.py
+diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/systems/vexact.py /home/joe/code/liminal-leaves-env/bench/suite/systems/vexact.py
 --- /home/joe/code/vexact-comp/bench/suite/systems/vexact.py	2026-11-23 17:57:34.785471113 +0000
-+++ bench/suite/systems/vexact.py	2026-11-23 20:50:47.377661492 +0000
++++ /home/joe/code/liminal-leaves-env/bench/suite/systems/vexact.py	2026-11-23 20:50:47.377661492 +0000
 @@ -107,7 +107,7 @@
          self.encode_s = time.time() - t
          self.qbuf = np.zeros(self.ix.dim, np.float32)
