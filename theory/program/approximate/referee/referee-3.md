@@ -5,7 +5,7 @@
 > section and result numbers here are the old ones; each chapter's concordance maps them to the new.
 
 21 November 2026. I read DIAL.md, chapter 5 §5.8 to §5.9a, referee 2, `dial_laws.py`, `dial_replay.py` and the reader at
-`/home/joe/code/vexact-sampled` (`research/sampled-width`, head `0a4a00979`, `crates/liminal/src` unmodified in the working tree).
+`~/code/vexact-sampled` (`research/sampled-width`, head `0a4a00979`, `crates/liminal/src` unmodified in the working tree).
 I did not read any NOTEBOOK.md. My scripts are `ref3_replay.py` (the theorist's replay with its rules' code copied,
 rows read as slices, extra rules and extra columns), `ref3_indep.py` (two numbers computed a second way) and
 `ref3_timing.py` (time to recall from the timing session's files); outputs `ref3_*_{yahoo,laion,inat}.txt` and

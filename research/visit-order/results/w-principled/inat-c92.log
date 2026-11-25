@@ -1,6 +1,6 @@
 
 running 1 test
-no index is saved in /home/joe/code/vexact-data/wfix/inaturalist-resnet-2048-cosine (/home/joe/code/vexact-data/wfix/inaturalist-resnet-2048-cosine/encoded/index.json: No such file or directory (os error 2)); create it (v2::create; vexact --vectors VECTORS.npy --index /home/joe/code/vexact-data/wfix/inaturalist-resnet-2048-cosine create), or rebuild it from its fit (v2::rebuild; vexact --v2 --index /home/joe/code/vexact-data/wfix/inaturalist-resnet-2048-cosine --rebuild)
+no index is saved in ~/code/vexact-data/wfix/inaturalist-resnet-2048-cosine (~/code/vexact-data/wfix/inaturalist-resnet-2048-cosine/encoded/index.json: No such file or directory (os error 2)); create it (v2::create; vexact --vectors VECTORS.npy --index ~/code/vexact-data/wfix/inaturalist-resnet-2048-cosine create), or rebuild it from its fit (v2::rebuild; vexact --v2 --index ~/code/vexact-data/wfix/inaturalist-resnet-2048-cosine --rebuild)
 [build2] fit loaded; anon 199 MB
 [build2] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
 test v2::e2e::study_w_principled has been running for over 60 seconds
@@ -12,9 +12,9 @@ test v2::e2e::study_w_principled has been running for over 60 seconds
 [build2] encoded 171.0s, with it the support table of 250 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 15.7 thread-seconds); anon 1317 MB
 [build2] W2 forms: 5.4 thread-seconds of sums during the encoding, then 0.4s
 [build2] assembled 171.9s; anon 572 MB; x2 bound 6.430e-4; escapes: det norms 10393, |y| 1561, kappa 9166, tan 21324; code hash 7bbff7bb902f8483
-[build2] saved to /home/joe/code/vexact-data/wfix/inaturalist-resnet-2048-cosine/encoded; store hash 4ea45d30d3c85b6c
+[build2] saved to ~/code/vexact-data/wfix/inaturalist-resnet-2048-cosine/encoded; store hash 4ea45d30d3c85b6c
 [repack] occupancy thresholds by level [0.12, 0.13, 0.07, 0.1, 0.15, 0.17, 0.22, 0.26] (timed in 0.0s)
-/home/joe/code/vexact-data/wfix/inaturalist-resnet-2048-cosine: 100 queries, k 10, groups 12, levels 8 (2 deterministic); constants dir_us=0.496034504813056 row_us_1=0.13244064286274967 row_us_4=0.16446117733389584 row_us_16=0.16232410640739017 row_us_64=0.14853788235567822 cl_us=7.944125386733813 cut_row_us_1=0.01757755315910375 cut_row_us_4=0.05793991114041653 cut_row_us_16=0.08909239348113404 cut_row_us_64=0.18855604724328134 cut_us=1.38540625 grp_us=520.025 sig_us=2.14028125 
+~/code/vexact-data/wfix/inaturalist-resnet-2048-cosine: 100 queries, k 10, groups 12, levels 8 (2 deterministic); constants dir_us=0.496034504813056 row_us_1=0.13244064286274967 row_us_4=0.16446117733389584 row_us_16=0.16232410640739017 row_us_64=0.14853788235567822 cl_us=7.944125386733813 cut_row_us_1=0.01757755315910375 cut_row_us_4=0.05793991114041653 cut_row_us_16=0.08909239348113404 cut_row_us_64=0.18855604724328134 cut_us=1.38540625 grp_us=520.025 sig_us=2.14028125 
 none       built        psi=2: recall 0.6230 visited 1.1 direct 1.1 index 0.1 opened 0.1 groups 0.07 spreads 8.1 batched 0.0 stored 2234 touched 2480 past_det 68 enter 287/82/68/62/48/34/20/9/4 | misses (all queries): unread 376 direct 1 dropped by level 0/0/0/0/0/0/0/0 kept 0
 none       built        psi=3: recall 0.8280 visited 2.6 direct 1.6 index 1.0 opened 1.0 groups 0.46 spreads 9.6 batched 0.0 stored 3392 touched 6156 past_det 108 enter 2811/141/108/94/69/46/27/13/5 | misses (all queries): unread 164 direct 1 dropped by level 5/2/0/0/0/0/0/0 kept 0
 none       built        psi=4: recall 0.9520 visited 8.0 direct 2.7 index 5.3 opened 5.3 groups 1.00 spreads 15.0 batched 0.0 stored 5467 touched 18400 past_det 181 enter 12982/260/181/142/96/60/34/16/6 | misses (all queries): unread 28 direct 1 dropped by level 17/2/0/0/0/0/0/0 kept 0

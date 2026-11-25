@@ -14,9 +14,9 @@ A2 is in `REPLAY-SPEC.md`. This file says how each was reached and what failed.
 - Run any script as `nice -n 10 taskset -c 7 env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python3 scripts/X.py …`.
   `replay_np.py DATASET OUT.json` takes 3 to 6 minutes a dataset on one core; `tables.py > out/tables.md` rebuilds
   the tables from `out/replay_{yahoo,laion,glove}.json`.
-- Data read, never written: the suite's fits and prep under `/home/joe/code/vexact-data/suite/` (`fit/<ds>/Xs.npy`,
+- Data read, never written: the suite's fits and prep under `~/code/vexact-data/suite/` (`fit/<ds>/Xs.npy`,
   `cstart`, `grp`, `perm`, `V`, `lam`, `profile`, `mq8`, `msc`; `prep/<ds>/queries.npy`, `vis_<set>.npy`,
-  `knn_thr*.npy`). The notes read are in `/home/joe/code/vexact-visitorder` and `/home/joe/code/vexact-sc`.
+  `knn_thr*.npy`). The notes read are in `~/code/vexact-visitorder` and `~/code/vexact-sc`.
 - Not done, in order of value: section 8.
 
 ---

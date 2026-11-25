@@ -3,7 +3,7 @@
 import json, os, sys, time
 import numpy as np
 idx, ds, out = sys.argv[1:4]
-P = os.path.join("/home/joe/code/liminal-leaves-env/data/prep", ds)
+P = os.path.join((os.path.expanduser("~") + "/code/liminal-leaves-env/data/prep"), ds)
 os.sched_setaffinity(0, {11})
 import vexact_py
 ix = vexact_py.Index(idx, core=11)

@@ -906,7 +906,7 @@ t: T = t − μ_c and ζ = T/σ_c. For a true neighbour: x = (s − μ_c)/σ_c, 
 A width is the y in the rule "keep the row when a + y ≥ t". ψ is the plain rule's multiplier (y = ψτ) and ψ0 the
 multiplier of the scatter in the rules below.
 
-### A4.0 What was measured [measured, by the visit-order session; relayed by the PI; files in /home/joe/code/vexact-data/suite/rho-dump/, which I have not opened]
+### A4.0 What was measured [measured, by the visit-order session; relayed by the PI; files in ~/code/vexact-data/suite/rho-dump/, which I have not opened]
 
 Per-row dumps of iNaturalist (n = 2,048) at 12 groups and at 1 group, yahoo at 64 groups, LAION (text queries) at
 64 and at 8; the first 30 clusters a query; k = 10; the true 10th best as the threshold; the 16 B level unless said.

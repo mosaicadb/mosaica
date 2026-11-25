@@ -6,7 +6,7 @@
 import csv, json, math, os, statistics as st, sys
 from collections import defaultdict
 
-ROOT = "/home/joe/code/liminal-leaves-env/bench/suite/results"
+ROOT = (os.path.expanduser("~") + "/code/liminal-leaves-env/bench/suite/results")
 ARMS = __import__("os").environ["ARMS"].split(",") if "ARMS" in __import__("os").environ else ["vx-pc2000", "vx-pc8000", "vx-pc8000-leaves", "vx-pc16000", "vx-pc16000-leaves", "vx-pc8000-leafcut", "vx-pc16000-leafcut", "vx-pc4000", "vx-pc4000-leaves", "vx-pc2356", "vx-lf8000", "vx-pc8000-leaves-bounds"]
 TARGETS = [0.9, 0.95, 0.99]
 

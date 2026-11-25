@@ -1,6 +1,6 @@
 
 running 1 test
-the index in /home/joe/code/vexact-data/wfix/yahoo-minilm-384-normalized/encoded is stale: it was built from another fit or by another version of the library (key 4293b1fc2cdea259; the fit and the options it records now give 6885e38696589760); rebuild it (v2::rebuild; vexact --v2 --index FITDIR --rebuild)
+the index in ~/code/vexact-data/wfix/yahoo-minilm-384-normalized/encoded is stale: it was built from another fit or by another version of the library (key 4293b1fc2cdea259; the fit and the options it records now give 6885e38696589760); rebuild it (v2::rebuild; vexact --v2 --index FITDIR --rebuild)
 [build2] fit loaded; anon 46 MB
 [build2] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
 [build2] query budget: N = 1048576 (2^20; 677305 items), L = 4, eps = 1e-9, one side per event: ln(1/delta) = 35.9725
@@ -11,9 +11,9 @@ the index in /home/joe/code/vexact-data/wfix/yahoo-minilm-384-normalized/encoded
 [build2] encoded 31.9s, with it the support table of 339 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 4.0 thread-seconds); anon 495 MB
 [build2] W2 forms: 1.4 thread-seconds of sums during the encoding, then 0.1s
 [build2] assembled 32.4s; anon 509 MB; x2 bound 3.052e-4; escapes: det norms 24, |y| 2597, kappa 9908, tan 16991; code hash 25d0c4be6d18a504
-[build2] saved to /home/joe/code/vexact-data/wfix/yahoo-minilm-384-normalized/encoded; store hash 20cbffa3efe8ca0c
+[build2] saved to ~/code/vexact-data/wfix/yahoo-minilm-384-normalized/encoded; store hash 20cbffa3efe8ca0c
 [repack] occupancy thresholds by level [0.13, 0.13, 0.06, 0.12, 0.14, 0.19] (timed in 0.0s)
-/home/joe/code/vexact-data/wfix/yahoo-minilm-384-normalized: 100 queries, k 10, groups 64, levels 6 (2 deterministic); constants dir_us=0.31132908961034056 row_us_1=0.05139960091446079 row_us_4=0.05432560242990374 row_us_16=0.04108499270651696 row_us_64=0.031131261163844688 cl_us=1.4723836999513455 cut_row_us_1=0.01942368691224384 cut_row_us_4=0.0702657641652708 cut_row_us_16=0.14694874285445145 cut_row_us_64=0.35803945569549644 cut_us=1.0829374999999999 grp_us=18.987 sig_us=0.75834375 
+~/code/vexact-data/wfix/yahoo-minilm-384-normalized: 100 queries, k 10, groups 64, levels 6 (2 deterministic); constants dir_us=0.31132908961034056 row_us_1=0.05139960091446079 row_us_4=0.05432560242990374 row_us_16=0.04108499270651696 row_us_64=0.031131261163844688 cl_us=1.4723836999513455 cut_row_us_1=0.01942368691224384 cut_row_us_4=0.0702657641652708 cut_row_us_16=0.14694874285445145 cut_row_us_64=0.35803945569549644 cut_us=1.0829374999999999 grp_us=18.987 sig_us=0.75834375 
 none       lib:w2       psi=3: recall 0.6030 visited 1.1 direct 0.0 index 1.1 opened 1.1 groups 1.07 spreads 8.1 batched 0.0 stored 992 touched 2371 past_det 1580 enter 2361/1787/1580/1560/1018/365/99 | misses (all queries): unread 0 direct 0 dropped by level 0/0/0/0/0/0 kept 0
 none       lib:w2       psi=4: recall 0.7750 visited 2.4 direct 0.0 index 2.4 opened 2.4 groups 1.76 spreads 9.4 batched 0.0 stored 1006 touched 5195 past_det 1770 enter 5185/2009/1770/1750/1151/407/110 | misses (all queries): unread 0 direct 0 dropped by level 0/0/0/0/0/0 kept 0
 none       lib:w2       psi=5: recall 0.8970 visited 6.5 direct 0.0 index 6.5 opened 6.5 groups 3.65 spreads 13.5 batched 0.0 stored 1018 touched 13460 past_det 1958 enter 13450/2297/1958/1939/1285/447/120 | misses (all queries): unread 0 direct 0 dropped by level 0/0/0/0/0/0 kept 0

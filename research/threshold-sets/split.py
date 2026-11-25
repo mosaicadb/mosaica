@@ -1,9 +1,10 @@
+import os
 # Corpus and queries: a random 150k of the 200k BioCLIP-2 sample as the corpus, queries drawn from the other 50k (held out).
 # Thresholds at answer shares 0.01 / 0.1 / 1 / 10 / 30 % of the corpus: midpoint of the k-th and (k+1)-th exact scores.
 # usage: split.py OUTDIR NQ
 import sys, numpy as np
 OUT, NQ = sys.argv[1], int(sys.argv[2])
-X = np.concatenate([np.load(f"/home/joe/code/vexact-data/bioclip2-200k/g{i}.npy") for i in range(4)])
+X = np.concatenate([np.load(f"{os.path.expanduser('~')}/code/vexact-data/bioclip2-200k/g{i}.npy") for i in range(4)])
 p = np.random.default_rng(20261114).permutation(len(X)); cor, held = p[:150_000], p[150_000:]
 np.save(f"{OUT}/corpus.npy", X[np.sort(cor)])
 qi = np.sort(np.random.default_rng(1).choice(held, NQ, replace=False))

@@ -5,7 +5,7 @@
 #
 # usage: e1_additive.py <dataset> flat K [K ...] | add k1 k2 [k1 k2 ...]
 import sys, numpy as np, faiss
-sys.path.insert(0, "/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/clusters")
+sys.path.insert(0, "/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/clusters")
 from common import *
 
 name, mode = sys.argv[1], sys.argv[2]
@@ -61,7 +61,7 @@ def train(k1, k2, L=8, rounds=4):
 for k1, k2 in zip(args[0::2], args[1::2]):
     C1, C2, a1, a2 = train(k1, k2)
     cell = a1 * k2 + a2; Kc = k1 * k2
-    np.savez(f'/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/clusters/add_{name}_{k1}x{k2}.npz', C1=C1, C2=C2, a1=a1, a2=a2)
+    np.savez(f'/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/clusters/add_{name}_{k1}x{k2}.npz', C1=C1, C2=C2, a1=a1, a2=a2)
     def parts(Qb):
         return ((Qb @ C1.T)[:, :, None] + (Qb @ C2.T)[:, None, :]).reshape(len(Qb), -1)
     cs = np.bincount(cell, minlength=Kc); ne = cs[cs > 0]

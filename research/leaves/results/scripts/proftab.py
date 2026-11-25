@@ -5,7 +5,7 @@
 import csv, glob, json, os, statistics as st, sys
 from collections import defaultdict
 
-E = "/home/joe/code/liminal-leaves-env"
+E = (os.path.expanduser("~") + "/code/liminal-leaves-env")
 TARGET = float(sys.argv[1]) if len(sys.argv) > 1 else 0.95
 PHASES = [("centre scores (clusters, and leaves on expansion)", ["PLAN"]),
           ("order: spreads, heap, stop, path choice", ["SPREAD", "ORDER", "CHOICE"]),

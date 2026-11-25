@@ -1,6 +1,6 @@
-/home/joe/code/vexact-theory/notes/program/rotations/referee/ref_b.py:127: RuntimeWarning: invalid value encountered in divide
+~/code/vexact-theory/notes/program/rotations/referee/ref_b.py:127: RuntimeWarning: invalid value encountered in divide
   outs_up.append(up / (A / np.sqrt(t - 1)))
-/home/joe/code/vexact-theory/notes/program/rotations/referee/ref_b.py:128: RuntimeWarning: invalid value encountered in divide
+~/code/vexact-theory/notes/program/rotations/referee/ref_b.py:128: RuntimeWarning: invalid value encountered in divide
   outs_no.append(no / (A / np.sqrt(t - 1)))
 == B1: R = H D, y = e_a + e_b ==
  n=64 a,b=0,1 depth 1: max |E - formula| 0.0e+00; tan phi 1.0000 (all equal: True); error/sd values [-7.937  7.937], freq of +max 0.519, -max 0.480; query e_s alone |error|/(sd |Delta_perp|) [7.937]
@@ -47,7 +47,7 @@
  n=  512 t= 32 |V|= 16 k=3: log2 P(structure)   -52.0; c=7.8: P_up 5.49e-02 (329137) P_none 4.17e-02 (250308) -> 2^-56.6; own c=8.589: P_up 4.52e-02 (271412) P_none 3.04e-02 (182570) -> 2^-57.0; 1.2 x own c: P_up 4.84e-03 (29034) P_none 7.88e-04 (4725) -> 2^-61.9;
  n=  512 t= 64 |V|=  8 k=3: log2 P(structure)   -68.0; c=7.8: P_up 5.35e-03 (32089) P_none 2.74e-03 (16443) -> 2^-76.3; own c=8.589: P_up 2.01e-03 (12037) P_none 1.15e-03 (6896) -> 2^-77.6; 1.2 x own c: P_up 1.73e-04 (1036) P_none 1.02e-04 (609) -> 2^-81.1;
  n=  512 t= 32 |V|= 16 k=4: log2 P(structure)   -78.0; c=7.8: P_up 5.49e-02 (329137) P_none 4.17e-02 (250308) -> 2^-82.6; own c=8.589: P_up 4.52e-02 (271412) P_none 3.04e-02 (182570) -> 2^-83.0; 1.2 x own c: P_up 4.84e-03 (29034) P_none 7.88e-04 (4725) -> 2^-87.9;
-/home/joe/code/vexact-theory/notes/program/rotations/referee/ref_b.py:188: RuntimeWarning: invalid value encountered in divide
+~/code/vexact-theory/notes/program/rotations/referee/ref_b.py:188: RuntimeWarning: invalid value encountered in divide
   res.append((e * W).sum(1) / (A / np.sqrt(n - 1)))
  n= 1024 t= 64 |V|= 16 k=2: log2 P(structure)   -26.0; c=7.8: P_up 5.14e-02 (308285) P_none 2.90e-02 (173752) -> 2^-31.0; own c=8.748: P_up 2.83e-02 (169515) P_none 1.55e-02 (93186) -> 2^-31.9; 1.2 x own c: P_up 8.21e-03 (49284) P_none 4.41e-03 (26462) -> 2^-33.7;
  n= 1024 t= 32 |V|= 32 k=2: log2 P(structure)   -57.0; c=7.8: P_up 2.18e-01 (1306463) P_none 1.23e-01 (735305) -> 2^-60.0; own c=8.748: P_up 1.04e-01 (624088) P_none 4.86e-02 (291813) -> 2^-61.3; 1.2 x own c: P_up 7.28e-02 (436729) P_none 4.34e-02 (260500) -> 2^-61.5;

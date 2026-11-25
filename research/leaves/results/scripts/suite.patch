@@ -1,6 +1,6 @@
-diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/common.py /home/joe/code/liminal-leaves-env/bench/suite/common.py
---- /home/joe/code/vexact-comp/bench/suite/common.py	2026-11-23 18:13:49.266880486 +0000
-+++ /home/joe/code/liminal-leaves-env/bench/suite/common.py	2026-11-23 20:47:10.821260141 +0000
+diff -ru -x __pycache__ -x results -x notes ~/code/vexact-comp/bench/suite/common.py ~/code/liminal-leaves-env/bench/suite/common.py
+--- ~/code/vexact-comp/bench/suite/common.py	2026-11-23 18:13:49.266880486 +0000
++++ ~/code/liminal-leaves-env/bench/suite/common.py	2026-11-23 20:47:10.821260141 +0000
 @@ -13,7 +13,7 @@
  def data_dir(arg=None):
      """The data directory (outside the tree): --data, else $SUITE_DATA, else ~/vexact-suite-data."""
@@ -10,9 +10,9 @@ diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/sui
          sys.exit(f"the data directory {d} is inside the repository; put it outside the tree")
      return d
  
-diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/profile_size.py /home/joe/code/liminal-leaves-env/bench/suite/profile_size.py
---- /home/joe/code/vexact-comp/bench/suite/profile_size.py	2026-11-23 17:36:50.622828198 +0000
-+++ /home/joe/code/liminal-leaves-env/bench/suite/profile_size.py	2026-11-23 22:49:45.597308143 +0000
+diff -ru -x __pycache__ -x results -x notes ~/code/vexact-comp/bench/suite/profile_size.py ~/code/liminal-leaves-env/bench/suite/profile_size.py
+--- ~/code/vexact-comp/bench/suite/profile_size.py	2026-11-23 17:36:50.622828198 +0000
++++ ~/code/liminal-leaves-env/bench/suite/profile_size.py	2026-11-23 22:49:45.597308143 +0000
 @@ -25,7 +25,7 @@
           CHOICE=30)
  C = dict(C_TABLES=20, C_UNITS=21, C_TSURV=22, C_TSMALL=23, C_SPREADS=26, C_DIRECT=27, C_INDEX=28, C_GROUPS=29,
@@ -36,9 +36,9 @@ diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/sui
      kinds = prep.meta["query_kinds"]
      Q = prep.queries()
      qb = np.zeros(ix.dim, np.float32)
-diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/suites.py /home/joe/code/liminal-leaves-env/bench/suite/suites.py
---- /home/joe/code/vexact-comp/bench/suite/suites.py	2026-11-23 18:13:49.267302330 +0000
-+++ /home/joe/code/liminal-leaves-env/bench/suite/suites.py	2026-11-23 23:03:43.905907102 +0000
+diff -ru -x __pycache__ -x results -x notes ~/code/vexact-comp/bench/suite/suites.py ~/code/liminal-leaves-env/bench/suite/suites.py
+--- ~/code/vexact-comp/bench/suite/suites.py	2026-11-23 18:13:49.267302330 +0000
++++ ~/code/liminal-leaves-env/bench/suite/suites.py	2026-11-23 23:03:43.905907102 +0000
 @@ -315,7 +315,29 @@
  # the same code on part 0 (20k in 50k), image queries from part 1, to test the path end to end
  SCALE_SIZE_TEST = size_suite("scale-size-test", ["laion-p1-20k", "laion-p1-50k"], 1, dict(text=5_000, image=5_000))
@@ -70,9 +70,9 @@ diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/sui
            "order-default": ORDER_DEFAULT, "compare": COMPARE,
            "scale-size": SCALE_SIZE, "scale-size-pc2000": SCALE_SIZE_PC2000,
            "scale-size-count": SCALE_SIZE_COUNT, "scale-size-test": SCALE_SIZE_TEST}
-diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/systems/__init__.py /home/joe/code/liminal-leaves-env/bench/suite/systems/__init__.py
---- /home/joe/code/vexact-comp/bench/suite/systems/__init__.py	2026-11-22 01:07:55.532454537 +0000
-+++ /home/joe/code/liminal-leaves-env/bench/suite/systems/__init__.py	2026-11-23 22:49:45.596315536 +0000
+diff -ru -x __pycache__ -x results -x notes ~/code/vexact-comp/bench/suite/systems/__init__.py ~/code/liminal-leaves-env/bench/suite/systems/__init__.py
+--- ~/code/vexact-comp/bench/suite/systems/__init__.py	2026-11-22 01:07:55.532454537 +0000
++++ ~/code/liminal-leaves-env/bench/suite/systems/__init__.py	2026-11-23 22:49:45.596315536 +0000
 @@ -11,3 +11,8 @@
  
  REGISTRY = {c.name: c for c in (Vexact, FaissFlat, FaissPanorama, FaissHNSW, FaissFlatMmap, FaissIVFDisk, DiskANN,
@@ -82,9 +82,9 @@ diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/sui
 +ARMS = ["vx-pc2000", "vx-pc8000", "vx-pc8000-leaves", "vx-pc16000", "vx-pc16000-leaves", "vx-pc8000-leafcut", "vx-pc16000-leafcut", "vx-pc4000", "vx-pc4000-leaves", "vx-pc2356"]
 +for _a in ARMS:
 +    REGISTRY[_a] = type(_a.replace("-", "_"), (Vexact,), {"name": _a})
-diff -ru -x __pycache__ -x results -x notes /home/joe/code/vexact-comp/bench/suite/systems/vexact.py /home/joe/code/liminal-leaves-env/bench/suite/systems/vexact.py
---- /home/joe/code/vexact-comp/bench/suite/systems/vexact.py	2026-11-23 17:57:34.785471113 +0000
-+++ /home/joe/code/liminal-leaves-env/bench/suite/systems/vexact.py	2026-11-23 20:50:47.377661492 +0000
+diff -ru -x __pycache__ -x results -x notes ~/code/vexact-comp/bench/suite/systems/vexact.py ~/code/liminal-leaves-env/bench/suite/systems/vexact.py
+--- ~/code/vexact-comp/bench/suite/systems/vexact.py	2026-11-23 17:57:34.785471113 +0000
++++ ~/code/liminal-leaves-env/bench/suite/systems/vexact.py	2026-11-23 20:50:47.377661492 +0000
 @@ -107,7 +107,7 @@
          self.encode_s = time.time() - t
          self.qbuf = np.zeros(self.ix.dim, np.float32)

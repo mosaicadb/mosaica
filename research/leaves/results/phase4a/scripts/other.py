@@ -1,9 +1,10 @@
+import os
 # other.py: the other datasets' counts (counts_other.sh, diag.py logs): rows touched, stored vectors and median ms of
 # plain 2,000-row clusters (p2k) and phase 3's leaves in 8,000-row parents (lf) at recall 0.9 and 0.95, log-linear in
 # psi; the rows ratio lf / p2k (the nesting penalty at F = 4) and the time ratio it predicts against the measured one.
 import math, re, sys
 
-L = "/home/joe/code/liminal-leaves-env/logs/other-{}-{}.log"
+L = (os.path.expanduser("~") + "/code/liminal-leaves-env/logs/other-{}-{}.log")
 
 
 def pts(ds, arm):

@@ -1,9 +1,9 @@
     Finished `release` profile [optimized] target(s) in 0.06s
-     Running unittests src/lib.rs (/home/joe/code/vexact-sc-target/release/deps/vexact-d231cc53a1400794)
+     Running unittests src/lib.rs (~/code/vexact-sc-target/release/deps/vexact-d231cc53a1400794)
 
 running 1 test
 test v2::e2e::study_region_order has been running for over 60 seconds
-== /home/joe/code/vexact-data/sc-study/idx/landmark-dino-768-cosine none: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/landmark-dino-768-cosine none: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              5456/2.7  6487/3.7  7273/4.9  7559/5.8
     mu+z(1,v)sigma [f528836]           8315/4.7  10687/7.5  13360/13.0  15437/22.0
@@ -74,7 +74,7 @@ test v2::e2e::study_region_order has been running for over 60 seconds
     VC64 + SC frozen                   11245/4.5@3.59  18110/7.2@3.98  36237/15.0@4.78  55829/23.6@5.37  | at psi 4.5: recall 0.975 rows 28292 clusters 11.5  | delta p10/50/90 -0.17/-0.03/0.11 rho 1.03/1.06/1.13
     VC64 + SC running                  10823/4.4@3.54  18209/7.3@3.98  34289/14.1@4.65  47318/19.8@5.08  | at psi 4.5: recall 0.976 rows 29790 clusters 12.2  | delta p10/50/90 -0.01/0.00/0.02 rho 1.14/1.15/1.18
     visible moments (oracle)           10095/4.1@3.45  17075/6.9@3.84  36932/15.4@4.54  51381/21.9@4.89  | at psi 4.5: recall 0.979 rows 35487 clusters 14.8
-== /home/joe/code/vexact-data/sc-study/idx/landmark-dino-768-cosine random-1: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/landmark-dino-768-cosine random-1: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              96/4.4  109/5.3  118/6.4  121/6.9
     mu+z(1,v)sigma [f528836]           188/9.7  265/17.3  372/38.5  432/62.0
@@ -145,7 +145,7 @@ test v2::e2e::study_region_order has been running for over 60 seconds
     VC64 + SC frozen                   190/8.6@2.48  325/13.7@3.14  716/29.9@4.36  1034/43.7@5.12  | at psi 4.5: recall 0.982 rows 771 clusters 32.2  | delta p10/50/90 0.00/0.00/0.00 rho 0.94/1.00/1.09
     VC64 + SC running                  188/8.5@2.31  295/12.7@2.86  623/25.9@3.85  930/39.0@4.50  | at psi 4.5: recall 0.990 rows 930 clusters 39.0  | delta p10/50/90 -0.00/0.00/0.00 rho 1.10/1.12/1.14
     visible moments (oracle)           156/7.5@1.96  215/10.0@2.37  315/14.2@2.79  368/16.5@2.98  | at psi 4.5: recall 0.999 rows 1220 clusters 55.5
-== /home/joe/code/vexact-data/sc-study/idx/landmark-dino-768-cosine random-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/landmark-dino-768-cosine random-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              1523/3.0  1822/4.1  2033/5.3  2112/5.9
     mu+z(1,v)sigma [f528836]           2124/4.4  2813/7.4  3558/13.0  4111/20.3
@@ -216,7 +216,7 @@ test v2::e2e::study_region_order has been running for over 60 seconds
     VC64 + SC frozen                   3103/5.0@3.25  4856/7.9@3.66  9102/15.1@4.37  14077/23.8@4.94  | at psi 4.5: recall 0.983 rows 9925 clusters 16.5  | delta p10/50/90 -0.15/-0.01/0.18 rho 1.01/1.06/1.13
     VC64 + SC running                  2981/4.8@3.25  4758/7.8@3.66  8320/13.8@4.21  13462/22.8@4.83  | at psi 4.5: recall 0.988 rows 10309 clusters 17.3  | delta p10/50/90 -0.01/0.00/0.01 rho 1.13/1.15/1.17
     visible moments (oracle)           2431/3.9@3.06  4022/6.5@3.46  7648/12.8@3.98  11501/19.6@4.37  | at psi 4.5: recall 0.993 rows 12739 clusters 21.8
-== /home/joe/code/vexact-data/sc-study/idx/landmark-dino-768-cosine region-1: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/landmark-dino-768-cosine region-1: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              1110/3.9  1309/4.8  1512/5.7  1595/6.1
     mu+z(1,v)sigma [f528836]           1815/15.9  2201/20.2  2520/29.7  2675/36.5
@@ -287,7 +287,7 @@ test v2::e2e::study_region_order has been running for over 60 seconds
     VC64 + SC frozen                   1664/30.0@3.61  2316/35.6@4.18  2883/41.5@4.64  3468/49.8@5.25  | at psi 4.5: recall 0.977 rows 2739 clusters 39.6  | delta p10/50/90 0.00/0.00/0.00 rho 1.00/1.00/1.00
     VC64 + SC running                  1754/29.3@3.65  2448/35.1@4.17  2969/39.7@4.50  3451/45.6@4.88  | at psi 4.5: recall 0.980 rows 2969 clusters 39.7  | delta p10/50/90 -0.04/0.02/0.07 rho 1.04/1.08/1.13
     visible moments (oracle)           1448/12.7@3.18  1868/14.5@3.50  2662/19.0@4.13  3052/21.4@4.47  | at psi 4.5: recall 0.991 rows 3091 clusters 21.6
-== /home/joe/code/vexact-data/sc-study/idx/landmark-dino-768-cosine region-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/landmark-dino-768-cosine region-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              2732/3.5  3127/4.3  3421/5.2  3553/5.7
     mu+z(1,v)sigma [f528836]           4062/6.0  5406/10.8  6647/18.5  7367/28.0
@@ -358,7 +358,7 @@ test v2::e2e::study_region_order has been running for over 60 seconds
     VC64 + SC frozen                   5381/8.7@3.75  9737/15.2@4.44  17946/28.4@5.41  23274/37.3@5.94  | at psi 4.5: recall 0.953 rows 10157 clusters 15.8  | delta p10/50/90 -0.15/0.00/0.07 rho 0.84/1.00/1.11
     VC64 + SC running                  4648/7.5@3.42  8083/13.0@3.99  14592/22.9@4.69  21506/34.4@5.31  | at psi 4.5: recall 0.977 rows 12682 clusters 19.9  | delta p10/50/90 -0.02/-0.00/0.01 rho 1.10/1.12/1.16
     visible moments (oracle)           4269/7.9@3.25  6708/12.4@3.65  13226/24.0@4.27  18159/33.0@4.64  | at psi 4.5: recall 0.987 rows 16241 clusters 29.4
-== /home/joe/code/vexact-data/sc-study/idx/landmark-dino-768-cosine region-60: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/landmark-dino-768-cosine region-60: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              3478/2.8  4116/3.7  4600/4.7  4784/5.5
     mu+z(1,v)sigma [f528836]           5017/4.2  6385/7.0  8001/13.0  9076/23.0
@@ -429,7 +429,7 @@ test v2::e2e::study_region_order has been running for over 60 seconds
     VC64 + SC frozen                   6817/4.7@3.44  12426/8.5@4.00  25878/18.3@4.85  34857/25.1@5.27  | at psi 4.5: recall 0.971 rows 19649 clusters 13.7  | delta p10/50/90 -0.17/-0.04/0.13 rho 0.99/1.07/1.15
     VC64 + SC running                  6600/4.6@3.41  11544/7.9@3.89  23582/16.6@4.68  29708/21.2@4.97  | at psi 4.5: recall 0.974 rows 19907 clusters 13.9  | delta p10/50/90 -0.01/0.00/0.01 rho 1.13/1.14/1.17
     visible moments (oracle)           5915/4.2@3.31  10106/7.2@3.71  20891/15.1@4.32  29277/21.5@4.67  | at psi 4.5: recall 0.987 rows 24856 clusters 18.1
-== /home/joe/code/vexact-data/sc-study/idx/landmark-dino-768-cosine meanq-top-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/landmark-dino-768-cosine meanq-top-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              3572/4.6  4118/5.8  4553/6.9  4676/7.7
     mu+z(1,v)sigma [f528836]           7969/12.5  10639/22.3  14270/44.7  16106/68.0
@@ -500,7 +500,7 @@ test v2::e2e::study_region_order has been running for over 60 seconds
     VC64 + SC frozen                   9536/19.5@4.06  15320/26.7@4.56  33588/50.5@5.71  49361/73.9@6.55  | at psi 4.5: recall 0.948 rows 14436 clusters 25.5  | delta p10/50/90 -0.05/0.00/0.02 rho 0.88/1.00/1.00
     VC64 + SC running                  9725/18.2@3.90  16000/25.6@4.36  30629/44.5@5.19  42711/62.1@5.78  | at psi 4.5: recall 0.963 rows 18004 clusters 27.9  | delta p10/50/90 -0.02/-0.00/0.03 rho 1.01/1.11/1.16
     visible moments (oracle)           7102/12.8@3.60  10896/17.3@3.93  25606/35.5@4.73  36897/49.4@5.20  | at psi 4.5: recall 0.973 rows 20240 clusters 29.0
-== /home/joe/code/vexact-data/sc-study/idx/landmark-dino-768-cosine meanq-bottom-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/landmark-dino-768-cosine meanq-bottom-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              1557/4.0  1809/4.9  2023/6.1  2123/6.8
     mu+z(1,v)sigma [f528836]           2648/14.8  3450/27.7  4477/52.0  5142/77.5
@@ -571,7 +571,7 @@ test v2::e2e::study_region_order has been running for over 60 seconds
     VC64 + SC frozen                   3191/11.4@3.44  5983/17.9@4.10  11060/28.4@4.85  15363/37.4@5.33  | at psi 4.5: recall 0.971 rows 8628 clusters 23.4  | delta p10/50/90 -0.11/0.00/0.07 rho 0.92/1.00/1.15
     VC64 + SC running                  2545/8.8@3.43  4537/13.2@3.99  8468/21.8@4.62  11047/27.4@5.00  | at psi 4.5: recall 0.977 rows 7695 clusters 20.2  | delta p10/50/90 -0.01/0.00/0.02 rho 0.98/1.06/1.14
     visible moments (oracle)           2337/7.1@3.22  3645/9.9@3.60  6052/15.4@4.07  8988/21.4@4.43  | at psi 4.5: recall 0.992 rows 9575 clusters 22.6
-== /home/joe/code/vexact-data/sc-study/idx/landmark-dino-768-cosine bottom-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/landmark-dino-768-cosine bottom-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              596/0.9  629/1.0  649/1.0  655/1.0
     mu+z(1,v)sigma [f528836]           1096/3.6  1185/5.0  1252/7.8  1268/8.8
@@ -642,7 +642,7 @@ test v2::e2e::study_region_order has been running for over 60 seconds
     VC64 + SC frozen                   806/1.3@0.90  871/1.4@1.19  919/1.4@1.37  935/1.4@1.44  | at psi 4.5: recall 1.000 rows 7927 clusters 12.6  | delta p10/50/90 -0.07/-0.01/0.08 rho 0.44/0.54/0.67
     VC64 + SC running                  806/1.3@0.90  872/1.4@1.19  921/1.4@1.37  937/1.4@1.44  | at psi 4.5: recall 1.000 rows 7372 clusters 11.8  | delta p10/50/90 -0.00/0.00/0.01 rho 0.47/0.49/0.52
     visible moments (oracle)           663/1.0@0.61  700/1.1@0.97  789/1.2@1.28  822/1.2@1.39  | at psi 4.5: recall 1.000 rows 6759 clusters 10.9
-== /home/joe/code/vexact-data/sc-study/idx/landmark-dino-768-cosine bottom-1: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/landmark-dino-768-cosine bottom-1: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              28/1.0  32/1.4  35/1.8  36/1.9
     mu+z(1,v)sigma [f528836]           65/5.4  71/6.9  83/16.1  84/19.0
@@ -713,7 +713,7 @@ test v2::e2e::study_region_order has been running for over 60 seconds
     VC64 + SC frozen                   52/2.4@0.11  59/2.7@0.47  85/3.7@0.95  114/5.0@1.29  | at psi 4.5: recall 1.000 rows 1138 clusters 51.4  | delta p10/50/90 0.00/0.00/0.00 rho 0.22/0.65/1.00
     VC64 + SC running                  50/2.4@0.08  54/2.5@0.67  56/2.5@0.93  58/2.6@1.14  | at psi 4.5: recall 1.000 rows 213 clusters 8.3  | delta p10/50/90 -0.00/0.00/0.00 rho 0.27/0.30/0.33
     visible moments (oracle)           47/2.1@0.10  50/2.2@0.57  53/2.3@0.85  53/2.3@0.94  | at psi 4.5: recall 1.000 rows 207 clusters 8.0
-== /home/joe/code/vexact-data/sc-study/idx/landmark-dino-768-cosine top-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/landmark-dino-768-cosine top-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              1365/2.7  1623/3.7  1819/4.9  1891/5.8
     mu+z(1,v)sigma [f528836]           2064/4.5  2709/7.5  3333/13.0  3868/22.0

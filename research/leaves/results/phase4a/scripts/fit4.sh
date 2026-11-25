@@ -2,7 +2,7 @@
 # fit4.sh DS NAME PC SEED: data/NAME/DS by crates/liminal/tools/fit.py from the population's corpus (the size's rows.npy with
 # --rows when it is a cut), dual basis with the learn sample, PC rows a cluster (by-n: the rule), the fit seed SEED.
 set -euo pipefail
-E=/home/joe/code/liminal-leaves-env
+E=$HOME/code/liminal-leaves-env
 DS=$1; NAME=$2; PC=$3; SEED=$4
 P=$E/data/prep/$DS; OUT=$E/data/$NAME/$DS
 C=$E/data/prep/lp-9.65m/corpus16.npy

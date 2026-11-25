@@ -1,3 +1,4 @@
+import os
 # fitcost.py: the second cost model, unit costs fitted to timed medians. For each dataset, the counts of the as-built
 # rule under the timed run's own constants (this study's *-c6f.txt, the reader as 6f86a1c timed it) against that run's
 # median query times on core 11 (results/w-rule/ab-knn-*-6f86a1c-w2.txt), psi 2 to 9: non-negative least squares of
@@ -12,7 +13,7 @@ from scipy.optimize import nnls
 
 sys.argv = ["x"]
 exec(open("cost.py").read().split("if __name__")[0])
-R = "/home/joe/code/vexact-visitorder/bench/suite/notes/visit-order/results/w-rule/"
+R = (os.path.expanduser("~") + "/code/vexact-visitorder/bench/suite/notes/visit-order/results/w-rule/")
 SRC = {"inat": ("inat-c6f.txt", "inaturalist-resnet-2048-cosine"), "laion": ("laion-c6f-all.txt", "laion-clip-512-normalized"),
        "yahoo": ("yahoo-c6f.txt", "yahoo-minilm-384-normalized"), "arxiv": ("arxiv-c6f.txt", "arxiv-nomic-768-normalized")}
 FIT = {}

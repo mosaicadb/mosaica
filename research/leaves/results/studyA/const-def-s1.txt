@@ -1,4 +1,4 @@
-key=v14; machine id b80c5f35919245e984a712e187b1b892; cpu AMD Ryzen 9 5900X 12-Core Processor; isa avx2; lib d52fbfe754b02d10; n 512; rows 4823354; clusters 1206; groups 37; plan a78da52c75a1a269; nusort false; vectors file /home/joe/code/liminal-leaves-env/data/fit-A-def-s1/lp-4.82m/encoded/vectors.bin uring false priced false
+key=v14; machine id b80c5f35919245e984a712e187b1b892; cpu AMD Ryzen 9 5900X 12-Core Processor; isa avx2; lib d52fbfe754b02d10; n 512; rows 4823354; clusters 1206; groups 37; plan a78da52c75a1a269; nusort false; vectors file ~/code/liminal-leaves-env/data/fit-A-def-s1/lp-4.82m/encoded/vectors.bin uring false priced false
 dir_us=0.579
 row_us_1=0.05187786613265622
 row_us_4=0.059782905808717854

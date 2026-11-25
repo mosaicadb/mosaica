@@ -7,6 +7,6 @@
 [build2] calibrated 102.9s; anon 1686 MB
 [build2] encoded 127.3s, with it the support table of 250 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 23.0 thread-seconds); anon 1742 MB
 [build2] assembled 129.7s; anon 996 MB; x2 bound 6.430e-4; escapes: det norms 10393, |y| 1561, kappa 9166, tan 21324; code hash 7bbff7bb902f8483
-[build2] saved to /home/joe/code/vexact-data/suite/idx/inaturalist-resnet-2048-cosine-7536990/encoded; store hash d29aa13e994dca88
+[build2] saved to ~/code/vexact-data/suite/idx/inaturalist-resnet-2048-cosine-7536990/encoded; store hash d29aa13e994dca88
 [repack] occupancy thresholds by level [0.13, 0.13, 0.07, 0.1, 0.15, 0.17, 0.21, 0.27] (timed in 0.0s)
-[approx] measured constants i8_us=0.1080625 row_us=0.06472096848655456 dir_us=0.3601042132189839 cl_us=8.847273049083748 size_us=0.0023345485984369884 vis_us=0.00843738341575734 grp_us=695.3417692307693 anc_us=0.170105: timed: no cache at /home/joe/code/vexact-data/suite/idx/inaturalist-resnet-2048-cosine-7536990/compute-constants.txt; saved in /home/joe/code/vexact-data/suite/idx/inaturalist-resnet-2048-cosine-7536990/compute-constants.txt, in 0.6s; the exact planner's rule from them: r_rows=151 r_kappa=0.041
+[approx] measured constants i8_us=0.1080625 row_us=0.06472096848655456 dir_us=0.3601042132189839 cl_us=8.847273049083748 size_us=0.0023345485984369884 vis_us=0.00843738341575734 grp_us=695.3417692307693 anc_us=0.170105: timed: no cache at ~/code/vexact-data/suite/idx/inaturalist-resnet-2048-cosine-7536990/compute-constants.txt; saved in ~/code/vexact-data/suite/idx/inaturalist-resnet-2048-cosine-7536990/compute-constants.txt, in 0.6s; the exact planner's rule from them: r_rows=151 r_kappa=0.041

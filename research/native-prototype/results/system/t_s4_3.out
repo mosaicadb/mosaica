@@ -1,4 +1,4 @@
-==== run at 1794678843: ["/home/joe/code/vexact-const-target/bin/s4", "--v2", "--int", "--no-approx", "--plan-file", "./../bounds/plan_fixed.txt", "--index", "/home/joe/code/vexact-const-data/c1m_r4", "--queries", "/home/joe/code/vexact-data/bioclip2-text/text_q.npy", "--item-queries", "/home/joe/code/vexact-combined-data/c1m/item_q.npy", "--results", "/home/joe/code/vexact-const-target/res/t_s4_3", "--gtab", "--flags", "repack", "--pin", "7", "--threads", "1", "e2e", "--nq", "20", "--runs", "3", "--knn", "0", "--sizes", "0.0001,0.001,0.01,0.1,0.5,0.75"]
+==== run at 1794678843: ["~/code/vexact-const-target/bin/s4", "--v2", "--int", "--no-approx", "--plan-file", "./../bounds/plan_fixed.txt", "--index", "~/code/vexact-const-data/c1m_r4", "--queries", "~/code/vexact-data/bioclip2-text/text_q.npy", "--item-queries", "~/code/vexact-combined-data/c1m/item_q.npy", "--results", "~/code/vexact-const-target/res/t_s4_3", "--gtab", "--flags", "repack", "--pin", "7", "--threads", "1", "e2e", "--nq", "20", "--runs", "3", "--knn", "0", "--sizes", "0.0001,0.001,0.01,0.1,0.5,0.75"]
 [build2] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
 [build2] query budget: N = 1048576 (2^20; 999000 items), L = 4, eps = 1e-9, one side per event: ln(1/delta) = 35.9725
 [build2] randomised constants 8.6s (sub-Gaussian c = 8.482): [([95], 6.931, ExactTail), ([95, 127, 255], 7.963, Certificate), ([95, 127, 255, 287], 7.963, Certificate)]
@@ -10,7 +10,7 @@
 [plan] full_us=0.11040814392237165 item_us0=0.007823806152788612 item_us1=0.03129522461115445 cl_us0=1.5647612305577223 cl_us1=7.823806152788611 grp_us=54.76664306952028 scan_us=0.08934893336859816 cut_us=1.3116749874874873 seed_us=591.2440624999999 scan_lo=2 scan_hi=2 
 [approx] f = 0 from 0 pseudo-queries in 0.0s; mean items scanned at recall 0.95 by f: []
 [fit] {"basis":"dual","cond_max":123.8351462222359,"profile":"qi","ridge":0.1,"sigma_q":"corpus items"}
-built v2 (index format 3, 16-bit tables, profile /home/joe/code/vexact-const-data/c1m_r4/profile.npy) 999000 rows, 999 clusters in 0.0s; stored bytes/item cumulative by level: [6.5, 11.0, 15.5, 20.0, 28.5, 37.0, 66.5, 106.9, 176.8, 276.3]
+built v2 (index format 3, 16-bit tables, profile ~/code/vexact-const-data/c1m_r4/profile.npy) 999000 rows, 999 clusters in 0.0s; stored bytes/item cumulative by level: [6.5, 11.0, 15.5, 20.0, 28.5, 37.0, 66.5, 106.9, 176.8, 276.3]
 e2e2 bytes a item 0.0001: bytes/item 2.901, touched 0.0353, full reads/item 0.00108
 e2e2 bytes a item 0.001: bytes/item 5.759, touched 0.0566, full reads/item 0.00235
 e2e2 bytes a item 0.01: bytes/item 18.618, touched 0.2180, full reads/item 0.00707

@@ -1,5 +1,5 @@
 [     1s] nytimes-256-angular N=290000 n=256 K=1024 queries=200; mean |r| 0.908; mean k-th score 0.427; score sd 0.065
-/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/clusters/e7_onesided.py:42: RuntimeWarning: invalid value encountered in divide
+/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/clusters/e7_onesided.py:42: RuntimeWarning: invalid value encountered in divide
   fac = rn / (cn * cos); sd = rn * np.sqrt(np.maximum(1 - cos * cos, 0)) / cos / np.sqrt(n - 1)
 [     3s] b=1: 32.0 B/item, mean sd 0.0428; error/sd over all pairs: sd 138.838, most negative -178813.93; over the true top-10 only: most negative -2.94
 [     4s] b=2: 64.0 B/item, mean sd 0.0229; error/sd over all pairs: sd 138.838, most negative -178813.93; over the true top-10 only: most negative -2.89

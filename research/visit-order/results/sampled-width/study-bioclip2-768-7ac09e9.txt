@@ -1,6 +1,6 @@
 
 running 1 test
-test v2::e2e::study_sampled_width ... /home/joe/code/vexact-data/sampled/idx/bioclip2-768-7ac09e9: 150 queries, k 10; per query: rows sampled, clusters on the index path, of which capped, rows touched, recall
+test v2::e2e::study_sampled_width ... ~/code/vexact-data/sampled/idx/bioclip2-768-7ac09e9: 150 queries, k 10; per query: rows sampled, clusters on the index path, of which capped, rows touched, recall
 none       psi 4    sampled   314.5 index   5.51 capped   4.91 touched    12094 recall 0.8800
 none       psi 5    sampled   825.6 index  13.50 capped  12.90 touched    27705 recall 0.9607
 none       psi 6    sampled  1969.5 index  31.38 capped  30.77 touched    62666 recall 0.9933

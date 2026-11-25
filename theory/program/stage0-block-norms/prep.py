@@ -1,3 +1,4 @@
+import os
 # Stage 0, block norms: the shared setup on the 200k BioCLIP-2 sample.
 # Spherical k-means (K = 200) and G = 12 groups of clusters, as reports/surge/ood/standin.py; 100 held-out item queries;
 # query-offset covariances from training queries only (corpus pseudo-queries, the 2,206 text training prompts, and their
@@ -6,7 +7,7 @@
 # usage: prep.py OUTDIR
 import numpy as np, sys, time, json
 O = sys.argv[1]; t0 = time.time()
-DD = "/home/joe/code/vexact-data/bioclip2-200k/"; TD = "/home/joe/code/vexact-data/bioclip2-text/"
+DD = (os.path.expanduser("~") + "/code/vexact-data/bioclip2-200k/"); TD = (os.path.expanduser("~") + "/code/vexact-data/bioclip2-text/")
 def log(*a): print(f"[{time.time()-t0:6.0f}s]", *a, flush=True)
 F = [np.load(DD + f"g{i}.npy", mmap_mode="r") for i in range(4)]
 NF = [len(f) for f in F]; N = sum(NF); n = F[0].shape[1]; OFF = np.concatenate([[0], np.cumsum(NF)])

@@ -1,4 +1,4 @@
-/home/joe/code/vexact-theory/notes/program/approximate/dial_laws.py:139: RuntimeWarning: divide by zero encountered in scalar divide
+~/code/vexact-theory/notes/program/approximate/dial_laws.py:139: RuntimeWarning: divide by zero encountered in scalar divide
   thr = YG + k * mg if fam != "marginL" else YG + mg / np.sqrt(fs[0])
 ## yahoo: 100 queries, 9.82 of the true 10 a query in the dumped clusters; delta 0.00 (sd 0.00), rho 1.00 (sd 0.00)
   rows' heights z, P(z > u): 1: 1.79e-01  2: 4.29e-02  3: 7.16e-03  4: 1.05e-03  5: 1.59e-04  6: 2.62e-05  7: 5.24e-06

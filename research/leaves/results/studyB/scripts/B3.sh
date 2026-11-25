@@ -1,7 +1,7 @@
 #!/bin/bash
 # B3.sh: study B's remaining arms, with the cuts for the 17-hour budget (4.82M to two seeds; 9.65M 3,000 and 4,000 one
 # seed; 1,000 with anchors dropped), thresholds with the base wheel (driveB2.sh).
-E=/home/joe/code/liminal-leaves-env
+E=$HOME/code/liminal-leaves-env
 run() { $E/driveB2.sh "$@"; [ $? -eq 3 ] && { echo "[B3] stopped on disk"; exit 3; }; }
 run lp-4.82m 2356 1
 run lp-4.82m 3000 1

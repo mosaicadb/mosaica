@@ -7,6 +7,6 @@
 [build2] calibrated 29.0s; anon 1417 MB
 [build2] encoded 40.6s, with it the support table of 500 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 17.2 thread-seconds); anon 1490 MB
 [build2] assembled 41.6s; anon 1387 MB; x2 bound 4.872e-4; escapes: det norms 3497, |y| 3330, kappa 10960, tan 24538; code hash a8fb46f0643ae38f
-[build2] saved to /home/joe/code/vexact-data/suite/idx/bioclip2-768-7536990/encoded; store hash df8c808e2a03b41b
+[build2] saved to ~/code/vexact-data/suite/idx/bioclip2-768-7536990/encoded; store hash df8c808e2a03b41b
 [repack] occupancy thresholds by level [0.13, 0.13, 0.06, 0.1, 0.13, 0.18] (timed in 0.0s)
-[approx] measured constants i8_us=0.039998 row_us=0.029537500202522424 dir_us=0.3560861108638703 cl_us=0.8569544702693044 size_us=0 vis_us=0 grp_us=84.57785185185186 anc_us=0.065469: timed: no cache at /home/joe/code/vexact-data/suite/idx/bioclip2-768-7536990/compute-constants.txt; saved in /home/joe/code/vexact-data/suite/idx/bioclip2-768-7536990/compute-constants.txt, in 0.4s; the exact planner's rule from them: r_rows=17 r_kappa=0.000
+[approx] measured constants i8_us=0.039998 row_us=0.029537500202522424 dir_us=0.3560861108638703 cl_us=0.8569544702693044 size_us=0 vis_us=0 grp_us=84.57785185185186 anc_us=0.065469: timed: no cache at ~/code/vexact-data/suite/idx/bioclip2-768-7536990/compute-constants.txt; saved in ~/code/vexact-data/suite/idx/bioclip2-768-7536990/compute-constants.txt, in 0.4s; the exact planner's rule from them: r_rows=17 r_kappa=0.000

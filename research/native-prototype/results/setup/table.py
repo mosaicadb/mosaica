@@ -1,5 +1,6 @@
+import os
 import re, sys, statistics as st
-R='/home/joe/code/vexact-setup-target/res/'  # the runs' .out files
+R=(os.path.expanduser("~") + '/code/vexact-setup-target/res/')  # the runs' .out files
 def load(tag):
     d={}
     for line in open(R+tag+'.out'):

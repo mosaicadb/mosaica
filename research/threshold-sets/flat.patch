@@ -18,7 +18,7 @@
  EPS = 1e-9; N9 = 1e9; GAMMA = 1.4; JG = 30
  t0 = time.time()
  def log(*a): print(f'[{time.time()-t0:5.0f}s]', *a, flush=True)
--X = np.concatenate([np.load(f'/home/joe/code/vexact-data/bioclip2-200k/g{i}.npy').astype(np.float32) for i in range(4)])
+-X = np.concatenate([np.load(f'~/code/vexact-data/bioclip2-200k/g{i}.npy').astype(np.float32) for i in range(4)])
 +X = np.load(f'{W}/corpus.npy').astype(np.float32)
  X /= np.maximum(np.linalg.norm(X, axis=1, keepdims=True), 1e-12)
  N, n = X.shape; SC = N9 / N; K = 200

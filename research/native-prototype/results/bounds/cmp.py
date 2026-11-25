@@ -1,7 +1,8 @@
+import os
 # usage: cmp.py BASE_TAG[,BASE_TAG..] NEW_TAG[,NEW_TAG..]: mean over runs of each side's per-run median ms, bytes, full share
 # (TAG:V reads variant V of an interleaved run; default a)
 import sys, csv, statistics as st
-R = '/home/joe/code/vexact-bounds-target/res'
+R = (os.path.expanduser("~") + '/code/vexact-bounds-target/res')
 def load(tags):
     d = {}
     for t in tags.split(','):

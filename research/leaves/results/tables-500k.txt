@@ -30,5 +30,5 @@ Builds:
 
 | arm | status | build_s | index_gib | peak_rss_gib | detail |
 |---|---|---|---|---|---|
-| vx-pc2000 | ok | 12.3 | 1.065 | 1.56 | {"fit_from": "/home/joe/code/liminal-leaves-env/data/fit-pc2000/laion-p10-500k", "encode_s": 12.3, "clusters": 241, "units": 241, "rss_after_build_gib": 1.01, "anon_after_build_gib": 0.4, "held_after_build_gib": 1.0, "held_after_queries_gib": 1.0} |
-| vx-pc16000-leaves | ok | 14.4 | 1.059 | 3.03 | {"fit_from": "/home/joe/code/liminal-leaves-env/data/fit-pc16000/laion-p10-500k", "encode_s": 14.4, "clusters": 30, "units": 242, "rss_after_build_gib": 1.18, "anon_after_build_gib": 0.58, "held_after_build_gib": 1.17, "held_after_queries_gib": 1.18} |
+| vx-pc2000 | ok | 12.3 | 1.065 | 1.56 | {"fit_from": "~/code/liminal-leaves-env/data/fit-pc2000/laion-p10-500k", "encode_s": 12.3, "clusters": 241, "units": 241, "rss_after_build_gib": 1.01, "anon_after_build_gib": 0.4, "held_after_build_gib": 1.0, "held_after_queries_gib": 1.0} |
+| vx-pc16000-leaves | ok | 14.4 | 1.059 | 3.03 | {"fit_from": "~/code/liminal-leaves-env/data/fit-pc16000/laion-p10-500k", "encode_s": 14.4, "clusters": 30, "units": 242, "rss_after_build_gib": 1.18, "anon_after_build_gib": 0.58, "held_after_build_gib": 1.17, "held_after_queries_gib": 1.18} |

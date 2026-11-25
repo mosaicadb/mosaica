@@ -3,7 +3,7 @@
 # when ANCHORS is 1), then each arm alone: built and timed by the suite (kept), profiled (profile_size.py), deleted;
 # then the fit deleted. Stops before the fit when fewer than MIN_FREE_GB are free on /.
 set -uo pipefail
-E=/home/joe/code/liminal-leaves-env
+E=$HOME/code/liminal-leaves-env
 DS=$1; PC=$2; ARMS=$3; ANCH=$4; MINF=$5
 free_gb() { df -BG --output=avail / | tail -1 | tr -dc 0-9; }
 echo "[drive3] $DS pc$PC: $(free_gb) GB free before the fit"

@@ -1,6 +1,6 @@
 
 running 1 test
-the index in /home/joe/code/vexact-data/wfix/arxiv-nomic-768-normalized/encoded is stale: it was built from another fit or by another version of the library (key 8bd45d568795ac79; the fit and the options it records now give 224078d151aa2b4f); rebuild it (v2::rebuild; vexact --v2 --index FITDIR --rebuild)
+the index in ~/code/vexact-data/wfix/arxiv-nomic-768-normalized/encoded is stale: it was built from another fit or by another version of the library (key 8bd45d568795ac79; the fit and the options it records now give 224078d151aa2b4f); rebuild it (v2::rebuild; vexact --v2 --index FITDIR --rebuild)
 [build2] fit loaded; anon 161 MB
 [build2] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
 [build2] query budget: N = 2097152 (2^21; 1344643 items), L = 4, eps = 1e-9, one side per event: ln(1/delta) = 36.6657
@@ -12,9 +12,9 @@ test v2::e2e::study_w_principled has been running for over 60 seconds
 [build2] encoded 120.2s, with it the support table of 672 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 26.4 thread-seconds); anon 1239 MB
 [build2] W2 forms: 9.0 thread-seconds of sums during the encoding, then 0.5s
 [build2] assembled 122.0s; anon 1263 MB; x2 bound 1.564e-4; escapes: det norms 35, |y| 3784, kappa 14362, tan 33131; code hash 54cb35f7407f53f5
-[build2] saved to /home/joe/code/vexact-data/wfix/arxiv-nomic-768-normalized/encoded; store hash 3ddad1528ea82f15
+[build2] saved to ~/code/vexact-data/wfix/arxiv-nomic-768-normalized/encoded; store hash 3ddad1528ea82f15
 [repack] occupancy thresholds by level [0.14, 0.19, 0.06, 0.1, 0.14, 0.16] (timed in 0.0s)
-/home/joe/code/vexact-data/wfix/arxiv-nomic-768-normalized: 100 queries, k 10, groups 64, levels 6 (2 deterministic); constants dir_us=0.4065729669551821 row_us_1=0.07593875187877282 row_us_4=0.08400388534344068 row_us_16=0.09518118879447685 row_us_64=0.09139356173133091 cl_us=11.62039415771222 cut_row_us_1=0.017172490312065036 cut_row_us_4=0.049578228793854366 cut_row_us_16=0.08339729950429495 cut_row_us_64=0.1507617985184391 cut_us=1.6615000000000002 grp_us=82.65799999999999 sig_us=1.1095 
+~/code/vexact-data/wfix/arxiv-nomic-768-normalized: 100 queries, k 10, groups 64, levels 6 (2 deterministic); constants dir_us=0.4065729669551821 row_us_1=0.07593875187877282 row_us_4=0.08400388534344068 row_us_16=0.09518118879447685 row_us_64=0.09139356173133091 cl_us=11.62039415771222 cut_row_us_1=0.017172490312065036 cut_row_us_4=0.049578228793854366 cut_row_us_16=0.08339729950429495 cut_row_us_64=0.1507617985184391 cut_us=1.6615000000000002 grp_us=82.65799999999999 sig_us=1.1095 
 none       lib:w2       psi=3: recall 0.5980 visited 1.3 direct 0.2 index 1.1 opened 1.1 groups 0.94 spreads 8.3 batched 0.0 stored 951 touched 2662 past_det 1139 enter 2357/1361/1139/1133/780/419/197 | misses (all queries): unread 0 direct 0 dropped by level 0/0/0/0/0/0 kept 0
 none       lib:w2       psi=4: recall 0.8150 visited 4.0 direct 0.5 index 3.5 opened 3.5 groups 1.86 spreads 11.0 batched 0.0 stored 1367 touched 8343 past_det 1341 enter 7650/1626/1341/1335/916/476/222 | misses (all queries): unread 0 direct 0 dropped by level 0/0/0/0/0/0 kept 0
 none       lib:w2       psi=5: recall 0.9340 visited 13.0 direct 1.2 index 11.8 opened 11.8 groups 3.97 spreads 20.0 batched 0.0 stored 2232 touched 26825 past_det 1546 enter 25290/1989/1546/1541/1056/532/244 | misses (all queries): unread 0 direct 0 dropped by level 0/0/0/0/0/0 kept 0

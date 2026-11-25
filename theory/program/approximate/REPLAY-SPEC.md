@@ -1,6 +1,6 @@
 # Replay specification: a stop on expected misses (A2)
 
-For the PI to arrange with the session that owns `/home/joe/code/vexact-visitorder` and `/home/joe/code/vexact-sc`,
+For the PI to arrange with the session that owns `~/code/vexact-visitorder` and `~/code/vexact-sc`,
 after its timing ends. Nothing here is timed: the replay counts rows and clusters, as `study_region_order` does.
 Symbols are those of `theory/00-notation.md`; local ones are declared in `CLAIMS.md`.
 

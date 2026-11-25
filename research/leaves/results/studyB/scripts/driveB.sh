@@ -2,7 +2,7 @@
 # driveB.sh DS S SEED [a]: study B's arm vx-bS[a]-sSEED at DS: fit S rows a cluster with the fit seed 20261112 + SEED,
 # the default anchors written into it when "a" is given (or when the fit has more than 4,096 clusters), built and timed
 # by the suite (leaves-val: 2,000 approximate queries, 200 exact and threshold), then its index and fit deleted.
-E=/home/joe/code/liminal-leaves-env
+E=$HOME/code/liminal-leaves-env
 DS=$1; S=$2; SD=$3; AN=${4:-}
 A=vx-b$S$AN-s$SD; F=$E/data/fit-b$S$AN-s$SD/$DS
 N=$(python3 -c "import json;print(json.load(open('$E/data/prep/$DS/meta.json'))['N'])")

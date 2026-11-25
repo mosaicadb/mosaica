@@ -4,7 +4,7 @@
 # wheel (venv-base, ce07b42a3) did not in the same window; both build the same index from a fit (same store hash) and
 # run the same code for clusters without leaves. Approximate queries with the branch's wheel (two tries),
 # then with the base wheel if still missing; exact and threshold queries with the base wheel. logs/B-wheels.txt records which.
-E=/home/joe/code/liminal-leaves-env
+E=$HOME/code/liminal-leaves-env
 DS=$1; S=$2; SD=$3; AN=${4:-}
 A=vx-b$S$AN-s$SD; F=$E/data/fit-b$S$AN-s$SD/$DS
 N=$(python3 -c "import json;print(json.load(open('$E/data/prep/$DS/meta.json'))['N'])")

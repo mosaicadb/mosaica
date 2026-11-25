@@ -1,6 +1,6 @@
 
 running 1 test
-test v2::e2e::study_sampled_width ... /home/joe/code/vexact-data/sampled/idx/arxiv-nomic-768-normalized-7ac09e9: 100 queries, k 10; per query: rows sampled, clusters on the index path, of which capped, rows touched, recall
+test v2::e2e::study_sampled_width ... ~/code/vexact-data/sampled/idx/arxiv-nomic-768-normalized-7ac09e9: 100 queries, k 10; per query: rows sampled, clusters on the index path, of which capped, rows touched, recall
 none       psi 4    sampled   167.0 index   3.38 capped   2.61 touched     8124 recall 0.8370
 none       psi 5    sampled   704.6 index  11.78 capped  11.01 touched    26899 recall 0.9520
 none       psi 6    sampled  2196.5 index  35.09 capped  34.32 touched    77578 recall 0.9890

@@ -605,7 +605,7 @@ grows is assumed there, not measured.
 8. **The clairvoyant gap and the footprint across N**, as two more columns of replay A (`scaling.py`) on its nested
    subsamples. §4, item 2 is an inference across datasets until this exists.
 9. **The fixed-count comparison's rows**, per dataset and recall, in the repository. The logs are in
-   `/home/joe/code/vexact-data/sc-study/out-fixed2/`; the notes hold ratios only.
+   `~/code/vexact-data/sc-study/out-fixed2/`; the notes hold ratios only.
 10. **u and v at 10M to 100M** (Deep1B or BigANN slices, LAION-100M), at the build rule's n̄ and at 2,000
     (`06-approximate.md`, Open, item 17). The most expensive, and the one every 1B figure here rests on.
 
@@ -659,6 +659,6 @@ scaling of the clairvoyant gap with N; the ceiling of rank 1 growing as n̄.
 
 **Computed by me and checked by nobody**: the level floor of §2.5.
 
-**Not opened**: `/home/joe/...` paths cited by the notes (the dumps, the fixed-count logs, `width_checks.py`), which
+**Not opened**: `~/...` paths cited by the notes (the dumps, the fixed-count logs, `width_checks.py`), which
 are outside this repository; the JSON replays under `program/approximate/out/` hold aggregates only, so no per-query
 figure could be recomputed from them.

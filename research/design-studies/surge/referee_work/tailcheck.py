@@ -26,7 +26,7 @@ if __name__ == '__main__':
         cl4 = 0.5 - (s * math.sqrt(1 - s * s) + math.asin(s)) / math.pi
         print('     m=4 series %.12f closed %.12f' % (math.exp(log_tail(4, s)), cl4))
     # against the report's own integrator
-    p = '/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/surge/level0/consts_tail.py'
+    p = '/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/surge/level0/consts_tail.py'
     spec = importlib.util.spec_from_file_location('ct', p); ct = importlib.util.module_from_spec(spec); spec.loader.exec_module(ct)
     for m, s in ((99, 0.3), (99, 0.6), (255, 0.4), (767, 0.25), (99, 0.75)):
         print('m=%d s=%.2f  series %.6e  report trapezoid %.6e  Prop10 bound (1-s^2)^(m/2) %.6e  subG exp(-m s^2/2) %.6e' % (m, s, math.exp(log_tail(m, s)), ct.tail(m, s), (1 - s * s) ** (m / 2), math.exp(-m * s * s / 2)))

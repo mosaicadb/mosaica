@@ -11,7 +11,7 @@ faiss.omp_set_num_threads(4)
 EPS = 1e-9; N9 = 1e9; GAMMA = 1.4; JG = 30
 t0 = time.time()
 def log(*a): print(f'[{time.time()-t0:5.0f}s]', *a, flush=True)
-X = np.concatenate([np.load(f'/home/joe/code/vexact-data/bioclip2-200k/g{i}.npy').astype(np.float32) for i in range(4)])
+X = np.concatenate([np.load(f'{os.path.expanduser("~")}/code/vexact-data/bioclip2-200k/g{i}.npy').astype(np.float32) for i in range(4)])
 X /= np.maximum(np.linalg.norm(X, axis=1, keepdims=True), 1e-12)
 N, n = X.shape; SC = N9 / N; K = 200
 km = faiss.Kmeans(n, K, niter=8, seed=1); km.train(X); C = km.centroids.copy(); _, a = km.index.search(X, 1); a = a[:, 0]

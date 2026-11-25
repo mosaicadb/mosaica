@@ -92,5 +92,5 @@ FILES (scripts and logs in this directory)
   stage0.log + stage0_records.json        run 1: p = 32/48/64, with the one-bit code
   stage0_k1.log + stage0_records_k1.json  run 2: p = 32/48/64/96, adds the k = 1 thresholds, no one-bit code
   km_centroids.npy                        the k-means centres (float, before rounding)
-  Data: /home/joe/code/vexact-data/yfcc/base.first1M.u8bin.part (header says 10M rows; only the first 1M are in
-  the file), /home/joe/code/vexact-data/yfcc/query.public.100K.u8bin
+  Data: ~/code/vexact-data/yfcc/base.first1M.u8bin.part (header says 10M rows; only the first 1M are in
+  the file), ~/code/vexact-data/yfcc/query.public.100K.u8bin

@@ -3,7 +3,7 @@
 # (2.5M; 7.5M and 9.65M with seeds 0 to 2, plain 2,356 and phase 2's leaves at 9.65M). Each arm is built from its own
 # fit, timed by the suite (leaves-val), profiled on the 200-query subset, then its index and fit deleted.
 set -uo pipefail
-E=/home/joe/code/liminal-leaves-env
+E=$HOME/code/liminal-leaves-env
 SEED0=20261112
 free_gb() { df -BG --output=avail / | tail -1 | tr -dc 0-9; }
 need() { # GB the next step needs, besides 8 GB left over

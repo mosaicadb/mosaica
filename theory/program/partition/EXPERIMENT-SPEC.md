@@ -12,7 +12,7 @@ any of this was run. Nothing here has been run.
   `taskset` to the core the PI names, under 100 MB resident per job, no git changes, no builds. Read the vectors in
   chunks of 10,000 rows (31 MB as float32); never hold N × n in memory. Write only under
   `notes/program/partition/work/`.
-- Rows: `/home/joe/code/vexact-data/bioclip2-200k/g0.npy` to `g3.npy` (4 × 50,000 × 768, float16), normalised to unit
+- Rows: `~/code/vexact-data/bioclip2-200k/g0.npy` to `g3.npy` (4 × 50,000 × 768, float16), normalised to unit
   length as `../stage0-block-norms/prep.py` does (`chunks()` and `rows()` there can be copied).
 - Shared setup, already on disk: `../stage0-block-norms/work/setup.npz` (written by that `prep.py`, 32 s). Use from
   it: `Q` (369 held-out text prompts, 361 in-sample species prompts, 100 held-out item queries; `kind` 0, 1, 2), `TH`
@@ -118,7 +118,7 @@ The order, per query kind:
 Layout:
 
 - **S5**: smallest, median and largest n_c; the coefficient of variation; the share of rows in cells under 500 rows.
-  If `/home/joe/code/vexact-data/bioclip2-text/meta_g*.parquet` hold a taxon for each row (I did not open them), the
+  If `~/code/vexact-data/bioclip2-text/meta_g*.parquet` hold a taxon for each row (I did not open them), the
   mean number of cells met by the rows of one family and of one order.
 
 ## 3. What is run, in order

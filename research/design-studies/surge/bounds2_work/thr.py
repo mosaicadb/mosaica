@@ -8,7 +8,7 @@ import sys, os, math, time, numpy as np, h5py
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from consts2 import c_exact
 name, NQ = sys.argv[1], int(sys.argv[2])
-wd = f'/home/joe/code/vexact-data/{name}/cascade'
+wd = f'{os.path.expanduser("~")}/code/vexact-data/{name}/cascade'
 EPS = 1e-9; LV = 3; KS = (10, 100, 1000, 10000, 100000)
 t0 = time.time()
 def log(*a): print(f'[{time.time()-t0:5.0f}s]', *a, flush=True)
@@ -21,7 +21,7 @@ CODES = ('c1', 'c2', 'c4n'); BYTES = (n / 8, n / 8, n / 4, 2 * n)
 CD = {c: np.asarray(L(c)) for c in CODES}
 FAC = {c: np.asarray(L(c + '_fac')).astype(np.float64) for c in CODES}; SD = {c: np.asarray(L(c + '_sd')).astype(np.float64) for c in CODES}
 ECR = {c: np.asarray(L(c + '_ec')).astype(np.float64) - cr for c in CODES}
-Qa = np.asarray(h5py.File(f'/home/joe/code/vexact-data/{name}/{name}.hdf5', 'r')['test']); Q = unit(Qa[np.linalg.norm(Qa, axis=1) > 0][:NQ])
+Qa = np.asarray(h5py.File(f'{os.path.expanduser("~")}/code/vexact-data/{name}/{name}.hdf5', 'r')['test']); Q = unit(Qa[np.linalg.norm(Qa, axis=1) > 0][:NQ])
 # c as a function of the union count U (events = U x LV, one-sided), tabulated
 lg = np.arange(0, 10.01, 0.05); ctab = np.array([c_exact(n, EPS / (LV * 10 ** x)) for x in lg])
 def cU(U): return float(np.interp(math.log10(max(U, 1.0)), lg, ctab))

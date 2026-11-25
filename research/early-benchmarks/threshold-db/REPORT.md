@@ -568,7 +568,7 @@ single row can be rerun without rebuilding the rest.
 
 ```bash
 V=venv-with: numpy 2.2.6, duckdb 1.5.6, pyarrow 21.0.0, scipy 1.15.3, faiss-cpu 1.16.0, hnswlib 0.8.0, rabitqlib 0.2.0, matplotlib 3.10.9
-D=/home/joe/code/vexact-data/bioclip2-1m; I=/home/joe/code/vexact-benchup-data/index_r4; A=/home/joe/code/vexact-benchup-data/ann
+D=~/code/vexact-data/bioclip2-1m; I=~/code/vexact-benchup-data/index_r4; A=~/code/vexact-benchup-data/ann
 python3 -I ../../../bench/bioclip/fetch.py $D; python3 -I ../../../bench/bioclip/prep.py $D ../../../vexact-data/bioclip2-text $D/prep
 taskset -c 9-11 python3 -I ../../../crates/liminal/tools/fit.py $D/prep/corpus16.npy $I --basis dual
 taskset -c 9-11 vexact --v2 --int --gtab --flags repack --no-approx --index $I --queries $D/prep/queries.npy \

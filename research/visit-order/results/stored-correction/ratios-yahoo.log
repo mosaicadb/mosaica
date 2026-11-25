@@ -1,7 +1,7 @@
 [build2] level ratios: 400 rows as queries, 0.9s
 [build2] assembled 26.8s; anon 560 MB; x2 bound 3.052e-4; escapes: det norms 24, |y| 2597, kappa 9908, tan 16991; code hash 25d0c4be6d18a504
-[build2] saved to /home/joe/code/vexact-data/corr/val/yahoo/encoded; store hash fca735a2701d50df
-/home/joe/code/vexact-data/corr/val/yahoo: level ratios from 400 given queries in 0.8s on 8 threads
+[build2] saved to ~/code/vexact-data/corr/val/yahoo/encoded; store hash fca735a2701d50df
+~/code/vexact-data/corr/val/yahoo: level ratios from 400 given queries in 0.8s on 8 threads
 reading the ratios as the reader does: 4.9 ns per cluster (171981.06)
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 128 filtered out; finished in 27.91s
 ## yahoo: 339 clusters, 64 groups; 400 training queries; clusters with >= 3 pairs: 339; groups without a training row: 0

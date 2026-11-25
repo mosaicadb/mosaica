@@ -1,6 +1,6 @@
 REFEREE REPORT: THEOREMS A AND B, THE SPHERE-TAIL CONSTANTS, THE RECALL BOUND, THE INTEGER KERNEL
 2026-11-13. No repository was edited. Scripts and outputs are in
-/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/surge/referee_work/
+/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/surge/referee_work/
 (tailcheck.py, lawmc.py, lawmc2.py, lawmc3.py, algebra.py, thmA_mc.py, thresh_consts.py). One run (thmA_mc.py,
 4 min 40 s) was moved to the background by the harness when it passed 180 s; it finished and nothing is running.
 The venv has no scipy, so the tail is my own series for the incomplete beta function, checked against closed

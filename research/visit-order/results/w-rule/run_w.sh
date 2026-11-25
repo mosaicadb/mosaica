@@ -6,11 +6,11 @@
 set -uo pipefail
 W2=$1; DS=$2; shift 2
 ARMS=${*:-"d999606 99b033c $W2-w2"}
-E=/home/joe/code/vexact-visitorder-env
-S=/home/joe/code/vexact-data/suite
-I=/home/joe/code/vexact-data/wrule/idx
-R=/home/joe/code/vexact-wrule/bench/suite/notes/visit-order/results/w-rule
-AB=/home/joe/code/vexact-wrule/bench/suite/notes/visit-order/scripts/ab_orders.py
+E=$HOME/code/vexact-visitorder-env
+S=$HOME/code/vexact-data/suite
+I=$HOME/code/vexact-data/wrule/idx
+R=$HOME/code/vexact-wrule/bench/suite/notes/visit-order/results/w-rule
+AB=$HOME/code/vexact-wrule/bench/suite/notes/visit-order/scripts/ab_orders.py
 mkdir -p $I
 echo "== $DS $(date +%T): $ARMS"
 for REV in $(for a in $ARMS; do echo ${a%%-*}; done | sort -u); do

@@ -4,12 +4,12 @@
 set -uo pipefail
 DS=$1; shift
 ARMS=${*:-"1fc22a5 ef8ae58-lp3 ef8ae58-lo15 d999606"}
-E=/home/joe/code/vexact-visitorder-env
-S=/home/joe/code/vexact-data/suite
-I=/home/joe/code/vexact-data/sampled/idx
-R=/home/joe/code/vexact-sampled/bench/suite/notes/visit-order/results/rand-sample
-T=/home/joe/code/vexact-sampled/bench/suite/notes/visit-order/results/level-psi-r
-AB=/home/joe/code/vexact-sampled/bench/suite/notes/visit-order/scripts/ab_orders.py
+E=$HOME/code/vexact-visitorder-env
+S=$HOME/code/vexact-data/suite
+I=$HOME/code/vexact-data/sampled/idx
+R=$HOME/code/vexact-sampled/bench/suite/notes/visit-order/results/rand-sample
+T=$HOME/code/vexact-sampled/bench/suite/notes/visit-order/results/level-psi-r
+AB=$HOME/code/vexact-sampled/bench/suite/notes/visit-order/scripts/ab_orders.py
 echo "== $DS $(date +%T): $ARMS"
 for REV in $(for a in $ARMS; do echo ${a%%-*}; done | sort -u); do
   X=$I/$DS-$REV
@@ -27,5 +27,5 @@ for NAME in $ARMS; do
   echo "   exit $? $(date +%T)"
 done
 echo "== timed runs done $DS $(date +%T)"
-B=/home/joe/code/vexact-sampled/bench/suite/notes/visit-order/scripts/builds_table.py
+B=$HOME/code/vexact-sampled/bench/suite/notes/visit-order/scripts/builds_table.py
 { for last in ef8ae58-lp3 ef8ae58-lo15; do python3 -I $B $R d999606,1fc22a5,$last --targets 0.9,0.95,0.99 --datasets $DS | sed -n '/^== k-NN/,/^$/p'; done; } > $T/$DS-table.txt 2>&1

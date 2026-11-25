@@ -1,3 +1,4 @@
+import os
 # diag.py FITDIR LEAVES QFROM QTO PSI...: per psi, the mean of explain_approx's counters over queries QFROM..QTO of
 # laion-p10-1m, and the mean recall@10 against the prep's truth. Opens (or encodes) the index in FITDIR.
 import json, sys, time
@@ -6,7 +7,7 @@ import vexact_py
 
 fit, leaves, q0, q1 = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
 psis = [float(x) for x in sys.argv[5:]]
-prep = "/home/joe/code/liminal-leaves-env/data/prep/" + (sys.argv[0] and __import__("os").environ.get("DS", "laion-p10-1m"))
+prep = (os.path.expanduser("~") + "/code/liminal-leaves-env/data/prep/") + (sys.argv[0] and __import__("os").environ.get("DS", "laion-p10-1m"))
 Q = np.load(prep + "/queries.npy").astype(np.float32)
 order = np.load(prep + "/order.npy")
 ix = vexact_py.Index(fit, core=int(__import__("os").environ.get("CORE", "11")), leaves=leaves)

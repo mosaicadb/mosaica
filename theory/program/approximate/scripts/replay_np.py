@@ -1,3 +1,4 @@
+import os
 """Small numpy replay for the approximate track (A1 profile and law; A2 stop on expected misses).
 
 Counts only; nothing is timed. Reads a suite fit (clusters, groups) and the prep's queries and visible sets, read-only.
@@ -16,7 +17,7 @@ import json, sys, math, time
 import numpy as np
 from scipy.stats import norm
 
-SUITE = "/home/joe/code/vexact-data/suite"
+SUITE = (os.path.expanduser("~") + "/code/vexact-data/suite")
 KNN = 10
 NPSEUDO = 100
 ZG = np.linspace(-4.0, 14.0, 721)

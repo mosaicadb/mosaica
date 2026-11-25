@@ -1,3 +1,4 @@
+import os
 """Small numpy replay for the approximate track (A1 profile and law; A2 stop on expected misses).
 
 Counts only; nothing is timed. Reads a suite fit (clusters, groups) and the prep's queries and visible sets, read-only.
@@ -11,7 +12,7 @@ import json, sys, math, time
 import numpy as np
 from scipy.stats import norm
 
-SUITE = "/home/joe/code/vexact-data/suite"
+SUITE = (os.path.expanduser("~") + "/code/vexact-data/suite")
 KNN = 10
 PSIS = [round(2 + 0.25 * i, 2) for i in range(41)]            # 2 .. 12
 MISS = [5, 4, 3, 2.5, 2, 1.5, 1.25, 1, 0.8, 0.65, 0.5, 0.4, 0.3, 0.2, 0.15, 0.1, 0.07, 0.05, 0.03, 0.02, 0.01, 0.005, 0.002, 0.001]

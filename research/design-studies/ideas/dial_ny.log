@@ -1,7 +1,7 @@
 N=290000 n=256 K=1024 prep 10s  mean |r|=0.922  mean kth score=0.427
-/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/ideas/code/dial_ny.py:48: RuntimeWarning: invalid value encountered in divide
+/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/ideas/code/dial_ny.py:48: RuntimeWarning: invalid value encountered in divide
   fac = rn / (cn * cos)
-/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/ideas/code/dial_ny.py:49: RuntimeWarning: invalid value encountered in divide
+/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/ideas/code/dial_ny.py:49: RuntimeWarning: invalid value encountered in divide
   sd = rn * np.sqrt(np.maximum(1 - cos * cos, 0)) / cos / np.sqrt(n - 1)
 b=1: 32.0 B/item, mean cos 0.7990, mean sd 0.0435, err/sd: sd 1.006 share |z|>3 2.69e-03 >5 1.04e-04 >9.35 3.34e-05; items with sd<1e-4: 776
   nprobe=   16 m= 0.00 scanned=      484 rerank=      72 recall=0.2950 recall_eps=0.2985 model=     36 us ->  27721 QPS

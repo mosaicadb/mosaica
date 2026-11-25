@@ -4,7 +4,7 @@ import faulthandler, os, sys
 import numpy as np
 faulthandler.enable()
 idx, ds = sys.argv[1:3]
-E = "/home/joe/code/liminal-leaves-env"
+E = (os.path.expanduser("~") + "/code/liminal-leaves-env")
 P = os.path.join(E, "data/prep", ds)
 C = int(os.environ.get("CORE", "11")); os.sched_setaffinity(0, {C})
 import vexact_py

@@ -7,7 +7,7 @@ import csv, glob, json, math, os, re, statistics as st
 from collections import defaultdict
 import numpy as np
 
-D = "/home/joe/code/liminal-leaves-env/studyA"
+D = (os.path.expanduser("~") + "/code/liminal-leaves-env/studyA")
 KINDS = {"text": (0, 1000), "image": (1000, 2000)}
 TARGETS = [0.9, 0.95, 0.99]
 MEASURES = ["median_ms", "min_ms", "touched", "full_reads", "visited"]

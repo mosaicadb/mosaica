@@ -4,9 +4,9 @@
 import csv, gzip, json, math, os, statistics as st
 from collections import defaultdict
 
-MINE = "/home/joe/code/liminal-leaves-env/bench/suite/results/leaves-size"
-COMP = "/home/joe/code/vexact-comp/bench/suite/results"
-PREP = "/home/joe/code/liminal-leaves-env/data/prep"
+MINE = (os.path.expanduser("~") + "/code/liminal-leaves-env/bench/suite/results/leaves-size")
+COMP = (os.path.expanduser("~") + "/code/vexact-comp/bench/suite/results")
+PREP = (os.path.expanduser("~") + "/code/liminal-leaves-env/data/prep")
 DSS = ["laion-p10-500k", "laion-p10-1m", "laion-p10-2m", "laion-p10-5m", "laion-p10-10m"]
 KINDS = [("text", range(0, 100)), ("image", range(100, 200))]
 TARGETS = [0.9, 0.95, 0.99]

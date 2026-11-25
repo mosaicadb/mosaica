@@ -1,4 +1,4 @@
-==== run at 1794689568: ["/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/annideas/rtarget/release/vexact", "--v2", "--int", "--gtab", "--flags", "repack", "--index", "/home/joe/code/vexact-benchup-data/index_r4", "--queries", "/home/joe/code/vexact-data/bioclip2-1m/prep/queries.npy", "--results", "/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/annideas/rres2", "--core", "2", "--pin", "2", "--fit-dial", "dbknn", "--order", "/home/joe/code/vexact-data/bioclip2-1m/prep/order.npy", "--dump-dir", "/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/annideas/dump", "--dump-np", "256", "--dump-step", "3"]
+==== run at 1794689568: ["/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/annideas/rtarget/release/vexact", "--v2", "--int", "--gtab", "--flags", "repack", "--index", "~/code/vexact-benchup-data/index_r4", "--queries", "~/code/vexact-data/bioclip2-1m/prep/queries.npy", "--results", "/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/annideas/rres2", "--core", "2", "--pin", "2", "--fit-dial", "dbknn", "--order", "~/code/vexact-data/bioclip2-1m/prep/order.npy", "--dump-dir", "/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/annideas/dump", "--dump-np", "256", "--dump-step", "3"]
 [build2] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
 [build2] randomised constants 6.0s (sub-Gaussian c = 9.330): [([95], 7.413), ([95, 127, 255], 8.933), ([95, 127, 255, 287], 9.086)]
 [build2] plans 13.4s; residual-stage distortion / tree [[1.11, 1.676, 3.358, 8.495], [1.197, 2.032, 4.817, 14.279], [1.483, 3.073, 8.217, 26.487]]; largest inverse defect 1.03e-12; rates g0 [[2.0, 0.0, 0.0, 0.0], [3.0, 1.0, 0.25, 0.0], [4.0, 3.0, 1.0, 0.0], [7.0, 4.0, 2.0, 0.25]]
@@ -20,7 +20,7 @@
 [approx] eps 0.1: factors by level [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.123, 0.136, 0.135, 0.136]
 [approx] eps 0.2: factors by level [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.091, 0.09, 0.09, 0.09]
 [fit] {"basis":"dual","cond_max":16.9710254636224,"profile":"qi","ridge":0.1,"sigma_q":"corpus items"}
-built v2 (index format 3, 16-bit tables, profile /home/joe/code/vexact-benchup-data/index_r4/profile.npy) 999950 rows, 1000 clusters in 146.5s; stored bytes/item cumulative by level: [6.5, 11.0, 15.5, 20.0, 28.5, 37.0, 66.5, 106.9, 176.8, 275.9]
+built v2 (index format 3, 16-bit tables, profile ~/code/vexact-benchup-data/index_r4/profile.npy) 999950 rows, 1000 clusters in 146.5s; stored bytes/item cumulative by level: [6.5, 11.0, 15.5, 20.0, 28.5, 37.0, 66.5, 106.9, 176.8, 275.9]
 DUMP q 0 level 0: 263933 items, groups 28 touched 263933
 DUMP q 0 level 1: 263933 items, groups 0 touched 263933
 DUMP q 0 level 2: 263933 items, groups 0 touched 263933

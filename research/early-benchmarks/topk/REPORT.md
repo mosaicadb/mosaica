@@ -189,8 +189,8 @@ waited for the cores to be idle before starting, but not during it.
 ## Reproduce
 
 ```bash
-P=<venv as in ../threshold-db/REPORT.md>; D=/home/joe/code/vexact-data/bioclip2-1m; I=/home/joe/code/vexact-benchup-data/index_r4
-A=/home/joe/code/vexact-benchup-data/ann; V="vexact --v2 --int --gtab --flags repack --index $I --queries $D/prep/queries.npy"
+P=<venv as in ../threshold-db/REPORT.md>; D=~/code/vexact-data/bioclip2-1m; I=~/code/vexact-benchup-data/index_r4
+A=~/code/vexact-benchup-data/ann; V="vexact --v2 --int --gtab --flags repack --index $I --queries $D/prep/queries.npy"
 # exact and the old approximate mode (the committed rows; the old mode needs a binary from before 9657681)
 taskset -c 4-5 $V --results results --core 4 --pin 4 --fit-dial dbtopk --order $D/prep/order.npy --ks 1,10,100,1000 \
   --targets 0.8,0.99 --step 10 --reps 5 --approx-mode old

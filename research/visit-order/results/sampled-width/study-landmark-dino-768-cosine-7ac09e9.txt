@@ -1,6 +1,6 @@
 
 running 1 test
-test v2::e2e::study_sampled_width ... /home/joe/code/vexact-data/sampled/idx/landmark-dino-768-cosine-7ac09e9: 100 queries, k 10; per query: rows sampled, clusters on the index path, of which capped, rows touched, recall
+test v2::e2e::study_sampled_width ... ~/code/vexact-data/sampled/idx/landmark-dino-768-cosine-7ac09e9: 100 queries, k 10; per query: rows sampled, clusters on the index path, of which capped, rows touched, recall
 none       psi 4    sampled   277.8 index   5.02 capped   4.34 touched    14276 recall 0.9450
 none       psi 5    sampled   891.5 index  14.61 capped  13.93 touched    38892 recall 0.9850
 none       psi 6    sampled  1836.8 index  29.38 capped  28.70 touched    75541 recall 0.9960

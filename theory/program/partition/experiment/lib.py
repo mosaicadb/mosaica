@@ -8,8 +8,8 @@ WORK = EXP + "/work"
 os.makedirs(WORK + "/parts", exist_ok=True)
 os.makedirs(WORK + "/scores", exist_ok=True)
 SETUP = os.path.normpath(EXP + "/../../stage0-block-norms/work/setup.npz")
-DD = "/home/joe/code/vexact-data/bioclip2-200k/"
-TD = "/home/joe/code/vexact-data/bioclip2-text/"
+DD = (os.path.expanduser("~") + "/code/vexact-data/bioclip2-200k/")
+TD = (os.path.expanduser("~") + "/code/vexact-data/bioclip2-text/")
 _t0 = time.time()
 
 

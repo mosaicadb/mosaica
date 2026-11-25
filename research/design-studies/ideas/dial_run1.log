@@ -1,4 +1,4 @@
-/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/ideas/code/dial.py:26: RuntimeWarning: invalid value encountered in divide
+/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/ideas/code/dial.py:26: RuntimeWarning: invalid value encountered in divide
   O = (R / rn[:, None]) @ P.T                   # rotated unit residuals
 N=1183514 n=100 K=4096 prep 29s  mean |r|=0.783  mean kth score=0.603
 b=1: 12.5 B/item, mean cos nan, mean sd nan, err/sd: sd nan max|z| nan

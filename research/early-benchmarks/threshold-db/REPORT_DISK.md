@@ -221,8 +221,8 @@ Two costs remain:
 ## Reproducing
 
 ```bash
-CAP=775946240; D=/home/joe/code/vexact-data/bioclip2-1m/prep; R=../results/disk   # in research/early-benchmarks/threshold-db/capped
-export BIN=/home/joe/code/vexact-disk-target/release/vexact FULL=/home/joe/code/vexact-disk-data/full.f16 CORES=8-9 THREADS=2
+CAP=775946240; D=~/code/vexact-data/bioclip2-1m/prep; R=../results/disk   # in research/early-benchmarks/threshold-db/capped
+export BIN=~/code/vexact-disk-target/release/vexact FULL=~/code/vexact-disk-data/full.f16 CORES=8-9 THREADS=2
 bash run_ours.sh r4_index_1t $R $CAP "--vis $D/vis_1.npy --step 10 --reps 5 --threads 1 --what index --cold"
 RLV=56,96,160,256,384 bash run_ours.sh r384_index_1t $R $CAP "--vis $D/vis_1.npy --step 10 --reps 5 --threads 1 --what index --cold"
 bash run_ours.sh r4_all_1t $R $CAP "--sets all --step 10 --reps 5 --threads 1 --what index --cold --read-modes uring,mmap"

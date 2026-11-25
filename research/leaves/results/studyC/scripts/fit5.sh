@@ -2,7 +2,7 @@
 # fit5.sh DS NAME PC SEED: as fit4.sh for study C's GloVe sizes: the population gv-1.18m, no query sample (GloVe's
 # queries are in distribution), dual basis, PC rows a cluster, the fit seed SEED.
 set -euo pipefail
-E=/home/joe/code/liminal-leaves-env
+E=$HOME/code/liminal-leaves-env
 DS=$1; NAME=$2; PC=$3; SEED=$4
 P=$E/data/prep/$DS; OUT=$E/data/$NAME/$DS
 C=$E/data/prep/gv-1.18m/corpus16.npy

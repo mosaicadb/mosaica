@@ -1,8 +1,9 @@
+import os
 # Shared loading and evaluation for the cluster experiments. Conventions follow probe/expA.py:
 # unit vectors, k = 10, ANN-Benchmarks tolerant recall (an item counts if 1 - cos <= d_k + 1e-3).
 import time, numpy as np, h5py, faiss
 
-DATA = '/home/joe/code/vexact-data'
+DATA = (os.path.expanduser("~") + '/code/vexact-data')
 k = 10; EPS = 1e-3
 t00 = time.time()
 def log(*a): print(f'[{time.time() - t00:6.0f}s]', *a, flush=True)

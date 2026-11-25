@@ -1,6 +1,6 @@
 thr-1.log ok 
 thr-2.log CRASH 
-thr-3.log CRASH thread '<unnamed>' (597832) panicked at /home/joe/code/liminal-leaves/rust/src/v2/q.rs:2210:34:
+thr-3.log CRASH thread '<unnamed>' (597832) panicked at ~/code/liminal-leaves/rust/src/v2/q.rs:2210:34:
 thr-4.log CRASH 
 thr-base1.log ok 
 thr-base2.log ok 

@@ -1,6 +1,6 @@
 
 running 1 test
-test v2::e2e::study_sampled_width ... /home/joe/code/vexact-data/sampled/idx/laion-clip-512-normalized-7ac09e9: 100 queries, k 10; per query: rows sampled, clusters on the index path, of which capped, rows touched, recall
+test v2::e2e::study_sampled_width ... ~/code/vexact-data/sampled/idx/laion-clip-512-normalized-7ac09e9: 100 queries, k 10; per query: rows sampled, clusters on the index path, of which capped, rows touched, recall
 none       psi 4    sampled   465.3 index   8.27 capped   7.27 touched    18204 recall 0.8270
 none       psi 5    sampled  1551.4 index  25.24 capped  24.24 touched    55095 recall 0.9460
 none       psi 6    sampled  4539.5 index  71.93 capped  70.93 touched   151107 recall 0.9780

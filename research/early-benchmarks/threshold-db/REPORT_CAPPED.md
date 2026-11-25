@@ -194,7 +194,7 @@ without a crash. No run used `bail`.
 ## Reproducing
 
 ```bash
-CAP=775946240; D=/home/joe/code/vexact-data/bioclip2-1m/prep; R=results/capped   # in research/early-benchmarks/threshold-db/capped
+CAP=775946240; D=~/code/vexact-data/bioclip2-1m/prep; R=results/capped   # in research/early-benchmarks/threshold-db/capped
 bash run_ours.sh r4_index_1t $R $CAP "--vis $D/vis_1.npy --step 10 --reps 5 --threads 1 --what index --cold"
 bash run_ours.sh r4_flatvis_1t $R $CAP "--vis $D/vis_1.npy --sets vis_1 --step 10 --reps 5 --threads 1 --what flat,forced --cold"
 bash run_ours.sh r4_flatall_1t $R $CAP "--sets all --step 10 --reps 3 --threads 1 --what flat --cold"

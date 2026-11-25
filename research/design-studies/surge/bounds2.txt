@@ -1,7 +1,7 @@
 CONFIDENCE CONSTANTS, SECOND PASS: THRESHOLD SETS FIRST, THEN k-NN
 2026-11-14. Tags: [proved] [proved here, not refereed] [sketched: gap named] [refuted] [measured] [modelled]
 
-Scripts and logs: /tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/surge/bounds2_work/
+Scripts and logs: /tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/surge/bounds2_work/
   consts2.py, consts3.py (constants), thr768.py (mixed rule, BioCLIP-2 200k, n = 768), thr.py (glove, n = 100),
   simcap.py, simband.py (toy checks of the data-dependent constants), pairdep.py (two items under one rotation).
 No repository was edited. Nothing is running. (One toy run was moved to the background by the harness when it

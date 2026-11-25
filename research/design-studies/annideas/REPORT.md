@@ -193,7 +193,7 @@ The k = 100, 0.99 row in detail: 37,000 items in 120 parents and 25 groups. Cent
 
 ## Files
 
-All in `/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/annideas/`:
+All in `/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/annideas/`:
 
 - `stat_run.out`: per-phase and per-level counts of the current mode (from the previous agent).
 - `sim_probe.out`, `sim_probe2.out`, `sim_touch.out`: items scanned by structure and order, two-level probing, stop rules, key pruning, parents and groups opened.

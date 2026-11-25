@@ -1,7 +1,7 @@
 # Replay specification: the width of a level (A4), the checks still open
 
 For the PI to arrange with the visit-order session, on the per-row dumps it already has
-(`/home/joe/code/vexact-data/suite/rho-dump/`: iNaturalist at 12 groups and at 1 group, yahoo at 64, LAION at 64 and
+(`~/code/vexact-data/suite/rho-dump/`: iNaturalist at 12 groups and at 1 group, yahoo at 64, LAION at 64 and
 at 8; first 30 clusters a query; k = 10). It counts rows and kept shares; nothing is timed. Symbols are those at the
 head of section A4 of `CLAIMS.md`.
 

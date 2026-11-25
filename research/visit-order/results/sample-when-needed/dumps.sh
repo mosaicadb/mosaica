@@ -5,10 +5,10 @@
 # rand-dump lacks (inat-g, laion-g), study_layered_dump of the benchmark queries at every level (20 clusters); and the
 # training dumps (deterministic levels, 20 clusters) of 400 corpus rows and 400 held-out real queries (train_preps.py).
 set -uo pipefail
-S=/home/joe/code/vexact-data/suite; W=/home/joe/code/vexact-data/sampled; E=/home/joe/code/vexact-visitorder-env
+S=$HOME/code/vexact-data/suite; W=$HOME/code/vexact-data/sampled; E=$HOME/code/vexact-visitorder-env
 BIN=$(ls -t $E/target-replay/release/deps/vexact-* | grep -v "\.d$" | head -1)
 O=$W/dump; mkdir -p $O $W/idx
-run() { (cd /home/joe/code/vexact-sampled/rust && env RAYON_NUM_THREADS=8 "$@" nice -n 19 taskset -c 0-7 $BIN --ignored --nocapture --exact $TEST 2>&1 | grep -v "^  \|^$\|^running\|^test ") ; }
+run() { (cd $HOME/code/vexact-sampled/rust && env RAYON_NUM_THREADS=8 "$@" nice -n 19 taskset -c 0-7 $BIN --ignored --nocapture --exact $TEST 2>&1 | grep -v "^  \|^$\|^running\|^test ") ; }
 for spec in "fit inaturalist-resnet-2048-cosine inat" "fit-g inaturalist-resnet-2048-cosine inat-g" "fit yahoo-minilm-384-normalized yahoo" "fit laion-clip-512-normalized laion" "fit-g laion-clip-512-normalized laion-g"; do
   set -- $spec
   I=$W/idx/$3; rm -rf "$I"; cp -al $S/$1/$2 $I

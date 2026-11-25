@@ -1,7 +1,8 @@
+import os
 # Scores of the 20 dump queries against all 49,500 rows (normalised, float64), and a check against the run's answer sizes.
 import numpy as np, csv
-X = np.load("/home/joe/code/vexact-combined-data/c50k/corpus.npy").astype(np.float64); X /= np.linalg.norm(X, axis=1, keepdims=True)
-Q = np.concatenate([np.load("/home/joe/code/vexact-combined-data/c50k/item_q.npy")[:10], np.load("/home/joe/code/vexact-data/bioclip2-text/text_q.npy")[:10]]).astype(np.float64)
+X = np.load((os.path.expanduser("~") + "/code/vexact-combined-data/c50k/corpus.npy")).astype(np.float64); X /= np.linalg.norm(X, axis=1, keepdims=True)
+Q = np.concatenate([np.load((os.path.expanduser("~") + "/code/vexact-combined-data/c50k/item_q.npy"))[:10], np.load((os.path.expanduser("~") + "/code/vexact-data/bioclip2-text/text_q.npy"))[:10]]).astype(np.float64)
 Q /= np.linalg.norm(Q, axis=1, keepdims=True)
 S = Q @ X.T; np.save("work/scores.npy", S)
 rows = list(csv.DictReader(open("work/study_res/verify2.csv")))[1::2]          # index-plan rows

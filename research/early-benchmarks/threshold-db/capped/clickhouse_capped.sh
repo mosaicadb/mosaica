@@ -6,8 +6,8 @@
 #        bash clickhouse_capped.sh mem|evict|stop
 # DATA is the directory holding prep/; the server's files go to OUT/clickhouse.
 set -euo pipefail
-DATA=${DATA:-/home/joe/code/vexact-data/bioclip2-1m}
-OUT=${OUT:-/home/joe/code/vexact-capped-data}
+DATA=${DATA:-$HOME/code/vexact-data/bioclip2-1m}
+OUT=${OUT:-$HOME/code/vexact-capped-data}
 IMAGE=clickhouse/clickhouse-server:26.10.4.207
 NAME=vexact-capped-ch
 HERE=$(cd "$(dirname "$0")/.." && pwd)

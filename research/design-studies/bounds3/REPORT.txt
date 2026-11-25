@@ -3,7 +3,7 @@ CONFIDENCE CONSTANTS, THIRD PASS: THE BLOCK ROTATIONS
 [computed] marks a number obtained by floating-point evaluation of a proved inequality. Where a discretisation is
 used it errs on the safe side and I say so; the arithmetic is not interval-verified.
 
-Everything is in /tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/bounds3/
+Everything is in /tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/bounds3/
 (file list in section 9). No repository was edited. I ran the 50k verify binary once (bin/p1c, cores 0-3, under a
 minute, foreground) to regenerate the study dump after the original was removed from the scratchpad; I deleted my
 copy when the measurements were saved. Nothing is running.
@@ -370,7 +370,7 @@ re-measure.
   certs_all.json, cert_fine.log   the certified values; the main certificate rerun on a finer lattice and grid
   study_res.out   output of the verify run that regenerated the dump
 To regenerate the dump (1.9 GB, under a minute):
-  VEXACT_DUMP=dump.bin taskset -c 0-3 /home/joe/code/vexact-bounds-target/bin/p1c --v2 --int --no-approx
-    --index /home/joe/code/vexact-rand-data/c50k_r4 --queries /home/joe/code/vexact-data/bioclip2-text/text_q.npy
-    --item-queries /home/joe/code/vexact-combined-data/c50k/item_q.npy --results study_res --gtab --flags repack
+  VEXACT_DUMP=dump.bin taskset -c 0-3 ~/code/vexact-bounds-target/bin/p1c --v2 --int --no-approx
+    --index ~/code/vexact-rand-data/c50k_r4 --queries ~/code/vexact-data/bioclip2-text/text_q.npy
+    --item-queries ~/code/vexact-combined-data/c50k/item_q.npy --results study_res --gtab --flags repack
     --vcheck 10 --vfilt 1 verify oracle --vitem 10 --vtext 10

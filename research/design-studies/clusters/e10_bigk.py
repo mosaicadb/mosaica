@@ -4,7 +4,7 @@
 #
 # usage: e10_bigk.py <dataset> k1 k2
 import sys, numpy as np, faiss
-sys.path.insert(0, "/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/clusters")
+sys.path.insert(0, "/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/clusters")
 from common import *
 
 name, k1, k2 = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
@@ -34,7 +34,7 @@ for i in range(0, N, 20000):
 rad, cnt = cell_radius(X, C[a1], a1, K)
 empty = cnt == 0
 log(f'assigned; nonempty {int((~empty).sum())}, mean size {cnt[~empty].mean():.1f}, max {cnt.max()}, mean rad {np.average(rad, weights=cnt):.3f}')
-np.savez(f'/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/clusters/bigk_{name}_{K}.npz', C=C, a1=a1, a2=a2)
+np.savez(f'/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/clusters/bigk_{name}_{K}.npz', C=C, a1=a1, a2=a2)
 for f in (0.2, 0.35):
     def keys(Qb):
         key = Qb @ C.T + f * rad[None, :]; key[:, empty] = -np.inf

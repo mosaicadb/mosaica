@@ -1,6 +1,6 @@
 
 running 1 test
-test v2::e2e::study_sampled_width ... /home/joe/code/vexact-data/sampled/idx/inaturalist-resnet-2048-cosine-7ac09e9: 100 queries, k 10; per query: rows sampled, clusters on the index path, of which capped, rows touched, recall
+test v2::e2e::study_sampled_width ... ~/code/vexact-data/sampled/idx/inaturalist-resnet-2048-cosine-7ac09e9: 100 queries, k 10; per query: rows sampled, clusters on the index path, of which capped, rows touched, recall
 none       psi 4    sampled   325.8 index   5.12 capped   5.09 touched    18269 recall 0.9680
 none       psi 5    sampled   850.6 index  13.32 capped  13.29 touched    39698 recall 0.9890
 none       psi 6    sampled  1491.2 index  23.33 capped  23.30 touched    63984 recall 0.9980

@@ -1,7 +1,8 @@
+import os
 # Data-only stand-ins for text queries on the 200k BioCLIP-2 sample: which reproduces agent2's reported text statistics?
 import numpy as np, time, sys
 t0 = time.time()
-D = "/home/joe/code/vexact-data/bioclip2-200k/"
+D = (os.path.expanduser("~") + "/code/vexact-data/bioclip2-200k/")
 X = np.concatenate([np.load(D + f"g{i}.npy").astype(np.float32) for i in range(4)])
 X /= np.linalg.norm(X, axis=1, keepdims=True); N, n = X.shape
 rng = np.random.default_rng(1)

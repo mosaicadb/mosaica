@@ -7,8 +7,8 @@
    exit 0 13:45:38
 -- study 13:45:38
    exit 0 13:45:39
-2.3G	/home/joe/code/vexact-data/sampled/idx/laion-clip-512-normalized-1fc22a5
-1.3G	/home/joe/code/vexact-data/sampled/idx/laion-clip-512-normalized-7ac09e9
+2.3G	~/code/vexact-data/sampled/idx/laion-clip-512-normalized-1fc22a5
+1.3G	~/code/vexact-data/sampled/idx/laion-clip-512-normalized-7ac09e9
 == done laion-clip-512-normalized 13:45:40
 == yahoo-minilm-384-normalized 13:45:40
 [approx] measured constants dir_us=0.34820676674796736 row_us_1=0.053870421868373215 row_us_4=0.06062827516465467 row_us_16=0.038330690654713284 row_us_64=0.030811449475811485 cl_us=1.8243704863836638
@@ -19,8 +19,8 @@
    exit 0 13:49:07
 -- study 13:49:07
    exit 0 13:49:08
-1.3G	/home/joe/code/vexact-data/sampled/idx/yahoo-minilm-384-normalized-1fc22a5
-696M	/home/joe/code/vexact-data/sampled/idx/yahoo-minilm-384-normalized-7ac09e9
+1.3G	~/code/vexact-data/sampled/idx/yahoo-minilm-384-normalized-1fc22a5
+696M	~/code/vexact-data/sampled/idx/yahoo-minilm-384-normalized-7ac09e9
 == done yahoo-minilm-384-normalized 13:49:08
 == arxiv-nomic-768-normalized 13:49:08
 [approx] measured constants dir_us=0.25881105116207986 row_us_1=0.0770011900213595 row_us_4=0.08518076493711778 row_us_16=0.09149115106215415 row_us_64=0.0649698858176127 cl_us=8.631188472609887 cut_r
@@ -31,8 +31,8 @@
    exit 0 13:55:29
 -- study 13:55:29
    exit 0 13:55:31
-4.4G	/home/joe/code/vexact-data/sampled/idx/arxiv-nomic-768-normalized-1fc22a5
-2.4G	/home/joe/code/vexact-data/sampled/idx/arxiv-nomic-768-normalized-7ac09e9
+4.4G	~/code/vexact-data/sampled/idx/arxiv-nomic-768-normalized-1fc22a5
+2.4G	~/code/vexact-data/sampled/idx/arxiv-nomic-768-normalized-7ac09e9
 == done arxiv-nomic-768-normalized 13:55:31
 == landmark-dino-768-cosine 13:55:31
 [approx] measured constants dir_us=0.24026274523278676 row_us_1=0.07064853312731022 row_us_4=0.07763666913462375 row_us_16=0.0814415982337816 row_us_64=0.052860979392550654 cl_us=7.4768611718935425 cu
@@ -43,8 +43,8 @@
    exit 0 14:00:13
 -- study 14:00:13
    exit 0 14:00:15
-2.6G	/home/joe/code/vexact-data/sampled/idx/landmark-dino-768-cosine-1fc22a5
-1.4G	/home/joe/code/vexact-data/sampled/idx/landmark-dino-768-cosine-7ac09e9
+2.6G	~/code/vexact-data/sampled/idx/landmark-dino-768-cosine-1fc22a5
+1.4G	~/code/vexact-data/sampled/idx/landmark-dino-768-cosine-7ac09e9
 == done landmark-dino-768-cosine 14:00:15
 == bioclip2-768 14:00:15
 [approx] measured constants dir_us=0.4059672165373888 row_us_1=0.07575972046690757 row_us_4=0.0806287238574962 row_us_16=0.0844451272174711 row_us_64=0.04570579626353716 cl_us=5.624887662057218 cut_ro
@@ -55,8 +55,8 @@
    exit 0 14:07:01
 -- study 14:07:01
    exit 0 14:07:02
-3.3G	/home/joe/code/vexact-data/sampled/idx/bioclip2-768-1fc22a5
-1.8G	/home/joe/code/vexact-data/sampled/idx/bioclip2-768-7ac09e9
+3.3G	~/code/vexact-data/sampled/idx/bioclip2-768-1fc22a5
+1.8G	~/code/vexact-data/sampled/idx/bioclip2-768-7ac09e9
 == done bioclip2-768 14:07:03
 == glove-100-angular 14:07:03
 [approx] measured constants dir_us=0.2925995004214857 row_us_1=0.012034852091940825 row_us_4=0.01569537810055297 row_us_16=0.016337752414265282 row_us_64=0.017438120667037246 cl_us=4.179346485382749 c
@@ -67,8 +67,8 @@
    exit 0 14:12:58
 -- study 14:12:58
    exit 0 14:13:00
-718M	/home/joe/code/vexact-data/sampled/idx/glove-100-angular-1fc22a5
-416M	/home/joe/code/vexact-data/sampled/idx/glove-100-angular-7ac09e9
+718M	~/code/vexact-data/sampled/idx/glove-100-angular-1fc22a5
+416M	~/code/vexact-data/sampled/idx/glove-100-angular-7ac09e9
 == done glove-100-angular 14:13:00
 == sift-128-euclidean 14:13:00
 [approx] measured constants dir_us=0.2454137701320412 row_us_1=0.010965241399985375 row_us_4=0.015225513417824474 row_us_16=0.016491877263915038 row_us_64=0.01952975461437188 cl_us=3.720151106789597 c
@@ -79,6 +79,6 @@
    exit 0 14:16:01
 -- study 14:16:01
    exit 0 14:16:02
-628M	/home/joe/code/vexact-data/sampled/idx/sift-128-euclidean-1fc22a5
-372M	/home/joe/code/vexact-data/sampled/idx/sift-128-euclidean-7ac09e9
+628M	~/code/vexact-data/sampled/idx/sift-128-euclidean-1fc22a5
+372M	~/code/vexact-data/sampled/idx/sift-128-euclidean-7ac09e9
 == done sift-128-euclidean 14:16:02

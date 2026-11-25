@@ -1,8 +1,9 @@
+import os
 import sys, time
-sys.path.append('/home/joe/.local/lib/python3.10/site-packages')
+sys.path.append((os.path.expanduser("~") + '/.local/lib/python3.10/site-packages'))
 import numpy as np
-W='/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/annideas/sim/'
-P='/home/joe/code/vexact-data/bioclip2-1m/prep/'; I='/home/joe/code/vexact-benchup-data/index_r4/'
+W='/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/annideas/sim/'
+P=(os.path.expanduser("~") + '/code/vexact-data/bioclip2-1m/prep/'); I=(os.path.expanduser("~") + '/code/vexact-benchup-data/index_r4/')
 t0=time.time()
 X=np.load(P+'corpus16.npy').astype(np.float32); N=len(X)
 Q=np.load(P+'queries.npy').astype(np.float32)

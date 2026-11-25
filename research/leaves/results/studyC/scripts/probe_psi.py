@@ -2,7 +2,7 @@ import sys, time, numpy as np, os
 fit, ds = sys.argv[1:3]
 import vexact_py
 ix = vexact_py.Index(fit, core=11)
-P = f"/home/joe/code/liminal-leaves-env/data/prep/{ds}"
+P = f"{os.path.expanduser('~')}/code/liminal-leaves-env/data/prep/{ds}"
 Q = np.load(f"{P}/queries.npy").astype(np.float32); o = np.load(f"{P}/order.npy")
 qb = np.zeros(ix.dim, np.float32)
 for psi in (3, 4, 5, 6, 8, 10, 12, 16, 20, 24):

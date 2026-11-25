@@ -2,7 +2,7 @@
 # drive.sh SUITE DATASET "PCS" [FILTERS]: for each cluster size in PCS, fit, run that size's arms of the leaves study
 # (with and without leaves; 2000 alone), then delete the fit. Builds on cores 6-10, queries pinned to core 11.
 set -uo pipefail
-E=/home/joe/code/liminal-leaves-env
+E=$HOME/code/liminal-leaves-env
 SUITE=$1; DS=$2; PCS=$3; FILT=${4:-}
 cd $E/bench/suite
 for PC in $PCS; do

@@ -8,7 +8,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import analyse4a as A  # noqa: E402
 
-A.RES = "/home/joe/code/liminal-leaves-env/bench/suite/results/leaves-glove"
+A.RES = (os.path.expanduser("~") + "/code/liminal-leaves-env/bench/suite/results/leaves-glove")
 A.KINDS = {"glove": range(0, 1000)}
 CONFIGS = ["200", "300", "500", "700", "1000", "1500", "2000", "3000"]
 RULE, DEFAULT = "1500", "2000"

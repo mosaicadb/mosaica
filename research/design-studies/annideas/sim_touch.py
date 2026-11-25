@@ -1,8 +1,9 @@
+import os
 import sys
-sys.path.append('/home/joe/.local/lib/python3.10/site-packages')
+sys.path.append((os.path.expanduser("~") + '/.local/lib/python3.10/site-packages'))
 import numpy as np
-W='/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/annideas/sim/'
-P='/home/joe/code/vexact-data/bioclip2-1m/prep/'; I='/home/joe/code/vexact-benchup-data/index_r4/'
+W='/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/annideas/sim/'
+P=(os.path.expanduser("~") + '/code/vexact-data/bioclip2-1m/prep/'); I=(os.path.expanduser("~") + '/code/vexact-benchup-data/index_r4/')
 Q=np.load(P+'queries.npy').astype(np.float32); NQ=len(Q)
 truth=np.load(P+'order.npy',mmap_mode='r')[:,:1000].astype(np.int64)
 grp=np.load(I+'grp.npy'); cl=np.load(W+'cl1000.npy'); C=np.load(W+'C1000.npy'); sub=np.load(W+'sub16.npy'); Cs=np.load(W+'Csub16.npy')

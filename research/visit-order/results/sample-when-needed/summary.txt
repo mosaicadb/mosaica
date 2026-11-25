@@ -198,5 +198,5 @@ replay.py (the replay), decomp.py (the decomposition's ratios), table.py, train_
 dumps.sh (every dump this study made).
 crates/liminal/src/v2/e2e.rs: study_width_decomp (the coding errors replayed from the fit's rows, and their models), and
 study_layered_dump writes the derived rho again (derived_rho, 1fc22a5's formula).
-Data (not committed): /home/joe/code/vexact-data/sampled/dump (6.5 GB: training dumps, the two new test dumps, the
-decomposition tables) and /home/joe/code/vexact-data/sampled/prep (the training queries).
+Data (not committed): ~/code/vexact-data/sampled/dump (6.5 GB: training dumps, the two new test dumps, the
+decomposition tables) and ~/code/vexact-data/sampled/prep (the training queries).

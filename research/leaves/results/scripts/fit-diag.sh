@@ -2,7 +2,7 @@
 # fit.sh DATASET PER_CLUSTER: data/fit-pcX/DATASET by crates/liminal/tools/fit.py as the suite's vexact adapter fits (dual basis,
 # the learn sample as the query sample when the dataset has one; groups by its default rule), on cores 6-10, capped.
 set -euo pipefail
-E=/home/joe/code/liminal-leaves-env
+E=$HOME/code/liminal-leaves-env
 DS=$1; PC=$2
 P=$E/data/prep/$DS; OUT=$E/data/fit-pc$PC/$DS
 C=$P/corpus32.npy; [ -e $C ] || C=$P/corpus16.npy

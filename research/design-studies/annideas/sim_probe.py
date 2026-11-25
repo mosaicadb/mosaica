@@ -1,8 +1,9 @@
+import os
 import sys, time, heapq
-sys.path.append('/home/joe/.local/lib/python3.10/site-packages')
+sys.path.append((os.path.expanduser("~") + '/.local/lib/python3.10/site-packages'))
 import numpy as np
-W='/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/annideas/sim/'
-P='/home/joe/code/vexact-data/bioclip2-1m/prep/'
+W='/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/annideas/sim/'
+P=(os.path.expanduser("~") + '/code/vexact-data/bioclip2-1m/prep/')
 S=np.load(W+'S.npy'); NQ,N=S.shape
 Q=np.load(P+'queries.npy').astype(np.float32)
 truth=np.load(P+'order.npy',mmap_mode='r')[:,:1000].astype(np.int64)

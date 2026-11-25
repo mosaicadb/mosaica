@@ -11,7 +11,7 @@
 #
 # usage: e6_setbounds.py glove-100-angular K | nytimes-256-angular K | bioclip K
 import sys, numpy as np, faiss
-sys.path.insert(0, "/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/clusters")
+sys.path.insert(0, "/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/clusters")
 from common import *
 
 name, K = sys.argv[1], int(sys.argv[2])

@@ -1,6 +1,7 @@
+import os
 # Is the certificate's per-corner number an upper bound of the exact tail? cert2's own tables against my FFT tail.
 import sys, math, numpy as np
-sys.path.insert(0, "/home/joe/code/vexact-const/reports/bounds3")
+sys.path.insert(0, (os.path.expanduser("~") + "/code/vexact-const/reports/bounds3"))
 from cert import tilted_pmf, REL, ABS, lattice_lntail
 from cert2 import Tables
 from mytail import lntails_fft

@@ -12,7 +12,7 @@ preliminary or interpolated by its author. Cite it as "leaves study, 24 November
 
 ## Setup
 - Library: liminal ce07b42 (branch claude/sleepy-gauss-oxn4mm; v2 index). Work branch: research/leaves
-  (worktree /home/joe/code/liminal-leaves), write-up rust/REPORT_LEAVES.md, data in rust/results/leaves/.
+  (worktree ~/code/liminal-leaves), write-up rust/REPORT_LEAVES.md, data in rust/results/leaves/.
 - Today's fit rule (rust/tools/fit.py, --per-cluster by-n): 2,000 rows per cluster up to 2M rows, 4,000 up to 8M,
   8,000 beyond. Groups: round(N / (0.5 d²)). The library refuses more than 4,096 clusters unless the fit has anchors.npy.
 - Data: LAION-400M CLIP, first 10 parts (9,646,707 rows, 512-d, stored f16), nested sizes 0.48M–9.65M cut from one

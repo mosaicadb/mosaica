@@ -1,9 +1,9 @@
 import sys, os
-sys.path.append('/home/joe/.local/lib/python3.10/site-packages')
+sys.path.append((os.path.expanduser("~") + '/.local/lib/python3.10/site-packages'))
 import numpy as np
-A='/tmp/claude-1000/-home-joe-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/annideas/'
+A='/tmp/claude-1000/-home-user-code-tessera/44285a24-9b9a-44a0-8e3a-604c4b51c0e9/scratchpad/annideas/'
 W=A+'sim/'; DD=A+'dump/'
-P='/home/joe/code/vexact-data/bioclip2-1m/prep/'; I='/home/joe/code/vexact-benchup-data/index_r4/'
+P=(os.path.expanduser("~") + '/code/vexact-data/bioclip2-1m/prep/'); I=(os.path.expanduser("~") + '/code/vexact-benchup-data/index_r4/')
 S=np.load(W+'S.npy',mmap_mode='r'); N=S.shape[1]
 rowent=np.fromfile(DD+'row_ent.bin',dtype='<u4').astype(np.int64); cstart=np.load(I+'cstart.npy')
 truth=np.load(P+'order.npy',mmap_mode='r'); Q=np.load(P+'queries.npy').astype(np.float32)

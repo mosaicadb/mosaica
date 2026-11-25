@@ -15,7 +15,7 @@ from scipy import integrate
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BN = os.path.abspath(os.path.join(HERE, "..", "stage0-block-norms", "work"))
-DD = "/home/joe/code/vexact-data/bioclip2-200k/"
+DD = (os.path.expanduser("~") + "/code/vexact-data/bioclip2-200k/")
 CACHE = os.path.join(HERE, "work_sigmaR.npz")
 EPS = 0.1
 s0 = np.load(os.path.join(BN, "setup.npz"))

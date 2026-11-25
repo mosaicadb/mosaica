@@ -29,12 +29,12 @@ what is open, §6 the lines of attack and which failed.
 
 `dial_laws.py` (the two laws and the tilt, true threshold), outputs `dial_laws_{yahoo,laion,inat}.txt`;
 `dial_replay.py` (the causal replay of the stop and the sampled width under each candidate rule), outputs
-`dial_replay_{yahoo,laion,inat}.txt`. Dumps: `/home/joe/code/vexact-data/suite/rho-dump/{yahoo,laion,inat}` (64, 64
+`dial_replay_{yahoo,laion,inat}.txt`. Dumps: `~/code/vexact-data/suite/rho-dump/{yahoo,laion,inat}` (64, 64
 and 12 groups; 100 queries; the first 30 clusters a query; k = 10).
 
 ## 1. The two rules as built
 
-Code: `/home/joe/code/vexact-sampled`, branch `research/sampled-width`, head `0a4a00979`. Line numbers are of that
+Code: `~/code/vexact-sampled`, branch `research/sampled-width`, head `0a4a00979`. Line numbers are of that
 head.
 
 ### 1.1 The stop (`crates/liminal/src/v2/adaptive.rs`, `Adaptive::knn_levels`, lines 732 to 921)

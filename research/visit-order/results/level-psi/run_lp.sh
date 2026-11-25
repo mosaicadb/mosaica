@@ -2,11 +2,11 @@
 # run_lp.sh DS: 1fc22a5 and 0a4a009 at level_psi 2 and 3, back to back on core 11, each on its own copy of the fit
 set -uo pipefail
 DS=$1
-E=/home/joe/code/vexact-visitorder-env
-S=/home/joe/code/vexact-data/suite
-I=/home/joe/code/vexact-data/sampled/idx
-R=/home/joe/code/vexact-sampled/bench/suite/notes/visit-order/results/level-psi
-AB=/home/joe/code/vexact-sampled/bench/suite/notes/visit-order/scripts/ab_orders.py
+E=$HOME/code/vexact-visitorder-env
+S=$HOME/code/vexact-data/suite
+I=$HOME/code/vexact-data/sampled/idx
+R=$HOME/code/vexact-sampled/bench/suite/notes/visit-order/results/level-psi
+AB=$HOME/code/vexact-sampled/bench/suite/notes/visit-order/scripts/ab_orders.py
 echo "== $DS $(date +%T)"
 for REV in 1fc22a5 0a4a009; do
   X=$I/$DS-$REV

@@ -8,8 +8,8 @@
 import json, os, sys
 import numpy as np
 
-SRC = "/home/joe/code/vexact-data/glove-100-angular"
-OUT = "/home/joe/code/liminal-leaves-env/data/prep"
+SRC = (os.path.expanduser("~") + "/code/vexact-data/glove-100-angular")
+OUT = (os.path.expanduser("~") + "/code/liminal-leaves-env/data/prep")
 SEED = 20261125
 NQ = 1000
 K, SHARES = [10, 100], [1e-4, 1e-2]

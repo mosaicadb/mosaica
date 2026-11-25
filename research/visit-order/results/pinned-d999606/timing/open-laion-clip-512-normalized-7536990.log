@@ -7,6 +7,6 @@
 [build2] calibrated 19.4s; anon 757 MB
 [build2] encoded 26.6s, with it the support table of 500 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 11.1 thread-seconds); anon 845 MB
 [build2] assembled 27.3s; anon 866 MB; x2 bound 6.328e-4; escapes: det norms 1257, |y| 3486, kappa 11075, tan 23166; code hash f282d680b4f756a9
-[build2] saved to /home/joe/code/vexact-data/suite/idx/laion-clip-512-normalized-7536990/encoded; store hash f8c93c51d2011204
+[build2] saved to ~/code/vexact-data/suite/idx/laion-clip-512-normalized-7536990/encoded; store hash f8c93c51d2011204
 [repack] occupancy thresholds by level [0.12, 0.13, 0.06, 0.11, 0.13, 0.18] (timed in 0.0s)
-[approx] measured constants i8_us=0.026764 row_us=0.021474144818814333 dir_us=0.41963143263545394 cl_us=11.089385265269978 size_us=0.00038591637902483483 vis_us=0.0064964565506097525 grp_us=42.476580645161285 anc_us=0.04411725: timed: no cache at /home/joe/code/vexact-data/suite/idx/laion-clip-512-normalized-7536990/compute-constants.txt; saved in /home/joe/code/vexact-data/suite/idx/laion-clip-512-normalized-7536990/compute-constants.txt, in 0.3s; the exact planner's rule from them: r_rows=712 r_kappa=0.026
+[approx] measured constants i8_us=0.026764 row_us=0.021474144818814333 dir_us=0.41963143263545394 cl_us=11.089385265269978 size_us=0.00038591637902483483 vis_us=0.0064964565506097525 grp_us=42.476580645161285 anc_us=0.04411725: timed: no cache at ~/code/vexact-data/suite/idx/laion-clip-512-normalized-7536990/compute-constants.txt; saved in ~/code/vexact-data/suite/idx/laion-clip-512-normalized-7536990/compute-constants.txt, in 0.3s; the exact planner's rule from them: r_rows=712 r_kappa=0.026

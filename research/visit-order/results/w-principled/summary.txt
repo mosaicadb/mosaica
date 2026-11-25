@@ -270,5 +270,5 @@ Adopted (after the study): the height width is the reader's only level width
   constants), none in the changed code. cargo check on the bindings: clean.
 
 Raw per-cluster and per-neighbour dumps (*.cl, *.nb, *.rows; 692 MB) are not in the repository. They are kept
-locally at /home/joe/code/vexact-data/w-principled-raw/, and post.py, nbfit.py and analyse.py read them from there
+locally at ~/code/vexact-data/w-principled-raw/, and post.py, nbfit.py and analyse.py read them from there
 or from this folder.

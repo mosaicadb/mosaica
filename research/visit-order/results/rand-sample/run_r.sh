@@ -2,11 +2,11 @@
 # run_r.sh DS: 1fc22a5, ef8ae58 at level_psi 3 and at level_psi max(0, psi - 1.5), back to back on core 11
 set -uo pipefail
 DS=$1
-E=/home/joe/code/vexact-visitorder-env
-S=/home/joe/code/vexact-data/suite
-I=/home/joe/code/vexact-data/sampled/idx
-R=/home/joe/code/vexact-sampled/bench/suite/notes/visit-order/results/rand-sample
-AB=/home/joe/code/vexact-sampled/bench/suite/notes/visit-order/scripts/ab_orders.py
+E=$HOME/code/vexact-visitorder-env
+S=$HOME/code/vexact-data/suite
+I=$HOME/code/vexact-data/sampled/idx
+R=$HOME/code/vexact-sampled/bench/suite/notes/visit-order/results/rand-sample
+AB=$HOME/code/vexact-sampled/bench/suite/notes/visit-order/scripts/ab_orders.py
 echo "== $DS $(date +%T)"
 for REV in 1fc22a5 ef8ae58; do
   X=$I/$DS-$REV

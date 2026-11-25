@@ -6,11 +6,11 @@
 set -uo pipefail
 NEW=$1; DS=$2; shift 2
 ARMS=${*:-"d999606 a351f13 $NEW $NEW-lo15"}
-E=/home/joe/code/vexact-visitorder-env
-S=/home/joe/code/vexact-data/suite
-I=/home/joe/code/vexact-data/corr/idx
-R=/home/joe/code/vexact-corr/bench/suite/notes/visit-order/results/stored-correction
-AB=/home/joe/code/vexact-corr/bench/suite/notes/visit-order/scripts/ab_orders.py
+E=$HOME/code/vexact-visitorder-env
+S=$HOME/code/vexact-data/suite
+I=$HOME/code/vexact-data/corr/idx
+R=$HOME/code/vexact-corr/bench/suite/notes/visit-order/results/stored-correction
+AB=$HOME/code/vexact-corr/bench/suite/notes/visit-order/scripts/ab_orders.py
 mkdir -p $I
 echo "== $DS $(date +%T): $ARMS"
 for REV in $(for a in $ARMS; do echo ${a%%-*}; done | sort -u); do
@@ -31,5 +31,5 @@ done
 echo "== timed runs done $DS $(date +%T)"
 for REV in $(for a in $ARMS; do echo ${a%%-*}; done | sort -u); do rm -rf $I/$DS-$REV; done
 df -h / | tail -1
-B=/home/joe/code/vexact-corr/bench/suite/notes/visit-order/scripts/builds_table.py
+B=$HOME/code/vexact-corr/bench/suite/notes/visit-order/scripts/builds_table.py
 python3 -I $B $R d999606,a351f13,$NEW,$NEW-lo15 --targets 0.9,0.95,0.99 --datasets $DS | sed -n '/^== k-NN/,/^$/p' > $R/$DS-table.txt 2>&1

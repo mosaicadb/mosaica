@@ -11,7 +11,7 @@ import sys
 import numpy as np
 
 H, OUT = sys.argv[1], sys.argv[2]
-PREP = "/home/joe/code/vexact-data/suite/prep"
+PREP = (os.path.expanduser("~") + "/code/vexact-data/suite/prep")
 NT = 400
 for name in ("inaturalist-resnet-2048-cosine", "yahoo-minilm-384-normalized", "laion-clip-512-normalized"):
     rng = np.random.default_rng(20261121)

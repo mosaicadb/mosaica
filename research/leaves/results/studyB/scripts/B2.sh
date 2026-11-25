@@ -1,5 +1,5 @@
 #!/bin/bash
-E=/home/joe/code/liminal-leaves-env
+E=$HOME/code/liminal-leaves-env
 until grep -q "B1\] done" $E/B1.log; do sleep 30; done
 run() { $E/driveB.sh "$@"; [ $? = 3 ] && { echo "[B2] stopped on disk"; exit 3; }; }
 for s in 0 1 2; do run lp-0.96m 700 $s; done

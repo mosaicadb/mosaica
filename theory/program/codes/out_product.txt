@@ -29,11 +29,11 @@
   m=256 finite bound 0.5830 | built (4 signs): 0.7544 (1.000) Lloyd 16-point: 0.7198 (0.954)
   m=288 finite bound 0.5825 | built (4 signs): 0.7533 (1.000) Lloyd 16-point: 0.7198 (0.955)
 Traceback (most recent call last):
-  File "/home/joe/code/vexact-theory/notes/program/codes/cand_product.py", line 91, in <module>
+  File "~/code/vexact-theory/notes/program/codes/cand_product.py", line 91, in <module>
     cbs = codebooks(k)
-  File "/home/joe/code/vexact-theory/notes/program/codes/cand_product.py", line 70, in codebooks
+  File "~/code/vexact-theory/notes/program/codes/cand_product.py", line 70, in codebooks
     out = {"built (4 signs)": built_sub(k)}
-  File "/home/joe/code/vexact-theory/notes/program/codes/cand_product.py", line 65, in built_sub
+  File "~/code/vexact-theory/notes/program/codes/cand_product.py", line 65, in built_sub
     C[i, b] = 1.0 if i >> b & 1 else -1.0
 IndexError: index 3 is out of bounds for axis 1 with size 3
 --- k = 3 positions per nibble, R = 1.3333 bits per position; Lloyd training D per position 0.2315 (tan2 = D/(1-D) = 0.3012); asymptotic bound tan 0.4324 ---

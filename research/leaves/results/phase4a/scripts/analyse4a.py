@@ -7,7 +7,7 @@ import csv, json, math, os, statistics as st, sys
 from collections import defaultdict
 import numpy as np
 
-RES = "/home/joe/code/liminal-leaves-env/bench/suite/results/leaves-val"
+RES = (os.path.expanduser("~") + "/code/liminal-leaves-env/bench/suite/results/leaves-val")
 N = {"lp-0.48m": 482332, "lp-0.96m": 964673, "lp-1.93m": 1929345, "lp-2.5m": 2508140, "lp-4.82m": 4823354,
      "lp-7.5m": 7524427, "lp-9.65m": 9646707}
 DSS = list(N)

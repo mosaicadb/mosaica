@@ -1,7 +1,7 @@
 #!/bin/bash
 # phase 3: per dataset, plain 2,000-row clusters, phase-2 leaves in 8,000-row clusters (and the same with leaf bounds,
 # exact only, for the build time), and the leaf fit (leaves coded as clusters, 8,000-row clusters as routing parents).
-E=/home/joe/code/liminal-leaves-env
+E=$HOME/code/liminal-leaves-env
 free_gb() { df -BG --output=avail / | tail -1 | tr -dc 0-9; }
 run() { # SUITE DS SYS FILTERS TYPES PROFILE
   cd $E/bench/suite

@@ -1,8 +1,9 @@
+import os
 # Two stored norms (plain and weighted) give a free one-parameter family of certificate weights per (query, item):
 #   |D.e|^2 <= min_k (|e|^2 + k |W^-1 e|^2) * sum_i D_i^2 / (1 + k W_i^-2).   How much does it buy for text-like stand-ins?
 import numpy as np, time
 t0 = time.time()
-Dd = "/home/joe/code/vexact-data/bioclip2-200k/"
+Dd = (os.path.expanduser("~") + "/code/vexact-data/bioclip2-200k/")
 X = np.concatenate([np.load(Dd + f"g{i}.npy").astype(np.float32) for i in range(4)]); X /= np.linalg.norm(X, axis=1, keepdims=True); N, n = X.shape
 rng = np.random.default_rng(1); mu = X.mean(0)
 C = (X.T @ X).astype(np.float64) / N - np.outer(mu, mu); gl, gV = np.linalg.eigh(C); gl = np.maximum(gl[::-1], 1e-12); gV = gV[:, ::-1].astype(np.float32)

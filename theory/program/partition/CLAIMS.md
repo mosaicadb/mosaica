@@ -543,7 +543,7 @@ Bytes per row of fixed state at 1M, n = 768, S = 2,000, G = 64 (the built rules)
 
 The bases are the largest fixed cost by a factor of six, and larger than the deterministic codes. Rows per basis
 are N/G = 15,600 = 0.026·n², against the κ of 0.5 to 1.1 that counts and timings on yahoo and LAION support
-(`/home/joe/code/vexact-visitorder/bench/suite/notes/visit-order/hierarchy/layered.md` 8.8 to 8.10, cited below as
+(`~/code/vexact-visitorder/bench/suite/notes/visit-order/hierarchy/layered.md` 8.8 to 8.10, cited below as
 `hierarchy/layered.md`; it is not in this worktree and the referee could not open it).
 
 **The number of bases is a trade between bytes and time, not a direction** (corrected after the referee). The

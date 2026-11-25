@@ -1,6 +1,6 @@
 
 running 1 test
-the index in /home/joe/code/vexact-data/wfix/laion-clip-512-normalized/encoded is stale: it was built from another fit or by another version of the library (key ae0d4e61b40a316d; the fit and the options it records now give 84b6eb7aeffc95bf); rebuild it (v2::rebuild; vexact --v2 --index FITDIR --rebuild)
+the index in ~/code/vexact-data/wfix/laion-clip-512-normalized/encoded is stale: it was built from another fit or by another version of the library (key ae0d4e61b40a316d; the fit and the options it records now give 84b6eb7aeffc95bf); rebuild it (v2::rebuild; vexact --v2 --index FITDIR --rebuild)
 [build2] fit loaded; anon 77 MB
 [build2] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
 [build2] query budget: N = 1048576 (2^20; 1000448 items), L = 4, eps = 1e-9, one side per event: ln(1/delta) = 35.9725
@@ -12,9 +12,9 @@ test v2::e2e::study_w_principled has been running for over 60 seconds
 [build2] encoded 81.1s, with it the support table of 500 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 17.4 thread-seconds); anon 626 MB
 [build2] W2 forms: 5.9 thread-seconds of sums during the encoding, then 0.3s
 [build2] assembled 81.9s; anon 648 MB; x2 bound 6.328e-4; escapes: det norms 1257, |y| 3486, kappa 11075, tan 23166; code hash f282d680b4f756a9
-[build2] saved to /home/joe/code/vexact-data/wfix/laion-clip-512-normalized/encoded; store hash 2107fc24c7d63498
+[build2] saved to ~/code/vexact-data/wfix/laion-clip-512-normalized/encoded; store hash 2107fc24c7d63498
 [repack] occupancy thresholds by level [0.13, 0.11, 0.07, 0.12, 0.14, 0.18] (timed in 0.0s)
-/home/joe/code/vexact-data/wfix/laion-clip-512-normalized: 100 queries, k 10, groups 64, levels 6 (2 deterministic); constants dir_us=0.33275346244492665 row_us_1=0.05838642318847739 row_us_4=0.06739089398683053 row_us_16=0.0643012715035612 row_us_64=0.04075557055418718 cl_us=6.476082145715738 cut_row_us_1=0.01577707651834586 cut_row_us_4=0.05790106774349917 cut_row_us_16=0.11814367322169392 cut_row_us_64=0.21889665317413246 cut_us=1.2053125 grp_us=32.509 sig_us=0.90934375 
+~/code/vexact-data/wfix/laion-clip-512-normalized: 100 queries, k 10, groups 64, levels 6 (2 deterministic); constants dir_us=0.33275346244492665 row_us_1=0.05838642318847739 row_us_4=0.06739089398683053 row_us_16=0.0643012715035612 row_us_64=0.04075557055418718 cl_us=6.476082145715738 cut_row_us_1=0.01577707651834586 cut_row_us_4=0.05790106774349917 cut_row_us_16=0.11814367322169392 cut_row_us_64=0.21889665317413246 cut_us=1.2053125 grp_us=32.509 sig_us=0.90934375 
 none       lib:w2       psi=3: recall 0.6190 visited 2.9 direct 0.1 index 2.8 opened 2.8 groups 1.99 spreads 9.9 batched 0.0 stored 1417 touched 6186 past_det 2042 enter 6118/2230/2042/2037/1681/943/400 | misses (all queries): unread 0 direct 0 dropped by level 0/0/0/0/0/0 kept 0
 none       lib:w2       psi=4: recall 0.8020 visited 11.2 direct 0.2 index 11.0 opened 11.0 groups 4.83 spreads 18.2 batched 0.0 stored 1579 touched 23096 past_det 2362 enter 22914/2851/2362/2357/1964/1058/446 | misses (all queries): unread 0 direct 0 dropped by level 0/0/0/0/0/0 kept 0
 none       lib:w2       psi=5: recall 0.9340 visited 31.6 direct 0.6 index 31.0 opened 31.0 groups 11.65 spreads 38.6 batched 0.0 stored 1881 touched 64647 past_det 3096 enter 64206/4925/3096/3091/2491/1180/489 | misses (all queries): unread 0 direct 0 dropped by level 0/0/0/0/0/0 kept 0

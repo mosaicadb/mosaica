@@ -1,3 +1,4 @@
+import os
 """A3, a rough check without the index's codes: the per-query spread factor against the profile's.
 
 rho_l(q, c)^2 / rho_{g,l}^2 = E_omega[a] / E_a[a], a_c = sqrt(v_c pi_c), omega_c = D_c^2 Delta_c^2 (CLAIMS.md A3.1).
@@ -10,7 +11,7 @@ usage: python3 a3_check.py DATASET
 import sys, math
 import numpy as np
 
-SUITE = "/home/joe/code/vexact-data/suite"
+SUITE = (os.path.expanduser("~") + "/code/vexact-data/suite")
 ds = sys.argv[1]
 fit, prep = f"{SUITE}/fit/{ds}", f"{SUITE}/prep/{ds}"
 V = np.load(fit + "/V.npy", mmap_mode="r"); lam = np.load(fit + "/lam.npy"); prof = np.load(fit + "/profile.npy")

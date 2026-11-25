@@ -1,10 +1,10 @@
 
 running 1 test
 [open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
-[open] opened /home/joe/code/vexact-data/wfix/inaturalist-resnet-2048-cosine/encoded in 1.656s: 499000 rows, 250 clusters; when built: code hash 7bbff7bb902f8483, store hash 4ea45d30d3c85b6c
+[open] opened ~/code/vexact-data/wfix/inaturalist-resnet-2048-cosine/encoded in 1.656s: 499000 rows, 250 clusters; when built: code hash 7bbff7bb902f8483, store hash 4ea45d30d3c85b6c
 [repack] occupancy thresholds by level [0.13, 0.12, 0.07, 0.1, 0.14, 0.16, 0.19, 0.25] (timed in 0.0s)
 [open] 2.109s in all: fit read 0.371s, key 0.032s, index opened 1.657s, repack timed 0.049s; anon 289 MB
-/home/joe/code/vexact-data/wfix/inaturalist-resnet-2048-cosine: 100 queries, k 10, groups 12, levels 8 (2 deterministic); constants dir_us=0.614607730889839 row_us_1=0.11995847402999346 row_us_4=0.14994236778065828 row_us_16=0.16107346826681318 row_us_64=0.15239171369277876 cl_us=7.415614679348159 cut_row_us_1=0.01938716992444769 cut_row_us_4=0.061299032599228094 cut_row_us_16=0.09088427510463964 cut_row_us_64=0.2012189514639862 cut_us=1.57840625 grp_us=599.918 sig_us=2.22259375 
+~/code/vexact-data/wfix/inaturalist-resnet-2048-cosine: 100 queries, k 10, groups 12, levels 8 (2 deterministic); constants dir_us=0.614607730889839 row_us_1=0.11995847402999346 row_us_4=0.14994236778065828 row_us_16=0.16107346826681318 row_us_64=0.15239171369277876 cl_us=7.415614679348159 cut_row_us_1=0.01938716992444769 cut_row_us_4=0.061299032599228094 cut_row_us_16=0.09088427510463964 cut_row_us_64=0.2012189514639862 cut_us=1.57840625 grp_us=599.918 sig_us=2.22259375 
 none       built        psi=2: recall 0.6230 visited 1.1 direct 1.1 index 0.0 opened 0.0 groups 0.02 spreads 8.1 batched 0.0 stored 2414 touched 2480 past_det 7 enter 71/9/7/7/5/4/2/1/0 | misses (all queries): unread 376 direct 1 dropped by level 0/0/0/0/0/0/0/0 kept 0
 none       built        psi=3: recall 0.8390 visited 2.6 direct 1.9 index 0.7 opened 0.7 groups 0.30 spreads 9.6 batched 0.0 stored 4176 touched 6050 past_det 23 enter 1880/32/23/17/12/8/5/2/1 | misses (all queries): unread 156 direct 1 dropped by level 2/2/0/0/0/0/0/0 kept 0
 none       built        psi=4: recall 0.9530 visited 8.1 direct 3.4 index 4.6 opened 4.6 groups 0.84 spreads 15.1 batched 0.0 stored 7203 touched 18509 past_det 67 enter 11313/102/67/38/25/14/7/3/1 | misses (all queries): unread 28 direct 1 dropped by level 16/2/0/0/0/0/0/0 kept 0

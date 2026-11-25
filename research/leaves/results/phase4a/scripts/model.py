@@ -9,9 +9,9 @@ import csv, glob, json, math, os, sys
 from collections import defaultdict
 import numpy as np
 
-E = "/home/joe/code/liminal-leaves-env"
+E = (os.path.expanduser("~") + "/code/liminal-leaves-env")
 RES = os.path.join(E, "bench/suite/results/leaves-val")
-OUT = "/home/joe/code/liminal-leaves/rust/results/leaves/phase4a"
+OUT = (os.path.expanduser("~") + "/code/liminal-leaves/rust/results/leaves/phase4a")
 N = {"lp-0.48m": 482332, "lp-0.96m": 964673, "lp-1.93m": 1929345, "lp-2.5m": 2508140, "lp-4.82m": 4823354,
      "lp-7.5m": 7524427, "lp-9.65m": 9646707}
 KINDS = {"text": range(0, 100), "image": range(1000, 1100)}

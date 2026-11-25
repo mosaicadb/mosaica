@@ -1,10 +1,10 @@
 
 running 1 test
 [open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
-[open] opened /home/joe/code/vexact-data/wfix/laion-clip-512-normalized/encoded in 0.222s: 1000448 rows, 500 clusters; when built: code hash f282d680b4f756a9, store hash 2107fc24c7d63498
+[open] opened ~/code/vexact-data/wfix/laion-clip-512-normalized/encoded in 0.222s: 1000448 rows, 500 clusters; when built: code hash f282d680b4f756a9, store hash 2107fc24c7d63498
 [repack] occupancy thresholds by level [0.13, 0.13, 0.06, 0.1, 0.12, 0.17] (timed in 0.0s)
 [open] 0.394s in all: fit read 0.122s, key 0.011s, index opened 0.223s, repack timed 0.037s; anon 113 MB
-/home/joe/code/vexact-data/wfix/laion-clip-512-normalized: 100 queries, k 10, groups 64, levels 6 (2 deterministic); constants dir_us=0.33275346244492665 row_us_1=0.05838642318847739 row_us_4=0.06739089398683053 row_us_16=0.0643012715035612 row_us_64=0.04075557055418718 cl_us=6.476082145715738 cut_row_us_1=0.01577707651834586 cut_row_us_4=0.05790106774349917 cut_row_us_16=0.11814367322169392 cut_row_us_64=0.21889665317413246 cut_us=1.2053125 grp_us=32.509 sig_us=0.90934375 
+~/code/vexact-data/wfix/laion-clip-512-normalized: 100 queries, k 10, groups 64, levels 6 (2 deterministic); constants dir_us=0.33275346244492665 row_us_1=0.05838642318847739 row_us_4=0.06739089398683053 row_us_16=0.0643012715035612 row_us_64=0.04075557055418718 cl_us=6.476082145715738 cut_row_us_1=0.01577707651834586 cut_row_us_4=0.05790106774349917 cut_row_us_16=0.11814367322169392 cut_row_us_64=0.21889665317413246 cut_us=1.2053125 grp_us=32.509 sig_us=0.90934375 
 none       built        psi=2: recall 0.4580 visited 1.1 direct 0.0 index 1.1 opened 1.1 groups 1.05 spreads 8.1 batched 0.0 stored 1306 touched 2511 past_det 1823 enter 2501/1995/1823/1818/1453/825/349 | misses (all queries): unread 540 direct 0 dropped by level 2/0/0/0/0/0 kept 0
 none       built        psi=3: recall 0.6250 visited 2.8 direct 0.1 index 2.8 opened 2.8 groups 1.96 spreads 9.8 batched 0.0 stored 1418 touched 6031 past_det 2066 enter 5963/2263/2066/2062/1689/945/400 | misses (all queries): unread 351 direct 0 dropped by level 23/1/0/0/0/0 kept 0
 none       built        psi=4: recall 0.8020 visited 11.2 direct 0.2 index 11.0 opened 11.0 groups 4.81 spreads 18.2 batched 0.0 stored 1579 touched 23062 past_det 2405 enter 22880/2937/2405/2400/1980/1059/446 | misses (all queries): unread 158 direct 0 dropped by level 38/2/0/0/0/0 kept 0

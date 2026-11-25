@@ -1,10 +1,11 @@
+import os
 """Referee 3: time to recall 0.90 / 0.95 / 0.98 in the reader, from the timing session's files (log-linear in time
 between the two psi that bracket the recall; unfiltered rows only). Each build is given as a ratio to the derived-width
 build 1fc22a5 timed in the same run, so two runs are compared only through that common reference.
 usage: python3 ref3_timing.py"""
 import re
 
-V = "/home/joe/code/vexact-sampled/bench/suite/notes/visit-order/results"
+V = (os.path.expanduser("~") + "/code/vexact-sampled/bench/suite/notes/visit-order/results")
 DS = ["yahoo-minilm-384-normalized", "laion-clip-512-normalized", "inaturalist-resnet-2048-cosine"]
 pat = re.compile(r"^none\s+adaptive\s+psi=([\d.]+): ([\d.]+)\s+\d+ rows\s+([\d.]+) us")
 

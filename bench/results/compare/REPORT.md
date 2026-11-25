@@ -3435,7 +3435,7 @@ Several threads; recorded apart from the queries.
 | arxiv-nomic-768-normalized | hnswlib | ok | 2317.0 | 8 | 0.000 | 12.42 | {"M=16,efConstruction=500": "built", "M=36,efConstruction=500": "built"} |
 | arxiv-nomic-768-normalized | pdx-bond | ok | 12.4 | 8 | 3.852 | 7.77 | {"blocks": 132} |
 | arxiv-nomic-768-normalized | pynndescent | ok | 294.3 | 8 | 0.000 | 19.09 | {"n_neighbors=40,leaf_size=25,pruning_degree_multiplier=1.5,diversify_prob=1.0": "built", "n_neighbors=80,leaf_size=30,pruning_degree_multiplier=2.0,diversify_prob=0.25": "built"} |
-| arxiv-nomic-768-normalized | vexact | ok | 53.6 | 8 | 4.392 | 5.69 | {"fit_from": "/home/joe/code/vexact-data/suite/fit/arxiv-nomic-768-normalized", "encode_s": 53.6} |
+| arxiv-nomic-768-normalized | vexact | ok | 53.6 | 8 | 4.392 | 5.69 | {"fit_from": "~/code/vexact-data/suite/fit/arxiv-nomic-768-normalized", "encode_s": 53.6} |
 | bioclip2-768 | acorn | ok | 724.9 | 8 | 3.216 | 6.37 | {"M": 32, "gamma": 12, "M_beta": 32} |
 | bioclip2-768 | faiss-flat | ok | 6.3 | 8 | 2.861 | 7.19 | {} |
 | bioclip2-768 | faiss-hnsw | ok | 121.5 | 8 | 2.980 | 7.32 | {"M": 16, "efConstruction": 200, "storage": "f32"} |
@@ -3446,7 +3446,7 @@ Several threads; recorded apart from the queries.
 | bioclip2-768 | hnswlib | ok | 302.4 | 8 | 0.000 | 9.25 | {"M=16,efConstruction=500": "built", "M=36,efConstruction=500": "built"} |
 | bioclip2-768 | pdx-bond | ok | 8.9 | 8 | 2.865 | 5.80 | {"blocks": 98} |
 | bioclip2-768 | pynndescent | ok | 230.8 | 8 | 0.000 | 14.17 | {"n_neighbors=40,leaf_size=25,pruning_degree_multiplier=1.5,diversify_prob=1.0": "built", "n_neighbors=80,leaf_size=30,pruning_degree_multiplier=2.0,diversify_prob=0.25": "built"} |
-| bioclip2-768 | vexact | ok | 44.7 | 8 | 3.301 | 4.62 | {"fit_from": "/home/joe/code/vexact-data/suite/fit/bioclip2-768", "encode_s": 44.7} |
+| bioclip2-768 | vexact | ok | 44.7 | 8 | 3.301 | 4.62 | {"fit_from": "~/code/vexact-data/suite/fit/bioclip2-768", "encode_s": 44.7} |
 | glove-100-angular | acorn | ok | 538.1 | 8 | 0.862 | 1.53 | {"M": 32, "gamma": 12, "M_beta": 32} |
 | glove-100-angular | faiss-flat | ok | 0.8 | 8 | 0.441 | 0.97 | {} |
 | glove-100-angular | faiss-hnsw | ok | 101.4 | 8 | 0.582 | 1.11 | {"M": 16, "efConstruction": 200, "storage": "f32"} |
@@ -3457,7 +3457,7 @@ Several threads; recorded apart from the queries.
 | glove-100-angular | hnswlib | ok | 755.7 | 8 | 0.000 | 2.10 | {"M=16,efConstruction=500": "built", "M=36,efConstruction=500": "built"} |
 | glove-100-angular | pdx-bond | ok | 1.4 | 8 | 0.569 | 1.07 | {"blocks": 116} |
 | glove-100-angular | pynndescent | ok | 171.3 | 8 | 0.000 | 5.02 | {"n_neighbors=40,leaf_size=25,pruning_degree_multiplier=1.5,diversify_prob=1.0": "built", "n_neighbors=80,leaf_size=30,pruning_degree_multiplier=2.0,diversify_prob=0.25": "built"} |
-| glove-100-angular | vexact | ok | 14.7 | 8 | 0.702 | 1.02 | {"fit_from": "/home/joe/code/vexact-data/suite/fit/glove-100-angular", "encode_s": 14.7} |
+| glove-100-angular | vexact | ok | 14.7 | 8 | 0.702 | 1.02 | {"fit_from": "~/code/vexact-data/suite/fit/glove-100-angular", "encode_s": 14.7} |
 | inaturalist-resnet-2048-cosine | acorn | ok | 930.2 | 8 | 3.984 | 7.94 | {"M": 32, "gamma": 12, "M_beta": 32} |
 | inaturalist-resnet-2048-cosine | faiss-flat | ok | 25.8 | 8 | 3.807 | 9.93 | {} |
 | inaturalist-resnet-2048-cosine | faiss-hnsw | ok | 263.5 | 8 | 3.867 | 10.01 | {"M": 16, "efConstruction": 200, "storage": "f32"} |
@@ -3468,7 +3468,7 @@ Several threads; recorded apart from the queries.
 | inaturalist-resnet-2048-cosine | hnswlib | ok | 1279.6 | 8 | 0.000 | 11.77 | {"M=16,efConstruction=500": "built", "M=36,efConstruction=500": "built"} |
 | inaturalist-resnet-2048-cosine | pdx-bond | ok | 32.3 | 8 | 3.809 | 7.72 | {"blocks": 49} |
 | inaturalist-resnet-2048-cosine | pynndescent | ok | 204.1 | 8 | 0.000 | 17.71 | {"n_neighbors=40,leaf_size=25,pruning_degree_multiplier=1.5,diversify_prob=1.0": "built", "n_neighbors=80,leaf_size=30,pruning_degree_multiplier=2.0,diversify_prob=0.25": "built"} |
-| inaturalist-resnet-2048-cosine | vexact | ok | 134.1 | 8 | 4.357 | 6.17 | {"fit_from": "/home/joe/code/vexact-data/suite/fit/inaturalist-resnet-2048-cosine", "encode_s": 134.1} |
+| inaturalist-resnet-2048-cosine | vexact | ok | 134.1 | 8 | 4.357 | 6.17 | {"fit_from": "~/code/vexact-data/suite/fit/inaturalist-resnet-2048-cosine", "encode_s": 134.1} |
 | laion-clip-512-normalized | acorn | ok | 768.7 | 8 | 2.264 | 4.47 | {"M": 32, "gamma": 12, "M_beta": 32} |
 | laion-clip-512-normalized | faiss-flat | ok | 3.8 | 8 | 1.908 | 4.81 | {} |
 | laion-clip-512-normalized | faiss-hnsw | ok | 178.0 | 8 | 2.027 | 4.93 | {"M": 16, "efConstruction": 200, "storage": "f32"} |
@@ -3479,7 +3479,7 @@ Several threads; recorded apart from the queries.
 | laion-clip-512-normalized | hnswlib | ok | 988.3 | 8 | 0.000 | 6.39 | {"M=16,efConstruction=500": "built", "M=36,efConstruction=500": "built"} |
 | laion-clip-512-normalized | pdx-bond | ok | 6.1 | 8 | 1.912 | 3.89 | {"blocks": 98} |
 | laion-clip-512-normalized | pynndescent | ok | 185.6 | 8 | 0.000 | 10.11 | {"n_neighbors=40,leaf_size=25,pruning_degree_multiplier=1.5,diversify_prob=1.0": "built", "n_neighbors=80,leaf_size=30,pruning_degree_multiplier=2.0,diversify_prob=0.25": "built"} |
-| laion-clip-512-normalized | vexact | ok | 32.5 | 8 | 2.269 | 3.00 | {"fit_from": "/home/joe/code/vexact-data/suite/fit/laion-clip-512-normalized", "encode_s": 32.5} |
+| laion-clip-512-normalized | vexact | ok | 32.5 | 8 | 2.269 | 3.00 | {"fit_from": "~/code/vexact-data/suite/fit/laion-clip-512-normalized", "encode_s": 32.5} |
 | landmark-dino-768-cosine | acorn | ok | 821.0 | 8 | 2.447 | 4.68 | {"M": 32, "gamma": 12, "M_beta": 32} |
 | landmark-dino-768-cosine | faiss-flat | ok | 3.5 | 8 | 2.177 | 4.39 | {} |
 | landmark-dino-768-cosine | faiss-hnsw | ok | 214.5 | 8 | 2.267 | 4.51 | {"M": 16, "efConstruction": 200, "storage": "f32"} |
@@ -3490,7 +3490,7 @@ Several threads; recorded apart from the queries.
 | landmark-dino-768-cosine | hnswlib | ok | 1045.8 | 8 | 0.000 | 7.05 | {"M=16,efConstruction=500": "built", "M=36,efConstruction=500": "built"} |
 | landmark-dino-768-cosine | pdx-bond | ok | 6.8 | 8 | 2.179 | 4.45 | {"blocks": 75} |
 | landmark-dino-768-cosine | pynndescent | ok | 175.4 | 8 | 0.000 | 10.97 | {"n_neighbors=40,leaf_size=25,pruning_degree_multiplier=1.5,diversify_prob=1.0": "built", "n_neighbors=80,leaf_size=30,pruning_degree_multiplier=2.0,diversify_prob=0.25": "built"} |
-| landmark-dino-768-cosine | vexact | ok | 36.9 | 8 | 2.515 | 3.58 | {"fit_from": "/home/joe/code/vexact-data/suite/fit/landmark-dino-768-cosine", "encode_s": 36.9} |
+| landmark-dino-768-cosine | vexact | ok | 36.9 | 8 | 2.515 | 3.58 | {"fit_from": "~/code/vexact-data/suite/fit/landmark-dino-768-cosine", "encode_s": 36.9} |
 | sift-128-euclidean | acorn | ok | 428.6 | 8 | 0.832 | 1.60 | {"M": 32, "gamma": 12, "M_beta": 32} |
 | sift-128-euclidean | faiss-flat | ok | 0.9 | 8 | 0.477 | 1.23 | {} |
 | sift-128-euclidean | faiss-hnsw | ok | 77.2 | 8 | 0.596 | 1.36 | {"M": 16, "efConstruction": 200, "storage": "f32"} |
@@ -3501,7 +3501,7 @@ Several threads; recorded apart from the queries.
 | sift-128-euclidean | hnswlib | ok | 439.7 | 8 | 0.000 | 2.10 | {"M=16,efConstruction=500": "built", "M=36,efConstruction=500": "built"} |
 | sift-128-euclidean | pdx-bond | ok | 1.2 | 8 | 0.481 | 1.02 | {"blocks": 98} |
 | sift-128-euclidean | pynndescent | ok | 130.8 | 8 | 0.000 | 4.83 | {"n_neighbors=40,leaf_size=25,pruning_degree_multiplier=1.5,diversify_prob=1.0": "built", "n_neighbors=80,leaf_size=30,pruning_degree_multiplier=2.0,diversify_prob=0.25": "built"} |
-| sift-128-euclidean | vexact | ok | 17.8 | 8 | 0.614 | 0.92 | {"fit_from": "/home/joe/code/vexact-data/suite/fit/sift-128-euclidean", "encode_s": 17.8} |
+| sift-128-euclidean | vexact | ok | 17.8 | 8 | 0.614 | 0.92 | {"fit_from": "~/code/vexact-data/suite/fit/sift-128-euclidean", "encode_s": 17.8} |
 | yahoo-minilm-384-normalized | acorn | ok | 467.3 | 8 | 1.210 | 2.27 | {"M": 32, "gamma": 12, "M_beta": 32} |
 | yahoo-minilm-384-normalized | faiss-flat | ok | 1.8 | 8 | 0.969 | 1.98 | {} |
 | yahoo-minilm-384-normalized | faiss-hnsw | ok | 115.7 | 8 | 1.050 | 2.08 | {"M": 16, "efConstruction": 200, "storage": "f32"} |
@@ -3512,4 +3512,4 @@ Several threads; recorded apart from the queries.
 | yahoo-minilm-384-normalized | hnswlib | ok | 648.9 | 8 | 0.000 | 3.36 | {"M=16,efConstruction=500": "built", "M=36,efConstruction=500": "built"} |
 | yahoo-minilm-384-normalized | pdx-bond | ok | 3.2 | 8 | 0.971 | 2.01 | {"blocks": 67} |
 | yahoo-minilm-384-normalized | pynndescent | ok | 117.9 | 8 | 0.000 | 5.67 | {"n_neighbors=40,leaf_size=25,pruning_degree_multiplier=1.5,diversify_prob=1.0": "built", "n_neighbors=80,leaf_size=30,pruning_degree_multiplier=2.0,diversify_prob=0.25": "built"} |
-| yahoo-minilm-384-normalized | vexact | ok | 26.3 | 8 | 1.205 | 1.78 | {"fit_from": "/home/joe/code/vexact-data/suite/fit/yahoo-minilm-384-normalized", "encode_s": 26.3} |
+| yahoo-minilm-384-normalized | vexact | ok | 26.3 | 8 | 1.205 | 1.78 | {"fit_from": "~/code/vexact-data/suite/fit/yahoo-minilm-384-normalized", "encode_s": 26.3} |

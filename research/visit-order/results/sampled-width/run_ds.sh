@@ -2,11 +2,11 @@
 # run_ds.sh DS STUDYBIN: both builds' copies, constants timed on core 11, ab_orders back to back on core 11, study, clean up
 set -uo pipefail
 DS=$1; STUDY=$2
-E=/home/joe/code/vexact-visitorder-env
-S=/home/joe/code/vexact-data/suite
-I=/home/joe/code/vexact-data/sampled/idx
-R=/home/joe/code/vexact-sampled/bench/suite/notes/visit-order/results/sampled-width
-AB=/home/joe/code/vexact-sampled/bench/suite/notes/visit-order/scripts/ab_orders.py
+E=$HOME/code/vexact-visitorder-env
+S=$HOME/code/vexact-data/suite
+I=$HOME/code/vexact-data/sampled/idx
+R=$HOME/code/vexact-sampled/bench/suite/notes/visit-order/results/sampled-width
+AB=$HOME/code/vexact-sampled/bench/suite/notes/visit-order/scripts/ab_orders.py
 REVS="1fc22a5 7ac09e9"
 echo "== $DS $(date +%T)"
 for REV in $REVS; do

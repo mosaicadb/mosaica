@@ -77,10 +77,10 @@ references of the four notes were collected by an agent or written from memory a
 paper (`visit-order/README.md`; `hierarchy/theory.md`, References), so every result cited from them is [cited,
 unchecked]; §6.20 cites one paper whose statement was read.
 
-Source paths below are relative to `/home/joe/code/vexact-visitorder/bench/suite/notes/visit-order/` unless they
-start with `research/design-studies/` or `bench/`, which are relative to `/home/joe/code/vexact-theory/`, with
-`program/`, which is relative to `/home/joe/code/vexact-theory/notes/`, or with `region25-order/`, which is
-`/home/joe/code/vexact-sc/bench/suite/notes/visit-order/results/region25-order/`. The visit-order session's dumps and
+Source paths below are relative to `~/code/vexact-visitorder/bench/suite/notes/visit-order/` unless they
+start with `research/design-studies/` or `bench/`, which are relative to `~/code/vexact-theory/`, with
+`program/`, which is relative to `~/code/vexact-theory/notes/`, or with `region25-order/`, which is
+`~/code/vexact-sc/bench/suite/notes/visit-order/results/region25-order/`. The visit-order session's dumps and
 logs are named by absolute path. §6.11 names its source in its own *Status and sources* block.
 
 ## Part I: which clusters to read, and when to stop
@@ -554,7 +554,7 @@ follow.
   Unfiltered it took 0.77 and 0.81 of the stop's rows on LAION at recall 0.98 and 0.99, and 0.68 to 0.81 on glove. The
   track read this as evidence that the pooled (δ_q, ρ_q) is not a calibrated p_c in the sense of Theorem 6.2.4.
 - *On the library's reader* [measured, by the visit-order session; logs in
-  /home/joe/code/vexact-data/sc-study/out-fixed2/] (`program/LOG-2026-11-21.md`, "The fixed-cluster-count replay on
+  ~/code/vexact-data/sc-study/out-fixed2/] (`program/LOG-2026-11-21.md`, "The fixed-cluster-count replay on
   the real reader"). The session reran the comparison on the library's own stream, 100 queries, k = 10. The figures
   are the fixed count's rows over the stop's at recall 0.9 / 0.95 / 0.98 / 0.99, so a figure below 1 means the fixed
   count reads fewer.
@@ -761,7 +761,7 @@ it by a fitted width. The notation and the data below serve §6.13 to §6.18.
 explains. A row's height is z = (s − μ_c)/σ_c, and ζ_c(t) = (t − μ_c)/σ_c is the height of the threshold.
 
 **The data.** In §6.13 to §6.18, unless a passage says otherwise, the measurements are
-[measured, by the visit-order session], on the per-row dumps in /home/joe/code/vexact-data/suite/rho-dump/ with the
+[measured, by the visit-order session], on the per-row dumps in ~/code/vexact-data/suite/rho-dump/ with the
 scripts `hierarchy/layered/rho_check.py`, `psi_eff.py`, `kappa_check.py`, `pair_check.py` and `rand_sample.py`
 (`program/LOG-2026-11-21.md`, the three sections on the level width; `program/approximate/CLAIMS.md` A4.0, as relayed by
 the PI). The five indexes are iNaturalist (n = 2,048) at 12 groups and at 1 group, yahoo (n = 384) at 64 groups, and

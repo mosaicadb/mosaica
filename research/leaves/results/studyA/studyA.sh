@@ -1,7 +1,7 @@
 #!/bin/bash
 # Study A: at LAION 4.82M, 3 seeds x {plain 2,000 (p2k), today's default (def)}; each build opened 6 times on core 11,
 # alternating an open that re-times the cost constants (r) with one that uses the constants the first open timed (f).
-E=/home/joe/code/liminal-leaves-env; DS=lp-4.82m; SEED0=20261112
+E=$HOME/code/liminal-leaves-env; DS=lp-4.82m; SEED0=20261112
 cap() { systemd-run --user --scope -q -p MemoryMax=36G -p MemorySwapMax=2G -- "$@"; }
 for s in 0 1 2; do
   for spec in p2k:2000 def:by-n; do

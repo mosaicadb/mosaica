@@ -7,9 +7,9 @@ Experimentalist's log for DESIGN-CLAIMS C4.4 on the regenerated 50k verify dump.
 
 09:13. Regenerated the dump, from `work/` (so `--results study_res` lands there), cores 4-7, 21 s wall:
 
-    VEXACT_DUMP=.../dump-test/work/dump.bin taskset -c 4-7 /home/joe/code/vexact-bounds-target/bin/p1c --v2 --int
-      --no-approx --index /home/joe/code/vexact-rand-data/c50k_r4 --queries /home/joe/code/vexact-data/bioclip2-text/text_q.npy
-      --item-queries /home/joe/code/vexact-combined-data/c50k/item_q.npy --results study_res --gtab --flags repack
+    VEXACT_DUMP=.../dump-test/work/dump.bin taskset -c 4-7 ~/code/vexact-bounds-target/bin/p1c --v2 --int
+      --no-approx --index ~/code/vexact-rand-data/c50k_r4 --queries ~/code/vexact-data/bioclip2-text/text_q.npy
+      --item-queries ~/code/vexact-combined-data/c50k/item_q.npy --results study_res --gtab --flags repack
       --vcheck 10 --vfilt 1 verify oracle --vitem 10 --vtext 10
 
 Output in `work/run.log`, `work/study_res/` (verify2.csv has bytes per item per (query, size, plan)). `work/` was not
@@ -19,7 +19,7 @@ ignored by git (only `work_*/` is); I put a `.gitignore` containing `*` inside i
 `dump_stats.log` in every line except the total record count (19,473,729 now, 19,473,773 then; the 44 are as-planned
 records, bit 0 clear, whose plan depends on timing calibration). Index-plan records: 9,736,897 in both.
 
-Which build. p1c's mtime is 2026-11-14 13:29, the time of commit ffb96672c in /home/joe/code/vexact-bounds ("study
+Which build. p1c's mtime is 2026-11-14 13:29, the time of commit ffb96672c in ~/code/vexact-bounds ("study
 dump"); the per-(group, level) constants arrived in c25333fa9 at 13:38. At ffb96672c the randomised half-width is
 `csg * sd + hn` with csg = meta.json CSG = 9.330163 at every randomised level (sqrt(2 * 43.526), 43.526 =
 ln(2 N L / eps) at N = 1e9, L = 4, eps = 1e-9: two-sided, sub-Gaussian). The run prints "c = 9.33". The 50k index at

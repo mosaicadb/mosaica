@@ -1,10 +1,10 @@
 
 running 1 test
 [open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
-[open] opened /home/joe/code/vexact-data/wfix/yahoo-minilm-384-normalized/encoded in 0.177s: 677305 rows, 339 clusters; when built: code hash 25d0c4be6d18a504, store hash 20cbffa3efe8ca0c
+[open] opened ~/code/vexact-data/wfix/yahoo-minilm-384-normalized/encoded in 0.177s: 677305 rows, 339 clusters; when built: code hash 25d0c4be6d18a504, store hash 20cbffa3efe8ca0c
 [repack] occupancy thresholds by level [0.13, 0.13, 0.06, 0.12, 0.14, 0.18] (timed in 0.0s)
 [open] 0.290s in all: fit read 0.069s, key 0.006s, index opened 0.178s, repack timed 0.037s; anon 69 MB
-/home/joe/code/vexact-data/wfix/yahoo-minilm-384-normalized: 100 queries, k 10, groups 64, levels 6 (2 deterministic); constants dir_us=0.31132908961034056 row_us_1=0.05139960091446079 row_us_4=0.05432560242990374 row_us_16=0.04108499270651696 row_us_64=0.031131261163844688 cl_us=1.4723836999513455 cut_row_us_1=0.01942368691224384 cut_row_us_4=0.0702657641652708 cut_row_us_16=0.14694874285445145 cut_row_us_64=0.35803945569549644 cut_us=1.0829374999999999 grp_us=18.987 sig_us=0.75834375 
+~/code/vexact-data/wfix/yahoo-minilm-384-normalized: 100 queries, k 10, groups 64, levels 6 (2 deterministic); constants dir_us=0.31132908961034056 row_us_1=0.05139960091446079 row_us_4=0.05432560242990374 row_us_16=0.04108499270651696 row_us_64=0.031131261163844688 cl_us=1.4723836999513455 cut_row_us_1=0.01942368691224384 cut_row_us_4=0.0702657641652708 cut_row_us_16=0.14694874285445145 cut_row_us_64=0.35803945569549644 cut_us=1.0829374999999999 grp_us=18.987 sig_us=0.75834375 
 none       cross        psi=2: recall 0.5600 visited 1.0 direct 0.0 index 1.0 opened 1.0 groups 1.00 spreads 8.0 batched 0.0 stored 976 touched 2153 past_det 1347 enter 2143/1521/1347/1327/875/321/85 | misses (all queries): unread 440 direct 0 dropped by level 0/0/0/0/0/0 kept 0
 none       cross        psi=2.25: recall 0.5600 visited 1.0 direct 0.0 index 1.0 opened 1.0 groups 1.00 spreads 8.0 batched 0.0 stored 980 touched 2153 past_det 1396 enter 2143/1577/1396/1377/909/332/89 | misses (all queries): unread 440 direct 0 dropped by level 0/0/0/0/0/0 kept 0
 none       cross        psi=2.5: recall 0.5600 visited 1.0 direct 0.0 index 1.0 opened 1.0 groups 1.00 spreads 8.0 batched 0.0 stored 984 touched 2153 past_det 1444 enter 2143/1631/1444/1425/943/343/92 | misses (all queries): unread 440 direct 0 dropped by level 0/0/0/0/0/0 kept 0

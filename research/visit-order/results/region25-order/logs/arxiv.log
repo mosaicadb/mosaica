@@ -1,6 +1,6 @@
     Finished `release` profile [optimized] target(s) in 0.05s
-     Running unittests src/lib.rs (/home/joe/code/vexact-sc-target/release/deps/vexact-d231cc53a1400794)
-== /home/joe/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized none: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+     Running unittests src/lib.rs (~/code/vexact-sc-target/release/deps/vexact-d231cc53a1400794)
+== ~/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized none: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              5322/2.9  6359/3.9  7071/4.9  7352/5.6
     mu+z(1,v)sigma [f528836]           9434/6.1  12852/10.4  16133/17.7  18779/29.0
@@ -48,7 +48,7 @@
     VC64 + SC frozen                   14590/7.0@4.30  27046/13.1@4.84  51869/25.1@5.50  104645/51.0@6.30  | at psi 4.5: recall 0.925 rows 17768 clusters 8.5  | delta p10/50/90 -0.21/-0.02/0.16 rho 1.05/1.08/1.16
     VC64 + SC running                  15033/7.2@4.25  26692/12.9@4.74  53501/26.1@5.41  89455/43.6@6.00  | at psi 4.5: recall 0.935 rows 19180 clusters 9.2  | delta p10/50/90 -0.01/-0.00/0.01 rho 1.16/1.17/1.19
     visible moments (oracle)           14030/6.9@3.99  28070/13.7@4.36  64647/31.8@4.96  139081/68.9@5.62  | at psi 4.5: recall 0.968 rows 33358 clusters 16.2
-== /home/joe/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized random-1: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized random-1: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              104/5.4  118/6.5  127/7.6  130/8.3
     mu+z(1,v)sigma [f528836]           292/17.3  407/31.0  556/62.5  592/77.0
@@ -96,7 +96,7 @@
     VC64 + SC frozen                   283/14.2@2.90  442/21.5@3.36  737/35.4@3.92  1066/51.3@4.35  | at psi 4.5: recall 0.993 rows 1187 clusters 57.1  | delta p10/50/90 0.00/0.00/0.00 rho 1.00/1.00/1.00
     VC64 + SC running                  274/13.8@2.64  452/22.0@3.12  653/31.6@3.50  990/47.7@3.95  | at psi 4.5: recall 0.994 rows 1547 clusters 74.3  | delta p10/50/90 -0.00/-0.00/0.00 rho 1.12/1.14/1.17
     visible moments (oracle)           213/11.4@2.20  271/14.0@2.50  409/20.6@2.83  454/22.8@2.94  | at psi 4.5: recall 1.000 rows 2531 clusters 120.6
-== /home/joe/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized random-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized random-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              1515/3.5  1788/4.6  1969/5.8  2036/6.7
     mu+z(1,v)sigma [f528836]           2883/7.6  3912/12.3  5212/23.0  6403/39.5
@@ -144,7 +144,7 @@
     VC64 + SC frozen                   3781/7.3@3.76  6644/12.8@4.22  13352/25.8@4.89  28023/54.6@5.80  | at psi 4.5: recall 0.969 rows 8929 clusters 17.2  | delta p10/50/90 -0.20/-0.04/0.14 rho 1.03/1.09/1.15
     VC64 + SC running                  3723/7.1@3.71  6246/12.0@4.11  13418/26.0@4.78  24216/47.3@5.50  | at psi 4.5: recall 0.975 rows 10071 clusters 19.4  | delta p10/50/90 -0.00/0.00/0.01 rho 1.16/1.17/1.19
     visible moments (oracle)           3149/6.1@3.47  6441/12.7@3.83  12463/24.6@4.24  18884/37.3@4.56  | at psi 4.5: recall 0.989 rows 17370 clusters 34.2
-== /home/joe/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized region-1: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized region-1: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              2726/4.5  3114/5.3  3393/6.1  3508/6.7
     mu+z(1,v)sigma [f528836]           3628/21.8  4129/29.3  4487/41.0  4579/43.7
@@ -192,7 +192,7 @@
     VC64 + SC frozen                   3511/60.7@3.68  4529/73.0@4.22  5646/87.8@4.78  6944/110.1@5.56  | at psi 4.5: recall 0.970 rows 5060 clusters 79.7  | delta p10/50/90 0.00/0.00/0.00 rho 1.00/1.00/1.00
     VC64 + SC running                  3826/62.6@3.72  4554/69.7@3.95  5753/85.6@4.43  6857/105.0@5.00  | at psi 4.5: recall 0.983 rows 5911 clusters 87.8  | delta p10/50/90 -0.01/0.04/0.08 rho 1.08/1.11/1.14
     visible moments (oracle)           3128/22.7@3.24  3806/26.0@3.55  4703/32.1@3.95  5643/38.8@4.33  | at psi 4.5: recall 0.993 rows 6053 clusters 41.7
-== /home/joe/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized region-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized region-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              3101/4.3  3677/5.5  4133/6.7  4306/7.2
     mu+z(1,v)sigma [f528836]           6882/12.9  9883/21.8  11996/33.7  12658/41.0
@@ -240,7 +240,7 @@
     VC64 + SC frozen                   10413/21.1@4.41  20592/40.3@5.15  45940/91.1@6.40  77870/153.7@7.50  | at psi 4.5: recall 0.908 rows 11203 clusters 22.6  | delta p10/50/90 -0.12/0.00/0.12 rho 0.88/1.00/1.19
     VC64 + SC running                  7378/15.7@4.01  14306/28.6@4.52  24379/48.0@5.09  34232/67.5@5.58  | at psi 4.5: recall 0.949 rows 14007 clusters 28.0  | delta p10/50/90 -0.00/0.01/0.02 rho 1.13/1.15/1.17
     visible moments (oracle)           7421/18.9@3.62  11845/28.1@3.89  19360/43.6@4.22  25645/56.5@4.47  | at psi 4.5: recall 0.991 rows 26274 clusters 57.8
-== /home/joe/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized region-60: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized region-60: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              3535/3.3  4249/4.4  4742/5.6  4927/6.3
     mu+z(1,v)sigma [f528836]           6842/7.2  9935/13.2  12882/23.0  15423/40.0
@@ -288,7 +288,7 @@
     VC64 + SC frozen                   9463/8.0@4.10  20250/16.9@4.78  37254/30.9@5.42  70459/58.2@6.22  | at psi 4.5: recall 0.934 rows 14208 clusters 11.9  | delta p10/50/90 -0.21/-0.01/0.17 rho 0.99/1.07/1.17
     VC64 + SC running                  10016/8.5@4.09  19026/15.9@4.62  37576/31.5@5.29  69094/57.6@6.00  | at psi 4.5: recall 0.943 rows 16305 clusters 13.7  | delta p10/50/90 -0.01/-0.00/0.01 rho 1.15/1.17/1.19
     visible moments (oracle)           9919/8.7@3.80  19228/16.6@4.19  43071/36.8@4.76  55870/47.7@5.00  | at psi 4.5: recall 0.969 rows 28991 clusters 24.8
-== /home/joe/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized meanq-top-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized meanq-top-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              2305/4.5  2647/5.6  2859/6.7  2932/7.4
     mu+z(1,v)sigma [f528836]           6016/11.9  8273/21.7  10921/39.0  13755/71.0
@@ -336,7 +336,7 @@
     VC64 + SC frozen                   5516/21.8@4.14  9956/34.5@4.68  22796/65.1@5.56  46858/109.4@6.40  | at psi 4.5: recall 0.938 rows 7858 clusters 29.1  | delta p10/50/90 -0.14/0.00/0.05 rho 0.85/1.00/1.05
     VC64 + SC running                  4812/19.2@3.97  10236/34.3@4.59  20587/58.4@5.23  31804/81.7@5.71  | at psi 4.5: recall 0.945 rows 9095 clusters 31.5  | delta p10/50/90 -0.01/-0.00/0.01 rho 0.98/1.04/1.10
     visible moments (oracle)           4270/17.1@3.68  8510/28.6@4.12  16247/46.2@4.59  24099/61.5@4.91  | at psi 4.5: recall 0.977 rows 13891 clusters 41.6
-== /home/joe/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized meanq-bottom-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized meanq-bottom-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              1851/4.8  2141/6.0  2318/7.3  2390/7.9
     mu+z(1,v)sigma [f528836]           3940/15.0  4772/23.0  5556/45.0  6602/95.0
@@ -384,7 +384,7 @@
     VC64 + SC frozen                   4672/22.7@3.78  8494/33.4@4.27  16693/53.4@4.90  25541/72.6@5.35  | at psi 4.5: recall 0.968 rows 10673 clusters 39.2  | delta p10/50/90 -0.12/0.00/0.11 rho 1.00/1.02/1.22
     VC64 + SC running                  4011/19.4@3.78  7296/28.6@4.29  17751/53.2@5.17  25920/70.9@5.60  | at psi 4.5: recall 0.964 rows 8886 clusters 33.0  | delta p10/50/90 -0.00/0.01/0.01 rho 0.98/1.06/1.13
     visible moments (oracle)           3476/16.0@3.53  7481/25.7@4.00  14492/40.9@4.48  26008/61.9@4.95  | at psi 4.5: recall 0.981 rows 14726 clusters 41.4
-== /home/joe/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized bottom-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized bottom-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              495/0.9  523/1.0  539/1.0  545/1.0
     mu+z(1,v)sigma [f528836]           833/2.6  887/3.5  931/5.5  937/6.0
@@ -432,7 +432,7 @@
     VC64 + SC frozen                   642/1.2@1.04  728/1.4@1.29  779/1.5@1.45  797/1.5@1.50  | at psi 4.5: recall 1.000 rows 8281 clusters 15.7  | delta p10/50/90 -0.07/-0.02/0.06 rho 0.41/0.53/0.62
     VC64 + SC running                  641/1.2@1.04  725/1.4@1.29  775/1.5@1.45  792/1.5@1.50  | at psi 4.5: recall 1.000 rows 9228 clusters 17.6  | delta p10/50/90 -0.00/0.00/0.01 rho 0.54/0.56/0.58
     visible moments (oracle)           546/1.0@0.64  594/1.1@1.06  699/1.3@1.32  734/1.3@1.41  | at psi 4.5: recall 1.000 rows 11221 clusters 21.7
-== /home/joe/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized bottom-1: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized bottom-1: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              24/1.2  27/1.6  30/1.9  31/2.2
     mu+z(1,v)sigma [f528836]           68/6.5  72/7.8  74/8.8  76/10.6
@@ -480,7 +480,7 @@
     VC64 + SC frozen                   <58/3.4@0  64/3.7@0.36  107/5.5@1.08  142/7.1@1.36  | at psi 4.5: recall 1.000 rows 1845 clusters 88.7  | delta p10/50/90 0.00/0.00/0.00 rho 0.26/1.00/1.00
     VC64 + SC running                  <57/3.4@0  60/3.5@0.65  65/3.7@1.13  67/3.8@1.35  | at psi 4.5: recall 1.000 rows 209 clusters 10.0  | delta p10/50/90 -0.00/-0.00/0.00 rho 0.33/0.35/0.37
     visible moments (oracle)           58/3.4@0.13  61/3.5@0.59  65/3.7@0.92  67/3.8@1.12  | at psi 4.5: recall 1.000 rows 257 clusters 12.1
-== /home/joe/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized top-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
+== ~/code/vexact-data/sc-study/idx/arxiv-nomic-768-normalized top-25: rows/clusters to recall 0.9, 0.95, 0.98, 0.99 (100 queries, k 10)
   order alone:
     oracle (hits per row)              1332/2.9  1591/3.9  1769/4.9  1839/5.6
     mu+z(1,v)sigma [f528836]           2289/5.8  3174/10.1  4172/19.0  4745/29.0

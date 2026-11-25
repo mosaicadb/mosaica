@@ -14,7 +14,7 @@
 import numpy as np, sys, time, os
 W = sys.argv[1]; t0 = time.time()
 def log(*a): print(f"[{time.time()-t0:6.0f}s]", *a, flush=True)
-DD = "/home/joe/code/vexact-data/bioclip2-200k/"
+DD = (os.path.expanduser("~") + "/code/vexact-data/bioclip2-200k/")
 F = [np.load(DD + f"g{i}.npy", mmap_mode="r") for i in range(4)]
 s0 = np.load(f"{W}/setup.npz"); a = s0["a"]; Mean = s0["Mean"]; grp = s0["grp"]; Q = s0["Q"]; TH = s0["TH"]; OFF = s0["OFF"]
 kind = s0["kind"]; N = len(a); n = Q.shape[1]; nq = len(Q); K = len(Mean); G = int(grp.max()) + 1

@@ -9,7 +9,7 @@ import numpy as np
 
 fit, ds, out_csv, out_json = sys.argv[1:5]
 retime = "--retime" in sys.argv
-E = "/home/joe/code/liminal-leaves-env"
+E = (os.path.expanduser("~") + "/code/liminal-leaves-env")
 P = os.path.join(E, "data/prep", ds)
 cache = os.path.join(fit, "compute-constants.txt")
 if retime and os.path.exists(cache):
