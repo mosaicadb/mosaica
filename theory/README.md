@@ -114,3 +114,7 @@ outcome now stands in the chapters; `program/STATE.md` gives the statuses and wh
    nothing (chapter 8, §8.8), and block norms on out-of-distribution queries, which were dropped (chapter 8, §8.1).
 10. **Library** (`library/`): prior art, and every citation given from memory. Its corrections are in chapter 7, §7.4,
     and in the chapters' sections on prior work.
+11. **Less work** (`less-work/`, 24 to 25 November 2026): reading fewer clusters and rows in approximate k-NN.
+    Proposals, four referee reports and eight gates on real data; index and outcomes in `less-work/README.md`, the
+    implementation list in `less-work/HANDOVER-implementation.md`. Nothing has entered the chapters; what is owed is in
+    `program/STATE.md`.

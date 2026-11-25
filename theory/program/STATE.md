@@ -41,6 +41,13 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
   for several blocks, k-NN.
 - Level width: a derivation of the slope; filters that select on the coded part of a row; the plain rule at equal
   rows.
+- Less work (`less-work/README.md`, 24 to 25 November 2026): nothing has entered the chapters. Owed: a fold-in to
+  chapter 6 (the static one-price cut at the plug-in threshold, measured against a fixed count and against learned
+  stops; the stored level over centres measured; the cluster-law results on order and stop), chapter 8 (rows as
+  routers, learned and per-query-hardness stops, stops on expected unread neighbours, composed, multi-index, two-stage
+  and nested sub-cells, partitions in the queries' metric), and possibly chapter 4 (proposal 09's functional). Second
+  readers for the referee-written results (Lemma C1 to Proposition C7 of `referee-cheap-open.md`; Theorem A of
+  `referee-adaptive.md`; the repairs of `referee-small-cells.md`). Proposals 03, 04, 06, 07 and 09 have no referee.
 
 ## Needs the machine or a binary
 
@@ -54,6 +61,10 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
 - Deferred: the data-only fit against the fits at query weight 0.2 and 0.5, on both query sets (floors B4d).
 - The 24-scale encoder. Low priority: about one point of the last level's width, an encode loop four times longer,
   and the stored κ grid under a wider range of scales unchecked.
+- Less work: the implementation list is `less-work/HANDOVER-implementation.md` (group rule, path-choice pricing, the
+  static one-price stop, the cheap open, then a stored level over smaller clusters). Before building: the static cut
+  replayed with the library's 16-direction σ in place of the exact σ the gates used, and the first-level scan timed
+  with the cheap open's extra 2 to 4 B a row. Every time in that track is [model] or a ratio from a shared machine.
 
 ## Decisions taken by the owner (21 November 2026)
 
