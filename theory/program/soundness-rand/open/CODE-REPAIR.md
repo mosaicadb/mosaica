@@ -3,7 +3,26 @@
 Track `soundness-rand/open`, 24 November 2026. This is a proposal. **Nothing under `crates/` was changed.** The diff is
 against `crates/liminal/src/v2/mod.rs` at HEAD `52736f1` (the file is the same at `91f0520`). The statement it makes
 true is Claim O4 of `CLAIMS.md`; the query's behaviour on the new stored values is Claim O5. The Python transcription
-that was tested is `repaired_tan` and `rand_choose` in `o1_tan.py`. The Rust below was not compiled.
+that was tested is `repaired_tan` and `rand_choose` in `o1_tan.py`.
+
+**Status of the diff.** The track did not compile it. The referee did (`referee/referee-1.md` §4,
+`referee/out_rust_checks.txt`), in scratch copies outside the repository:
+
+- `git apply --check` accepts all four hunks against mod.rs at HEAD with no offset;
+- `cargo check` on the patched crate finishes with no warning;
+- the crate's library tests give the same results patched and unpatched: 60 passed and 61 failed on both as the
+  repository stands (the 61 need the `synth4k` fixture, whose fitted files are not in the repository), and 103 passed
+  and 19 failed on both with a fitted directory put in the fixture's place (the 19 are tied to `synth4k` itself);
+- on three fitted directories of 6,000 rows and 64 dimensions the patched build's `store_hash` and `code_hash` equal
+  HEAD's: the same index bit for bit. These indexes hold no zero and no degenerate rise, so this confirms the
+  regular path only. Equality is not guaranteed in general: the regular tan differs from HEAD's by rounding (10⁻¹³
+  typically), which can move a table value or a code by one step;
+- `rand_choose` copied verbatim and compiled shows the stale code at HEAD and its absence with the diff
+  (`referee/out_stale_rs.txt`).
+
+**Not verified by anyone:** a build with the repository's own fixture and flags (`synth4k`, `.cargo/config.toml`'s
+`target-cpu=native`; the test `synth4k_reference_hashes` will say whether that index is unchanged), and an index that
+actually contains a zero or a degenerate rise, queried end to end.
 
 ## What is wrong at HEAD
 
@@ -13,9 +32,11 @@ computed number (mod.rs:1855). Four kinds of input store a value below the true 
 1. cos φ < 10⁻⁹: the clamp replaces the cosine, and the stored tan is 10⁹ whatever the true one is;
 2. tan φ below about 10⁻³: 1 − cos² cancels. The computed tan can be exactly 0; failures were seen up to
    tan φ = 8·10⁻⁵ (the referee: 6.2·10⁻⁵ at 96 positions), never at or above τ₀(n_j);
-3. ‖y‖ below 10⁻¹⁵⁴: ‖y‖² underflows and the computed tan is 0;
-4. `rand_choose` takes no scale when its objective is +∞ or NaN for all six, and the row keeps the previous row's
-   code and the previous block's sums.
+3. every |y_p| below 2⁻⁵³⁷ = 2·10⁻¹⁶²: ‖y‖² underflows to 0 and the computed tan is 0 (up to about 10⁻¹⁵⁴ the squares
+   are subnormal and the computed tan is wrong without being 0);
+4. `rand_choose` takes no scale when its objective is +∞ for all six, and the row keeps the previous row's code and
+   the previous block's sums. (A NaN does not arise: Rust's `f64::max` drops a NaN operand, so an overflowing ‖y‖²
+   gives a finite objective. The first version of this file said otherwise.)
 
 Also, for a block that is exactly zero, `base - 1` at mod.rs:1862 is computed from `base = i64::MIN` (log₂ 0 cast to
 i64). It wraps harmlessly with the release profile and panics with overflow checks (`o1_i64.rs`, `o1_i64.out`).
@@ -34,10 +55,28 @@ i64). It wraps harmlessly with the release profile and panics with overflow chec
   later rise, or to its exact score.
 
 **In `rand_choose`.** Take the first scale unconditionally, so that the code written is always the row's own. Every
-row whose objective is not finite is then degenerate (Claim O4's proof).
+row whose objective is +∞ is then degenerate (Claim O4's proof). For a finite objective the scale chosen is HEAD's.
 
-The stored format, the tables, the calibration and the query are unchanged. Escapes are raw f32 values
-(store.rs:526–529), so 0 and +∞ need nothing new. An index built before the change keeps the old values: rebuild.
+**What does not change.** The file format: escapes are raw f32 values (store.rs:526–529), so 0 and +∞ need nothing
+new. The query's code. The procedure of the calibration. The choice of scale and the stored code of every row whose
+objective is finite. The κ of a regular rise, bit for bit (a regular rise has dot ≥ 4·10⁻⁴² > 10⁻³⁰⁰, so the removed
+`.max(1e-300)` did nothing there).
+
+**What changes, beyond the four failures.**
+
+- *The fitted tables, on data that has zero or degenerate rises.* The calibration pools no longer receive those
+  rises. At HEAD they received tan = 10⁹ (or 0) and log₂ κ = ±∞ for them. The quantiles, and so the tan and κ tables,
+  move on such data. An empty pool is handled as at HEAD (mod.rs:2100, 2121).
+- *A zero block's decisions.* It stores the table's first tan value in place of the clamp's 10⁹: one escape fewer
+  per rise, and the row is no longer widened by ȳ_j·10⁹·Δ̄_j. Such a row can now be decided at a level where HEAD left
+  it open. This is sound (the block's error is 0), but it is a change in decisions.
+- *A degenerate rise's row* (cos φ < 10⁻⁹, or ‖y_j‖ outside [10⁻³⁰, 10²⁵]) is undecided at every level that uses the
+  rise's scalars and goes on to a later rise or to its exact score. At HEAD it was decided with scalars that did not
+  bound its error.
+- *A row in the stale-code case* gets its own code.
+- *A regular rise's tan* differs from HEAD's by rounding where HEAD's was right, and is larger where HEAD's was low.
+- *Saved indexes.* `build.rs` puts every library source in the key of a saved index, so an index saved before the
+  change is stale after it and is rebuilt without further action (the referee's reading).
 
 ```diff
 --- a/crates/liminal/src/v2/mod.rs
@@ -123,6 +162,10 @@ The stored format, the tables, the calibration and the query are unchanged. Esca
 
 Notes on the diff, line by line.
 
+- The diff is left exactly as the referee applied and compiled it. One comment in it is inaccurate: in
+  `rand_choose`, "+inf or NaN for every scale" should read "+inf for every scale" (a NaN cannot arise there, see
+  above). Correct the comment when applying; no code changes.
+
 - `rp[pp]` is the block's chosen code and `gp.rdepth[lr][pp]` the depth of position pp at this level, the same
   depths `rand_choose` was given for this rise (mod.rs:1768–1769), so `rand_value(..)` is ō_p. `y` is the row’s
   rotated vector (mod.rs:1775).
@@ -134,25 +177,32 @@ Notes on the diff, line by line.
   `kappa as f32` = 0. This also removes the `i64::MIN - 1` of a zero block.
 - For a regular rise κ lies in [10⁻³⁰/√m, 2.6·10³⁶], inside f32's normal range, so the κ path is as at HEAD.
 - `f64::mul_add` is a correctly rounded fused operation on every target. Written as `kappa * o - y` the change is
-  not sound: 565 of 3,000 rows near a code point then compute a need below the true tan (`o1_tan.out`, mutant
-  `nofma`).
+  not sound: 561 of 3,000 rows near a code point then compute a need below the true tan (`o1_tan.out`, mutant
+  `nofma`; the referee: 1,425 and 1,389 rises). The workspace builds with `target-cpu=native`, so it is one
+  instruction; without that flag it is a call into libm per position.
+- The constant `1e-100` is needed: on a block that sits exactly on a code with a residual of 10⁻²⁰⁰ to 10⁻¹⁶⁵
+  elsewhere, the need without it is 0 in 3,000 of 3,000 rows (the referee's input, now in `o1_tan.py`).
 
 ## What it was tested on
 
-`o1_tan.py` (the encoder's transcription of `t5_scalars.py`, with the changed lines), 3,000 items per population,
-seed 11, the true tan in exact rationals: the 16-position breaking input of `t5_scalars.out`; uniform directions;
-within 10⁻¹⁷ to 10⁻² of a code point, in blocks of 16, 64 and 96; on a code point and one ulp off it; the clamp
-population and its neighbourhood; cos φ within 10⁻¹⁵ of 10⁻⁹ on both sides; ‖y‖ at and beyond both ends of the regular
-range; zero blocks; one non-zero coordinate; outliers, coordinates 10⁻³⁰⁰ of the rest, −0; 4,096 positions.
-**90,572 rises: at HEAD 14,289 stored values are below the true tan φ; with the change 0 are**, and 0 of the 38,079
-regular needs are (the test that does not depend on the table). Table in `CLAIMS.md`, O4.
+By the track, `o1_tan.py` (its own transcription of `rand_choose` with Rust's `max` and the previous row's state
+kept, and of the changed lines), 3,000 items per population, seed 11, the true tan in exact rationals: the
+16-position breaking input of `t5_scalars.out`; uniform directions; within 10⁻¹⁷ to 10⁻² of a code point, in blocks of
+16, 64 and 96; on a code point and one ulp off it; the clamp population and its neighbourhood; cos φ within 10⁻⁶
+(relative) of 10⁻⁹ on both sides; ‖y‖ at and beyond both ends of the regular range; zero blocks; one non-zero
+coordinate; the referee's underflow input; the stale-code rows; outliers, coordinates 10⁻³⁰⁰ of the rest, −0; 4,096
+positions. **101,606 rises: at HEAD 18,917 stored values are below the true tan φ (or belong to a code with no κ);
+with the change 0 are**, and 0 of the 46,017 regular needs are (the test that does not depend on the table). Table
+in `CLAIMS.md`, O4. By the referee, on its own transcription: 0 of 86,668 regular needs; and on the Rust: the list
+under "Status of the diff".
 
 ## Cost
 
 - Width: none measurable. For every regular rise with tan φ > 10⁻⁹ the need is tan φ·(1 + 10⁻⁷) to nine digits.
 - Build: n_j fused operations more per row, block and rise.
 - Rows sent on undecided: the degenerate rises. Under the model, at most 10⁻¹¹² per rise for the rises the build
-  makes (Claim O1).
+  makes (Claim O1). On data outside the model (blocks of norm below 10⁻³⁰ or above 10²⁵, blocks that vanish on the
+  coded positions) every such row goes to a later rise or to its exact score.
 
 ## The alternative of one line (the referee's R3)
 
@@ -161,14 +211,25 @@ Keep the formula and assert, where the calibration is set, that every value of a
 below τ₀ and C2 (b) covers tan φ ≥ τ₀. It leaves cases 1, 3 and 4 as conditions (case 1 with the probability of
 Claim O1), and it refuses an uncalibrated table. It is compatible with the change above and not needed with it.
 
-## Two optional changes in the query (not needed for O4 or O5)
+## Three optional changes (not needed for O4 or O5; none was compiled)
 
-**A. A floor on the block norm.** `nd[j]` (q.rs:783) is 0 when the query's and the centre's weights on a block both
-vanish. Then a degenerate rise gives 0·∞ = NaN in place of +∞. A NaN decides nothing, but `select_knn` sorts bounds
-with `partial_cmp(..).unwrap()` (q.rs:4293) and would panic; that hazard exists at HEAD for any NaN bound. Replacing
-line 783's value by its maximum with `f32::MIN_POSITIVE` keeps it an upper bound of ‖Δ_j‖ and makes the bounds
-±∞.
+**A. A floor on the block norm (query).** `nd[j]` (q.rs:783) is 0 when the query's and the centre's weights on a
+block both vanish. Then a degenerate rise gives 0·∞ = NaN in place of +∞. A NaN decides nothing, but `select_knn`
+sorts bounds with `partial_cmp(..).unwrap()` (q.rs:4293) and would panic on a NaN in a candidate's first interval;
+that hazard exists at HEAD for any NaN bound. Replacing line 783's value by its maximum with `f32::MIN_POSITIVE`
+keeps it an upper bound of ‖Δ_j‖ and makes the bounds ±∞. `nd` is read only at q.rs:1446, 1477 and 2017 (the
+referee's reading).
 
-**B. No decision on an infinite estimate.** After q.rs:2040, clear from `inm` and `outm` the lanes where the
+**B. No decision on an infinite estimate (query).** After q.rs:2040, clear from `inm` and `outm` the lanes where the
 estimate `est` is not finite (one ordered compare of |est| against +∞). Fewer decisions are always sound. With it,
-Claim O7 needs no condition on the magnitudes of the inputs.
+Claim O7 needs no condition at all.
+
+**C. A floor of 2⁻⁴⁰ on the stored tan (encoder; the referee's suggestion).** In the diff, write
+`let tneed = (tanf * (1.0 + 1e-7)).max(2f64.powi(-40));` in place of `tanf * (1.0 + 1e-7) + 1e-100`. It is sound for
+O4 (proof in `CLAIMS.md`, O7 (c′): when the need is the floor, tan φ is below it; the underflow that `1e-100` paid
+for is below the floor's margin). Every stored tan, from a table or an escape, is then at least 2⁻⁴⁰, and Claim
+O7 (c′) holds whatever the tables contain: no decision at an overflow while |c0| + Σ_j κ̂_j·ekw_j ≤ 3·10³⁸. Without
+it the same holds for escapes and for tables whose values are at least 2⁻⁴⁰, which fitted tables are. It changes no
+stored value on ordinary data (the escape's floor is already 2⁻⁴⁰; for tanf above 10⁻⁸⁴ the constant added nothing).
+Tested on the need only, in Python: 0 of 46,017 regular needs below the true tan (`o1_tan.out`, last line). The diff
+the referee compiled and hashed is the one above with `+ 1e-100`; this variant has not been through that.

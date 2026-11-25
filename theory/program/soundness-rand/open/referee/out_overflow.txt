@@ -1,0 +1,12 @@
+O5: one of four blocks degenerate (kappa = 0, tan = +inf), the others ordinary
+   nd > 0                                               e = 1.5  hh = inf  lb = -inf  ub = inf   lb >= t: False  ub < t: False (any t)
+   nd = 0 (query and centre both vanish on the block)   e = 1.5  hh = nan  lb = nan  ub = nan   lb >= t: False  ub < t: False (any t)
+O7 (d): four regular blocks on a code point (tan phi = 0), |y| = 1e25, |Delta| = 1e13, kappa A* = 1e38 each, n_j = 4096
+   stored tan 0          t = 0 exactly (what o3_overflow.py stores; the encoder cannot store it)  e = inf  hh = 4.025e+32  lb = inf   DECISION AT AN OVERFLOW
+   stored tan 9.09e-13   the escape for the need 1e-100 (uncalibrated table of zeros)             e = inf  hh = inf        lb = nan   no decision
+   stored tan 0.01       a fitted table whose first value is 0.01                                 e = inf  hh = inf        lb = nan   no decision
+   stored tan 1e-18      a table whose first value is 1e-18                                       e = inf  hh = inf        lb = nan   no decision
+   stored tan 1e-19      a table whose first value is 1e-19                                       e = inf  hh = 4.025e+32  lb = inf   DECISION AT AN OVERFLOW
+   stored tan 1e-30      a table whose first value is 1e-30                                       e = inf  hh = 4.025e+32  lb = inf   DECISION AT AN OVERFLOW
+   threshold: ab = ybar tbar nd (1 + 2^-20) < 2^64 = 1.845e+19 needs tbar < 1.84e-19 at ybar nd = 1e38
+   with stored tan = 2^-40 (the escape's floor): the half-width is finite only for ybar nd <= 2e+31 (2^104 = 2.03e+31); four such estimates sum to at most 7.98e+31 against f32's 3.4e+38

@@ -9,12 +9,14 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
 | Chapter | What | Status |
 |---|---|---|
 | 1, §1.7 | The cluster cut, the sorted range for the stored key (Lemmas 1.7.2, 1.7.3, 1.7.4) and the norm sort, restated by a referee | [proved, unrefereed]: the referee wrote the statements and proofs; no second reader |
-| 1, §1.6 | The integer kernel as built: 1.6.4, 1.6.7 (proof to 64 units; 127 units tested, a sketch), 1.6.8, the f64 thresholds and margins | [proved, unrefereed], as above |
+| 1, §1.6 | The integer kernel as built: 1.6.4, 1.6.7 (proof to 64 units; 127 units tested, a sketch), 1.6.8, the f64 thresholds and margins | [proved, unrefereed], as above; since 24 November 2026 the thresholds (1.6.2) and margins (1.6.3 (i), (ii)) are [proved, refereed] by the `soundness-det` proofs (row below), and 1.6.3 (iii) stays unrefereed |
 | 1, §1.9 | Eight open defects of the build | [model] or [measured]; none reproduced in a binary |
+| 1, §§1.2, 1.6, 1.9 | `soundness-det` (24 November 2026, referee report 1): the floating-point allowances of 1.2.3 (Theorem A, under C1–C8, of which C4, C5, C7, C8 are not asserted); the hypotheses of Theorem 1.6.4 (Lemmas 1.6.2, 1.6.3 (i), (ii) to every order; need_ℓ ≤ δ°_ℓ; (1) with the built B_ℓ and with δ°_ℓ under the straddle condition C9); integer decisions against the score; the full-vector bound for `dot_f16` and `dot_f16_x4`, on AVX-512 under (R); the `ewdet` comment's reach with own tables; defects 1, 2 and 5's counts proved; defect 7 analysed; r_max ≥ ‖r‖ | [proved, refereed]: 1.6.2, 1.6.3 (i), (ii), the slack (need_ℓ ≤ δ°_ℓ), the `ewdet` counts, `dot_f16` on AVX2, the key, m·r, the roots with the counts the referee read, defect 7's bound. [proved, unrefereed]: Theorem A, the count after 1.6.1 and with it (1) at δ°_ℓ, the integer decisions, `dot_f16_x4` and AVX-512, r_max, the sharper counts for the roots, the fixed term's cover of defect 7 (restated or extended after the referee, or resting on Theorem A). 1.2.3 stays [sketch: gap named] for the unasserted conditions; one constant of the track corrected to the referee's, which the code supports (chapter 1, query 30) |
 | 2, §2.3 | The water-filling floor (Theorem 2.3.6, settling Conjecture 2.9.1), Theorem 2.3.7, Corollary 2.3.8 | [proved, refereed] |
 | 3, §3.3, §3.5, §3.11 | The rounded-rotation allowance; what a seed promises; the seed as built | 3.3.1 to 3.11.3 |
 | 3, §3.17 | R9 as worded refuted; the quantile form; the union over N attained for the plain rule, one block, a random code | 3.17.2 to 3.17.6 |
 | 3, §§3.12–3.16 | A lower bound for the confidence constant in a restricted class; the confidence tax | 3.12.1 to 3.16.1; of 3.3.1 to 3.16.1, 14 refereed and 12 unrefereed |
+| 3, §3.10 | `soundness-rand` (24 November 2026, referee report 1) and its open items (referee report 1): the randomised levels as built are evaluated in f32, not integers; the f32 interval contains the real one (Theorem 3.10.8), the events F⁺, F⁻ and the budget as built (3.10.10′, 3.10.11); `ewj` is chapter 3's and the slot's factor is repair 1 (query 21 settled); the stored tan φ at HEAD (3.10.2′, 3.10.12, 3.10.13 refuted), overflow (3.10.14), the rotation in floating point (3.10.15, 3.10.16), the f32 prefix (3.10.4′) | [proved, refereed]: 3.10.1–3.10.10 except 3.10.2′, 3.10.4′, 3.10.5′ and 3.10.10′; 3.10.12, 3.10.14, 3.10.15, 3.10.16. [proved, unrefereed]: 3.10.2′, 3.10.4′ (b) (its referee found it correct given two unrefereed counts), 3.10.5′, 3.10.10′, 3.10.11, Remark 3.10.14′. [sketch: gap named]: 3.10.4′ (a). The encoder repair (open Part B) is not in the code and not in the chapter beyond a pointer in Open |
 | 5 | The hand-over, the rate–margin law and its dump test, the price of a stored scalar, the optimum with scalars charged | [model], [computed], [measured] |
 | 6, §6.9 | The stop on expected misses dropped; the fixed-cluster-count replay | [measured] |
 | 6, §6.13 | The level width as a measured rule with a stated condition | [measured]; one lemma [proved, unrefereed] |
@@ -24,8 +26,14 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
 
 ## Owed
 
-- A second reader for the referee-written proofs of chapter 1 and the twelve unrefereed results of chapter 3.
-- The Editor's queries opened in this pass: chapter 1, 15 to 21; chapter 3, 13 to 20; chapter 4, 21 to 27; chapter 6,
+- A second reader for the referee-written proofs of chapter 1 and the twelve unrefereed results of chapter 3, and for
+  the `soundness-det` restatements in chapter 1 (Theorem A, r_max ≥ ‖r‖, the count after Lemma 1.6.1, the integer
+  decisions against the score, `dot_f16_x4`), and for chapter 3 §3.10's unrefereed results (3.10.2′, 3.10.4′ (b),
+  3.10.5′, 3.10.10′, 3.10.11, Remark 3.10.14′) and the open items' repaired text; a derivation of the sketch
+  3.10.4′ (a).
+- Chapter 1, §1.2 carries Theorem A in outline: a section of its own after §1.6, with numbered lemmas, the full proof,
+  a table of the conditions and a concordance from the track's names, is owed (chapter 1, Editor's query 31).
+- The Editor's queries opened in this pass: chapter 1, 15 to 21 and 28 to 31; chapter 3, 13 to 20 and 22 to 31 (28 settled); chapter 4, 21 to 27; chapter 6,
   14 to 26.
 - Floors: the extensions and the transport claims have a referee's report (`floors/referee/referee-extensions.md`) and
   have not entered the chapters.
@@ -36,6 +44,9 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
 
 ## Needs the machine or a binary
 
+- The encoder repair of `soundness-rand/open/CODE-REPAIR.md`, if the owner takes it: a build with the repository's own
+  fixture and flags (`synth4k_reference_hashes`), and an index with a degenerate rise queried end to end, neither of
+  which anyone has run.
 - The build defects of chapter 1, §1.9: a count at build of rows with |x·m̂| > 1 + DA; the two unit tests the range
   referee describes; the kernel tests on AVX-512 and on AVX2 alone. With the implementing session.
 - The first randomised level: one wider block at the same 24 B, two blocks, and the `--design-exact` layout with

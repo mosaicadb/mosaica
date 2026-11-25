@@ -48,8 +48,10 @@ restated 1.2.3:* [proved, unrefereed] (the theorem's hypotheses were restated af
 >     dust = n·2⁻⁵³·‖q‖‖m‖·(1 + 10⁻¹²)
 >          + v_max·η·Σ_c √λ_c·(δqv_c + |α|·δmv_c)
 >          + Σ_c (δqv_c + |α|·δmv_c)·|E_c|
->          + ‖D_ℓΔ_V‖·max(0, 28.1·2⁻⁵³·η·‖(√λ_c/D_ℓ,c)_c‖ − 0.99·10⁻¹²)
+>          + ‖D_ℓΔ_V‖·max(0, 24.6·2⁻⁵³·η·‖(√λ_c/D_ℓ,c)_c‖ − 0.99·10⁻¹²)
 >          + (‖q‖ + |α|‖m‖)·r_max·max(0, e_z + 6.1·2⁻²⁴·e_inv − 0.9·10⁻¹²).
+>
+> (*Note, 24 November 2026:* this constant was 28.1, counting two rounded products in the encoder's `s * sig * val`; s and sig_c are f32 values whose product is exact in f64, so 24.6, the referee's count, is the one the code supports. Chapter 1, Editor's query 30.)
 >
 > Then for every row and every deterministic level the f32 lower end is at most q·x, and the f32 upper end at
 > ψ_ℓ ≥ 1 is at least q·x. (r_max ≥ ‖r‖ is not a hypothesis: it follows from (b), (d) and the key's bound.) The

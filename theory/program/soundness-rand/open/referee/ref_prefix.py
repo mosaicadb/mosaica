@@ -178,7 +178,7 @@ def run(regime, wreg, rng, stats, rows=24, levels=6):
                  + U * abs(cb['off64']) + abs(alpha) * (nu * sm / 2 + 15 * U * smsum))
         cap = Tsum + 4 * U * ssum + abs(alpha) * smsum + cb['err64']
         need = step1 + 6 * U * cap
-        L.append(dict(nu=nu, cb=cb, Lc=Lc, step1=step1, cap=cap, need=need, ssum=ssum))
+        L.append(dict(nu=nu, cb=cb, Lc=Lc, step1=step1, cap=cap, need=need, ssum=ssum, grid=nu * cb['sc'] / 2 + abs(alpha) * nu * sm / 2))
     # edet as the code accumulates it (f32)
     edet = 0.0
     for lv in L:
@@ -189,9 +189,9 @@ def run(regime, wreg, rng, stats, rows=24, levels=6):
         stats['ledger: need > edet'] += 1
     spare = (edet - need) / (U * sum(lv['ssum'] for lv in L))
     stats['smallest (edet - need) / (u sum s_u)'] = min(stats['smallest (edet - need) / (u sum s_u)'], spare)
-    grid = sum(lv['nu'] * lv['cb']['sc'] / 2 for lv in L)
+    grid = sum(lv['grid'] for lv in L)      # the combined table's and the centre's grid terms
     floaty = grid < 0.05 * edet
-    stats['configurations where the grid is < 5% of edet'] += floaty
+    stats['configurations where the grid terms are < 5% of edet'] += floaty
     for r in range(rows):
         adet = 0.0; ideal = Fr(0); sumX = Fr(0); sumabsX = Fr(0)
         mode = r % 4
@@ -224,7 +224,7 @@ def run(regime, wreg, rng, stats, rows=24, levels=6):
         ratio = float(d / Fr(edet))
         stats['largest |adet - s_hat| / edet'] = max(stats['largest |adet - s_hat| / edet'], ratio)
         if floaty:
-            stats['largest |adet - s_hat| / edet, grid < 5% of edet'] = max(stats['largest |adet - s_hat| / edet, grid < 5% of edet'], ratio)
+            stats['largest |adet - s_hat| / edet, grid terms < 5% of edet'] = max(stats['largest |adet - s_hat| / edet, grid terms < 5% of edet'], ratio)
         acc = abs(Fr(adet) - sumX)
         if acc > 6 * Fr(U) * sumabsX:
             stats['Step 2: accumulation above 6u sum |X|'] += 1
@@ -235,9 +235,9 @@ def run(regime, wreg, rng, stats, rows=24, levels=6):
 if __name__ == "__main__":
     ncfg = int(sys.argv[1]); rng = np.random.default_rng(int(sys.argv[2]))
     assert rnd32(Fr(1) + Fr(1, 2 ** 24)) == 1.0 and rnd32(Fr(1) + Fr(3, 2 ** 24)) == 1.0 + 2.0 ** -22 and rnd32(Fr(1, 3)) == r32(1 / 3)
-    keys = ['configurations', 'configurations where the grid is < 5% of edet', 'rows', '(row, level)', 'VIOLATIONS |adet - s_hat| > edet', 'ledger: need > edet', 'T_u > s_u (1 + 4u)',
+    keys = ['configurations', 'configurations where the grid terms are < 5% of edet', 'rows', '(row, level)', 'VIOLATIONS |adet - s_hat| > edet', 'ledger: need > edet', 'T_u > s_u (1 + 4u)',
             'Step 1: |X - L| above its bound', 'Step 2: |X| above sum T + 4u sum s + |alpha| sum s^m + err', 'Step 2: accumulation above 6u sum |X|']
-    fl = ['largest |adet - s_hat| / edet', 'largest |adet - s_hat| / edet, grid < 5% of edet', 'largest accumulation / (6u sum |X|)']
+    fl = ['largest |adet - s_hat| / edet', 'largest |adet - s_hat| / edet, grid terms < 5% of edet', 'largest accumulation / (6u sum |X|)']
     for regime in ('both', 'one', 'flat', 'mixed'):
         for wreg in ('generic', 'near', 'group'):
             stats = {k: 0 for k in keys}

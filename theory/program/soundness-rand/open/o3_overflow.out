@@ -10,9 +10,18 @@ Part 1: constructed rows (c0 = 0.3, h0 = 1e-5, two coded blocks, |y| = |Delta| =
    repair, the query's block norm 0 (nd = 0): lb = nan, ub = nan: neither compare holds for a NaN
    HEAD, one block alone, eb = 2.2500e+38: e = 2.2500e+38, lb = 2.249995440581156e+38: one block cannot overflow e unless |c0| >= 2^103
    repair, regular rows of magnitude |y||Delta| = 9e28, cos = 0.9, four blocks: eb = 9.000e+28, e = 3.6000016408860166e+29, hh = inf, lb = -inf
-   repair, |y| = 1e25, |Delta| = 1e13, y on a code point (tan = 0), four blocks: eb = 1.000e+38, e = inf, hh = 7.815e+32, lb = inf   DECISION AT OVERFLOW: magnitudes of 1e38, outside condition (M)
+   four regular blocks on a code point (tan = 0), |y| = 1e25, |Delta| = 1e13 (|y||Delta| = 1e38), by what is stored for tan:
+      tan = 0 (cannot be stored)        : stored tan = 0.000e+00, eb = 1.000e+38, e = inf, hh = 7.815e+32, lb = inf   DECISION AT OVERFLOW
+      the escape                        : stored tan = 9.095e-13, eb = 1.000e+38, e = inf, hh = inf, lb = nan   no decision
+      a fitted table                    : stored tan = 1.000e-02, eb = 1.000e+38, e = inf, hh = inf, lb = nan   no decision
+      a table with entries below 2^-40  : stored tan = 1.000e-30, eb = 1.000e+38, e = inf, hh = 7.815e+32, lb = inf   DECISION AT OVERFLOW
+      one block, stored tan 2^-40, |y||Delta| = 1.9e+31: hh = 3.712e+25
+      one block, stored tan 2^-40, |y||Delta| = 2.0e+31: hh = 3.907e+25
+      one block, stored tan 2^-40, |y||Delta| = 2.1e+31: hh = inf
 Part 2: random rows
-   head  : rows 200000, decisions at overflow 1405 (with two or more of |c0|, |eb_j| above 2^100: 1405), necessary conditions violated 0, rows with a NaN bound 112148
-   repair: rows 200000, decisions at overflow 1295 (with two or more of |c0|, |eb_j| above 2^100: 1295), necessary conditions violated 0, rows with a NaN bound 8131
+   HEAD                                      : rows 200000, decisions at overflow 1405 (with two or more of |c0|, |eb_j| above 2^100: 1405), necessary conditions violated 0, rows with a NaN bound 112148
+   repair, escapes only                      : rows 200000, decisions at overflow 0 (with two or more of |c0|, |eb_j| above 2^100: 0), necessary conditions violated 0, under (M) 0, under the referee's condition 0, rows with a NaN bound 9426
+   repair, fitted table                      : rows 200000, decisions at overflow 0 (with two or more of |c0|, |eb_j| above 2^100: 0), necessary conditions violated 0, under (M) 0, under the referee's condition 0, rows with a NaN bound 9426
+   repair, table with entries below 2^-40    : rows 200000, decisions at overflow 1295 (with two or more of |c0|, |eb_j| above 2^100: 1295), necessary conditions violated 0, under (M) 0, under the referee's condition 0, rows with a NaN bound 8131
+   repair with tan = 0 stored (not storable) : rows 200000, decisions at overflow 1295 (with two or more of |c0|, |eb_j| above 2^100: 1295), necessary conditions violated 0, under (M) 0, under the referee's condition 0, rows with a NaN bound 8131
    HEAD: largest over the decisions of [the smallest cos / (|y||Delta|) among the row's blocks]: 7.93e-39
-   repair: decisions at overflow under condition (M) (every |y||Delta| <= 1e37, kap ekw <= 1e37, |c0| <= 1e38): 0;  smallest max(|y||Delta|, |c0|/1e9) among the decisions: 1.26e+38

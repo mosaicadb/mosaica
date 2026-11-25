@@ -10,13 +10,17 @@ theory/program/soundness-rand/ for chapter 3's randomised levels) prove the buil
 conditions the code does not all assert. Each item below would turn such a condition into a guarantee, or fix a defect
 the tracks found. None is applied; the chapters record each as an open condition until it is decided.
 
-- **The tan φ encoder repair** (theory/program/soundness-rand/open/CODE-REPAIR.md; uncompiled, its Python transcription
-  tested; under referee). Stored tan φ can fall below the true value at HEAD in four ways: the clamp of cos φ at 10⁻⁹,
+- **The tan φ encoder repair** (theory/program/soundness-rand/open/CODE-REPAIR.md; refereed: the diff applies,
+  compiles without warnings and gives the same test results and stored bytes as HEAD on the regular path; a build with
+  the repository's own fixture and an index with a degenerate rise queried end to end are not yet verified). Stored tan φ can fall below the true value at HEAD in four ways: the clamp of cos φ at 10⁻⁹,
   cancellation in 1 − cos² for tan φ below about 10⁻³, ‖y‖² underflowing, and `rand_choose` (mod.rs ~437) keeping the
-  previous row's code when its objective is +∞ or NaN. The repair computes tan φ without cancellation and classes
+  previous row's code when its objective is +∞ for every scale. The repair computes tan φ without cancellation and classes
   degenerate rises so the query decides nothing for them. It also removes an `i64::MIN − 1` that panics with overflow
-  checks for a zero block (mod.rs ~1861). Under the Haar model the failures are below 10⁻⁷⁴, but the code does not rule
+  checks for a zero block (mod.rs ~1861). Under the Haar model each failure is at most 1.05·10⁻⁷⁴ per (row, block, rise) (chapter 3,
+  Proposition 3.10.12), but the code does not rule
   them out.
+- **A cheaper, partial alternative:** assert at fit that every tan-table value is at least τ₀(n_j) (chapter 3,
+  Lemma 3.10.2′). It closes the cancellation case only, not the clamp, underflow or `rand_choose` cases.
 - **Clamp α** (`alr`), which nothing bounds today: any α is sound, and a clamp secures the size condition (S) the
   f32 certificate 1.2.3 needs (soundness-det, Theorem A).
 - **Assert that every deterministic table field straddles zero** on the integer path with own tables, which the
@@ -29,10 +33,14 @@ the tracks found. None is applied; the chapters record each as an open condition
   of norm exactly 0 produces one.
 - **Check how `_mm512_reduce_add_ps` is lowered** in the AVX-512 build (hypothesis (R) of soundness-det's Lemma C1): the
   full-vector bound of `dot_f16_x4` has two rounding units to spare and needs a reduction of depth 4.
-- **Optional:** a query-side guard against overflow at magnitudes above about 10³⁷ (soundness-rand/open, O7).
+- **Assert the two remaining size conditions of chapter 1's Theorem A**: the sum of each deterministic field's largest
+  decoded value at most 8.3 (condition C4; `DetTab::new` asserts only the largest decoded value, below 3.5), and row
+  norms at most 41 (C5; nothing asserts a row's norm). Both hold for the shipped fits and unit rows.
+- **Optional:** a query-side guard against overflow, which needs two terms of the estimate of at least 2¹⁰⁰ ≈ 10³⁰
+  (chapter 3, Proposition 3.10.14; soundness-rand/open, O7).
 
-Theory work still open on the same tracks: the referee of the open items O1–O8 is running; once it reports, the refereed
-results enter chapters 1 and 3, with a final review of each chapter.
+Theory: the refereed results of both tracks are in chapters 1 and 3 (24 November 2026). Owed: a second reader for the
+results tagged [proved, unrefereed] there, and a section of its own for chapter 1's Theorem A (chapter 1, query 31).
 
 ## Checks the consolidation could not run
 
