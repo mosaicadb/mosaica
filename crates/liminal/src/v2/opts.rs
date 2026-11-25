@@ -16,6 +16,7 @@
 //! | 1   | [`ONE_PRICE_STOP`] | 4  | the one-price stop                                                       |
 //! | 2   | [`CHEAP_OPEN`]     | 5  | the cheaper cluster open                                                 |
 //! | 3   | [`ROUTING_LEVEL`]  | 6  | a stored routing level over the centres                                  |
+//! | 8   | [`MEASURE_SHARE`]  | 3  | item 3's sharing alone: as `MEASURE_PRICED` but with today's timed constants (`adaptive::Measured::shared`); overrides bit 0 |
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 /// The switch mask; 0 (the default) is today's reader.
@@ -29,6 +30,9 @@ pub const ONE_PRICE_STOP: u64 = 1 << 1;
 pub const CHEAP_OPEN: u64 = 1 << 2;
 /// Item 6: a stored routing level over the centres.
 pub const ROUTING_LEVEL: u64 = 1 << 3;
+/// Item 3, its sharing alone (a timing arm): a group's set-up over its sharing and today's first direct reads kept,
+/// with today's timed constants. Bit 8, clear of the next items' bits.
+pub const MEASURE_SHARE: u64 = 1 << 8;
 
 /// The current mask (one relaxed load: call once per query, then test bits on the copy).
 #[inline(always)]
@@ -52,7 +56,7 @@ mod tests {
     #[test]
     fn bits_distinct() {
         use super::*;
-        let all = [MEASURE_PRICED, ONE_PRICE_STOP, CHEAP_OPEN, ROUTING_LEVEL];
+        let all = [MEASURE_PRICED, ONE_PRICE_STOP, CHEAP_OPEN, ROUTING_LEVEL, MEASURE_SHARE];
         assert_eq!(all.iter().fold(0, |a, b| a | b).count_ones() as usize, all.len());
     }
 }
