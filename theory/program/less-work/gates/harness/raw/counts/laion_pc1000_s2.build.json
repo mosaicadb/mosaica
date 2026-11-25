@@ -1,0 +1,20 @@
+{
+ "data": "laion",
+ "pc": 1000,
+ "seed": 2,
+ "fit_seed": 1002,
+ "K": 999,
+ "G": 8,
+ "N": 999448,
+ "fit_s": 369.6,
+ "encode_s": 300.1,
+ "build_s": 669.7,
+ "index_bytes": 1362817488,
+ "xs_bytes_removed": 1023434880,
+ "fit_bytes": 17031590,
+ "query_sample": true,
+ "centres": null,
+ "rng_state": null,
+ "script": "fit.py",
+ "note": "times: this machine, builds on cores 2-3 with 2 threads, other agents on cores 0-1"
+}

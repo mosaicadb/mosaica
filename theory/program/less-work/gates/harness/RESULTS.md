@@ -36,21 +36,22 @@ The same index opened twice in one process and timed against itself, slot by slo
 
 ## 2. Validation against the leaves study (LAION, 1,000 / 2,000 / 4,000 rows a cluster)
 
-[measured, LAION 999,448 x 512, seeds 0 and 1 (a third is being timed), `run_lib.py time laion_pc2000_sS
-laion_pc1000_sS laion_pc4000_sS --passes 3` (slot-interleaved, 3 passes kept per seed; seed 1 needed 6 tries),
-`validate.py valid_s0 valid_s1`; full table with ranges: `raw/validation.md`, per seed `raw/valid_s0.md`,
-`raw/valid_s1.md`]
+[measured, LAION 999,448 x 512, seeds 0, 1 and 2, `run_lib.py time laion_pc2000_sS laion_pc1000_sS
+laion_pc4000_sS --passes 3` (slot-interleaved; 3 passes kept for seeds 0 and 1, seed 1 after 6 tries; **seed 2 kept
+only 2 passes** of 7 tries, the other 5 discarded by the calibration, so it is below protocol and marked),
+`validate.py valid_s0 valid_s1 valid_s2`; full tables with ranges: `raw/validation_3seeds.md` (all three),
+`raw/validation.md` (seeds 0 and 1 only), per seed `raw/valid_s{0,1,2}.md`]
 
-Time relative to the same seed's 2,000-row build at mean recall@10, mean over 2 seeds (range over seeds), beside the
-leaves study's 0.96M figures (3 seeds, its own interpolation; library ce07b42, a stratified sample of ten LAION parts;
-ours is part 0 and this branch's head):
+Time relative to the same seed's 2,000-row build at mean recall@10: mean over the 3 seeds (range over seeds), and in
+brackets the mean over the two full-protocol seeds; beside it the leaves study's 0.96M figures (3 seeds, its own
+interpolation; library ce07b42, a stratified sample of ten LAION parts; ours is part 0 and this branch's head):
 
 | rows/cluster | kind | 0.9 | 0.95 | 0.99 | leaves study 0.9 / 0.95 / 0.99 |
 |---|---|---|---|---|---|
-| 1,000 | text | 0.87 (0.86–0.88) | 0.97 (0.97–0.97) | 1.34 (1.14–1.55) | 0.80 / 0.83 / 1.35 |
-| 4,000 | text | 1.27 (1.26–1.28) | 1.17 (1.15–1.18) | 1.08 (1.00–1.17) | 1.30 / 1.20 / 1.07 |
-| 1,000 | image | 0.95 (0.91–0.98) | 0.83 (0.77–0.89) | 1.01 (0.98–1.03) | 0.92 / 0.84 / 0.72 |
-| 4,000 | image | 1.41 (1.41–1.42) | 1.34 (1.33–1.34) | 1.22 (1.20–1.24) | 1.36 / 1.40 / 1.45 |
+| 1,000 | text | 0.86 (0.84–0.88) [0.87] | 0.96 (0.95–0.97) [0.97] | 1.26 (1.11–1.55) [1.34] | 0.80 / 0.83 / 1.35 |
+| 4,000 | text | 1.26 (1.22–1.28) [1.27] | 1.18 (1.15–1.22) [1.17] | 1.05 (0.98–1.17) [1.08] | 1.30 / 1.20 / 1.07 |
+| 1,000 | image | 0.93 (0.91–0.98) [0.95] | 0.85 (0.77–0.89) [0.83] | 1.00 (0.98–1.03) [1.01] | 0.92 / 0.84 / 0.72 |
+| 4,000 | image | 1.40 (1.38–1.42) [1.41] | 1.35 (1.33–1.38) [1.34] | 1.20 (1.15–1.24) [1.22] | 1.36 / 1.40 / 1.45 |
 
 Counts relative to 2,000 rows a cluster (deterministic; mean over the 3 seeds built, from `counts.json`):
 
@@ -64,23 +65,22 @@ Counts relative to 2,000 rows a cluster (deterministic; mean over the 3 seeds bu
 At 2,000 rows a cluster (this machine, robust mean): text 2.3 / 3.9 / 10–11 ms, image 0.8 / 1.2 / 3.8–4.1 ms per
 query at 0.9 / 0.95 / 0.99; rows touched 51k / 101k / 343k (text), 14k / 29k / 167k (image).
 
-**Agreement.** At 4,000 rows every figure but image at 0.99 is within 0.05 of the leaves study (text 1.27 / 1.17 /
-1.08 against 1.30 / 1.20 / 1.07; image 1.41 / 1.34 against 1.36 / 1.40). At 1,000 rows text at 0.9 and 0.99 and
-image at 0.9 and 0.95 agree within 0.07; the sign pattern (smaller clusters faster except text at 0.99) is the
-same.
+**Agreement.** At 4,000 rows every figure but image at 0.99 is within 0.05 of the leaves study (text 1.26 / 1.18 /
+1.05 against 1.30 / 1.20 / 1.07; image 1.40 / 1.35 against 1.36 / 1.40). At 1,000 rows text at 0.9 and 0.99 and
+image at 0.9 and 0.95 agree within 0.09; the sign pattern (smaller clusters faster, except text at 0.99) is the same.
 
 **Disagreements, and what explains them.**
-- *Text at 0.95, 1,000 rows:* 0.97 here, 0.83 there. Our counts at that point: rows 0.59, clusters 1.14, stored
+- *Text at 0.95, 1,000 rows:* 0.96 here, 0.83 there. Our counts at that point: rows 0.59, clusters 1.14, stored
   vectors 0.81. The rows saving is there; the extra clusters (each costs about 30 µs here, section 3) eat most of it.
   A constants difference (our per-cluster cost relative to per-row cost) is the likely cause, not a counts one.
-- *Image at 0.99:* 1.01 (1,000) and 1.22 (4,000) here, 0.72 and 1.45 there: our ratios are compressed towards 1.
+- *Image at 0.99:* 1.00 (1,000) and 1.20 (4,000) here, 0.72 and 1.45 there: our ratios are compressed towards 1.
   Our rows ratios at 0.99 (0.70 and 1.60) are as large as at 0.95, so the counts do not explain it; at 0.99 our image
   reader is at psi 7 to 7.5, where per-cluster and per-group set-up grow (clusters read 1.36x at 1,000 rows). Also
   the leaves study marks its 0.96M row preliminary and interpolated, and reaching 0.99 on image queries is at the
   edge of both grids (our psi 8 gives 0.992–0.993).
-- *Text at 0.99, 1,000 rows* swings 1.14 to 1.55 between our two seeds: recall 0.99 lies between psi 6 and 7 for
-  pc1000 (recall 0.976 to 0.990), where time doubles; seed-to-seed spread in rows at 0.99 is 7.5% at 2,000 rows.
-  Ratios at 0.99 need the third seed and are not resolved to better than about 20% here.
+- *Text at 0.99, 1,000 rows* swings 1.11 to 1.55 between seeds: recall 0.99 lies between psi 6 and 7 for pc1000
+  (recall 0.976 to 0.990), where time doubles; seed-to-seed spread in rows at 0.99 is 7.5% even at 2,000 rows.
+  Text ratios at 0.99 are not resolved to better than about 20% with 3 seeds.
 - Counts alone overstate the gain of smaller clusters: rows touched fall to 0.53–0.59 at 1,000 rows, time only to
   0.83–0.97, because clusters read (and their per-cluster costs) rise.
 
@@ -133,6 +133,9 @@ vectors-per-row, `groups` to the baseline's own; say so when quoting. Quote resu
 
 ## 4. Custom-partition build (for gate C)
 
+**It works without changing the library**: passing the fit's own centres (and generator state) back gives the same
+index (equal code and store hashes) and identical counts once the cost constants are the same.
+
 `fit_custom.py` is `crates/liminal/tools/fit.py` imported unchanged with its first k-means call replaced: `--centres
 C.npz` (key `C`, K x d, unit rows; prep.py's `part_pc<M>_s<seed>.npz` works as is) makes that call return the given
 centres, and fit.py then assigns every row to its best centre, as always. `--rng-state S.json` restores the fit's
@@ -152,8 +155,16 @@ then only names the directory; the cluster count is the number of centres any ro
   original at every one of the 18 (kind, psi) points; clusters read within 0.7%, stored vectors within 0.3%.
   Groups came out differently (sizes 52,971–193,782 against 18,299–220,852), so the group draw matters little to
   counts at this size.
-- **Counts, generator restored** (`laion_pc2000_s0_cust`): PENDING (its build was killed by the container restart;
-  rebuilding after the timing sessions).
+- **Whole index, generator restored** [measured, `laion_pc2000_s0_cust`, built 25 November 03:12 on core 3]: the
+  encoded index is the same: code hash `7e090ed52334b53e` and store hash `fbb9e21665c0966d`, both equal to the
+  original's (`V.npy` and `lam.npy` differ in their last bits, from a one-thread instead of a two-thread BLAS, which
+  the int8 encoding absorbs).
+- **Counts:** with the original's cost constants (copied into the new index's `compute-constants.txt`), every count
+  at all 18 (kind, psi) points (recall, clusters visited, direct and index, groups, spreads, rows touched, stored
+  vectors, rows past the deterministic levels) is **identical** to the original. With constants timed afresh at its
+  own first open (as any new build gets them), recall moved by at most 0.0006 and clusters, rows and stored vectors by
+  at most 0.7%: the constants alone move counts by that much, which is the floor for any comparison of two builds.
+  (`raw/counts/laion_pc2000_s0_cust.counts*.json`)
 - Limitation: the assignment is nearest-centre by inner product. A partition whose rows are not each at their best
   centre (balanced or capped clusters, or a learned assignment) cannot be passed this way, because fit.py computes the
   assignment inline; it would need a patched copy of fit.py (a few lines) taking `assign` from the file too.
@@ -169,3 +180,17 @@ then only names the directory; the cluster count is the number of centres any ro
 
 Builds and timing share core 3 now (both take a lock; never run them at once). A LAION build takes 10–14 minutes,
 `counts` about 5 minutes an index, a 3-arm 3-pass session about 15–30 minutes (more when passes are discarded).
+
+## 6. Things about the library that surprised me
+
+- **Stored vectors read barely depend on psi**: about 650–730 per image query and 1,250–1,480 per text query at 2,000
+  rows a cluster from psi 3 to 8, while rows touched grow 70-fold; they scale with cluster size instead (1.8 to 1.9
+  times at 4,000 rows, 0.7 to 0.9 at 1,000).
+- **Text rows cost 1.8 times image rows**: text (out-of-distribution) queries carry 2 to 16 times as many rows past
+  the deterministic levels (more at larger psi), so a count of rows alone does not price a text query like an image one.
+- **The cost constants are part of the result**: they are timed at each index's first open and steer the per-cluster
+  path; two opens of the same encoded index with different constants differ by up to 0.7% in counts. To compare
+  builds by counts alone, give them the same `compute-constants.txt` (first line kept, the rest copied).
+- **Opening the same index twice** in one process gave a persistent 2% time difference on text at recall 0.95
+  (section 1): part of the floor may be where the mapping lands, not noise.
+- The encoded index keeps its own copy of the vectors: the fit's 1 GB `Xs.npy` can be deleted after the encode.

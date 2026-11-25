@@ -1,0 +1,20 @@
+{
+ "data": "laion",
+ "pc": 2000,
+ "seed": 0,
+ "fit_seed": 1000,
+ "K": 500,
+ "G": 8,
+ "N": 999448,
+ "fit_s": 343.7,
+ "encode_s": 287.3,
+ "build_s": 631.0,
+ "index_bytes": 1332317114,
+ "xs_bytes_removed": 1023434880,
+ "fit_bytes": 16764459,
+ "query_sample": true,
+ "centres": "/home/user/liminal-data/work/harness/idx/laion_pc2000_s0/centres.npz",
+ "rng_state": null,
+ "script": "fit_custom.py",
+ "note": "times: this machine, builds on cores 2-3 with 2 threads, other agents on cores 0-1"
+}

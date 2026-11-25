@@ -12,6 +12,23 @@ are chosen on training queries (glove `qtrain_item`, LAION `qtrain_text`; yahoo 
 as queries, each excluded from its own answers and its own cluster's scores). [measured] on the dataset and partition
 named, by the scripts of this directory; [model] where a fitted law or a cost model intervenes.
 
+## What contradicts expectations, first
+
+1. **On the image corpus the answers sit in the inner shell, not the outer.** The three proposals expected image
+   embeddings, with their per-row scale, to be where a cluster's tail lives in its outer rows. On LAION images, 38% of
+   the true neighbours outside the query's first cluster lie in the *inner* key quartile of their cluster and 13% in
+   the outer (chance 25%); re-standardising by the key's radial scale makes the image tail heavier, not normal.
+2. **A better-calibrated law makes the stop worse.** Every law closer to the truth than the normal (the heavy common
+   shape, per-cluster fits, a law fitted on training queries to the stop's own situation) reads 1.1 to 2.4 times the
+   fixed count's rows; the normal law, wrong by a factor of 3 to 10⁴ in the tail, does least badly, and the idealised
+   built stop better still.
+3. **The tail is not radial anywhere.** No per-row scale (key, residual norm, υ, even 16 coordinates of the row) brings
+   the decay above 2.8 on any query set; in the best clusters the tail is the query's own neighbourhood, and in the
+   clusters read late it survives every re-standardisation tried, including within key shells and k-means sub-cells.
+4. **What beats a fixed count is the plainest law used statically**: one threshold on the normal law's expected
+   neighbours per row, the same for all queries and decided before reading (Theorem 6.2.4), reads 0.69 to 0.84 of a
+   fixed count's rows at 0.95 to 0.99 on yahoo and LAION images, where every adaptive law-based stop loses.
+
 ## M1. The shape of the within-cluster law
 
 z = (q·x − μ_c)/σ_c(q) over every row, pooled over (query, cluster) pairs; strata by the cluster's rank for the query
@@ -133,6 +150,33 @@ carries the answers.
   13% of answers) sit in the outer key quartile 52% and 40% of the time (median quantile 0.76 and 0.68), and they are
   what sets the cost at recall 0.99. On LAION images they do not (26%).
 
+## M3a. The order
+
+Clusters read whole in decreasing expected true neighbours per row, F̄_c(ζ_c(τ̂)), under each law, with τ̂ the law's own
+plug-in threshold (Σ n_c F̄_c = κk, κ ∈ {1, 4, 16} chosen on training queries); a fixed cluster count, gate A's reader
+and interpolation. Rows over the normal-law order's rows [measured; `orders.py`, 2,000 rows a cluster; yahoo and LAION seeds 0–2,
+glove seed 0; seed means]:
+
+| law of the order | yahoo 0.9 / 0.95 / 0.99 | LAION image | LAION text | glove |
+|---|---|---|---|---|
+| normal (gate A's normal-tail rate) | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 |
+| μ + ψσ (ψ from training) | 1.00 / 1.00 / 1.02 | 1.01 / 1.00 / 1.00 | 1.00 / 1.01 / 1.00 | 1.01 / 1.01 / 1.03 |
+| common heavy shape | 1.00 / 1.01 / 1.02 | 0.99 / 0.99 / 0.98 | 1.01 / 1.01 / 1.00 | 0.99 / 0.99 / 1.01 |
+| scale mixture, key (06's Prop. 1.2) | 1.01 / 1.01 / 1.00 | 1.04 / 1.07 / 1.09 | 1.05 / 1.06 / 1.09 | 1.09 / 1.09 / 1.08 |
+| scale mixture, υ | 1.01 / 1.01 / 1.01 | 1.44 / 1.64 / 1.83 | 1.08 / 1.10 / 1.16 | 1.26 / 1.28 / 1.22 |
+| μ + ψ·a_c(ψ)·σ, key (06's test 3) | 1.01 / 1.00 / 1.10 | 1.04 / 1.03 / 1.06 | 1.05 / 1.04 / 1.05 | 1.05 / 1.04 / 1.08 |
+| per-cluster scale a_c, from training | 0.98 / 0.99 / 0.99 | 1.00 / 0.95 / 0.90 | 0.98 / 0.97 / 0.95 | 1.02 / 1.05 / 1.13 |
+| per-cluster tail, from training (best law) | 0.99 / 1.00 / 1.05 | 0.95 / 0.94 / 0.89 | 0.98 / 0.99 / 0.97 | 0.91 / 0.92 / 1.02 |
+| clairvoyant (scale) | 0.49 / 0.35 / 0.14 | 0.57 / 0.42 / 0.19 | 0.34 / 0.23 / 0.11 | 0.23 / 0.13 / 0.06 |
+
+**Confirmed: near nil.** A common heavier shape changes nothing (Proposition 6.3.2: only τ* moves). The scale mixtures
+proposal 06 derives from the key or from υ make the order *worse* (1.03 to 1.86). Only laws fitted per cluster on
+training queries help, by at most 1.05 to 1.12 (LAION, glove at 0.9–0.95), inconsistently across recall and data.
+**Proposal 06 test 3** (bar: μ_c + ψ·a_c·σ_c with exact σ_c reads 1.2 times fewer rows than μ_c + ψσ_c at recall 0.9 to
+0.95 on LAION text): 1.05 and 1.04 times *more*. **Fails.** The same holds for the one-price rule of M3b: per-cluster
+laws fitted on training move it by 0.89 to 1.03 against the normal law, the build-time scale mixtures by 1.01 to
+2.2 the wrong way (`oneprice:*`, LAION seeds 0–2, yahoo seeds 0–1).
+
 ## M3b. The stop
 
 **The rule.** Clusters are read whole in the order μ_c + ψσ_c (ψ chosen on training queries at recall 0.95). After j
@@ -210,22 +254,6 @@ is read — reads, with the normal law, 0.81 / 0.78 / 0.68 of the fixed count's 
 only per-cluster laws could move it; on yahoo (seeds 0, 1) they move it by 0.95 to 1.05 (`oneprice:*` in
 `out/orders_*.csv`).
 
-## M4. Dependence
-
-By decile of the prediction, over (query, step) pairs with 0.01 ≤ M̂ ≤ 10, the variance of the realised unread true
-neighbours over its mean [measured; `stops.py`, `out/calib_*.csv`]: 1.0 to 1.5 in the lower deciles and 1.5 to 3.0 in
-the top two (stopfit: yahoo 1.5 / 2.3, LAION image 2.3 / 3.0, text 1.6 / 2.1, glove 1.3 / 1.6 at deciles 9 / 10). An
-independent-rows law has var/mean ≈ 1 (Poisson-binomial). So the unread count is over-dispersed by 1.5 to 3 where the
-stop decides, as gate A's clumping (5 to 7 of 10 answers in one cluster) implies; the chance that nothing is missing is
-higher than the Poisson value at the same mean (LAION image, stopfit's top decile: 0.65 against 0.45).
-**A simple correction changes nothing in 3b.** For a mean-recall target the optimal rule depends on the expected
-unread count only (Theorem 6.2.4); a variance correction with a constant dispersion D, e.g. stopping on
-M̂ + β√(D·M̂) ≤ θ, is a monotone function of M̂ and so a relabelling of the dial θ: the same family of stops, the same
-rows at every mean recall. It changes only what a given θ means (the share of queries below r, and P(nothing missing)).
-A correction could change rows only if the dispersion differed between queries in a way the reader can see; none was
-tried beyond this.
-
-## M3a. The order — pending (yahoo: every law 0.98 to 1.03 of the normal-law order).
 ## M3c. Reading part of a cluster
 
 Clusters are still scored and ordered as now (μ_c + ψσ_c, ψ from training queries), so routing is unchanged; what
@@ -277,6 +305,21 @@ LAION images the answers in non-first clusters are inner rows, which a radial ke
   better law of the whole cluster.
 - At 0.99, where the stragglers set the cost, free partial reads gain 1.10 to 1.22 on yahoo (the stragglers there are
   52% in the outer key quartile) and lose on LAION.
+## M4. Dependence
+
+By decile of the prediction, over (query, step) pairs with 0.01 ≤ M̂ ≤ 10, the variance of the realised unread true
+neighbours over its mean [measured; `stops.py`, `out/calib_*.csv`]: 1.0 to 1.5 in the lower deciles and 1.5 to 3.0 in
+the top two (stopfit: yahoo 1.5 / 2.3, LAION image 2.3 / 3.0, text 1.6 / 2.1, glove 1.3 / 1.6 at deciles 9 / 10). An
+independent-rows law has var/mean ≈ 1 (Poisson-binomial). So the unread count is over-dispersed by 1.5 to 3 where the
+stop decides, as gate A's clumping (5 to 7 of 10 answers in one cluster) implies; the chance that nothing is missing is
+higher than the Poisson value at the same mean (LAION image, stopfit's top decile: 0.65 against 0.45).
+**A simple correction changes nothing in 3b.** For a mean-recall target the optimal rule depends on the expected
+unread count only (Theorem 6.2.4); a variance correction with a constant dispersion D, e.g. stopping on
+M̂ + β√(D·M̂) ≤ θ, is a monotone function of M̂ and so a relabelling of the dial θ: the same family of stops, the same
+rows at every mean recall. It changes only what a given θ means (the share of queries below r, and P(nothing missing)).
+A correction could change rows only if the dispersion differed between queries in a way the reader can see; none was
+tried beyond this.
+
 ## Timings [model]
 
 The harness became `READY` during this gate; its cost model (`gates/harness/timing.py`, `model.json`) is fitted on
@@ -305,3 +348,19 @@ than the library does at the same recall, so none of these is the library's figu
 
 In time the static one-price rule's gain shrinks to 1.08 to 1.25 (it reads fewer rows but about as many clusters), and
 the key range in order is worth 1.03 to 1.05 (most of its row gain is the one-price selection it embeds, M3c).
+
+## What a better law buys: the owner's question in three lines
+
+- **Order: nothing.** Clusters' scores are heavy-tailed, but the shape differs between clusters by little that a
+  stored parameter carries (the tail is 83% to 95% a property of the query–cluster pair); every law tried orders
+  clusters within 0.91 to 1.10 of the normal law, and the radial scale mixture is worse.
+- **Stop: nothing, and a better-calibrated law is worse.** A stop on expected unread neighbours reads 1.0 to 2.4 times
+  a fixed count's rows at 0.9 to 0.99 for every law, the better calibrated the worse; the headroom (a perfect
+  within-cluster law reaches 0.30 to 0.34 of the fixed count at 0.99) is per pair, beyond any stored law. What does
+  beat the fixed count (by 1.2 to 1.5 in rows, 1.1 to 1.25 in modelled time) is a static one-price cut on the plain
+  normal law, which a better law moves by at most 10%.
+- **Partial reads: nothing free.** No reader that uses only what the index stores (the key) or one stored scalar a row
+  (υ, a learned propensity) reaches 1.2 times fewer rows at 0.95 on any query set or seed (best 1.11, yahoo); on LAION
+  images the not-first answers are inner rows and radial key ranges lose. Only 8 key shells with their own exact
+  statistics (8 times the centres) gain 1.3 to 1.6 — a finer partition, not a better law.
+

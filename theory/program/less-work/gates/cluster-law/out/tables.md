@@ -139,6 +139,46 @@
 | glove item | nonpar_fit | 0.91 | 0.92 | 1.02 |
 | glove item | normal | 1.00 | 1.00 | 1.00 |
 | glove item | scale_fit | 1.02 | 1.05 | 1.13 |
+| laion image | clairvoyant | 0.57 | 0.42 | 0.19 |
+| laion image | common | 1.00 | 0.99 | 0.98 |
+| laion image | mix_key | 1.04 | 1.07 | 1.09 |
+| laion image | mix_key_emp | 1.09 | 1.09 | 1.15 |
+| laion image | mix_qmetric | 1.44 | 1.64 | 1.83 |
+| laion image | mix_qmetric_emp | 1.51 | 1.80 | 1.95 |
+| laion image | mupsi | 1.01 | 1.00 | 1.00 |
+| laion image | mupsi_ac_key | 1.04 | 1.03 | 1.06 |
+| laion image | mupsi_ac_qmetric | 1.03 | 1.03 | 1.02 |
+| laion image | nonpar_fit | 0.95 | 0.94 | 0.89 |
+| laion image | normal | 1.00 | 1.00 | 1.00 |
+| laion image | oneprice:common | 0.75 | 0.69 | 0.58 |
+| laion image | oneprice:mix_key | 0.81 | 0.75 | 0.66 |
+| laion image | oneprice:mix_key_emp | 0.89 | 0.82 | 0.70 |
+| laion image | oneprice:mix_qmetric | 1.33 | 1.31 | 1.20 |
+| laion image | oneprice:mix_qmetric_emp | 1.48 | 1.46 | 1.32 |
+| laion image | oneprice:nonpar_fit | 0.72 | 0.64 | 0.54 |
+| laion image | oneprice:normal | 0.76 | 0.69 | 0.59 |
+| laion image | oneprice:scale_fit | 0.76 | 0.68 | 0.53 |
+| laion image | scale_fit | 1.00 | 0.95 | 0.90 |
+| laion text | clairvoyant | 0.34 | 0.23 | 0.11 |
+| laion text | common | 1.01 | 1.00 | 1.00 |
+| laion text | mix_key | 1.05 | 1.06 | 1.09 |
+| laion text | mix_key_emp | 1.03 | 1.04 | 1.05 |
+| laion text | mix_qmetric | 1.08 | 1.10 | 1.16 |
+| laion text | mix_qmetric_emp | 1.06 | 1.08 | 1.13 |
+| laion text | mupsi | 1.00 | 1.01 | 1.00 |
+| laion text | mupsi_ac_key | 1.05 | 1.04 | 1.05 |
+| laion text | mupsi_ac_qmetric | 1.08 | 1.06 | 1.07 |
+| laion text | nonpar_fit | 0.98 | 0.99 | 0.97 |
+| laion text | normal | 1.00 | 1.00 | 1.00 |
+| laion text | oneprice:common | 0.82 | 0.80 | 0.82 |
+| laion text | oneprice:mix_key | 0.87 | 0.84 | 0.87 |
+| laion text | oneprice:mix_key_emp | 0.85 | 0.83 | 0.84 |
+| laion text | oneprice:mix_qmetric | 0.88 | 0.88 | 0.92 |
+| laion text | oneprice:mix_qmetric_emp | 0.88 | 0.86 | 0.88 |
+| laion text | oneprice:nonpar_fit | 0.79 | 0.78 | 0.82 |
+| laion text | oneprice:normal | 0.83 | 0.81 | 0.83 |
+| laion text | oneprice:scale_fit | 0.80 | 0.78 | 0.80 |
+| laion text | scale_fit | 0.98 | 0.97 | 0.95 |
 | yahoo item | clairvoyant | 0.49 | 0.35 | 0.14 |
 | yahoo item | common | 1.00 | 1.01 | 1.02 |
 | yahoo item | mix_key | 1.01 | 1.01 | 1.00 |
@@ -607,83 +647,83 @@
 
 | queries | method | recall | rows | gain | gmin | gmax | clusters | seeds |
 |---|---|---|---|---|---|---|---|---|
-| laion image | keyshell_exact | 0.90 | 7.5k | 1.41 | 1.39 | 1.49 | – | 3.00 |
-| laion image | law_global[key] | 0.90 | 12.9k | 0.68 | 0.66 | 0.69 | 9.80 | 3.00 |
-| laion image | law_global[p16] | 0.90 | 1.0k | 8.45 | 8.41 | 8.63 | 18.20 | 3.00 |
-| laion image | law_global[qmetric] | 0.90 | 74.5k | 0.12 | 0.12 | 0.12 | 491.00 | 3.00 |
-| laion image | law_inorder[key] | 0.90 | 8.1k | 1.09 | 1.05 | 1.10 | 6.16 | 3.00 |
-| laion image | law_inorder[p16] | 0.90 | 1.6k | 5.64 | 5.58 | 5.85 | 6.68 | 3.00 |
-| laion image | law_inorder[qmetric] | 0.90 | 9.7k | 0.91 | 0.89 | 0.91 | 5.48 | 3.00 |
+| laion image | keyshell_exact | 0.90 | 7.5k | 1.42 | 1.39 | 1.49 | – | 3.00 |
+| laion image | law_global[key] | 0.90 | 12.9k | 0.68 | 0.66 | 0.69 | 9.81 | 3.00 |
+| laion image | law_global[p16] | 0.90 | 1.0k | 8.48 | 8.41 | 8.63 | 18.08 | 3.00 |
+| laion image | law_global[qmetric] | 0.90 | 74.3k | 0.12 | 0.12 | 0.12 | 491.29 | 3.00 |
+| laion image | law_inorder[key] | 0.90 | 8.1k | 1.09 | 1.05 | 1.10 | 6.25 | 3.00 |
+| laion image | law_inorder[p16] | 0.90 | 1.6k | 5.66 | 5.58 | 5.85 | 6.68 | 3.00 |
+| laion image | law_inorder[qmetric] | 0.90 | 9.8k | 0.90 | 0.89 | 0.91 | 5.50 | 3.00 |
 | laion image | outer_f[key] | 0.90 | 10.6k | 1.00 | 1.00 | 1.00 | 4.83 | 3.00 |
-| laion image | outer_f[qmetric] | 0.90 | 10.7k | 0.99 | 0.92 | 1.00 | 5.00 | 3.00 |
-| laion image | shells8[key] | 0.90 | 15.0k | 0.71 | 0.70 | 0.73 | 11.72 | 3.00 |
-| laion image | shells8[qmetric] | 0.90 | 16.3k | 0.65 | 0.65 | 0.67 | 13.36 | 3.00 |
+| laion image | outer_f[qmetric] | 0.90 | 10.8k | 0.99 | 0.92 | 1.00 | 5.14 | 3.00 |
+| laion image | shells8[key] | 0.90 | 15.0k | 0.71 | 0.70 | 0.73 | 11.73 | 3.00 |
+| laion image | shells8[qmetric] | 0.90 | 16.3k | 0.65 | 0.65 | 0.67 | 13.37 | 3.00 |
 | laion image | whole | 0.90 | 10.6k | 1.00 | 1.00 | 1.00 | 4.83 | 3.00 |
-| laion image | whole_global[normal] | 0.90 | 8.8k | 1.21 | 1.20 | 1.23 | 4.26 | 3.00 |
-| laion image | whole_inorder[normal] | 0.90 | 8.8k | 1.20 | 1.19 | 1.21 | 5.02 | 3.00 |
-| laion image | keyshell_exact | 0.95 | 15.0k | 1.31 | 1.29 | 1.46 | – | 3.00 |
-| laion image | law_global[key] | 0.95 | 24.7k | 0.61 | 0.58 | 0.63 | 17.06 | 3.00 |
-| laion image | law_global[p16] | 0.95 | 2.2k | 6.76 | 6.69 | 7.43 | 30.79 | 3.00 |
-| laion image | law_global[qmetric] | 0.95 | 101.1k | 0.15 | 0.15 | 0.16 | 494.29 | 3.00 |
-| laion image | law_inorder[p16] | 0.95 | 3.5k | 4.09 | 4.02 | 4.75 | 12.89 | 3.00 |
-| laion image | law_inorder[qmetric] | 0.95 | 20.4k | 0.71 | 0.70 | 0.78 | 15.14 | 3.00 |
-| laion image | outer_f[key] | 0.95 | 19.6k | 1.00 | 1.00 | 1.00 | 8.92 | 3.00 |
-| laion image | outer_f[qmetric] | 0.95 | 19.6k | 1.00 | 1.00 | 1.00 | 8.92 | 3.00 |
-| laion image | shells8[key] | 0.95 | 27.0k | 0.72 | 0.72 | 0.74 | 20.63 | 3.00 |
-| laion image | shells8[qmetric] | 0.95 | 31.6k | 0.62 | 0.61 | 0.66 | 39.06 | 3.00 |
-| laion image | whole | 0.95 | 19.6k | 1.00 | 1.00 | 1.00 | 8.92 | 3.00 |
-| laion image | whole_global[normal] | 0.95 | 15.1k | 1.30 | 1.30 | 1.30 | 7.38 | 3.00 |
-| laion image | whole_inorder[normal] | 0.95 | 14.5k | 1.35 | 1.24 | 1.36 | 14.60 | 3.00 |
-| laion image | keyshell_exact | 0.99 | 53.8k | 1.27 | 1.26 | 1.30 | – | 3.00 |
-| laion image | law_global[key] | 0.99 | 91.0k | 0.52 | 0.46 | 0.64 | 60.03 | 3.00 |
-| laion image | law_global[p16] | 0.99 | 11.7k | 4.06 | 3.97 | 4.95 | 95.66 | 3.00 |
-| laion image | law_global[qmetric] | 0.99 | 182.2k | 0.26 | 0.26 | 0.29 | 497.05 | 3.00 |
-| laion image | outer_f[key] | 0.99 | 82.9k | 0.82 | 0.82 | 0.85 | 44.49 | 3.00 |
-| laion image | outer_f[qmetric] | 0.99 | 64.8k | 1.05 | 1.04 | 1.05 | 33.27 | 3.00 |
-| laion image | shells8[key] | 0.99 | 89.0k | 0.77 | 0.68 | 0.78 | 79.67 | 3.00 |
-| laion image | shells8[qmetric] | 0.99 | 113.2k | 0.60 | 0.58 | 0.63 | 117.57 | 3.00 |
-| laion image | whole | 0.99 | 68.1k | 1.00 | 1.00 | 1.00 | 31.50 | 3.00 |
-| laion image | whole_global[normal] | 0.99 | 47.6k | 1.43 | 1.39 | 1.44 | 24.03 | 3.00 |
-| laion image | whole_inorder[normal] | 0.99 | 48.2k | 1.41 | 1.35 | 1.47 | 42.18 | 3.00 |
-| laion text | keyshell_exact | 0.90 | 18.0k | 1.49 | 1.44 | 1.50 | – | 3.00 |
-| laion text | law_global[key] | 0.90 | 27.6k | 0.81 | 0.78 | 0.82 | 23.28 | 3.00 |
-| laion text | law_global[p16] | 0.90 | 3.0k | 7.50 | 7.46 | 7.74 | 52.37 | 3.00 |
-| laion text | law_global[qmetric] | 0.90 | 41.7k | 0.54 | 0.54 | 0.54 | 363.89 | 3.00 |
-| laion text | law_inorder[key] | 0.90 | 24.6k | 0.96 | 0.95 | 0.98 | 13.39 | 3.00 |
-| laion text | law_inorder[p16] | 0.90 | 3.1k | 7.70 | 5.41 | 7.95 | 51.45 | 3.00 |
-| laion text | law_inorder[qmetric] | 0.90 | 24.0k | 0.98 | 0.98 | 0.99 | 13.63 | 3.00 |
-| laion text | outer_f[key] | 0.90 | 26.2k | 1.03 | 0.99 | 1.03 | 14.39 | 3.00 |
-| laion text | outer_f[qmetric] | 0.90 | 26.4k | 1.02 | 0.98 | 1.02 | 15.50 | 3.00 |
-| laion text | shells8[key] | 0.90 | 29.7k | 0.91 | 0.89 | 0.91 | 32.52 | 3.00 |
-| laion text | shells8[qmetric] | 0.90 | 35.7k | 0.75 | 0.71 | 0.76 | 45.91 | 3.00 |
-| laion text | whole | 0.90 | 26.9k | 1.00 | 1.00 | 1.00 | 12.95 | 3.00 |
-| laion text | whole_global[normal] | 0.90 | 22.4k | 1.20 | 1.15 | 1.21 | 11.02 | 3.00 |
-| laion text | whole_inorder[normal] | 0.90 | 23.5k | 1.14 | 1.12 | 1.15 | 14.28 | 3.00 |
-| laion text | keyshell_exact | 0.95 | 35.3k | 1.48 | 1.40 | 1.49 | – | 3.00 |
-| laion text | law_global[key] | 0.95 | 50.7k | 0.87 | 0.86 | 0.88 | 40.68 | 3.00 |
-| laion text | law_global[p16] | 0.95 | 6.5k | 6.73 | 6.57 | 6.98 | 91.01 | 3.00 |
-| laion text | law_global[qmetric] | 0.95 | 70.9k | 0.62 | 0.60 | 0.65 | 418.67 | 3.00 |
-| laion text | law_inorder[key] | 0.95 | 43.2k | 1.05 | 1.05 | 1.06 | 28.29 | 3.00 |
-| laion text | law_inorder[p16] | 0.95 | 9.6k | 4.75 | 4.56 | 4.79 | 30.15 | 3.00 |
-| laion text | law_inorder[qmetric] | 0.95 | 42.9k | 1.06 | 1.02 | 1.07 | 30.13 | 3.00 |
-| laion text | outer_f[key] | 0.95 | 49.4k | 1.06 | 1.02 | 1.06 | 27.48 | 3.00 |
-| laion text | outer_f[qmetric] | 0.95 | 51.0k | 1.02 | 1.02 | 1.04 | 28.92 | 3.00 |
-| laion text | shells8[key] | 0.95 | 51.8k | 1.01 | 0.97 | 1.01 | 54.94 | 3.00 |
-| laion text | shells8[qmetric] | 0.95 | 70.5k | 0.74 | 0.72 | 0.77 | 97.78 | 3.00 |
-| laion text | whole | 0.95 | 52.2k | 1.00 | 1.00 | 1.00 | 25.12 | 3.00 |
-| laion text | whole_global[normal] | 0.95 | 43.9k | 1.19 | 1.13 | 1.22 | 21.80 | 3.00 |
-| laion text | whole_inorder[normal] | 0.95 | 45.5k | 1.15 | 1.14 | 1.15 | 27.63 | 3.00 |
-| laion text | keyshell_exact | 0.99 | 95.5k | 1.50 | 1.49 | 1.65 | – | 3.00 |
-| laion text | law_global[key] | 0.99 | 142.8k | 0.91 | 0.91 | 0.95 | 113.21 | 3.00 |
-| laion text | law_global[p16] | 0.99 | 23.4k | 5.56 | 5.53 | 5.59 | 205.62 | 3.00 |
-| laion text | law_global[qmetric] | 0.99 | 163.7k | 0.80 | 0.78 | 0.80 | 475.44 | 3.00 |
-| laion text | outer_f[key] | 0.99 | 163.6k | 0.88 | 0.87 | 0.90 | 99.68 | 3.00 |
-| laion text | outer_f[qmetric] | 0.99 | 176.8k | 0.81 | 0.79 | 0.90 | 108.52 | 3.00 |
-| laion text | shells8[key] | 0.99 | 138.9k | 1.03 | 1.03 | 1.08 | 151.52 | 3.00 |
-| laion text | shells8[qmetric] | 0.99 | 181.6k | 0.79 | 0.77 | 0.90 | 241.92 | 3.00 |
-| laion text | whole | 0.99 | 143.6k | 1.00 | 1.00 | 1.00 | 69.57 | 3.00 |
-| laion text | whole_global[normal] | 0.99 | 130.2k | 1.10 | 1.08 | 1.20 | 66.00 | 3.00 |
-| laion text | whole_inorder[normal] | 0.99 | 127.7k | 1.12 | 1.12 | 1.15 | 74.14 | 3.00 |
+| laion image | whole_global[normal] | 0.90 | 8.8k | 1.21 | 1.20 | 1.23 | 4.25 | 3.00 |
+| laion image | whole_inorder[normal] | 0.90 | 8.8k | 1.20 | 1.19 | 1.21 | 5.05 | 3.00 |
+| laion image | keyshell_exact | 0.95 | 14.9k | 1.32 | 1.29 | 1.46 | – | 3.00 |
+| laion image | law_global[key] | 0.95 | 24.9k | 0.61 | 0.58 | 0.63 | 17.14 | 3.00 |
+| laion image | law_global[p16] | 0.95 | 2.2k | 6.82 | 6.69 | 7.43 | 30.62 | 3.00 |
+| laion image | law_global[qmetric] | 0.95 | 100.8k | 0.15 | 0.15 | 0.16 | 494.55 | 3.00 |
+| laion image | law_inorder[p16] | 0.95 | 3.5k | 4.15 | 4.02 | 4.75 | 13.06 | 3.00 |
+| laion image | law_inorder[qmetric] | 0.95 | 20.5k | 0.72 | 0.70 | 0.78 | 15.26 | 3.00 |
+| laion image | outer_f[key] | 0.95 | 19.7k | 1.00 | 1.00 | 1.00 | 8.98 | 3.00 |
+| laion image | outer_f[qmetric] | 0.95 | 19.7k | 1.00 | 1.00 | 1.00 | 8.98 | 3.00 |
+| laion image | shells8[key] | 0.95 | 27.1k | 0.73 | 0.72 | 0.74 | 21.25 | 3.00 |
+| laion image | shells8[qmetric] | 0.95 | 31.6k | 0.62 | 0.61 | 0.66 | 39.03 | 3.00 |
+| laion image | whole | 0.95 | 19.7k | 1.00 | 1.00 | 1.00 | 8.98 | 3.00 |
+| laion image | whole_global[normal] | 0.95 | 15.2k | 1.30 | 1.30 | 1.30 | 7.41 | 3.00 |
+| laion image | whole_inorder[normal] | 0.95 | 14.7k | 1.34 | 1.24 | 1.36 | 14.38 | 3.00 |
+| laion image | keyshell_exact | 0.99 | 53.3k | 1.27 | 1.26 | 1.30 | – | 3.00 |
+| laion image | law_global[key] | 0.99 | 90.4k | 0.53 | 0.46 | 0.64 | 59.68 | 3.00 |
+| laion image | law_global[p16] | 0.99 | 11.5k | 4.14 | 3.97 | 4.95 | 94.45 | 3.00 |
+| laion image | law_global[qmetric] | 0.99 | 180.2k | 0.26 | 0.26 | 0.29 | 497.22 | 3.00 |
+| laion image | outer_f[key] | 0.99 | 82.1k | 0.83 | 0.82 | 0.85 | 44.07 | 3.00 |
+| laion image | outer_f[qmetric] | 0.99 | 64.6k | 1.05 | 1.04 | 1.05 | 33.15 | 3.00 |
+| laion image | shells8[key] | 0.99 | 89.6k | 0.76 | 0.68 | 0.78 | 80.85 | 3.00 |
+| laion image | shells8[qmetric] | 0.99 | 112.8k | 0.60 | 0.58 | 0.63 | 117.29 | 3.00 |
+| laion image | whole | 0.99 | 67.8k | 1.00 | 1.00 | 1.00 | 31.36 | 3.00 |
+| laion image | whole_global[normal] | 0.99 | 47.6k | 1.43 | 1.39 | 1.44 | 24.01 | 3.00 |
+| laion image | whole_inorder[normal] | 0.99 | 48.0k | 1.41 | 1.35 | 1.47 | 41.78 | 3.00 |
+| laion text | keyshell_exact | 0.90 | 18.0k | 1.48 | 1.44 | 1.50 | – | 3.00 |
+| laion text | law_global[key] | 0.90 | 27.7k | 0.81 | 0.78 | 0.82 | 23.29 | 3.00 |
+| laion text | law_global[p16] | 0.90 | 3.0k | 7.54 | 7.46 | 7.74 | 52.20 | 3.00 |
+| laion text | law_global[qmetric] | 0.90 | 41.6k | 0.54 | 0.54 | 0.54 | 364.10 | 3.00 |
+| laion text | law_inorder[key] | 0.90 | 24.4k | 0.96 | 0.95 | 0.98 | 13.27 | 3.00 |
+| laion text | law_inorder[p16] | 0.90 | 3.2k | 7.51 | 5.41 | 7.95 | 49.33 | 3.00 |
+| laion text | law_inorder[qmetric] | 0.90 | 23.9k | 0.98 | 0.98 | 0.99 | 13.54 | 3.00 |
+| laion text | outer_f[key] | 0.90 | 26.2k | 1.02 | 0.99 | 1.03 | 14.42 | 3.00 |
+| laion text | outer_f[qmetric] | 0.90 | 26.4k | 1.01 | 0.98 | 1.02 | 15.55 | 3.00 |
+| laion text | shells8[key] | 0.90 | 29.6k | 0.90 | 0.89 | 0.91 | 32.52 | 3.00 |
+| laion text | shells8[qmetric] | 0.90 | 35.8k | 0.75 | 0.71 | 0.76 | 46.10 | 3.00 |
+| laion text | whole | 0.90 | 26.7k | 1.00 | 1.00 | 1.00 | 12.87 | 3.00 |
+| laion text | whole_global[normal] | 0.90 | 22.4k | 1.19 | 1.15 | 1.21 | 11.02 | 3.00 |
+| laion text | whole_inorder[normal] | 0.90 | 23.5k | 1.14 | 1.12 | 1.15 | 14.22 | 3.00 |
+| laion text | keyshell_exact | 0.95 | 35.4k | 1.47 | 1.40 | 1.49 | – | 3.00 |
+| laion text | law_global[key] | 0.95 | 50.6k | 0.87 | 0.86 | 0.88 | 40.52 | 3.00 |
+| laion text | law_global[p16] | 0.95 | 6.5k | 6.74 | 6.57 | 6.98 | 90.77 | 3.00 |
+| laion text | law_global[qmetric] | 0.95 | 70.6k | 0.62 | 0.60 | 0.65 | 418.41 | 3.00 |
+| laion text | law_inorder[key] | 0.95 | 43.0k | 1.06 | 1.05 | 1.06 | 28.08 | 3.00 |
+| laion text | law_inorder[p16] | 0.95 | 9.6k | 4.72 | 4.56 | 4.79 | 30.34 | 3.00 |
+| laion text | law_inorder[qmetric] | 0.95 | 43.1k | 1.05 | 1.02 | 1.07 | 30.32 | 3.00 |
+| laion text | outer_f[key] | 0.95 | 49.3k | 1.05 | 1.02 | 1.06 | 27.45 | 3.00 |
+| laion text | outer_f[qmetric] | 0.95 | 50.7k | 1.02 | 1.02 | 1.04 | 28.59 | 3.00 |
+| laion text | shells8[key] | 0.95 | 51.9k | 1.00 | 0.97 | 1.01 | 55.59 | 3.00 |
+| laion text | shells8[qmetric] | 0.95 | 70.1k | 0.74 | 0.72 | 0.77 | 95.40 | 3.00 |
+| laion text | whole | 0.95 | 52.0k | 1.00 | 1.00 | 1.00 | 25.01 | 3.00 |
+| laion text | whole_global[normal] | 0.95 | 43.8k | 1.19 | 1.13 | 1.22 | 21.75 | 3.00 |
+| laion text | whole_inorder[normal] | 0.95 | 45.3k | 1.15 | 1.14 | 1.15 | 27.51 | 3.00 |
+| laion text | keyshell_exact | 0.99 | 96.1k | 1.52 | 1.49 | 1.65 | – | 3.00 |
+| laion text | law_global[key] | 0.99 | 142.1k | 0.92 | 0.91 | 0.95 | 112.68 | 3.00 |
+| laion text | law_global[p16] | 0.99 | 23.4k | 5.56 | 5.53 | 5.59 | 205.57 | 3.00 |
+| laion text | law_global[qmetric] | 0.99 | 163.9k | 0.79 | 0.78 | 0.80 | 475.46 | 3.00 |
+| laion text | outer_f[key] | 0.99 | 165.5k | 0.88 | 0.87 | 0.90 | 101.08 | 3.00 |
+| laion text | outer_f[qmetric] | 0.99 | 176.0k | 0.83 | 0.79 | 0.90 | 108.11 | 3.00 |
+| laion text | shells8[key] | 0.99 | 140.1k | 1.04 | 1.03 | 1.08 | 153.00 | 3.00 |
+| laion text | shells8[qmetric] | 0.99 | 180.8k | 0.81 | 0.77 | 0.90 | 242.85 | 3.00 |
+| laion text | whole | 0.99 | 145.7k | 1.00 | 1.00 | 1.00 | 70.72 | 3.00 |
+| laion text | whole_global[normal] | 0.99 | 130.2k | 1.12 | 1.08 | 1.20 | 66.01 | 3.00 |
+| laion text | whole_inorder[normal] | 0.99 | 129.1k | 1.13 | 1.12 | 1.15 | 75.43 | 3.00 |
 | yahoo item | keyshell_exact | 0.90 | 10.3k | 1.32 | 1.30 | 1.33 | – | 3.00 |
 | yahoo item | law_global[key] | 0.90 | 11.6k | 0.94 | 0.93 | 0.97 | 6.94 | 3.00 |
 | yahoo item | law_global[p16] | 0.90 | 700.61 | 15.63 | 15.15 | 16.55 | 11.38 | 3.00 |

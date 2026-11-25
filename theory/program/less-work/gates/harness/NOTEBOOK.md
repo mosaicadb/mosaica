@@ -55,3 +55,13 @@ What was done, in order, and what went wrong. Times are wall-clock on this machi
   Changed: calibration is the minimum of 7, tolerance 5%, and the arms are interleaved slot by slot (each kind and
   psi in turn), all arms open for the whole session. The statistic is the robust mean (per-query median over passes,
   mean over queries); plain per-pass means are still recorded.
+- Seeds 1 and 2 needed 6 and 7 tries for 3 passes (02:10–03:12; load from the resumed agents); seed 2 ended with 2
+  passes kept (the cap is passes + 4 tries) and is marked below protocol in RESULTS.md.
+- Custom partition with the generator restored, rebuilt on core 3 alone (fit 104 s, encode 279 s): same code and
+  store hashes as the original; counts differed by up to 0.7% until the original's cost constants were copied in,
+  then identical. The cost constants differ between opens (grp_us 35.3 vs 50.2 µs for the same index).
+- Cost model: one model for both kinds failed (16% rms); free group and route terms were not identifiable (group
+  cost 6 to 270 µs depending on the other terms), so both are fixed from separate measurements (profile phase per
+  centre; the library's grp_us) and the model is per kind. Text keeps a 10–15% bias on left-out cluster sizes.
+- Disk: custns and the custom build's encoded index deleted after their counts were recorded; the harness is 13 GB.
+- Not done: GloVe and Yahoo timings (no model for them), more than 3 seeds, cluster sizes between 1,000 and 4,000.
