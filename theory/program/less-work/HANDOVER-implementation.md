@@ -34,9 +34,9 @@ Repository paths below are relative to `theory/program/less-work/` unless they s
   (image). The best approximate size grows as about √N.
 - Exact and threshold queries prefer ≥3,000 rows and slow sharply below 1,000 (1.10 to 1.43 at 1,000). The floor of
   1,000 is what protects them; the rule costs them at most about 10% where it shrinks clusters.
-- Why √N: every query scores all N/n centres while the rows it reads grow with n, so the optimum is n ∝ √N. Item 5
-  (a stored level over the centres) removes that constraint and should move the approximate optimum lower; do not
-  tune the floor further until item 5 is decided.
+- Why √N: every query scores all N/n centres while the rows it reads grow with n, so the optimum is n ∝ √N. Item 6
+  (a stored level over the centres, with item 5's cheaper opening) relaxes that constraint and is modelled to move the
+  approximate optimum to 250–500 rows at 1M; do not tune the floor further until both are built and measured.
 
 ## 2. Group rule: fewer groups where the dimension is small
 
@@ -178,21 +178,29 @@ library's tests on both builds.
 **Not covered**: inserts, deletes and compaction must rewrite the constants wherever codes change. Index-open time
 rises by about one table look-up per stored code unit (about 512 a row on LAION); measure it.
 
-## 6. Conditional: smaller clusters under a stored routing level
+## 6. After item 5: smaller flat clusters under a stored routing level
 
-*Status: depends on the flat-vs-nested gate, running now (`gates/flat-vs-nested/`). Do not start until its
-`RESULTS.md` has a verdict.*
+*Source*: `gates/flat-vs-nested/RESULTS.md` (complete, three seeds, four query sets; bills [model] on [measured]
+counts). **Verdict: build plain smaller flat clusters with a stored level over their centres; do not build nested
+sub-cells for approximate mode.**
 
-- The idealised reader reads far fewer rows with small cells (recall 0.9, leave-out statistics, 31-row cells against
-  2,000-row clusters: yahoo 8 times fewer, LAION image 6.8, LAION text 4.5, glove 2.3; `gates/small-cells/RESULTS.md`).
-  The cost is centres scored (K grows as N/n) and openings.
-- A stored level over the centres (chapter 6 §6.19) scores 3.6 to 10 times fewer centres at up to 5% more rows; on
-  yahoo in the running gate, 3 to 5 times fewer.
-- The gate decides between (a) plain smaller flat k-means clusters under the stored level and (b) coded sub-cells
-  inside 2,000-row parents, under today's and cheap-open prices. Whichever wins, it needs item 5 first: at today's
-  opening cost no small-cell design pays at 1M rows.
-- One argument for (b) even if it ties: exact and threshold queries want large clusters (item 1) and approximate
-  queries want small ones; nested sub-cells let one build serve both.
+- **Nested loses or ties once flat has its level.** Under cheap-open prices (opening 600 u, run 50 u) at recall 0.95,
+  flat's bill over nested's best (125-row sub-cells, stored int8 sub-centres): LAION image 0.93 (0.87–0.99), LAION
+  text 0.99 (0.97–1.01), yahoo 0.95, glove 1.07. The bar for keeping nested was 1.3 on both LAION sets. At today's
+  prices nested loses everywhere (0.74 to 0.91). int8 sub-centres already read what exact sub-centres read, so no
+  better code helps, and 32 B codes are worse than int8.
+- **The stored level** (k-means over the cluster centres, √K or K/16 groups, query scores the group centres then the
+  centres of its best groups): at 250-row clusters it scores 5 to 8 times fewer centres at recall 0.9 and 3 to 5 times
+  fewer at 0.95, for 2 to 8% more rows; at 500 rows 2.3 to 5.8 times fewer; at 1,000 to 2,000 rows only 1.2 to 3.
+  Chapter 6 §6.19 has the design.
+- **Where flat's best size moves** [model]: with cheap opening and the level, from 500–1,000 rows to 250–500 rows on
+  LAION at 1M. Without item 5 the level alone does not move it much: at today's opening cost the bill's optimum stays
+  at about 1,000 rows, matching the leaves study's measured optimum at recall 0.95 (the bill is within noise of the
+  library there; it disagrees by 0.1 to 0.25 at recall 0.99, `RESULTS.md` §6).
+- **So**: build the level once item 5 is in, then re-measure the cluster-size optimum in the library with both. The
+  exact and threshold modes still want ≥3,000-row clusters (item 1); the gate did not test nested designs for them,
+  and the earlier small-cells gate found sub-cells help exact k-NN only on LAION image. If one build must serve both
+  modes well, that question is open, not answered by this gate.
 
 ## 7. Small, sound, optional
 
@@ -213,6 +221,7 @@ throughput lever only (up to 3 to 6% of a LAION query at batch ≥ 8; §4.2).
 | shared-codebook / composed sub-cells | 1.9 to 4.0 times the rows of plain cells | `gates/small-cells/RESULTS.md`, `referee/referee-small-cells.md` |
 | multi-index cells | 3.7 to 9.5 times the rows | same |
 | two-stage cells | 1.36 times the rows | same |
+| nested sub-cells in large parents (int8 sub-centre or 32 B code) | flat clusters with a stored level tie or win: 0.93 to 1.07 under cheap-open prices, 0.74 to 0.91 at today's | `gates/flat-vs-nested/RESULTS.md` |
 | a partition in the queries' metric, or a bottleneck metric | 1.2 to 3.6 and 1.15 to 13 times k-means' rows | `proposals/09-what-predicts-rows.md` |
 | caching group set-up across queries | no gain: the cost is arithmetic, the same warm as cold | `gates/open-cost/RESULTS.md` §4.0 |
 
@@ -227,4 +236,5 @@ in one replay and is a low-priority test, not a recommendation (`proposals/09-wh
 4. Static one-price stop: offline replay with the library's σ, then the cheap τ̂ solve, the calibration API, and a
    timed comparison at recall 0.9 / 0.95 / 0.99.
 5. Cheap open: the level-0 byte test, then the referee's §7 prototype behind a switch, then §8's tests.
-6. Only after the flat-vs-nested verdict and item 5: smaller clusters under a stored routing level, or nested sub-cells.
+6. After item 5: a stored routing level over the centres, then re-measure the best cluster size with both in place.
+   No nested sub-cells.

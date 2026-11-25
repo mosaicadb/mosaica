@@ -29,3 +29,21 @@
   range of chapter 6 §6.19 (3.6 to 10 times fewer at up to 5% more rows). ψ_g hit the top of its grid (4) in some
   settings, so the grid was extended to 6 before the full run.
 - 11:14: `queue.py` started: per-cell statistics, then N and F arms, three cores (0, 1, 2), one thread each.
+
+## The run (11:14 to 13:25)
+
+- 11:33: one 31-row LAION job was killed by the memory cgroup (limit 14.3 GB for all of this session's processes,
+  not the 15 GB of the VM). Cause found at 11:47: the scheduler was named `queue.py`, which shadows Python's standard
+  `queue` module; a `python3 bill.py` (pandas imports `queue`) ran a second scheduler that started duplicate jobs, two
+  31-row LAION runs at once. Renamed `runq.py`; the duplicate runs were killed; outputs are written atomically and the
+  computation is deterministic, so no output was affected. The reader now takes queries in blocks of 200
+  (`read_curve`) and at most two 31-row nested jobs run at once; peak resident afterwards 2.9 GB (the one job started before the change, LAION seed 0 at 31 rows, reached 4.05 GB, a little over the 4 GB rule).
+- 12:31: LAION complete for three seeds. The bar's figures (cheap-open, F with level, 0.95): image 0.93, text 0.99.
+- About 12:33: the coordinator sent the leaves study's library timings (cluster size against time, LAION 0.96M and glove
+  1.18M) and asked for a calibration of the bill against them, making the own library anchor optional. `calib.py`
+  written: at 0.95 the bill's optimum and its 2,000-row penalty agree with the library within the noise on all three
+  query sets; at 0.99 it disagrees by 0.1 to 0.25 (RESULTS §6).
+- 13:20: glove complete; all 27 arm files (9 F, 18 N) in. `bill.py --tie` for the run-cost line.
+- The own library anchor (LAION 500 rows, harness) was not run: optional once the leaves study's timings arrived and
+  the verdict did not need it; nothing was built or written in the harness directory. Core 3 was not used.
+- Kept: the scratch (3.3 GB) for anyone who wants to re-price; deletable.
