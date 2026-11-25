@@ -1,0 +1,16 @@
+[avx512] rows 1000: 32768 clusters of 32 blocks, data built in 2.0 s
+[avx512] rows 1000 hot: per row entering level 0: out 0.876, in 0.0000, kept 0.124; lazy-in blocks 0.000 of blocks; TSC 2.100 GHz
+[avx512] rows 1000 l3: per row entering level 0: out 0.857, in 0.0000, kept 0.143; lazy-in blocks 0.094 of blocks; TSC 2.100 GHz
+[avx512] rows 1000 dram: per row entering level 0: out 0.857, in 0.0000, kept 0.143; lazy-in blocks 0.092 of blocks; TSC 2.100 GHz
+[avx512] rows 2000: 16644 clusters of 63 blocks, data built in 1.4 s
+[avx512] rows 2000 hot: per row entering level 0: out 0.861, in 0.0000, kept 0.140; lazy-in blocks 0.127 of blocks; TSC 2.100 GHz
+[avx512] rows 2000 l3: per row entering level 0: out 0.854, in 0.0000, kept 0.146; lazy-in blocks 0.103 of blocks; TSC 2.100 GHz
+[avx512] rows 2000 dram: per row entering level 0: out 0.855, in 0.0000, kept 0.145; lazy-in blocks 0.101 of blocks; TSC 2.100 GHz
+[avx2] rows 1000: 32768 clusters of 32 blocks, data built in 1.9 s
+[avx2] rows 1000 hot: per row entering level 0: out 0.876, in 0.0000, kept 0.124; lazy-in blocks 0.000 of blocks; TSC 2.100 GHz
+[avx2] rows 1000 l3: per row entering level 0: out 0.857, in 0.0000, kept 0.143; lazy-in blocks 0.094 of blocks; TSC 2.100 GHz
+[avx2] rows 1000 dram: per row entering level 0: out 0.857, in 0.0000, kept 0.143; lazy-in blocks 0.092 of blocks; TSC 2.100 GHz
+[avx2] rows 2000: 16644 clusters of 63 blocks, data built in 1.5 s
+[avx2] rows 2000 hot: per row entering level 0: out 0.861, in 0.0000, kept 0.140; lazy-in blocks 0.127 of blocks; TSC 2.100 GHz
+[avx2] rows 2000 l3: per row entering level 0: out 0.854, in 0.0000, kept 0.146; lazy-in blocks 0.103 of blocks; TSC 2.100 GHz
+[avx2] rows 2000 dram: per row entering level 0: out 0.855, in 0.0000, kept 0.145; lazy-in blocks 0.101 of blocks; TSC 2.100 GHz

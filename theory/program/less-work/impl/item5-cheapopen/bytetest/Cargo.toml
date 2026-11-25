@@ -1,0 +1,18 @@
+[package]
+name = "l0-bytetest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# not a member of the repository's workspace: a bench of the library's level-0 kernel, built on its own
+[workspace]
+
+[dependencies]
+liminal-index = { path = "../../../../../../crates/liminal" }
+
+# the library's release profile
+[profile.release]
+debug = 0
+codegen-units = 4
+lto = "thin"
+panic = "abort"
