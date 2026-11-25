@@ -1,0 +1,18 @@
+{
+ "name": "laion",
+ "kind": "image",
+ "queries": 1000,
+ "tau_k": 0.7823424339294434,
+ "tau_k_sq": 0.6208704113960266,
+ "answer_pair_cos": 0.7844401001930237,
+ "least_cos_top1": 0.7528244853019714,
+ "least_cos_top1_p10": 0.5655978918075562,
+ "cap_rows_median": 332.0,
+ "cap_share_median": 0.00033218336521760014,
+ "own_cluster_share_nn10_pc2000": 0.67991,
+ "top1_list32_holds_other_answers": 0.4921111111111111,
+ "rho_mean": 0.833249027855544,
+ "rho_p10": 0.7229175436959858,
+ "rho_p90": 0.9361866354113033,
+ "rho_pairs": 416
+}

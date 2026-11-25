@@ -1,0 +1,38 @@
+
+glove: n=100, u=0.41, v=0.52; ROW=50.0: a centre costs 2 row reads
+   N    | today's rule: b, MB (routing share) | best flat: b, MB (routing share) | flat + stored mid level: b, MB | composed 31-row cells in parents b0, kap=1 / 0.6 / 0.4: b0, MB | gain over best flat at kap .6
+   1e+06 |  2000,     6.02 (0.01) |    124,     2.72 (0.30) |     37,     1.76 |   701,    1.19 /   295,    1.73 /   295,    2.06 | x1.57 (x1.02 over flat+mid; x3.49 over today)
+   1e+07 |  8000,    35.02 (0.00) |    295,    12.41 (0.27) |     88,     8.04 |  2359,    3.97 /   295,    6.15 /   295,    7.25 | x2.02 (x1.31 over flat+mid; x5.70 over today)
+          local exponents in N (today, best flat, flat+mid, composed kap .6): 0.76, 0.66, 0.66, 0.55
+   1e+08 |  8000,   116.81 (0.01) |    590,    56.63 (0.30) |    175,    36.74 |  6673,   13.20 /   590,   23.68 /   351,   28.40 | x2.39 (x1.55 over flat+mid; x4.93 over today)
+          local exponents in N (today, best flat, flat+mid, composed kap .6): 0.52, 0.66, 0.66, 0.59
+   1e+09 |  8000,   395.14 (0.03) |   1403,   258.70 (0.28) |    417,   167.63 |  7936,   44.87 /  1668,   91.76 /   834,  117.02 | x2.82 (x1.83 over flat+mid; x4.31 over today)
+          local exponents in N (today, best flat, flat+mid, composed kap .6): 0.53, 0.66, 0.66, 0.59
+   stored cell descriptions, bytes a row: exact centres at 2,000 / 125 / 31 rows: 0.05 / 0.8 / 3.2; composed: n/b0 + per-parent offsets 2F/b0 = 0.11 at b0 = 2,000, plus codebooks G F kt = 0.13 MB at G = 64 whatever N
+
+yahoo: n=384, u=0.62, v=0.29; ROW=50.0: a centre costs 8 row reads
+   N    | today's rule: b, MB (routing share) | best flat: b, MB (routing share) | flat + stored mid level: b, MB | composed 31-row cells in parents b0, kap=1 / 0.6 / 0.4: b0, MB | gain over best flat at kap .6
+   1e+06 |  2000,     1.76 (0.11) |    701,     1.37 (0.40) |    248,     0.76 |  1668,    0.23 /   834,    0.40 /   496,    0.52 | x3.40 (x1.90 over flat+mid; x4.39 over today)
+   1e+07 |  8000,     7.71 (0.06) |   1984,     4.98 (0.39) |    701,     2.77 |  4719,    0.56 /  2806,    1.11 /  1668,    1.59 | x4.48 (x2.50 over flat+mid; x6.94 over today)
+          local exponents in N (today, best flat, flat+mid, composed kap .6): 0.64, 0.56, 0.56, 0.44
+   1e+08 |  8000,    18.89 (0.25) |   5612,    18.15 (0.38) |   1984,    10.10 |  7936,    1.72 /  7936,    3.12 /  5612,    4.84 | x5.82 (x3.24 over flat+mid; x6.06 over today)
+          local exponents in N (today, best flat, flat+mid, composed kap .6): 0.39, 0.56, 0.56, 0.45
+   1e+09 |  8000,    75.47 (0.64) |  15872,    66.20 (0.37) |   5612,    36.84 |  7936,   10.91 /  7936,   13.63 /  7936,   17.24 | x4.86 (x2.70 over flat+mid; x5.54 over today)
+          local exponents in N (today, best flat, flat+mid, composed kap .6): 0.60, 0.56, 0.56, 0.64
+   stored cell descriptions, bytes a row: exact centres at 2,000 / 125 / 31 rows: 0.19 / 3.1 / 12.4; composed: n/b0 + per-parent offsets 2F/b0 = 0.26 at b0 = 2,000, plus codebooks G F kt = 0.13 MB at G = 64 whatever N
+
+LAION text: n=512, u=0.54, v=0.39; ROW=50.0: a centre costs 10 row reads
+   N    | today's rule: b, MB (routing share) | best flat: b, MB (routing share) | flat + stored mid level: b, MB | composed 31-row cells in parents b0, kap=1 / 0.6 / 0.4: b0, MB | gain over best flat at kap .6
+   1e+06 |  2000,     3.09 (0.08) |    590,     2.33 (0.37) |    209,     1.37 |  1668,    0.43 /   701,    0.79 /   417,    0.99 | x2.97 (x1.74 over flat+mid; x3.93 over today)
+   1e+07 |  8000,    15.34 (0.04) |   1668,     9.37 (0.33) |    496,     5.50 |  5612,    1.15 /  1984,    2.48 /  1180,    3.42 | x3.78 (x2.22 over flat+mid; x6.18 over today)
+          local exponents in N (today, best flat, flat+mid, composed kap .6): 0.70, 0.60, 0.60, 0.50
+   1e+08 |  8000,    42.49 (0.15) |   3968,    37.62 (0.34) |   1403,    22.10 |  7936,    3.51 /  6673,    7.84 /  3337,   11.83 | x4.80 (x2.82 over flat+mid; x5.42 over today)
+          local exponents in N (today, best flat, flat+mid, composed kap .6): 0.44, 0.60, 0.60, 0.50
+   1e+09 |  8000,   152.59 (0.42) |   9438,   151.11 (0.36) |   3337,    88.70 |  7936,   17.99 /  7936,   28.71 /  7936,   41.31 | x5.26 (x3.09 over flat+mid; x5.31 over today)
+          local exponents in N (today, best flat, flat+mid, composed kap .6): 0.56, 0.60, 0.60, 0.56
+   stored cell descriptions, bytes a row: exact centres at 2,000 / 125 / 31 rows: 0.26 / 4.1 / 16.5; composed: n/b0 + per-parent offsets 2F/b0 = 0.32 at b0 = 2,000, plus codebooks G F kt = 0.13 MB at G = 64 whatever N
+
+hot memory at n = 512, bytes (first-level rows at 18.5 B against exact centres of 31-row cells at n/31 B a row):
+  N=1e+06: first level 0.05 GB; centres of 31-row cells 0.02 GB; of 2,000-row parents 0.000 GB; scoring every 31-row centre flat = 17 MB a query
+  N=1e+08: first level 5.00 GB; centres of 31-row cells 1.65 GB; of 2,000-row parents 0.026 GB; scoring every 31-row centre flat = 1652 MB a query
+  N=1e+09: first level 50.00 GB; centres of 31-row cells 16.52 GB; of 2,000-row parents 0.256 GB; scoring every 31-row centre flat = 16516 MB a query

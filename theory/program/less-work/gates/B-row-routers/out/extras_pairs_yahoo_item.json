@@ -1,0 +1,18 @@
+{
+ "name": "yahoo",
+ "kind": "item",
+ "queries": 1000,
+ "tau_k": 0.5565113425254822,
+ "tau_k_sq": 0.3135625123977661,
+ "answer_pair_cos": 0.5186166763305664,
+ "least_cos_top1": 0.4218963384628296,
+ "least_cos_top1_p10": 0.2343820035457611,
+ "cap_rows_median": 606.0,
+ "cap_share_median": 0.0008947224662448971,
+ "own_cluster_share_nn10_pc2000": 0.61956,
+ "top1_list32_holds_other_answers": 0.4678888888888889,
+ "rho_mean": 0.736708889015751,
+ "rho_p10": 0.6021237099743069,
+ "rho_p90": 0.8649480277002609,
+ "rho_pairs": 501
+}

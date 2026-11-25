@@ -166,6 +166,16 @@ time than plain clusters of the best size on three seeds and 1,000 queries of ea
 
 ---
 
+## S10. The cost of opening a parent (added in v2, after the gate's first table; needs the harness)
+
+The gate's readers open 24 to 35 parents to read about 1,000 rows at 31-row cells on yahoo: 30 to 40 rows a parent.
+Measure, on the library, the cost of opening a cluster and reading none of its rows (its header, the set-up of its
+level tables at its step, the first cache misses), in first-level row reads, at n = 100, 384 and 512.
+
+**Bar.** The construction at a cell size b is viable in time only if that cost is under a quarter of the rows read
+per opened parent at recall 0.9 (about 10 rows at b = 31 and 45 at b = 125 on yahoo's first table). Otherwise use
+the "best P parents" policy with P chosen by cost, and report rows at that P.
+
 ## What each outcome means
 
 | Outcome | Reading |
@@ -179,4 +189,24 @@ time than plain clusters of the best size on three seeds and 1,000 queries of ea
 
 ## Changes
 
-- v1, 24 November 2026: first version.
+- v1, 24 November 2026, 23:50 UTC: first version, before any small-cells measurement.
+- v2, 25 November 2026, 00:12 UTC, after `RESULTS.md`'s first table (yahoo, seed 0, nested cells). **No bar was
+  moved.** Recorded here so that the gate does not have to find it:
+  - *S5 (a) and (b) are already failed on yahoo at 31 rows* by table T1b: 1,537 to 2,214 keys formed for 961 to
+    1,004 rows (bar 0.25 a row), 24 to 35 parents opened where the flat order reads 6.5 (bar 2 times). At 125 rows
+    (a) holds (256 to 642 keys for 2,818 to 2,936 rows) and (b) fails. I had set both from chapter 6, §6.23's "up to
+    1.7 times", measured at 16 cells a parent. By the rule written under S5 the size is then 125 rows; S6 (a
+    two-stage prefix that prunes 8-cell nodes) is what could restore 31. In bytes the failure costs under 3% at 2 B a
+    key; in time it is S10's question.
+  - *S7's lower bar is failed on yahoo at every size, the parents included* (parents at 0.52 to 0.62 of B_leaf),
+    which the audit already knew at the cluster level. Keep S7 as written for the other corpora, and report in
+    addition the **ratio** rows(2,000)/rows(b) for the centre order μ beside B_leaf's ratio. On yahoo the two are
+    6.7 against 6.3 at 31 rows and 3.3 against 3.6 at 125 (recall 0.9). A bar set after seeing that, so not blind:
+    within 1.3 on the other two corpora.
+  - *S3 first.* The table shows μ/(μ + ψσ) rising from 1.19 at 2,000 rows to 2.49 at 31. Lemma 2.5 predicts that
+    shape from memory alone, and so would a real private spread. Please run S3 before any arm with exact spreads at
+    b ≤ 125 is read as a prize, and report the prize curve with leave-out keys beside the exact ones.
+  - *S10 added.*
+  - The toys' numbers for S3 and S4, for comparison only [model; `toys/p08/composed_*.out`]: leave-out mean and
+    spread read 1.2 to 2.4 times the rows of the exact ones at 31 rows and 1.04 to 1.28 at 125; a key with ρ_e = 1
+    kept 0.27 to 0.50 of the log gain (bar 0.35; one of eight cells was below it).

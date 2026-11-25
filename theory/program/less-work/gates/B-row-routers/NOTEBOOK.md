@@ -94,3 +94,26 @@ Header gives what it tests, the idealised reader, the measured cost terms and th
 on one core with exact lazy lists, two kinds and three seeds), and an example in the bench layout. After the test I
 changed only the header text, the timing copy (in the corpus dtype, memory-mapped when large: a float32 copy of 10M x
 512 would not fit) and reran test 2.
+
+### 2.3 Yahoo (677,305 x 384, 1,000 held-out item queries), all cluster sizes, three seeds
+
+`run_main.sh yahoo item=...`, as glove. No failures. Lists lose or tie at recall 0.9 and 0.95; at recall 0.99 every
+list arm gains 1.2 to 1.5 times (the alternating variant 1.49). Not the bar's recall, but recorded.
+
+### 2.4 LAION (999,448 x 512, 1,000 held-out images and 1,000 captions), all cluster sizes, three seeds
+
+`run_main.sh laion image=... text=...`. Exact lists for about 9,800 answer rows per kind (126 s each, about 13 ms a
+row on an idle core) plus 2,000 to 3,000 followed rows per seed. The reference-reader timings of this run have wide
+min–max (down to 0.4 in single passes): something else ran on core 1 during some passes; the medians are kept, the
+ranges reported.
+
+### 2.5 Extras (`extras.py`)
+
+- `pairs`: per dataset and kind, the mean cosine of two answer rows against τ_k² (Proposition 1.3), D4's least cosine
+  from the top 1 to the rest of the top 10 and the rows within it (200 queries), the own-cluster share of an answer
+  row's 10 nearest rows at pc 2000, the share of the other 9 answers inside the top-1's 32 nearest rows, and ϱ_c(q, x)
+  (x the top-1 answer, c the other footprint clusters, pc 2000 seed 0, 200 queries).
+- `storage`: exact lists of 2,000 random corpus rows (not answer rows: storage is paid by every row); distinct foreign
+  clusters named at each J and cluster size; bytes a row under a stated layout; the exact list cost a row.
+- `localrecall`: lists from the row's own and nearest P − 1 clusters (P = 2, 4, 8, pc 2000 seed 0) against exact.
+- `steer`: `sim_planted.py`'s rule on the real partitions (pc 2000, 3 seeds, all queries).
