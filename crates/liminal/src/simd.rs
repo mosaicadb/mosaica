@@ -165,6 +165,16 @@ mod emu {
         let (m0, m1) = mm(m);
         __m512i(_mm256_mask_i32gather_epi32::<SCALE>(src.0, p, idx.0, m0), _mm256_mask_i32gather_epi32::<SCALE>(src.1, p, idx.1, m1))
     }
+    /// Lanes outside `m` read nothing and are `src`'s.
+    #[inline(always)]
+    pub unsafe fn _mm512_mask_i32gather_ps<const SCALE: i32>(src: __m512, m: u16, idx: __m512i, p: *const f32) -> __m512 {
+        let (m0, m1) = mm(m);
+        __m512(_mm256_mask_i32gather_ps::<SCALE>(src.0, p, idx.0, _mm256_castsi256_ps(m0)), _mm256_mask_i32gather_ps::<SCALE>(src.1, p, idx.1, _mm256_castsi256_ps(m1)))
+    }
+    #[inline(always)]
+    pub unsafe fn _mm512_fnmadd_ps(a: __m512, b: __m512, c: __m512) -> __m512 {
+        __m512(_mm256_fnmadd_ps(a.0, b.0, c.0), _mm256_fnmadd_ps(a.1, b.1, c.1))
+    }
     #[inline(always)]
     pub unsafe fn _mm512_cmp_ps_mask<const P: i32>(a: __m512, b: __m512) -> u16 {
         _mm256_movemask_ps(_mm256_cmp_ps::<P>(a.0, b.0)) as u16 | (_mm256_movemask_ps(_mm256_cmp_ps::<P>(a.1, b.1)) as u16) << 8
