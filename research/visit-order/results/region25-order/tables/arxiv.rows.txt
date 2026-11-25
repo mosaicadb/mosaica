@@ -1,0 +1,539 @@
+
+none (rows to recall 0.9/0.95/0.98/0.99; in brackets over mu+3sigma)
+  order alone
+    oracle (hits per row)              5322/6359/7071/7352          [0.58/0.50/0.43/0.39]
+    mu+z(1,v)sigma [f528836]           9434/12852/16133/18779       [1.03/1.01/0.97/1.01]
+    mu+3sigma                          9135/12753/16573/18636       [1.00/1.00/1.00/1.00]
+    SC frozen [d999606]                9092/12640/16153/18453       [1.00/0.99/0.97/0.99]
+    SC frozen order, plain stop        9092/12640/16153/18453       [1.00/0.99/0.97/0.99]
+    mu+3sigma order, SC stop           9135/12753/16573/18636       [1.00/1.00/1.00/1.00]
+    SC running                         8990/12742/16158/18476       [0.98/1.00/0.97/0.99]
+    VC: muv+3sigma                     9234/12690/15998/18679       [1.01/1.00/0.97/1.00]
+    VC+radius                          9234/12690/15998/18679       [1.01/1.00/0.97/1.00]
+    VC + SC frozen                     9077/12513/15795/18514       [0.99/0.98/0.95/0.99]
+    VC + SC running                    8996/12627/15869/18610       [0.98/0.99/0.96/1.00]
+    SC running, stream at doublings    8990/12763/16179/18498       [0.98/1.00/0.98/0.99]
+    VC + SC running, doublings         8996/12605/15848/18588       [0.98/0.99/0.96/1.00]
+    SC predictive                      8981/12733/16149/18467       [0.98/1.00/0.97/0.99]
+    SC running from 2 clusters         8981/12733/16149/18467       [0.98/1.00/0.97/0.99]
+    VC + SC predictive                 8987/12618/15860/18601       [0.98/0.99/0.96/1.00]
+    SC, moments of sure direct reads   9092/12640/16153/18453       [1.00/0.99/0.97/0.99]
+    VC + SC, sure direct reads         9077/12513/15795/18514       [0.99/0.98/0.95/0.99]
+    VC16: 16-row centre                9780/14530/20286/21945       [1.07/1.14/1.22/1.18]
+    VC64: 64-row centre                8785/13014/16675/19864       [0.96/1.02/1.01/1.07]
+    VC64 + SC frozen                   8823/13000/16433/19760       [0.97/1.02/0.99/1.06]
+    VC64 + SC running                  8661/12586/16330/19688       [0.95/0.99/0.99/1.06]
+    visible moments (oracle)           8765/12131/16271/17767       [0.96/0.95/0.98/0.95]
+  with the stop
+    mu+z(1,v)sigma [f528836]           13713/26498/49581/93409      [1.00/0.98/1.00/1.02]  psi 4.5: recall 0.888 rows 11319 clusters 5.4
+    mu+3sigma                          13749/27024/49399/91962      [1.00/1.00/1.00/1.00]  psi 4.5: recall 0.887 rows 11327 clusters 5.4
+    SC frozen [d999606]                14488/24832/51476/116413     [1.05/0.92/1.04/1.27]  psi 4.5: recall 0.933 rows 18356 clusters 8.8
+    SC frozen order, plain stop        14114/26751/48570/90582      [1.03/0.99/0.98/0.98]  psi 4.5: recall 0.883 rows 11337 clusters 5.4
+    mu+3sigma order, SC stop           14762/25237/52338/117381     [1.07/0.93/1.06/1.28]  psi 4.5: recall 0.933 rows 18850 clusters 9.0
+    SC running                         15020/26863/50736/79709      [1.09/0.99/1.03/0.87]  psi 4.5: recall 0.933 rows 19547 clusters 9.4
+    VC: muv+3sigma                     13791/26961/50007/93500      [1.00/1.00/1.01/1.02]  psi 4.5: recall 0.887 rows 11292 clusters 5.4
+    VC+radius                          13791/26961/50007/93500      [1.00/1.00/1.01/1.02]  psi 4.5: recall 0.887 rows 11292 clusters 5.4
+    VC + SC frozen                     14708/25150/52658/115466     [1.07/0.93/1.07/1.26]  psi 4.5: recall 0.933 rows 18762 clusters 9.0
+    VC + SC running                    14989/26871/50897/78896      [1.09/0.99/1.03/0.86]  psi 4.5: recall 0.934 rows 19772 clusters 9.5
+    SC running, stream at doublings    14989/26834/50736/79730      [1.09/0.99/1.03/0.87]  psi 4.5: recall 0.933 rows 19485 clusters 9.3
+    VC + SC running, doublings         15010/26861/50897/78789      [1.09/0.99/1.03/0.86]  psi 4.5: recall 0.934 rows 19750 clusters 9.5
+    SC predictive                      15735/28793/53254/81327      [1.14/1.07/1.08/0.88]  psi 4.5: recall 0.927 rows 19469 clusters 9.3
+    SC running from 2 clusters         15735/28793/53254/81327      [1.14/1.07/1.08/0.88]  psi 4.5: recall 0.927 rows 19469 clusters 9.3
+    VC + SC predictive                 15812/29216/53494/80449      [1.15/1.08/1.08/0.87]  psi 4.5: recall 0.927 rows 19702 clusters 9.4
+    SC, moments of sure direct reads   14488/24832/51476/116413     [1.05/0.92/1.04/1.27]  psi 4.5: recall 0.933 rows 18356 clusters 8.8
+    VC + SC, sure direct reads         14708/25150/52658/115466     [1.07/0.93/1.07/1.26]  psi 4.5: recall 0.933 rows 18762 clusters 9.0
+    VC16: 16-row centre                15626/29346/50300/88847      [1.14/1.09/1.02/0.97]  psi 4.5: recall 0.875 rows 12354 clusters 5.9
+    VC64: 64-row centre                13628/25027/49487/88097      [0.99/0.93/1.00/0.96]  psi 4.5: recall 0.888 rows 11839 clusters 5.7
+    VC64 + SC frozen                   14590/27046/51869/104645     [1.06/1.00/1.05/1.14]  psi 4.5: recall 0.925 rows 17768 clusters 8.5
+    VC64 + SC running                  15033/26692/53501/89455      [1.09/0.99/1.08/0.97]  psi 4.5: recall 0.935 rows 19180 clusters 9.2
+    visible moments (oracle)           14030/28070/64647/139081     [1.02/1.04/1.31/1.51]  psi 4.5: recall 0.968 rows 33358 clusters 16.2
+
+random-1 (rows to recall 0.9/0.95/0.98/0.99; in brackets over mu+3sigma)
+  order alone
+    oracle (hits per row)              104/118/127/130              [0.34/0.29/0.25/0.23]
+    mu+z(1,v)sigma [f528836]           292/407/556/592              [0.94/1.00/1.08/1.06]
+    mu+3sigma                          310/405/513/557              [1.00/1.00/1.00/1.00]
+    SC frozen [d999606]                309/405/513/557              [1.00/1.00/1.00/1.00]
+    SC frozen order, plain stop        309/405/513/557              [1.00/1.00/1.00/1.00]
+    mu+3sigma order, SC stop           310/405/513/557              [1.00/1.00/1.00/1.00]
+    SC running                         310/402/513/571              [1.00/0.99/1.00/1.03]
+    VC: muv+3sigma                     256/339/399/443              [0.83/0.84/0.78/0.80]
+    VC+radius                          255/335/404/434              [0.82/0.83/0.79/0.78]
+    VC + SC frozen                     257/339/399/443              [0.83/0.84/0.78/0.80]
+    VC + SC running                    257/341/405/444              [0.83/0.84/0.79/0.80]
+    SC running, stream at doublings    310/402/513/571              [1.00/0.99/1.00/1.03]
+    VC + SC running, doublings         257/341/404/444              [0.83/0.84/0.79/0.80]
+    SC predictive                      310/403/513/571              [1.00/1.00/1.00/1.03]
+    SC running from 2 clusters         310/402/512/571              [1.00/0.99/1.00/1.03]
+    VC + SC predictive                 257/341/405/444              [0.83/0.84/0.79/0.80]
+    SC, moments of sure direct reads   310/402/513/571              [1.00/0.99/1.00/1.03]
+    VC + SC, sure direct reads         257/341/405/444              [0.83/0.84/0.79/0.80]
+    VC16: 16-row centre                268/349/411/468              [0.86/0.86/0.80/0.84]
+    VC64: 64-row centre                256/339/399/443              [0.83/0.84/0.78/0.80]
+    VC64 + SC frozen                   257/339/399/443              [0.83/0.84/0.78/0.80]
+    VC64 + SC running                  257/341/405/444              [0.83/0.84/0.79/0.80]
+    visible moments (oracle)           226/277/317/335              [0.73/0.68/0.62/0.60]
+  with the stop
+    mu+z(1,v)sigma [f528836]           321/542/1025/1741            [0.99/1.01/0.97/1.10]  psi 4.5: recall 0.986 rows 1198 clusters 54.6
+    mu+3sigma                          325/538/1057/1577            [1.00/1.00/1.00/1.00]  psi 4.5: recall 0.982 rows 1123 clusters 53.8
+    SC frozen [d999606]                342/558/1082/1602            [1.05/1.04/1.02/1.02]  psi 4.5: recall 0.982 rows 1150 clusters 55.1
+    SC frozen order, plain stop        326/539/1062/1572            [1.00/1.00/1.00/1.00]  psi 4.5: recall 0.982 rows 1129 clusters 54.0
+    mu+3sigma order, SC stop           341/557/1083/1603            [1.05/1.04/1.02/1.02]  psi 4.5: recall 0.982 rows 1151 clusters 55.1
+    SC running                         352/603/1030/1453            [1.08/1.12/0.97/0.92]  psi 4.5: recall 0.993 rows 1609 clusters 77.3
+    VC: muv+3sigma                     273/423/714/1034             [0.84/0.79/0.68/0.66]  psi 4.5: recall 0.993 rows 1151 clusters 55.2
+    VC+radius                          263/414/686/989              [0.81/0.77/0.65/0.63]  psi 4.5: recall 0.992 rows 1059 clusters 49.8
+    VC + SC frozen                     283/442/737/1066             [0.87/0.82/0.70/0.68]  psi 4.5: recall 0.993 rows 1187 clusters 57.1
+    VC + SC running                    274/452/653/990              [0.84/0.84/0.62/0.63]  psi 4.5: recall 0.994 rows 1547 clusters 74.3
+    SC running, stream at doublings    352/603/1029/1544            [1.08/1.12/0.97/0.98]  psi 4.5: recall 0.991 rows 1609 clusters 77.3
+    VC + SC running, doublings         274/452/653/990              [0.84/0.84/0.62/0.63]  psi 4.5: recall 0.994 rows 1552 clusters 74.5
+    SC predictive                      348/600/1030/1425            [1.07/1.12/0.97/0.90]  psi 4.5: recall 0.994 rows 1617 clusters 77.7
+    SC running from 2 clusters         350/600/1027/1453            [1.08/1.12/0.97/0.92]  psi 4.5: recall 0.993 rows 1609 clusters 77.3
+    VC + SC predictive                 276/457/653/990              [0.85/0.85/0.62/0.63]  psi 4.5: recall 0.994 rows 1547 clusters 74.3
+    SC, moments of sure direct reads   352/603/1030/1453            [1.08/1.12/0.97/0.92]  psi 4.5: recall 0.993 rows 1609 clusters 77.3
+    VC + SC, sure direct reads         274/452/653/990              [0.84/0.84/0.62/0.63]  psi 4.5: recall 0.994 rows 1547 clusters 74.3
+    VC16: 16-row centre                274/427/701/1097             [0.84/0.79/0.66/0.70]  psi 4.5: recall 0.991 rows 1164 clusters 55.7
+    VC64: 64-row centre                273/423/714/1034             [0.84/0.79/0.68/0.66]  psi 4.5: recall 0.993 rows 1151 clusters 55.2
+    VC64 + SC frozen                   283/442/737/1066             [0.87/0.82/0.70/0.68]  psi 4.5: recall 0.993 rows 1187 clusters 57.1
+    VC64 + SC running                  274/452/653/990              [0.84/0.84/0.62/0.63]  psi 4.5: recall 0.994 rows 1547 clusters 74.3
+    visible moments (oracle)           213/271/409/454              [0.66/0.50/0.39/0.29]  psi 4.5: recall 1.000 rows 2531 clusters 120.6
+
+random-25 (rows to recall 0.9/0.95/0.98/0.99; in brackets over mu+3sigma)
+  order alone
+    oracle (hits per row)              1515/1788/1969/2036          [0.56/0.47/0.38/0.34]
+    mu+z(1,v)sigma [f528836]           2883/3912/5212/6403          [1.06/1.04/1.00/1.06]
+    mu+3sigma                          2710/3776/5199/6035          [1.00/1.00/1.00/1.00]
+    SC frozen [d999606]                2726/3823/5259/6017          [1.01/1.01/1.01/1.00]
+    SC frozen order, plain stop        2726/3823/5259/6017          [1.01/1.01/1.01/1.00]
+    mu+3sigma order, SC stop           2710/3776/5199/6035          [1.00/1.00/1.00/1.00]
+    SC running                         2740/3836/5106/5969          [1.01/1.02/0.98/0.99]
+    VC: muv+3sigma                     2718/3722/4868/5854          [1.00/0.99/0.94/0.97]
+    VC+radius                          2655/3762/4807/5841          [0.98/1.00/0.92/0.97]
+    VC + SC frozen                     2665/3776/4871/5856          [0.98/1.00/0.94/0.97]
+    VC + SC running                    2734/3735/4823/5821          [1.01/0.99/0.93/0.96]
+    SC running, stream at doublings    2740/3836/5103/5969          [1.01/1.02/0.98/0.99]
+    VC + SC running, doublings         2734/3734/4823/5822          [1.01/0.99/0.93/0.96]
+    SC predictive                      2746/3841/5112/5975          [1.01/1.02/0.98/0.99]
+    SC running from 2 clusters         2746/3841/5112/5975          [1.01/1.02/0.98/0.99]
+    VC + SC predictive                 2739/3741/4829/5827          [1.01/0.99/0.93/0.97]
+    SC, moments of sure direct reads   2726/3823/5257/6007          [1.01/1.01/1.01/1.00]
+    VC + SC, sure direct reads         2666/3754/4864/5845          [0.98/0.99/0.94/0.97]
+    VC16: 16-row centre                3208/4871/6349/7472          [1.18/1.29/1.22/1.24]
+    VC64: 64-row centre                2948/3931/5261/6045          [1.09/1.04/1.01/1.00]
+    VC64 + SC frozen                   2947/3915/5252/6114          [1.09/1.04/1.01/1.01]
+    VC64 + SC running                  2971/3898/5231/6109          [1.10/1.03/1.01/1.01]
+    visible moments (oracle)           2648/3603/4398/4984          [0.98/0.95/0.85/0.83]
+  with the stop
+    mu+z(1,v)sigma [f528836]           3219/5722/13702/22029        [1.00/1.02/1.03/1.07]  psi 4.5: recall 0.951 rows 5775 clusters 10.7
+    mu+3sigma                          3222/5599/13249/20546        [1.00/1.00/1.00/1.00]  psi 4.5: recall 0.949 rows 5421 clusters 10.4
+    SC frozen [d999606]                3521/6105/13446/27402        [1.09/1.09/1.01/1.33]  psi 4.5: recall 0.969 rows 8822 clusters 17.0
+    SC frozen order, plain stop        3191/5574/13134/20334        [0.99/1.00/0.99/0.99]  psi 4.5: recall 0.949 rows 5376 clusters 10.4
+    mu+3sigma order, SC stop           3550/6179/13583/27798        [1.10/1.10/1.03/1.35]  psi 4.5: recall 0.969 rows 8899 clusters 17.2
+    SC running                         3474/5677/13442/22692        [1.08/1.01/1.01/1.10]  psi 4.5: recall 0.972 rows 9646 clusters 18.6
+    VC: muv+3sigma                     3057/5393/12785/20635        [0.95/0.96/0.96/1.00]  psi 4.5: recall 0.951 rows 5440 clusters 10.5
+    VC+radius                          3050/5489/12746/20576        [0.95/0.98/0.96/1.00]  psi 4.5: recall 0.950 rows 5489 clusters 10.6
+    VC + SC frozen                     3583/6072/13156/28279        [1.11/1.08/0.99/1.38]  psi 4.5: recall 0.971 rows 9023 clusters 17.4
+    VC + SC running                    3311/5836/13168/20980        [1.03/1.04/0.99/1.02]  psi 4.5: recall 0.974 rows 9741 clusters 18.8
+    SC running, stream at doublings    3474/5675/13448/22690        [1.08/1.01/1.02/1.10]  psi 4.5: recall 0.972 rows 9646 clusters 18.6
+    VC + SC running, doublings         3311/5836/13168/20979        [1.03/1.04/0.99/1.02]  psi 4.5: recall 0.974 rows 9741 clusters 18.8
+    SC predictive                      3589/5963/13441/22692        [1.11/1.07/1.01/1.10]  psi 4.5: recall 0.972 rows 9643 clusters 18.6
+    SC running from 2 clusters         3589/5963/13441/22692        [1.11/1.07/1.01/1.10]  psi 4.5: recall 0.972 rows 9643 clusters 18.6
+    VC + SC predictive                 3435/6080/13167/20980        [1.07/1.09/0.99/1.02]  psi 4.5: recall 0.974 rows 9738 clusters 18.8
+    SC, moments of sure direct reads   3567/6156/13744/27082        [1.11/1.10/1.04/1.32]  psi 4.5: recall 0.969 rows 8940 clusters 17.2
+    VC + SC, sure direct reads         3597/6130/13420/26935        [1.12/1.09/1.01/1.31]  psi 4.5: recall 0.971 rows 9121 clusters 17.6
+    VC16: 16-row centre                3906/6811/14707/29630        [1.21/1.22/1.11/1.44]  psi 4.5: recall 0.943 rows 5693 clusters 10.9
+    VC64: 64-row centre                3143/5554/13684/28408        [0.98/0.99/1.03/1.38]  psi 4.5: recall 0.951 rows 5604 clusters 10.8
+    VC64 + SC frozen                   3781/6644/13352/28023        [1.17/1.19/1.01/1.36]  psi 4.5: recall 0.969 rows 8929 clusters 17.2
+    VC64 + SC running                  3723/6246/13418/24216        [1.16/1.12/1.01/1.18]  psi 4.5: recall 0.975 rows 10071 clusters 19.4
+    visible moments (oracle)           3149/6441/12463/18884        [0.98/1.15/0.94/0.92]  psi 4.5: recall 0.989 rows 17370 clusters 34.2
+
+region-1 (rows to recall 0.9/0.95/0.98/0.99; in brackets over mu+3sigma)
+  order alone
+    oracle (hits per row)              2726/3114/3393/3508          [0.81/0.80/0.80/0.80]
+    mu+z(1,v)sigma [f528836]           3628/4129/4487/4579          [1.07/1.06/1.06/1.04]
+    mu+3sigma                          3386/3911/4244/4407          [1.00/1.00/1.00/1.00]
+    SC frozen [d999606]                3386/3911/4244/4407          [1.00/1.00/1.00/1.00]
+    SC frozen order, plain stop        3386/3911/4244/4407          [1.00/1.00/1.00/1.00]
+    mu+3sigma order, SC stop           3386/3911/4244/4407          [1.00/1.00/1.00/1.00]
+    SC running                         3420/3899/4250/4397          [1.01/1.00/1.00/1.00]
+    VC: muv+3sigma                     3442/3921/4391/4684          [1.02/1.00/1.03/1.06]
+    VC+radius                          3358/3779/4274/4528          [0.99/0.97/1.01/1.03]
+    VC + SC frozen                     3442/3921/4391/4684          [1.02/1.00/1.03/1.06]
+    VC + SC running                    3377/3915/4342/4618          [1.00/1.00/1.02/1.05]
+    SC running, stream at doublings    3418/3899/4259/4396          [1.01/1.00/1.00/1.00]
+    VC + SC running, doublings         3376/3903/4341/4616          [1.00/1.00/1.02/1.05]
+    SC predictive                      3390/3899/4259/4396          [1.00/1.00/1.00/1.00]
+    SC running from 2 clusters         3420/3899/4250/4397          [1.01/1.00/1.00/1.00]
+    VC + SC predictive                 3378/3915/4343/4618          [1.00/1.00/1.02/1.05]
+    SC, moments of sure direct reads   3400/3888/4229/4376          [1.00/0.99/1.00/0.99]
+    VC + SC, sure direct reads         3394/3910/4406/4678          [1.00/1.00/1.04/1.06]
+    VC16: 16-row centre                3652/4040/4565/4812          [1.08/1.03/1.08/1.09]
+    VC64: 64-row centre                3460/3909/4417/4633          [1.02/1.00/1.04/1.05]
+    VC64 + SC frozen                   3460/3909/4417/4633          [1.02/1.00/1.04/1.05]
+    VC64 + SC running                  3412/3910/4422/4647          [1.01/1.00/1.04/1.05]
+    visible moments (oracle)           3205/3651/4000/4272          [0.95/0.93/0.94/0.97]
+  with the stop
+    mu+z(1,v)sigma [f528836]           3762/4903/5892/6701          [1.10/1.17/1.13/1.12]  psi 4.5: recall 0.992 rows 6955 clusters 52.5
+    mu+3sigma                          3417/4188/5237/6007          [1.00/1.00/1.00/1.00]  psi 4.5: recall 0.977 rows 5007 clusters 66.8
+    SC frozen [d999606]                3417/4188/5237/6007          [1.00/1.00/1.00/1.00]  psi 4.5: recall 0.977 rows 5007 clusters 66.8
+    SC frozen order, plain stop        3417/4188/5237/6007          [1.00/1.00/1.00/1.00]  psi 4.5: recall 0.977 rows 5007 clusters 66.8
+    mu+3sigma order, SC stop           3417/4188/5237/6007          [1.00/1.00/1.00/1.00]  psi 4.5: recall 0.977 rows 5007 clusters 66.8
+    SC running                         3840/4473/5479/5814          [1.12/1.07/1.05/0.97]  psi 4.5: recall 0.991 rows 5847 clusters 74.8
+    VC: muv+3sigma                     3474/4503/5720/6606          [1.02/1.08/1.09/1.10]  psi 4.5: recall 0.972 rows 5176 clusters 79.5
+    VC+radius                          3407/4251/5657/6331          [1.00/1.02/1.08/1.05]  psi 4.5: recall 0.972 rows 4804 clusters 35.8
+    VC + SC frozen                     3474/4503/5720/6606          [1.02/1.08/1.09/1.10]  psi 4.5: recall 0.972 rows 5176 clusters 79.5
+    VC + SC running                    3827/4516/5743/6628          [1.12/1.08/1.10/1.10]  psi 4.5: recall 0.981 rows 5804 clusters 87.0
+    SC running, stream at doublings    3840/4473/5479/5814          [1.12/1.07/1.05/0.97]  psi 4.5: recall 0.991 rows 5847 clusters 74.9
+    VC + SC running, doublings         3827/4516/5742/6628          [1.12/1.08/1.10/1.10]  psi 4.5: recall 0.981 rows 5804 clusters 87.0
+    SC predictive                      3715/4402/5475/5858          [1.09/1.05/1.05/0.98]  psi 4.5: recall 0.991 rows 5896 clusters 76.4
+    SC running from 2 clusters         3727/4373/5433/5811          [1.09/1.04/1.04/0.97]  psi 4.5: recall 0.991 rows 5849 clusters 75.4
+    VC + SC predictive                 3849/4537/5751/6628          [1.13/1.08/1.10/1.10]  psi 4.5: recall 0.981 rows 5805 clusters 87.3
+    SC, moments of sure direct reads   3649/4542/5457/6221          [1.07/1.08/1.04/1.04]  psi 4.5: recall 0.976 rows 5151 clusters 67.2
+    VC + SC, sure direct reads         3527/4262/5299/6103          [1.03/1.02/1.01/1.02]  psi 4.5: recall 0.975 rows 4897 clusters 74.9
+    VC16: 16-row centre                3639/4573/5856/7013          [1.06/1.09/1.12/1.17]  psi 4.5: recall 0.966 rows 4999 clusters 80.7
+    VC64: 64-row centre                3511/4529/5646/6944          [1.03/1.08/1.08/1.16]  psi 4.5: recall 0.970 rows 5060 clusters 79.7
+    VC64 + SC frozen                   3511/4529/5646/6944          [1.03/1.08/1.08/1.16]  psi 4.5: recall 0.970 rows 5060 clusters 79.7
+    VC64 + SC running                  3826/4554/5753/6857          [1.12/1.09/1.10/1.14]  psi 4.5: recall 0.983 rows 5911 clusters 87.8
+    visible moments (oracle)           3128/3806/4703/5643          [0.92/0.91/0.90/0.94]  psi 4.5: recall 0.993 rows 6053 clusters 41.7
+
+region-25 (rows to recall 0.9/0.95/0.98/0.99; in brackets over mu+3sigma)
+  order alone
+    oracle (hits per row)              3101/3677/4133/4306          [0.47/0.42/0.40/0.37]
+    mu+z(1,v)sigma [f528836]           6882/9883/11996/12658        [1.04/1.13/1.17/1.07]
+    mu+3sigma                          6635/8759/10271/11778        [1.00/1.00/1.00/1.00]
+    SC frozen [d999606]                6795/8770/10368/11757        [1.02/1.00/1.01/1.00]
+    SC frozen order, plain stop        6795/8770/10368/11757        [1.02/1.00/1.01/1.00]
+    mu+3sigma order, SC stop           6635/8759/10271/11778        [1.00/1.00/1.00/1.00]
+    SC running                         6615/8737/10267/11750        [1.00/1.00/1.00/1.00]
+    VC: muv+3sigma                     5789/7818/10354/11488        [0.87/0.89/1.01/0.98]
+    VC+radius                          5716/7802/10168/11278        [0.86/0.89/0.99/0.96]
+    VC + SC frozen                     5860/7788/10548/11458        [0.88/0.89/1.03/0.97]
+    VC + SC running                    5829/7808/10609/11374        [0.88/0.89/1.03/0.97]
+    SC running, stream at doublings    6609/8728/10265/11746        [1.00/1.00/1.00/1.00]
+    VC + SC running, doublings         5829/7805/10607/11372        [0.88/0.89/1.03/0.97]
+    SC predictive                      6609/8712/10252/11736        [1.00/0.99/1.00/1.00]
+    SC running from 2 clusters         6614/8735/10265/11749        [1.00/1.00/1.00/1.00]
+    VC + SC predictive                 5829/7808/10609/11374        [0.88/0.89/1.03/0.97]
+    SC, moments of sure direct reads   6638/8743/10234/11725        [1.00/1.00/1.00/1.00]
+    VC + SC, sure direct reads         5780/7759/10569/11359        [0.87/0.89/1.03/0.96]
+    VC16: 16-row centre                6281/8230/11236/13412        [0.95/0.94/1.09/1.14]
+    VC64: 64-row centre                6067/8096/10427/11859        [0.91/0.92/1.02/1.01]
+    VC64 + SC frozen                   6065/8162/10469/11903        [0.91/0.93/1.02/1.01]
+    VC64 + SC running                  6119/8056/10406/11824        [0.92/0.92/1.01/1.00]
+    visible moments (oracle)           5459/7122/8790/9677          [0.82/0.81/0.86/0.82]
+  with the stop
+    mu+z(1,v)sigma [f528836]           9362/16716/27164/38186       [1.17/1.25/1.23/1.23]  psi 4.5: recall 0.945 rows 15326 clusters 20.6
+    mu+3sigma                          7989/13336/22064/31119       [1.00/1.00/1.00/1.00]  psi 4.5: recall 0.921 rows 9157 clusters 19.4
+    SC frozen [d999606]                12240/22259/54830/104514     [1.53/1.67/2.49/3.36]  psi 4.5: recall 0.885 rows 10103 clusters 20.6
+    SC frozen order, plain stop        8030/13239/22325/31349       [1.01/0.99/1.01/1.01]  psi 4.5: recall 0.925 rows 9304 clusters 19.6
+    mu+3sigma order, SC stop           12640/23342/60531/104289     [1.58/1.75/2.74/3.35]  psi 4.5: recall 0.884 rows 10204 clusters 20.8
+    SC running                         8506/13971/22625/33151       [1.06/1.05/1.03/1.07]  psi 4.5: recall 0.953 rows 14299 clusters 29.0
+    VC: muv+3sigma                     7347/13104/22242/30784       [0.92/0.98/1.01/0.99]  psi 4.5: recall 0.929 rows 9094 clusters 18.7
+    VC+radius                          7499/12992/21287/29484       [0.94/0.97/0.96/0.95]  psi 4.5: recall 0.922 rows 8722 clusters 17.6
+    VC + SC frozen                     10075/19875/40336/77085      [1.26/1.49/1.83/2.48]  psi 4.5: recall 0.911 rows 11194 clusters 22.8
+    VC + SC running                    6987/13283/21836/30456       [0.87/1.00/0.99/0.98]  psi 4.5: recall 0.953 rows 13698 clusters 27.7
+    SC running, stream at doublings    8504/13968/22620/33122       [1.06/1.05/1.03/1.06]  psi 4.5: recall 0.953 rows 14296 clusters 29.0
+    VC + SC running, doublings         6986/13275/21834/30432       [0.87/1.00/0.99/0.98]  psi 4.5: recall 0.953 rows 13689 clusters 27.7
+    SC predictive                      8078/13958/22381/33107       [1.01/1.05/1.01/1.06]  psi 4.5: recall 0.954 rows 14428 clusters 29.3
+    SC running from 2 clusters         8332/13962/22617/33150       [1.04/1.05/1.03/1.07]  psi 4.5: recall 0.953 rows 14299 clusters 29.0
+    VC + SC predictive                 6992/13283/21836/30428       [0.88/1.00/0.99/0.98]  psi 4.5: recall 0.953 rows 13698 clusters 27.7
+    SC, moments of sure direct reads   9704/17851/32499/51206       [1.21/1.34/1.47/1.65]  psi 4.5: recall 0.938 rows 14085 clusters 28.6
+    VC + SC, sure direct reads         7767/15764/26586/32796       [0.97/1.18/1.20/1.05]  psi 4.5: recall 0.942 rows 13635 clusters 27.3
+    VC16: 16-row centre                7807/12524/27492/46716       [0.98/0.94/1.25/1.50]  psi 4.5: recall 0.936 rows 9695 clusters 19.7
+    VC64: 64-row centre                7779/13669/25533/34836       [0.97/1.02/1.16/1.12]  psi 4.5: recall 0.921 rows 9157 clusters 18.9
+    VC64 + SC frozen                   10413/20592/45940/77870      [1.30/1.54/2.08/2.50]  psi 4.5: recall 0.908 rows 11203 clusters 22.6
+    VC64 + SC running                  7378/14306/24379/34232       [0.92/1.07/1.10/1.10]  psi 4.5: recall 0.949 rows 14007 clusters 28.0
+    visible moments (oracle)           7421/11845/19360/25645       [0.93/0.89/0.88/0.82]  psi 4.5: recall 0.991 rows 26274 clusters 57.8
+
+region-60 (rows to recall 0.9/0.95/0.98/0.99; in brackets over mu+3sigma)
+  order alone
+    oracle (hits per row)              3535/4249/4742/4927          [0.55/0.44/0.37/0.32]
+    mu+z(1,v)sigma [f528836]           6842/9935/12882/15423        [1.07/1.02/0.99/0.99]
+    mu+3sigma                          6370/9757/12963/15597        [1.00/1.00/1.00/1.00]
+    SC frozen [d999606]                6508/9545/12870/15461        [1.02/0.98/0.99/0.99]
+    SC frozen order, plain stop        6508/9545/12870/15461        [1.02/0.98/0.99/0.99]
+    mu+3sigma order, SC stop           6370/9757/12963/15597        [1.00/1.00/1.00/1.00]
+    SC running                         6495/9585/12913/15525        [1.02/0.98/1.00/1.00]
+    VC: muv+3sigma                     6126/9144/12900/14944        [0.96/0.94/1.00/0.96]
+    VC+radius                          6243/9169/12761/14982        [0.98/0.94/0.98/0.96]
+    VC + SC frozen                     6265/9157/12895/14901        [0.98/0.94/0.99/0.96]
+    VC + SC running                    6147/9106/12928/14904        [0.96/0.93/1.00/0.96]
+    SC running, stream at doublings    6512/9587/12915/15523        [1.02/0.98/1.00/1.00]
+    VC + SC running, doublings         6147/9106/12928/14903        [0.96/0.93/1.00/0.96]
+    SC predictive                      6495/9585/12913/15525        [1.02/0.98/1.00/1.00]
+    SC running from 2 clusters         6495/9585/12913/15525        [1.02/0.98/1.00/1.00]
+    VC + SC predictive                 6147/9106/12928/14904        [0.96/0.93/1.00/0.96]
+    SC, moments of sure direct reads   6495/9545/12863/15465        [1.02/0.98/0.99/0.99]
+    VC + SC, sure direct reads         6205/9060/12882/14887        [0.97/0.93/0.99/0.95]
+    VC16: 16-row centre                7064/11097/15705/17775       [1.11/1.14/1.21/1.14]
+    VC64: 64-row centre                6401/9882/13779/16417        [1.00/1.01/1.06/1.05]
+    VC64 + SC frozen                   6482/9766/13769/16718        [1.02/1.00/1.06/1.07]
+    VC64 + SC running                  6377/9710/13809/16736        [1.00/1.00/1.07/1.07]
+    visible moments (oracle)           6031/8842/12264/13956        [0.95/0.91/0.95/0.89]
+  with the stop
+    mu+z(1,v)sigma [f528836]           10145/17950/38400/69171      [1.13/0.97/0.98/1.01]  psi 4.5: recall 0.911 rows 11135 clusters 8.9
+    mu+3sigma                          8972/18526/39123/68186       [1.00/1.00/1.00/1.00]  psi 4.5: recall 0.909 rows 9604 clusters 8.3
+    SC frozen [d999606]                10040/20036/38509/69947      [1.12/1.08/0.98/1.03]  psi 4.5: recall 0.934 rows 14586 clusters 12.3
+    SC frozen order, plain stop        9119/18167/37720/66205       [1.02/0.98/0.96/0.97]  psi 4.5: recall 0.906 rows 9540 clusters 8.2
+    mu+3sigma order, SC stop           10254/20258/39298/70564      [1.14/1.09/1.00/1.03]  psi 4.5: recall 0.934 rows 14796 clusters 12.5
+    SC running                         9378/19791/36617/60066       [1.05/1.07/0.94/0.88]  psi 4.5: recall 0.938 rows 15553 clusters 13.2
+    VC: muv+3sigma                     9067/16914/36366/64838       [1.01/0.91/0.93/0.95]  psi 4.5: recall 0.912 rows 9891 clusters 8.3
+    VC+radius                          8952/17362/38430/69096       [1.00/0.94/0.98/1.01]  psi 4.5: recall 0.911 rows 9662 clusters 8.2
+    VC + SC frozen                     9995/20249/40092/55795       [1.11/1.09/1.02/0.82]  psi 4.5: recall 0.935 rows 14512 clusters 12.2
+    VC + SC running                    10157/19359/36483/57990      [1.13/1.04/0.93/0.85]  psi 4.5: recall 0.939 rows 15298 clusters 13.0
+    SC running, stream at doublings    9381/19790/36600/60049       [1.05/1.07/0.94/0.88]  psi 4.5: recall 0.938 rows 15571 clusters 13.2
+    VC + SC running, doublings         10155/19351/36482/58060      [1.13/1.04/0.93/0.85]  psi 4.5: recall 0.939 rows 15288 clusters 13.0
+    SC predictive                      9304/20764/37791/60150       [1.04/1.12/0.97/0.88]  psi 4.5: recall 0.935 rows 15616 clusters 13.3
+    SC running from 2 clusters         9553/20689/37605/60066       [1.06/1.12/0.96/0.88]  psi 4.5: recall 0.935 rows 15539 clusters 13.2
+    VC + SC predictive                 10207/19611/37321/57990      [1.14/1.06/0.95/0.85]  psi 4.5: recall 0.939 rows 15291 clusters 13.0
+    SC, moments of sure direct reads   9986/19742/39379/59035       [1.11/1.07/1.01/0.87]  psi 4.5: recall 0.935 rows 14625 clusters 12.4
+    VC + SC, sure direct reads         10067/20380/39299/57824      [1.12/1.10/1.00/0.85]  psi 4.5: recall 0.935 rows 14486 clusters 12.2
+    VC16: 16-row centre                10169/21570/39753/74082      [1.13/1.16/1.02/1.09]  psi 4.5: recall 0.901 rows 10245 clusters 8.6
+    VC64: 64-row centre                9378/17984/35938/65044       [1.05/0.97/0.92/0.95]  psi 4.5: recall 0.906 rows 9853 clusters 8.3
+    VC64 + SC frozen                   9463/20250/37254/70459       [1.05/1.09/0.95/1.03]  psi 4.5: recall 0.934 rows 14208 clusters 11.9
+    VC64 + SC running                  10016/19026/37576/69094      [1.12/1.03/0.96/1.01]  psi 4.5: recall 0.943 rows 16305 clusters 13.7
+    visible moments (oracle)           9919/19228/43071/55870       [1.11/1.04/1.10/0.82]  psi 4.5: recall 0.969 rows 28991 clusters 24.8
+
+meanq-top-25 (rows to recall 0.9/0.95/0.98/0.99; in brackets over mu+3sigma)
+  order alone
+    oracle (hits per row)              2305/2647/2859/2932          [0.43/0.35/0.31/0.29]
+    mu+z(1,v)sigma [f528836]           6016/8273/10921/13755        [1.12/1.11/1.18/1.34]
+    mu+3sigma                          5378/7457/9258/10258         [1.00/1.00/1.00/1.00]
+    SC frozen [d999606]                5408/7545/9336/10272         [1.01/1.01/1.01/1.00]
+    SC frozen order, plain stop        5408/7545/9336/10272         [1.01/1.01/1.01/1.00]
+    mu+3sigma order, SC stop           5378/7457/9258/10258         [1.00/1.00/1.00/1.00]
+    SC running                         5255/7454/9282/10183         [0.98/1.00/1.00/0.99]
+    VC: muv+3sigma                     5556/7420/9469/10921         [1.03/1.00/1.02/1.06]
+    VC+radius                          5192/7019/9665/10892         [0.97/0.94/1.04/1.06]
+    VC + SC frozen                     5563/7462/9502/11119         [1.03/1.00/1.03/1.08]
+    VC + SC running                    5565/7454/9557/10897         [1.03/1.00/1.03/1.06]
+    SC running, stream at doublings    5255/7454/9276/10164         [0.98/1.00/1.00/0.99]
+    VC + SC running, doublings         5565/7450/9578/10887         [1.03/1.00/1.03/1.06]
+    SC predictive                      5256/7455/9283/10165         [0.98/1.00/1.00/0.99]
+    SC running from 2 clusters         5255/7454/9282/10183         [0.98/1.00/1.00/0.99]
+    VC + SC predictive                 5565/7454/9557/10897         [1.03/1.00/1.03/1.06]
+    SC, moments of sure direct reads   5367/7569/9358/10302         [1.00/1.02/1.01/1.00]
+    VC + SC, sure direct reads         5569/7457/9451/11041         [1.04/1.00/1.02/1.08]
+    VC16: 16-row centre                5752/7459/9808/12325         [1.07/1.00/1.06/1.20]
+    VC64: 64-row centre                5639/7253/9735/11463         [1.05/0.97/1.05/1.12]
+    VC64 + SC frozen                   5505/7220/9601/11444         [1.02/0.97/1.04/1.12]
+    VC64 + SC running                  5533/7241/9657/11400         [1.03/0.97/1.04/1.11]
+    visible moments (oracle)           4810/6090/7539/9085          [0.89/0.82/0.81/0.89]
+  with the stop
+    mu+z(1,v)sigma [f528836]           6661/12876/30127/58116       [1.24/1.29/1.25/1.33]  psi 4.5: recall 0.922 rows 8276 clusters 17.3
+    mu+3sigma                          5389/9977/24096/43558        [1.00/1.00/1.00/1.00]  psi 4.5: recall 0.913 rows 6034 clusters 16.8
+    SC frozen [d999606]                5926/12382/27494/57917       [1.10/1.24/1.14/1.33]  psi 4.5: recall 0.928 rows 8609 clusters 20.1
+    SC frozen order, plain stop        5285/10022/23957/42660       [0.98/1.00/0.99/0.98]  psi 4.5: recall 0.914 rows 5946 clusters 16.7
+    mu+3sigma order, SC stop           6131/12443/27532/59133       [1.14/1.25/1.14/1.36]  psi 4.5: recall 0.929 rows 8923 clusters 20.4
+    SC running                         5016/9677/23009/41590        [0.93/0.97/0.95/0.95]  psi 4.5: recall 0.951 rows 9771 clusters 24.0
+    VC: muv+3sigma                     4656/9376/20229/31504        [0.86/0.94/0.84/0.72]  psi 4.5: recall 0.948 rows 8961 clusters 32.3
+    VC+radius                          4810/9867/21987/40136        [0.89/0.99/0.91/0.92]  psi 4.5: recall 0.937 rows 7408 clusters 22.7
+    VC + SC frozen                     5498/9860/22912/48469        [1.02/0.99/0.95/1.11]  psi 4.5: recall 0.940 rows 7851 clusters 28.8
+    VC + SC running                    4821/8792/20337/31748        [0.89/0.88/0.84/0.73]  psi 4.5: recall 0.950 rows 8792 clusters 30.5
+    SC running, stream at doublings    5015/9677/23010/41570        [0.93/0.97/0.95/0.95]  psi 4.5: recall 0.951 rows 9771 clusters 23.9
+    VC + SC running, doublings         4818/8801/20339/31748        [0.89/0.88/0.84/0.73]  psi 4.5: recall 0.950 rows 8801 clusters 30.6
+    SC predictive                      5053/9624/21310/41618        [0.94/0.96/0.88/0.96]  psi 4.5: recall 0.953 rows 9898 clusters 24.3
+    SC running from 2 clusters         5260/9683/23007/41591        [0.98/0.97/0.95/0.95]  psi 4.5: recall 0.951 rows 9771 clusters 24.0
+    VC + SC predictive                 4766/8786/20338/31749        [0.88/0.88/0.84/0.73]  psi 4.5: recall 0.950 rows 8786 clusters 30.5
+    SC, moments of sure direct reads   5103/11604/22993/42083       [0.95/1.16/0.95/0.97]  psi 4.5: recall 0.942 rows 9794 clusters 24.8
+    VC + SC, sure direct reads         5249/9798/18598/42783        [0.97/0.98/0.77/0.98]  psi 4.5: recall 0.933 rows 7135 clusters 26.6
+    VC16: 16-row centre                4974/9824/22519/35275        [0.92/0.98/0.93/0.81]  psi 4.5: recall 0.949 rows 9579 clusters 33.6
+    VC64: 64-row centre                4691/9141/21433/31795        [0.87/0.92/0.89/0.73]  psi 4.5: recall 0.950 rows 9141 clusters 32.7
+    VC64 + SC frozen                   5516/9956/22796/46858        [1.02/1.00/0.95/1.08]  psi 4.5: recall 0.938 rows 7858 clusters 29.1
+    VC64 + SC running                  4812/10236/20587/31804       [0.89/1.03/0.85/0.73]  psi 4.5: recall 0.945 rows 9095 clusters 31.5
+    visible moments (oracle)           4270/8510/16247/24099        [0.79/0.85/0.67/0.55]  psi 4.5: recall 0.977 rows 13891 clusters 41.6
+
+meanq-bottom-25 (rows to recall 0.9/0.95/0.98/0.99; in brackets over mu+3sigma)
+  order alone
+    oracle (hits per row)              1851/2141/2318/2390          [0.40/0.41/0.40/0.36]
+    mu+z(1,v)sigma [f528836]           3940/4772/5556/6602          [0.86/0.92/0.97/1.00]
+    mu+3sigma                          4576/5174/5724/6628          [1.00/1.00/1.00/1.00]
+    SC frozen [d999606]                4540/5142/5692/6596          [0.99/0.99/0.99/1.00]
+    SC frozen order, plain stop        4540/5142/5692/6596          [0.99/0.99/0.99/1.00]
+    mu+3sigma order, SC stop           4576/5174/5724/6628          [1.00/1.00/1.00/1.00]
+    SC running                         4463/5168/5721/6790          [0.98/1.00/1.00/1.02]
+    VC: muv+3sigma                     4189/4977/5531/6082          [0.92/0.96/0.97/0.92]
+    VC+radius                          3829/4743/5568/6211          [0.84/0.92/0.97/0.94]
+    VC + SC frozen                     4241/5080/5655/6206          [0.93/0.98/0.99/0.94]
+    VC + SC running                    4274/5020/5610/6186          [0.93/0.97/0.98/0.93]
+    SC running, stream at doublings    4460/5163/5709/6780          [0.97/1.00/1.00/1.02]
+    VC + SC running, doublings         4274/5020/5610/6186          [0.93/0.97/0.98/0.93]
+    SC predictive                      4505/5173/5720/6795          [0.98/1.00/1.00/1.03]
+    SC running from 2 clusters         4503/5170/5723/6792          [0.98/1.00/1.00/1.02]
+    VC + SC predictive                 4275/5020/5610/6186          [0.93/0.97/0.98/0.93]
+    SC, moments of sure direct reads   4462/5193/5756/6812          [0.98/1.00/1.01/1.03]
+    VC + SC, sure direct reads         4254/5067/5663/6227          [0.93/0.98/0.99/0.94]
+    VC16: 16-row centre                4694/5448/6345/6996          [1.03/1.05/1.11/1.06]
+    VC64: 64-row centre                4425/5260/5841/6595          [0.97/1.02/1.02/1.00]
+    VC64 + SC frozen                   4466/5297/5880/6638          [0.98/1.02/1.03/1.00]
+    VC64 + SC running                  4397/5246/5862/6514          [0.96/1.01/1.02/0.98]
+    visible moments (oracle)           3353/4333/5343/5956          [0.73/0.84/0.93/0.90]
+  with the stop
+    mu+z(1,v)sigma [f528836]           10667/16988/31875/43616      [1.28/1.05/1.18/1.16]  psi 4.5: recall 0.964 rows 24230 clusters 78.9
+    mu+3sigma                          8351/16253/26988/37574       [1.00/1.00/1.00/1.00]  psi 4.5: recall 0.956 rows 18335 clusters 84.6
+    SC frozen [d999606]                8728/11804/25237/39603       [1.05/0.73/0.94/1.05]  psi 4.5: recall 0.975 rows 19143 clusters 86.2
+    SC frozen order, plain stop        8386/16498/26984/37542       [1.00/1.02/1.00/1.00]  psi 4.5: recall 0.956 rows 18484 clusters 85.1
+    mu+3sigma order, SC stop           8799/11932/25182/39522       [1.05/0.73/0.93/1.05]  psi 4.5: recall 0.975 rows 19042 clusters 86.1
+    SC running                         4304/7734/16469/23849        [0.52/0.48/0.61/0.63]  psi 4.5: recall 0.969 rows 9857 clusters 52.0
+    VC: muv+3sigma                     4613/10206/17228/33554       [0.55/0.63/0.64/0.89]  psi 4.5: recall 0.936 rows 8075 clusters 35.0
+    VC+radius                          4713/9370/17411/30921        [0.56/0.58/0.65/0.82]  psi 4.5: recall 0.949 rows 9152 clusters 34.7
+    VC + SC frozen                     4400/7653/15062/26127        [0.53/0.47/0.56/0.70]  psi 4.5: recall 0.971 rows 10361 clusters 38.7
+    VC + SC running                    4015/6950/15597/21559        [0.48/0.43/0.58/0.57]  psi 4.5: recall 0.965 rows 8535 clusters 32.5
+    SC running, stream at doublings    4303/7736/16459/23677        [0.52/0.48/0.61/0.63]  psi 4.5: recall 0.969 rows 9863 clusters 52.0
+    VC + SC running, doublings         4035/6995/15609/21588        [0.48/0.43/0.58/0.57]  psi 4.5: recall 0.965 rows 8533 clusters 32.5
+    SC predictive                      4460/8575/16172/23670        [0.53/0.53/0.60/0.63]  psi 4.5: recall 0.962 rows 9928 clusters 52.5
+    SC running from 2 clusters         4444/8575/16468/23849        [0.53/0.53/0.61/0.63]  psi 4.5: recall 0.961 rows 9816 clusters 52.0
+    VC + SC predictive                 4162/7768/15584/21546        [0.50/0.48/0.58/0.57]  psi 4.5: recall 0.957 rows 8477 clusters 32.5
+    SC, moments of sure direct reads   4342/7262/13682/23273        [0.52/0.45/0.51/0.62]  psi 4.5: recall 0.966 rows 8627 clusters 46.0
+    VC + SC, sure direct reads         4278/6731/15364/23752        [0.51/0.41/0.57/0.63]  psi 4.5: recall 0.971 rows 9734 clusters 35.1
+    VC16: 16-row centre                4866/10581/21774/33368       [0.58/0.65/0.81/0.89]  psi 4.5: recall 0.942 rows 8578 clusters 36.0
+    VC64: 64-row centre                4297/8876/19181/32805        [0.51/0.55/0.71/0.87]  psi 4.5: recall 0.947 rows 8242 clusters 35.1
+    VC64 + SC frozen                   4672/8494/16693/25541        [0.56/0.52/0.62/0.68]  psi 4.5: recall 0.968 rows 10673 clusters 39.2
+    VC64 + SC running                  4011/7296/17751/25920        [0.48/0.45/0.66/0.69]  psi 4.5: recall 0.964 rows 8886 clusters 33.0
+    visible moments (oracle)           3476/7481/14492/26008        [0.42/0.46/0.54/0.69]  psi 4.5: recall 0.981 rows 14726 clusters 41.4
+
+bottom-25 (rows to recall 0.9/0.95/0.98/0.99; in brackets over mu+3sigma)
+  order alone
+    oracle (hits per row)              495/523/539/545              [0.59/0.59/0.58/0.58]
+    mu+z(1,v)sigma [f528836]           833/887/931/937              [1.00/1.00/1.00/1.00]
+    mu+3sigma                          834/887/928/940              [1.00/1.00/1.00/1.00]
+    SC frozen [d999606]                707/737/756/764              [0.85/0.83/0.81/0.81]
+    SC frozen order, plain stop        707/737/756/764              [0.85/0.83/0.81/0.81]
+    mu+3sigma order, SC stop           834/887/928/940              [1.00/1.00/1.00/1.00]
+    SC running                         707/737/756/764              [0.85/0.83/0.81/0.81]
+    VC: muv+3sigma                     694/724/742/748              [0.83/0.82/0.80/0.80]
+    VC+radius                          702/732/751/757              [0.84/0.83/0.81/0.81]
+    VC + SC frozen                     637/669/690/697              [0.76/0.75/0.74/0.74]
+    VC + SC running                    637/669/690/697              [0.76/0.75/0.74/0.74]
+    SC running, stream at doublings    707/737/756/764              [0.85/0.83/0.81/0.81]
+    VC + SC running, doublings         637/669/690/697              [0.76/0.75/0.74/0.74]
+    SC predictive                      800/830/849/855              [0.96/0.94/0.91/0.91]
+    SC running from 2 clusters         800/830/849/855              [0.96/0.94/0.91/0.91]
+    VC + SC predictive                 694/724/742/748              [0.83/0.82/0.80/0.80]
+    SC, moments of sure direct reads   707/737/756/764              [0.85/0.83/0.81/0.81]
+    VC + SC, sure direct reads         637/669/690/697              [0.76/0.75/0.74/0.74]
+    VC16: 16-row centre                738/777/799/806              [0.88/0.88/0.86/0.86]
+    VC64: 64-row centre                701/733/752/773              [0.84/0.83/0.81/0.82]
+    VC64 + SC frozen                   645/681/700/706              [0.77/0.77/0.75/0.75]
+    VC64 + SC running                  645/681/700/706              [0.77/0.77/0.75/0.75]
+    visible moments (oracle)           548/581/600/607              [0.66/0.66/0.65/0.65]
+  with the stop
+    mu+z(1,v)sigma [f528836]           <2989/<2989/<2989/<2989      [1.03/1.03/1.03/1.03]  psi 4.5: recall 1.000 rows 100611 clusters 195.5
+    mu+3sigma                          <2912/<2912/<2912/<2912      [1.00/1.00/1.00/1.00]  psi 4.5: recall 1.000 rows 99476 clusters 196.2
+    SC frozen [d999606]                700/778/851/876              [0.24/0.27/0.29/0.30]  psi 4.5: recall 1.000 rows 9406 clusters 18.0
+    SC frozen order, plain stop        <2101/<2101/<2101/<2101      [0.72/0.72/0.72/0.72]  psi 4.5: recall 1.000 rows 129056 clusters 255.8
+    mu+3sigma order, SC stop           823/944/1050/1086            [0.28/0.32/0.36/0.37]  psi 4.5: recall 1.000 rows 10153 clusters 19.5
+    SC running                         702/780/860/887              [0.24/0.27/0.30/0.30]  psi 4.5: recall 1.000 rows 10712 clusters 20.7
+    VC: muv+3sigma                     699/919/1051/1095            [0.24/0.32/0.36/0.38]  psi 4.5: recall 1.000 rows 43235 clusters 84.3
+    VC+radius                          683/979/1166/1228            [0.23/0.34/0.40/0.42]  psi 4.5: recall 1.000 rows 44757 clusters 87.3
+    VC + SC frozen                     635/716/780/801              [0.22/0.25/0.27/0.28]  psi 4.5: recall 1.000 rows 7924 clusters 15.0
+    VC + SC running                    635/710/767/786              [0.22/0.24/0.26/0.27]  psi 4.5: recall 1.000 rows 9055 clusters 17.2
+    SC running, stream at doublings    702/780/860/887              [0.24/0.27/0.30/0.30]  psi 4.5: recall 1.000 rows 10712 clusters 20.7
+    VC + SC running, doublings         635/710/767/786              [0.22/0.24/0.26/0.27]  psi 4.5: recall 1.000 rows 9055 clusters 17.2
+    SC predictive                      1038/1086/1174/1205          [0.36/0.37/0.40/0.41]  psi 4.5: recall 1.000 rows 10748 clusters 20.7
+    SC running from 2 clusters         1038/1086/1174/1205          [0.36/0.37/0.40/0.41]  psi 4.5: recall 1.000 rows 10725 clusters 20.7
+    VC + SC predictive                 759/841/948/1024             [0.26/0.29/0.33/0.35]  psi 4.5: recall 1.000 rows 9066 clusters 17.2
+    SC, moments of sure direct reads   700/778/851/876              [0.24/0.27/0.29/0.30]  psi 4.5: recall 1.000 rows 9352 clusters 17.9
+    VC + SC, sure direct reads         635/716/780/801              [0.22/0.25/0.27/0.28]  psi 4.5: recall 1.000 rows 7859 clusters 14.9
+    VC16: 16-row centre                890/1080/1194/1232           [0.31/0.37/0.41/0.42]  psi 4.5: recall 1.000 rows 43635 clusters 85.1
+    VC64: 64-row centre                729/971/1117/1165            [0.25/0.33/0.38/0.40]  psi 4.5: recall 1.000 rows 43698 clusters 85.3
+    VC64 + SC frozen                   642/728/779/797              [0.22/0.25/0.27/0.27]  psi 4.5: recall 1.000 rows 8281 clusters 15.7
+    VC64 + SC running                  641/725/775/792              [0.22/0.25/0.27/0.27]  psi 4.5: recall 1.000 rows 9228 clusters 17.6
+    visible moments (oracle)           546/594/699/734              [0.19/0.20/0.24/0.25]  psi 4.5: recall 1.000 rows 11221 clusters 21.7
+
+bottom-1 (rows to recall 0.9/0.95/0.98/0.99; in brackets over mu+3sigma)
+  order alone
+    oracle (hits per row)              24/27/30/31                  [0.29/0.31/0.33/0.34]
+    mu+z(1,v)sigma [f528836]           68/72/74/76                  [0.82/0.83/0.82/0.84]
+    mu+3sigma                          83/87/90/90                  [1.00/1.00/1.00/1.00]
+    SC frozen [d999606]                72/76/79/80                  [0.87/0.87/0.88/0.89]
+    SC frozen order, plain stop        72/76/79/80                  [0.87/0.87/0.88/0.89]
+    mu+3sigma order, SC stop           83/87/90/90                  [1.00/1.00/1.00/1.00]
+    SC running                         64/67/69/69                  [0.77/0.77/0.77/0.77]
+    VC: muv+3sigma                     61/65/68/69                  [0.73/0.75/0.76/0.77]
+    VC+radius                          60/63/66/67                  [0.72/0.72/0.73/0.74]
+    VC + SC frozen                     59/63/65/66                  [0.71/0.72/0.72/0.73]
+    VC + SC running                    58/60/63/63                  [0.70/0.69/0.70/0.70]
+    SC running, stream at doublings    64/67/69/69                  [0.77/0.77/0.77/0.77]
+    VC + SC running, doublings         58/60/63/63                  [0.70/0.69/0.70/0.70]
+    SC predictive                      70/73/75/76                  [0.84/0.84/0.83/0.84]
+    SC running from 2 clusters         71/74/76/76                  [0.86/0.85/0.84/0.84]
+    VC + SC predictive                 60/63/65/66                  [0.72/0.72/0.72/0.73]
+    SC, moments of sure direct reads   64/67/69/69                  [0.77/0.77/0.77/0.77]
+    VC + SC, sure direct reads         58/60/63/63                  [0.70/0.69/0.70/0.70]
+    VC16: 16-row centre                61/64/67/68                  [0.73/0.74/0.74/0.76]
+    VC64: 64-row centre                61/65/68/69                  [0.73/0.75/0.76/0.77]
+    VC64 + SC frozen                   59/63/65/66                  [0.71/0.72/0.72/0.73]
+    VC64 + SC running                  58/60/63/63                  [0.70/0.69/0.70/0.70]
+    visible moments (oracle)           58/60/63/64                  [0.70/0.69/0.70/0.71]
+  with the stop
+    mu+z(1,v)sigma [f528836]           <1221/<1221/<1221/<1221      [0.90/0.90/0.90/0.90]  psi 4.5: recall 1.000 rows 8797 clusters 423.3
+    mu+3sigma                          <1350/<1350/<1350/<1350      [1.00/1.00/1.00/1.00]  psi 4.5: recall 1.000 rows 8698 clusters 423.2
+    SC frozen [d999606]                <940/<940/1627/2027          [0.70/0.70/1.21/1.50]  psi 4.5: recall 1.000 rows 6270 clusters 304.5
+    SC frozen order, plain stop        <1363/<1363/<1363/<1363      [1.01/1.01/1.01/1.01]  psi 4.5: recall 1.000 rows 9789 clusters 471.0
+    mu+3sigma order, SC stop           <947/<947/1355/1605          [0.70/0.70/1.00/1.19]  psi 4.5: recall 1.000 rows 6323 clusters 306.8
+    SC running                         66/71/79/83                  [0.05/0.05/0.06/0.06]  psi 4.5: recall 1.000 rows 328 clusters 15.5
+    VC: muv+3sigma                     <59/66/72/74                 [0.04/0.05/0.05/0.05]  psi 4.5: recall 1.000 rows 2426 clusters 115.4
+    VC+radius                          <58/67/73/75                 [0.04/0.05/0.05/0.06]  psi 4.5: recall 1.000 rows 2434 clusters 115.0
+    VC + SC frozen                     <58/64/107/142               [0.04/0.05/0.08/0.11]  psi 4.5: recall 1.000 rows 1845 clusters 88.7
+    VC + SC running                    <57/60/65/67                 [0.04/0.04/0.05/0.05]  psi 4.5: recall 1.000 rows 209 clusters 10.0
+    SC running, stream at doublings    66/71/79/83                  [0.05/0.05/0.06/0.06]  psi 4.5: recall 1.000 rows 328 clusters 15.5
+    VC + SC running, doublings         <57/60/65/67                 [0.04/0.04/0.05/0.05]  psi 4.5: recall 1.000 rows 209 clusters 10.0
+    SC predictive                      85/89/95/101                 [0.06/0.07/0.07/0.07]  psi 4.5: recall 1.000 rows 353 clusters 16.9
+    SC running from 2 clusters         85/89/95/101                 [0.06/0.07/0.07/0.07]  psi 4.5: recall 1.000 rows 335 clusters 15.9
+    VC + SC predictive                 <58/63/74/80                 [0.04/0.05/0.05/0.06]  psi 4.5: recall 1.000 rows 218 clusters 10.5
+    SC, moments of sure direct reads   66/71/79/83                  [0.05/0.05/0.06/0.06]  psi 4.5: recall 1.000 rows 328 clusters 15.5
+    VC + SC, sure direct reads         <57/60/65/67                 [0.04/0.04/0.05/0.05]  psi 4.5: recall 1.000 rows 209 clusters 10.0
+    VC16: 16-row centre                61/69/75/76                  [0.05/0.05/0.06/0.06]  psi 4.5: recall 1.000 rows 2428 clusters 115.6
+    VC64: 64-row centre                <59/66/72/74                 [0.04/0.05/0.05/0.05]  psi 4.5: recall 1.000 rows 2426 clusters 115.4
+    VC64 + SC frozen                   <58/64/107/142               [0.04/0.05/0.08/0.11]  psi 4.5: recall 1.000 rows 1845 clusters 88.7
+    VC64 + SC running                  <57/60/65/67                 [0.04/0.04/0.05/0.05]  psi 4.5: recall 1.000 rows 209 clusters 10.0
+    visible moments (oracle)           58/61/65/67                  [0.04/0.05/0.05/0.05]  psi 4.5: recall 1.000 rows 257 clusters 12.1
+
+top-25 (rows to recall 0.9/0.95/0.98/0.99; in brackets over mu+3sigma)
+  order alone
+    oracle (hits per row)              1332/1591/1769/1839          [0.58/0.50/0.43/0.39]
+    mu+z(1,v)sigma [f528836]           2289/3174/4172/4745          [1.00/0.99/1.01/1.02]
+    mu+3sigma                          2285/3190/4146/4662          [1.00/1.00/1.00/1.00]
+    SC frozen [d999606]                2290/3139/4075/4601          [1.00/0.98/0.98/0.99]
+    SC frozen order, plain stop        2290/3139/4075/4601          [1.00/0.98/0.98/0.99]
+    mu+3sigma order, SC stop           2285/3190/4146/4662          [1.00/1.00/1.00/1.00]
+    SC running                         2278/3186/4132/4650          [1.00/1.00/1.00/1.00]
+    VC: muv+3sigma                     2348/3251/4019/4600          [1.03/1.02/0.97/0.99]
+    VC+radius                          2342/3095/3975/4568          [1.02/0.97/0.96/0.98]
+    VC + SC frozen                     2204/3040/3834/4513          [0.96/0.95/0.92/0.97]
+    VC + SC running                    2223/3046/3892/4560          [0.97/0.95/0.94/0.98]
+    SC running, stream at doublings    2281/3186/4132/4650          [1.00/1.00/1.00/1.00]
+    VC + SC running, doublings         2223/3046/3892/4560          [0.97/0.95/0.94/0.98]
+    SC predictive                      2276/3184/4130/4648          [1.00/1.00/1.00/1.00]
+    SC running from 2 clusters         2276/3184/4130/4648          [1.00/1.00/1.00/1.00]
+    VC + SC predictive                 2228/3051/3897/4565          [0.98/0.96/0.94/0.98]
+    SC, moments of sure direct reads   2290/3142/4068/4594          [1.00/0.98/0.98/0.99]
+    VC + SC, sure direct reads         2204/3037/3828/4507          [0.96/0.95/0.92/0.97]
+    VC16: 16-row centre                2446/3402/4402/4832          [1.07/1.07/1.06/1.04]
+    VC64: 64-row centre                2355/3441/4241/4648          [1.03/1.08/1.02/1.00]
+    VC64 + SC frozen                   2223/3197/3958/4373          [0.97/1.00/0.95/0.94]
+    VC64 + SC running                  2249/3284/3943/4411          [0.98/1.03/0.95/0.95]
+    visible moments (oracle)           1884/2610/3450/3792          [0.82/0.82/0.83/0.81]
+  with the stop
+    mu+z(1,v)sigma [f528836]           3530/6593/12188/23585        [1.03/0.98/0.99/1.03]  psi 4.5: recall 0.888 rows 2927 clusters 5.5
+    mu+3sigma                          3440/6761/12359/23007        [1.00/1.00/1.00/1.00]  psi 4.5: recall 0.887 rows 2834 clusters 5.4
+    SC frozen [d999606]                3279/7377/13685/29755        [0.95/1.09/1.11/1.29]  psi 4.5: recall 0.826 rows 1734 clusters 3.4
+    SC frozen order, plain stop        3564/6746/12368/23283        [1.04/1.00/1.00/1.01]  psi 4.5: recall 0.882 rows 2804 clusters 5.4
+    mu+3sigma order, SC stop           3241/7767/13772/30009        [0.94/1.15/1.11/1.30]  psi 4.5: recall 0.827 rows 1779 clusters 3.5
+    SC running                         2711/5476/10241/17067        [0.79/0.81/0.83/0.74]  psi 4.5: recall 0.822 rows 1559 clusters 3.0
+    VC: muv+3sigma                     3357/6604/13066/25032        [0.98/0.98/1.06/1.09]  psi 4.5: recall 0.982 rows 13638 clusters 26.6
+    VC+radius                          3368/6337/11325/24354        [0.98/0.94/0.92/1.06]  psi 4.5: recall 0.980 rows 11325 clusters 22.1
+    VC + SC frozen                     3194/8392/16873/33393        [0.93/1.24/1.37/1.45]  psi 4.5: recall 0.841 rows 1747 clusters 3.4
+    VC + SC running                    2788/4869/10239/17882        [0.81/0.72/0.83/0.78]  psi 4.5: recall 0.835 rows 1587 clusters 3.1
+    SC running, stream at doublings    2714/5476/10095/16109        [0.79/0.81/0.82/0.70]  psi 4.5: recall 0.822 rows 1559 clusters 3.0
+    VC + SC running, doublings         2781/4868/10229/17872        [0.81/0.72/0.83/0.78]  psi 4.5: recall 0.835 rows 1587 clusters 3.1
+    SC predictive                      2659/5193/9780/17082         [0.77/0.77/0.79/0.74]  psi 4.5: recall 0.820 rows 1570 clusters 3.1
+    SC running from 2 clusters         2677/5166/9757/17068         [0.78/0.76/0.79/0.74]  psi 4.5: recall 0.820 rows 1567 clusters 3.1
+    VC + SC predictive                 2681/4372/9460/17886         [0.78/0.65/0.77/0.78]  psi 4.5: recall 0.845 rows 1640 clusters 3.2
+    SC, moments of sure direct reads   3250/7051/12020/27103        [0.94/1.04/0.97/1.18]  psi 4.5: recall 0.826 rows 1713 clusters 3.4
+    VC + SC, sure direct reads         3206/7812/14309/29529        [0.93/1.16/1.16/1.28]  psi 4.5: recall 0.839 rows 1740 clusters 3.4
+    VC16: 16-row centre                3755/7058/13482/23591        [1.09/1.04/1.09/1.03]  psi 4.5: recall 0.981 rows 13714 clusters 26.7
+    VC64: 64-row centre                3634/6770/13203/25991        [1.06/1.00/1.07/1.13]  psi 4.5: recall 0.983 rows 13994 clusters 27.2
+    VC64 + SC frozen                   3324/7588/15221/31302        [0.97/1.12/1.23/1.36]  psi 4.5: recall 0.831 rows 1605 clusters 3.1
+    VC64 + SC running                  2983/5147/10451/14110        [0.87/0.76/0.85/0.61]  psi 4.5: recall 0.838 rows 1622 clusters 3.1
+    visible moments (oracle)           2190/3718/9563/15057         [0.64/0.55/0.77/0.65]  psi 4.5: recall 0.863 rows 1544 clusters 3.0

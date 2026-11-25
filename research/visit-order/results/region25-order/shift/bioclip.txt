@@ -1,0 +1,160 @@
+
+== none: 4800 query-cluster pairs, 100 queries
+  shift d_c: mean +0.000 sd 0.015 (p10 -0.01 p90 +0.02); variance across queries 2%, across clusters within a query 98%
+  scale r_c: mean +1.074 sd 0.048 (p10 +1.02 p90 +1.14); variance across queries 25%, across clusters within a query 75%
+  learnt by the frozen estimate (from 1.00 clusters a query): delta p10/50/90 -0.01/-0.00/+0.01 sd 0.01; rho 1.01/1.03/1.09 sd 0.03
+    its stop multiplier delta + 4.5 rho: p10/50/90 4.54/4.64/4.89 sd 0.15
+    its stop multiplier delta + 7.0 rho: p10/50/90 7.06/7.21/7.61 sd 0.23
+  learnt from every cluster read (at the largest psi): delta sd 0.00 median +0.00; rho median 1.11 sd 0.03
+  error of a cluster's shift: against 0 0.015; against the query's frozen delta 0.017; against the query's own mean shift (the best one number can do) 0.015
+  error of a cluster's scale: against 1 0.088; against the frozen rho 0.063; against the query's own mean 0.042; against the radius ratio 0.088
+  by visible share nv/n_c:   pairs   mean d    sd d  mean|d|   mean r    sd r   mean radius ratio
+    whole                      4800  +0.000  0.015  0.010   1.074  0.048   1.000
+  clusters cut (some but not all rows visible): 0% of pairs; holding 0% of the true top ten found in these clusters
+
+== random-1: 4800 query-cluster pairs, 100 queries
+  shift d_c: mean -0.014 sd 0.221 (p10 -0.30 p90 +0.26); variance across queries 1%, across clusters within a query 99%
+  scale r_c: mean +1.040 sd 0.171 (p10 +0.83 p90 +1.26); variance across queries 2%, across clusters within a query 98%
+  learnt by the frozen estimate (from 0.03 clusters a query): delta p10/50/90 +0.00/+0.00/+0.00 sd 0.01; rho 1.00/1.00/1.00 sd 0.02
+    its stop multiplier delta + 4.5 rho: p10/50/90 4.50/4.50/4.50 sd 0.07
+    its stop multiplier delta + 7.0 rho: p10/50/90 7.00/7.00/7.00 sd 0.12
+  learnt from every cluster read (at the largest psi): delta sd 0.01 median -0.01; rho median 1.11 sd 0.03
+  error of a cluster's shift: against 0 0.221; against the query's frozen delta 0.222; against the query's own mean shift (the best one number can do) 0.219
+  error of a cluster's scale: against 1 0.175; against the frozen rho 0.176; against the query's own mean 0.169; against the radius ratio 0.175
+  by visible share nv/n_c:   pairs   mean d    sd d  mean|d|   mean r    sd r   mean radius ratio
+    under 0.1                  4800  -0.014  0.221  0.173   1.040  0.171   0.979
+  clusters cut (some but not all rows visible): 100% of pairs; holding 100% of the true top ten found in these clusters
+
+== random-25: 4800 query-cluster pairs, 100 queries
+  shift d_c: mean +0.002 sd 0.056 (p10 -0.07 p90 +0.07); variance across queries 2%, across clusters within a query 98%
+  scale r_c: mean +1.073 sd 0.063 (p10 +1.00 p90 +1.15); variance across queries 12%, across clusters within a query 88%
+  learnt by the frozen estimate (from 1.00 clusters a query): delta p10/50/90 -0.07/-0.00/+0.08 sd 0.06; rho 0.99/1.04/1.11 sd 0.05
+    its stop multiplier delta + 4.5 rho: p10/50/90 4.42/4.68/4.99 sd 0.22
+    its stop multiplier delta + 7.0 rho: p10/50/90 6.87/7.28/7.77 sd 0.35
+  learnt from every cluster read (at the largest psi): delta sd 0.00 median +0.00; rho median 1.11 sd 0.02
+  error of a cluster's shift: against 0 0.056; against the query's frozen delta 0.082; against the query's own mean shift (the best one number can do) 0.056
+  error of a cluster's scale: against 1 0.097; against the frozen rho 0.085; against the query's own mean 0.059; against the radius ratio 0.096
+  by visible share nv/n_c:   pairs   mean d    sd d  mean|d|   mean r    sd r   mean radius ratio
+    0.1 to 0.5                 4800  +0.002  0.056  0.043   1.073  0.063   0.999
+  clusters cut (some but not all rows visible): 100% of pairs; holding 100% of the true top ten found in these clusters
+
+== region-1: 1600 query-cluster pairs, 100 queries
+  shift d_c: mean -0.003 sd 0.398 (p10 -0.43 p90 +0.43); variance across queries 16%, across clusters within a query 84%
+  scale r_c: mean +1.037 sd 0.169 (p10 +0.85 p90 +1.20); variance across queries 7%, across clusters within a query 93%
+  learnt by the frozen estimate (from 0.14 clusters a query): delta p10/50/90 +0.00/+0.00/+0.00 sd 0.15; rho 1.00/1.00/1.00 sd 0.04
+    its stop multiplier delta + 4.5 rho: p10/50/90 4.50/4.50/4.50 sd 0.19
+    its stop multiplier delta + 7.0 rho: p10/50/90 7.00/7.00/7.00 sd 0.27
+  learnt from every cluster read (at the largest psi): delta sd 0.06 median -0.00; rho median 1.07 sd 0.03
+  error of a cluster's shift: against 0 0.398; against the query's frozen delta 0.411; against the query's own mean shift (the best one number can do) 0.365
+  error of a cluster's scale: against 1 0.173; against the frozen rho 0.178; against the query's own mean 0.163; against the radius ratio 0.148
+  by visible share nv/n_c:   pairs   mean d    sd d  mean|d|   mean r    sd r   mean radius ratio
+    under 0.1                   500  +0.007  0.620  0.495   1.022  0.265   0.960
+    0.1 to 0.5                  500  -0.027  0.316  0.230   1.033  0.114   0.947
+    0.5 to 0.9                  400  +0.006  0.157  0.124   1.041  0.078   0.958
+    0.9 to 1                    200  +0.014  0.035  0.027   1.073  0.072   0.985
+  clusters cut (some but not all rows visible): 100% of pairs; holding 100% of the true top ten found in these clusters
+
+== region-25: 4800 query-cluster pairs, 100 queries
+  shift d_c: mean -0.074 sd 0.483 (p10 -0.64 p90 +0.42); variance across queries 7%, across clusters within a query 93%
+  scale r_c: mean +1.044 sd 0.177 (p10 +0.84 p90 +1.22); variance across queries 9%, across clusters within a query 91%
+  learnt by the frozen estimate (from 0.41 clusters a query): delta p10/50/90 -0.46/+0.00/+0.08 sd 0.36; rho 0.91/1.00/1.05 sd 0.12
+    its stop multiplier delta + 4.5 rho: p10/50/90 3.86/4.50/4.67 sd 0.59
+    its stop multiplier delta + 7.0 rho: p10/50/90 6.18/7.00/7.35 sd 0.86
+  learnt from every cluster read (at the largest psi): delta sd 0.01 median -0.00; rho median 1.11 sd 0.03
+  error of a cluster's shift: against 0 0.489; against the query's frozen delta 0.586; against the query's own mean shift (the best one number can do) 0.465
+  error of a cluster's scale: against 1 0.182; against the frozen rho 0.217; against the query's own mean 0.169; against the radius ratio 0.159
+  by visible share nv/n_c:   pairs   mean d    sd d  mean|d|   mean r    sd r   mean radius ratio
+    under 0.1                  1445  -0.172  0.736  0.592   1.033  0.261   0.999
+    0.1 to 0.5                 1447  -0.098  0.431  0.352   1.057  0.151   0.990
+    0.5 to 0.9                 1101  +0.030  0.182  0.142   1.019  0.112   0.968
+    0.9 to 1                    790  +0.005  0.026  0.019   1.071  0.053   0.994
+    whole                        17  -0.004  0.011  0.009   1.051  0.036   1.000
+  clusters cut (some but not all rows visible): 100% of pairs; holding 97% of the true top ten found in these clusters
+
+== region-60: 4800 query-cluster pairs, 100 queries
+  shift d_c: mean -0.026 sd 0.246 (p10 -0.29 p90 +0.20); variance across queries 4%, across clusters within a query 96%
+  scale r_c: mean +1.077 sd 0.099 (p10 +0.98 p90 +1.19); variance across queries 7%, across clusters within a query 93%
+  learnt by the frozen estimate (from 1.00 clusters a query): delta p10/50/90 -0.44/+0.01/+0.27 sd 0.40; rho 0.94/1.05/1.25 sd 0.15
+    its stop multiplier delta + 4.5 rho: p10/50/90 4.14/4.63/5.88 sd 0.77
+    its stop multiplier delta + 7.0 rho: p10/50/90 6.55/7.21/9.13 sd 1.11
+  learnt from every cluster read (at the largest psi): delta sd 0.01 median -0.00; rho median 1.11 sd 0.03
+  error of a cluster's shift: against 0 0.247; against the query's frozen delta 0.453; against the query's own mean shift (the best one number can do) 0.240
+  error of a cluster's scale: against 1 0.126; against the frozen rho 0.176; against the query's own mean 0.096; against the radius ratio 0.114
+  by visible share nv/n_c:   pairs   mean d    sd d  mean|d|   mean r    sd r   mean radius ratio
+    under 0.1                   300  -0.163  0.566  0.464   1.142  0.195   1.058
+    0.1 to 0.5                 1660  -0.049  0.302  0.236   1.091  0.116   1.012
+    0.5 to 0.9                 1982  -0.000  0.128  0.096   1.063  0.069   0.989
+    0.9 to 1                    845  +0.005  0.029  0.021   1.059  0.046   0.995
+    whole                        13  -0.004  0.011  0.007   1.059  0.033   1.000
+  clusters cut (some but not all rows visible): 100% of pairs; holding 100% of the true top ten found in these clusters
+
+== meanq-top-25: 4800 query-cluster pairs, 100 queries
+  shift d_c: mean +0.550 sd 0.443 (p10 +0.05 p90 +1.13); variance across queries 15%, across clusters within a query 85%
+  scale r_c: mean +0.916 sd 0.162 (p10 +0.70 p90 +1.10); variance across queries 14%, across clusters within a query 86%
+  learnt by the frozen estimate (from 0.49 clusters a query): delta p10/50/90 -0.01/+0.00/+0.51 sd 0.35; rho 0.79/1.00/1.00 sd 0.11
+    its stop multiplier delta + 4.5 rho: p10/50/90 3.84/4.50/4.54 sd 0.61
+    its stop multiplier delta + 7.0 rho: p10/50/90 5.91/7.00/7.06 sd 0.86
+  learnt from every cluster read (at the largest psi): delta sd 0.05 median +0.25; rho median 1.08 sd 0.04
+  error of a cluster's shift: against 0 0.706; against the query's frozen delta 0.707; against the query's own mean shift (the best one number can do) 0.408
+  error of a cluster's scale: against 1 0.182; against the frozen rho 0.191; against the query's own mean 0.150; against the radius ratio 0.138
+  by visible share nv/n_c:   pairs   mean d    sd d  mean|d|   mean r    sd r   mean radius ratio
+    under 0.1                  1900  +0.772  0.516  0.815   0.927  0.187   0.923
+    0.1 to 0.5                 1768  +0.534  0.304  0.548   0.908  0.137   0.919
+    0.5 to 0.9                  738  +0.281  0.188  0.285   0.853  0.147   0.914
+    0.9 to 1                    394  +0.052  0.050  0.059   1.014  0.083   0.980
+  clusters cut (some but not all rows visible): 100% of pairs; holding 100% of the true top ten found in these clusters
+
+== meanq-bottom-25: 4800 query-cluster pairs, 100 queries
+  shift d_c: mean -0.783 sd 0.653 (p10 -1.75 p90 -0.07); variance across queries 47%, across clusters within a query 53%
+  scale r_c: mean +0.999 sd 0.185 (p10 +0.76 p90 +1.21); variance across queries 24%, across clusters within a query 76%
+  learnt by the frozen estimate (from 0.55 clusters a query): delta p10/50/90 -0.72/+0.00/+0.10 sd 0.43; rho 0.93/1.00/1.18 sd 0.12
+    its stop multiplier delta + 4.5 rho: p10/50/90 3.94/4.50/4.90 sd 0.63
+    its stop multiplier delta + 7.0 rho: p10/50/90 6.44/7.00/7.67 sd 0.89
+  learnt from every cluster read (at the largest psi): delta sd 0.08 median -0.35; rho median 1.06 sd 0.04
+  error of a cluster's shift: against 0 1.019; against the query's frozen delta 0.962; against the query's own mean shift (the best one number can do) 0.476
+  error of a cluster's scale: against 1 0.185; against the frozen rho 0.217; against the query's own mean 0.161; against the radius ratio 0.199
+  by visible share nv/n_c:   pairs   mean d    sd d  mean|d|   mean r    sd r   mean radius ratio
+    under 0.1                  1859  -1.300  0.651  1.306   0.992  0.239   1.086
+    0.1 to 0.5                 1920  -0.609  0.392  0.620   0.995  0.162   1.001
+    0.5 to 0.9                  910  -0.185  0.150  0.196   1.016  0.084   0.981
+    0.9 to 1                    111  -0.037  0.041  0.045   1.051  0.057   0.990
+  clusters cut (some but not all rows visible): 100% of pairs; holding 100% of the true top ten found in these clusters
+
+== bottom-25: 4800 query-cluster pairs, 100 queries
+  shift d_c: mean -1.379 sd 0.083 (p10 -1.48 p90 -1.28); variance across queries 17%, across clusters within a query 83%
+  scale r_c: mean +0.585 sd 0.141 (p10 +0.43 p90 +0.77); variance across queries 31%, across clusters within a query 69%
+  learnt by the frozen estimate (from 1.00 clusters a query): delta p10/50/90 -1.46/-1.40/-1.27 sd 0.08; rho 0.45/0.61/0.86 sd 0.16
+    its stop multiplier delta + 4.5 rho: p10/50/90 0.75/1.33/2.51 sd 0.67
+    its stop multiplier delta + 7.0 rho: p10/50/90 1.88/2.85/4.67 sd 1.07
+  learnt from every cluster read (at the largest psi): delta sd 0.03 median -1.39; rho median 0.56 sd 0.05
+  error of a cluster's shift: against 0 1.382; against the query's frozen delta 0.115; against the query's own mean shift (the best one number can do) 0.075
+  error of a cluster's scale: against 1 0.438; against the frozen rho 0.186; against the query's own mean 0.117; against the radius ratio 0.465
+  by visible share nv/n_c:   pairs   mean d    sd d  mean|d|   mean r    sd r   mean radius ratio
+    0.1 to 0.5                 4800  -1.379  0.083  1.379   0.585  0.141   1.041
+  clusters cut (some but not all rows visible): 100% of pairs; holding 100% of the true top ten found in these clusters
+
+== bottom-1: 4800 query-cluster pairs, 100 queries
+  shift d_c: mean -3.093 sd 0.547 (p10 -3.87 p90 -2.51); variance across queries 40%, across clusters within a query 60%
+  scale r_c: mean +0.414 sd 0.260 (p10 +0.21 p90 +0.67); variance across queries 19%, across clusters within a query 81%
+  learnt by the frozen estimate (from 0.06 clusters a query): delta p10/50/90 +0.00/+0.00/+0.00 sd 0.92; rho 1.00/1.00/1.00 sd 0.09
+    its stop multiplier delta + 4.5 rho: p10/50/90 4.50/4.50/4.50 sd 1.30
+    its stop multiplier delta + 7.0 rho: p10/50/90 7.00/7.00/7.00 sd 1.52
+  learnt from every cluster read (at the largest psi): delta sd 0.16 median -2.94; rho median 0.53 sd 0.11
+  error of a cluster's shift: against 0 3.141; against the query's frozen delta 3.001; against the query's own mean shift (the best one number can do) 0.424
+  error of a cluster's scale: against 1 0.641; against the frozen rho 0.635; against the query's own mean 0.234; against the radius ratio 0.721
+  by visible share nv/n_c:   pairs   mean d    sd d  mean|d|   mean r    sd r   mean radius ratio
+    under 0.1                  4800  -3.093  0.547  3.093   0.414  0.260   1.106
+  clusters cut (some but not all rows visible): 100% of pairs; holding 100% of the true top ten found in these clusters
+
+== top-25: 4800 query-cluster pairs, 100 queries
+  shift d_c: mean +1.321 sd 0.122 (p10 +1.15 p90 +1.45); variance across queries 50%, across clusters within a query 50%
+  scale r_c: mean +0.490 sd 0.131 (p10 +0.30 p90 +0.64); variance across queries 48%, across clusters within a query 52%
+  learnt by the frozen estimate (from 1.00 clusters a query): delta p10/50/90 +1.05/+1.25/+1.38 sd 0.13; rho 0.22/0.38/0.59 sd 0.14
+    its stop multiplier delta + 4.5 rho: p10/50/90 2.00/2.96/3.96 sd 0.76
+    its stop multiplier delta + 7.0 rho: p10/50/90 2.55/3.92/5.45 sd 1.12
+  learnt from every cluster read (at the largest psi): delta sd 0.11 median +1.38; rho median 0.58 sd 0.12
+  error of a cluster's shift: against 0 1.327; against the query's frozen delta 0.165; against the query's own mean shift (the best one number can do) 0.086
+  error of a cluster's scale: against 1 0.526; against the frozen rho 0.179; against the query's own mean 0.095; against the radius ratio 0.444
+  by visible share nv/n_c:   pairs   mean d    sd d  mean|d|   mean r    sd r   mean radius ratio
+    0.1 to 0.5                 4800  +1.321  0.122  1.321   0.490  0.131   0.927
+  clusters cut (some but not all rows visible): 100% of pairs; holding 100% of the true top ten found in these clusters
