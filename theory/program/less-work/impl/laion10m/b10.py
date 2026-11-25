@@ -318,7 +318,7 @@ def main():
     f = sub.add_parser("fit")
     f.add_argument("--groups", required=True)
     f.add_argument("--seed", type=int, default=0)
-    f.add_argument("--data", default="laion10m")
+    f.add_argument("--data", default="laion5m")
     f.add_argument("--name", default=None)
     f.add_argument("--fit", default=FIT)
     f.add_argument("--keep-xs", action="store_true")
@@ -341,7 +341,7 @@ def main():
     p.add_argument("--cli", default=CLI)
     p.add_argument("--fit", default=FIT)
     p.add_argument("--python", default="/usr/bin/python3")
-    p.add_argument("--data", default="laion10m")
+    p.add_argument("--data", default="laion5m")
     sub.add_parser("status")
     a = ap.parse_args()
     dict(fit=cmd_fit, xs=cmd_xs, encode=cmd_encode, sum=cmd_sum, vectors=cmd_vectors, fpcheck=cmd_fpcheck,

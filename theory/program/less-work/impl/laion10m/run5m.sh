@@ -1,30 +1,30 @@
 #!/bin/bash
-# The LAION ~10M check, one stage per call (PLAN.md section 5): ./run10m.sh STAGE [ARGS]
+# The LAION 4.82M check (laion5m; was run10m.sh for 9.65M), one stage per call (PLAN.md): ./run5m.sh STAGE [ARGS]
 # Every stage that writes checks the free disk it needs first. Heavy steps go through /home/user/liminal-data/heavy
 # (prep10m.py here; b10.py wraps its own); lw.py counts and time10m.py take TIME.lock and BUILD.lock themselves: never
 # wrap them in heavy (a nested flock on BUILD.lock deadlocks).
-#   DATA=laion10m (9.65M, default) or laion5m (4.82M, PLAN.md 4.3). An arm label is a group count (74), by-n (today's
-#   rule: 74 at 9.65M, 37 at 4.82M) or a re-ordered arm (20o74: arm 20's fit in arm 74's cluster order, reorder.py);
+#   DATA=laion5m (4.82M, default) or laion10m (9.65M). An arm label is a group count (19), by-n (today's rule: 37 at
+#   4.82M, 74 at 9.65M) or a re-ordered arm (19o37: arm 19's fit in arm 37's cluster order, reorder.py);
 #   its index is /home/user/liminal-data/idx/${DATA}_g<label>_s0.
 #
-#   prep                  stream the 10 parts, truth for 6,000 queries   ~11 GB peak, 9.9 at rest (laion5m ~6 / 4.9)
+#   prep                  stream the 10 parts, truth for 6,000 queries   laion5m ~6 GB peak, 4.9 at rest (laion10m ~11 / 9.9)
 #   fpcheck               the CLI's library fingerprint = the system pyliminal's (else the indexes will not open)
-#   fit G [--keep-xs]     fit.py; Xs.npy checked against the corpus on 100k rows, then dropped   corpus + 9.9 GB
+#   fit G [--keep-xs]     fit.py; Xs.npy checked against the corpus on 100k rows, then dropped   corpus + Xs (4.9 GB)
 #   reorder G REF         arm G's fit in REF's cluster order -> label GoREF (light; no Xs)
-#   xs G FROM             Xs.npy of arm G from FROM: corpus, or the label of an index on disk     + 9.9 GB
+#   xs G FROM             Xs.npy of arm G from FROM: corpus, or the label of an index on disk     + 4.9 GB
 #   drop-corpus           after the last fit (re-prep reproduces it exactly)                       - 9.9 GB
-#   encode G [REF]        encode, Xs dropped; with REF: share REF's vectors.bin (PLAN.md 3.3)     + 12.9 (shared: + 3.0)
+#   encode G [REF]        encode, Xs dropped; with REF: share REF's vectors.bin (PLAN.md 3.3)     + 6.4 (shared: + 1.5)
 #   sum G                 b2sum of G's vectors.bin, recorded in its index directory
 #   counts G              lw.py counts, text and image (the first open times the cost constants: quiet machine)
 #   drop G                delete G's encoded index (fit files kept; a shared vectors.bin loses one name)
-#   selftest G            time10m.py G against itself: is the warm-slot timing CPU-bound at this size?
-#   time G1 G2 [G3]       time10m.py, interleaved, warm slots, major faults counted
+#   selftest G            lw.py time G against itself (A/A'), then the residency of its files: ratios to trust?
+#   time G1 G2 [G3]       lw.py time, interleaved (WARM=1: time10m.py's warm slots and fault counts instead)
 #   status
 set -euo pipefail
 H=/home/user/liminal/theory/program/less-work/impl/laion10m
 LW=/home/user/liminal/theory/program/less-work/impl/bench/lw.py
 D=/home/user/liminal-data
-DATA=${DATA:-laion10m}
+DATA=${DATA:-laion5m}
 B10="python3 -I $H/b10.py"
 
 need() {  # need GB WHAT
@@ -41,7 +41,7 @@ stage=${1:-status}; shift || true
 case "$stage" in
   prep)
     if [ "$DATA" = laion10m ]; then need 13 prep; $D/heavy python3 -I $H/prep10m.py --fractions 1.0 --names laion10m
-    else need 7 prep; $D/heavy python3 -I $H/prep10m.py --fractions 0.5 --names laion5m; fi ;;
+    else need 8 prep; $D/heavy python3 -I $H/prep10m.py --fractions 0.5 --names laion5m; fi ;;
   fpcheck)
     $B10 fpcheck --data "$DATA" ;;
   fit)
@@ -74,10 +74,14 @@ case "$stage" in
     rm -rf "$ix/encoded" "$ix/encoded.lock" "$ix/encoded.install.lock" "$ix/compute-constants.txt" "$ix/build.json" "$ix/vectors.b2"
     echo "[run10m] dropped the index of $ix (fit files kept)" ;;
   selftest)
-    python3 -I $H/time10m.py time "$(name "$1")" "$(name "$1")" --out "${DATA}_selftest_g$1" --passes 3 ;;
+    python3 $LW time "$(name "$1")" "$(name "$1")" --out "${DATA}_selftest_g$1" --passes 5 --tol 0.2 --max-redo 6
+    python3 -I $H/resident.py "$(name "$1")" ;;
   time)
     arms=(); for g in "$@"; do arms+=("$(name "$g")"); done
-    python3 -I $H/time10m.py time "${arms[@]}" --out "${DATA}_groups_$(IFS=-; echo "$*")" --passes 5 ;;
+    out="${DATA}_groups_$(IFS=-; echo "$*")"
+    if [ "${WARM:-0}" = 1 ]; then python3 -I $H/time10m.py time "${arms[@]}" --out "$out" --passes 5
+    else python3 $LW time "${arms[@]}" --out "$out" --passes 5 --tol 0.2 --max-redo 6; fi
+    python3 -I $H/resident.py "${arms[@]}" ;;
   status)
     $B10 status; df -h "$D" ;;
   *) echo "unknown stage $stage"; exit 2 ;;

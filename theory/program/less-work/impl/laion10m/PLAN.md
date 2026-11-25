@@ -1,4 +1,62 @@
-# LAION ~10M check: plan (light step; nothing heavy run)
+# LAION large check: plan (target 4.82M; the 9.65M plan below is kept as history)
+
+## A. Change of target, 25 November 2026 (late): 4.82M
+
+The owner's large check is **4.82M, not 9.65M**. The queued 9.65M prep was cancelled before it took the lock (nothing
+written). Everything below section A was written for 9.65M and is kept as the record; the scripts take both sizes
+(`DATA=laion5m`, now the default of `run5m.sh`, formerly `run10m.sh`, and of `b10.py`).
+
+**Population: as the leaves study.** Its 4.82M is the size suite's `laion-p10-5m` (bench/datasets.py; leaves REPORT,
+"Phase 2": "laion-p10-5m (4,823,354 rows)"): a **nested half of the first 10 parts**, not the first 5 parts. Per part i,
+rows `perm_i[:round(0.5 n_i)]` of `default_rng(20261117 + i)`, in part order (`prep10m.py --fractions 0.5 --names
+laion5m`, the same rule as prep_scale). Queries as section 1 (1,000 text of text_emb_0, 1,000 held-out images of part
+10; the leaves study's 100 + 100 are a subset), top-100 truth on the stored values, `qtrain_text` (20,000; truth for
+2,000) and `qtrain_image` (2,000).
+
+**Today's rules at N = 4,823,354**: max(1,000, isqrt N) = **2,196 rows a cluster, K = 2,196** (k-means may drop a few
+empty clusters; the leaves table lists 2,195 for the rule at 4.82M), and by-n groups round(N / 131,072) = **G = 37**.
+The handover's 50,000-row form gives 37 too (n = 512).
+
+**Arms for item 2** (one fit seed, same partition; only `--groups` differs):
+
+| G | clusters a group (K = 2,196) | rows a group | |
+|---|---|---|---|
+| 37 (`by-n`) | 59 | 130k | today's rule |
+| 19 | 116 | 254k | half |
+| 10 | 220 | 482k | a quarter (the 10M plan's 74 / 38 / 20 had the same rows a group) |
+| 5 (optional) | 439 | 965k | an eighth; near the 1M rule's group count (8) |
+
+**Disk** [est, as section 2.2 scaled to N]: corpus 4.94 GB; Xs.npy 4.94 GB (only during an encode); index ≈ 6.44 GB
+(4.94 stored vectors + ~1.50 codes and maps); fit files ~0.08 GB.
+
+| step | peak → at rest (this check's files) |
+|---|---|
+| prep | 6.0 → 4.94 |
+| fits (each: corpus + Xs, Xs then dropped; the last kept for the first encode) | 9.9 → 9.9 |
+| encode 37 (Xs + index; corpus kept) | 16.3 → 11.4 |
+| shared arms 19o37, then 10o37 (section 3: Xs 4.94, then the index with the shared vectors removed and relinked) | 17.8 → 12.9, then 19.3 → 14.4 |
+| or native arms (no sharing): 19, then 10 | 22.8 → 17.8, then 29.2 → 24.3 with the corpus (24.3 → 19.3 if the corpus is dropped after the fits) |
+
+**RAM and timing**: one arm is 6.4 GB of mapped files and stays resident; two native arms 12.9 GB (borderline on an
+idle machine), three native 19.3 GB (no); three arms sharing vectors.bin 4.94 + 3 × 1.5 = **9.4 GB (resident)**. So
+at 4.82M the 9.65M workarounds are dropped: timing is plain `lw.py time` (its page-in is fine at 9.4 GB), after one
+A/A' self-test (`run5m.sh selftest by-n`: 37 against itself, 5 passes, then `resident.py`); `time10m.py` (warm slots,
+fault counts; `WARM=1 run5m.sh time ...`) stays only as the fallback if the self-test or the residency says pages are
+missing. Stage V (the glove re-order check, section 3.4) still decides between three shared arms timed together
+(preferred) and native arms timed in pairs (37 vs 19, 37 vs 10).
+
+**Coordinator's alternative, kept open**: deterministic counts (groups set up, clusters opened) could still be taken
+at 9.65M later, one arm at a time, since counts are not I/O-sensitive; not planned now.
+
+**Stages** (`run5m.sh`; not started beyond the prep until the coordinator says): prep → fpcheck → [V] → `fit 19`,
+`fit 10`, `fit by-n --keep-xs` → `reorder 19 37`, `reorder 10 37` → `encode by-n`, `sum by-n`, `counts by-n` →
+`selftest by-n` → `xs 19o37 by-n`, `encode 19o37 by-n`, `counts 19o37` → same for `10o37` → `time by-n 19o37 10o37`.
+CPU [est, scaled from LAION 1M on this machine]: prep 20–40 min, fit 0.75–1.5 h per arm, encode 20–30 min per arm,
+counts 15–30 min per arm, timing 1–2 h: ~8–12 h of exclusive machine time.
+
+---
+
+# LAION ~10M check: plan (history; written for 9.65M)
 
 25 November 2026. For `../../HANDOVER-implementation.md` item 2 (group rule at 10M, before fixing a cap), and the same
 population and index for later checks of item 4 (one-price stop at K ≈ 3,100) and item 5 (cheap open). Follows
