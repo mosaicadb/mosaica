@@ -62,7 +62,8 @@ into the fit as it installs the index): `--anchors A` (from the centres; default
 `--text-count C`. The encoding: `--dlv B,B,...|fit` (the deterministic levels; default 16,32, two levels; `fit`: the
 fit's six, 4 / 8 / 12 / 16 / 24 / 32 B), `--rlv B,B,...`, `--profile P.npy`, `--cal-items N`, `--nguar N`, `--nusort`,
 `--design-exact`, `--csg-plain`, `--clusters K` (the first K clusters only). `--seed S` seeds the partition, the fit
-and the anchors: `create` takes it, a rebuild only with an anchor flag, a build in memory (`--in-memory`) not at all.
+and the anchors: `create` uses it throughout, and a rebuild or a build in memory (`--in-memory`) when it makes anchors,
+from an anchor flag (a rebuild only) or for a fit with no anchors.npy and more than 4,096 clusters.
 `create` takes the build flags, `--vectors`, `--index` and `--hash`, nothing else. A build flag where nothing is
 built is refused, as is any argument the binary does not know (there are no positional arguments).
 

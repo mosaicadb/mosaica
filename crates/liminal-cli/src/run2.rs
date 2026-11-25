@@ -66,8 +66,6 @@ const BUILD_FLAGS: &[&str] = &[
 ];
 /// Of those, the ones that make the partition and the fit: `create` only (a rebuild re-encodes the fit as it is).
 const FIT_FLAGS: &[&str] = &["--per-cluster", "--groups", "--basis", "--query-sample", "--cert-time"];
-/// Of those, the ones that make the support table's anchors (with `--seed`, the only thing a rebuild seeds).
-const ANCHOR_FLAGS: &[&str] = &["--anchors", "--text-anchors", "--text-count"];
 /// The certificate's tools (`cert_cmd`): each mode with the flags it takes (it runs alone, with these only).
 const CERT_MODES: &[(&str, &[&str])] = &[("certify-layout", &["--ds", "--lnd", "--time-cap"]), ("cert-layouts", &["--dims"])];
 /// The partition alone (`partition_cmd`): the flags it takes, and of those the ones that are its only.
@@ -185,15 +183,6 @@ pub fn check_args_of(a: &[String]) -> Result<(), String> {
     }
     if has("--rebuild") && has("--in-memory") {
         return Err("--rebuild saves the index it encodes, --in-memory saves nothing: give one".into());
-    }
-    // the seed is the partition's, the fit's and the anchors': a rebuild uses it only to make anchors, a build in
-    // memory not at all
-    if has("--seed") && (has("--in-memory") || !create && !ANCHOR_FLAGS.iter().any(|f| has(f))) {
-        return Err(if has("--in-memory") {
-            "--seed does nothing with --in-memory (the seed is the partition's, the fit's and the anchors'; a build in memory takes the fit's anchors)".to_string()
-        } else {
-            format!("--seed does nothing here: a rebuild uses it only to make anchors ({ANCHOR_FLAGS:?}); the partition's and the fit's seed is create's")
-        });
     }
     // qvbench takes --groups (the groups it times), and nothing else of the build
     let qv = modes.contains(&"qvbench");
@@ -2525,12 +2514,10 @@ mod tests {
         refused("--vectors v.npy --index D create --keep-index", "create takes");
         refused("--vectors v.npy --index D create --nq 5", "create takes");
         refused("--vectors v.npy --index D create --results R", "create takes");
-        // --seed only where it seeds something
-        refused("--v2 --index D --rebuild --seed 7", "does nothing");
-        refused("--v2 --index D --rebuild --dlv 16,32 --seed 7 e2e", "does nothing");
-        refused("--v2 --index D --in-memory --seed 7 verify", "--in-memory");
-        refused("--v2 --index D --in-memory --anchors 64 --seed 7 verify", "--in-memory");
-        refused("--v2 --index D --seed 7 e2e", "does nothing");
+        // --seed wherever an index is made: a rebuild or a build in memory that makes anchors uses it
+        ok("--v2 --index D --rebuild --seed 7");
+        ok("--v2 --index D --in-memory --seed 7 verify");
+        refused("--v2 --index D --seed 7 e2e", "build option");
     }
 
     /// A variant's `pf=` file that gives both disk constants is used as given: nothing is timed (the timer panics) and

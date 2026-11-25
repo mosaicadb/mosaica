@@ -2480,9 +2480,8 @@ pub fn saved_dir(dir: &str) -> String {
 /// The fit's rows come from its Xs.npy (tools/fit.py), else from its partition through the fit's row order (`fit_dir`,
 /// fit::fit); an error when the partition does not hold them.
 fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, fit_dir: &str, dir: Option<&str>, log: &mut dyn FnMut(String)) -> Result<Index2, String> {
-    // anchors that are the centres make the table K x K (K^2 x 8 bytes, and nc x K f32 per cluster in flight): past
-    // KK_MAX clusters only anchors given as all the centres get here (`default_anchors` takes the others)
-    if !o.nusort && p.anchors.is_empty() && p.meta.k > KK_MAX {
+    // past KK_MAX clusters only anchors given as all the centres get here (`default_anchors` takes the others)
+    if kk_past_max(p, o) {
         return Err(format!("the anchors given are all {} centres: a K x K support table would take {:.1} GB. Give fewer anchors than clusters (BuildOptions::anchors; liminal --v2 --index DIR --rebuild --anchors A, A below {})", p.meta.k, (p.meta.k * p.meta.k * 8) as f64 / 1e9, p.meta.k));
     }
     let full = Full2::Real { rows: Default::default() };
@@ -2682,11 +2681,18 @@ pub fn rebuild(dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Resu
     rebuild_with(dir, &saved_dir(dir), o, anchors, log)
 }
 
+/// Whether a build of `p` with `o` would make a support table of one anchor per cluster (the centres, `p.anchors`
+/// empty), K x K, past `KK_MAX` clusters: K^2 x 8 bytes, and nc x K f32 per cluster in flight. The norm sort builds
+/// no table.
+fn kk_past_max(p: &Params, o: &BuildOptions) -> bool {
+    !o.nusort && p.anchors.is_empty() && p.meta.k > KK_MAX
+}
+
 /// For a fit in `dir` with no anchors.npy (`p.anchors` empty) and more than `KK_MAX` clusters, built with the support
 /// table: the default anchors (`Anchors::default`), set into `p` and returned for a rebuild to write into the fit.
 /// None, and `p` as it was, otherwise.
 fn default_anchors(dir: &str, p: &mut Params, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result<Option<Option<Vec<f64>>>, String> {
-    if o.nusort || !p.anchors.is_empty() || p.meta.k <= KK_MAX {
+    if !kk_past_max(p, o) {
         return Ok(None);
     }
     let a = Anchors::default().make(dir, o.seed)?;

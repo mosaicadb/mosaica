@@ -301,7 +301,9 @@ def size_suite(name, datasets, image_part, learn):
 SCALE_SIZE = size_suite("scale-size", ["laion-p10-500k", "laion-p10-1m", "laion-p10-2m", "laion-p10-5m",
                                        "laion-p10-10m"], 10, dict(text=50_000, image=50_000))
 # LIMINAL alone, fitted with 2,000 per cluster at every size (groups by N as in the default): does query time grow
-# with N because the default's clusters grow?
+# with N because the default's clusters grow? At 9.65M this fit has 4,823 clusters and builds with the 1,024 default
+# anchors, where the default fit has one anchor per cluster, so the comparison there also differs in anchors; in the
+# cluster-size study anchors made no difference beyond about 3%.
 SCALE_SIZE_PC2000 = dict(SCALE_SIZE, name="scale-size-pc2000",
                          systems=dict(exact=dict(ours=["liminal"]), threshold=dict(ours=["liminal"]),
                                       approx=dict(ours=["liminal"])),

@@ -77,8 +77,9 @@ research/native-prototype/REPORT_CONSOLIDATION.md records what was checked; thes
   index, and the partition.py side rebuilt by a binary with `create`'s compile flags (it was not).
 - **Clusters by N above 10M.** The default cluster size is max(1000, isqrt(N)) items (3,162 at 10M, 10,000 at 100M,
   31,622 at 1B), with deterministic levels at 16 and 32 B. Before relying on it above 10M: time 10,000 per cluster
-  there and grow the k-means sample with K. Clusters average 65,536 rows, past the approximate mode's u16 positions,
-  only above 4.29B items.
+  there, give the approximate mode u32 positions for clusters of 65,536 rows or more, and grow the k-means sample
+  with K. The largest cluster is 4 to 5 times the mean, so some clusters pass 65,536 rows from about 170M to 270M
+  items.
 - **A hot-row cache over O_DIRECT,** only if repeated small queries under a memory cap matter: direct reads miss the
   page cache, so a warm repeat at 1% answers costs 65 ms against 48–50 through the mapping. RWF_DONTCACHE was tried and
   lost (REPORT_DISK.md on research/disk-reads).
@@ -168,7 +169,8 @@ dumps before and after. Still to rule: keep or drop the norm sort.
    scores in entity order; k = 0 panics; a non-power-of-two `--nguar` overstates `npow`.
 4. **The performance findings,** measured one at a time: k-NN selection rebuilds a cluster's tables per refined row;
    sparse-cluster gathers and the full vectors the index path reads are unpriced; the scan constant is timed out of
-   cache; the K x K support table cannot reach a billion items.
+   cache; the K x K support table, now built only when the anchors given are the centres, cannot reach a billion
+   items.
 
 ## Benchmarks
 

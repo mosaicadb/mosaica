@@ -352,8 +352,9 @@ capped runs built in memory, then moved the vectors to a file).
 
 - Cluster size: max(1000, isqrt(N)) items per cluster by default (`--per-cluster by-n`), so about 3,160 clusters at
   10M and 10,000 at 100M; untested above 10M.
-- The approximate mode stores row positions within a cluster as u16: clusters over 65,536 rows overflow, which the
-  default rule reaches only above 4.29B items.
+- The approximate mode stores row positions within a cluster as u16: clusters over 65,536 rows overflow. The largest
+  cluster is 4 to 5 times the mean, so under the default rule some clusters pass 65,536 rows from about 170M to 270M
+  items (13,100 to 16,400 per cluster on average).
 - `fit.py` fits its k-means on a 200,000-row sample, whatever N.
 - Build memory above 3M is unmeasured (`research/native-prototype/REPORT_SCALING.md` stops there).
 
@@ -444,16 +445,18 @@ python3 -I bench/plot_scale.py                                  # results/scale-
 
 Two experiments on the same corpora and queries (2026-11-23, same machine and library).
 
-**A fixed cluster size (`scale-size-pc2000`).** fit.py's default cluster size grows with N above 2M rows (4,000 at
-4.82M, 8,000 at 9.65M). The suite `scale-size-pc2000` refits LIMINAL at 4.82M with 2,000 items per cluster and at
-9.65M with 2,356, the fewest that kept the clusters within the 4,096 the library then encoded without anchors (at
-2,000 it would have had 4,823); groups stay by N. Below 2M the default fit then had 2,000 per cluster, so its rows
-served. `scale_size.png` draws this LIMINAL dashed, and `REPORT.md` adds its
-rows and a table interpolated between psi grid points (the grid's steps move single cells by up to half). Interpolated,
-0.48M to 9.65M: image queries at recall 0.95 go from 0.172 to 0.612 ms with fixed clusters against 0.893 ms by default
-(slope 0.42 against 0.55), and at 0.99 from 0.515 to 1.87 against 3.59 ms (0.43 against 0.65); text queries gain at
-0.9 (0.77 against 0.95 ms) and 0.99 (8.35 against 13.8 ms) but not at 0.95 (1.85 against 1.79 ms). Exact k-NN and
-threshold queries do not change.
+**A fixed cluster size (`scale-size-pc2000`).** fit.py's default cluster size then grew with N above 2M rows (4,000
+at 4.82M, 8,000 at 9.65M). The suite `scale-size-pc2000` refitted LIMINAL at 4.82M with 2,000 items per cluster and
+at 9.65M with 2,356, the fewest that kept the clusters within the 4,096 the library then encoded without anchors (at
+2,000 it would have had 4,823); groups stayed by N. Below 2M the default fit then had 2,000 per cluster, so its rows
+served. `scale_size.png` drew this LIMINAL dashed, and `REPORT.md` added its rows and a table interpolated between psi
+grid points (the grid's steps moved single cells by up to half). Interpolated, 0.48M to 9.65M: image queries at recall
+0.95 went from 0.172 to 0.612 ms with fixed clusters against 0.893 ms by default (slope 0.42 against 0.55), and at
+0.99 from 0.515 to 1.87 against 3.59 ms (0.43 against 0.65); text queries gained at 0.9 (0.77 against 0.95 ms) and
+0.99 (8.35 against 13.8 ms) but not at 0.95 (1.85 against 1.79 ms). Exact k-NN and threshold queries did not change.
+The suite now fits 2,000 per cluster at every size. At 9.65M that fit has 4,823 clusters and builds with the 1,024
+default anchors, where the default fit (3,106 per cluster) has one anchor per cluster, so at that size the comparison
+also differs in anchors; in the cluster-size study anchors made no difference beyond about 3%.
 
 **B where a query's time goes (`profile_size.py`, `profile_size_report.py`).** At each index's psi for recall 0.95
 (the suite's own pick), per query: what `explain_approx` reports (clusters priced and read, groups set up, rows
