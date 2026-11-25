@@ -1,39 +1,33 @@
 wait /home/user/liminal-data/work/small-cells/laion/m3_31_s0.csv
-python3 analyse_m1.py yahoo 1 nest
 python3 accum.py yahoo 2 nest
-python3 analyse_m1.py yahoo 2 nest
 python3 leaveout.py yahoo 1
 python3 leaveout.py yahoo 2
-python3 compose.py yahoo 1 125
-python3 compose.py yahoo 2 125
-./cleanup.sh yahoo 1 250 500 1000
-./cleanup.sh yahoo 2 250 500 1000
-python3 fit_nested.py laion 1,2
-python3 accum.py laion 1 nest
-python3 accum.py laion 2 nest
-python3 analyse_m1.py laion 1 nest
-python3 analyse_m1.py laion 2 nest
-python3 leaveout.py laion 1
-python3 leaveout.py laion 2
-python3 compose.py laion 1 125
-python3 compose.py laion 2 125
-./cleanup.sh laion 1 125 250 500 1000
-./cleanup.sh laion 2 125 250 500 1000
-python3 compose.py yahoo 1 31
-python3 compose.py yahoo 2 31
-python3 compose.py laion 1 31
-python3 compose.py laion 2 31
-./cleanup.sh laion 1 31 62
-./cleanup.sh laion 2 31 62
-./cleanup.sh yahoo 1 31 62
-./cleanup.sh yahoo 2 31 62
+env COMPOSE_GS=9 python3 compose.py yahoo 1 125
+env COMPOSE_GS=9 python3 compose.py yahoo 2 125
+env COMPOSE_GS=9 python3 compose.py yahoo 1 31
+env COMPOSE_GS=9 python3 compose.py yahoo 2 31
+./cleanup.sh yahoo 1 31 62 125 250 500 1000
+./cleanup.sh yahoo 2 31 62 125 250 500 1000
 python3 fit_flat.py laion 500,250,125,62,31 0
 python3 accum.py laion 0 flat
-python3 analyse_m1.py laion 0 flat
 python3 leaveout.py laion 0
 python3 exact.py laion 1000
-python3 analyse_m1.py glove 0 nest
+./cleanup.sh laion 0 1000 500 250 125 62 31 flatonly
+python3 fit_nested.py laion 1,2
+python3 accum.py laion 1 nest
+python3 leaveout.py laion 1
+env COMPOSE_GS=8 python3 compose.py laion 1 125
+env COMPOSE_GS=8 python3 compose.py laion 1 31
+./cleanup.sh laion 1 31 62 125 250 500 1000
+python3 accum.py laion 2 nest
+python3 leaveout.py laion 2
+env COMPOSE_GS=8 python3 compose.py laion 2 125
+env COMPOSE_GS=8 python3 compose.py laion 2 31
+./cleanup.sh laion 2 31 62 125 250 500 1000
+python3 leaveout.py glove 0
 python3 fit_flat.py glove 500,250,125,62,31 0
 python3 accum.py glove 0 flat
-python3 analyse_m1.py glove 0 flat
 python3 leaveout.py glove 0
+python3 extras.py laion 0
+python3 subq.py laion 0
+python3 variance.py laion 0

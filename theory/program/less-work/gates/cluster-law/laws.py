@@ -47,6 +47,9 @@ class Law:
     (per-cluster tail from training pairs, shrunk to the common shape)."""
 
     def __init__(self, kind, base=None, nu16=None, a_c=None, cl_logsf=None):
+        if nu16 is not None:      # clusters of fewer than 16 rows have empty scale bins (NaN): fill with the row's mean
+            m = np.nanmean(nu16, axis=1, keepdims=True)
+            nu16 = np.where(np.isnan(nu16), np.where(np.isnan(m), 1.0, m), nu16)
         self.kind, self.base, self.nu16, self.a_c, self.cl = kind, base, nu16, a_c, cl_logsf
 
     def _base(self, z):

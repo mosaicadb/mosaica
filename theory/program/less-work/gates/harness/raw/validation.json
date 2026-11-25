@@ -1,0 +1,200 @@
+[
+ {
+  "kind": "text",
+  "target": 0.9,
+  "pc": 1000,
+  "ratio": 0.8702912232567103,
+  "seeds": 2,
+  "rows": 0.5285479403370622,
+  "clusters": 1.0197186898758002,
+  "vectors": 0.7469168990949351,
+  "owner": 0.8
+ },
+ {
+  "kind": "text",
+  "target": 0.9,
+  "pc": 2000,
+  "ratio": 1.0,
+  "seeds": 2,
+  "rows": 1.0,
+  "clusters": 1.0,
+  "vectors": 1.0,
+  "owner": 1.0
+ },
+ {
+  "kind": "text",
+  "target": 0.9,
+  "pc": 4000,
+  "ratio": 1.272672988442942,
+  "seeds": 2,
+  "rows": 1.5594896568601617,
+  "clusters": 0.7647668292083248,
+  "vectors": 1.8738708627392282,
+  "owner": 1.3
+ },
+ {
+  "kind": "text",
+  "target": 0.95,
+  "pc": 1000,
+  "ratio": 0.9652322882042124,
+  "seeds": 2,
+  "rows": 0.5928391348973922,
+  "clusters": 1.1456364752916937,
+  "vectors": 0.8491478770386025,
+  "owner": 0.83
+ },
+ {
+  "kind": "text",
+  "target": 0.95,
+  "pc": 2000,
+  "ratio": 1.0,
+  "seeds": 2,
+  "rows": 1.0,
+  "clusters": 1.0,
+  "vectors": 1.0,
+  "owner": 1.0
+ },
+ {
+  "kind": "text",
+  "target": 0.95,
+  "pc": 4000,
+  "ratio": 1.1656131903423612,
+  "seeds": 2,
+  "rows": 1.4171298681828959,
+  "clusters": 0.6939595753676913,
+  "vectors": 1.8604155061406769,
+  "owner": 1.2
+ },
+ {
+  "kind": "text",
+  "target": 0.99,
+  "pc": 1000,
+  "ratio": 1.3411929314340192,
+  "seeds": 2,
+  "rows": 0.8448309877707031,
+  "clusters": 1.664054878586925,
+  "vectors": 1.0921302733555145,
+  "owner": 1.35
+ },
+ {
+  "kind": "text",
+  "target": 0.99,
+  "pc": 2000,
+  "ratio": 1.0,
+  "seeds": 2,
+  "rows": 1.0,
+  "clusters": 1.0,
+  "vectors": 1.0,
+  "owner": 1.0
+ },
+ {
+  "kind": "text",
+  "target": 0.99,
+  "pc": 4000,
+  "ratio": 1.0828938070705953,
+  "seeds": 2,
+  "rows": 1.2831346749829664,
+  "clusters": 0.6325618968082022,
+  "vectors": 1.8358881373453617,
+  "owner": 1.07
+ },
+ {
+  "kind": "image",
+  "target": 0.9,
+  "pc": 1000,
+  "ratio": 0.9454878381061447,
+  "seeds": 2,
+  "rows": 0.5955876203004247,
+  "clusters": 1.170938987566301,
+  "vectors": 0.6745624415891882,
+  "owner": 0.92
+ },
+ {
+  "kind": "image",
+  "target": 0.9,
+  "pc": 2000,
+  "ratio": 1.0,
+  "seeds": 2,
+  "rows": 1.0,
+  "clusters": 1.0,
+  "vectors": 1.0,
+  "owner": 1.0
+ },
+ {
+  "kind": "image",
+  "target": 0.9,
+  "pc": 4000,
+  "ratio": 1.4134182336691463,
+  "seeds": 2,
+  "rows": 1.8035388263636816,
+  "clusters": 0.9007399369271081,
+  "vectors": 1.839919677201313,
+  "owner": 1.36
+ },
+ {
+  "kind": "image",
+  "target": 0.95,
+  "pc": 1000,
+  "ratio": 0.8312092337684897,
+  "seeds": 2,
+  "rows": 0.5735825270103374,
+  "clusters": 1.1328444605031203,
+  "vectors": 0.724937116033065,
+  "owner": 0.84
+ },
+ {
+  "kind": "image",
+  "target": 0.95,
+  "pc": 2000,
+  "ratio": 1.0,
+  "seeds": 2,
+  "rows": 1.0,
+  "clusters": 1.0,
+  "vectors": 1.0,
+  "owner": 1.0
+ },
+ {
+  "kind": "image",
+  "target": 0.95,
+  "pc": 4000,
+  "ratio": 1.3393473103601339,
+  "seeds": 2,
+  "rows": 1.7249017622385898,
+  "clusters": 0.861415105350748,
+  "vectors": 1.834679924291982,
+  "owner": 1.4
+ },
+ {
+  "kind": "image",
+  "target": 0.99,
+  "pc": 1000,
+  "ratio": 1.0053946980040187,
+  "seeds": 2,
+  "rows": 0.7151488445526042,
+  "clusters": 1.3912275575787645,
+  "vectors": 0.9576998601667371,
+  "owner": 0.72
+ },
+ {
+  "kind": "image",
+  "target": 0.99,
+  "pc": 2000,
+  "ratio": 1.0,
+  "seeds": 2,
+  "rows": 1.0,
+  "clusters": 1.0,
+  "vectors": 1.0,
+  "owner": 1.0
+ },
+ {
+  "kind": "image",
+  "target": 0.99,
+  "pc": 4000,
+  "ratio": 1.2209303018488455,
+  "seeds": 2,
+  "rows": 1.6598323016712841,
+  "clusters": 0.8368095431791284,
+  "vectors": 1.8146957137784887,
+  "owner": 1.45
+ }
+]

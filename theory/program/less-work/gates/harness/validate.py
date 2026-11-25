@@ -30,8 +30,8 @@ def main(names):
                 r["seed"] = r["arm"].split("_s")[1].split("_")[0]
                 rows.append(r)
     seeds = sorted({r["seed"] for r in rows})
-    print(f"Seeds (builds): {', '.join(seeds)}. Per seed: ratio = median over passes of the within-pass time ratio "
-          f"to the same seed's 2,000-row build. Across seeds: mean of per-seed time ratios, with the range over seeds; "
+    print(f"Seeds (builds): {', '.join(seeds)}. Per seed: ratio of robust mean times (each query's median over "
+          f"passes, mean over queries) to the same seed's 2,000-row build, timed slot-interleaved in one session. Across seeds: mean of per-seed time ratios, with the range over seeds; "
           f"count ratios are of seed means.\n")
     print("| kind | recall | rows/cluster | time / pc2000 (this study) | range over seeds | range over passes (all seeds) | leaves study | rows / pc2000 | clusters / pc2000 | stored vectors / pc2000 | psi | ms/query pc2000 (this machine) |")
     print("|---|---|---|---|---|---|---|---|---|---|---|---|")

@@ -8,7 +8,7 @@
 #   python3 run_lib.py run    --data laion --pc 2000 --seed 0   build, counts, then time that one index (3 passes)
 #
 # IDX is an index directory, or its short name under WORK/idx (e.g. laion_pc2000_s0). `build` runs under
-# taskset -c 2,3 with two threads; `counts` and `time` re-execute themselves under taskset -c 3 with one BLAS thread,
+# taskset -c $HARNESS_BUILD_CORES (default 3); `counts` and `time` re-execute themselves under taskset -c 3 with one BLAS thread,
 # and wait while a build of this harness holds the build lock. The psi grid is GRID (the leaves study's 3 to 8),
 # extended with EXTRA where recall at psi 8 is below 0.99.
 import argparse
@@ -93,12 +93,16 @@ def build(a):
         return out
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
-    env = dict(os.environ, OPENBLAS_NUM_THREADS="2", OMP_NUM_THREADS="2", MKL_NUM_THREADS="2", RAYON_NUM_THREADS="2")
+    # build cores: HARNESS_BUILD_CORES (default "3": since 25 November 01:15 the other agents hold cores 0-2; the first
+    # builds ran on "2,3" with two threads)
+    cores = os.environ.get("HARNESS_BUILD_CORES", "3")
+    nt = str(len(cores.split(",")))
+    env = dict(os.environ, OPENBLAS_NUM_THREADS=nt, OMP_NUM_THREADS=nt, MKL_NUM_THREADS=nt, RAYON_NUM_THREADS=nt)
     corpus = os.path.join(PREP, a.data, "corpus.npy")
     # the fit's own script, or the wrapper that takes / records the partition's centres (fit_custom.py)
     custom = a.centres or a.dump_centres
     script = os.path.join(HERE, "fit_custom.py") if custom else os.path.join(REPO, "crates", "liminal", "tools", "fit.py")
-    args = ["taskset", "-c", "2,3", sys.executable, script, corpus, out, "--metric", "angular", "--basis", "dual",
+    args = ["taskset", "-c", cores, sys.executable, script, corpus, out, "--metric", "angular", "--basis", "dual",
             "--per-cluster", str(a.pc), "--seed", str(1000 + a.seed)]
     # out-of-distribution kinds with a training sample shape the dual basis, as bench/systems/liminal.py does
     # (the corpus and the training sample are written first by prep.py, so a build need not wait for its meta.json)
@@ -120,7 +124,7 @@ def build(a):
             sys.exit(f"fit failed:\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}")
         fit_s = time.time() - t0
         t0 = time.time()
-        r = subprocess.run(["taskset", "-c", "2,3", LIMINAL, "--v2", "--index", out, "--rebuild"], env=env,
+        r = subprocess.run(["taskset", "-c", cores, LIMINAL, "--v2", "--index", out, "--rebuild"], env=env,
                            capture_output=True, text=True)
         open(os.path.join(out, "rebuild.log"), "w").write(r.stdout + r.stderr)
         if r.returncode:
@@ -139,7 +143,7 @@ def build(a):
                 fit_s=round(fit_s, 1), encode_s=round(enc_s, 1), build_s=round(fit_s + enc_s, 1),
                 index_bytes=sizes.get("encoded", 0), xs_bytes_removed=xs_bytes, fit_bytes=sum(v for k, v in sizes.items() if k != "encoded"),
                 query_sample=bool(qs), centres=a.centres, rng_state=a.rng_state, script=os.path.basename(script),
-                note="times: this machine, builds on cores 2-3 with 2 threads, other agents on cores 0-1")
+                note=f"times: this machine, build on cores {cores} with {nt} thread(s)")
     json.dump(info, open(os.path.join(out, "build.json"), "w"), indent=1)
     log("built", out, info)
     return out

@@ -208,6 +208,31 @@ parents opened (the flat order reads 6.5 / 12.4), 2.7 / 4.6 groups touched, 151 
 (c) groups·F ≤ K₁: met. These are counts; no opening cost is charged (coordinator's note: the 8.1 µs figure is the
 cost model's intercept, not a measured opening).
 
+**Control: one codebook a parent (G = K₁ = 339), yahoo 125 rows**: 6,002 rows at recall 0.9 (exact means of the
+same cells 5,976) against the free nested cells' 4,850 and G = 9's 10,254. So the construction is not broken: with a
+private codebook it comes within 1.24 of free cells (the rest is fitting on a 200,000-row sample with a Euclidean
+codebook), and **sharing the codebook across a group is what costs the factor 1.7**.
+
+**LAION, seed 0, 125 rows, recall 0.9** [measured; `compose.py`]: rows (ratio to exact nested μ: image 5,396, text
+20,843; parents' μ alone 21,315 and 59,374).
+
+| system | scored | image | text | image, exact mean of same cells | S2 (iii) rank 16, image / text | S2 (ii) parent σ scaled, image / text |
+|---|---|---|---|---|---|---|
+| add G = G_lim (8) raw | 628 | 14,293 (2.65) | 50,480 (2.42) | 9,562 | 11,964 / 43,639 | 8,205 / 23,654 |
+| add G = 64 raw | 1,524 | 12,061 (2.24) | 42,784 (2.05) | 9,073 | – | – |
+| rvq / tree G_lim 4×4 | 536 / 548 | 17,740 / 17,042 (3.3 / 3.2) | 58,407 / 57,354 (2.8) | 11,310 / 12,057 | 14,609 / 14,003 | 9,883 / 9,805 |
+| imi OPQ 89×89 | 178 | 42,210 (7.8) | 110,524 (5.3) | 25,309 | – | – |
+
+- **Measurement 3's bar fails on LAION too**, by a wider margin than on yahoo (2.4 to 2.7 times at G_lim). The ledger
+  is again healthy (λ = 0.77 at G_lim, membership ratio 0.97, key ratio 0.97: S1 (a) passes at 125 rows on LAION),
+  so S1 (c), the prediction of rows from the ledger, fails on both corpora.
+- S2 (a) on LAION: (iii) rank 16 over the parents' exact μ+ψσ (10,616 image, 26,758 text) = 1.13 and 1.63: **killed
+  on both corpora** (bar: kill above 0.7 on two of three). (b) 5.0 and 6.6 times the free cells. The parent's own
+  spread scaled (arm (ii)) is the only spread that helps: 0.77 (image) and 0.88 (text) of the parents' rows.
+- S5 on LAION (add G_lim, 125, recall 0.9): image 5.9 parents opened (flat order 4.8), 2.0 groups, 95 keys for 11,894
+  rows; text 26.7 parents (12.7), 4.7 groups, 427 keys for 40,549 rows. (a) and (c) met; (b) met on image, failed on
+  text. 31 rows and seeds 1, 2 are queued.
+
 ## Measurement 6: the exact modes
 
 Rows left undecided by the cluster cut (Proposition 1.7.1) and the key's sorted range (Lemmas 1.7.2 to 1.7.4,

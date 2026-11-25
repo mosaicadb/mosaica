@@ -152,3 +152,15 @@ nearest rows removed, nothing is left beyond 5 spreads in the image queries' bes
 propensity is stable on LAION (top 10% of rows hold 66% / 50% of the test z ≥ 3 events) but its partial reader never
 reaches 0.95 (the propensity is zero for 70% of image rows and the answers are not among the hubs). M1 and M2 for LAION
 seed 0 written into RESULTS.md.
+
+**02:15–02:36.** LAION seeds 1–2 passes done (22 and 18 min); `shape.py` over LAION's three seeds; M1 and M2 updated
+to three seeds. A bug found in LAION's first stop run: three clusters of fewer than 16 rows (one of 2 rows) gave empty
+scale bins (NaN) in the mixture laws, so `mix_*` stopped at the first cluster; `laws.Law` now fills an empty bin with
+the cluster's mean bin, the bad output kept aside (`work/cluster-law/stops_laion_pc2000_s0_nanmix.csv`) and LAION
+seed 0's stops rerun. Yahoo and glove have no cluster under 467 rows (unaffected). M3b, M4 and M3c written into
+RESULTS.md from yahoo (3 seeds) and LAION and glove seed 0; LAION seeds 1–2 follow.
+
+**02:40–02:46.** LAION seeds 1–2 stops and partial reads done; RESULTS updated to three seeds. The harness is now
+`READY` (model fitted on LAION only): `timings.py` converts LAION counts into time over this gate's fixed-count reader
+at 2,000 rows [model]; Timings section written. yahoo's stops (seeds 0, 1) and partial reads (0–2) rerun with the final
+code (stopfit, built_psi, whole_inorder). Next in the chain: the order (orders.py) on LAION, then glove.

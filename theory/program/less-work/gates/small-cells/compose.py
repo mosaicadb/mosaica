@@ -16,7 +16,7 @@
 # exact cell mean q.m_cell over the SAME cells (separates membership from score precision).
 # IDEALISED READER (whole cells, exact scores inside a read cell, fixed count). Not the library's.
 #   python3 compose.py <name> <seed> <size>  -> WORK/<name>/m3_<size>_s<seed>.csv
-import csv, sys
+import csv, os, sys
 import numpy as np
 from common import WORK, PREP, RECALLS, PSIS, K_ANS, log, corpus_mm, corpus_chunks, test_sets, curves, at, \
     neighbour_counts, argmax_chunked, kmeans
@@ -39,6 +39,10 @@ samp = np.sort(rng.choice(N, 200_000, replace=False))
 Xs = np.asarray(mm[samp]); Rs = Xs - Mp[a1[samp]]
 G_LIM = max(1, round(N / (0.5 * n * n)))
 GS = sorted({1, 4, 16, G_LIM, 64} - {g for g in [64] if g > K1 // 4})
+ONLY_G = os.environ.get("COMPOSE_GS")          # control run: only these G (e.g. G = K1, one codebook a parent)
+if ONLY_G:
+    GS = [K1 if x == "K1" else int(x) for x in ONLY_G.split(",")]
+    KTAG += "_G" + ONLY_G.replace(",", "-")
 log(name, seed, "size", size, "K2", K2, "G list", GS, "G_lim", G_LIM)
 
 
@@ -106,7 +110,7 @@ for G in GS:
                             ncells=K1 * K2, scored=K1 + G * K2, bytes_row=(K1 + G * K2) * n / N))
     log("add fitted G", G)
 # rvq and tree with K2 = K2a * K2b
-if K2 >= 4:
+if K2 >= 4 and not ONLY_G:
     K2a = 2 ** int(np.ceil(np.log2(K2) / 2)); K2b = K2 // K2a
     for G in (1, G_LIM):
         grp = groups_of(G); gs = grp[a1[samp]]
@@ -135,6 +139,8 @@ if K2 >= 4:
     log("rvq/tree fitted")
 # ---------------------------------------------------------------- inverted multi-index
 Kh = int(round(np.sqrt(N / size)))
+if ONLY_G:
+    Kh = 0
 h = n // 2
 ev, U = np.linalg.eigh(np.cov(Xs.T))
 U = U[:, ::-1]; ev = ev[::-1]
@@ -147,13 +153,13 @@ for i in range(n):                               # PCA eigenvalue allocation: ba
 R_pca = U[:, lo + hi].astype(np.float32)
 R_rand = np.linalg.qr(np.random.default_rng(5).standard_normal((n, n)))[0].astype(np.float32)
 R = R_pca.copy()
-for it in range(6):                              # non-parametric OPQ
+for it in range(0 if ONLY_G else 6):              # non-parametric OPQ
     Y = Xs @ R
     A = ekmeans(Y[:, :h], Kh, rng, 6); B = ekmeans(Y[:, h:], Kh, rng, 6)
     Yh = np.concatenate([A[nearest(Y[:, :h], A)], B[nearest(Y[:, h:], B)]], 1)
     u, _, vt = np.linalg.svd(Xs.T @ Yh)
     R = (u @ vt).astype(np.float32)
-for rname, Rm in (("opq", R), ("pca", R_pca), ("rand", R_rand)):
+for rname, Rm in (() if ONLY_G else (("opq", R), ("pca", R_pca), ("rand", R_rand))):
     Y = Xs @ Rm
     A = ekmeans(Y[:, :h], Kh, rng); B = ekmeans(Y[:, h:], Kh, rng)
     systems.append(dict(sys="imi", cfg=f"{rname}_{Kh}x{Kh}", R=Rm, A=A, B=B, Kh=Kh, ncells=Kh * Kh, scored=2 * Kh,

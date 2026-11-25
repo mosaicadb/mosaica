@@ -78,3 +78,14 @@ S1, S2, then the prize curve on LAION and glove, then measurement 6, then the re
 library cost model's intercept, not a measured opening (`gates/open-cost/RESULTS.md` §0), so the time model must not
 rest on it: give counts. Core 2 is now ours alone. Restarted as one queue (`q1.txt`); the whitened codebook is kept
 only at G = G_lim (it lost at every G at 500 rows).
+
+**01:20 to 02:50.** Queue `q1`: check (no damaged file), `leaveout.py yahoo 0` (3 min on a free core), composed
+systems at 125 rows on yahoo (15 min) and LAION (36 min), LAION seed-0 nested partitions, accumulation, leave-out and
+measurement 1 (nested). Control run `COMPOSE_GS=K1` (one codebook a parent) on yahoo 125: 6,002 rows against free
+cells' 4,850, so the composed construction is sound and the factor lost is the sharing. Results into RESULTS.md as
+they came (S3, leave-out prize curve, measurement 3 at 500 and 125 rows). `compose.py` gained `COMPOSE_GS` (only the
+named G, no rvq/tree/imi), used for seeds 1 and 2. Queue `q2` rewritten for the coordinator's priorities: seeds 1, 2
+of S3 and of `add` G_lim at 125 and 31 rows (yahoo, LAION), LAION flat cells (seed 0), measurement 6 on LAION, glove,
+then measurements 4, 5 and S4 on LAION. `analyse_m1.py` (the routing policies) is not rerun for seeds 1, 2:
+`leaveout.py` gives both the exact-key and leave-out rows for every seed. Per-query accumulations are deleted once
+used (`cleanup.sh`) to stay under 5 GB.

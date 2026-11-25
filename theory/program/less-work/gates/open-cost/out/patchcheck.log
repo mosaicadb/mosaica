@@ -1,0 +1,9 @@
+00-instrumentation APPLY FAILED
+01-reuse-sorted-range APPLY ok
+01-reuse-sorted-range BUILD ok
+02-integer-step-bound APPLY ok
+02-integer-step-bound BUILD ok
+03-prefetch-next-opening APPLY ok
+03-prefetch-next-opening BUILD ok
+04-candidate-buffer APPLY ok
+04-candidate-buffer BUILD ok

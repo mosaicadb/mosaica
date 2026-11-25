@@ -1,0 +1,25 @@
+--- a/crates/liminal/src/v2/kern.rs
++++ b/crates/liminal/src/v2/kern.rs
+@@ -1007,6 +1007,9 @@
+         let a = _mm256_set1_ps(inv);
+         let (mut off, mut ey) = (0f64, 0f64);
+         let asm = (alpha as f64 * sm as f64).abs();
++        // x / sc as x * (1 / sc): the product is within 2^-52 relative of the quotient, which the 1e-6 margin of qsum
++        // and the 4 U32 factor of ey absorb, so both stay upper bounds; two f64 divisions a unit saved
++        let inv64 = 1.0 / sc as f64;
+         for k in 0..nu {
+             let u = u0 + k;
+             let tq = gt.t.get_unchecked(u).as_ptr();
+@@ -1018,10 +1021,10 @@
+             let (lo, hi) = (*los.get_unchecked(k), *his.get_unchecked(k));
+             off += lo as f64;
+             if step.is_some() {
+-                out.qsum += ((hi - lo) as f64 / sc as f64 * (1.0 + 1e-6)).ceil() + 1.0;
++                out.qsum += ((hi - lo) as f64 * inv64 * (1.0 + 1e-6)).ceil() + 1.0;
+             }
+             // f32 error of v (the product alpha sigma_m theta^m and the fused subtraction) and of (v - mu) / sc, in steps
+-            let mag = (gt.tmin[u].abs().max(gt.tmax[u].abs()) as f64 + asm * ct.tmax[u] as f64 + (lo.abs().max(hi.abs())) as f64) / sc as f64;
++            let mag = (gt.tmin[u].abs().max(gt.tmax[u].abs()) as f64 + asm * ct.tmax[u] as f64 + (lo.abs().max(hi.abs())) as f64) * inv64;
+             ey += 4.0 * U32 * mag + 3.0 * U32 * 65536.0;
+             let mu = _mm256_set1_ps(lo);
+             let y0 = _mm256_mul_ps(_mm256_sub_ps(v0, mu), a);

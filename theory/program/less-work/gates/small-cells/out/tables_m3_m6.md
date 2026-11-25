@@ -4,8 +4,65 @@ rows ratio = composed rows / exact nested-μ rows (in brackets: / exact flat-μ 
 
 | dataset, queries | rows/cell | recall | system | cells | composed rows | exact mean, same cells | rows ratio (flat) | scored (ratio) | B/row | bar |
 |---|---|---|---|---|---|---|---|---|---|---|
+| laion image | 125 | 0.9 | add G16_raw | 7,160 | 13,446 | 9,370 | 2.49 (nan) | 756 (nan) | 0.39 | fail (1 seed) |
+| laion image | 125 | 0.9 | add G1_raw | 7,428 | 16,720 | 10,876 | 3.10 (nan) | 516 (nan) | 0.26 | fail (1 seed) |
+| laion image | 125 | 0.9 | add G4_raw | 7,038 | 15,188 | 10,287 | 2.81 (nan) | 564 (nan) | 0.29 | fail (1 seed) |
+| laion image | 125 | 0.9 | add G64_raw | 7,167 | 12,061 | 9,073 | 2.24 (nan) | 1,524 (nan) | 0.78 | fail (1 seed) |
+| laion image | 125 | 0.9 | add G8_raw | 7,399 | 14,293 | 9,562 | 2.65 (nan) | 628 (nan) | 0.32 | fail (1 seed) |
+| laion image | 125 | 0.9 | add G8_white | 5,622 | 20,669 | 18,749 | 3.83 (nan) | 628 (nan) | 0.32 | fail (1 seed) |
+| laion image | 125 | 0.9 | imi opq_89x89 | 7,150 | 42,210 | 25,309 | 7.82 (nan) | 178 (nan) | 0.05 | fail (1 seed) |
+| laion image | 125 | 0.9 | imi pca_89x89 | 6,546 | 77,537 | 53,223 | 14.37 (nan) | 178 (nan) | 0.05 | fail (1 seed) |
+| laion image | 125 | 0.9 | imi rand_89x89 | 5,009 | 57,698 | 47,951 | 10.69 (nan) | 178 (nan) | 0.05 | fail (1 seed) |
+| laion image | 125 | 0.9 | rvq G1_4x4 | 7,958 | 19,211 | 11,358 | 3.56 (nan) | 508 (nan) | 0.26 | fail (1 seed) |
+| laion image | 125 | 0.9 | rvq G8_4x4 | 7,719 | 17,740 | 11,310 | 3.29 (nan) | 536 (nan) | 0.27 | fail (1 seed) |
+| laion image | 125 | 0.9 | tree G1_4x4 | 7,955 | 17,716 | 10,927 | 3.28 (nan) | 520 (nan) | 0.27 | fail (1 seed) |
+| laion image | 125 | 0.9 | tree G8_4x4 | 6,788 | 17,042 | 12,057 | 3.16 (nan) | 548 (nan) | 0.28 | fail (1 seed) |
+| laion image | 125 | 0.9 | *exact nested μ / flat μ* | | 5,396 / nan | | | nan flat | | |
+| laion image | 125 | 0.95 | add G16_raw | 7,160 | 29,902 | 21,784 | 2.26 (nan) | 756 (nan) | 0.39 | fail (1 seed) |
+| laion image | 125 | 0.95 | add G1_raw | 7,428 | 37,986 | 25,455 | 2.87 (nan) | 516 (nan) | 0.26 | fail (1 seed) |
+| laion image | 125 | 0.95 | add G4_raw | 7,038 | 33,757 | 24,079 | 2.55 (nan) | 564 (nan) | 0.29 | fail (1 seed) |
+| laion image | 125 | 0.95 | add G64_raw | 7,167 | 25,605 | 20,313 | 1.93 (nan) | 1,524 (nan) | 0.78 | fail (1 seed) |
+| laion image | 125 | 0.95 | add G8_raw | 7,399 | 30,994 | 21,619 | 2.34 (nan) | 628 (nan) | 0.32 | fail (1 seed) |
+| laion image | 125 | 0.95 | add G8_white | 5,622 | 42,630 | 41,287 | 3.22 (nan) | 628 (nan) | 0.32 | fail (1 seed) |
+| laion image | 125 | 0.95 | imi opq_89x89 | 7,150 | 81,679 | 54,637 | 6.16 (nan) | 178 (nan) | 0.05 | fail (1 seed) |
+| laion image | 125 | 0.95 | imi pca_89x89 | 6,546 | 162,807 | 104,171 | 12.29 (nan) | 178 (nan) | 0.05 | fail (1 seed) |
+| laion image | 125 | 0.95 | imi rand_89x89 | 5,009 | 118,264 | 94,592 | 8.93 (nan) | 178 (nan) | 0.05 | fail (1 seed) |
+| laion image | 125 | 0.95 | rvq G1_4x4 | 7,958 | 40,272 | 26,533 | 3.04 (nan) | 508 (nan) | 0.26 | fail (1 seed) |
+| laion image | 125 | 0.95 | rvq G8_4x4 | 7,719 | 38,093 | 25,604 | 2.87 (nan) | 536 (nan) | 0.27 | fail (1 seed) |
+| laion image | 125 | 0.95 | tree G1_4x4 | 7,955 | 38,957 | 25,795 | 2.94 (nan) | 520 (nan) | 0.27 | fail (1 seed) |
+| laion image | 125 | 0.95 | tree G8_4x4 | 6,788 | 38,353 | 26,715 | 2.89 (nan) | 548 (nan) | 0.28 | fail (1 seed) |
+| laion image | 125 | 0.95 | *exact nested μ / flat μ* | | 13,250 / nan | | | nan flat | | |
+| laion text | 125 | 0.9 | add G16_raw | 7,160 | 50,060 | 39,322 | 2.40 (nan) | 756 (nan) | 0.39 | fail (1 seed) |
+| laion text | 125 | 0.9 | add G1_raw | 7,428 | 57,216 | 45,175 | 2.75 (nan) | 516 (nan) | 0.26 | fail (1 seed) |
+| laion text | 125 | 0.9 | add G4_raw | 7,038 | 54,041 | 41,816 | 2.59 (nan) | 564 (nan) | 0.29 | fail (1 seed) |
+| laion text | 125 | 0.9 | add G64_raw | 7,167 | 42,784 | 35,219 | 2.05 (nan) | 1,524 (nan) | 0.78 | fail (1 seed) |
+| laion text | 125 | 0.9 | add G8_raw | 7,399 | 50,480 | 40,369 | 2.42 (nan) | 628 (nan) | 0.32 | fail (1 seed) |
+| laion text | 125 | 0.9 | add G8_white | 5,622 | 55,526 | 48,554 | 2.66 (nan) | 628 (nan) | 0.32 | fail (1 seed) |
+| laion text | 125 | 0.9 | imi opq_89x89 | 7,150 | 110,524 | 73,997 | 5.30 (nan) | 178 (nan) | 0.05 | fail (1 seed) |
+| laion text | 125 | 0.9 | imi pca_89x89 | 6,546 | 163,901 | 126,072 | 7.86 (nan) | 178 (nan) | 0.05 | fail (1 seed) |
+| laion text | 125 | 0.9 | imi rand_89x89 | 5,009 | 167,723 | 118,636 | 8.05 (nan) | 178 (nan) | 0.05 | fail (1 seed) |
+| laion text | 125 | 0.9 | rvq G1_4x4 | 7,958 | 60,979 | 46,798 | 2.93 (nan) | 508 (nan) | 0.26 | fail (1 seed) |
+| laion text | 125 | 0.9 | rvq G8_4x4 | 7,719 | 58,407 | 48,858 | 2.80 (nan) | 536 (nan) | 0.27 | fail (1 seed) |
+| laion text | 125 | 0.9 | tree G1_4x4 | 7,955 | 62,325 | 48,292 | 2.99 (nan) | 520 (nan) | 0.27 | fail (1 seed) |
+| laion text | 125 | 0.9 | tree G8_4x4 | 6,788 | 57,354 | 46,612 | 2.75 (nan) | 548 (nan) | 0.28 | fail (1 seed) |
+| laion text | 125 | 0.9 | *exact nested μ / flat μ* | | 20,843 / nan | | | nan flat | | |
+| laion text | 125 | 0.95 | add G16_raw | 7,160 | 104,597 | 90,501 | 2.12 (nan) | 756 (nan) | 0.39 | fail (1 seed) |
+| laion text | 125 | 0.95 | add G1_raw | 7,428 | 121,333 | 99,373 | 2.46 (nan) | 516 (nan) | 0.26 | fail (1 seed) |
+| laion text | 125 | 0.95 | add G4_raw | 7,038 | 114,644 | 91,640 | 2.33 (nan) | 564 (nan) | 0.29 | fail (1 seed) |
+| laion text | 125 | 0.95 | add G64_raw | 7,167 | 93,190 | 77,067 | 1.89 (nan) | 1,524 (nan) | 0.78 | fail (1 seed) |
+| laion text | 125 | 0.95 | add G8_raw | 7,399 | 106,950 | 86,869 | 2.17 (nan) | 628 (nan) | 0.32 | fail (1 seed) |
+| laion text | 125 | 0.95 | add G8_white | 5,622 | 120,389 | 111,463 | 2.44 (nan) | 628 (nan) | 0.32 | fail (1 seed) |
+| laion text | 125 | 0.95 | imi opq_89x89 | 7,150 | 199,771 | 136,697 | 4.05 (nan) | 178 (nan) | 0.05 | fail (1 seed) |
+| laion text | 125 | 0.95 | imi pca_89x89 | 6,546 | 284,778 | 226,593 | 5.78 (nan) | 178 (nan) | 0.05 | fail (1 seed) |
+| laion text | 125 | 0.95 | imi rand_89x89 | 5,009 | 275,791 | 216,938 | 5.60 (nan) | 178 (nan) | 0.05 | fail (1 seed) |
+| laion text | 125 | 0.95 | rvq G1_4x4 | 7,958 | 124,245 | 100,589 | 2.52 (nan) | 508 (nan) | 0.26 | fail (1 seed) |
+| laion text | 125 | 0.95 | rvq G8_4x4 | 7,719 | 126,174 | 104,889 | 2.56 (nan) | 536 (nan) | 0.27 | fail (1 seed) |
+| laion text | 125 | 0.95 | tree G1_4x4 | 7,955 | 128,952 | 108,794 | 2.62 (nan) | 520 (nan) | 0.27 | fail (1 seed) |
+| laion text | 125 | 0.95 | tree G8_4x4 | 6,788 | 122,440 | 102,817 | 2.48 (nan) | 548 (nan) | 0.28 | fail (1 seed) |
+| laion text | 125 | 0.95 | *exact nested μ / flat μ* | | 49,286 / nan | | | nan flat | | |
 | yahoo item | 125 | 0.9 | add G16_raw | 5,415 | 9,406 | 7,642 | 1.94 (2.68) | 595 (0.110) | 0.34 | fail (1 seed) |
 | yahoo item | 125 | 0.9 | add G1_raw | 5,424 | 11,333 | 9,001 | 2.34 (3.23) | 355 (0.066) | 0.20 | fail (1 seed) |
+| yahoo item | 125 | 0.9 | add G339_raw | 5,424 | 6,002 | 5,976 | 1.24 (1.71) | 5,763 (1.064) | 3.27 | fail (1 seed) |
 | yahoo item | 125 | 0.9 | add G4_raw | 5,305 | 11,267 | 9,171 | 2.32 (3.21) | 403 (0.074) | 0.23 | fail (1 seed) |
 | yahoo item | 125 | 0.9 | add G64_raw | 5,395 | 8,340 | 6,963 | 1.72 (2.38) | 1,363 (0.252) | 0.77 | fail (1 seed) |
 | yahoo item | 125 | 0.9 | add G9_raw | 5,423 | 10,254 | 7,924 | 2.11 (2.93) | 483 (0.089) | 0.27 | fail (1 seed) |
@@ -20,6 +77,7 @@ rows ratio = composed rows / exact nested-μ rows (in brackets: / exact flat-μ 
 | yahoo item | 125 | 0.9 | *exact nested μ / flat μ* | | 4,850 / 3,505 | | | 5,418 flat | | |
 | yahoo item | 125 | 0.95 | add G16_raw | 5,415 | 19,430 | 15,946 | 1.74 (2.29) | 595 (0.110) | 0.34 | fail (1 seed) |
 | yahoo item | 125 | 0.95 | add G1_raw | 5,424 | 22,326 | 19,166 | 1.99 (2.63) | 355 (0.066) | 0.20 | fail (1 seed) |
+| yahoo item | 125 | 0.95 | add G339_raw | 5,424 | 13,128 | 12,716 | 1.17 (1.54) | 5,763 (1.064) | 3.27 | fail (1 seed) |
 | yahoo item | 125 | 0.95 | add G4_raw | 5,305 | 23,173 | 19,269 | 2.07 (2.73) | 403 (0.074) | 0.23 | fail (1 seed) |
 | yahoo item | 125 | 0.95 | add G64_raw | 5,395 | 17,358 | 14,891 | 1.55 (2.04) | 1,363 (0.252) | 0.77 | fail (1 seed) |
 | yahoo item | 125 | 0.95 | add G9_raw | 5,423 | 21,122 | 16,968 | 1.89 (2.49) | 483 (0.089) | 0.27 | fail (1 seed) |
@@ -73,8 +131,22 @@ rows ratio = composed rows / exact nested-μ rows (in brackets: / exact flat-μ 
 
 | dataset, kinds | b | system | ϑ_c | ϑ_ex(free) | ϑ_ex(sys) | ϑ_key(sys) | ϑ_het | λ = (ϑ_key−ϑ_c)/(ϑ_free−ϑ_c) | membership ratio | key ratio ϑ_key/ϑ_ex | slope |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| laion image+text | 125 | add G16_raw | 0.545 | 0.642 | 0.636 | 0.616 | 0.020 | 0.73 | 0.94 | 0.97 | 1.00 |
+| laion image+text | 125 | add G1_raw | 0.545 | 0.642 | 0.635 | 0.615 | 0.020 | 0.72 | 0.93 | 0.97 | 1.00 |
+| laion image+text | 125 | add G4_raw | 0.545 | 0.642 | 0.638 | 0.619 | 0.019 | 0.76 | 0.96 | 0.97 | 1.00 |
+| laion image+text | 125 | add G64_raw | 0.545 | 0.642 | 0.634 | 0.617 | 0.018 | 0.74 | 0.92 | 0.97 | 0.97 |
+| laion image+text | 125 | add G8_raw | 0.545 | 0.642 | 0.639 | 0.619 | 0.020 | 0.77 | 0.97 | 0.97 | 1.00 |
+| laion image+text | 125 | add G8_white | 0.545 | 0.642 | 0.572 | 0.558 | 0.014 | 0.14 | 0.28 | 0.98 | 0.98 |
+| laion image+text | 125 | imi opq_89x89 | 0.545 | 0.642 | 0.574 | 0.524 | 0.050 | -0.21 | 0.30 | 0.91 | nan |
+| laion image+text | 125 | imi pca_89x89 | 0.545 | 0.642 | 0.520 | 0.474 | 0.045 | -0.73 | -0.26 | 0.91 | nan |
+| laion image+text | 125 | imi rand_89x89 | 0.545 | 0.642 | 0.540 | 0.506 | 0.034 | -0.40 | -0.05 | 0.94 | nan |
+| laion image+text | 125 | rvq G1_4x4 | 0.545 | 0.642 | 0.639 | 0.616 | 0.022 | 0.74 | 0.97 | 0.97 | 1.00 |
+| laion image+text | 125 | rvq G8_4x4 | 0.545 | 0.642 | 0.640 | 0.621 | 0.020 | 0.78 | 0.99 | 0.97 | 0.98 |
+| laion image+text | 125 | tree G1_4x4 | 0.545 | 0.642 | 0.642 | 0.622 | 0.020 | 0.80 | 1.01 | 0.97 | 1.00 |
+| laion image+text | 125 | tree G8_4x4 | 0.545 | 0.642 | 0.633 | 0.615 | 0.018 | 0.73 | 0.91 | 0.97 | 0.99 |
 | yahoo item | 125 | add G16_raw | 0.417 | 0.532 | 0.513 | 0.488 | 0.025 | 0.62 | 0.83 | 0.95 | 0.99 |
 | yahoo item | 125 | add G1_raw | 0.417 | 0.532 | 0.504 | 0.476 | 0.028 | 0.51 | 0.75 | 0.94 | 1.00 |
+| yahoo item | 125 | add G339_raw | 0.417 | 0.532 | 0.523 | 0.515 | 0.008 | 0.85 | 0.92 | 0.98 | 0.91 |
 | yahoo item | 125 | add G4_raw | 0.417 | 0.532 | 0.507 | 0.481 | 0.026 | 0.55 | 0.78 | 0.95 | 1.00 |
 | yahoo item | 125 | add G64_raw | 0.417 | 0.532 | 0.514 | 0.493 | 0.021 | 0.66 | 0.84 | 0.96 | 0.97 |
 | yahoo item | 125 | add G9_raw | 0.417 | 0.532 | 0.512 | 0.487 | 0.025 | 0.61 | 0.83 | 0.95 | 0.99 |
@@ -108,6 +180,30 @@ rows ratio = composed rows / exact nested-μ rows (in brackets: / exact flat-μ 
 
 | dataset, queries | b | recall | system | κ composed, σ: 0 / (ii) / (iii) exact / (iii) rank 16 / (iv) | κ exact, σ (iv) | parents μ+ψσ | free cells μ+ψσ | (a) iii16 / parents | (b) iii16 / free | (c) iii16 / iv |
 |---|---|---|---|---|---|---|---|---|---|---|
+| laion image | 125 | 0.9 | add G8_raw | 14,293 / 8,205 / 11,411 / 11,964 / 5,107 | 4,295 | 10,616 | 2,394 | 1.13 | 5.00 | 2.34 |
+| laion image | 125 | 0.9 | add G8_white | 20,669 / 10,075 / 16,993 / 17,327 / 8,912 | 8,911 | 10,616 | 2,394 | 1.63 | 7.24 | 1.94 |
+| laion image | 125 | 0.9 | rvq G8_4x4 | 17,740 / 9,883 / 13,736 / 14,609 / 5,888 | 4,977 | 10,616 | 2,394 | 1.38 | 6.10 | 2.48 |
+| laion image | 125 | 0.9 | tree G8_4x4 | 17,042 / 9,805 / 13,242 / 14,003 / 6,040 | 5,304 | 10,616 | 2,394 | 1.32 | 5.85 | 2.32 |
+| laion image | 125 | 0.95 | add G8_raw | 30,994 / 16,189 / 22,857 / 24,478 / 9,244 | 8,482 | 19,420 | 5,035 | 1.26 | 4.86 | 2.65 |
+| laion image | 125 | 0.95 | add G8_white | 42,630 / 19,670 / 32,676 / 33,431 / 16,301 | 16,499 | 19,420 | 5,035 | 1.72 | 6.64 | 2.05 |
+| laion image | 125 | 0.95 | rvq G8_4x4 | 38,093 / 20,225 / 26,088 / 29,021 / 11,256 | 9,722 | 19,420 | 5,035 | 1.49 | 5.76 | 2.58 |
+| laion image | 125 | 0.95 | tree G8_4x4 | 38,353 / 19,183 / 26,962 / 28,729 / 11,252 | 10,191 | 19,420 | 5,035 | 1.48 | 5.71 | 2.55 |
+| laion image | 125 | 0.99 | add G8_raw | 128,809 / 65,228 / 77,277 / 82,666 / 32,525 | 29,214 | 65,588 | 18,824 | 1.26 | 4.39 | 2.54 |
+| laion image | 125 | 0.99 | add G8_white | 167,045 / 69,236 / 96,505 / 97,370 / 52,020 | 53,043 | 65,588 | 18,824 | 1.48 | 5.17 | 1.87 |
+| laion image | 125 | 0.99 | rvq G8_4x4 | 148,640 / 78,582 / 87,285 / 103,878 / 39,332 | 35,150 | 65,588 | 18,824 | 1.58 | 5.52 | 2.64 |
+| laion image | 125 | 0.99 | tree G8_4x4 | 145,554 / 72,871 / 86,633 / 104,226 / 34,882 | 32,725 | 65,588 | 18,824 | 1.59 | 5.54 | 2.99 |
+| laion text | 125 | 0.9 | add G8_raw | 50,480 / 23,654 / 35,164 / 43,639 / 13,409 | 12,444 | 26,758 | 6,659 | 1.63 | 6.55 | 3.25 |
+| laion text | 125 | 0.9 | add G8_white | 55,526 / 25,791 / 41,023 / 48,020 / 19,194 | 19,475 | 26,758 | 6,659 | 1.79 | 7.21 | 2.50 |
+| laion text | 125 | 0.9 | rvq G8_4x4 | 58,407 / 26,440 / 37,231 / 49,805 / 14,571 | 13,858 | 26,758 | 6,659 | 1.86 | 7.48 | 3.42 |
+| laion text | 125 | 0.9 | tree G8_4x4 | 57,354 / 25,294 / 38,006 / 49,916 / 15,630 | 14,609 | 26,758 | 6,659 | 1.87 | 7.50 | 3.19 |
+| laion text | 125 | 0.95 | add G8_raw | 106,950 / 47,330 / 67,904 / 85,641 / 24,818 | 23,985 | 52,506 | 13,766 | 1.63 | 6.22 | 3.45 |
+| laion text | 125 | 0.95 | add G8_white | 120,389 / 49,121 / 82,244 / 102,051 / 37,562 | 37,582 | 52,506 | 13,766 | 1.94 | 7.41 | 2.72 |
+| laion text | 125 | 0.95 | rvq G8_4x4 | 126,174 / 53,270 / 73,598 / 104,602 / 26,721 | 25,687 | 52,506 | 13,766 | 1.99 | 7.60 | 3.91 |
+| laion text | 125 | 0.95 | tree G8_4x4 | 122,440 / 53,369 / 74,560 / 97,282 / 28,453 | 26,168 | 52,506 | 13,766 | 1.85 | 7.07 | 3.42 |
+| laion text | 125 | 0.99 | add G8_raw | 338,944 / 141,215 / 199,327 / 259,043 / 70,025 | 70,370 | 141,060 | 47,720 | 1.84 | 5.43 | 3.70 |
+| laion text | 125 | 0.99 | add G8_white | 388,982 / 144,352 / 218,157 / 305,427 / 106,734 | 104,844 | 141,060 | 47,720 | 2.17 | 6.40 | 2.86 |
+| laion text | 125 | 0.99 | rvq G8_4x4 | 374,016 / 143,919 / 218,725 / 294,628 / 76,347 | 72,646 | 141,060 | 47,720 | 2.09 | 6.17 | 3.86 |
+| laion text | 125 | 0.99 | tree G8_4x4 | 378,234 / 141,546 / 218,473 / 298,664 / 80,838 | 81,288 | 141,060 | 47,720 | 2.12 | 6.26 | 3.69 |
 | yahoo item | 125 | 0.9 | add G9_raw | 10,254 / 9,101 / 9,968 / 10,222 / 4,712 | 4,463 | 13,271 | 2,819 | 0.77 | 3.63 | 2.17 |
 | yahoo item | 125 | 0.9 | add G9_white | 12,657 / 10,978 / 12,415 / 12,595 / 6,963 | 6,893 | 13,271 | 2,819 | 0.95 | 4.47 | 1.81 |
 | yahoo item | 125 | 0.9 | rvq G9_4x4 | 12,181 / 10,296 / 11,890 / 12,011 / 5,936 | 5,671 | 13,271 | 2,819 | 0.91 | 4.26 | 2.02 |
@@ -137,6 +233,30 @@ rows ratio = composed rows / exact nested-μ rows (in brackets: / exact flat-μ 
 
 | dataset, queries | b | recall | system | ψ_p | rows (all keys) | parents opened (flat order reads) | groups touched | cell keys formed | cells read | (a) keys ≤ 0.25 rows | (b) opened ≤ 2× | (c) groups·F ≤ K₁ |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
+| laion image | 125 | 0.9 | add G8_raw | 1 | 11,894 (11,964) | 5.9 (4.8) | 2.0 | 95 | 70.7 | yes | yes | yes |
+| laion image | 125 | 0.9 | add G8_white | 1 | 14,434 (17,327) | 6.8 (4.8) | 2.0 | 108 | 57.9 | yes | yes | yes |
+| laion image | 125 | 0.9 | rvq G8_4x4 | 1 | 12,039 (14,609) | 6.3 (4.8) | 2.0 | 101 | 77.0 | yes | yes | yes |
+| laion image | 125 | 0.9 | tree G8_4x4 | 1 | 12,032 (14,003) | 6.2 (4.8) | 2.0 | 98 | 67.1 | yes | yes | yes |
+| laion image | 125 | 0.95 | add G8_raw | 1 | 25,609 (24,478) | 11.7 (8.8) | 2.6 | 187 | 157.5 | yes | yes | yes |
+| laion image | 125 | 0.95 | add G8_white | 1 | 28,642 (33,431) | 12.7 (8.8) | 2.7 | 203 | 130.3 | yes | yes | yes |
+| laion image | 125 | 0.95 | rvq G8_4x4 | 1 | 24,849 (29,021) | 11.6 (8.8) | 2.6 | 186 | 163.0 | yes | yes | yes |
+| laion image | 125 | 0.95 | tree G8_4x4 | 1 | 24,838 (28,729) | 12.0 (8.8) | 2.6 | 193 | 139.4 | yes | yes | yes |
+| laion image | 125 | 0.99 | add G8_raw | 2 | 71,768 (82,666) | 40.9 (31.0) | 4.5 | 655 | 447.0 | yes | yes | yes |
+| laion image | 125 | 0.99 | add G8_white | 2 | 84,536 (97,370) | 44.6 (31.0) | 4.6 | 714 | 381.5 | yes | yes | yes |
+| laion image | 125 | 0.99 | rvq G8_4x4 | 2 | 76,095 (103,878) | 45.7 (31.0) | 4.8 | 731 | 508.0 | yes | yes | yes |
+| laion image | 125 | 0.99 | tree G8_4x4 | 1 | 103,002 (104,226) | 46.7 (31.0) | 4.7 | 746 | 610.0 | yes | yes | yes |
+| laion text | 125 | 0.9 | add G8_raw | 1 | 40,549 (43,639) | 26.7 (12.7) | 4.7 | 427 | 241.3 | yes | no | yes |
+| laion text | 125 | 0.9 | add G8_white | 1 | 41,162 (48,020) | 18.7 (12.7) | 4.0 | 299 | 195.0 | yes | yes | yes |
+| laion text | 125 | 0.9 | rvq G8_4x4 | 1 | 38,945 (49,805) | 17.7 (12.7) | 3.9 | 283 | 262.3 | yes | yes | yes |
+| laion text | 125 | 0.9 | tree G8_4x4 | 1 | 38,791 (49,916) | 17.9 (12.7) | 4.0 | 286 | 228.5 | yes | yes | yes |
+| laion text | 125 | 0.95 | add G8_raw | 1 | 77,381 (85,641) | 35.4 (24.7) | 5.4 | 566 | 497.6 | yes | yes | yes |
+| laion text | 125 | 0.95 | add G8_white | 1 | 86,252 (102,051) | 40.6 (24.7) | 5.7 | 650 | 411.3 | yes | yes | yes |
+| laion text | 125 | 0.95 | rvq G8_4x4 | 1 | 76,267 (104,602) | 34.5 (24.7) | 5.3 | 551 | 518.5 | yes | yes | yes |
+| laion text | 125 | 0.95 | tree G8_4x4 | 1 | 76,772 (97,282) | 35.2 (24.7) | 5.3 | 564 | 457.0 | yes | yes | yes |
+| laion text | 125 | 0.99 | add G8_raw | 1 | 239,971 (259,043) | 110.8 (68.2) | 7.5 | 1,773 | 1612.0 | yes | yes | yes |
+| laion text | 125 | 0.99 | add G8_white | 1 | 247,017 (305,427) | 113.3 (68.2) | 7.5 | 1,814 | 1308.0 | yes | yes | yes |
+| laion text | 125 | 0.99 | rvq G8_4x4 | 1 | 241,504 (294,628) | 111.3 (68.2) | 7.5 | 1,780 | 1705.0 | yes | yes | yes |
+| laion text | 125 | 0.99 | tree G8_4x4 | 1 | 245,676 (298,664) | 113.2 (68.2) | 7.5 | 1,812 | 1526.0 | yes | yes | yes |
 | yahoo item | 125 | 0.9 | add G9_raw | 1 | 10,200 (10,222) | 9.4 (6.5) | 2.7 | 151 | 72.6 | yes | yes | yes |
 | yahoo item | 125 | 0.9 | add G9_white | 1 | 12,586 (12,595) | 17.3 (6.5) | 3.7 | 277 | 83.6 | yes | no | yes |
 | yahoo item | 125 | 0.9 | rvq G9_4x4 | 1 | 11,952 (12,011) | 16.5 (6.5) | 3.6 | 264 | 90.1 | yes | no | yes |

@@ -53,3 +53,31 @@ machine is the shared 4-core VM of the harness (TIMING.md); every absolute time 
   and a smoke-test's numbers (taken while a build shared the core) were lost. yahoo_pc1000_s0 checked whole
   (build.json, rebuild log ends in "built"). Core 1 is now this study's alone.
 - **After the restart.** `scripts/battery.sh`: Part 1's anatomy runs, one after another, arm 0.
+
+## Second agent (from 02:00)
+
+- **02:02.** Took over: every first-agent job had finished (`out/battery.log`, `out/part2.log` end in "done"). Core 1
+  is still this study's; cores 0, 2, 3 busy with other agents. Disk 26 GB free.
+- **Builds with fewer groups failed silently at first**: `build_idx.sh` took the group count from `GROUPS=`, which bash
+  treats as its own (read-only) array of the user's group ids, so the assignment never reached the script and the
+  directory was named `_g0` (the fit then refused 0 groups). Renamed to `NGROUPS=`; `jobs/builds.sh` in the work
+  directory builds glove 2,000 at 16 and 64 groups and LAION 1,000 at 2 and 32, one after another on core 1.
+- **Timing discipline.** Untimed jobs of mine (index builds, the patch compile checks) share core 1; every timing
+  session (`scripts/timing1.sh`, `timing2.sh`, `timing3.sh`) pauses them with SIGSTOP for its duration and resumes
+  them on exit. The first start of timing1 missed the build script (its pattern named `jobs/builds.sh`, the process is
+  `./builds.sh`); its first counterfactual output was deleted and the session restarted with the builds paused.
+- **Part 1** regenerated from all anatomy files (`scripts/part1_tables.py`). glove at 1,000 rows opens no cluster, so
+  its u is taken from glove's other runs.
+- **Counterfactual** (`scripts/cf.sh`): constants edited in place in the index's `compute-constants.txt` with the
+  original kept as `compute-constants.orig` (restored after every run and at the start of the script). LAION text
+  repeated over psi 4 to 6 to bracket recall 0.9.
+- **Warm/cold** (`scripts/warm.py`): the fixed costs are the same with their data in cache.
+- **O_RCP** added to `src-opt` (bit 16, `kern.rs` `combine_lut`), bindings rebuilt (5.6 min) into `wheels-opt2` and
+  installed in the venv; arm 0 is unchanged code. Timed with `ab.py` arms 0 and 16.
+- **Patches** checked by `scripts/check_patches.sh` (each alone on a clean copy of the repository's `crates/`, `python/src`
+  and Cargo files; `cargo build --release -p liminal-index`, core 1). The first run copied no `python/`, so patch 00
+  (which also changes `python/src/lib.rs`) failed to apply; rerun with it.
+- **Deleted** glove_pc4000_s0 and laion_pc4000_s0 (no further use) to keep the study under 14 GB.
+- **Part 3 model**: `scripts/part3_model.py`, anchored on LAION 2,000's anatomy, with the small-cells gate's LAION
+  nested leave-out factors and yahoo's best-P parent counts; calibrated against the measured 1,000-row step (it is
+  12 to 33% pessimistic about smaller cells).
