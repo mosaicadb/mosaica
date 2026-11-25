@@ -5847,3 +5847,114 @@ fn study_gate_force() {
         }
     });
 }
+
+/// The one-price stop (`Adaptive::knn_oneprice`, handover item 4): its read set is exactly the priced clusters with
+/// zeta = (tau - mu) / sigma <= gamma, in increasing zeta, those priced being the `op.m` first by mu + 4 rad s and every
+/// other cluster the screen admits (mu + gamma f rho rad s >= tau); a larger gamma reads a superset; at a gamma
+/// above every zeta with certified widths it answers as the exact query; and it returns k items.
+#[test]
+fn the_one_price_stop_reads_its_cut() {
+    let f = fixture();
+    let ix = &f.ix;
+    let mut ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let st = ix.order.as_ref().unwrap();
+    for m in [4usize, 16] {
+        ad.op = oneprice::OnePrice { m, ..Default::default() };
+        for (qi, q) in f.queries.iter().enumerate() {
+            let mut prev: Option<Vec<u32>> = None;
+            for gamma in [0.0, 1.0, 2.0, 3.0, 4.0, 6.0] {
+                let (o, i) = ad.knn_oneprice(ix, q, 10, gamma, Plan::default(), false);
+                assert_eq!(i.path, "oneprice");
+                assert_eq!(o.ents.len(), 10, "m {m} query {qi} gamma {gamma}: k items");
+                // the cut found again from the rule
+                let pr = prep2(ix, q).unit();
+                let qm = Approx::centres(ix).centre_scores(ix, &pr.q32);
+                let mut p = vec![0f32; st.r];
+                let (pri, tau, _, rho, s, _) = ad.oneprice_plan(ix, &pr, &qm, 10, ad.op.kappa, &ad.op, &mut p);
+                let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
+                let is_pri: Vec<bool> = (0..ix.k()).map(|c| pri.iter().any(|x| x.0 == c)).collect();
+                let mut want: Vec<(f64, u32)> = (0..ix.k()).filter_map(|c| {
+                    let priced = is_pri[c] || qm[c] + gamma * ad.op.f * rho * s * st.rad[c] >= tau;
+                    let sg = ad.sigma(ix, c, &pr.q32, qq, &mut p);
+                    let z = (tau - qm[c]) / sg;
+                    (priced && z <= gamma).then_some((z, c as u32))
+                }).collect();
+                want.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+                let want_ids: Vec<u32> = want.iter().map(|x| x.1).collect();
+                let rows: usize = want_ids.iter().map(|&c| ix.cl[c as usize].r1 - ix.cl[c as usize].r0).sum();
+                if rows >= 10 {
+                    assert_eq!(i.read, want_ids, "m {m} query {qi} gamma {gamma}: the read set is the cut, in increasing zeta");
+                } else {
+                    assert_eq!(&i.read[..want_ids.len()], &want_ids[..], "m {m} query {qi} gamma {gamma}: the cut first");
+                }
+                assert_eq!(i.cut, want_ids.len());
+                if let Some(pv) = &prev {
+                    if rows >= 10 {
+                        assert!(pv.iter().all(|c| i.read.contains(c)), "m {m} query {qi} gamma {gamma}: a larger gamma reads a superset");
+                    }
+                }
+                prev = (rows >= 10).then(|| i.read.clone());
+            }
+        }
+    }
+    // every cluster read with certified widths: the exact answer
+    ad.op = oneprice::OnePrice { width_psi: f64::INFINITY, ..Default::default() };
+    for (qi, q) in f.queries.iter().enumerate() {
+        let (o, i) = ad.knn_oneprice(ix, q, 10, 1e9, Plan::default(), false);
+        assert_eq!(i.read.len(), ix.k(), "query {qi}");
+        let t = truth(ix, q, None);
+        let got: Vec<u32> = o.ents.iter().map(|x| x.1).collect();
+        let want: Vec<u32> = t[..10].iter().map(|x| x.1).collect();
+        assert_eq!(got, want, "query {qi}: gamma above every zeta answers exactly");
+    }
+}
+
+/// With the mask clear (the default, which the tests keep: the global mask is not touched here, tests run in
+/// parallel) `knn` is today's reader: the same answer and the same clusters read as `knn_with`.
+#[test]
+fn the_one_price_stop_is_switched() {
+    let f = fixture();
+    let ix = &f.ix;
+    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let q = &f.queries[0];
+    if opts::get() == 0 {
+        let (a, ia) = ad.knn(ix, q, 10, None, adaptive::PSI, Plan::default());
+        let (b, ib) = ad.knn_with(ix, q, 10, None, adaptive::PSI, Plan::default(), false);
+        assert_eq!(a.ents, b.ents);
+        assert_eq!(ia.read, ib.read);
+        assert_eq!(ia.path, "probe");
+    }
+}
+
+/// The calibration's gammas rise with the target recall, and the stop at a calibrated (gamma, kappa) delivers about
+/// the target on the queries it was calibrated on (idealised recall: within the level pruning's loss).
+#[test]
+fn the_one_price_calibration_delivers() {
+    let f = fixture();
+    let ix = &f.ix;
+    let mut ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(11);
+    let qs: Vec<Vec<f32>> = (0..60).map(|i| {
+        let row = (i * 61 + 5) % ix.nrows;
+        let x: Vec<f32> = ix.full_row_f16(row).iter().map(|&h| crate::util::f16_to_f32(h)).collect();
+        let v: Vec<f32> = x.iter().map(|&v| v + 0.1 * (rng.gen::<f32>() - 0.5)).collect();
+        let s = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+        v.into_iter().map(|x| x / s).collect()
+    }).collect();
+    let targets = [0.8, 0.9, 0.99];
+    let cal = ad.calibrate(ix, &qs, None, 10, &targets, "test", false).unwrap();
+    assert_eq!(cal.targets.len(), 3);
+    for &(r, g, kap, _) in &cal.targets {
+        ad.op = oneprice::OnePrice { kappa: kap, ..Default::default() };
+        let mut rec = 0.0;
+        for q in &qs {
+            let (o, _) = ad.knn_oneprice(ix, q, 10, g, Plan::default(), false);
+            let t = truth(ix, q, None);
+            rec += o.ents.iter().filter(|e| t[..10].iter().any(|x| x.1 == e.1)).count() as f64 / 10.0;
+        }
+        rec /= qs.len() as f64;
+        assert!(rec >= r - 0.02, "target {r}: gamma {g} kappa {kap} delivers {rec}");
+    }
+    let c2 = ad.calibrate_corpus(ix, 50, 3, 10, &targets).unwrap();
+    assert!(c2.warning.is_some() && c2.queries == 50);
+}
