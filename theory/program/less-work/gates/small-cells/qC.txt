@@ -1,8 +1,0 @@
-wait /home/user/liminal-data/work/small-cells/laion/nest_pc1000_s2.npz
-wait /home/user/liminal-data/work/small-cells/yahoo/s3_s0.csv
-wait /home/user/liminal-data/work/small-cells/yahoo/m3_250_s0.csv
-wait /home/user/liminal-data/work/small-cells/laion/m1_nest_s0.csv
-python3 exact.py laion 1000
-python3 extras.py laion 0
-python3 compose.py laion 0 125
-python3 compose.py laion 0 31

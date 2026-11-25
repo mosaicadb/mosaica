@@ -74,3 +74,34 @@ for d, k in (("yahoo", "item"), ("laion", "image"), ("laion", "text")):
                 tn = t[0] + scan(K1)
                 cells.append(f"{bf[1]}: {bf[0]:,.0f}; {tn:,.0f} (P = {t[1]}); {tn / bf[0]:.2f}")
             print(f"| {d} {k} | {lab} | {c_open}, {c_run} | " + " | ".join(cells) + " |")
+
+print("\n### the same count, ratios only: nested total over the best flat size's total (scan left out / scan with a stored level above flat centres / scan with no level)\n")
+SC = ((130, 0), (130, 11), (400, 11), (400, 65))
+print("| corpus, queries | nested design | " + " | ".join(f"opening {a}, run {b}" for a, b in SC) + " | best flat size (rows a cell) in those twelve counts |")
+print("|---|---|" + "---|" * (len(SC) + 1))
+for d, k in (("yahoo", "item"), ("laion", "image"), ("laion", "text")):
+    J = {}
+    for b in (31, 125):
+        f5 = f"{OUT}/r5_{d}_{k}_{b}_spread.json"
+        if os.path.exists(f5):
+            J[b] = json.load(open(f5))
+    if 31 not in J:
+        continue
+    fl = {int(b): v for b, v in J[31]["flat"].items()}
+    K1 = fl[2000][2]
+    for b, kn, lab in ((31, "256-bit code, 256 words a sub-vector", "31 rows, 256-bit code"), (31, "256-bit code, 16 words a sub-vector", "31 rows, 256-bit code, 16-word tables"),
+                       (31, "leave-out exact mean", "31 rows, exact sub-centre (leave-out), a key priced as one row"),
+                       (125, "256-bit code, 256 words a sub-vector", "125 rows, 256-bit code"), (125, "leave-out exact mean", "125 rows, exact sub-centre (leave-out), a key priced as one row")):
+        if b not in J:
+            continue
+        cells = []; sizes = set()
+        for c_open, c_run in SC:
+            t = best(J[b]["curves"][kn], c_open, c_run)
+            rr = []
+            for mode in ("none", "level", "flat"):
+                def scan(K):
+                    return 0.0 if mode == "none" else C_C * (K / 4 if (mode == "level" and K > 2000) else K)
+                bf = min((v[0] + c_open * v[1] + scan(v[2]), bb) for bb, v in fl.items())
+                rr.append(f"{(t[0] + scan(K1)) / bf[0]:.2f}"); sizes.add(bf[1])
+            cells.append(" / ".join(rr) + f" (P = {t[1]})")
+        print(f"| {d} {k} | {lab} | " + " | ".join(cells) + f" | {min(sizes):,} to {max(sizes):,} |")

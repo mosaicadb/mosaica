@@ -1,2 +1,0 @@
-wait /home/user/liminal-data/work/small-cells/yahoo/flat_pc31_s2.npz
-python3 fit_flat.py glove

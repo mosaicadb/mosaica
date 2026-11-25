@@ -1,6 +1,0 @@
-python3 extras.py yahoo 0
-python3 compose.py yahoo 0 125
-python3 compose.py yahoo 0 31
-python3 compose.py yahoo 0 250
-wait /home/user/liminal-data/work/small-cells/glove/nest_pc1000_s2.npz
-python3 fit_nested.py laion

@@ -1,9 +1,10 @@
 # Small-cells gate: results
 
-Written as results come; the theorist reads it while the gate runs. **Status: in progress.** Done: yahoo (flat and nested, seed 0;
-nested and composed, seeds 0 to 2), LAION seed 0 (flat, nested, composed, exact modes). Done since: LAION seeds 1, 2 (nested, composed).
-Glove seed 0 (flat and nested, leave-out). Running: measurements 4, 5 and S4 on LAION. A container restart at 01:15 UTC cost the first
-queue; see NOTEBOOK.
+Written as results came; the theorist read it while the gate ran. **Status: complete for this round** (25 November,
+10:40 UTC). Done: yahoo (flat and nested seed 0; nested, leave-out and composed seeds 0 to 2), LAION (flat, nested,
+composed and exact modes seed 0; nested, leave-out and composed seeds 1, 2), glove (flat and nested seed 0,
+leave-out), measurement 5 and S4 on yahoo and LAION. Not done: measurement 4 on LAION (stopped, over 2 h), glove's
+composed systems and clairvoyant figures, S7 to S10. A container restart at 01:15 UTC cost the first queue (NOTEBOOK).
 
 Every count here is of an **idealised reader**, not the library's: whole cells read, the exact per-cell mean score
 μ_c = q·m_c (m_c the cell's mean row) and the exact spread σ_c (sd of q·x over the cell's rows), exact scores inside a
@@ -13,7 +14,10 @@ A does. Tags: all figures [measured] with the dataset, size and script named, ex
 through a cost model and are [model].
 
 Scripts (this directory): `fit_flat.py`, `fit_nested.py` (partitions), `accum.py` (μ, σ, means), `analyse_m1.py`
-(measurement 1), `compose.py` (3), `subq.py` (4), `variance.py` (5), `tables.py`. Full tables in `out/`.
+(measurement 1 with routing policies), `leaveout.py` (S3 and the leave-out prize curve), `model_m2.py` (2),
+`compose.py` (3 with S1, S2, S5), `subq.py` (4), `variance.py` (5), `exact.py` (6), `extras.py` (S3, S4),
+`tables.py`, `tables2.py`; `queue*.sh`, `q1.txt`, `q2.txt`, `cleanup.sh`, `check.py` ran them. Full tables and the
+small CSVs are in `out/`.
 
 ## Measurement 1: the prize curve
 
@@ -61,7 +65,8 @@ First reading (one seed; flat cells and seeds 1, 2 running):
 
 - Flat cells read 10 to 20 % fewer rows than nested cells of the same size with μ+ψσ (794 against 951 at 31 rows,
   recall 0.9), and 30 to 40 % fewer with μ alone. Nesting costs rows, as the leaves study found in time.
-- Flat 31-row cells read 17, 15 and 16 times fewer rows than flat 2,000-row clusters (μ+ψσ, recall 0.9, 0.95, 0.99).
+- Flat 31-row cells read 17, 15 and 16 times fewer rows than flat 2,000-row clusters with exact keys (μ+ψσ, recall
+  0.9, 0.95, 0.99); with leave-out keys 8.1, 6.5 and 4.3 (S3 below).
 
 **LAION seed 0, flat and nested** [measured; `analyse_m1.py`, `leaveout.py`]: rows at recall 0.9, image / text
 queries; μ+ψσ exact → leave-out; clairvoyant (nested).
@@ -421,6 +426,17 @@ of (query, answer) pairs by rows read before their sub-cell under the all-sub-ce
   that sub-cell's key adds to the parent's: the order of parents, which sets the cost at high recall, barely moves.
   Reading the sub-cell alone (measurement 1) is what turns the sub-centre's information into fewer rows. These
   shares are of exact sub-cell means and include S3's memory.
+
+**LAION, seed 0** [measured; `variance.py`], same columns, image / text:
+
+| rows/cell | share: answer / read / all | rank in parent: all / 10 % / 2 % | top quarter: all / 10 % / 2 % | parent read to 0.95: all / 10 % / 2 % | parent rank median: all / 2 % |
+|---|---|---|---|---|---|
+| 31 image | 0.43 / 0.41 / 0.34 | 0.04 / 0.11 / 0.12 | 0.98 / 0.89 / 0.88 | 0.95 / 0.76 / 0.42 | 0 / 13 |
+| 125 image | 0.33 / 0.31 / 0.24 | 0.06 / 0.18 / 0.20 | 0.94 / 0.73 / 0.71 | 0.95 / 0.67 / 0.26 | 0 / 18 |
+| 31 text | 0.40 / 0.36 / 0.28 | 0.04 / 0.11 / 0.13 | 0.98 / 0.87 / 0.85 | 0.95 / 0.71 / 0.34 | 1 / 42 |
+| 125 text | 0.30 / 0.26 / 0.19 | 0.08 / 0.18 / 0.19 | 0.91 / 0.73 / 0.71 | 0.95 / 0.63 / 0.17 | 1 / 56 |
+
+The same pattern on LAION, more strongly for OOD text (the hardest 2 % of answers' parents rank 42 to 56th).
 
 ## Tests S4: noisy and coded sub-centre keys (chapter 6's open item 10)
 

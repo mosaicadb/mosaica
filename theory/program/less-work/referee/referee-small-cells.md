@@ -13,7 +13,7 @@ adaptive referee's Summary; the open-cost study's `RESULTS.md` §0, §1.1 to §1
 gate's `exact.py` and `variance.py`. Measurements 5 and 6 of the gate (why sub-centres helped little in gate A; the
 exact modes) are not refereed here.
 
-**Run.** Seven scripts under `referee/small-cells/` (§9), each on core 1 with one thread. They read the prepared
+**Run.** Nine scripts and a helper under `referee/small-cells/` (§9), each on core 1 with one thread. They read the prepared
 corpora and the gate's working files (its nested partitions and per-cell statistics, seed 0) and write only to the
 referee's scratch directory. Corpora: yahoo (677,305 × 384, item queries held out, in-distribution) and LAION
 (999,448 × 512; image queries held out, in-distribution; text queries, OOD: captions against images). Every count is
@@ -37,7 +37,7 @@ their meaning.
 **The proofs stand; the model they live in does not describe what decides the rows.** No statement that the
 proposal tags [proved, unrefereed] is wrong. Three need a repair of wording (Corollary 2.3's display, Proposition
 3.3's hypothesis, a hypothesis of Proposition 2.1 that is used and not stated). Proposition 2.2 sits on its floor
-in a simulation of 3,000 trees and is not beaten by three adaptive readers (F6). The proposal's tables of B_leaf
+in a simulation of 3,000 trees and is not beaten by three adaptive readers (§1). The proposal's tables of B_leaf
 reproduce to 0.1%.
 
 **1. Why the variance ledger fails (§2.5 against measurement 3).** Proposition 2.6 is correct and says less than
@@ -73,8 +73,8 @@ holds within 0.05 with the gate's own scaling and within 0.035 per parent (F2) [
 The agreement of the measured shift with the predicted range is partly a coincidence of units: the gate
 standardises by the corpus-wide spread of the offsets, which on yahoo is half the spread inside the answer's parent.
 In the lemma's own units the shift is 0.20 (mean) and 0.14 (median) of a standard deviation at 31 rows and 0.08 and
-0.06 at 125, against 0.2 to 0.3 and 0.05 to 0.1 predicted; the inputs were off both ways (ζ is 2.8 to 3.0, not 3 to
-4; an answer-holding cell holds 1.6 to 1.8 answers, not one). A Gaussian model with the cell's sample mean as its
+0.06 at 125, against 0.2 to 0.3 and 0.05 to 0.1 predicted; the inputs were off both ways (on yahoo ζ is 2.8 to 3.0,
+not 3 to 4, and an answer-holding cell holds 1.6 to 1.8 answers, not one). A Gaussian model with the cell's sample mean as its
 key (Proposition A, referee's) gives leave-out over exact rows of 1.16, 1.04, 1.01 at 31, 125, 500 rows where
 yahoo measures 1.33, 1.09, 1.03: real answers are further out than normal ones.
 *Leave-out is the right correction for a shared description and over-corrects for a private one, by little.* A
@@ -88,24 +88,32 @@ description may know more about a cell's rows than its exact mean does, but only
 **4. What survives.** The negative verdict on shared-codebook, multi-index and two-stage cells is supported: three
 seeds, two corpora, in and out of distribution, a factor 1.8 to 3.1 against free cells with keys that carry no
 memory; my refit reproduces the gate's rows within 2 to 9%; and F1 gives a mechanism that is structural, not a
-matter of tuning. The positive verdict, "a private 16 to 32 B code per cell works", is supported **in rows on
-in-distribution queries** and is much weaker than the gate's summary reads:
+matter of tuning. The positive verdict, "a private 16 to 32 B code per cell works", is supported **in rows,
+against the 2,000-row parents**, and is weaker than the gate's summary reads:
 
 - it was measured on yahoo only, one seed, with a code whose per-query tables cost 256 centre scores and are not
-  in its count; I repeated it on LAION and with 16-word tables (F3, F5);
-- against the parents' own order with a spread, which is what the index has, 256-bit codes at 31 rows read
-  @@S1@@;
-- **against plain flat clusters of 500 rows, they read no fewer rows**: @@S2@@;
-- the reader opens 35 to 47 parents on yahoo and 62 to 79 on LAION image queries with the gate's lazy policy; a
-  policy that prices an opening needs 8 to 12 at 10 to 45% more rows (F5).
+  in its count, and with no spread on the key; I repeated it on LAION, with 16-word tables and with the parent's
+  spread (F3, F5);
+- against the parents' own order with a spread, which is what the index has, 256-bit codes at 31 rows read 3.7, 1.9
+  and 1.1 times fewer rows (yahoo, LAION image, LAION text) as the gate measured them, and 3.9, 3.3 and 2.1 times
+  fewer once the coded key carries its parent's spread, which costs nothing new;
+- **against plain flat clusters with their own spread the gain is a change of cell size, not of kind**: a 31-row
+  cell with a 32 B code reads the rows of a flat cluster of 150 to 200 rows in distribution and of about 350 rows
+  for OOD text, and a 125-row cell with the same code those of a flat cluster of 500 rows or a little more;
+- the reader opens 35 parents on yahoo, 62 on LAION image queries and 211 on LAION text queries with the gate's
+  lazy policy; a policy that fixes the parents opened needs 8 to 12 in distribution and 24 for OOD text, about
+  twice the flat order's, at 7 to 13% more rows (F5).
 
-The decision rests on one number that neither the proposal nor the gate has right: the cost of opening a parent.
-The proposal's 300 and 16 row reads come from a constant that is not an opening (open-cost study, §0); measured in
-place it is 940 to 2,320 first-level row reads, a few hundred candidate rows. With an opening priced at 100 to 600
-rows, a count that leaves the
-centre scan out on both sides puts 31-row coded cells at @@S3@@ of the best flat size (F5). So what survives is
-the open-cost study's conclusion, not the gate's: make the parent cheap first; then sub-cells of about 125 rows
-with stored or coded sub-centres are worth a build, and at 31 rows nothing is.
+The decision rests on reader costs that neither the proposal nor the gate has: an opening, a cell read inside an
+opened parent, and the centre scan. The proposal's 300 and 16 row reads for an opening come from a constant that
+is not an opening (open-cost study, §0); measured in place it is 940 to 2,320 first-level row reads, a few hundred
+candidate rows. In a count with those costs taken from the open-cost study [model on measured counts, F5], 31-row
+coded cells come out between 0.6 and 1.35 of the best flat size if a cell read inside an opened parent costs about
+ten rows, and between 1.05 and 1.9 if it costs what it does today. So what survives is the open-cost study's
+conclusion, not the gate's: the code is the best key found for small cells, and no design built on it is shown to
+beat plain smaller clusters; the parent and the run must be made cheap first, and at today's costs nothing below
+the best flat size pays. On glove the prize itself is 2.3, 2.0 and 1.4 times at 31 rows without memory (the gate,
+added while this report was written), so there is little for any key to reach.
 
 **5. Known against new.** Nothing in §6 of the proposal that is tagged new is a new theorem, and the proposal says
 so. Two items it calls new are restatements (Proposition 2.6 is the product form of the Gaussian bottleneck's
@@ -134,7 +142,7 @@ Verdicts, one line each (details in §1):
 | Lemma 2.5 (a), (b) (memory) | correct; "not available to an index" holds for the exact spread only (Proposition B) |
 | Proposition 2.6 (product cells in the information bound) | correct as an inequality between bounds; the heading "the price of structure in a Gaussian model is nil" is not proved and its own toy shows 1.2 to 1.4 |
 | Model 2.7 | untested |
-| §2.6, the decision on chapter 6's item 10 | "false as a statement about ranking": supported (yahoo and LAION image). "True of that code at that scale, and only there": not shown. Items 2, 3 and 5 contradicted by the gate |
+| §2.6, the decision on chapter 6's item 10 | "false as a statement about ranking": supported (yahoo and LAION image). "True of that code at that scale, and only there": not shown. Item 2 untested; items 3 and 5 contradicted by measurement |
 | §3.1 (the positional budget) | the arithmetic is right; the reading of the leaves' tie is a model |
 | Proposition 3.3 (the leaf floor applies to composed cells) | correct with repair (the error must be independent of the key, not of the offset); a statement of the model, which S1 (c) refutes as a description of data |
 | §3.4 (what the floor allows) | the table reproduces; "a composed key at λ = 0.6 to 0.85 reads 3.1 to 5.0 times fewer" is refuted by measurement (1.7 to 2.3) |
@@ -587,7 +595,7 @@ beyond it a description that also sketches rows explains more than the exact mea
 Three cautions. The bound is on a mean square over the cell's rows, and F1 shows that a mean square does not
 predict rows. A description that reaches the third figure is a code of the rows, read row by row, and is the
 first level of the row by another name; it is not a cell key. And on data the offsets need ten times the bits the
-model gives them (§1, Corollary 2.3), so B* on data is in the hundreds of bits, which is where the measured codes
+model gives them (§1, Corollary 2.3), so B* on data would be in the hundreds of bits, which is where the measured codes
 of the mean still are. What the proposition settles is the logic of Lemma 2.5 (b): memory of an answer is
 available to a description at the rate of a row code and not below it.
 
@@ -618,20 +626,96 @@ found to reach a useful part" of the prize. Its evidence is measurement 4 on yah
 and text queries; a code with 16-word tables; the lazy reader and the best-P reader run with the coded keys; the
 parent's own spread added to the coded key; and the count against flat clusters of every size.
 
-@@F5TABLES@@
+*Rows* [measured; `r7_spread.py`, `r3_codedmemory.py`; μ order for the keys without a spread, best ψ on the
+parent's spread otherwise; the 2,000-row parents' and the flat cells' figures are the gate's]. Rows at recall 0.9,
+and at 0.95 in brackets where given.
+
+| corpus, queries | parents whole, μ + ψσ | flat cells of 500 / 250 / 125 rows, leave-out μ + ψσ | 31-row cells, leave-out exact sub-centre: alone; with the parent's spread | 31-row cells, 256-bit code: alone; with the parent's spread | 31-row cells, 128-bit code: alone; with the parent's spread | 125-row cells, 256-bit code: alone; with the parent's spread | parents over the 31-row 256-bit code with spread |
+|---|---|---|---|---|---|---|---|
+| yahoo item | 13,271 (24,898) | 5,830 / 4,136 / 3,246 | 3,150; 3,072 | 3,600; 3,450 (7,974) | 5,072; 4,794 | 6,156; 5,967 (13,199) | 3.85 (3.12) |
+| LAION image | 10,616 (19,420) | 4,656 / 3,575 / 2,774 | 3,349; 2,678 | 5,511; 3,216 (6,878) | 7,929; 4,199 | 8,153; 4,919 (10,626) | 3.30 (2.82) |
+| LAION text | 26,758 (52,506) | 15,097 / 11,441 / 9,945 | 15,058; 9,554 | 24,478; 13,058 (29,452) | 31,464; 15,816 | 33,404; 17,062 (38,032) | 2.05 (1.78) |
+
+Three readings. (i) The code works on LAION as on yahoo once it has a spread, and the parent's is enough: it is
+worth 1.04 on yahoo, 1.7 on LAION image queries and 1.9 on LAION text queries. Without it the 256-bit code on text
+queries reads 24,478 rows where the parents read 26,758. The gate's measurement 4 has no spread on the coded key
+and none on the parents it compares with. (ii) Coding costs 1.12 (yahoo), 1.20 (LAION image) and 1.37 (LAION text)
+in rows against the exact sub-centre without memory, at 256 bits and with the spread; 1.56, 1.57 and 1.66 at 128
+bits. (iii) Read across the flat columns: a 31-row cell with a 256-bit code lies between flat cells of 125 and 250
+rows in distribution and between 250 and 500 for OOD text; a 125-row cell with the code reads what flat cells of
+500 rows read, or up to 13% more. Nesting inside 2,000-row parents costs a factor 3 to 4 in cell size (the exact
+sub-centre of a 31-row nested cell is worth a flat cell of about 110 rows), and the code the rest.
+
+*Parents opened* [measured; `r3_codedmemory.py` for the lazy reader, `r5_bill.py` with `R5_SPREAD=1` for the reader
+that opens the best P parents by μ_p + 3σ_p; 31-row cells, 256-bit codes, recall 0.9].
+
+| corpus, queries | the flat order of parents reads | lazy reader, no spread: rows, parents opened, keys formed | best P, key with the parent's spread: rows at P = 8 / 12 / 16 / 24 / all |
+|---|---|---|---|
+| yahoo item | 6.5 | 3,600, 35, 2,247 | 5,019 / 3,913 / 3,716 / 3,540 / 3,450 |
+| LAION image | 4.8 | 5,522, 62, 4,374 | 3,555 / 3,355 / 3,277 / 3,223 / 3,212 |
+| LAION text | 12.7 | 24,480, 211, 14,068 | – / – / 16,511 / 13,994 / 13,064 |
+
+The lazy policy opens 5 to 17 times the parents of the flat order. It need not: 12 parents on yahoo, 8 on LAION
+image queries and 24 on LAION text queries give the rows of all parents open within 13%, 11% and 7%. That is still
+1.7 to 1.9 times the flat order's parents, so bar S5 (b) (at most twice) is met at its edge by a reader that
+prices an opening and failed by one that does not.
+
+*A count with the reader's costs in it* [model on the measured counts above; `r5_bill.py`, `r8_tables.py`]. Unit:
+one candidate row. From the open-cost study: an opening is 1,500 to 2,300 u today and 600 u for its cheap parent,
+a cell read inside an opened parent (a run) about 300 u today and 50 u if made lean, a centre scored and ordered 15
+to 21 u, a candidate row 3.5 to 5.5 u; so I take an opening at 400 or 130 rows, a run at 65 or 11, a centre at 4. A
+key formed is priced at one row. A flat cell read is an opening. The flat side takes its best size from 31 to 2,000
+rows with the gate's leave-out μ + ψσ rows; the nested side its best P. The centre scan is treated three ways: left
+out on both sides; counted, with a stored level above any partition of more than 2,000 centres so that a quarter of
+them are scored (the open-cost study's assumption); counted with no such level. Each entry is the nested total over
+the best flat total, in that order of the three treatments.
+
+| corpus, queries | nested design | opening 130, run 0 | opening 130, run 11 | opening 400, run 11 | opening 400, run 65 |
+|---|---|---|---|---|---|
+| yahoo item | 31 rows, 256-bit code | 1.02 / 0.86 / 0.61 | 1.23 / 1.00 / 0.71 | 1.01 / 0.90 / 0.79 | 1.66 / 1.42 / 1.24 |
+| | 31 rows, exact sub-centre (leave-out) at the same price a key | 0.95 / 0.81 / 0.57 | 1.13 / 0.94 / 0.66 | 0.96 / 0.86 / 0.76 | 1.53 / 1.32 / 1.15 |
+| | 125 rows, 256-bit code | 1.30 / 1.05 / 0.74 | 1.38 / 1.11 / 0.78 | 1.08 / 0.96 / 0.84 | 1.38 / 1.20 / 1.05 |
+| LAION image | 31 rows, 256-bit code | 1.04 / 0.79 / 0.58 | 1.23 / 0.89 / 0.65 | 1.06 / 0.84 / 0.72 | 1.65 / 1.22 / 1.05 |
+| | 31 rows, exact sub-centre (leave-out) at the same price a key | 0.93 / 0.73 / 0.53 | 1.08 / 0.81 / 0.60 | 0.96 / 0.78 / 0.67 | 1.45 / 1.10 / 0.94 |
+| | 125 rows, 256-bit code | 1.32 / 0.94 / 0.69 | 1.41 / 0.99 / 0.73 | 1.17 / 0.91 / 0.79 | 1.43 / 1.08 / 0.93 |
+| LAION text | 31 rows, 256-bit code | 1.08 / 0.97 / 0.77 | 1.35 / 1.19 / 0.94 | 1.09 / 0.94 / 0.94 | 1.94 / 1.63 / 1.63 |
+| | 31 rows, exact sub-centre (leave-out) at the same price a key | 0.85 / 0.79 / 0.62 | 1.04 / 0.94 / 0.75 | 0.91 / 0.80 / 0.80 | 1.52 / 1.28 / 1.28 |
+
+(The best flat size in these counts is 125 to 500 rows with the scan left out and 250 to 1,000 with it. With
+16-word tables the coded entries rise by 0.01 to 0.06. A key priced at two rows, which is nearer the open-cost
+study's 8 u to enter the order plus the key's own look-ups, adds 5 to 12% to the 31-row entries. The 5,511 and 5,522 rows for
+LAION image queries are one code with and without a tie-break by cell index.)
+
+What the count says. With the scan left out, a coded sub-cell never beats the best flat size: the first figure of
+every coded entry is 1.01 or more. Whatever the nested design gains, it gains from scanning 339 or 500 centres where a
+flat partition of 250-row cells scans 2,700 to 4,000, and a stored level above plain clusters buys the same thing
+(chapter 6, §6.19: 3.6 to 10 times fewer centres scored at up to 5% more rows). With that level granted to the
+flat side and a lean run, the 31-row coded cells are at 0.84 to 1.19 of the best flat size: a tie to within a
+fifth. With today's run they lose in every treatment (1.05 to 1.94). With no stored level and a lean run they win
+by 1.3 to 1.5 on in-distribution queries and by 1.06 on OOD text. The exact sub-centre at the price of a coded one
+is 0.05 to 0.3 better, which is all the room a better code has. **So the code does not decide
+anything; the cost of a run and the treatment of the scan do**, and this is the open-cost study's Part 3 with the
+gate's missing counts put in. It is one seed, an idealised reader and assumed unit costs: a count to design the
+next measurement with, not a result.
+
 
 *The weakest links, in order.*
 
 1. **The comparator.** Measurement 4 compares with the parents' centre order. The index orders parents with a
-   spread, and plain smaller clusters are the alternative the leaves study already timed. @@F5C@@
-2. **The cost of opening a parent**, and the number opened. Unmeasured by the gate for coded keys; F5's table
-   gives the counts. With the open-cost study's opening (940 to 2,320 u, 200 to 600 rows read) @@F5D@@
+   spread, and plain smaller clusters are the alternative the leaves study already timed. Against the first the
+   factor at 31 rows is 3.9, 3.3 and 2.1 with the parent's spread on the key (1.1 on OOD text without it); against
+   the second the coded cell is a flat cell four to eleven times its size.
+2. **The costs of opening a parent and of a run inside it**, and the numbers of each. The gate has neither for
+   coded keys; the tables above give the counts on one seed. At today's costs the design loses in every treatment
+   of the scan; at the open-cost study's targets it ties a flat partition under a stored level.
 3. **One corpus, one seed, in-distribution queries only** in the gate's measurement 4. On OOD text queries the
-   code's error is twice as large (0.54 against 0.25 to 0.28 at 256 bits) and @@F5E@@
+   code's error is twice as large (0.54 against 0.25 to 0.28 at 256 bits), the code alone buys nothing over the
+   parents' own order, and with the parent's spread it buys 2.05 at recall 0.9 and 1.78 at 0.95 with 24 parents
+   opened where the flat order reads 13. On glove the gate has no coded arm, and a prize of 2.3 at most.
 4. **The code.** A product quantiser with 256 words a sub-vector needs a per-query table of 256·n multiply-adds, 256
    centre scores, before any key is formed, and the gate's rotation a further n². Neither is in its count. With
-   16-word tables (16 centre scores) the 256-bit code reads 8% more rows on yahoo and 12% more on LAION image
-   queries; at 128 bits 21% more. The index's own coder (S4 (b) arms (i) and (ii)) was not run by anyone.
+   16-word tables (16 centre scores) the 256-bit code reads 8 to 12% more rows on the three query sets and the
+   128-bit code 12 to 21% more. The index's own coder (S4 (b) arms (i) and (ii)) was not run by anyone.
 5. **The reference with memory** in measurement 4's shares. It moves the shares (0.60 and 0.78 of the log gain
    against exact keys become 0.67 and 0.86 against leave-out keys, like for like) and the rows by 5 to 10% (F3).
    It is the least of the five.
@@ -645,12 +729,13 @@ The two measurements that would most change the decision:
    sub-cells in 2,000-row parents with stored int8 sub-centres and with 32 B codes, each with the parent's spread
    and the best-P policy. Corpora: LAION image and text, yahoo, glove; three seeds; leave-out keys. Counts first
    (rows, cells or parents opened, keys formed, centres scored), then time with the opening at today's cost and at
-   600 u. F5's table is a first version on one seed with the centre scan left out. If the coded sub-cells do not
-   beat the best flat size by 1.3 in that count on LAION image and text, the direction closes for the approximate
-   mode whatever a parent costs.
-2. **The opening itself, in place, after the open-cost study's cheap parent** (its §5.4, bar (i): at most 600 u).
-   Every time figure for small cells is that number times the parents opened. This is test S10; the gate lists it
-   as not run, and the open-cost study has since run it for today's reader.
+   600 u. F5's count is a first version on one seed with assumed unit costs. If the coded sub-cells do not
+   beat the best flat size under a stored level by 1.3 in that count on LAION image and text, the direction closes
+   for the approximate mode whatever a parent costs.
+2. **The opening and the run, in place, after the open-cost study's cheap parent** (its §5.4: an opening of at most
+   600 u and a further run of an opened parent of at most 50 u). F5's count turns on the run more than on anything
+   else: at 65 rows a run the 31-row coded cells lose in every treatment of the scan, at 11 they tie or win. This is test S10 with a second
+   line; the gate lists S10 as not run, and the open-cost study has since run it for today's reader.
 
 Then, in order of worth: the index's own 16 B and 32 B levels as the sub-centre's code (S4 (b), arms (i) and (ii)),
 on in-distribution and OOD queries, which decides chapter 6's item 10 for the code it names; the gate's
@@ -695,6 +780,24 @@ bars were fixed before the measurements and the gate reports its failures agains
 seeds agree to 0.05 on the ratios that carry the verdicts. S3 was run first when the theorist asked, and the gate
 then rebuilt its prize curve without memory, which is the most valuable thing it did. Its negative verdicts follow
 from its tables.
+
+*What leave-out does not remove* (`r9_partition_memory.py`) [measured; seed 0; recall 0.9 and 0.95]. The leave-out
+key takes the query's answers out of a cell's mean. The cell itself was fitted with those rows among its 31, and a
+shared codebook was not, so the like-for-like comparison of free and composed cells could still favour the free
+ones (the static-floor referee's R2). I refitted the nested cells twice from one initialisation per parent, on all
+of a parent's rows and on its rows less every test query's answers (9,800 rows held out, then assigned to their
+nearest sub-centre), with the same leave-out keys in both:
+
+| corpus, queries, rows a cell | rows, cells fitted with the answers: 0.9 / 0.95 | fitted without them | ratio |
+|---|---|---|---|
+| yahoo item 31 | 3,354 / 8,266 | 3,513 / 8,641 | 1.05 / 1.05 |
+| yahoo item 125 | 5,501 / 12,541 | 5,788 / 12,860 | 1.05 / 1.03 |
+| LAION image 31 | 3,504 / 9,291 | 3,632 / 9,449 | 1.04 / 1.02 |
+| LAION image 125 | 5,903 / 14,438 | 5,948 / 14,806 | 1.01 / 1.03 |
+
+The partition remembers the answers by 1 to 5% in rows, about what one refit differs from another (my fit with the
+answers reads 4 to 6% more than the gate's own). So the leave-out curve is honest to about 5%, and the factors of 2
+between free and shared cells are not touched.
 
 **Figures and comparisons in its summary that its tables do not support as written.**
 
@@ -751,7 +854,15 @@ alone: the purest display of S3's memory in the gate's files.
 
 ## 7. The state of the gate when this report was closed
 
-@@STATE@@
+Read again at 10:05 UTC on 25 November. Status "in progress". Since the first reading (08:29) the gate has added
+LAION seeds 1 and 2 for the nested cells (S3) and for `add` at G_lim, which confirm seed 0 to 0.05 on S3's ratios and
+to 8% on the composed ratios, and glove, seed 0, flat and nested cells with leave-out keys: S3 fails there too
+(leave-out over exact μ at 31 rows 1.34 flat and 1.37 nested; 2.8 and 3.4 with the spread), and flat 31-row cells
+read 2.3, 2.0 and 1.4 times fewer rows than 2,000-row clusters at recall 0.9, 0.95 and 0.99, where exact keys said
+6.1, 6.4 and 5.3. Still queued: measurements 4 and 5 and S4 on LAION seed 0. When they come, the gate's measurement 4
+on LAION is to be set beside F3 and F5 here (256-bit code at 31 rows, no spread: 5,511 to 5,522 rows for image
+queries and 24,462 to 24,478 for text queries by my fit), and its S4 (a) on LAION beside F2. No verdict of this report
+waits on them. The verdict table and the summary of `RESULTS.md` were otherwise as quoted in §6.
 
 ## 8. What the track should stop believing, and what it may keep
 
@@ -766,7 +877,8 @@ alone: the purest display of S3's memory in the gate's files.
 5. That §6.11's exponent u holds at tens of rows a cell. It is 0.36 to 0.50 without memory where the chapter has
    0.62 to 0.69.
 6. That the coded sub-centre "pays 2.1 to 2.3 times" (G4), and that it beats plain smaller clusters; the second
-   has not been measured and F5's first count says it does not at 31 rows.
+   has not been measured, and F5's count says it ties them at best once they have a stored level above their
+   centres.
 
 *Keep.*
 
@@ -792,9 +904,11 @@ scipy; under 3 GB.
 | `r2_noise.py <corpus> <kind>` | the offsets' variance by parent rank; S4 (a) with corpus-wide and per-parent noise, with and without memory; the quantities of Lemma 2.5 | F2, F3 |
 | `r3_codedmemory.py <corpus> <kind> [sizes]` | measurement 4's codes of the mean and of the leave-out mean; 16-word tables; the lazy reader with coded keys | F3, F5 |
 | `r4_model.py` | B_leaf by quadrature; Proposition 2.2 by simulation; Lemma 2.5 (a); Corollary 2.3; Proposition A's prediction; Proposition B's bracket; Proposition 2.1 on discrete laws | §1, §3 |
-| `r5_bill.py <corpus> <kind> <size>` (and with `R5_SPREAD=1`) | rows against parents opened for coded keys; the count against flat sizes with an opening priced | F5 |
+| `r5_bill.py <corpus> <kind> <size>` (and with `R5_SPREAD=1`) | rows, cells read and keys formed against parents opened, for exact and coded keys; the flat sizes beside them | F5 |
 | `r6_tables.py` | F1's tables from the JSON outputs | F1 |
 | `r7_spread.py <corpus> <kind> <size>` | coded keys with the parent's spread, against the parents' own orders | F5 |
+| `r8_tables.py` | F5's tables and the count with an opening, a run and the scan priced, from the JSON outputs | F5 |
+| `r9_partition_memory.py <corpus> <kind>` | nested cells refitted with and without the test queries' answers | §6 |
 
 Not done: glove; any seed but 0; the gate's `rvq`, `tree` and `imi` arms (not refitted); measurements 5 and 6;
 `cost.py` and the proposal's bill; anything in the library.

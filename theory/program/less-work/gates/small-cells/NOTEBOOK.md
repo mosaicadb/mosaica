@@ -107,3 +107,6 @@ leave-out, `add` G_lim at 125 and 31 rows), glove: leave-out on the nested cells
 about 40 min on a 763,560-row sample), accumulation, leave-out. All into RESULTS.md as they came, with the verdict
 table and "what this means". Glove has no clairvoyant figures for the small cells (`analyse_m1.py` was not rerun
 there). Remaining in the queue: `extras.py`, `subq.py`, `variance.py` on LAION seed 0.
+
+**10:30.** `subq.py laion` stopped after two of its forty settings (about 3.5 min each at 2,000 queries and n = 512, so
+over 2 h); measurement 4 stands on yahoo. `variance.py laion` run instead.
