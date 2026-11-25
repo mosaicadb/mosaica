@@ -27,7 +27,7 @@ hypotheses and proofs. §5 bounds and measures the width. §6 is the numerical a
 | Proposition C5 (§4.4) | with one stored scalar per (row, level, part), every accumulator of the reader holds what it holds today within an explicit allowance; the randomised levels keep their law | [proved, unrefereed] |
 | Proposition C6 (§4.5) | one κ-weighted scalar per (row, level) is also sound, with the κ-rounding term bounded by parts | [proved, unrefereed] |
 | Proposition C7 (§5) | the group's steps are at most the cluster's plus \|α\| times a constant of the cluster; the grid terms of the bounds compare accordingly | [proved, unrefereed] |
-| Tables R1 to R6 (§5, §6) | soundness ratios, decisions checked, steps, half-widths and rows passed on LAION and glove | [measured] |
+| Tables R1 to R4 and R6 (§5, §6; R5 is in `cheap-open/out/tables.md`) | soundness ratios, decisions checked, steps, half-widths and rows passed on LAION and glove | [measured] |
 
 ## 0. Verdicts
 
@@ -48,10 +48,10 @@ error accounting does not stand: it omits the stored centre tables' error (a rea
 address the randomised levels, where most of the saving is, and it describes a float operation where the integer path
 needs per-level thresholds. All three are repaired below without loss: computed from the centre's f32 weights, the row
 constants carry only a rounding of 2⁻²⁴ relative. In width the change costs nothing that matters: the table error is
-10⁻⁵ to 10⁻³ of a row's half-width today, the group's bound is usually *smaller* (it no longer carries the centre
-table's allowance), half-widths move by at most 0.06% on average (per-part form) and the rows a level passes by at most
-0.1% on LAION and glove. Over 7·10⁹ integer decisions made by the proposed rule with the library's own threshold and
-margin routines, none was one the real certificate does not imply.
+10⁻⁵ to 10⁻³ of a row's half-width today, the group's bound is usually *smaller* at the first level (it pays one grid
+where today's pays two), half-widths move by at most 0.06% on average (per-part form, real queries) and the rows a
+level passes by at most 0.1% on LAION and glove. Over 7·10⁹ integer decisions made by the proposed rule with the
+library's own threshold and margin routines, none was one the real certificate does not imply.
 
 ## 1. What the reader computes today
 
@@ -73,10 +73,11 @@ w_m, and L_u = L^q_u − α·L^m_u is the ideal entry of the cluster (Propositio
 - *Per (cluster, level), stored*: `CTab`, the 16-bit table θ^m_u(v) of w_m with, per part, its step σ_m, its offset
   Σ lo^m_u and a bound err_m ≥ Σ_u |σ_m·θ^m_u + lo^m_u − L^m_u| (`centre_tab`, `kern.rs` line 877; built for every
   cluster when the index is built or opened, `mod.rs` lines 2333 to 2337).
-- *Per (query, cluster, level)*: `combine_lut` (`kern.rs` line 952) computes t_u(v) = fl32(Tq_u(v) − θ^m_u(v)·fl32(α·σ_m))
-  by one fused operation, shifts each unit by its smallest computed value μ_u, and rounds (t_u(v) − μ_u)/σ to 16 bits.
-  σ is one step for all the deterministic levels on the integer path (`CQ2::enable_int`, `q.rs` line 711, from
-  `det_spans`), and a step per part otherwise. Its bound per part is the expression of Proposition 1.6.8 (ii).
+- *Per (query, cluster, level)*: `combine_lut` (`kern.rs` line 952) computes t_u(v) = fl32(Tq_u(v) −
+  θ^m_u(v)·fl32(α·σ_m)) by one fused operation, shifts each unit by its smallest computed value μ_u, and rounds (t_u(v)
+  − μ_u)/σ to 16 bits. σ is one step for all the deterministic levels on the integer path (`CQ2::enable_int`, `q.rs`
+  line 711, from `det_spans`), and a step per part otherwise. Its bound per part is the expression of Proposition 1.6.8
+  (ii).
 
 ### 1.2 Estimates
 
@@ -84,9 +85,9 @@ w_m, and L_u = L^q_u − α·L^m_u is the ideal entry of the cluster (Propositio
   to 1724): est = q·m + α·m·r + η·ŝ_ℓ(x), with ŝ_ℓ(x) the sum of the entries the row looks up through level ℓ, and m·r
   and η > 0 derived from the row's 16-bit key in f32. One scalar η multiplies the whole sum.
 - *Randomised level ℓ* (`rand_half`, `q.rs` line 1395): Ê = c₀ + Σ_j κ̂_j·a_j over the coded blocks j, with
-  c₀ = q·m + α·m·r + η·ŝ of the last deterministic level, a_j the accumulated table sums of block j's parts, and κ̂_j the
-  estimator's scale of chapter 3, §3.1, decoded from the row's stored scalars at the block's latest rise. The index has
-  J = 4 blocks. The half-width is (c_ℓ·sd + h_par)(1 + 10⁻⁶), and h_par carries, for each coded block, the table
+  c₀ = q·m + α·m·r + η·ŝ of the last deterministic level, a_j the accumulated table sums of block j's parts, and κ̂_j
+  the estimator's scale of chapter 3, §3.1, decoded from the row's stored scalars at the block's latest rise. The index
+  has J = 4 blocks. The half-width is (c_ℓ·sd + h_par)(1 + 10⁻⁶), and h_par carries, for each coded block, the table
   allowance κ̂_j·(e_j + ewj)(1 + dk°_j) and the **κ-rounding term** dk_j·|κ̂_j·a_j| (`q.rs` lines 1490 and 1491), with
   dk°_j the relative rounding of the decoded κ̂_j and dk_j = dk°_j + 16·2⁻²⁴. On the LAION index dk°_j is 0.14% to 2.5%
   (κ codes of 8 and of 4 bits).
@@ -123,9 +124,9 @@ cluster's centre weights alone. Consequently, with m·r and η the reader's f32 
 deterministic level n_d − 1 and the sums over the blocks coded at ℓ.
 
 *Proof.* A unit's ideal entry is linear in the weights and the cluster's weights are w_q − α·w_m (Proposition 1.6.8
-(i)), so L_u = L^q_u − α·L^m_u entry by entry; sum over the units the row reads. For (a), substitute ŝ_ℓ = ŝ^q_ℓ − α·ŝ^m_ℓ
-in est = q·m + α·m·r + η·ŝ_ℓ. For (b), substitute a_j = a^q_j − α·a^m_j in Ê and collect the terms in α. κ̂_j, η and m·r
-are functions of the row's stored bytes. ∎
+(i)), so L_u = L^q_u − α·L^m_u entry by entry; sum over the units the row reads. For (a), substitute ŝ_ℓ = ŝ^q_ℓ −
+α·ŝ^m_ℓ in est = q·m + α·m·r + η·ŝ_ℓ. For (b), substitute a_j = a^q_j − α·a^m_j in Ê and collect the terms in α. κ̂_j,
+η and m·r are functions of the row's stored bytes. ∎
 
 So the query's part can be read with a table that knows nothing of the cluster, and the centre's part is a number the
 build can compute once. ϖ_ℓ(x) has a meaning: η·ŝ^m_ℓ is the centre's product with the part of the residual decoded so
@@ -164,13 +165,15 @@ row is decided by comparing the integer Θ with integer thresholds computed once
 - **M1. The centre tables' own error.** Falsified as listed, [measured] (§6, Table R1): with B̂_r from the stored centre
   tables and the bound (i) + (ii) + (iv), 9 of 18,000 (query, cluster) pairs of 1,000 text queries on LAION have a row
   whose ideal sum lies outside the interval at the first level, by up to 1.31 times the bound; a query built to make
-  the group's deterministic tables vanish gives 18,153 times. With |α|·err_m added the worst ratio is 0.49. With S^m
-  computed from the f32 weights it is 0.55 on real queries and 0.85 on constructed ones. The second repair is the
-  better one: it replaces a bound of many steps by a rounding of 2⁻²⁴ relative.
-- **M2. The randomised levels.** They hold 1,200 to 1,800 u of the 2,000 to 3,400 u of tables a fully read LAION cluster
-  pays (RESULTS Table 1C), so the saving depends on them, and §4.3 does not treat them. Two things are specific to
-  them. The estimate weights each block's sum by the row's κ̂_j (Lemma C1 (b)). And the κ-rounding term needs |κ̂_j·a_j|
-  block by block, which one scalar a level does not give. Propositions C5 and C6 are the two ways out.
+  the group's deterministic tables vanish gives 18,153 times. With |α|·err_m added the worst ratio over every set is
+  0.49. With S^m computed from the f32 weights it is 0.55 on the integer step and 0.90 on per-part steps for real
+  queries, 0.83 and 0.89 for constructed ones. The second repair is the better one: it replaces a bound of half a
+  step σ_m per unit by a rounding of 2⁻²⁴ relative.
+- **M2. The randomised levels.** They hold nine tenths of the tables a fully read LAION cluster pays (1,460 to 2,660 u
+  of 1,640 to 2,950 u, summing the per-level figures of RESULTS Table 1C), so the saving depends on them, and §4.3
+  does not treat them. Two things are specific to them. The estimate weights each block's sum by the row's κ̂_j
+  (Lemma C1 (b)). And the κ-rounding term needs |κ̂_j·a_j| block by block, which one scalar a level does not give.
+  Propositions C5 and C6 are the two ways out.
 - **M3. Thresholds per level.** With the split, est = q·m + α·ϖ_ℓ(x) + η·ŝ^q_ℓ and ϖ_ℓ(x) changes with ℓ, so the integer
   thresholds must be computed at each deterministic level for the rows still live there, where today one pair serves
   every level (Theorem C3). The "multiply-add a surviving row a level" of the cost estimate is this f64 computation.
@@ -222,9 +225,9 @@ units of the deterministic levels, U their number, and
 
     σ^g = max( S^g·(1 + 1/512)/(256·IHMAX − 3U),  M^g·(1 + 1/512)/65,533,  10⁻³⁰ )   (in f32),
 
-which is what `enable_int` computes when `det_spans` is called with α = 0. Let θ^g_u(v) = rne((Tq_u(v) − μ^g_u)·fl(1/σ^g))
-with μ^g_u = min_v Tq_u(v), B^g_ℓ the sum of the μ^g_u through level ℓ rounded to f32 per part, δ^g_ℓ the bound of
-Proposition 1.6.8 (ii) evaluated at α = 0, and Θ^g(x) the sum of the θ^g_u a row looks up.
+which is what `enable_int` computes when `det_spans` is called with α = 0. Let θ^g_u(v) = rne((Tq_u(v) −
+μ^g_u)·fl(1/σ^g)) with μ^g_u = min_v Tq_u(v), B^g_ℓ the sum of the μ^g_u through level ℓ rounded to f32 per part, δ^g_ℓ
+the bound of Proposition 1.6.8 (ii) evaluated at α = 0, and Θ^g(x) the sum of the θ^g_u a row looks up.
 
 **Proposition C2** (the group's table). [proved, unrefereed]
 
@@ -240,7 +243,7 @@ The same holds part by part with a step per part, σ^g_P = (the largest unit ran
 
 *Proof.* (a) The combine forms t_u(v) = fl32(Tq_u(v) − θ^m_u(v)·fl32(α·σ_m)). At α = 0 the factor is 0, the product is 0
 and the fused result is Tq_u(v) exactly. Every term of the bound with a factor |α| is 0, and mag_u reduces to
-(max|Tq_u| + max(|μ^g_u|, max_v Tq_u))/σ. So no value of the centre table survives. (b) This is Proposition 1.6.8 (ii)
+2·max_v |Tq_u(v)|/σ. So no value of the centre table survives. (b) This is Proposition 1.6.8 (ii)
 with Lemma 1.6.1, applied to the cluster of weights w_q − 0·w_m, whose ideal entries are L^q_u. (c) The step is
 `enable_int`'s rule on the ranges of the values the combine recomputes, so no entry saturates, as in the proof of
 1.6.8 (ii); and Σ_u (⌈R_u·(1 + 10⁻⁶)/σ^g⌉ + 1) ≤ (256·IHMAX − 3U)·(1 + 10⁻⁶)/(1 + 1/512) + 2U < 256·IHMAX for U ≤ 64,
@@ -274,7 +277,8 @@ and η > 0, σ^g > 0, h_fix ≥ 0, X_ℓ(c_ν) ≥ 0, 0 ≤ ψ_ℓ ≤ ψ_max. T
 
 (i) IN at level ℓ implies est − hh ≥ t − tol;
 
-(ii) OUT at level ℓ implies est + ψ_ℓ·η·X_ℓ(c_ν) + ψ_max·h_fix < t, hence est + ψ_ℓ·hh < t, and est + hh < t when ψ_ℓ ≥ 1.
+(ii) OUT at level ℓ implies est + ψ_ℓ·η·X_ℓ(c_ν) + ψ_max·h_fix < t, hence est + ψ_ℓ·hh < t, and est + hh < t when ψ_ℓ ≥
+1.
 
 These are the conclusions of Theorem 1.6.4 for the same est and hh: the decisions are implied by the same real
 certificate, at the same half-width.
@@ -298,29 +302,31 @@ the margins are tabulated per norm code. And as in 1.6.4, at ψ_ℓ < 1 an OUT i
 more; the theorem keeps |α|·ε_ϖ unscaled by the dial.
 
 **How the hypotheses would be met as built.** (H1) is Proposition C2 (b), with δ° related to δ^g_ℓ as §1.6 relates δ°_ℓ
-to δ_ℓ (Editor's query 16 of chapter 1 is not touched here). (H3) is Lemma 1.6.3 (i) and (ii) with (B^g_ℓ, δ^g_ℓ + |α|·ε_b,
-σ^g) in place of (B_ℓ, δ_ℓ, σ): its proof uses nothing else of the tables. (H4) is Lemma 1.6.2 with the f32 value ϖ̂ in
-place of m·r and h_fix + |α|·ε_ϖ in place of h_fix: its proof uses of m·r only that it is an f32 value entering through
-fl(α·m·r), and one more f64 addition in c_in and c_out fits its factor of 14. It stays first order in ū, as 1.6.2 is.
+to δ_ℓ (Editor's query 16 of chapter 1 is not touched here). (H3) is Lemma 1.6.3 (i) and (ii) with
+(B^g_ℓ, δ^g_ℓ + |α|·ε_b, σ^g) in place of (B_ℓ, δ_ℓ, σ): its proof uses nothing else of the tables, and (ii) keeps its
+restriction to a negative offset sum. (H4) is Lemma 1.6.2 with the f32 value ϖ̂ in place of m·r and h_fix + |α|·ε_ϖ in
+place of h_fix: its proof uses of m·r only that it is an f32 value entering through fl(α·m·r), and one more f64
+addition in c_in and c_out fits its factor of 14. It stays first order in ū, as 1.6.2 is.
 The compare is exact by Proposition 1.6.7 and C2 (c). So Theorem C3 as built inherits the tags and the open queries of
 Lemmas 1.6.2 and 1.6.3 and Propositions 1.6.7 and 1.6.8; it adds none.
 
-**Proposition C4** (the constants at open). [proved, unrefereed] For a part P of a cluster let b̂_P(x) be the f32 nearest
-to the value of S^m_P(x) computed in f64 from the f32 weights w_m and the f32 codebook entries, and let
+**Proposition C4** (the constants at open). [proved, unrefereed] For a part P of a cluster let b̂_P(x) be the f32
+nearest to the value of S^m_P(x) computed in f64 from the f32 weights w_m and the f32 codebook entries, and let
 A_P = max_x Σ_{u∈P} Σ_f |w_f·E_f(v)| over the rows of the cluster, the largest sum of absolute field contributions. Then
 
-    |b̂_P(x) − S^m_P(x)| ≤ ε_P := (2⁻²⁴ + 2⁻⁴⁴)·A_P.
+    |b̂_P(x) − S^m_P(x)| ≤ ε_P := (2⁻²⁴ + 2⁻⁴²)·A_P.
 
 Consequently (H2) holds (a) with ε_b = Σ_{P through ℓ} ε_P and ε_ϖ = 0 up to f64 rounding, if the reader forms
-ϖ̂ = m·r − η·Σ_{P through ℓ} b̂_P(x) in f64; or (b) with ε_b = 0 and ε_ϖ = 2⁻²⁴·max_x|ϖ̂_ℓ(x)| + 2⁻⁴⁴·max_x(|m·r| + η·Σ_P A_P),
-if ϖ̂_ℓ(x) is that f64 value stored as an f32.
+ϖ̂ = m·r − η·Σ_{P through ℓ} b̂_P(x) in f64; or (b) with ε_b = 0 and ε_ϖ = 2⁻²⁴·max_x|ϖ̂_ℓ(x)| + 2⁻⁴²·max_x(|m·r| +
+η·Σ_P A_P), if ϖ̂_ℓ(x) is computed in f64 from the f64 sums and stored as an f32.
 
-*Proof.* Each product of two f32 numbers is exact in f64. A part has at most 257 units of at most 4 fields, so the f64
-sum of at most 1,028 products is within 1,028·2⁻⁵³ ≤ 2⁻⁴³·½ of the exact sum, relative to the sum of absolute values,
-which is at most A_P. Rounding to the nearest f32 loses at most 2⁻²⁴ of the result's magnitude, which is at most
-A_P·(1 + 2⁻⁴³). For ϖ̂: in (a) the remaining error is η times the sum of the parts' errors, plus two f64 roundings of
-relative size 2⁻⁵³ on |m·r| + η·|Σb̂|, which the threshold routine's slack must be sized for (§7, step 4); in (b) the
-f64 value is within 2⁻⁴⁴·(|m·r| + η·ΣA_P) of ϖ_ℓ(x) and the f32 rounding adds 2⁻²⁴·|ϖ̂|. ∎
+*Proof.* Each product of two f32 numbers is exact in f64. A part has at most 257 units of at most 4 fields, so its f64
+sum of at most 1,028 products is within 1,028·2⁻⁵³ < 0.996·2⁻⁴² of the exact sum, relative to the sum of absolute
+values, which is at most A_P. Rounding to the nearest f32 loses at most 2⁻²⁴ of the result's magnitude, which is at
+most A_P·(1 + 2⁻⁴²); and 0.996·2⁻⁴² + 2⁻²⁴·(1 + 2⁻⁴²) ≤ 2⁻²⁴ + 2⁻⁴². For ϖ̂: in (a) the remaining error is η times the
+sum of the parts' errors, plus two f64 roundings of relative size 2⁻⁵³ on |m·r| + η·|Σb̂|, which the threshold
+routine's slack must be sized for (§7, step 7); in (b) the f64 value is within 2⁻⁴²·(|m·r| + η·ΣA_P) of ϖ_ℓ(x) and the
+f32 rounding adds 2⁻²⁴·|ϖ̂|. ∎
 
 The allowances are tiny. On LAION, |α|·ε_ϖ is of order 10⁻⁸, against h_fix near 8·10⁻⁶.
 
@@ -334,7 +340,7 @@ that |P^g(x) − S^q_P(x)| ≤ err^g_P. Let P^g_max bound |P^g| over the codes (
 **Proposition C5** (the per-part form). [proved, unrefereed] Let the reader add to an accumulator, in place of today's
 part value, v_P(x) = fl32(P^g(x) − α·b̂_P(x)) computed by one fused operation. Then for every row
 
-    |v_P(x) − Σ_{u∈P} L_u(v_u(x))| ≤ err′_P := err^g_P + 2⁻²⁴·P^g_max + 3·2⁻²⁴·|α|·A_P.
+    |v_P(x) − Σ_{u∈P} L_u(v_u(x))| ≤ err′_P := err^g_P + 2⁻²³·P^g_max + 3·2⁻²⁴·|α|·A_P.
 
 So each accumulator of the reader, the deterministic sum and each block's a_j, is within the sum of the err′_P of its
 parts of the ideal sum it tracks today, plus the rounding of its own additions, which is as today. Every other term of
@@ -343,11 +349,10 @@ computed from the same quantities as today. Hence, if today's interval at a leve
 (randomised) whenever its table allowance bounds the error of the table sums, the same interval formula with err′_P in
 place of the parts' bounds is sound or δ-valid for the proposal.
 
-*Proof.* By Lemma C1 the ideal sum is S^q_P − α·S^m_P. The fused operation computes P^g − α·b̂_P exactly and rounds once,
-so |v_P − (P^g − α·b̂_P)| ≤ 2⁻²⁴·|v_P| ≤ 2⁻²⁴·(P^g_max + |α|·A_P)·(1 + 2⁻²³), where |b̂_P| ≤ A_P·(1 + 2⁻²³). Then
-|P^g − α·b̂_P − (S^q_P − α·S^m_P)| ≤ err^g_P + |α|·ε_P by C2 and C4. Adding, and using
-(2⁻²⁴ + 2⁻⁴⁴) + 2⁻²⁴·(1 + 2⁻²³)² ≤ 3·2⁻²⁴ and absorbing 2⁻⁴⁷·P^g_max into the first rounding's factor of 2 in hand
-(the built bound of a part allows 3·2⁻²⁴·65,536 steps per unit for the evaluation of P^g against 1.5 needed), gives
+*Proof.* By Lemma C1 the ideal sum is S^q_P − α·S^m_P. The fused operation computes P^g − α·b̂_P exactly and rounds
+once, so |v_P − (P^g − α·b̂_P)| ≤ 2⁻²⁴·|v_P| ≤ 2⁻²⁴·(1 + 2⁻²⁴)·(P^g_max + |α|·A_P·(1 + 2⁻²³)), where |b̂_P| ≤ A_P·(1 +
+2⁻²³). And |P^g − α·b̂_P − (S^q_P − α·S^m_P)| ≤ err^g_P + |α|·ε_P by C2 and C4. Adding the two, the coefficient of
+P^g_max is 2⁻²⁴·(1 + 2⁻²⁴) ≤ 2⁻²³ and that of |α|·A_P is 2⁻²⁴·(1 + 2⁻²⁴)·(1 + 2⁻²³) + 2⁻²⁴ + 2⁻⁴² ≤ 3·2⁻²⁴, which is
 err′_P. The rest is a statement about which quantities the other terms read: none reads a table. ∎
 
 The conditional form is deliberate. The float allowances of the reader's intervals are a named gap of the notes
@@ -358,7 +363,8 @@ opens no new one.
 On the integer path the deterministic accumulators hold Θ^g, not corrected sums, and Theorem C3 applies with
 realisation (a) of Proposition C4. At the hand-over to the randomised levels the deterministic sum is then
 fl32(B^g + σ^g·Θ^g − α·Σ_P b̂_P(x)), formed in f64, with the allowance
-δ^g + |α|·Σ_P ε_P + (|B^g| + σ^g·THETA_MAX + |α|·Σ_P A_P)·2⁻²³ in place of today's (M6).
+δ^g + |α|·Σ_P ε_P + (|B^g| + σ^g·THETA_MAX + |α|·Σ_P A_P)·2⁻²³ in place of today's (M6), the sums over the parts of
+the deterministic levels.
 
 ### 4.5 One scalar a level
 
@@ -366,9 +372,9 @@ If 4 B per part is too much, one κ-weighted scalar per (row, randomised level) 
 width that §5 measures.
 
 **Proposition C6** (the one-scalar form). [proved, unrefereed] At a randomised level ℓ let the row store
-Ĝ_ℓ(x) ≈ Σ_j κ̂_j·a^m_j(x) and Ξ̂_ℓ(x) ≥ Σ_j dk_j·|κ̂_j·a^m_j(x)|, the sums over the blocks coded at ℓ, with κ̂_j the reader's
-own decoded value. Then Ê = c₀^q − α·Ĝ_ℓ(x) + Σ_j κ̂_j·a^q_j, with c₀^q = q·m + α·ϖ̂_{n_d−1}(x) + η·ŝ^q, is the estimate of
-Lemma C1 (b), and the κ-rounding term may be replaced by Σ_j dk_j·|κ̂_j·a^q_j| + |α|·Ξ̂_ℓ(x).
+Ĝ_ℓ(x) ≈ Σ_j κ̂_j·a^m_j(x) and Ξ̂_ℓ(x) ≥ Σ_j dk_j·|κ̂_j·a^m_j(x)|, the sums over the blocks coded at ℓ, with κ̂_j the
+reader's own decoded value. Then Ê = c₀^q − α·Ĝ_ℓ(x) + Σ_j κ̂_j·a^q_j, with c₀^q = q·m + α·ϖ̂_{n_d−1}(x) + η·ŝ^q, is
+the estimate of Lemma C1 (b), and the κ-rounding term may be replaced by Σ_j dk_j·|κ̂_j·a^q_j| + |α|·Ξ̂_ℓ(x).
 
 *Proof.* The first statement is Lemma C1 (b). For the second, a_j = a^q_j − α·a^m_j gives
 |κ̂_j·a_j| ≤ |κ̂_j·a^q_j| + |α|·|κ̂_j·a^m_j|; multiply by dk_j and sum. ∎
@@ -405,12 +411,14 @@ Write a_P = fl32(α·σ_m,P), θ^max_u for the largest entry of unit u's stored 
 the step the centre's own tables would take on the integer path: a constant of the cluster. Since θ^max_u ≤ 65,535 and
 U ≤ 64, σ^m_int ≤ 2.02·max_P σ_m,P.
 
-**Proposition C7** (the group's steps). [proved, unrefereed] Let R^q_u and R_u be the ranges of Tq_u and of the cluster's
-computed entries t_u, and ρ_u = 2⁻²³·max_v |t_u(v)|. Then R^q_u ≤ R_u + |a_P|·θ^max_u + ρ_u for every unit. Hence
+**Proposition C7** (the group's steps). [proved, unrefereed] Let R^q_u and R_u be the ranges of Tq_u and of the
+cluster's computed entries t_u, and ρ_u = 2⁻²³·max_v |t_u(v)|. Then R^q_u ≤ R_u + |a_P|·θ^max_u + ρ_u for every unit.
+Hence
 
 (a) with a step per part, σ^g_P ≤ σ_P + |a_P|·65,535/65,533 + max_{u∈P} ρ_u/65,533;
 
-(b) on the integer path, σ^g ≤ σ + |α|·σ^m_int·(1 + 2⁻²³) + ρ, with ρ the same rule applied to the ρ_u;
+(b) on the integer path, σ^g ≤ σ + |α|·σ^m_int·(1 + 2⁻²³) + ρ, with ρ the same rule applied to the ρ_u, up to the f32
+rounding of the steps themselves;
 
 (c) for the grid terms of the bounds: n_P·σ^g_P/2 ≤ n_P·σ_P/2 + |α|·n_P·σ_m,P/2·(1 + 3.1·10⁻⁵) + float, that is, at most
 today's two grid terms, the cluster's and the centre table's; and on the integer path
@@ -422,15 +430,16 @@ entries lying in [0, θ^max_u]. A maximum and a sum of sums are at most the sums
 gives (a) and (b) from the step rules, |a_P| ≤ |α|·σ_m,P·(1 + 2⁻²⁴). (c) multiplies by half the unit count. ∎
 
 What this buys. At the randomised levels the proposal's grid term is never more than what today's bound already pays.
-At the deterministic levels it can exceed today's by at most |α|·(U_ℓ·σ^m_int/2 − Σ n_P·σ_m,P/2), which is at most about
-|α|·U_ℓ·max_P σ_m,P; since today's δ_ℓ is at least |α|·Σ n_P·σ_m,P/2, the ratio δ^g_ℓ/δ_ℓ is at most about 3 when a
-level's parts have equal steps, whatever the query. The float terms compare as follows: the per-unit magnitude term of
-the group's table is no larger than the cluster's (|a_P|·θ^max_u + max|t_u| ≥ max|Tq_u| up to rounding); the term
-3·2⁻²⁴·65,536·σ per unit grows with the step; the offset's term 4·2⁻²⁴·|off| has no fixed relation; and the centre
-table's float allowance, the largest part of |α|·err_m on LAION, disappears. Nothing here bounds the *relative* change
-of a row's half-width: when the query lies along α times the centre, X_ℓ tends to 0 with the offset while the group's
-table error stays in proportion to the query. That is the regime of Proposition 1.6.8 (iii), where today's bound is
-already many steps a unit, and it is where the measurements below find the only large relative changes.
+At the deterministic levels it can exceed today's by at most |α|·(U_ℓ·σ^m_int/2 − Σ n_P·σ_m,P/2). Since today's δ_ℓ is
+at least |α|·Σ n_P·σ_m,P/2 and σ^m_int ≤ 2.02·max_P σ_m,P, the ratio δ^g_ℓ/δ_ℓ is, up to the float terms, at most
+2.02·max_P σ_m,P/σ̄_m, with σ̄_m the mean of the centre steps over the units through ℓ: about 2 when the parts' steps
+are equal, whatever the query. The float terms compare as follows: the per-unit magnitude term of the group's table is
+no larger than the cluster's (|a_P|·θ^max_u + max|t_u| ≥ max|Tq_u| up to rounding); the term 3·2⁻²⁴·65,536·σ per unit
+grows with the step; the offset's term 4·2⁻²⁴·|off| has no fixed relation; and the centre table's float allowance
+(4 to 8% of err_m at the first level on LAION and glove, the rest being its grid) disappears. Nothing here bounds the
+*relative* change of a row's half-width: when the query lies along α times the centre, X_ℓ tends to 0 with the offset
+while the group's table error stays in proportion to the query. That is the regime of Proposition 1.6.8 (iii), where
+today's bound is already many steps a unit, and it is where the measurements below find the only large relative changes.
 
 *Measured* [measured]. On LAION and glove the change in width is below anything a timing could resolve: with a scalar
 per part, half-widths move by at most 0.06% on average and the rows a level passes by at most 0.1%; with one scalar a
@@ -452,9 +461,11 @@ scripts are in §6; the tables are `cheap-open/out/tables.md`.
 | glove, constructed | 0.42 (−0.57 to 1.29) | 1.03, 2.43, 4.26 | 0.75 (1.00); 0.85 (1.36) | 0.87 (1.000) | 2,076,620 |
 
 The group's integer step is 1.2 to 1.9 times the cluster's at the median and up to 11 times on real queries, yet its
-bound δ^g_ℓ is usually the smaller: today's δ_ℓ carries |α|·err_m, about half of it at the first level on LAION text,
-and the proposal does not. For a query along a centre the cluster's own step collapses (ratios to 66,000) and the
-bounds still differ by less than a factor 2, as Proposition C7 says.
+bound δ^g_ℓ is usually the smaller at the first level. Today's bound pays two grids, the cluster's and the centre
+table's (|α|·err_m is 46 to 54% of δ_ℓ at the first level, at the median, on the three real query sets); the proposal
+pays one, on a step that Proposition C7 bounds by their sum and that is in practice well below it. For a query along a
+centre the cluster's own step collapses (ratios to 66,000) and the bounds still differ by less than a factor 2, as
+Proposition C7 says.
 
 **Table R4. A row's half-width, proposal / today − 1, in per cent: mean (largest single row) over the rows entering
 each level in today's exact cascade. Levels 0 and 1 are deterministic (LAION has four randomised levels, glove two).**
@@ -482,10 +493,10 @@ each level in today's exact cascade. Levels 0 and 1 are deterministic (LAION has
 
 The reason the numbers are so small is in the shares of today's half-width (exact-cascade rows, mean; full table in
 `out/tables.md`): the table-error term is 4·10⁻⁵ to 3·10⁻⁴ of the half-width at the deterministic levels and 2·10⁻⁵ to
-2·10⁻³ at the randomised ones; the κ-rounding term is 10⁻⁴ to 1.1·10⁻² and rises by a fifth to a half when bounded by
+2·10⁻³ at the randomised ones; the κ-rounding term is 10⁻⁴ to 1.1·10⁻² and rises by a tenth to a half when bounded by
 parts. For a query along a centre the cluster's own half-widths are tiny, the table terms are 5% of them at the last
-level today, and the κ-rounding term bounded by parts multiplies the half-width by up to 6; with a scalar per part the
-largest increase is 42% (LAION) and 48% (glove).
+level today, and the κ-rounding term bounded by parts multiplies a row's half-width by up to 7; with a scalar per part
+the largest increase is 42% (LAION) and 48% (glove), and the rows left for their stored vectors rise by 1.5% and 0.3%.
 
 **Table R6. Rows entering the levels, summed over the pairs, in cascades simulated at the true k-th best score:
 today's count, then the ratio to it of the per-part form and of the one-scalar form. "Levels" is the range of the
@@ -504,9 +515,10 @@ widths), and approximate cascade (level width at ψ = 4.5, randomised dial min(1
 | LAION, constructed | 1,799,202 | 0.9985 to 1.0000; 0.9990 to 1.0001 | 31,682; 0.9958; 0.9990 | 0.9984 to 0.9997; 0.9991 to 0.9999 | 11,008; 0.9977; 1.0003 |
 | glove, constructed | 4,372,307 | 0.9997 to 1.0000; 0.9998 to 1.0005 | 3,192; 0.9997; 1.0000 | 0.9994 to 0.9997; 0.9996 to 0.9999 | 2,070; 0.9986; 1.0000 |
 
-In bits of width the per-part form costs less than 10⁻³ bit at every level on real queries (log₂ 1.0006), and the
-one-scalar form at most 0.005 bit on average at the last level. Neither can decide whether the change is worth building.
-The choice between the two forms is a choice of bytes against 0.1 to 0.4% of the rows of the last levels.
+In bits of width the per-part form costs less than 10⁻⁴ bit on average at every level on real queries (its largest
+mean increase is 0.003%), and the one-scalar form at most 0.005 bit on average at the last level (log₂ 1.0036).
+Neither can decide whether the change is worth building. The choice between the two forms is a choice of bytes against
+0.1 to 0.4% of the rows of the last levels.
 
 **What would have to be measured** on a prototype, since the cascades above are simulated: (1) the reader's own counts
 of rows entering each level (`Stats::enter`) with and without the change, in exact mode and in approximate mode at
@@ -529,11 +541,12 @@ copies of the open-cost study's `laion_pc1000_s0` (999,448 × 512, 999 clusters,
 76, 120 and 204 units in 1, 1, 1, 3, 3 and 4 parts) and `glove_pc2000_s0` (1,183,514 × 100 padded to 128, 592 clusters,
 237 groups, 2 + 2 levels in 1, 1, 3 and 2 parts), seed 0, one build each. Query sets: 1,000 text prompts (OOD) and
 1,000 held-out images on LAION, 1,000 held-out items on glove, each against its 16 nearest clusters by centre score and
-2 far ones; and three constructed sets of 300 queries, each against the cluster it was made from and its 4 nearest:
-a cluster's centre direction; a corpus row; and a centre with the basis vectors of the deterministic levels'
-coordinates projected out, which makes the group's deterministic tables vanish up to the query's f16 rounding while α
-stays. For each (query, cluster) pair and every row of the cluster the harness computes: the ideal sums S^q_P and S^m_P
-in f64 on the f32 weights (verify mode's reference); today's tables (`combine_lut` at the cluster's α, on the integer
+2 far ones; and three constructed sets of 300 queries, each against the cluster it was made from, its 4 nearest and
+2 far ones: a cluster's centre direction; a corpus row; and a centre with the basis vectors of the deterministic
+levels' coordinates projected out, which makes the group's deterministic tables vanish up to the query's f16 rounding
+while α stays ("constructed" in the tables). For each (query, cluster) pair and every row of the cluster the harness
+computes: the ideal sums S^q_P and S^m_P in f64 on the f32 weights (verify mode's reference); today's tables
+(`combine_lut` at the cluster's α, on the integer
 step and on per-part steps); the group's tables (`combine_lut` at α = 0, on `enable_int`'s step at α = 0 and on per-part
 steps); the stored constants in f32; the library's own intervals and block state at each randomised level
 (`run_cluster` in interval mode with verify on, threshold NaN so that nothing is decided); and both cascades at the
@@ -554,17 +567,24 @@ The library's verify mode found 0 violations of its own intervals in these runs.
 | LAION, constructed | 1,834; 10,798,614 | 0.33 | 0.83 | 18,152.75 | 936 | 0.69 | 0.85 |
 | glove, constructed | 2,016; 17,531,636 | 0.41 | 0.51 | 1,355.47 | 50 | 0.85 | 0.89 |
 
+Proposition C2 (a) was checked on the way: for the 8,300 (query, group) pairs of the three real query sets that
+have more than one cluster among the 54,000, the group's step, offsets, bounds and per-part steps came out bit for bit
+the same from every cluster's call, each made with a different centre table as the ignored argument.
+A by-product: today's bound of Proposition 1.6.8 (ii), which the notes have from a model only, held on every row
+here, with a worst ratio of 0.44 on the integer step and 0.85 on per-part steps over 5.2·10⁸ (row, level) pairs.
 The proposal's worst ratios are a little above today's because its bound is smaller, not because its error is larger.
 They approach 1 where they should: for parts of few units, and for constructed queries whose unit ranges fall below a
 step, where every unit rounds the same way. The column "as listed" is the falsification of verdict 5. It needs no
-adversary: nine pairs of ordinary text queries, each the first or second nearest cluster with α between 0.39 and
-0.58, have a row beyond the bound, because the stored centre table's rounding over 32 units reaches 5 standard
-deviations somewhere among 20 million rows while the group's bound is 16 of its own, smaller, steps.
+adversary: nine pairs of seven ordinary text queries, eight of them the nearest or second nearest cluster, with α
+between 0.21 and 0.58, have a row beyond the bound. The stored centre table's rounding, summed over 32 units, reaches
+about 5 of its standard deviations somewhere among 20 million rows, while the group's bound is 16 of its own, smaller,
+steps.
 
 **The integer rule, with the library's routines.** For each pair and deterministic level the harness computes
-thresholds with `int_thresholds` from (η, ϖ̂_ℓ, c_in = t − tol + h_fix + |α|·ε_ϖ − q·m, c_out = t − ψ_max·h_fix − |α|·ε_ϖ − q·m,
-σ^g), with ϖ̂_ℓ stored in f32 and ε_ϖ as in Proposition C4 (b), and margins with `rtab` from (B^g_ℓ, δ^g_ℓ, σ^g). It decides
-every row by the exact integer compare on Θ^g, and checks each decision against the real statement of §1.6 as
+thresholds with `int_thresholds` from (η, ϖ̂_ℓ, c_in = t − tol + h_fix + |α|·ε_ϖ − q·m,
+c_out = t − ψ_max·h_fix − |α|·ε_ϖ − q·m, σ^g), with ϖ̂_ℓ stored in f32 and ε_ϖ as in Proposition C4 (b), and margins
+with `rtab` from (B^g_ℓ, δ^g_ℓ, σ^g). It decides every row by the exact integer compare on Θ^g, and checks each
+decision against the real statement of §1.6 as
 `check_det` does: est and hh in f64 from the ideal sum, IN ⟹ est − hh ≥ t − tol, OUT ⟹ est + ψ_ℓ·hh < t. Thresholds
 used: the true tenth-best score, with tol = 0 and 10⁻³; and, for three rows of the cluster, the values of t at which
 that row's own integer decision flips, in and out, with neighbours 1 and 4 ulps away. Both ψ = 1 and the level width
@@ -598,7 +618,13 @@ centre-table error (RESULTS §4.3 as listed), 628 of 22,575; with one threshold 
 **Limits.** The cascades of §5 are simulated in f64 from the library's tables and state, at the final k-th best score
 and not the reader's running one; they compare like with like but are not the reader's counts. One build and one seed
 per corpus; LAION at 1,000 rows a cluster and glove at 2,000 only; yahoo not run. The harness was built for AVX-512
-only. The float allowances that Proposition C5 inherits were not attacked beyond the library's own verify mode.
+only. The float allowances that Proposition C5 inherits were not attacked beyond the library's own verify mode. The
+binary-level check of Table R2 exercises realisation (b) of Proposition C4, the remainder stored in f32 with its
+allowance in the thresholds; realisation (a), which §7 recommends because the per-part scalars are needed anyway,
+differs only in where the allowance sits and is covered by the theorem and by the model, not by that check. The
+harness's half-widths for the per-part form carry C5's float allowance with |b̂_P| in place of A_P and 2⁻²⁴ in place of
+2⁻²³, and its ε_ϖ has 2⁻⁴⁴ where C4 has 2⁻⁴² (enough for the 64 units of the deterministic levels); the differences
+are of order 10⁻⁶ of a half-width.
 
 ## 7. The smallest sound prototype
 
@@ -618,18 +644,18 @@ behind a plan switch, off by default.
 
 4. σ^g from `det_spans` at α = 0 by `enable_int`'s rule, once per group.
 5. Per level, the group's quantised table: `combine_lut` at α = 0, on step σ^g for the integer deterministic levels and
-   on per-part steps otherwise. **Two slots per deterministic level**, one per kind of step: the cache is shared by every
-   cluster and every mode of a query, so the mistake of §1.9, defect 6, would no longer be unreachable.
+   on per-part steps otherwise. **Two slots per deterministic level**, one per kind of step: the cache is shared by
+   every cluster and every mode of a query, so the mistake of §1.9, defect 6, would no longer be unreachable.
 
 *Per opened cluster*: no table and no step. Still per cluster: the centre products (α, dwa, nd), the margins, the level
 width.
 
-6. Margins `rtab` from (B^g_ℓ, δ^g_ℓ + |α|·Σ_{P through ℓ} ε_P, σ^g), ε_P = (2⁻²⁴ + 2⁻⁴⁴)·A_P.
+6. Margins `rtab` from (B^g_ℓ, δ^g_ℓ + |α|·Σ_{P through ℓ} ε_P, σ^g), ε_P = (2⁻²⁴ + 2⁻⁴²)·A_P.
 7. Integer deterministic level ℓ: thresholds for the rows live at ℓ from ϖ̂ = m·r − η·Σ_{P through ℓ} b̂_P(x), formed in
    f64 inside the threshold routine, with its slack sized by |α|·(|m·r| + η·|Σb̂|) in place of |α·m·r|; `int_level`
    on the group's table, unchanged.
-8. Float deterministic path and randomised levels: each part value becomes fl32(P^g − α·b̂_P(x)) by one `fnmadd` before it
-   is added; the part's bound becomes err′_P of Proposition C5. Nothing else in `rand_half` changes.
+8. Float deterministic path and randomised levels: each part value becomes fl32(P^g − α·b̂_P(x)) by one `fnmadd` before
+   it is added; the part's bound becomes err′_P of Proposition C5. Nothing else in `rand_half` changes.
 9. Hand-over: fl32(B^g + σ^g·Θ^g − α·Σ_P b̂_P(x)) in f64, with the allowance of §4.4.
 10. The scalars travel with the rows: read in place when the block is held in place, gathered and compacted with the
     survivors otherwise.
@@ -644,9 +670,9 @@ An implementer should pass these in order; the first three come before any timin
 1. **The kernel bound, as a unit test** (beside `combine_lut_within_bound`, `kern.rs` line 1381): for random weights in
    the regimes of the kernel referee's `k4_tables.py`, plus w_q = α·w_m·(1 ± 10⁻³), plus w_q scaled by 10⁻⁴ and 10⁻¹²
    with α of order 1, plus |α| up to 30 and both signs, and for all 16 codes of every unit:
-   |P^g − α·b̂_P − S_P| ≤ err′_P on per-part steps and |σ^g·Θ^g + B^g_ℓ − α·Σb̂ − ŝ_ℓ| ≤ δ^g_ℓ + |α|·Σε_P on the integer step,
-   against an f64 reference. The test must fail if b̂ is taken from the stored centre tables without |α|·err_m; the
-   constructed query of §6 is the sharpest case.
+   |P^g − α·b̂_P − S_P| ≤ err′_P on per-part steps and |σ^g·Θ^g + B^g_ℓ − α·Σb̂ − ŝ_ℓ| ≤ δ^g_ℓ + |α|·Σε_P on the
+   integer step, against an f64 reference. The test must fail if b̂ is taken from the stored centre tables without
+   |α|·err_m; the constructed query of §6 is the sharpest case.
 2. **The tables do not depend on the cluster**: `combine_lut` at α = 0 gives bit-identical tables for two different
    centre tables; the sum of the units' largest entries is at most 256·IHMAX.
 3. **Verify mode**, switch on, through the public entries (threshold queries at the usual answer sizes, forced index
@@ -677,13 +703,13 @@ tables from each row leaves 598 to 943 u: 598 to 819 u on LAION at 1,000 and 2,0
 change adds anything, and it adds the per-level thresholds, the fetches of the stored scalars and its share of the
 group's quantisation. §5.3 (d) itself says "about 500 to 800 u". The bar should be restated as the two lines removed,
 for instance "the opening falls by at least 85% of today's table and integer-step lines", or 600 u should be reached
-with the study's other options (the reused sorted range is worth 70 u).
+with the study's other options (the reused sorted range is worth 70 to 90 u).
 
 **The saving is amortised over the clusters of a group.** The group's quantised tables cost about what one cluster's
-tables cost today, once per (query, group, level). A query opens 7 to 11 clusters per group set up on LAION (Table 1B),
-so nine tenths of the table line goes. On glove under the rule's 237 groups it opens 1.2 to 1.7, so most of the table
-line stays, booked to group set-up, and the saving there is the integer step. The gain on glove depends on the group
-rule of §4.1 being changed first.
+tables cost today, once per (query, group, level). A query opens 3 to 11 clusters per group set up on LAION (Table 1B:
+3 to 7 for image queries, 6 to 11 for text), so two thirds to nine tenths of the table line goes. On glove under the
+rule's 237 groups it opens 1.1 to 1.7, so most of the table line stays, booked to group set-up, and the saving there
+is the integer step. The gain on glove depends on the group rule of §4.1 being changed first.
 
 The cost of the change per candidate decides its net gain: [model] a LAION opening at 2,000 rows a cluster has about
 2,000 candidates at level 0, 290 at level 1 and 300 row-levels beyond, so the proposal adds one sequential fetch per
@@ -704,15 +730,16 @@ candidate, one threshold computation per level-1 survivor, and one fetch per par
 
 1. RESULTS §4.3 calls s "per (query, cluster)"; it is σ_m, per (cluster, level, part) and stored (§1.3).
 2. RESULTS §5.4, bar (i), is tighter than Table 1C allows (§9).
-3. Today's δ_ℓ at the first deterministic level is, on LAION text, about half |α|·err_m, and err_m is mostly the stored
-   centre table's float allowance (48 + 2n_p)·2⁻²⁴·Σ|w_m|·max|E|, not its grid. The proposal removes it; so would
-   computing err_m more tightly, without the proposal.
+3. Today's δ_ℓ at the first deterministic level is about half |α|·err_m (median 46 to 54% on the three real query
+   sets), and err_m there is 92 to 96% grid, n_p·σ_m/2. So today's combined table pays two grids of comparable size,
+   which is the loss of tightness of Proposition 1.6.8 (iii) in its everyday form.
 4. `knn2` can return +∞ scores (acceptance test 4). This is existing behaviour and is only recorded here.
 
 ## Symbols
 
-The symbols of chapters 0 and 1 (§1.6) apply: α, η, m·r, q·m, h_fix, X_ℓ(c_ν), ψ_ℓ, ψ_max, tol, σ, θ_u(v), L_u(v), t_u(v),
-B_ℓ, δ_ℓ, δ°_ℓ, Θ, Rin, Rout, T_in, T_out, K_in, K_out, est, hh, w_q, w_m, σ_m, n_p, err_q, err_m. This report adds:
+The symbols of chapters 0 and 1 (§1.6) apply: α, η, m·r, q·m, h_fix, X_ℓ(c_ν), ψ_ℓ, ψ_max, tol, σ, θ_u(v), L_u(v),
+t_u(v), B_ℓ, δ_ℓ, δ°_ℓ, Θ, Rin, Rout, T_in, T_out, K_in, K_out, est, hh, w_q, w_m, σ_m, n_p, err_q, err_m. This report
+adds:
 
 | Symbol | Meaning |
 |---|---|
@@ -723,7 +750,7 @@ B_ℓ, δ_ℓ, δ°_ℓ, Θ, Rin, Rout, T_in, T_out, K_in, K_out, est, hh, w_q, 
 | a_j, a^q_j, a^m_j | block j's accumulated table sum at a randomised level, and its query and centre parts |
 | κ̂_j, dk°_j, dk_j | the decoded estimator scale of block j, its relative rounding, and dk°_j + 16·2⁻²⁴ (the code's `kap`, `dmxj`, `dk`) |
 | ϖ_ℓ(x), ϖ̂ | the centre's remainder m·r − η·ŝ^m_ℓ(x) (at a randomised level, less Σ_j κ̂_j·a^m_j), and the reader's value of it |
-| b̂_P(x), A_P, ε_P | the stored f32 value of S^m_P(x); the largest sum of absolute field contributions of part P over the cluster's rows; the allowance (2⁻²⁴ + 2⁻⁴⁴)·A_P |
+| b̂_P(x), A_P, ε_P | the stored f32 value of S^m_P(x); the largest sum of absolute field contributions of part P over the cluster's rows; the allowance (2⁻²⁴ + 2⁻⁴²)·A_P |
 | ε_ϖ, ε_b | allowances for ϖ̂ in score units (carried by the thresholds) and in table units (carried by the margins) |
 | σ^g, θ^g_u, μ^g_u, B^g_ℓ, δ^g_ℓ, Θ^g, S^g, M^g | the step, entries, unit minima, offsets, bound and accumulator of the group's table, and the sum and largest of its unit ranges |
 | P^g(x), P^g_max, err^g_P, err′_P, v_P(x) | a part's value from the group's table, a bound on its magnitude, its bound, the proposal's bound for the corrected value, and the corrected value fl32(P^g − α·b̂_P) |

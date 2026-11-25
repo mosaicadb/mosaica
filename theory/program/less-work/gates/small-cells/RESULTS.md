@@ -443,6 +443,16 @@ ln(rows_parents/rows)/ln(rows_parents/rows_exact).]
   shown), and arm (i) was not run, so "true as stated" cannot be decided. Coded error is worth less than independent
   noise of the same ρ_e (0.50 kept against 0.75 to 0.8 for noise at ρ_e ≈ 0.4): its error is shared across cells.
 
+**LAION, seed 0, recall 0.9** [measured; `extras.py`]: share of the log gain kept with the shrunk noisy key, image /
+text: ρ_e = 0.25: 0.80 / 0.86 (31 rows), 0.81 / 0.84 (125); ρ_e = 1: 0.51 / 0.60 and 0.52 / 0.60; ρ_e = 4: 0.19 /
+0.28 and 0.22 / 0.26 (prediction 0.80, 0.50, 0.20). On LAION image the noise law 1/(1 + ρ_e) holds to ±0.02 at
+every ρ_e; on text the data again keep a little more (up to +0.12). **S4 (a) passes on LAION** (≥ 0.35 kept at
+ρ_e = 1, and within ±0.12 everywhere). S4 (b)(iii): the scalar quantiser on the top 32 principal coordinates at 4
+bits (128 bits a cell) reaches ρ_e = 0.11 (31 rows) and 0.10 (125) on image queries but 0.46 and 0.42 on text, and
+keeps only 0.49 to 0.56 (image) and 0.35 to 0.41 (text) of the log gain: "false in the usable regime" holds in
+distribution and not for OOD, so the test is undecided; and **a coded error keeps much less than independent noise
+of the same ρ_e** (0.49 against 0.9 at ρ_e = 0.11): the error of a shared quantiser falls on the cells that matter.
+
 ## Measurement 6: the exact modes
 
 Rows left undecided by the cluster cut (Proposition 1.7.1) and the key's sorted range (Lemmas 1.7.2 to 1.7.4,
@@ -512,8 +522,8 @@ the library's kernel. [measured; `exact.py`, seed 0, all 1,000 queries]
 | S2 (b): ≤ 1.6 × free cells | 08-TESTS | **fail** (> 2.5) | 3.6 to 11 × |
 | S2 (c): pooled spread within 1.25 of the cell's own | 08-TESTS | fail | 2.2 to 4.5 × (the cell's own spread is largely memory, S3) |
 | S3: leave-out ≤ 1.25 × exact at 31 rows | 08-TESTS | **fail** on all three corpora (3 seeds each on yahoo and LAION) | μ: 1.32 to 1.36 yahoo, 1.25 to 1.27 LAION image, 1.33 to 1.35 LAION text, 1.34 to 1.37 glove; μ+ψσ: 1.8 to 3.4 |
-| S4 (a): ≥ 0.35 of the log gain kept at ρ_e = 1 | 08-TESTS | **pass** (0.61 to 0.63) | within ±0.12 of 1/(1+ρ_e) at every ρ_e: missed by up to 0.04 (data keep more) |
-| S4 (b)(iii) | 08-TESTS | undecided | best ρ_e 0.35 at 128 bits; arm (i) not run |
+| S4 (a): ≥ 0.35 of the log gain kept at ρ_e = 1 | 08-TESTS | **pass** (yahoo 0.61 to 0.63, LAION 0.51 to 0.60) | within ±0.12 of 1/(1+ρ_e): LAION yes (image ±0.02), yahoo missed by up to 0.04 (data keep more) |
+| S4 (b)(iii) | 08-TESTS | undecided | ρ_e ≤ 0.25 at 128 bits on LAION image only (0.11); 0.35 to 0.46 on yahoo and LAION text; arm (i) not run |
 | S5 (a) keys ≤ 0.25 a row | 08-TESTS | pass (0.04 to 0.20) | composed readers, 31 and 125 rows |
 | S5 (b) parents opened ≤ 2 × the flat order's | 08-TESTS | **fail** at 31 rows everywhere, mixed at 125 | 3 to 6 × at 31 rows |
 | S5 (c) groups × F ≤ K₁ | 08-TESTS | pass | |

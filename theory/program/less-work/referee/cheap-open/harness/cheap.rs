@@ -9,6 +9,14 @@
 //! table sum). It records (a) the worst |computed - ideal| over the bound, for both; (b) the bounds themselves;
 //! (c) each row's half-width under both, and the rows each level passes at the true k-th best score.
 //! Nothing in the library is changed: this file only reads its public items.
+//!
+//! Use: liminal --v2 --index DIR --results OUTDIR --no-approx [--queries Q.npy] cheap --nq N, with the environment
+//! CHEAP_OUT=records.jsonl (one line per (query, cluster) pair), CHEAP_CL=clusters per query (nearest by centre
+//! score; two far ones are added), CHEAP_PSI (level width, default 4.5), CHEAP_K (default 10), CHEAP_ADV=1|2|3 for
+//! the constructed query sets (a centre's direction; a corpus row; a centre with the deterministic coordinates
+//! projected out), CHEAP_DEBUG to print the stored centre tables' bounds. Schemes in the records' `enter` and
+//! `taken`: today exact, one-scalar exact, today approximate, one-scalar approximate, per-part exact, per-part
+//! approximate. See theory/program/less-work/referee/cheap-open/summarise.py for the other fields.
 use crate::run2::*;
 use liminal::index::item_scale;
 use liminal::kernel::Stats;

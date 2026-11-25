@@ -546,6 +546,22 @@ rows ratio = composed rows / exact nested-μ rows (in brackets: / exact flat-μ 
 
 | dataset, queries | b | recall | rows μ exact → leave-out (ratio) | rows μ+ψσ exact → leave-out (ratio) | shift of answer cells' key (mean, median; units of sd of μ_cell − μ_p) |
 |---|---|---|---|---|---|
+| laion image | 31 | 0.9 | 2,672 → 3,349 (1.25) | 1,143 → 2,109 (1.85) | 0.17, 0.11 |
+| laion image | 31 | 0.95 | 7,152 → 9,189 (1.28) | 2,324 → 5,117 (2.20) | 0.17, 0.11 |
+| laion image | 62 | 0.9 | 3,587 → 4,188 (1.17) | 1,541 → 2,391 (1.55) | 0.11, 0.08 |
+| laion image | 62 | 0.95 | 8,970 → 10,410 (1.16) | 3,408 → 5,634 (1.65) | 0.11, 0.08 |
+| laion image | 125 | 0.9 | 5,396 → 5,876 (1.09) | 2,394 → 3,157 (1.32) | 0.08, 0.05 |
+| laion image | 125 | 0.95 | 13,250 → 14,375 (1.08) | 5,035 → 6,901 (1.37) | 0.08, 0.05 |
+| laion image | 500 | 0.9 | 11,353 → 11,596 (1.02) | 5,281 → 5,800 (1.10) | 0.04, 0.03 |
+| laion image | 500 | 0.95 | 27,303 → 27,711 (1.01) | 10,889 → 12,106 (1.11) | 0.04, 0.03 |
+| laion text | 31 | 0.9 | 11,183 → 15,058 (1.35) | 2,651 → 8,441 (3.18) | 0.24, 0.16 |
+| laion text | 31 | 0.95 | 29,330 → 40,278 (1.37) | 5,301 → 21,033 (3.97) | 0.24, 0.16 |
+| laion text | 62 | 0.9 | 15,523 → 18,433 (1.19) | 4,374 → 9,750 (2.23) | 0.15, 0.11 |
+| laion text | 62 | 0.95 | 38,370 → 46,540 (1.21) | 9,157 → 23,335 (2.55) | 0.15, 0.11 |
+| laion text | 125 | 0.9 | 20,843 → 23,130 (1.11) | 6,659 → 10,774 (1.62) | 0.10, 0.08 |
+| laion text | 125 | 0.95 | 49,286 → 54,452 (1.10) | 13,766 → 25,259 (1.83) | 0.10, 0.08 |
+| laion text | 500 | 0.9 | 39,389 → 40,365 (1.02) | 14,418 → 16,984 (1.18) | 0.05, 0.03 |
+| laion text | 500 | 0.95 | 88,894 → 91,945 (1.03) | 30,107 → 37,292 (1.24) | 0.05, 0.03 |
 | yahoo item | 31 | 0.9 | 2,368 → 3,150 (1.33) | 951 → 2,801 (2.94) | 0.31, 0.22 |
 | yahoo item | 31 | 0.95 | 5,784 → 7,735 (1.34) | 1,774 → 6,775 (3.82) | 0.31, 0.22 |
 | yahoo item | 62 | 0.9 | 3,430 → 3,993 (1.16) | 1,620 → 3,401 (2.10) | 0.21, 0.15 |
@@ -559,6 +575,78 @@ rows ratio = composed rows / exact nested-μ rows (in brackets: / exact flat-μ 
 
 | dataset, queries | b | arm | parameter | bits a cell | ρ_e | rows | share kept | predicted 1/(1+ρ_e) |
 |---|---|---|---|---|---|---|---|---|
+| laion image | 31 | noise unshrunk | 0.1 |  | 0.10 | 3,146 | 0.92 | 0.91 |
+| laion image | 31 | noise shrunk | 0.1 |  | 0.10 | 3,174 | 0.92 | 0.91 |
+| laion image | 31 | noise unshrunk | 0.25 |  | 0.25 | 4,028 | 0.80 | 0.80 |
+| laion image | 31 | noise shrunk | 0.25 |  | 0.25 | 4,082 | 0.80 | 0.80 |
+| laion image | 31 | noise unshrunk | 0.5 |  | 0.50 | 5,307 | 0.67 | 0.67 |
+| laion image | 31 | noise shrunk | 0.5 |  | 0.50 | 5,195 | 0.68 | 0.67 |
+| laion image | 31 | noise unshrunk | 1 |  | 1.00 | 8,905 | 0.42 | 0.50 |
+| laion image | 31 | noise shrunk | 1 |  | 1.00 | 7,397 | 0.51 | 0.50 |
+| laion image | 31 | noise unshrunk | 2 |  | 2.00 | 19,405 | 0.05 | 0.33 |
+| laion image | 31 | noise shrunk | 2 |  | 2.00 | 10,356 | 0.35 | 0.33 |
+| laion image | 31 | noise unshrunk | 4 |  | 4.00 | 49,292 | -0.40 | 0.20 |
+| laion image | 31 | noise shrunk | 4 |  | 4.00 | 14,319 | 0.19 | 0.20 |
+| laion image | 31 | scalar_top16 | 1 | 16.0 | 0.55 | 17,795 | 0.09 | 0.65 |
+| laion image | 31 | scalar_top16 | 2 | 32.0 | 0.35 | 13,922 | 0.21 | 0.74 |
+| laion image | 31 | scalar_top16 | 4 | 64.0 | 0.17 | 10,904 | 0.32 | 0.85 |
+| laion image | 31 | scalar_top32 | 1 | 32.0 | 0.52 | 13,979 | 0.20 | 0.66 |
+| laion image | 31 | scalar_top32 | 2 | 64.0 | 0.30 | 10,034 | 0.36 | 0.77 |
+| laion image | 31 | scalar_top32 | 4 | 128.0 | 0.11 | 7,661 | 0.49 | 0.90 |
+| laion image | 125 | noise unshrunk | 0.1 |  | 0.10 | 5,999 | 0.92 | 0.91 |
+| laion image | 125 | noise shrunk | 0.1 |  | 0.10 | 6,075 | 0.91 | 0.91 |
+| laion image | 125 | noise unshrunk | 0.25 |  | 0.25 | 6,805 | 0.83 | 0.80 |
+| laion image | 125 | noise shrunk | 0.25 |  | 0.25 | 7,043 | 0.81 | 0.80 |
+| laion image | 125 | noise unshrunk | 0.5 |  | 0.50 | 8,602 | 0.66 | 0.67 |
+| laion image | 125 | noise shrunk | 0.5 |  | 0.50 | 8,530 | 0.67 | 0.67 |
+| laion image | 125 | noise unshrunk | 1 |  | 1.00 | 12,497 | 0.39 | 0.50 |
+| laion image | 125 | noise shrunk | 1 |  | 1.00 | 10,535 | 0.52 | 0.50 |
+| laion image | 125 | noise unshrunk | 2 |  | 2.00 | 22,778 | -0.04 | 0.33 |
+| laion image | 125 | noise shrunk | 2 |  | 2.00 | 13,786 | 0.32 | 0.33 |
+| laion image | 125 | noise unshrunk | 4 |  | 4.00 | 46,835 | -0.56 | 0.20 |
+| laion image | 125 | noise shrunk | 4 |  | 4.00 | 16,038 | 0.22 | 0.20 |
+| laion image | 125 | scalar_top16 | 1 | 16.0 | 0.52 | 18,636 | 0.11 | 0.66 |
+| laion image | 125 | scalar_top16 | 2 | 32.0 | 0.34 | 16,233 | 0.21 | 0.75 |
+| laion image | 125 | scalar_top16 | 4 | 64.0 | 0.16 | 13,359 | 0.35 | 0.86 |
+| laion image | 125 | scalar_top32 | 1 | 32.0 | 0.49 | 16,224 | 0.21 | 0.67 |
+| laion image | 125 | scalar_top32 | 2 | 64.0 | 0.29 | 13,814 | 0.32 | 0.78 |
+| laion image | 125 | scalar_top32 | 4 | 128.0 | 0.10 | 9,995 | 0.56 | 0.91 |
+| laion text | 31 | noise unshrunk | 0.1 |  | 0.10 | 12,193 | 0.95 | 0.91 |
+| laion text | 31 | noise shrunk | 0.1 |  | 0.10 | 12,459 | 0.93 | 0.91 |
+| laion text | 31 | noise unshrunk | 0.25 |  | 0.25 | 13,161 | 0.90 | 0.80 |
+| laion text | 31 | noise shrunk | 0.25 |  | 0.25 | 14,022 | 0.86 | 0.80 |
+| laion text | 31 | noise unshrunk | 0.5 |  | 0.50 | 15,504 | 0.80 | 0.67 |
+| laion text | 31 | noise shrunk | 0.5 |  | 0.50 | 16,523 | 0.76 | 0.67 |
+| laion text | 31 | noise unshrunk | 1 |  | 1.00 | 21,807 | 0.60 | 0.50 |
+| laion text | 31 | noise shrunk | 1 |  | 1.00 | 21,578 | 0.60 | 0.50 |
+| laion text | 31 | noise unshrunk | 2 |  | 2.00 | 34,710 | 0.31 | 0.33 |
+| laion text | 31 | noise shrunk | 2 |  | 2.00 | 27,854 | 0.45 | 0.33 |
+| laion text | 31 | noise unshrunk | 4 |  | 4.00 | 75,911 | -0.16 | 0.20 |
+| laion text | 31 | noise shrunk | 4 |  | 4.00 | 36,807 | 0.28 | 0.20 |
+| laion text | 31 | scalar_top16 | 1 | 16.0 | 0.75 | 48,634 | 0.11 | 0.57 |
+| laion text | 31 | scalar_top16 | 2 | 32.0 | 0.66 | 45,681 | 0.15 | 0.60 |
+| laion text | 31 | scalar_top16 | 4 | 64.0 | 0.59 | 43,084 | 0.18 | 0.63 |
+| laion text | 31 | scalar_top32 | 1 | 32.0 | 0.67 | 41,898 | 0.20 | 0.60 |
+| laion text | 31 | scalar_top32 | 2 | 64.0 | 0.55 | 36,009 | 0.29 | 0.64 |
+| laion text | 31 | scalar_top32 | 4 | 128.0 | 0.46 | 32,615 | 0.35 | 0.69 |
+| laion text | 125 | noise unshrunk | 0.1 |  | 0.10 | 22,592 | 0.92 | 0.91 |
+| laion text | 125 | noise shrunk | 0.1 |  | 0.10 | 22,614 | 0.92 | 0.91 |
+| laion text | 125 | noise unshrunk | 0.25 |  | 0.25 | 24,161 | 0.86 | 0.80 |
+| laion text | 125 | noise shrunk | 0.25 |  | 0.25 | 24,568 | 0.84 | 0.80 |
+| laion text | 125 | noise unshrunk | 0.5 |  | 0.50 | 26,211 | 0.78 | 0.67 |
+| laion text | 125 | noise shrunk | 0.5 |  | 0.50 | 26,476 | 0.77 | 0.67 |
+| laion text | 125 | noise unshrunk | 1 |  | 1.00 | 32,327 | 0.57 | 0.50 |
+| laion text | 125 | noise shrunk | 1 |  | 1.00 | 31,535 | 0.60 | 0.50 |
+| laion text | 125 | noise unshrunk | 2 |  | 2.00 | 51,866 | 0.12 | 0.33 |
+| laion text | 125 | noise shrunk | 2 |  | 2.00 | 38,170 | 0.41 | 0.33 |
+| laion text | 125 | noise unshrunk | 4 |  | 4.00 | 87,442 | -0.39 | 0.20 |
+| laion text | 125 | noise shrunk | 4 |  | 4.00 | 44,533 | 0.26 | 0.20 |
+| laion text | 125 | scalar_top16 | 1 | 16.0 | 0.72 | 51,895 | 0.12 | 0.58 |
+| laion text | 125 | scalar_top16 | 2 | 32.0 | 0.63 | 49,290 | 0.17 | 0.61 |
+| laion text | 125 | scalar_top16 | 4 | 64.0 | 0.57 | 45,875 | 0.23 | 0.64 |
+| laion text | 125 | scalar_top32 | 1 | 32.0 | 0.64 | 48,010 | 0.19 | 0.61 |
+| laion text | 125 | scalar_top32 | 2 | 64.0 | 0.52 | 41,243 | 0.34 | 0.66 |
+| laion text | 125 | scalar_top32 | 4 | 128.0 | 0.42 | 38,206 | 0.41 | 0.70 |
 | yahoo item | 31 | noise unshrunk | 0.1 |  | 0.10 | 2,521 | 0.97 | 0.91 |
 | yahoo item | 31 | noise shrunk | 0.1 |  | 0.10 | 2,599 | 0.95 | 0.91 |
 | yahoo item | 31 | noise unshrunk | 0.25 |  | 0.25 | 2,755 | 0.92 | 0.80 |
