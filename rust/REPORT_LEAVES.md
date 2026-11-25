@@ -892,3 +892,190 @@ deviations, in % of time to recall:
   with an sd of about 5 to 8%.
 - With 3 seeds per configuration, a difference of about 2.5 x sqrt(2/3) x sd, roughly 8 to 15%, is resolvable at
   about 2 sigma.
+
+## Study B: the time-optimal cluster size by N
+
+Results, scripts and the crash evidence are in `results/leaves/studyB/` (`tables.md` is the full output of
+`scripts/analyseB.py`, `anchors-paired.txt` the anchors comparison, `wheels.txt` which build ran each stage).
+
+**Design.** LAION at 0.96M, 4.82M and 9.65M, plain clusters (no leaves) of S rows each. An arm is one fit (k-means
+seed 0 to 4) built and timed as in 4a: 1,000 text and 1,000 image queries at psi 3 to 8, 3 repetitions, and exact
+k-NN and threshold queries on the 200-query subset. Study A showed the k-means seed dominates the spread, so seeds
+are the replicates, and the cost constants are re-timed at every open, as the library does. 4a's runs stand in where
+they used the same fit: 2,000 and 4,000 at 4.82M (seeds 0 and 1), and 2,000 with anchors, 2,356 and 8,000 at 9.65M.
+"a" marks an arm with the default 1,024 anchors written into the fit. The library refuses more than 4,096 clusters
+without anchors, so 1,500a and 2,000a at 9.65M need them.
+
+What ran, against the plan:
+- **0.96M:** every size from 700 to 8,000 with 3 seeds. I added 700 because 1,000 was best. The closest pair,
+  1,000 and 1,500, got 5 seeds.
+- **4.82M:** 1,000 and 1,500 with 3 seeds; 2,000 to 4,000 with 2; 8,000 with 1. This is the cut for the 17-hour
+  budget, which the segfaults below made necessary.
+- **9.65M:** 2,356, 2,356a and 3,000 with 3 seeds; 1,500a with 2; 2,000a with 3 (from 4a); 4,000 with 1; 8,000 with
+  3. I dropped 1,000a after 4.82M showed 1,000 well behind, and gave the third seeds to 3,000 instead of 1,500a,
+  because 2,356 and 3,000 were the closest pair.
+
+**Resolution.** The standard error of a ratio between two configurations is 1 to 6% at 0.96M, 3 to 12% at 4.82M,
+and 1 to 11% at 9.65M. It is largest at recall 0.99 on text queries, where builds differ most. At about 2 sigma,
+differences of 2 to 12% are resolved at 0.96M, 6 to 24% at 4.82M (2 seeds), and 2 to 22% at 9.65M.
+
+### Approximate k-NN: time to recall 0.9 / 0.95 / 0.99, ratio to the best configuration at that N
+
+Geometric means over seeds; the full table, with milliseconds, per-seed spreads and standard errors, is `tables.md`.
+
+| N | S | seeds | text | image |
+|---|---|---|---|---|
+| 0.96M | 700 | 3 | 1.10 / 1.16 / 1.45 | 1.08 / 1.04 / 1.00 |
+| 0.96M | **1,000** | 5 | 1.00 / 1.00 / 1.28 | 1.00 / 1.00 / 1.03 |
+| 0.96M | **1,500** | 5 | 1.01 / 1.02 / 1.11 | 1.02 / 1.06 / 1.14 |
+| 0.96M | 2,000 (today's rule) | 3 | 1.05 / 1.05 / 1.06 | 1.08 / 1.14 / 1.30 |
+| 0.96M | 2,356 | 3 | 1.11 / 1.07 / 1.00 | 1.10 / 1.23 / 1.34 |
+| 0.96M | 3,000 | 3 | 1.26 / 1.23 / 1.16 | 1.23 / 1.36 / 1.59 |
+| 0.96M | 4,000 | 3 | 1.45 / 1.41 / 1.21 | 1.43 / 1.59 / 1.90 |
+| 0.96M | 8,000 | 3 | 2.48 / 2.16 / 1.61 | 2.35 / 2.72 / 3.55 |
+| 4.82M | 1,000 | 3 | 1.21 / 1.17 / 1.19 | 1.33 / 1.25 / 1.16 |
+| 4.82M | 1,500 | 3 | 1.08 / 1.10 / 1.15 | 1.07 / 1.04 / 1.07 |
+| 4.82M | **2,000** | 2 | 1.00 / 1.00 / 1.00 | 1.03 / 1.02 / 1.00 |
+| 4.82M | **2,356** | 2 | 1.04 / 1.03 / 1.07 | 1.00 / 1.00 / 1.09 |
+| 4.82M | 3,000 | 2 | 1.11 / 1.05 / 1.03 | 1.04 / 1.05 / 1.17 |
+| 4.82M | 4,000 (today's rule) | 2 | 1.11 / 1.06 / 1.12 | 1.10 / 1.17 / 1.38 |
+| 4.82M | 8,000 | 1 | 1.56 / 1.29 / 1.17 | 1.58 / 1.81 / 2.15 |
+| 9.65M | 1,500a | 2 | 1.10 / 1.09 / 1.14 | 1.16 / 1.12 / 1.03 |
+| 9.65M | 2,000a | 3 | 1.17 / 1.14 / 1.09 | 1.15 / 1.16 / 1.16 |
+| 9.65M | **2,356** | 3 | 1.04 / 1.00 / 1.09 | 1.02 / 1.00 / 1.00 |
+| 9.65M | **2,356a** | 3 | 1.04 / 1.00 / 1.05 | 1.06 / 1.03 / 1.01 |
+| 9.65M | **3,000** | 3 | 1.00 / 1.08 / 1.02 | 1.00 / 1.02 / 1.00 |
+| 9.65M | 4,000 | 1 | 1.09 / 1.12 / 1.03 | 1.01 / 1.08 / 1.11 |
+| 9.65M | 8,000 (today's rule) | 3 | 1.36 / 1.15 / 1.00 | 1.35 / 1.56 / 1.59 |
+
+**The optimum is a broad plateau that moves up with N.** The plateau is the sizes within about 5% of the best on
+most cells:
+- **0.96M:** 1,000 to 1,500. At recall 0.99, larger clusters suit text (2,356 best, 1,000 28% behind) and smaller
+  ones suit image (700 to 1,000 best, 1,500 14% behind).
+- **4.82M:** 2,000 to 2,356.
+- **9.65M:** 2,356 to 3,000.
+
+Off the plateau, time grows quickly on the small side (1,000 at 4.82M costs 16 to 33%) and faster still on the
+large side (8,000 costs up to 3.5 times at 0.96M and 1.6 times at 9.65M on image queries). Image queries punish
+large clusters more than text queries do, at every N. The best size is close to the square root of N: 980, 2,196
+and 3,106. That puts the number of clusters near the square root of N as well.
+
+### Exact k-NN and threshold queries, median ms on the 200-query subset (mean over seeds)
+
+| N | S | exact text / image | threshold 0.0001 text / image | threshold 0.01 text / image |
+|---|---|---|---|---|
+| 0.96M | 700 | 29.4 / 15.3 | 29.6 / 17.6 | 43.4 / 32.0 |
+| 0.96M | 1,000 | 25.9 / 12.8 | 25.9 / 14.7 | 38.9 / 27.7 |
+| 0.96M | 1,500 | 24.4 / 11.9 | 24.4 / 13.6 | 36.6 / 25.8 |
+| 0.96M | 2,000 | 23.8 / 11.3 | 23.6 / 13.0 | 35.4 / 25.0 |
+| 0.96M | 4,000 | 23.1 / 10.7 | 22.4 / 12.4 | 33.7 / 23.7 |
+| 4.82M | 1,000 | 141 / 59.7 | 158 / 80.6 | 221 / 131 |
+| 4.82M | 1,500 | 109 / 43.3 | 123 / 63.7 | 189 / 123 |
+| 4.82M | 2,000 | 105 / 41.0 | 112 / 58.2 | 167 / 117 |
+| 4.82M | 2,356 | 104 / 39.4 | 111 / 56.9 | 165 / 115 |
+| 4.82M | 4,000 | 99.2 / 37.4 | 105 / 53.7 | 157 / 109 |
+| 9.65M | 2,356 | 199 / 67.8 | 216 / 105 | 327 / 222 |
+| 9.65M | 2,356a | 195 / 69.3 | 210 / 105 | 316 / 216 |
+| 9.65M | 3,000 | 196 / 66.1 | 209 / 102 | 317 / 216 |
+| 9.65M | 4,000 | 192 / 61.5 | 204 / 101 | 312 / 212 |
+| 9.65M | 8,000 | 196 / 65.2 | 212 / 107 | 334 / 219 |
+
+**Smaller clusters do cost the exact queries, a little on the plateau and a lot below it.**
+- **On the plateau:** against today's rule, the plateau's sizes cost 3 to 5% at 0.96M (1,500 against 2,000) and 5
+  to 10% at 4.82M (2,000 to 2,356 against 4,000). At 9.65M they cost nothing against 8,000, and 1 to 8% against
+  4,000.
+- **Below the plateau:** 1,000 at 4.82M costs 12 to 46% against 2,000, and 700 at 0.96M costs 23 to 35%. Every cluster the
+  exact path opens has a fixed cost, so the exact queries favour few clusters. That is the opposite of what
+  approximate image queries favour.
+- **2,000a at 9.65M:** 4a measured its thresholds 11 to 20% slower than 2,356's. That is not the anchors: 1,500a and
+  2,356a, which also have anchors, are not slower. All three 2,000a builds ran in 4a, one after another; I have no
+  explanation, and its exact queries are in line.
+
+### Anchors
+
+Anchors are written into the fit after k-means, so 2,356 and 2,356a with the same seed have the same partition.
+That makes the three seeds paired comparisons. Ratios with anchors to without, per seed, then the geometric mean:
+
+| query | text | image |
+|---|---|---|
+| approx, recall 0.9 | 0.96 1.04 1.02, mean 1.01 | 1.02 1.05 1.03, mean 1.03 |
+| approx, recall 0.95 | 0.98 1.02 1.01, mean 1.00 | 1.00 1.06 1.04, mean 1.03 |
+| approx, recall 0.99 | 0.93 0.97 1.00, mean 0.97 | 0.98 1.04 1.01, mean 1.01 |
+| exact k-NN | 0.96 0.98 1.00, mean 0.98 | 1.00 1.06 1.01, mean 1.02 |
+| threshold 0.0001 | 0.95 0.99 0.98, mean 0.97 | 0.99 1.01 0.99, mean 0.99 |
+| threshold 0.01 | 0.95 0.97 0.98, mean 0.97 | 0.96 0.98 0.98, mean 0.97 |
+
+Anchors cost at most about 3%, on approximate image queries at recall 0.9 to 0.95, the only cells where all three
+seeds agree in sign. They save about 3% on threshold queries. Neither is much above the machine's 1 to 2%. The
+library's limit of 4,096 clusters without anchors is therefore free to lift, and under the rule below it does not
+bind until about 16.8M rows.
+
+### Recommended rule
+
+**Rows per cluster S = max(1,500, sqrt(N)).** That is 1,500 up to 2.25M rows, then sqrt(N): 2,196 at 4.82M, 3,106 at
+9.65M, 4,096 at 16.8M. The number of clusters is then N / 1,500 below 2.25M and sqrt(N) above. Above 16.8M the
+clusters exceed 4,096 and need anchors, which the library's default anchors provide at no measurable cost.
+
+The evidence, against today's rule (2,000 up to 2M, 4,000 up to 8M, 8,000 up to 32M):
+
+| N | rule's S (measured stand-in) | approx, against today's rule: text / image at recall 0.9 / 0.95 / 0.99 | exact and threshold, against today's rule |
+|---|---|---|---|
+| 0.96M | 1,500 | 0.96 / 0.97 / 1.05, 0.95 / 0.93 / 0.88 | 1.03 to 1.05 |
+| 4.82M | 2,196 (2,000 and 2,356) | 0.90 to 0.94 / 0.94 to 0.97 / 0.89 to 0.95, 0.91 to 0.93 / 0.86 to 0.88 / 0.73 to 0.79 | 1.05 to 1.10 |
+| 9.65M | 3,106 (3,000) | 0.74 / 0.93 / 1.02, 0.74 / 0.65 / 0.63 | 0.95 to 1.01 |
+
+- **Why 1,500 and not 1,000 at the small end.** At 0.96M, 1,000 and 1,500 are level at recall 0.9 to 0.95. At 0.99,
+  1,500 is 13% faster on text and 10% slower on image. 1,500's exact and threshold queries are 6 to 8% faster.
+  Below 1,000 everything gets worse.
+- **Untested.** Above 9.65M, sqrt(N) is an extrapolation of three points. At 9.65M, 8,000 was still best on text at
+  recall 0.99, and image queries carry the large-cluster penalty. A 32M run would test the rule where today's rule
+  picks 8,000 and this one picks about 5,700. Below 0.96M, 4a's 0.48M runs used 2,000 only.
+- **What it costs.** Exact and threshold queries pay 3 to 10% at 0.96M and 4.82M for the gain in approximate
+  time, as the table says. Staying on the plateau's large end does not avoid it: at 4.82M, 3,000's exact queries
+  are as slow as 2,356's. The cost falls with N, and at 9.65M the rule is level with today's 8,000.
+
+### The segfaults in exact and threshold queries (run_cluster)
+
+From 00:30 on 25 November, exact and threshold queries started to segfault. Before that, the same wheel had run
+phases 3 and 4a, study A and the first 37 arms of study B without one crash. The first crashes were three 4.82M
+builds (2,356 rows, seeds 1 and 2, and 3,000 rows, seed 1), each on both of its tries, during the threshold queries.
+
+**What I measured** (`results/leaves/studyB/crash/`). I kept one crashing index (4.82M, 2,356 rows, seed 1) and ran
+the suite's 400 threshold queries on it, one fresh process per run (`thrrepro.py`):
+
+| build | runs that crashed |
+|---|---|
+| this branch's release wheel | 9 of 21 logged (more were run, under reused log names), and both of 2 timing runs; at a different query each time; once a panic instead of a segfault |
+| the base revision's wheel (ce07b42a3), same index rebuilt (identical store hash) | 0 of 11, 6 of them alternated with the branch's |
+| this branch with debug assertions and overflow checks | 0 of 6 |
+| this branch as a standalone Rust binary (`thr_repro.rs`), 800 queries a run | 0 of 3 |
+| that binary under AddressSanitizer | 0 of 1, nothing reported |
+
+Later in study B, the base wheel crashed as well: in 9 of the 41 exact and threshold stages it ran, at 0.96M and at
+9.65M. The branch's wheel crashed in 4 of 6 combined exact-and-approximate stages. It never crashed in 15 stages
+that ran only approximate queries.
+
+- **The core does not matter.** Crashes happened on cores 5, 9, 10 and 11.
+- **Every crash is in `v2::q::run_cluster`,** in both wheels. I mapped the kernel's crash addresses onto line-table
+  builds of the same code. Most fall where the per-level loop sets up a randomised level (`RandLv`, q.rs 2164 to
+  2203); the rest are reads and writes in `rand_half` (q.rs about 1767).
+- **The panic cannot happen on correct execution.** It reported `index out of bounds: the len is 6 but the index is
+  6` at `ix.ctab[ci][l + 1]` (q.rs 2210), under a guard that keeps `l + 1` below 6.
+- **The survivor state's headers were overwritten.** The kernel's register dumps (`dmesg.txt`) show the faulting
+  pointer loaded from one of `State`'s per-block `Vec<f32>` headers, and its value is not 4-byte aligned. Something
+  wrote over those headers.
+
+**What it probably is.** A memory-safety bug in `run_cluster` on the exact and threshold path. The code is the base
+revision's, which this branch does not change. Whether it shows depends on the binary's layout and on the build's
+data. The base revision's own crash at 9.65M (in-process, in `run_cluster`, behind the suite's `reopen`
+workaround) is probably the same bug. I did not find it, so I cannot rule out the machine's overclock either. The
+leads are the register dumps and the sites above.
+
+**How study B carried on.** Both wheels build the same index from a fit (same store hash). For clusters without
+leaves they run the same exact and threshold code; this branch only refactored it. From 01:44, each arm's threshold
+queries ran in a separate process with the base wheel, and from 02:35 its exact queries did too, with up to five
+tries each. The approximate queries stayed on this branch's wheel. `wheels.txt` lists which wheel ran each stage.
+
+On one index I could time both wheels' threshold queries. The base ran at 105 / 54 / 158 / 110 ms
+(share 0.0001 text / image, 0.01 text / image). The branch's runs on other builds of the same size were 104 to 111 /
+54 to 58 / 157 to 168 / 109 to 117 ms.
