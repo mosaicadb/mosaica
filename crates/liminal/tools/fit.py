@@ -3,11 +3,12 @@
 # build (`liminal --v2 --index OUTDIR --rebuild`, v2::rebuild) encodes every item from these and saves the index in
 # OUTDIR/encoded; `liminal --v2 --index OUTDIR MODE` opens it.
 # usage: python3 fit.py VECTORS.npy OUTDIR [--basis dual|pca] [--query-sample QUERIES.npy [--query-weight W]] [--metric angular] [--seed S]
-#   [--per-cluster by-n|M] [--groups by-n|by-k8|G] [--rows ROWS.npy]
+#   [--per-cluster by-n|M] [--groups by-n|by-n-v1|by-k8|G] [--rows ROWS.npy]
 #   VECTORS.npy: N x n, float16/32/64; row i is entity i. The vectors are read from it as needed (no float32 copy).
 #   --per-cluster: by-n (default): max(1000, isqrt(N)) items per cluster (tools/rules.py `per_cluster`); or M items per
 #     cluster on average.
-#   --groups: by-n (default): round(N / (0.5 n^2)), from 1 to K; by-k8: min(64, K / 8, N / (20 n)); or G.
+#   --groups: by-n (default): min(round(N / (0.5 n^2)), round(N / 50,000)), from 1 to K (tools/rules.py `groups_for`);
+#     by-n-v1 (the earlier default): round(N / (0.5 n^2)), from 1 to K; by-k8: min(64, K / 8, N / (20 n)); or G.
 #   --rows: a .npy of row numbers of VECTORS: fit those rows only, as entities 0, 1, ...
 #   --basis pca: each group's PCA basis of the residuals and the data-only profile H25.
 #   --basis dual (default): the dual pair of the geometric-mean metric M = Sigma_Q^-1 # Sigma_R per group. Sigma_Q is one
@@ -177,7 +178,8 @@ def main():
     ap.add_argument("--cert-time", type=float, default=600, help="seconds allowed for the constant's certificate")
     ap.add_argument("--per-cluster", default="by-n",
                     help="by-n (default): max(1000, isqrt(N)) items per cluster; or items per cluster on average")
-    ap.add_argument("--groups", default="by-n", help="by-n (default): round(N / (0.5 n^2)), from 1 to K; by-k8: min(64, K / 8, N / (20 n)); or G")
+    ap.add_argument("--groups", default="by-n", help="by-n (default): min(round(N / (0.5 n^2)), round(N / 50,000)), from 1 to K; by-n-v1: round(N / (0.5 n^2)), "
+                         "from 1 to K; by-k8: min(64, K / 8, N / (20 n)); or G")
     ap.add_argument("--rows", default="", help="a .npy of row numbers of VECTORS: fit those rows only, as entities 0, 1, ...")
     a = ap.parse_args()
     if a.query_sample and a.basis != "dual":
@@ -186,8 +188,8 @@ def main():
         sys.exit(f"--query-weight is {a.query_weight:g}; give a weight from 0 to 0.5")
     if not (a.per_cluster == "by-n" or (a.per_cluster.isdigit() and int(a.per_cluster) > 0)):
         sys.exit(f"--per-cluster is a positive number or by-n, not {a.per_cluster}")
-    if not (a.groups in ("by-k8", "by-n") or (a.groups.isdigit() and int(a.groups) > 0)):
-        sys.exit(f"--groups is by-k8, by-n or a positive number, not {a.groups}")
+    if not (a.groups in ("by-k8", "by-n", "by-n-v1") or (a.groups.isdigit() and int(a.groups) > 0)):
+        sys.exit(f"--groups is by-n, by-n-v1, by-k8 or a positive number, not {a.groups}")
     os.makedirs(a.out, exist_ok=True)
     rng = np.random.default_rng(a.seed)
     X = np.load(a.vectors, mmap_mode="r")

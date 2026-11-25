@@ -62,8 +62,10 @@ against the stored centre, so q·x = q·m + q·r holds exactly. Within a cluster
 x·m̂. Because the vectors have unit length the key gives each item's m·r and residual norm, and from them a scale s that
 normalises the residual so that one code table serves every item of a group.
 
-**Groups and the dual basis.** Clusters are grouped by k-means on their centre directions (G = 64 at 1M, with at least 8
-clusters and 20n items per group on average), and each group gets a basis. The measured index uses the **dual basis**
+**Groups and the dual basis.** Clusters are grouped by k-means on their centre directions, and each group gets a basis.
+The measured index of this document had G = 64 at 1M (the earlier rule `by-k8`: at least 8 clusters and 20n items per
+group on average); the fit's default is now G = min(round(N / (0.5 n²)), round(N / 50,000)) (`by-n`,
+`crates/liminal/tools/rules.py`), which gives that index 3 groups. The measured index uses the **dual basis**
 (`fit.py --basis dual`), built from the group's residual covariance and a covariance of query offsets estimated from
 3,000 corpus items used as pseudo-queries (`--query-sample` mixes real queries in). In this basis the query-side
 coordinates V_qᵀq and the item-side coordinates V_q⁻¹r are both uncorrelated, with equal variance on the two sides of
