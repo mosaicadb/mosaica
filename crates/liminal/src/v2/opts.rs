@@ -1,0 +1,58 @@
+//! Process-global runtime switches for experimental reader changes (the less-work handover,
+//! `theory/program/less-work/HANDOVER-implementation.md`).
+//!
+//! Every reader change under trial goes behind one bit of [`OPTS`], default off, so the arms can be timed interleaved
+//! on one opened index in one process (flip the mask between passes). A reader reads the mask once per query with
+//! [`get`] (one relaxed atomic load) and tests bits on the local copy; it never loads per row. A zero mask is today's
+//! behaviour exactly.
+//!
+//! Python: `pyliminal.set_opts(mask)` / `pyliminal.get_opts()`.
+//!
+//! Bits (reserve a new one here, with its item, before using it):
+//!
+//! | bit | constant         | item | meaning when set                                                         |
+//! |-----|------------------|------|--------------------------------------------------------------------------|
+//! | 0   | [`MEASURE_PRICED`] | 3  | path choice priced in place (`measure_once` with the width, shared group set-up) |
+//! | 1   | [`ONE_PRICE_STOP`] | 4  | the one-price stop                                                       |
+//! | 2   | [`CHEAP_OPEN`]     | 5  | the cheaper cluster open                                                 |
+//! | 3   | [`ROUTING_LEVEL`]  | 6  | a stored routing level over the centres                                  |
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+
+/// The switch mask; 0 (the default) is today's reader.
+pub static OPTS: AtomicU64 = AtomicU64::new(0);
+
+/// Item 3: path choice priced in place.
+pub const MEASURE_PRICED: u64 = 1 << 0;
+/// Item 4: the one-price stop.
+pub const ONE_PRICE_STOP: u64 = 1 << 1;
+/// Item 5: the cheaper cluster open.
+pub const CHEAP_OPEN: u64 = 1 << 2;
+/// Item 6: a stored routing level over the centres.
+pub const ROUTING_LEVEL: u64 = 1 << 3;
+
+/// The current mask (one relaxed load: call once per query, then test bits on the copy).
+#[inline(always)]
+pub fn get() -> u64 {
+    OPTS.load(Relaxed)
+}
+
+/// Replaces the mask.
+pub fn set(mask: u64) {
+    OPTS.store(mask, Relaxed)
+}
+
+/// Whether `bit` is set now (one relaxed load; for per-query use, not per row).
+#[inline(always)]
+pub fn on(bit: u64) -> bool {
+    get() & bit != 0
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn bits_distinct() {
+        use super::*;
+        let all = [MEASURE_PRICED, ONE_PRICE_STOP, CHEAP_OPEN, ROUTING_LEVEL];
+        assert_eq!(all.iter().fold(0, |a, b| a | b).count_ones() as usize, all.len());
+    }
+}

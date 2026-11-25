@@ -1,0 +1,37 @@
+# Implementing the less-work handover: conventions for every agent
+
+The work list is `../HANDOVER-implementation.md`. Each item gets a directory here (`impl/item2-groups/`, ...) holding
+a `NOTEBOOK.md` (what was run, dead ends) and a `RESULTS.md` (the result, with tags as in `../README.md`), plus the
+scripts that produced it. Output files too large for git stay under `/home/user/liminal-data/`.
+
+## Machine
+
+A shared 4-core VM, 15 GB RAM, ~60 GB free disk. **Absolute times are not to be cited; ratios between arms timed
+interleaved in one session are.** Follow `../gates/harness/TIMING.md`.
+
+- **Timing and counting** run under `taskset -c 3`, one thread (BLAS, Rayon, OpenMP at 1), and hold the global timing
+  lock for their whole duration: `flock /home/user/liminal-data/TIME.lock <command>`. Only one timing run on the
+  machine at a time.
+- **Builds** (cargo, fit.py, index encodes, prep) run on cores 0–2 only: `taskset -c 0-2 ...`. A long CPU-heavy job
+  started while someone holds TIME.lock must stay off core 3. Prefer `taskset -c 0,1` for heavy builds.
+- Memory: keep any single process under ~8 GB; others share the machine.
+
+## Data and indexes
+
+- Raw downloads: `/home/user/liminal-data/dl/` (glove-100-angular.hdf5, yahoo-minilm-384-normalized.hdf5,
+  img_emb_0.npy, text_emb_0.npy).
+- Prepared data: `/home/user/liminal-data/prep/<glove|yahoo|laion>/` as written by `../gates/prep.py`
+  (corpus.npy, q_<kind>.npy, qtrain_<kind>.npy, truth_*.npz, part_pc*_s*.npz, meta.json).
+- Library indexes: `/home/user/liminal-data/idx/<name>/`; the foundation agent's harness (`impl/bench/`, see its
+  README) builds, counts and times them. Do not rebuild or delete another agent's index; build your own under a new
+  name.
+
+## Code
+
+- Every reader change goes behind a **runtime switch** (default off until its acceptance tests pass and the timing
+  supports it), so arms can be timed interleaved on one opened index. Fit changes are compared as separate indexes.
+- Exact k-NN ids and tol = 0 threshold row sets must stay identical, and their time within 2%, unless the change is
+  confined to the approximate reader.
+- `cargo test --release` (after `python3 -I crates/liminal/testdata/make_synth.py` once) must pass on the build; the
+  Python bindings (`python/`, maturin) must still build.
+- Commit on the current branch with clear messages; do not push (the orchestrator pushes). No model names in commits.

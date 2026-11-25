@@ -451,8 +451,22 @@ fn ids<'py>(py: Python<'py>, ents: &[(f64, u32)], k: usize) -> Bound<'py, PyArra
     PyArray1::from_vec(py, v)
 }
 
+/// Sets the process-global runtime switch mask (`liminal::v2::opts`; 0, the default, is today's reader).
+#[pyfunction]
+fn set_opts(mask: u64) {
+    liminal::v2::opts::set(mask)
+}
+
+/// The process-global runtime switch mask (`liminal::v2::opts`).
+#[pyfunction]
+fn get_opts() -> u64 {
+    liminal::v2::opts::get()
+}
+
 #[pymodule]
 fn pyliminal(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Index>()?;
+    m.add_function(wrap_pyfunction!(set_opts, m)?)?;
+    m.add_function(wrap_pyfunction!(get_opts, m)?)?;
     Ok(())
 }

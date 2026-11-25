@@ -17,6 +17,7 @@ pub mod disk;
 #[cfg(test)]
 mod e2e;
 pub mod kern;
+pub mod opts;
 pub mod order;
 pub mod q;
 pub mod adaptive;
