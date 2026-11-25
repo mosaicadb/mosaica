@@ -413,8 +413,12 @@ def at_recall(rows, key, target, values=None):
 
 def summarise(path, baseline=None):
     """A table per kind and recall target: each arm's counts and time at the target, and with a baseline arm the
-    ratios to it, the time ratio as the median over passes of the within-pass ratio, with its range."""
+    ratios to it. An arm's time at a psi is the ROBUST MEAN: each query's median over passes, then the mean over
+    queries (a momentary stall of the shared machine hits one pass of a few queries, not the median). The time ratio
+    is of robust means; beside it, the range over passes of the within-pass ratio of plain means."""
     rec = json.load(open(path))
+    z = np.load(path.replace(".json", "_perq.npz"))
+    robust = {k: float(np.median(z[k], axis=0).mean() / 1e6) for k in z.files}
     lines = [f"# {rec['name']}: {rec['data']}; {len(rec['passes'])} passes kept, {len(rec['discarded'])} discarded "
              f"(calibration tolerance {rec['tol'] * 100:.0f}%). Absolute ms: this machine, one thread on core 3."]
     out = {}
@@ -427,10 +431,11 @@ def summarise(path, baseline=None):
                 d = {k: at_recall(rows, k, tg) for k in ("visited", "touched", "full_reads", "spreads", "groups", "psi")}
                 d["psi"] = at_recall(rows, "psi", tg, [x["psi"] for x in rows])
                 d["ms"] = [at_recall(rows, None, tg, [tim[x["psi"]]["mean_ms"][p] for x in rows]) for p in range(npass)]
+                d["rob"] = at_recall(rows, None, tg, [robust[f"{lb}|{kind}|{x['psi']:g}"] for x in rows])
                 out[(kind, tg, lb)] = d
     if baseline is None:
         baseline = rec["arms"][0]
-    lines.append(f"\n| kind | recall | arm | psi | clusters read | rows touched | stored vectors | ms/query (median of passes; this machine) | time / {baseline} (median [min, max] over passes) | rows / base | clusters / base |")
+    lines.append(f"\n| kind | recall | arm | psi | clusters read | rows touched | stored vectors | ms/query (robust mean; this machine) | time / {baseline} (robust [range of per-pass ratios]) | rows / base | clusters / base |")
     lines.append("|---|---|---|---|---|---|---|---|---|---|---|")
     table = []
     for kind in rec["kinds"]:
@@ -443,9 +448,9 @@ def summarise(path, baseline=None):
                     table.append(dict(kind=kind, target=tg, arm=lb, ok=False))
                     continue
                 rat = [x / y for x, y in zip(d["ms"], b["ms"])]
-                med = float(np.median(rat))
+                med = d["rob"] / b["rob"]
                 row = dict(kind=kind, target=tg, arm=lb, ok=True, psi=d["psi"], visited=d["visited"], touched=d["touched"],
-                           full_reads=d["full_reads"], ms=float(np.median(d["ms"])), ms_passes=d["ms"], ratio=med,
+                           full_reads=d["full_reads"], groups=d["groups"], ms=d["rob"], ms_passes=d["ms"], ratio=med,
                            ratio_min=min(rat), ratio_max=max(rat), rows_ratio=d["touched"] / b["touched"],
                            clusters_ratio=d["visited"] / b["visited"], vec_ratio=d["full_reads"] / b["full_reads"])
                 table.append(row)

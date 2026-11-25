@@ -1,0 +1,39 @@
+dataset,kind,pc,what,value
+laion,image,2000,share of test z>=3 events in top 1% rows by train propensity (within cluster),0.27110779373034755
+laion,image,2000,share of test z>=3 events in top 10% rows by train propensity (within cluster),0.6599404251878598
+laion,image,2000,rows with any train z>=3 event,0.29500984543467995
+laion,image,2000,neighbours ranked first: share in top quartile by propensity,0.18183314135264111
+laion,image,2000,neighbours ranked first: median propensity quantile,0.45053400786958964
+laion,image,2000,neighbours ranked 2-3: share in top quartile by propensity,0.28973581637072326
+laion,image,2000,neighbours ranked 2-3: median propensity quantile,0.5324276950043821
+laion,image,2000,neighbours ranked 4-10: share in top quartile by propensity,0.42966101694915254
+laion,image,2000,neighbours ranked 4-10: median propensity quantile,0.6717404576553374
+laion,image,2000,neighbours ranked 11+: share in top quartile by propensity,0.5345622119815668
+laion,image,2000,neighbours ranked 11+: median propensity quantile,0.7790809168458885
+laion,image,2000,neighbours ranked not first: share in top quartile by propensity,0.3589089982156513
+laion,image,2000,neighbours ranked not first: median propensity quantile,0.6043548387096774
+laion,image,2000,"outer_f[propensity] rows at 0.9 (R=2, f=0.3, chosen on train)",nan
+laion,image,2000,whole rows at 0.9,10614.771454545455
+laion,image,2000,"outer_f[propensity] rows at 0.95 (R=3, f=0.4, chosen on train)",nan
+laion,image,2000,whole rows at 0.95,19420.23779999998
+laion,image,2000,"outer_f[propensity] rows at 0.99 (R=5, f=0.4, chosen on train)",nan
+laion,image,2000,whole rows at 0.99,68478.47
+laion,text,2000,share of test z>=3 events in top 1% rows by train propensity (within cluster),0.12736858963386538
+laion,text,2000,share of test z>=3 events in top 10% rows by train propensity (within cluster),0.49707692773831685
+laion,text,2000,rows with any train z>=3 event,0.5685358317791421
+laion,text,2000,neighbours ranked first: share in top quartile by propensity,0.20232896652110627
+laion,text,2000,neighbours ranked first: median propensity quantile,0.4373992843906811
+laion,text,2000,neighbours ranked 2-3: share in top quartile by propensity,0.2783184118333982
+laion,text,2000,neighbours ranked 2-3: median propensity quantile,0.5273938795656465
+laion,text,2000,neighbours ranked 4-10: share in top quartile by propensity,0.3536047081902894
+laion,text,2000,neighbours ranked 4-10: median propensity quantile,0.624287933713102
+laion,text,2000,neighbours ranked 11+: share in top quartile by propensity,0.4874015748031496
+laion,text,2000,neighbours ranked 11+: median propensity quantile,0.7397139008993956
+laion,text,2000,neighbours ranked not first: share in top quartile by propensity,0.34960871044572983
+laion,text,2000,neighbours ranked not first: median propensity quantile,0.6139961291038996
+laion,text,2000,"outer_f[propensity] rows at 0.9 (R=3, f=0.6, chosen on train)",63945.3984
+laion,text,2000,whole rows at 0.9,27101.1413561644
+laion,text,2000,"outer_f[propensity] rows at 0.95 (R=5, f=0.6, chosen on train)",nan
+laion,text,2000,whole rows at 0.95,52504.52349999995
+laion,text,2000,"outer_f[propensity] rows at 0.99 (R=5, f=0.75, chosen on train)",nan
+laion,text,2000,whole rows at 0.99,141058.9942

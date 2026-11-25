@@ -41,3 +41,21 @@
 01:28:48 laion_pc4000_s0 image psi 5 recall 0.9492 t 1566 min 1453 us opened 11.2 groups 2.47
 01:28:54 laion_pc4000_s0 image psi 5.5 recall 0.9662 t 1874 min 1760 us opened 17.5 groups 2.96
 01:29:00 laion_pc4000_s0 image psi 6 recall 0.9758 t 2507 min 2288 us opened 26.1 groups 3.56
+01:29:31 glove_pc1000_s0 item psi 3 recall 0.6945 t 344 min 301 us opened 0.0 groups 0.00
+01:29:33 glove_pc1000_s0 item psi 3.5 recall 0.8473 t 855 min 807 us opened 0.0 groups 0.00
+01:29:40 glove_pc1000_s0 item psi 4 recall 0.9359 t 2760 min 2497 us opened 0.0 groups 0.00
+01:29:58 glove_pc1000_s0 item psi 4.5 recall 0.9803 t 7208 min 6839 us opened 0.0 groups 0.00
+01:30:29 glove_pc4000_s0 item psi 3 recall 0.6333 t 582 min 485 us opened 2.1 groups 1.95
+01:30:32 glove_pc4000_s0 item psi 3.5 recall 0.8115 t 1036 min 872 us opened 6.2 groups 5.59
+01:30:38 glove_pc4000_s0 item psi 4 recall 0.9249 t 2083 min 1962 us opened 19.9 groups 17.37
+01:30:51 glove_pc4000_s0 item psi 4.5 recall 0.9745 t 4905 min 4582 us opened 54.6 groups 46.21
+01:31:14 glove_pc4000_s0 item psi 5 recall 0.9899 t 8921 min 8462 us opened 106.3 groups 87.98
+01:32:05 yahoo_pc1000_s0 item psi 3 recall 0.6620 t 1376 min 312 us opened 0.9 groups 0.71
+01:32:06 yahoo_pc1000_s0 item psi 3.5 recall 0.7662 t 431 min 374 us opened 1.7 groups 0.91
+01:32:08 yahoo_pc1000_s0 item psi 4 recall 0.8503 t 674 min 574 us opened 3.5 groups 1.19
+01:32:10 yahoo_pc1000_s0 item psi 4.5 recall 0.9026 t 1030 min 869 us opened 6.5 groups 1.49
+01:32:14 yahoo_pc1000_s0 item psi 5 recall 0.9352 t 1210 min 1132 us opened 10.8 groups 1.87
+01:32:18 yahoo_pc1000_s0 item psi 5.5 recall 0.9594 t 1557 min 1352 us opened 17.8 groups 2.38
+01:32:23 yahoo_pc1000_s0 item psi 6 recall 0.9739 t 2085 min 1793 us opened 26.8 groups 2.96
+01:32:31 yahoo_pc1000_s0 item psi 7 recall 0.9901 t 2962 min 2788 us opened 53.4 groups 4.30
+battery done

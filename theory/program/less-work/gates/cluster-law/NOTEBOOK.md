@@ -143,3 +143,12 @@ and partial reads; then order, dependence, glove. Disk is tight: `pass.py` now w
 sizes are dropped unless time remains. New chain: `chain_after_restart.sh` (log `work/cluster-law/chain_after.log`).
 `shape.py` rerun on yahoo seeds 0–2 together (the seed-0-only CSVs removed so tables do not double count); M1 and M2
 for yahoo written into RESULTS.md.
+
+**01:43–01:55. LAION seed 0** (pass 23 min on the core alone, compressed 355 MB). `shape.py`, `tailsrc.py`, `prop.py`.
+The surprise: on LAION images the not-first neighbours sit in the *inner* key quartile (39% inner, 13% outer), and
+re-standardising by the key's radial scale makes the image tail heavier (2.14 against 2.45). LAION text's best
+candidate reaches 2.61 (2.79 beyond rank 100): Conjecture 1.3 dead on both sets its bar names. With the query's 100
+nearest rows removed, nothing is left beyond 5 spreads in the image queries' best ten clusters. The per-row
+propensity is stable on LAION (top 10% of rows hold 66% / 50% of the test z ≥ 3 events) but its partial reader never
+reaches 0.95 (the propensity is zero for 70% of image rows and the answers are not among the hubs). M1 and M2 for LAION
+seed 0 written into RESULTS.md.

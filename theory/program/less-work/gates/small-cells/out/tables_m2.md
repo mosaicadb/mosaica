@@ -1,18 +1,40 @@
-## T2. Time under the provisional model [model]: seed means, in units of one row read
+## T2. Time under the provisional model [model], flat cells, leave-out keys (seed means; unit = one row read)
 
-Flat routing: best size and its time (order μ+ψσ with a spread per scored cell, or μ alone, whichever is less); routing-free: rows + e·cells of μ+ψσ at each size; prize = flat optimum / routing-free at that size; nested lazy = best-first parent opening (spreads charged too).
-
-| dataset, queries | model (c, e) | recall | flat optimum: size, time, order | routing-free at 2,000 / 500 / 125 / 31 | prize at 125 / 62 / 31 | nested lazy best: size, time |
-|---|---|---|---|---|---|---|
-| yahoo item | parity (20.8, 0) | 0.9 | 2000, 22,816, mu | 13,271 / 5,088 / 2,254 / 794 | 10.1 / 15.5 / 28.7 | 500, 22,606 |
-| yahoo item | parity (20.8, 0) | 0.95 | 1000, 35,269, mu | 24,898 / 11,093 / 5,004 / 1,624 | 7.0 / 11.8 / 21.7 | 500, 31,332 |
-| yahoo item | parity (20.8, 0) | 0.99 | 1000, 90,655, mupsi | 92,993 / 44,258 / 25,389 / 5,645 | 3.6 / 6.5 / 16.1 | 250, 76,899 |
-| yahoo item | parity (20.8, 20) | 0.9 | 2000, 22,968, mu | 13,401 / 5,283 / 2,600 / 1,293 | 8.8 / 11.8 / 17.8 | 500, 22,882 |
-| yahoo item | parity (20.8, 20) | 0.95 | 1000, 35,677, mu | 25,147 / 11,534 / 5,807 / 2,714 | 6.1 / 9.0 / 13.1 | 500, 31,902 |
-| yahoo item | parity (20.8, 20) | 0.99 | 1000, 91,915, mupsi | 93,937 / 46,084 / 29,569 / 9,645 | 3.1 / 4.9 / 9.5 | 250, 80,159 |
-| yahoo item | stream (3.8, 0) | 0.9 | 500, 12,404, mu | 13,271 / 5,088 / 2,254 / 794 | 5.5 / 8.4 / 15.6 | 62, 7,386 |
-| yahoo item | stream (3.8, 0) | 0.95 | 500, 20,153, mu | 24,898 / 11,093 / 5,004 / 1,624 | 4.0 / 6.8 / 12.4 | 125, 11,579 |
-| yahoo item | stream (3.8, 0) | 0.99 | 250, 53,084, mupsi | 92,993 / 44,258 / 25,389 / 5,645 | 2.1 / 3.8 / 9.4 | 62, 33,505 |
-| yahoo item | stream (3.8, 20) | 0.9 | 500, 12,671, mu | 13,401 / 5,283 / 2,600 / 1,293 | 4.9 / 6.5 / 9.8 | 125, 8,080 |
-| yahoo item | stream (3.8, 20) | 0.95 | 500, 20,725, mu | 25,147 / 11,534 / 5,807 / 2,714 | 3.6 / 5.2 / 7.6 | 125, 12,639 |
-| yahoo item | stream (3.8, 20) | 0.99 | 250, 55,724, mupsi | 93,937 / 46,084 / 29,569 / 9,645 | 1.9 / 3.0 / 5.8 | 62, 38,165 |
+| dataset, queries | model (c, e) | recall | flat optimum: size, time (order) | routing-free μ+ψσ at 2,000 / 500 / 125 / 31 | prize at 125 / 62 / 31 |
+|---|---|---|---|---|---|
+| laion image | parity (27.7, 0) | 0.9 | 2000, 35,442 (mu) | 10,780 / nan / nan / nan | nan / nan / nan |
+| laion image | parity (27.7, 0) | 0.95 | 2000, 47,964 (mupsi) | 20,288 / nan / nan / nan | nan / nan / nan |
+| laion image | parity (27.7, 0) | 0.99 | 2000, 94,847 (mupsi) | 67,171 / nan / nan / nan | nan / nan / nan |
+| laion image | parity (27.7, 20) | 0.9 | 2000, 35,442 (mu) | 10,878 / nan / nan / nan | nan / nan / nan |
+| laion image | parity (27.7, 20) | 0.95 | 2000, 48,153 (mupsi) | 20,477 / nan / nan / nan | nan / nan / nan |
+| laion image | parity (27.7, 20) | 0.99 | 2000, 95,482 (mupsi) | 67,806 / nan / nan / nan | nan / nan / nan |
+| laion image | stream (5.1, 0) | 0.9 | 2000, 15,900 (mupsi) | 10,780 / nan / nan / nan | nan / nan / nan |
+| laion image | stream (5.1, 0) | 0.95 | 2000, 25,408 (mupsi) | 20,288 / nan / nan / nan | nan / nan / nan |
+| laion image | stream (5.1, 0) | 0.99 | 2000, 72,291 (mupsi) | 67,171 / nan / nan / nan | nan / nan / nan |
+| laion image | stream (5.1, 20) | 0.9 | 2000, 15,998 (mupsi) | 10,878 / nan / nan / nan | nan / nan / nan |
+| laion image | stream (5.1, 20) | 0.95 | 2000, 25,597 (mupsi) | 20,477 / nan / nan / nan | nan / nan / nan |
+| laion image | stream (5.1, 20) | 0.99 | 2000, 72,926 (mupsi) | 67,806 / nan / nan / nan | nan / nan / nan |
+| laion text | parity (27.7, 0) | 0.9 | 2000, 55,972 (mupsi) | 28,297 / nan / nan / nan | nan / nan / nan |
+| laion text | parity (27.7, 0) | 0.95 | 2000, 82,782 (mupsi) | 55,106 / nan / nan / nan | nan / nan / nan |
+| laion text | parity (27.7, 0) | 0.99 | 2000, 178,238 (mupsi) | 150,563 / nan / nan / nan | nan / nan / nan |
+| laion text | parity (27.7, 20) | 0.9 | 2000, 56,241 (mupsi) | 28,565 / nan / nan / nan | nan / nan / nan |
+| laion text | parity (27.7, 20) | 0.95 | 2000, 83,305 (mupsi) | 55,629 / nan / nan / nan | nan / nan / nan |
+| laion text | parity (27.7, 20) | 0.99 | 2000, 179,730 (mupsi) | 152,055 / nan / nan / nan | nan / nan / nan |
+| laion text | stream (5.1, 0) | 0.9 | 2000, 33,417 (mupsi) | 28,297 / nan / nan / nan | nan / nan / nan |
+| laion text | stream (5.1, 0) | 0.95 | 2000, 60,226 (mupsi) | 55,106 / nan / nan / nan | nan / nan / nan |
+| laion text | stream (5.1, 0) | 0.99 | 2000, 155,683 (mupsi) | 150,563 / nan / nan / nan | nan / nan / nan |
+| laion text | stream (5.1, 20) | 0.9 | 2000, 33,685 (mupsi) | 28,565 / nan / nan / nan | nan / nan / nan |
+| laion text | stream (5.1, 20) | 0.95 | 2000, 60,749 (mupsi) | 55,629 / nan / nan / nan | nan / nan / nan |
+| laion text | stream (5.1, 20) | 0.99 | 2000, 157,175 (mupsi) | 152,055 / nan / nan / nan | nan / nan / nan |
+| yahoo item | parity (20.8, 0) | 0.9 | 2000, 22,931 (mu) | 13,833 / 5,830 / 3,246 / 1,740 | 7.1 / 9.2 / 13.2 |
+| yahoo item | parity (20.8, 0) | 0.95 | 1000, 35,661 (mu) | 25,748 / 12,579 / 7,729 / 4,143 | 4.6 / 6.1 / 8.6 |
+| yahoo item | parity (20.8, 0) | 0.99 | 1000, 96,391 (mupsi) | 99,144 / 55,994 / 43,343 / 22,868 | 2.2 / 2.7 / 4.2 |
+| yahoo item | parity (20.8, 20) | 0.9 | 2000, 22,931 (mu) | 13,969 / 6,054 / 3,730 / 2,730 | 6.1 / 7.1 / 8.4 |
+| yahoo item | parity (20.8, 20) | 0.95 | 1000, 35,661 (mu) | 26,004 / 13,075 / 8,944 / 6,679 | 4.0 / 4.6 / 5.3 |
+| yahoo item | parity (20.8, 20) | 0.99 | 500, 97,528 (mu) | 100,149 / 58,294 / 50,463 / 37,538 | 1.9 / 2.0 / 2.6 |
+| yahoo item | stream (3.8, 0) | 0.9 | 500, 12,590 (mu) | 13,833 / 5,830 / 3,246 / 1,740 | 3.9 / 5.1 / 7.2 |
+| yahoo item | stream (3.8, 0) | 0.95 | 500, 20,497 (mu) | 25,748 / 12,579 / 7,729 / 4,143 | 2.7 / 3.5 / 4.9 |
+| yahoo item | stream (3.8, 0) | 0.99 | 250, 61,125 (mu) | 99,144 / 55,994 / 43,343 / 22,868 | 1.4 / 1.7 / 2.7 |
+| yahoo item | stream (3.8, 20) | 0.9 | 500, 12,590 (mu) | 13,969 / 6,054 / 3,730 / 2,730 | 3.4 / 3.9 / 4.6 |
+| yahoo item | stream (3.8, 20) | 0.95 | 500, 20,497 (mu) | 26,004 / 13,075 / 8,944 / 6,679 | 2.3 / 2.7 / 3.1 |
+| yahoo item | stream (3.8, 20) | 0.99 | 250, 61,125 (mu) | 100,149 / 58,294 / 50,463 / 37,538 | 1.2 / 1.3 / 1.6 |

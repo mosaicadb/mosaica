@@ -33,7 +33,9 @@ First reading (one seed; flat cells and seeds 1, 2 running):
 
 - **Static rows keep falling as cells shrink, all the way to 31 rows**: μ+ψσ over 31-row nested cells reads 14, 14
   and 16 times fewer rows than over whole 2,000-row clusters at recall 0.9, 0.95, 0.99. With μ alone (no spreads) the
-  factor is 6.7, 5.2, 4.3. The spread matters more, not less, as cells shrink.
+  factor is 6.7, 5.2, 4.3. **Corrected by S3 below: most of the extra worth of the exact spread at small cells is
+  memory of the answer rows; with leave-out keys the factor at 31 rows is 4.9, 3.8, 2.8 (nested) and 8.0, 6.2, 4.3
+  (flat).** The exact-key μ+ψσ rows at b ≤ 125 in the tables of this section are not a reachable prize.
 - **The clairvoyant gap keeps growing**: μ+ψσ over clairvoyant is 2.0 → 4.1 at recall 0.9, 2.8 → 6.4 at 0.95 and
   7.1 → 17 at 0.99 from 2,000- to 31-row cells.
 - **The audit's 21 to 36 times reproduces on yahoo**: clairvoyant over whole clusters / clairvoyant over 31-row nested
@@ -126,6 +128,85 @@ the same kind of key.
 - Exact keys are not wrong for an index that stores each cell's own exact statistics: such an index has the memory.
   But a 31-row cell's exact spread can only be stored as something about as large as the cell, so for any compact
   cell description the leave-out curve is the one to plan with.
+
+**LAION (999,448 × 512; image queries held out, in-distribution; text queries OOD), seed 0, nested cells**
+[measured; `leaveout.py`]: rows, exact → leave-out keys (factor below 2,000-row clusters with the same key).
+
+| rows/cell | recall | image μ | image μ+ψσ | text μ | text μ+ψσ |
+|---|---|---|---|---|---|
+| 2,000 | 0.9 | 21,315 → 21,604 | 10,616 → 10,780 | 59,374 → 59,964 | 26,758 → 28,297 |
+| 125 | 0.9 | 5,396 → 5,876 (3.7×) | 2,394 → 3,157 (3.4×) | 20,843 → 23,130 (2.6×) | 6,659 → 10,774 (2.6×) |
+| 31 | 0.9 | 2,672 → 3,349 (6.5×) | 1,143 → 2,109 (5.1×) | 11,183 → 15,058 (4.0×) | 2,651 → 8,436 (3.4×) |
+| 31 | 0.95 | 7,152 → 9,189 (5.2×) | 2,324 → 5,117 (4.0×) | 29,330 → 40,278 (3.1×) | 5,301 → 21,034 (2.6×) |
+| 31 | 0.99 | 43,791 → 54,182 (3.5×) | 8,499 → 22,541 (3.0×) | 151,786 → 204,653 (2.1×) | 19,545 → 103,341 (1.5×) |
+
+**S3 verdict: failed on two of two corpora** (leave-out μ over exact μ at 31 rows, recall 0.9: yahoo 1.33, LAION
+image 1.25, LAION text 1.35; bar 1.25). With the spread, memory is two thirds or more of the exact-key gain:
+μ+ψσ at 31 rows reads 1.8 (LAION image), 3.2 (LAION text) and 2.9 (yahoo) times more rows once the answers are left
+out. For OOD text queries at recall 0.99 the leave-out gain of 31-row cells over 2,000-row clusters is only 1.5
+times. The honest prize curve is the leave-out one; full tables `out/tables_m3_m6.md` T1-LO and S3.
+
+## Measurement 3: composed centres (with tests S1, S2, S5)
+
+Cells (c, j) inside prep's 2,000-row parents with key μ_c + q·w_j (`add`: a residual codebook shared by the parents
+of each of G groups; `rvq`, `tree`: two shared stages; `imi`: inverted multi-index with OPQ, PCA-balanced and random
+rotations, no parent). Cells read in decreasing composed score, no spread; "exact mean, same cells" re-ranks the same
+cells by their exact means (separating membership from key). Comparator: exact nested sub-centres (free per-parent
+k-means) and exact flat centres at the same cell count, μ order [measured; `compose.py`, yahoo seed 0].
+
+**Yahoo, recall 0.9, rows** (ratio to exact nested μ; codewords + parents scored, as a share of flat K):
+
+| rows/cell | exact nested μ (leave-out) / flat μ | best composed: add G64 raw | add G = G_lim (9) raw | rvq / tree G_lim | imi OPQ | add G_lim raw, exact mean of same cells |
+|---|---|---|---|---|---|---|
+| 500 | 9,073 (9,376) / 7,201 | 11,937 (1.32; 0.44 of K) | 13,321 (1.47; 0.28) | 14,196 / 13,606 (1.56 / 1.50) | 33,957 (3.7) | 11,835 |
+| 125 | 4,850 (5,272) / 3,505 | 8,340 (1.72; 0.25) | 10,254 (2.11; 0.089) | 12,181 / 12,362 (2.5) | 19,912 (4.1) | 7,924 |
+
+Parents alone (μ) read 15,780 rows. **Verdict against measurement 3's bar** (≤ 1.25 times the rows of exact centres
+at the same cell count with ≤ a tenth of the centre scores, at some size ≤ 250): **failed by every arm on yahoo at
+125 rows** (the only arm under a tenth of K, add G_lim raw, reads 2.1 times nested and 2.9 times flat). The 31-row
+size, seeds 1 and 2 and LAION are running; full table `out/tables_m3_m6.md` T3.
+
+- Both losses are large: membership by a shared codeword (exact means of the composed cells read 7,924 rows against
+  the free cells' 4,850, 1.6 times) and the key itself (10,254 against 7,924, 1.3 times). Against the free cells'
+  leave-out means (5,272), which carry no memory, composed keys still read 1.9 times.
+- More groups help steadily (G = 1, 4, 9, 16, 64: 11,333, 11,267, 10,254, 9,406, 8,340 rows) but G = 64 already
+  scores a quarter of K. Whitening the residuals before fitting the codebook is much worse at every G (λ 0.05 to
+  0.18); a rotation alone is a no-op for a Euclidean codebook and was not run. Two stages (rvq, tree) are no better
+  than one stage at the same F (S6: rvq/tree read 1.0 to 1.2 times add's rows at 500, 1.2 at 125, so S6's bar
+  of 1.2 is met at 500 and on the edge at 125). The inverted multi-index without a parent is 4 to 9 times worse.
+
+**S1, the variance ledger** (yahoo seed 0, shares of V_tot, per query then averaged):
+
+| b | system | ϑ_c | ϑ_ex(free) | ϑ_ex(sys) | ϑ_key(sys) | λ | membership ratio | key ratio | slope |
+|---|---|---|---|---|---|---|---|---|---|
+| 500 | add G9 raw | 0.417 | 0.475 | 0.465 | 0.453 | 0.62 | 0.82 | 0.97 | 1.00 |
+| 125 | add G9 raw | 0.417 | 0.532 | 0.512 | 0.487 | 0.61 | 0.83 | 0.95 | 1.00 |
+| 125 | add G64 raw | 0.417 | 0.532 | 0.514 | 0.493 | 0.66 | 0.84 | 0.96 | 0.97 |
+| 125 | rvq / tree G9 4×4 | 0.417 | 0.532 | 0.50 | 0.475 | 0.50 / 0.52 | 0.71 / 0.73 | 0.95 | 1.00 |
+
+The ledger looks healthy (λ = 0.6 to 0.66, above S1 (a)'s 0.6 at G_lim; b = 31 pending), yet rows are 2 times worse.
+**So S1 (c) is failing on yahoo**: a composed key that keeps 0.6 of the free cells' extra share reads twice their
+rows; the variance share is not the summary that predicts rows at small cells. (S1 (b): the membership ratio, 0.71
+to 0.87, is the smaller of the two at every G, as predicted.)
+
+**S2, composed keys with a spread** (yahoo seed 0, recall 0.9, rows; the parents' exact μ+ψσ read 13,271 and the
+free cells' 2,819 exact, 4,407 leave-out):
+
+| b | system | σ = 0 | (ii) parent σ scaled | (iii) group-code exact | (iii) rank 16 | (iv) cell exact | exact mean, (iv) |
+|---|---|---|---|---|---|---|---|
+| 500 | add G9 raw | 13,321 | 11,290 | 13,225 | 13,321 | 8,884 | 8,826 |
+| 125 | add G9 raw | 10,254 | 9,101 | 9,968 | 10,222 | 4,712 | 4,463 |
+
+S2 (a): (iii) rank 16 over the parents' μ+ψσ = 1.00 (500) and 0.77 (125): **above the kill line of 0.7 on yahoo**.
+(b): 3.6 times the free cells at 125 (kill above 2.5). (c): (iii) is 2.2 times (iv), but (iv) is a cell's own exact
+spread and S3 shows that at 125 rows a good part of its worth is memory. A spread pooled over a group and a code
+carries nothing (ψ = 0 is best); the useful spread is the parent's own (arm (ii), 0.89 of σ = 0's rows).
+
+**S5, the lazy two-stage reader with composed keys** (yahoo, add G_lim raw, b = 125, recall 0.9 / 0.95): 9.4 / 26.5
+parents opened (the flat order reads 6.5 / 12.4), 2.7 / 4.6 groups touched, 151 / 424 cell keys formed for 10,200 /
+20,863 rows. Bars: (a) keys ≤ 0.25 a row: met; (b) opened ≤ 2 times the flat order: met at 0.9, failed at 0.95;
+(c) groups·F ≤ K₁: met. These are counts; no opening cost is charged (coordinator's note: the 8.1 µs figure is the
+cost model's intercept, not a measured opening).
 
 ## Measurement 6: the exact modes
 
