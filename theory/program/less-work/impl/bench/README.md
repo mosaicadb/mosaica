@@ -55,6 +55,13 @@ python3 $LW summary NAME
   rank-10 / rank-100 score); `--approx-psi` also compares `knn_approx` ids. Then the same modes timed as above (the
   "within 2%" bar). Any difference is logged with `<-- DIFFERENT`.
 
+Machine load: core 3 is not isolated from cores 0-2 (shared cache / memory / host). While other agents build, the
+5% calibration gate discards most passes; `--tol 0.2 --max-redo 6` with >= 5 passes and the robust ratio is what
+worked (A vs A' self-test: robust ratios within 0.99 to 1.02 with 3 passes; NOTEBOOK.md). Report the tolerance.
+
+Baseline indexes (seed 0, today's rules, main build): `glove_pcby-n_s0`, `glove_pc2000_s0`, `yahoo_pcby-n_s0`,
+`laion_pcby-n_s0`, `laion_pc2000_s0` (opened only by the main build's pyliminal, fingerprint 6ffe781042ecb34a).
+
 `counts`, `time` and `exact` re-execute themselves as `flock /home/user/liminal-data/TIME.lock taskset -c 3`, with
 BLAS / OpenMP / Rayon at one thread (workers inherit it). They wait while another timing run holds the lock.
 
@@ -64,7 +71,8 @@ From `Index.explain_approx` (one query): `visited` (clusters read), `direct` (re
 path), `groups` (groups set up, the reader's count) and `st_groups` (`Stats::groups`), `spreads` (clusters priced),
 `touched` (rows touched), `full_reads` (stored vectors read), `past_det` (rows past the deterministic levels),
 `clusters_open`, `gated`, `rand`, `batched`, `rekeys`; added for this harness: `enter` (rows entering each level, the
-last entry the full vectors; `candidates` = `enter[0]`, rows entering level 0) and `blocks` (32-row blocks per
+last entry the full vectors; `candidates` = `enter[0]`, rows entering level 0; the k-NN reader fills only the
+deterministic levels, so later entries are 0 and stored vectors read are `full_reads`) and `blocks` (32-row blocks per
 level). Not available: the time per phase is only via `profile_approx` (cycles, `PROF` on), not collected by default;
 the open-cost study's per-open phase cycles (`profile_approx2`) exist only in its instrumented copy.
 
