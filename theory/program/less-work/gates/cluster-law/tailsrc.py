@@ -36,6 +36,9 @@ X = np.load(f"{PREP}/{name}/corpus.npy", mmap_mode="r")
 perm = np.argsort(assign, kind="stable"); cst = np.searchsorted(assign[perm], np.arange(K + 1))
 VAR = ["gauss", "keyshell8", "sub16", "p64", "excl100"]
 hist = np.zeros((len(VAR), nsets * 6 * ZNB), np.int64)
+# per row: how many queries of each set put it at z >= 3 and z >= 4 in its own cluster (a learned per-row propensity
+# when counted over training queries)
+events = np.zeros((nsets, 2, len(assign)), np.int32)
 
 
 def addh(vi, Z, csc, mask=None):
@@ -69,6 +72,9 @@ for c in range(K):
     mu = S.mean(1, keepdims=True); sd = S.std(1, keepdims=True) + 1e-12
     Z0 = (S - mu) / sd
     addh(0, Z0, csc)
+    for si in range(nsets):
+        zz = Z0[sid == si]
+        events[si, 0, idx] = (zz >= 3).sum(0); events[si, 1, idx] = (zz >= 4).sum(0)
     a = Xc @ C[c]; ko = np.argsort(a, kind="stable")
     shell = np.empty(nc_, np.int64)
     for j, p in enumerate(np.array_split(ko, 8)):
@@ -87,5 +93,5 @@ for c in range(K):
     if c % 100 == 0:
         log(name, pc, "cluster", c, "/", K)
 np.savez(f"{WORK}/{name}/tailsrc_pc{pc}.npz", names=np.array(names), variants=np.array(VAR),
-         hist=hist.reshape(len(VAR), nsets, 6, ZNB))
+         hist=hist.reshape(len(VAR), nsets, 6, ZNB), events=events)
 log("done")

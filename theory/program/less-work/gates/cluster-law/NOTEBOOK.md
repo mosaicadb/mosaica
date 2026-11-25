@@ -92,3 +92,27 @@ is now removed from their cluster (intended). The chain of the remaining 2,000-r
   top-64 principal directions as location, and with each query's 100 nearest rows removed, to locate the tail if it is
   not radial. Added a perfect-law stop (`oracle_pairs`: the realised rows above t̂ in unread clusters) as the ceiling for
   any stop of this form.
+
+**00:50. Where the yahoo tail is not** (`tailsrc.py yahoo 2000`, seed 0, test queries; decay of ln P between 3 and 6
+spreads, strata best 10 / 11–100 / 101+):
+
+| standardised within | 1–10 | 11–100 | 101+ |
+|---|---|---|---|
+| the cluster (gauss) | 1.88 | 1.99 | 1.88 |
+| 8 key shells, each its own mean and spread | 2.00 | 2.23 | 2.19 |
+| gate A's 16 k-means sub-cells, each its own | 2.24 | 2.26 | 2.15 |
+| after the top-64 principal directions as location | 1.29 | 1.43 | 1.44 |
+| the cluster, the query's 100 nearest rows removed | **3.28** | 2.19 | 1.89 |
+
+So in the query's best ten clusters the tail is the query's own neighbourhood (removing its 100 nearest rows takes the
+decay from 1.88 to 3.28), while in the clusters that are read late (11+) the tail is as heavy as ever and is not
+removed by a radial scale, by contiguous key ranges, by directional sub-cells or by a 64-dimensional location. Its
+weight is outside the cluster's principal subspace (the remainder after 64 directions is heavier-tailed still).
+Added to `tailsrc.py`: per-row counts of the queries that put a row at z ≥ 3 and z ≥ 4 (a learned per-row propensity
+when counted over training queries), to test whether the far tail is carried by a stable set of rows.
+
+Other things on the way: `stops.py` gained the per-ζ calibration of each law over unread clusters after 5, 10, 20 and
+40 clusters (`out/zcal_*.csv`), and the built stop in idealised form (`built_psi`: every unread cluster priced, stop
+when no unread μ_c + ψσ_c reaches t̂, ψ swept). `partial.py` gained `whole_inorder[normal]`, the whole-cluster
+counterpart of the law-driven in-order key range (first m clusters, each read whole iff ζ_c(t̂) ≤ γ), so that the
+partial-read gain is not confused with the per-query selection that a statistical threshold also makes.

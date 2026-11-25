@@ -22,14 +22,19 @@ been read by anyone but its author. The tests it asks for are in `08-small-cells
    seed) agrees with the free-cell figure: 6.7 times by the centre order with exact means, where the model's ratio
    is 6.3. In a bill weighted to the leaves study's times that is 1.6 to 4.4 times over the best flat cell size at
    10⁶ to 10⁷ rows on the LAION and yahoo fits and 1.2 to 2 on glove's, with an exponent in N 0.05 to 0.13 below the
-   best flat rule's (§4.4); the bill is optimistic against one figure of the leaves study by 1.3 to 1.8, and my
-   own guess in time is 1.3 to 2.
+   best flat rule's (§4.4). That bill leaves out the cost of opening a parent, which item 3 puts back; with it my
+   prediction in time is 1.1 to 2.
 3. *Which obstacle binds.* Not storage, and not the scan of K centres as such: a tree of stored centres removes the
    scan. What binds a cell of tens of rows is **the cost of forming one key from one stored centre**, n bytes
    against the 18.5 B of a row: a cell must hold more rows than its key costs in rows (Proposition 1.2), which is
    the positional budget's "centres stop paying near 100 rows". A composed key removes that term. What then binds
-   is the **leaf floor**: the share of a neighbour's score that no cell of that size explains. The positional
-   budget is not violated; a composed cell is exactly its use (§3.1).
+   is, in rows, the **leaf floor**: the share of a neighbour's score that no cell of that size explains. The
+   positional budget is not violated; a composed cell is exactly its use (§3.1). **In time something else binds
+   first, and the gate's harness found it while I wrote: opening a cluster on the index path costs 8.1 µs, about
+   300 row reads** (glove; §7 item 6). A reader of 31-row cells opens 24 to 35 parents to read 1,000 rows, so it
+   spends seven times more on opening parents than on rows. With that cost in the bill the gain over the best flat
+   size falls to 1.1 to 1.2 times at 10⁶ rows and 1.2 to 2.0 at 10⁷; at the direct path's 0.44 µs it is 1.2 to 2.8
+   and 1.6 to 4.0 (§4.4). The lever small cells need is a cheaper parent, not a better cell.
 4. *Two things I did not expect.* (a) Chapter 6's open conjecture, that a sub-centre coded as a row cannot rank
    because the code's error is as large as the spread, is **false as a statement about ranking**: a key whose
    error equals its spread is a level with half the share (Proposition 2.2), and keeps about half the gain in the
@@ -44,9 +49,10 @@ been read by anyone but its author. The tests it asks for are in `08-small-cells
    is the centre order's 5 to 7 times (yahoo) or the borrowed spread's 2.5 to 5.8 (audit §2.4), before the price of
    composing.
 
-The recommendation is §4: **residual-prefix cells** inside parents of 1,000 to 2,000 rows, at 125 rows a cell
-unless a parent's cells can be pruned by stage (the gate's first table already fails my bar on keys formed at 31
-rows, §7), gated on three measurements (S1, S2, S3 of the tests file). The strongest reasons to expect less than
+The recommendation is §4: **residual-prefix cells** inside parents of 2,000 rows, or of 8,000 while opening a
+parent costs what it does today, at 125 rows a cell unless a parent's cells can be pruned by stage (the gate's
+first table already fails my bar on keys formed at 31 rows, §7), gated on three measurements (S1, S2, S3 of the
+tests file) and, for time, on the cost of opening a parent (S10). The strongest reasons to expect less than
 predicted are in §4.6. If S1 fails, §4.7 says what is then proved.
 
 **Map.**
@@ -100,9 +106,13 @@ mean, and shows which term stops small cells. The unit is one first-level row re
 of the cells, and a rule by which a query forms a **key** for some cells and reads cells whole in an order. For a
 query,
 
-    Cost = R_fix + c_key·(cells keyed) + (rows read),
+    Cost = R_fix + c_open·(parents opened) + c_key·(cells keyed) + (rows read),
 
-where R_fix is what the query computes once whatever it reads (centres scored, codebook products), in row reads.
+where R_fix is what the query computes once whatever it reads (centres scored, codebook products), in row reads,
+and c_open is what opening a cluster costs before any of its rows is read. I wrote the model without c_open and
+added it on 25 November when the gate's harness measured it (§7 item 6): 8.1 µs on the index path and 0.44 µs for
+a cluster read directly, against 0.022 to 0.031 µs a row, so c_open ≈ 300 or 16 row reads [measured by the gate's
+harness, glove, n = 100]. The tables below say which version they use.
 A stored centre scored exactly costs n/ROW row reads. ROW is 18.5 if cost is bytes touched and a row is its first
 level (key, 16 B level, norm codes). In time a row costs more than its first level, because a share of rows read go
 on to further levels and to the stored vector. Two figures of the leaves study fix it [computed from measured
@@ -113,7 +123,8 @@ n = 512 costs about 10 row reads, and in bytes 28**. Both are carried below. A t
 does not meet: at 9.65M it puts plain 2,000-row clusters at 0.62 of today's 8,000-row rule, and the study measured
 0.74 to 1.09 (and leaves at 0.69 to 0.95 where the model gives 0.52). So a constant ROW overstates what smaller
 cells save in time at that size by 1.3 to 1.8, which the study's own remark that its row law fails across cell
-sizes also says. Every time figure below inherits this.
+sizes also says. c_open, which favours large clusters, closes only a little of that gap (with c_open = 300 the
+model's 0.62 becomes 0.66); the rest is unexplained, and every time figure below inherits it.
 
 **What "does not scale with the number of cells" can mean.** Four things, of which three can be had.
 
@@ -568,8 +579,10 @@ With the exact spread the gate's factor is 14, twice the model's; §2.4 and test
 
 ### 4.1 What is stored
 
-- Parents: today's clusters at 1,000 to 2,000 rows, centres as today (0.26 to 0.5 B a row at n = 512). From about
-  10⁷ rows, one stored level of centres above them (chapter 6, §6.19).
+- Parents: today's clusters, centres as today (0.26 to 0.5 B a row at n = 512 at 1,000 to 2,000 rows). Their size
+  is set by the bill: 1,000 to 2,000 rows if opening a parent is cheap, today's 8,000 if it costs 300 row reads
+  (§4.4), in which case the prefix needs two stages (F = 64 to 256). From about 10⁷ rows, one stored level of
+  centres above them (chapter 6, §6.19).
 - Per group: W¹ (and W²), int8 in the top k̃ = 32 coordinates of the group's basis. At F₁ = 64 that is 2 KB a
   group and stage; 0.13 MB at G = 64. It does not grow with N at a fixed number of groups, and grows as N/(κn²)
   under the group rule (§6.24): at most 2 KB per n²/2 rows, 0.016 B a row at n = 512.
@@ -629,17 +642,37 @@ centre cost only two rows, 1.2 to 1.6 and 1.4 to 2.0. Without a stored level the
 parents' scan is again the bill. Raising the parents opened from 1.7 to 5 moved no entry by more than 3%: a key at
 2 B is cheap enough that the count of keys does not matter, which is the point of the construction.
 
+**The same bill with the cost of opening a parent** [model; `cost_50_open300.out`, `cost_50_open16.out`;
+c_open from the gate's harness on glove, applied to all three fits, which is a liberty]. Gain of composed 31-row
+cells (κ_g = 0.6, a stored level above the parents) over the best flat size, each with its own best parent size:
+
+| | c_open = 0 (the table above) | c_open = 16 rows (direct read) | c_open = 300 rows (index path) |
+|---|---|---|---|
+| glove, 10⁶ / 10⁷ | 1.6 / 2.0 | 1.2 / 1.6 | 1.07 / 1.18 |
+| yahoo, 10⁶ / 10⁷ | 3.4 / 4.4 | 2.8 / 4.0 | 1.14 / 1.96 |
+| LAION text, 10⁶ / 10⁷ | 2.9 / 3.7 | 2.4 / 3.4 | 1.20 / 1.77 |
+
+At c_open = 300 the best parents are 8,000 rows (the model's cap) and the best flat cells grow to 500 to 2,000
+rows: **the opening cost, not routing, is then what keeps cells large, and what small cells inside a parent are
+for is to make a large parent cheap to read.** The model charges 5 opened parents per parent's worth of rows; a
+reader that priced openings would open fewer and read more, so the last column is somewhat pessimistic. Directly
+from the gate's yahoo counts and glove's constants [arithmetic across two corpora]: flat 2,000-row clusters cost
+17 + 53 + 358 = 428 µs (centres, 6.5 openings, 13,271 rows), 31-row cells in 24 parents 17 + 194 + 27 = 238 µs,
+125-row cells in 16 parents 17 + 130 + 79 = 226 µs: a gain of 1.8 to 1.9 with 55 to 80% of what remains spent on
+opening parents, and about 7 times if a parent opened at the direct path's price.
+
 *Which κ_g.* The law carried to 31 rows promises free cells 64^u = 7 to 18 times at recall 0.9. The audit's
 borrowed-spread factors are 2.5 to 5.8, which is κ_g = 0.46 to 0.61 on the law before anything is composed; the
 gate's centre order on yahoo is 6.7, κ_g = 0.66. So κ_g = 0.6 is "free cells as measured, composed at no loss" and
 κ_g = 0.4 is "composed keeping about two thirds of their log gain". The toys' range for that share is 0.5 to 1.
 
-*How far to trust it.* Three discounts, all in one direction. The bill overstates what smaller cells save in time
-by 1.3 to 1.8 at the one size where it can be checked (§1). The stored level is optimistic by a fifth (§3.1). And
+*How far to trust it.* Three discounts, all in one direction. Without c_open the bill overstates what smaller
+cells save in time by 1.3 to 1.8 at the one size where it can be checked (§1). The stored level is optimistic by a fifth (§3.1). And
 the measured free-cell factors carry the exact mean's memory, 1.1 to 1.26 in the toys. **My prediction, to be held
 against a build: 2 to 4 times fewer rows than 2,000-row parents at recall 0.9 to 0.95 at 10⁶ rows on yahoo and
-LAION, 1.5 to 2.2 on glove; 1.3 to 2 times in time over the best flat size at 10⁶ to 10⁷ where n ≥ 384, and little
-on glove; an exponent in N 0.05 to 0.13 below the best flat rule's.** At recall 0.99 I predict less: the law's u
+LAION, 1.5 to 2.2 on glove; 1.1 to 2 times in time over the best flat size at 10⁶ to 10⁷ where n ≥ 384 with
+today's cost of opening a cluster, 2 to 4 if that cost came down to a direct read's, and little on glove either
+way; an exponent in N 0.05 to 0.13 below the best flat rule's.** At recall 0.99 I predict less: the law's u
 falls to 0.29 to 0.47 there, and the read is governed by isolated answers (gate A, 23:05), which no cell key finds.
 
 For scale, the one published system of this kind reports that with 64 composed sub-cells a region (about 15 rows
@@ -669,9 +702,12 @@ segments to 64 neighbouring centres and one learnt scalar a region, and no sprea
 1. *Parents' residual laws differ* (S1 (a) fails). Then λ is low because membership is poor, more groups are the
    only remedy, and at one group per parent the construction is the leaves again.
 2. *The cost of opening a parent.* On yahoo the reader opens 24 to 35 parents to read 30 to 40 rows in each (§7).
-   A cluster's level tables are built at its own step (chapter 1, §1.6), so opening one has a cost in row reads
-   that I do not know; if it is 30 rows the read doubles. This favours 125-row cells in fewer parents, and it is
-   why S5's bars matter in time though not in bytes.
+   A cluster's level tables are built at its own step (chapter 1, §1.6), and the gate's harness puts opening one
+   at about 300 row reads on the index path and 16 read directly (glove). I wrote this item as a guess ("if it is
+   30 rows the read doubles") before that figure was in; at 300 it is the largest term of the bill (§4.4). It
+   favours 125-row cells in few, large parents, a reader that prices an opening (Theorem 6.21.2 with o_g = c_open
+   + F·c_key), and above all a cheaper opening: tables shared by a group, or a prefix-keyed pass that reads a
+   cell's block before the parent's tables exist.
 3. *The prize was memory* (S3 fails its bar). Then the honest prize at 31 rows is the borrowed-spread one or less,
    and after composing, 125-row cells at a factor 1.7 to 2.5 may be all there is.
 4. *The spread is not shareable* (S2 (c) fails). The exact spread was worth 1.4 to 3.4 times at 125 rows on data;
@@ -708,7 +744,7 @@ cheapest first:
 | S5 routing counts | (M3), (M4) | keys formed ≤ 0.25 × rows read; parents opened ≤ 2 × flat. **Both already failed on yahoo at 31 rows; at 125 the first holds and the second fails (§7)** |
 | S6 depth | whether a subtree can be pruned | 8 × 8 within 1.2 of 64 |
 | S7 the leaf floor on data | §3.3, §3.4 | measured rows within [0.7, 4] × B_leaf(ϑ_ex). **Lower bar already failed on yahoo, at the parents too (§7)**; the ratio between sizes is within 1.3 |
-| S10 the cost of opening a parent (added after the gate's first table) | §4.6 item 2 | needs the harness: a parent's set-up in row reads; the construction needs it under a quarter of the rows read per opened parent |
+| S10 the cost of opening a parent (added after the gate's first table) | §4.6 item 2 | a parent's set-up in row reads under a quarter of the rows read per opened parent. **The harness's glove constants already answer it: 300 rows on the index path (failed at both sizes), 16 read directly (met at 125 rows, not at 31)** |
 | S8 nested N | Proposition 4.1 | the gain does not shrink by more than 15% over a 16-fold N |
 | S9 the bill | whether to ask for a build | ≤ 0.6 of the best flat size's bytes at 10⁶ |
 
@@ -748,7 +784,8 @@ residual codebooks on modern embeddings.
 `gates/small-cells/RESULTS.md` appeared at 00:07 UTC on 25 November with one table: yahoo (677,305 × 384, item
 queries held out), seed 0, nested cells from 1,000 to 31 rows, the idealised reader with exact means and spreads
 [measured by the gate; one seed; `analyse_m1.py`, `out/tables_m1.md`]. Nothing on composed centres, on glove or on
-LAION had been measured when this was written. The table changed four things here and confirmed one.
+LAION had been measured when this was written. The table changed four things here and confirmed one; the gate's notebook then changed a fifth (item 6), the most
+important. The composed arms and tests S1 to S4 were running and had reported nothing when I stopped at 00:35.
 
 1. **Parents opened: my 1.7 was wrong by a factor 3** (corrected in `cost.py` and §4.4). To read 31 cells of 31
    rows at recall 0.9 the gate's readers open 24 parents (best P) or about 35 (lazy), where the flat order reads
@@ -783,6 +820,16 @@ LAION had been measured when this was written. The table changed four things her
    should run before any composed arm is read with exact spreads.** Until then the 14 times at 31 rows is not a
    figure to plan with, and the 6.7 times is.
 
+6. **Opening a parent costs about 300 row reads** (gate notebook, 00:05, harness constants on glove: a row read
+   0.022 to 0.031 µs, a cluster opened on the index path 8.1 µs, a cluster read directly 0.44 µs, a cluster's σ
+   0.58 µs; a centre 0.014 to 0.51 µs out of cache at n = 100 to 512 and 0.007 to 0.028 µs in cache) [measured by
+   the gate's harness; one corpus, n = 100, a contended core]. This is the largest correction. My Model 1.1 had no
+   such term, my item 2 of §4.6 guessed 30 rows, and my answer to "which obstacle binds" named the leaf floor. In
+   rows it is the leaf floor. In time, with today's index path, it is the opening of parents: §1, §4.4 and the
+   answer at the head were rewritten for it, and `cost.py` takes c_open as a fourth argument. It explains a little
+   of the bill's failure against the leaves study (§1), and it is one reason flat small clusters stopped paying
+   near 1,000 rows there. The centre constants bracket my ROW ≈ 50 (a centre at n = 512 is 1 to 18 row reads by them, 10 by mine).
+
 Two things I took from the gate's plan: its measurement 3 already separates membership from key precision (so S1
 adds only the variance ledger and S2 the spread), and it reads composed cells with no spread, which is the right
 default given item 5.
@@ -811,7 +858,7 @@ began with:
 | b, b₀, F | rows in a cell; rows in a parent (a cluster with a stored centre); F = b₀/b cells a parent |
 | K₀ | the number of parents, N/b₀ |
 | ROW | the cost of one row read, in bytes of a centre scored: 18.5 in bytes, about 50 in time (§1) |
-| c_key, R_fix | the cost of forming one cell key, in row reads; what a query computes once |
+| c_key, c_open, R_fix | the cost of forming one cell key and of opening one parent, in row reads; what a query computes once |
 | W_g, w_j, T | a group's residual codebook, its words, and the per-query table W·(V_gᵀq) |
 | k̃ | the coordinates of a codeword in the group's basis (32 in the examples) |
 | S_c, Y_c, E_c, Â_c | a cell's offset, its noisy observation, the noise, and the shrunk key (§2.2) |
@@ -833,4 +880,6 @@ All under `theory/program/less-work/toys/p08/`, run as
   falling, below every measured v; it is printed and **not used**.
 - `composed.py <S|G|P|PM>` → `composed_<model>.out`: free against composed cells, the ledger, the noisy key,
   leave-out keys. One seed, 400 queries; nothing in it has been repeated.
-- `cost.py <ROW> [MID]` → `cost_18.5.out`, `cost_50.out`, `cost_50_nomid.out`: the bill.
+- `cost.py <ROW> [MID] [OPEN] [COPEN]` → `cost_18.5.out`, `cost_50.out`, `cost_50_nomid.out` (MID = 1),
+  `cost_50_open1.7.out` (the first version's count of opened parents), `cost_50_open300.out` and
+  `cost_50_open16.out` (the cost of opening a parent, in row reads): the bill.

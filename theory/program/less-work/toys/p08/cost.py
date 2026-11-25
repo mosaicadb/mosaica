@@ -24,19 +24,23 @@ fits = {              # name: (n, u, v, anchor rows at (N, b))   recall 0.95, k 
     "yahoo": (384, 0.62, 0.29, 18235, 677305, 1000),
     "LAION text": (512, 0.54, 0.39, 38978, 1000448, 1000),
 }
+COPEN = float(sys.argv[4]) if len(sys.argv) > 4 else 0.0
+# COPEN: the cost of opening a cluster, in row reads, charged per cluster read (flat) or per parent opened (composed).
+# The gate's harness on glove (small-cells NOTEBOOK, 00:05): a row read 0.022 to 0.031 us, a cluster opened on the
+# index path 8.1 us (about 300 rows), a cluster read directly 0.44 us (about 16 rows). Default 0 = the first version.
 def rows(f, N, b):
     n, u, v, r0, N0, b0 = f
     return r0 * (b / b0) ** u * (N / N0) ** v
 def today_b(N): return 2000 if N <= 2e6 else 4000 if N <= 8e6 else 8000
-def flat(f, N, b): return f[0] * N / b + ROW * rows(f, N, b)
-def flat_mid(f, N, b): return f[0] * N / b / MID + ROW * MIDROWS * rows(f, N, b)
+def flat(f, N, b): return f[0] * N / b + ROW * rows(f, N, b) * (1 + COPEN / b)
+def flat_mid(f, N, b): return f[0] * N / b / MID + ROW * MIDROWS * rows(f, N, b) * (1 + COPEN / b)
 def composed(f, N, b0, b, kap, G_touched=30):
     n, u = f[0], f[1]
     F = b0 / b
     par_rows = MIDROWS * rows(f, N, b0)
     keys = F * OPEN * par_rows / b0
     r = par_rows / F ** (u * kap)
-    return n * N / b0 / MID + G_touched * F * KT + KEYB * keys + ROW * r, r, keys
+    return n * N / b0 / MID + G_touched * F * KT + KEYB * keys + ROW * r + ROW * COPEN * OPEN * par_rows / b0, r, keys
 def argmin(fun, grid):
     return min(((fun(b), b) for b in grid))
 grid = [31 * 2 ** (i / 4) for i in range(0, 45)]      # 31 .. 64,000

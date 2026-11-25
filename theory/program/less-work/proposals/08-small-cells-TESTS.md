@@ -206,7 +206,13 @@ the "best P parents" policy with P chosen by cost, and report rows at that P.
   - *S3 first.* The table shows μ/(μ + ψσ) rising from 1.19 at 2,000 rows to 2.49 at 31. Lemma 2.5 predicts that
     shape from memory alone, and so would a real private spread. Please run S3 before any arm with exact spreads at
     b ≤ 125 is read as a prize, and report the prize curve with leave-out keys beside the exact ones.
-  - *S10 added.*
+  - *S10 added*, and at 00:35 partly answered by the harness's glove constants in the gate's notebook (a cluster
+    opened on the index path 8.1 µs, read directly 0.44 µs, a row 0.022 to 0.031 µs): about 300 and 16 row reads.
+    Against S10's bar (a quarter of the rows read per opened parent: about 10 rows at b = 31, 45 at b = 125 on
+    yahoo) the index path fails at both sizes and the direct path passes at 125 only. So in time the question for
+    the gate's measurement 2 is no longer the cell key but the parent: please report every arm's time model with
+    the opening cost as its own line, and for the nested and composed readers the "best P" curve (rows against P),
+    so that the P that minimises P·c_open + rows can be read off.
   - The toys' numbers for S3 and S4, for comparison only [model; `toys/p08/composed_*.out`]: leave-out mean and
     spread read 1.2 to 2.4 times the rows of the exact ones at 31 rows and 1.04 to 1.28 at 125; a key with ρ_e = 1
     kept 0.27 to 0.50 of the log gain (bar 0.35; one of eight cells was below it).

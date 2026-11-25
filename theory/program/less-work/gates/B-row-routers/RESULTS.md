@@ -208,19 +208,173 @@ size: their loss is smallest at the largest clusters, where there is least to ga
 
 ## 6. Cost of the lists
 
-PENDING
+**Bytes a row** [measured; `extras.py storage`; 2,000 random corpus rows, exact lists; seed-0 partitions]. Layout
+assumed: a 1-byte entry count, then per foreign cluster a 16-bit id and an 8-bit count (3 bytes); "E = 2" keeps the
+two most-named; "ids packed" is ⌈log₂ K⌉ bits an id and no counts. A row whose J nearest rows are all in its own
+cluster stores only the count byte.
+
+| dataset | pc | J = 8: foreign clusters, bytes, E = 2 bytes, empty | J = 16 | J = 32 | ids packed J = 8 / 32 |
+|---|---|---|---|---|---|
+| glove | 1,000 | 3.60, 11.8, 6.0, 10% | 6.51, 20.5, 6.5, 6% | 11.49, 35.5, 6.7, 3% | 5.9 / 16.8 |
+| glove | 2,000 | 3.27, 10.8, 5.9, 11% | 5.75, 18.3, 6.3, 7% | 9.88, 30.7, 6.6, 5% | 5.1 / 13.4 |
+| glove | 8,000 | 2.52, 8.6, 5.4, 17% | 4.21, 13.6, 6.0, 11% | 6.83, 21.5, 6.3, 7% | 3.5 / 7.8 |
+| yahoo | 2,000 | 2.24, 7.7, 5.2, 20% | 3.65, 12.0, 5.8, 12% | 5.83, 18.5, 6.3, 8% | |
+| LAION | 1,000 | 2.02, 7.1, 4.9, 25% | 3.31, 10.9, 5.5, 16% | 5.29, 16.9, 6.0, 10% | |
+| LAION | 2,000 | 1.75, 6.2, 4.6, 28% | 2.80, 9.4, 5.2, 20% | 4.35, 14.1, 5.7, 14% | |
+| LAION | 8,000 | 1.34, 5.0, 4.1, 36% | 2.05, 7.1, 4.7, 27% | 2.99, 10.0, 5.2, 20% | |
+
+(all four cluster sizes for every dataset: `out/extras_storage_*.json`.) So 5 to 12 bytes a row at J = 8 and 10 to
+35 bytes at J = 32 with counts; 4 to 7 bytes with E = 2. The proposal's 2 to 8 bytes holds only for E = 2 or J = 8 on
+LAION; glove needs more because its neighbours scatter over more clusters. For a 256-byte row that is 2 to 14%.
+
+**Build cost.** Exact lists by brute force cost N²n multiply-adds; measured here at 7 to 27 ms a row on one shared
+core with numpy (yahoo 7 ms, LAION 12.5 ms, glove 26.5 ms while the core was shared with two other jobs), i.e. about
+1.4, 3.5 and 8.7 core-hours for the whole corpus (an estimate from 2,000 rows; batched products would be faster).
+
+**Approximate lists** (proposal §1.4: the row's own and adjacent clusters only). Lists from the row's P nearest
+clusters by centre score, pc 2000 seed 0, 500 answer rows [measured; `extras.py localrecall`]:
+
+| dataset | P | recall of the 32 nearest | named-cluster recall J = 8 | J = 32 | ms a row |
+|---|---|---|---|---|---|
+| glove | 2 / 4 / 8 | 0.65 / 0.77 / 0.85 | 0.32 / 0.58 / 0.74 | 0.21 / 0.45 / 0.63 | 3.3 / 5.6 / 11.4 |
+| yahoo | 2 / 4 / 8 | 0.72 / 0.84 / 0.92 | 0.36 / 0.65 / 0.84 | 0.26 / 0.52 / 0.75 | 2.1 / 3.5 / 7.8 |
+| LAION | 2 / 4 / 8 | 0.71 / 0.84 / 0.92 | 0.39 / 0.68 / 0.87 | 0.28 / 0.57 / 0.78 | 3.0 / 5.1 / 17.3 |
+
+The rows are recovered well but the foreign clusters, which are the whole content of a list, much less: a local list
+misses exactly the far clusters a list exists to name. Replays with local lists:
+
+LOCALTABLE
 
 ## 7. Why the two toys disagree
 
-PENDING
+**Stated on the same real data.** `sim_planted.py`'s rule ("steering by the best found row") is: read the first
+j0 = 2 clusters by μ_c + 3σ_c(q); take the best row x found; re-rank every unread cluster by the standardised static
+key plus w times the standardised (μ_c(x) + 3σ_c(x)), i.e. the static key computed with the found row as the query;
+read in that order. It can be stated on real data exactly, and `extras.py steer` runs it (pc 2000, 3 seeds, all
+queries, σ_c(x) exact). Rows to recall 0.9 / 0.95 / 0.99, mean of 3 seeds [measured; `extras.py steer`]:
+
+| dataset | kind | w = 0 (static, ψ = 3) | w = 0.5 | w = 1 | w = 2 |
+|---|---|---|---|---|---|
+| glove | item | 51,879 / 115,398 / 334,335 | 63,866 / 135,828 / 394,280 | 78,730 / 169,782 / 461,019 | 102,212 / 223,419 / 546,409 |
+| yahoo | item | 13,500 / 26,257 / 93,587 | 14,617 / 28,212 / 97,698 | 16,117 / 32,591 / 115,242 | 18,228 / 39,205 / 138,393 |
+| LAION | image | 10,925 / 20,334 / 66,099 | 12,039 / 22,997 / 82,485 | 13,314 / 27,161 / 99,209 | 14,847 / 33,023 / 131,717 |
+| LAION | text | 27,112 / 51,876 / 160,174 | 29,974 / 60,114 / 188,415 | 36,165 / 73,545 / 247,166 | 47,442 / 100,706 / 342,021 |
+
+Steering loses at every weight on every set and query kind, monotonically in w, as in its toy. The list rule also
+loses (§2), less badly. So on real data the two toys' rules agree: both lose.
+
+**Why the toys disagreed, from the code.** They did not test the same thing, and on the one rule both ran they
+agreed.
+
+1. *Different statistics.* `sim_planted.py` steers by a first-order summary of each cluster (its centre and spread)
+   evaluated against a found row. `coloc_sim2.py`'s lists carry which clusters hold the found row's own nearest rows,
+   information below the cluster that no function of (μ_c, Σ_c) holds (Proposition 0.1). `coloc_sim2.py` also ran the
+   stateless rule (its `f4` order) and found 0.95 to 1.03 on clumped data: the toys agree on steering.
+2. *Different queries.* `sim_planted.py` steers only OOD queries (`steer(Qo, ...)`), whose answers are a class
+   prompt's nearest rows and share none of the found row's nuisance ("view") component; `coloc_sim2.py`'s gains are on
+   in-distribution queries from the same mixture.
+3. *Different data.* `coloc_sim2.py`'s filament and clumped classes are thin sheets and blobs that cross cluster
+   boundaries by construction, tuned to the 69.8% own-cell share; there the clusters named by an answer's neighbours
+   hold 72% of the rest of the answer against 44% for the static order. Real embeddings give 23 to 49% against 30 to
+   70% (§1, §3.2): the answer's other rows are not mostly in the first answer's neighbourhood, and the part that is
+   lies mostly in the same cluster.
+4. *A one-shot steer is not a reader.* `sim_planted.py` re-ranks once after two clusters from one row that is often
+   not an answer; the list reader re-ranks after every read from the running best 10. On real data both lose; the
+   one-shot rule loses more (1.24 to 1.94 times the static rows at recall 0.95 at w = 1 to 2, against 1.04 to 1.47 for
+   the causal lists at J = 8 to 32).
+
+What the toys share with the data is the order gap: the clairvoyant order is 2.4 to 7.8 times better than the static
+order at recall 0.95. Neither toy's mechanism finds that gap on these embeddings.
 
 ## 8. Timings
 
-PENDING
+**Reference reader** [measured, of a python + numpy reader, NOT the library; `routers_test.py timing`; seed 0, pc 2000,
+first 200 queries, arms interleaved on one thread (core 1, shared with other agents' jobs), 3 passes; each arm reads,
+per query, the number of clusters it needs for the target on the mean curve, list arms looking up and voting live]:
+time over static best, median (min–max over passes).
 
-## Running the portable script
+| dataset | kind | recall | causal J = 32 | oracle J = 32 | clairvoyant |
+|---|---|---|---|---|---|
+| glove | item | 0.90 | 1.60 (1.42–1.72) | 1.33 (1.30–1.42) | 0.25 (0.24–0.26) |
+| glove | item | 0.95 | 1.27 (1.24–1.47) | 1.09 (1.07–1.16) | 0.15 (0.14–0.15) |
+| yahoo | item | 0.90 | 1.38 (1.29–1.51) | 1.23 (1.15–1.24) | 0.61 (0.61–0.68) |
+| yahoo | item | 0.95 | 1.12 (1.09–1.16) | 1.11 (1.01–1.23) | 0.38 (0.37–0.43) |
+| LAION | image | 0.90 | 1.24 (0.49–1.26) | 1.08 (0.39–1.11) | 0.53 (0.17–0.55) |
+| LAION | image | 0.95 | 1.06 (1.05–1.17) | 1.09 (1.06–1.23) | 0.42 (0.39–0.54) |
+| LAION | text | 0.90 | 1.40 (0.62–1.51) | 1.20 (0.54–1.37) | 0.35 (0.16–0.37) |
+| LAION | text | 0.95 | 1.26 (0.81–1.37) | 1.15 (0.71–1.19) | 0.22 (0.13–0.24) |
 
-PENDING
+The time ratios follow the row counts, with the lists' bookkeeping on top (at the 0.95 target yahoo reads 1.06 times
+the rows and takes 1.12 times the time). The low minima on LAION are single passes disturbed by other jobs on the
+core. Other cluster sizes: `out/tables.md`.
+
+**Cost model of the library** (harness): `gates/harness/READY` did not exist when these counts were finished
+(HARNESSSTATE). The counts are delivered as `out/counts.csv` (dataset, kind, cluster size, reader, recall, centres
+scored, clusters read, rows read, list lookups; means over seeds), for conversion to [model] time with
+`harness/timing.py` with each list lookup costed as one stored-vector read. **Timing [model] is pending.** Since the main
+causal arms (J = 8, 16, 32) read more rows and more clusters than the static order at recall 0.95 on every dataset and
+add lookups, no cost model with non-negative constants can make them faster there; for the oracle at J = 8 and the
+alternating variant, which read up to 5% (oracle) and 14% (alternation, yahoo) fewer rows, the model would decide.
+
+## Running the portable script (owner's deliverable)
+
+`routers_test.py`: one file, numpy only, no repository imports or machine paths; header states what it tests, the
+idealised reader, cost at 1M and 10M rows and an example in the bench layout. Acceptance test, from an empty
+directory holding only a copy of the script, using only its command line [measured; yahoo 677,305 x 384, 1,000
+queries, its own k-means at 2,000 rows a cluster, three seeds]:
+
+    taskset -c 1 python3 routers_test.py --corpus /home/user/liminal-data/prep/yahoo/corpus.npy \
+        --queries item=/home/user/liminal-data/prep/yahoo/q_item.npy --out yahoo_clean --mem-gb 1.5
+
+Output (progress lines omitted; the whole log is `out/portable_yahoo_clean_run.log`):
+
+```
+[     7.5s] corpus 677305 x 384 normalised to yahoo_clean/work/corpus_unit.npy
+[    49.8s] k-means pc 2000 seed 0: K 339 in 42s
+[    94.2s] k-means pc 2000 seed 1: K 339 in 44s
+[   140.8s] k-means pc 2000 seed 2: K 339 in 46s
+[   513.4s] exact neighbour lists for 9807 rows in 221s
+[   669.3s] item pc 2000 seed 0: replays in 377s, psi* 3.0, list rounds 6
+[   682.7s] timing item pc 2000 recall 0.9: static_best 1.00, list_J32 1.19, oracle_J32 1.15, clair 0.54
+[   702.5s] timing item pc 2000 recall 0.95: static_best 1.00, list_J32 1.07, oracle_J32 1.09, clair 0.40
+[   756.0s] item pc 2000 seed 1: replays in 54s, psi* 3.0, list rounds 4
+[   790.7s] item pc 2000 seed 2: replays in 35s, psi* 2.0, list rounds 4
+rows as routers: summary (idealised reader: whole clusters, exact scores; not the library's reader)
+
+coverage test (bar: list / static >= 1.3 at J = 8 and J = 32, in-distribution queries)
+  item pc 2000 J 8: list 0.387 static 0.449 ratio 0.86 (seeds 0.83-0.88) -> fail
+  item pc 2000 J 16: ratio 0.87
+  item pc 2000 J 32: list 0.617 static 0.704 ratio 0.88 (seeds 0.86-0.89) -> fail
+
+replay at recall 0.95: static best rows / arm rows per seed (bar: >= 1.25 on every seed)
+  item pc 2000 clair            rows       9087  gain 2.77 3.03 2.82  
+  item pc 2000 list_J16         rows      27359  gain 0.93 0.99 0.95  fail
+  item pc 2000 list_J32         rows      27914  gain 0.92 0.94 0.94  fail
+  item pc 2000 list_J8          rows      27247  gain 0.94 0.99 0.95  fail
+  item pc 2000 oracle_J16       rows      26914  gain 0.95 1.00 0.96  fail
+  item pc 2000 oracle_J32       rows      28044  gain 0.92 0.93 0.94  fail
+  item pc 2000 oracle_J8        rows      26105  gain 0.97 1.05 0.98  fail
+  item pc 2000 static_best      rows      26117  gain 1.00 1.00 1.00  
+  item pc 2000 static_mu        rows      31827  gain 0.83 0.81 0.82  
+
+reference-reader time / static best (median over passes; min-max) -- NOT the library
+  item pc 2000 recall 0.9 static_best      1.00 (1.00-1.00)
+  item pc 2000 recall 0.9 list_J32         1.19 (1.04-1.22)
+  item pc 2000 recall 0.9 oracle_J32       1.15 (1.07-1.20)
+  item pc 2000 recall 0.9 clair            0.54 (0.51-0.57)
+  item pc 2000 recall 0.95 static_best      1.00 (1.00-1.00)
+  item pc 2000 recall 0.95 list_J32         1.07 (0.97-1.14)
+  item pc 2000 recall 0.95 oracle_J32       1.09 (0.97-1.11)
+  item pc 2000 recall 0.95 clair            0.40 (0.34-0.43)
+
+real	13m11.168s
+user	4m4.686s
+sys	0m42.642s
+```
+
+Its k-means reproduced prep's partitions (seeds 0 and 1 identical; seed 2 99.6% of rows alike, BLAS rounding), and its
+counts match the main yahoo run to within that difference. Also tested: an f16 corpus with f64 queries, a nested
+subsample (`--rows 60000 --rows-seed 5`), two cluster sizes, `--mem-gb 0.1` (timing copy on disk), and `--truth`.
 
 ## What this changes
 

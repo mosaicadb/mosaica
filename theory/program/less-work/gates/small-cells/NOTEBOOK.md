@@ -35,3 +35,28 @@ N_c/n_c with ties by μ_c + 3σ_c, μ_c = q·m_c with m_c the cell's mean row, �
 - `analyse_m1.py`: measurement 1, with three nested routing policies (all sub-centres; lazy best-first opening of
   parents; the best P parents).
 - `compose.py`: measurement 3.
+
+**23:40.** Started `fit_flat.py yahoo` and `fit_nested.py yahoo` on core 2. At 23:50 changed the large-K sample rule
+from 40·K to 20·K rows (the 40·K fit at 31-row cells would have taken about 50 min a seed on a third of a core);
+only sizes 125 and below were affected and none had been fitted.
+
+**00:05.** Harness constants on glove (`work/harness/test/glove_pc2000/compute-constants.txt`): a row read costs
+0.022 to 0.031 µs, a cluster opened on the index path 8.1 µs, a cluster read directly 0.44 µs, a cluster's σ 0.58 µs.
+The library has no constant for a centre score. A float32 matrix–vector product on core 2 (contended) took 0.014,
+0.051 and 0.51 µs a centre at (K, n) = (38k, 100), (22k, 384), (32k, 512) out of cache and 0.007 to 0.028 µs in
+cache; ordering (argpartition) 0.002 to 0.004 µs a centre. Basis of the provisional model of measurement 2.
+
+**00:20.** Nested accumulation, yahoo seed 0, 532 s. Measurement 1 (nested part) yahoo seed 0, 904 s, first results
+into RESULTS.md. The flat 2,000-row figures agree with gate A's seed 0 (13,271 rows at recall 0.9 against gate A's
+seed mean 13,447).
+
+**00:25.** Found `proposals/08-small-cells-TESTS.md` (tests S1 to S9) and `08-small-cells.md`. Extended `compose.py`
+to compute S1 (variance ledger), S2 (composed keys with spreads (0), (ii), (iii) exact and rank 16, (iv), and the
+exact-mean arm) and S5 (the lazy two-stage reader with composed keys) for the systems `add` G = G_lim (raw, white),
+`rvq` and `tree` G = G_lim; wrote `extras.py` for S3 (leave-out keys) and S4 (a) noise injection and (b)(iii)
+scalar-quantised offsets. S8 (nested corpus sizes) is not planned: it needs refitted partitions at three sizes.
+First `compose.py` run failed on a leftover `del` (fixed, restarted).
+
+**00:50.** Coordinator added measurement 6 (exact modes: cut and sorted range with parent, sub-cell and composed
+reference points). Wrote `exact.py` (float64, no allowances, support table with the parents' centre directions as
+anchors and exact per-cell extremes, also the range alone without a table); started on yahoo, all 1,000 queries.

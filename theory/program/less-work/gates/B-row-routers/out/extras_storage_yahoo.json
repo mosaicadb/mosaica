@@ -1,0 +1,102 @@
+{
+ "name": "yahoo",
+ "N": 677305,
+ "n": 384,
+ "rows_sampled": 2000,
+ "exact_list_seconds_per_row_1core": 0.007389299750328064,
+ "exact_graph_core_hours_est": 1.3902249076099857,
+ "by_pc": {
+  "1000": {
+   "8": {
+    "foreign_clusters_mean": 2.4115,
+    "empty_share": 0.173,
+    "bytes_all": 8.2345,
+    "bytes_E2": 5.3425,
+    "bytes_ids_only_packed": 4.014375
+   },
+   "16": {
+    "foreign_clusters_mean": 4.0855,
+    "empty_share": 0.101,
+    "bytes_all": 13.256499999999999,
+    "bytes_E2": 5.9935,
+    "bytes_ids_only_packed": 6.106875
+   },
+   "32": {
+    "foreign_clusters_mean": 6.697,
+    "empty_share": 0.0505,
+    "bytes_all": 21.091,
+    "bytes_E2": 6.4585,
+    "bytes_ids_only_packed": 9.37125
+   }
+  },
+  "2000": {
+   "8": {
+    "foreign_clusters_mean": 2.238,
+    "empty_share": 0.1945,
+    "bytes_all": 7.714,
+    "bytes_E2": 5.2105,
+    "bytes_ids_only_packed": 3.51775
+   },
+   "16": {
+    "foreign_clusters_mean": 3.652,
+    "empty_share": 0.123,
+    "bytes_all": 11.956,
+    "bytes_E2": 5.824,
+    "bytes_ids_only_packed": 5.1085
+   },
+   "32": {
+    "foreign_clusters_mean": 5.8285,
+    "empty_share": 0.075,
+    "bytes_all": 18.485500000000002,
+    "bytes_E2": 6.2755,
+    "bytes_ids_only_packed": 7.5570625
+   }
+  },
+  "4000": {
+   "8": {
+    "foreign_clusters_mean": 2.0665,
+    "empty_share": 0.2035,
+    "bytes_all": 7.1995000000000005,
+    "bytes_E2": 5.077,
+    "bytes_ids_only_packed": 3.0665
+   },
+   "16": {
+    "foreign_clusters_mean": 3.2975,
+    "empty_share": 0.1295,
+    "bytes_all": 10.8925,
+    "bytes_E2": 5.746,
+    "bytes_ids_only_packed": 4.297499999999999
+   },
+   "32": {
+    "foreign_clusters_mean": 5.131,
+    "empty_share": 0.0815,
+    "bytes_all": 16.393,
+    "bytes_E2": 6.202,
+    "bytes_ids_only_packed": 6.131
+   }
+  },
+  "8000": {
+   "8": {
+    "foreign_clusters_mean": 1.8205,
+    "empty_share": 0.2415,
+    "bytes_all": 6.4615,
+    "bytes_E2": 4.795,
+    "bytes_ids_only_packed": 2.5929375
+   },
+   "16": {
+    "foreign_clusters_mean": 2.8895,
+    "empty_share": 0.155,
+    "bytes_all": 9.6685,
+    "bytes_E2": 5.5045,
+    "bytes_ids_only_packed": 3.5283125
+   },
+   "32": {
+    "foreign_clusters_mean": 4.3815,
+    "empty_share": 0.1095,
+    "bytes_all": 14.1445,
+    "bytes_E2": 5.944,
+    "bytes_ids_only_packed": 4.8338125000000005
+   }
+  }
+ }
+}
