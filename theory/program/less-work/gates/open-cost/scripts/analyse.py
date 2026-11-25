@@ -25,9 +25,12 @@ def comps(r):
     ltab = x[16:16 + nl]
     nltab = x[24:24 + nl]
     lev = sum(lc[:nl])
-    runcl_res = h("runcl_all") - g("init") - g("tables") - g("lvsetup") - lev
+    # inside run_cluster, the group's late rotation (get_rot, P_ROTLATE) and the group tables first built at a
+    # randomised level (inside P_TABLES) are the group's: taken out of the opening (the deterministic levels' group
+    # tables, built in open_cluster_st, are also in X_GTAB and not in P_TABLES, so this over-corrects by them: small)
+    runcl_res = h("runcl_all") - g("init") - g("tables") - g("lvsetup") - lev - g("rotlate")
     open_lines = dict(prelude=h("vpre"), cands=h("cands"), centre_q2w=h("q2w"), int_step=h("enint"), width=h("width"),
-                      tables=g("tables") - 0.0, lvsetup=g("lvsetup"), init=g("init"), runcl_other=runcl_res,
+                      tables=max(g("tables") - h("gtab"), 0.0), lvsetup=g("lvsetup"), init=g("init"), runcl_other=runcl_res,
                       recycle=h("recyc"))
     out = dict(
         prep=h("prep"),

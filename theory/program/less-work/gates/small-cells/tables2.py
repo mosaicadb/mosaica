@@ -135,5 +135,18 @@ if s4 is not None:
     for _, x in g.iterrows():
         arm = x.arm + ("" if x.arm != "noise" else (" shrunk" if x.shrunk in (True, "True") else " unshrunk"))
         L.append(f"| {x.dataset} {x.kind} | {x['size']} | {arm} | {x.param:g} | {x.bits_cell if not pd.isna(x.bits_cell) else '':} | {x.rho_e:.2f} | {x.rows:,.0f} | {x.share_kept:.2f} | {x.predicted:.2f} |")
+lo = load("lo_s*.csv"); save(lo, "lo_all")
+if lo is not None:
+    L.append("\n## T1-LO. Prize curve with leave-out keys beside exact keys (rows; seed means; ratio to the same arrangement's 2,000-row figure in brackets)\n")
+    L.append("| dataset, queries | arrangement | rows/cell | recall | μ exact | μ leave-out | μ+ψσ exact | μ+ψσ leave-out | seeds |")
+    L.append("|---|---|---|---|---|---|---|---|---|")
+    g = lo.groupby(["dataset", "kind", "arrangement", "size", "recall", "keys"]).agg(mu=("rows_mu", "mean"), mp=("rows_mupsi", "mean"), ns=("seed", "nunique")).reset_index()
+    for (d, k, arr, size, r), h in g.groupby(["dataset", "kind", "arrangement", "size", "recall"]):
+        e = h[h["keys"] == "exact"].iloc[0]; l_ = h[h["keys"] == "leaveout"].iloc[0]
+        base = g[(g.dataset == d) & (g.kind == k) & (g["size"] == 2000) & (g.recall == r)]
+        be = base[base["keys"] == "exact"]; bl = base[base["keys"] == "leaveout"]
+        f = lambda v, b: f"{v:,.0f} ({b / v:.1f}×)" if len(base) else f"{v:,.0f}"
+        L.append(f"| {d} {k} | {arr} | {size} | {r} | {f(e.mu, be.mu.iloc[0] if len(be) else np.nan)} | {f(l_.mu, bl.mu.iloc[0] if len(bl) else np.nan)} | "
+                 f"{f(e.mp, be.mp.iloc[0] if len(be) else np.nan)} | {f(l_.mp, bl.mp.iloc[0] if len(bl) else np.nan)} | {int(e.ns)} |")
 open(f"{OUT}/tables_m3_m6.md", "w").write("\n".join(L) + "\n")
 print("\n".join(L))

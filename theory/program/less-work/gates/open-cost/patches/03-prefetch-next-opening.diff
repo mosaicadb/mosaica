@@ -1,0 +1,46 @@
+--- a/crates/liminal/src/v2/adaptive.rs
++++ b/crates/liminal/src/v2/adaptive.rs
+@@ -410,6 +410,32 @@
+     Err(format!("{why}, twice; the machine may be too busy to time on: time it again when it is not"))
+ }
+ 
++/// Prefetch what opening cluster ci reads first: its stored centre (q.m), its f32 mean (cluster_q2w), its keys
++/// around the middle (the sorted range's search), its deterministic levels' centre tables, and the first lines of
++/// its first level's codes.
++pub fn prefetch_open(ix: &Index2, ci: usize) {
++    use std::arch::x86_64::{_mm_prefetch, _MM_HINT_T0};
++    let pf = |p: *const u8, bytes: usize| {
++        let mut o = 0;
++        while o < bytes {
++            unsafe { _mm_prefetch::<_MM_HINT_T0>(p.add(o) as *const i8) };
++            o += 64;
++        }
++    };
++    let c = &ix.cl[ci];
++    let ce = ix.centre(ci);
++    pf(ce.as_ptr() as *const u8, std::mem::size_of_val(ce));
++    pf(c.mv32.as_ptr() as *const u8, c.mv32.len() * 4);
++    let mid = (c.r0 + c.r1) / 2;
++    pf(ix.ahat[mid..].as_ptr() as *const u8, 64);
++    for t in ix.ctab[ci].iter().take(ix.meta.ndl()) {
++        pf(t.th.as_ptr() as *const u8, t.th.len() * 32);
++        pf(t.tmax.as_ptr() as *const u8, t.tmax.len() * 2);
++    }
++    let code = unsafe { ix.lcode[0].as_ptr().add(ix.coff[0][ci]) } as *const u8;
++    pf(code, 1024);
++}
++
+ /// The cache of the measured constants in an index directory.
+ pub const COMPUTE_CACHE: &str = "compute-constants.txt";
+ /// The version of its key: changed when the timing or the key changes, so older caches are timed again.
+@@ -838,6 +864,10 @@
+             info.lam_read.push(lam);
+             rd.st.cyc[P_ORDER] += tick() - ts;
+             let tch = tick();
++            // the window's next best by the order key is the likeliest next read: its opening data, ahead
++            if let Some(j) = (0..window.len()).max_by(|&a, &b| key(&window[a]).cmp(&key(&window[b]))) {
++                prefetch_open(ix, window[j].0);
++            }
+             let (nv, rows, g) = (nv_of(ci), rows_of(ci), ix.cl[ci].g);
+             let direct = m.direct(nv, rows);
+             // the index path, unless it cannot be cheaper: at the rows the sorted range at the running k-th best

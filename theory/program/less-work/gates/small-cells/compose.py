@@ -86,7 +86,7 @@ systems = []   # each: dict(name, cfg, assign_fn(X, rows_idx) -> cell ids, cell 
 for G in GS:
     grp = groups_of(G)
     gs = grp[a1[samp]]
-    for basis in ("raw", "white"):
+    for basis in (("raw", "white") if G == G_LIM else ("raw",)):   # the whitened basis lost at every G at 500 rows
         W = np.zeros((G, K2, n), np.float32); T = [None] * G
         for g in range(G):
             Rg = Rs[gs == g]

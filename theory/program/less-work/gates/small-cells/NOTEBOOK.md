@@ -69,3 +69,12 @@ row inflates a 31-row cell's σ along q). Wrote `leaveout.py` to redo the whole 
 leave-out keys, and started it on yahoo seed 0. Queues `qA` to `qD` (`queue.sh`) hold the rest: yahoo seeds 1 and 2,
 glove, LAION (flat seed 0 only at sizes below 1,000: the 31-row fit costs about 2 h a seed there), composed systems
 at 125 and 31 rows.
+
+**01:15 to 01:18. Container restart**: every process died (yahoo flat fits of seed 2, flat accumulation, glove and
+LAION chains, `leaveout.py`). Files survived; `check.py` tests every npz member. Survived and whole: yahoo seed 0
+(everything), yahoo seed 1 nested accumulation and flat partitions, glove nested partitions (3 seeds) and seed-0
+nested accumulation. Nothing of LAION. Coordinator's new priorities: S3 (leave-out) first, then measurement 3 with
+S1, S2, then the prize curve on LAION and glove, then measurement 6, then the rest; the 8.1 µs opening cost is the
+library cost model's intercept, not a measured opening (`gates/open-cost/RESULTS.md` §0), so the time model must not
+rest on it: give counts. Core 2 is now ours alone. Restarted as one queue (`q1.txt`); the whitened codebook is kept
+only at G = G_lim (it lost at every G at 500 rows).

@@ -189,7 +189,7 @@ for c in range(K):
         dm = np.abs(mu - mu0[:, c]).max(); ds = np.abs(sd - sig0[:, c]).max()
         log(name, pc, seed, "cluster", c, "/", K, "n_c", nc_, "check |mu - gateA| %.2e |sd - gateA| %.2e" % (dm, ds))
 
-np.savez(f"{W}/pass_pc{pc}_s{seed}.npz", names=np.array(names), kinds=np.array(kinds), sid=sid, kid=kid, nc=nc,
+np.savez_compressed(f"{W}/pass_pc{pc}_s{seed}.npz", names=np.array(names), kinds=np.array(kinds), sid=sid, kid=kid, nc=nc,
          hist=hist.reshape(VN, nsets, 6, ZNB), pair_exc=pair_exc, MU=MU, SD=SDc, Mv=Mv, SDv=SDv, top10=top10,
          shell_mu=shell_mu, shell_sd=shell_sd, gcount=gcount, ghist=ghist.reshape(3, nQ, GNB), gmin=gmin,
          sdratio=sdratio, nb_q=nb_q, nb_j=nb_j, nb_row=nb_row, nb_z=nb_z, nb_g=nb_g, tau1=tau1, rank=rk.astype(np.int32),

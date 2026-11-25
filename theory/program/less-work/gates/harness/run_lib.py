@@ -257,18 +257,20 @@ PHASES = dict(plan=11, spread=12, order=25, choice=30, query=15, runcl=13, clust
 
 # ---------------------------------------------------------------- calibration
 class Calib:
-    """A fixed single-thread workload, timed before and after each block: a compute part (f32 matrix products that stay
-    in cache) and a memory part (sums over a 256 MB array, out of cache). The median of 5 repetitions of each, in ms."""
+    """A fixed single-thread workload, timed before and after each pass: a compute part (40 f32 products of 256 x 512
+    by 512 x 512, in cache) and a memory part (two sums over a 256 MB array, out of cache). The minimum of 7
+    repetitions of each, in ms (the minimum tracks a sustained slowdown and ignores a momentary one). `probe` is a
+    short compute-only reading (minimum of 3 x 20 products), taken after every slot of a pass."""
 
     def __init__(self):
         rng = np.random.default_rng(0)
         self.A = rng.standard_normal((256, 512), dtype=np.float32)
         self.B = rng.standard_normal((512, 512), dtype=np.float32)
-        self.M = rng.standard_normal(64 * 1024 * 1024 // 1, dtype=np.float32)  # 256 MB
+        self.M = rng.standard_normal(64 * 1024 * 1024, dtype=np.float32)  # 256 MB
 
     def run(self):
         comp, mem = [], []
-        for _ in range(5):
+        for _ in range(7):
             t = time.perf_counter()
             for _ in range(40):
                 self.A @ self.B
@@ -277,7 +279,16 @@ class Calib:
             for _ in range(2):
                 self.M.sum()
             mem.append(time.perf_counter() - t)
-        return dict(comp_ms=float(np.median(comp)) * 1e3, mem_ms=float(np.median(mem)) * 1e3)
+        return dict(comp_ms=float(np.min(comp)) * 1e3, mem_ms=float(np.min(mem)) * 1e3)
+
+    def probe(self):
+        r = []
+        for _ in range(3):
+            t = time.perf_counter()
+            for _ in range(20):
+                self.A @ self.B
+            r.append(time.perf_counter() - t)
+        return float(np.min(r)) * 1e3
 
 
 def moved(c0, c1):
@@ -285,21 +296,13 @@ def moved(c0, c1):
 
 
 # ---------------------------------------------------------------- timing
-def time_block(ix, data, kinds, grids, warm=200):
-    """One arm, one pass: each kind, each psi of its grid, every test query once; per-query times in ns."""
-    out = {}
-    for kind in kinds:
-        Q, _ = load_queries(data, kind, ix.dim)
-        for q in Q[:warm]:  # pages in, caches warm
-            ix.knn_approx(q, K, 4.5)
-        for psi in grids[kind]:
-            ts = np.empty(len(Q), np.int64)
-            for i, q in enumerate(Q):
-                t = time.perf_counter_ns()
-                ix.knn_approx(q, K, psi)
-                ts[i] = time.perf_counter_ns() - t
-            out[(kind, psi)] = ts
-    return out
+def time_slot(ix, Q, psi):
+    ts = np.empty(len(Q), np.int64)
+    for i, q in enumerate(Q):
+        t = time.perf_counter_ns()
+        ix.knn_approx(q, K, psi)
+        ts[i] = time.perf_counter_ns() - t
+    return ts
 
 
 def time_arms(paths, passes, name, tol, max_redo):
@@ -318,41 +321,58 @@ def time_arms(paths, passes, name, tol, max_redo):
     data = data.pop()
     kinds = kinds_of(data)
     grids = {lb: {k: [r["psi"] for r in info[lb]["kinds"][k]] for k in kinds} for lb in labels}
+    # every arm's files read once into the page cache first (after a restart they are on disk), timed
+    for p in sorted(set(paths)):
+        t0 = time.time()
+        nb = 0
+        for root, _, files in os.walk(p):
+            for f in files:
+                with open(os.path.join(root, f), "rb") as fh:
+                    while True:
+                        b = fh.read(1 << 24)
+                        if not b:
+                            break
+                        nb += len(b)
+        log(f"read {nb / 1e9:.2f} GB of {os.path.basename(p)} into the page cache in {time.time() - t0:.0f}s")
+    ixs = {lb: open_index(p) for lb, p in zip(labels, paths)}  # every arm open for the whole session
+    Qs = {kind: load_queries(data, kind, next(iter(ixs.values())).dim)[0] for kind in kinds}
     cal = Calib()
     cal.run()
     ref = cal.run()
     rec = dict(name=name, arms=labels, paths=paths, data=data, kinds=kinds, passes=[], discarded=[], calib_ref=ref,
-               tol=tol, note="absolute times: this machine (shared 4-core VM, Xeon 2.1 GHz), one thread pinned to core 3")
+               tol=tol, design="slot-interleaved: for each kind and psi, every arm in turn (order rotated each pass)",
+               note="absolute times: this machine (shared 4-core VM, Xeon 2.1 GHz), one thread pinned to core 3")
     store = {}
     done, tries = 0, 0
     with Lock(TIME_LOCK):
         while done < passes and tries < passes + max_redo:
             tries += 1
-            # arms interleaved, the order rotated each pass (A B C, B C A, ...)
+            # arms interleaved slot by slot (A B C for each kind and psi), the order rotated each pass
             order = labels[done % len(labels):] + labels[:done % len(labels)]
-            pas = dict(order=order, blocks={}, ok=True)
-            res = {}
-            for lb in order:
-                wait_free(BUILD_LOCK, "a build")
-                c0 = cal.run()
-                ix = open_index(paths[labels.index(lb)])
-                t0 = time.time()
-                res[lb] = time_block(ix, data, kinds, grids[lb])
-                del ix
-                c1 = cal.run()
-                mv = moved(c0, c1)
-                drift = moved(ref, c1)
-                load = os.getloadavg()[0]
-                pas["blocks"][lb] = dict(calib_before=c0, calib_after=c1, moved=mv, from_ref=drift, s=time.time() - t0, load1=load)
-                log(f"pass {done + 1} (try {tries}) {lb}: {time.time() - t0:.0f}s, calibration moved {mv * 100:.1f}%, "
-                    f"{drift * 100:.1f}% from the session's reference, load {load:.2f}")
-                if mv > tol:
-                    pas["ok"] = False
+            c0 = cal.run()
+            t0 = time.time()
+            res, probes = {}, []
+            for kind in kinds:
+                for lb in order:  # warm-up of each arm on this kind
+                    for q in Qs[kind][:200]:
+                        ixs[lb].knn_approx(q, K, 4.5)
+                psis = sorted(set().union(*[grids[lb][kind] for lb in labels]))
+                for psi in psis:
+                    for lb in order:
+                        if psi in grids[lb][kind]:
+                            res[(lb, kind, psi)] = time_slot(ixs[lb], Qs[kind], psi)
+                    probes.append(cal.probe())
+            c1 = cal.run()
+            mv, drift = moved(c0, c1), moved(ref, c1)
+            pr = np.array(probes)
+            pas = dict(order=order, calib_before=c0, calib_after=c1, moved=mv, from_ref=drift, s=time.time() - t0,
+                       probes_ms=probes, probe_spread=float(pr.max() / pr.min() - 1), load1=os.getloadavg()[0], ok=mv <= tol)
+            log(f"pass {done + 1} (try {tries}): {pas['s']:.0f}s, calibration moved {mv * 100:.1f}% "
+                f"({drift * 100:.1f}% from the session's reference); probes within the pass spread {pas['probe_spread'] * 100:.1f}%")
             if pas["ok"]:
                 done += 1
-                for lb in labels:
-                    for (kind, psi), ts in res[lb].items():
-                        store.setdefault((lb, kind, psi), []).append(ts)
+                for key, ts in res.items():
+                    store.setdefault(key, []).append(ts)
                 rec["passes"].append(pas)
             else:
                 log("pass discarded: the calibration moved by more than", tol)
@@ -457,8 +477,8 @@ def main():
     t.add_argument("idx", nargs="+")
     t.add_argument("--passes", type=int, default=3)
     t.add_argument("--out", required=True)
-    t.add_argument("--tol", type=float, default=0.03)
-    t.add_argument("--max-redo", type=int, default=3)
+    t.add_argument("--tol", type=float, default=0.05)
+    t.add_argument("--max-redo", type=int, default=4)
     t.add_argument("--baseline", default=None)
     s = sub.add_parser("summary")
     s.add_argument("timing")

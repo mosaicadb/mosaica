@@ -6,8 +6,9 @@
 #     -> predicted time of that reader / predicted time of the library's pc2000 build at recall 0.95 on text queries
 #
 # counts (means per query): "centres" centres scored (the library scores all K), "clusters" clusters read,
-# "rows" rows touched (scored at the first level), "vectors" stored (full) vectors read. A missing "vectors" is
-# filled from "rows" at the baseline's own ratio vectors/rows (say so when quoting). The model is per dataset (the
+# "rows" rows touched (scored at the first level), "vectors" stored (full) vectors read, "groups" groups (local
+# bases, 8 on LAION) set up. A missing "vectors" is filled from "rows" at the baseline's own ratio vectors/rows, a
+# missing "groups" with the baseline's own (say so when quoting). The model is per dataset (the
 # constants scale with the dimension); the dataset is the baseline's.
 #
 #   python3 timing.py fit        refit model.json from WORK/timings/*.json (leave-out errors printed)
@@ -22,7 +23,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL = os.path.join(HERE, "model.json")
 WORK = "/home/user/liminal-data/work/harness"
-TERMS = ["centres", "clusters", "rows", "vectors"]
+TERMS = ["centres", "clusters", "rows", "vectors", "groups"]
 
 
 def _model():
@@ -48,6 +49,8 @@ def relative(counts, baseline, data=None):
     c = dict(counts)
     if "vectors" not in c:
         c["vectors"] = c["rows"] * b["vectors"] / b["rows"]
+    if "groups" not in c:  # groups (local bases) set up: the baseline's own, unless the reader says otherwise
+        c["groups"] = b["groups"]
     for t in TERMS:
         if t not in c:
             raise KeyError(f"counts need {t!r} (have {sorted(counts)})")
@@ -186,7 +189,7 @@ def main_fit():
                 tim = {t["psi"]: float(np.median(t["mean_ms"])) for t in rec["times"][lb][kind]}
                 for tg in TARGETS:
                     d = dict(centres=cn["K"], clusters=at_recall(rows, "visited", tg), rows=at_recall(rows, "touched", tg),
-                             vectors=at_recall(rows, "full_reads", tg),
+                             vectors=at_recall(rows, "full_reads", tg), groups=at_recall(rows, "groups", tg),
                              ms=at_recall(rows, None, tg, [tim[r["psi"]] for r in rows]))
                     if None in d.values():
                         continue

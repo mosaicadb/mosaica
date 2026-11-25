@@ -83,6 +83,50 @@ Yahoo, seed 0 (`model_m2.py`, `out/tables_m2.md`):
 - The routing-free bound at 31 rows is 6 to 29 times below the flat optimum on yahoo: that is the prize for free
   routing. The nested lazy reader already takes 1.2 to 1.6 times of it under the stream model.
 
+## Test S3 first: is a small cell's exact mean and spread memory of its answers?
+
+For each query, every cell holding a of its true ten gets its mean and spread recomputed without those a rows (exact
+truth scores); cells are re-ranked [measured; `extras.py`, yahoo seed 0, nested cells, 1,000 item queries].
+
+| rows/cell | recall | μ: exact → leave-out (ratio) | μ+ψσ: exact → leave-out (ratio) | shift of an answer cell's key, in sd of μ_cell − μ_parent (mean, median) |
+|---|---|---|---|---|
+| 31 | 0.9 | 2,368 → 3,150 (1.33) | 951 → 2,801 (2.94) | 0.31, 0.22 |
+| 31 | 0.95 | 5,784 → 7,735 (1.34) | 1,774 → 6,775 (3.82) | 0.31, 0.22 |
+| 62 | 0.9 | 3,430 → 3,993 (1.16) | 1,620 → 3,401 (2.10) | 0.21, 0.15 |
+| 125 | 0.9 | 4,850 → 5,272 (1.09) | 2,819 → 4,407 (1.56) | 0.13, 0.10 |
+| 125 | 0.95 | 11,195 → 12,092 (1.08) | 6,035 → 10,548 (1.75) | 0.13, 0.10 |
+| 500 | 0.9 | 9,073 → 9,376 (1.03) | 6,602 → 7,623 (1.15) | 0.07, 0.04 |
+
+**Verdict against S3's bar (fixed before): failed on yahoo** (one of the two corpora it needs; LAION follows): the
+leave-out keys read 1.33 times the rows of the exact means at 31 rows (bar 1.25), and **2.9 to 3.8 times with the
+exact spread**. So most of the spread's worth at small cells is memory of the answer row: with leave-out keys μ+ψσ
+at 31 rows reads 2,801 rows at recall 0.9, barely better than μ alone (3,150), where the exact-key curve said 951.
+The measured shift (0.31 sd at 31 rows, 0.13 at 125, 0.07 at 500) sits at the top of Lemma 2.5's predicted 0.2 to
+0.3 and 0.05 to 0.1. **Measurement 1's μ+ψσ rows at b ≤ 125 are therefore not a prize any index can reach; quote
+the leave-out curve** (being computed for flat and nested cells at every size: `leaveout.py`).
+
+**The leave-out prize curve, yahoo seed 0** [measured; `leaveout.py`, `out/tables_m3_m6.md` T1-LO]: rows read with
+keys that carry no memory of the query's own answers, and in brackets the factor below flat 2,000-row clusters with
+the same kind of key.
+
+| rows/cell | recall | flat μ+ψσ: exact → leave-out | nested μ+ψσ: exact → leave-out | flat μ leave-out | nested μ leave-out |
+|---|---|---|---|---|---|
+| 2,000 | 0.9 | 13,271 → 13,833 | – | 15,894 | – |
+| 500 | 0.9 | 5,088 → 5,830 (2.4×) | 6,602 → 7,623 (1.8×) | 7,387 (2.2×) | 9,376 (1.7×) |
+| 125 | 0.9 | 2,254 → 3,246 (4.3×) | 2,819 → 4,407 (3.1×) | 3,853 (4.1×) | 5,272 (3.0×) |
+| 62 | 0.9 | 1,475 → 2,486 (5.6×) | 1,620 → 3,401 (4.1×) | 2,802 (5.7×) | 3,993 (4.0×) |
+| 31 | 0.9 | 794 → 1,740 (7.9×) | 951 → 2,801 (4.9×) | 1,983 (8.0×) | 3,150 (5.0×) |
+| 31 | 0.95 | 1,624 → 4,143 (6.2×) | 1,774 → 6,775 (3.8×) | 4,643 (6.5×) | 7,735 (3.9×) |
+| 31 | 0.99 | 5,645 → 22,868 (4.3×) | 5,721 → 35,275 (2.8×) | 25,722 (4.7×) | 39,168 (3.1×) |
+
+- **The honest prize at 31 rows on yahoo is 8 times at recall 0.9, 6 at 0.95 and 4.3 at 0.99 (flat cells), not 14
+  to 17.** With leave-out keys the spread adds almost nothing below 125 rows (flat 31: 1,740 against μ's 1,983).
+- **Flat cells beat nested cells by 1.6 times at 31 rows** once memory is removed (1,740 against 2,801), where the
+  exact keys said 1.2. Nested sub-cells inherit their parent's boundary; that costs more than it looked.
+- Exact keys are not wrong for an index that stores each cell's own exact statistics: such an index has the memory.
+  But a 31-row cell's exact spread can only be stored as something about as large as the cell, so for any compact
+  cell description the leave-out curve is the one to plan with.
+
 ## Measurement 6: the exact modes
 
 Rows left undecided by the cluster cut (Proposition 1.7.1) and the key's sorted range (Lemmas 1.7.2 to 1.7.4,

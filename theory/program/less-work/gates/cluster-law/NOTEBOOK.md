@@ -134,3 +134,12 @@ static per-query cluster count, decided before any row is read, that beats every
 to 1.3 times. Since a common shape leaves that rule unchanged except through τ̂ (the cut is ζ_c ≤ γ for every query
 whatever the shape), only per-cluster laws can change it; `orders.py` now also writes the one-price rule for every law
 (`oneprice:<law>`). Rerun for yahoo (`rerun_yahoo.sh`).
+
+**01:15. Container restart.** Every process died (the chains `chain_pass.sh`, `chain_analyse.sh`, `chain_sizes.sh`,
+`rerun_yahoo.sh`, and an `orders.py glove` in flight). Survived and checked whole: the yahoo passes (3 seeds), glove
+passes (seeds 0 and 1), every CSV under `out/`. Lost: nothing finished; glove seed 2's pass, the LAION passes and the
+other sizes had not started. Coordinator's new order: shape and tail source on yahoo and LAION first; then the stop
+and partial reads; then order, dependence, glove. Disk is tight: `pass.py` now writes compressed npz. The other cluster
+sizes are dropped unless time remains. New chain: `chain_after_restart.sh` (log `work/cluster-law/chain_after.log`).
+`shape.py` rerun on yahoo seeds 0–2 together (the seed-0-only CSVs removed so tables do not double count); M1 and M2
+for yahoo written into RESULTS.md.

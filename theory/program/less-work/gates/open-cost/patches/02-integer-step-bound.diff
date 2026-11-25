@@ -1,0 +1,41 @@
+--- a/crates/liminal/src/v2/q.rs
++++ b/crates/liminal/src/v2/q.rs
+@@ -713,7 +713,7 @@
+         let ndl = ix.meta.ndl();
+         let sigma = if self.gtab {
+             let ts: Vec<&GTab> = (0..ndl).map(|l| gq.gtab[l].get_or_init(|| unsafe { group_tab(&gq.wq, &gp.levels[l], &ix.etab) })).collect();
+-            let (s, m) = unsafe { det_spans(&ts, &ix.ctab[ci][..ndl], &gp.levels[..ndl], self.alr) };
++            let (s, m) = det_span_bound(&ts, &ix.ctab[ci][..ndl], &gp.levels[..ndl], self.alr);
+             let units = det_units(&gp.levels[..ndl]);
+             let budget = (256 * IHMAX - 3 * units as i64) as f64;
+             ((s * (1.0 + 1.0 / 512.0) / budget).max(m * (1.0 + 1.0 / 512.0) / 65533.0) as f32).max(1e-30)
+@@ -724,6 +724,29 @@
+     }
+ }
+ 
++/// An upper bound on det_spans' sum and largest of the combined units' ranges, from the group tables' extremes and
++/// the centre tables' largest entries alone: a unit's values are v_e = Tq_e - alpha s theta_e with theta_e in
++/// [0, tmax], so max v - min v <= (tmax(Tq) - tmin(Tq)) + |alpha s| tmax. Reads 6 bytes a unit, not 48. A step from
++/// a larger span is a larger step: every entry still fits 16 bits and the sum of the units' entries the budget
++/// (run_cluster asserts it), and the tables' error terms are computed with the step used, so soundness does not
++/// depend on which span gave it.
++pub fn det_span_bound(gts: &[&GTab], cts: &[CTab], levels: &[LevelPlan], alpha: f32) -> (f64, f64) {
++    let (mut s, mut m) = (0f64, 0f64);
++    for ((gt, ct), lp) in gts.iter().zip(cts).zip(levels) {
++        let mut u = 0;
++        for (p, part) in lp.parts.iter().enumerate() {
++            let am = (alpha as f64 * ct.step[p] as f64).abs();
++            for _ in 0..part.units() {
++                let r = ((gt.tmax[u] as f64 - gt.tmin[u] as f64) + am * ct.tmax[u] as f64) * (1.0 + 1e-6);
++                s += r;
++                m = m.max(r);
++                u += 1;
++            }
++        }
++    }
++    (s, m)
++}
++
+ /// f32 dot product (four 16-lane accumulators); |result - exact| <= 64 u sum |a_i b_i| for n <= 4096.
+ #[cfg(target_feature = "avx512f")]
+ #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]

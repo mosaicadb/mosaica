@@ -1,0 +1,86 @@
+--- a/crates/liminal/src/v2/q.rs
++++ b/crates/liminal/src/v2/q.rs
+@@ -4032,6 +4032,9 @@
+     qq: Option<f64>,
+     /// the next cluster's coefficients on its order directions when the caller has them (`visit` takes them)
+     pub coef: Option<[f32; super::order::R_MAX]>,
++    /// the next cluster's (ci, running k-th best, q.m, sorted range) when the caller has computed them (the path
++    /// choice prices the index path at that range): `visit` uses them for that cluster at that k-th best
++    pub hint: Option<(usize, f64, f64, (usize, usize, usize, usize))>,
+     pub st: Stats,
+ }
+ 
+@@ -4039,7 +4042,7 @@
+     pub fn new(ix: &'a Index2, pr: &'a Prep2, vis: Option<&'a Vis2>, kk: usize, plan: Plan, st: Stats) -> KnnReader<'a> {
+         assert!(matches!(ix.full, Full2::Real { .. }), "approximate k-NN scores from stored vectors");
+         let top = TopK { kk, h: std::collections::BinaryHeap::with_capacity(kk + 1) };
+-        KnnReader { ix, pr, vis, kk, plan, top, sv: State::default(), rows_in: Vec::new(), pend: Vec::new(), flat: Vec::new(), zcl: Vec::new(), z: (0.0, 0.0, 0.0), width: None, qq: None, coef: None, st }
++        KnnReader { ix, pr, vis, kk, plan, top, sv: State::default(), rows_in: Vec::new(), pend: Vec::new(), flat: Vec::new(), zcl: Vec::new(), z: (0.0, 0.0, 0.0), width: None, qq: None, coef: None, hint: None, st }
+     }
+ 
+     /// The reader with each cluster's deterministic levels on the index path read at its level width for `psi` (at
+@@ -4123,6 +4126,7 @@
+     pub fn visit(&mut self, ci: usize, path: KnnPath) {
+         let (ix, pr, vis, kk) = (self.ix, self.pr, self.vis, self.kk);
+         let coef = self.coef.take();
++        let hint = self.hint.take().filter(|h| h.0 == ci);
+         let c = &ix.cl[ci];
+         let nv = vis.map_or(c.r1 - c.r0, |v| v.cl_cnt[ci] as usize);
+         let fits = !self.top.full() && self.top.h.len() + self.flat.len() + nv <= kk;
+@@ -4146,8 +4150,20 @@
+         let t = self.top.kth();
+         self.rows_in.clear();
+         self.pend.clear();
+-        let qm = pr.qm(ix, ci);
+-        let (u0, u1, d0, d1) = if self.top.full() && ix.nukey.is_empty() { sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t) } else { (c.r0, c.r1, c.r0, c.r1) };
++        let qm = match hint {
++            Some(h) => h.2,
++            None => pr.qm(ix, ci),
++        };
++        // the range the caller computed at this same k-th best is this one (sorted_range2 is a function of ci, q.m
++        // and t); at another t it is computed afresh
++        let (u0, u1, d0, d1) = if self.top.full() && ix.nukey.is_empty() {
++            match hint {
++                Some(h) if h.1 == t => h.3,
++                _ => sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t),
++            }
++        } else {
++            (c.r0, c.r1, c.r0, c.r1)
++        };
+         // the key alone takes these in
+         if u0 < d0 || d1 < u1 {
+             match vis {
+--- a/crates/liminal/src/v2/adaptive.rs
++++ b/crates/liminal/src/v2/adaptive.rs
+@@ -838,6 +838,7 @@
+             info.lam_read.push(lam);
+             rd.st.cyc[P_ORDER] += tick() - ts;
+             let tch = tick();
++            let mut hint = None;
+             let (nv, rows, g) = (nv_of(ci), rows_of(ci), ix.cl[ci].g);
+             let direct = m.direct(nv, rows);
+             // the index path, unless it cannot be cheaper: at the rows the sorted range at the running k-th best
+@@ -851,7 +852,14 @@
+                     pr.anc_among(ix, Some(&among));
+                     anchored = true;
+                 }
+-                let c = cut_rows(ix, &pr, vis, ci, pr.qm(ix, ci), kth);
++                // the range at the running k-th best, handed to the visit so that it is not computed twice
++                let qmc = pr.qm(ix, ci);
++                let rg = sorted_range2(ix, ci, &cut_params2(ix, ci, &pr, qmc), kth);
++                hint = Some((ci, kth, qmc, rg));
++                let c = match vis {
++                    None => rg.1 - rg.0,
++                    Some(v) => v.rows.partition_point(|&r| (r as usize) < rg.1) - v.rows.partition_point(|&r| (r as usize) < rg.0),
++                };
+                 (m.index(c, nv, rows), c > 0 && new_group(g))
+             } else {
+                 (m.index(nv, nv, rows) - m.cut_us, new_group(g))
+@@ -885,6 +893,7 @@
+                 rd.visit_z(ci, qm[ci], sg);
+             } else {
+                 rd.coef = coef;
++                rd.hint = hint;
+                 rd.visit(ci, path);
+             }
+         }

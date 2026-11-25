@@ -1,0 +1,469 @@
+dataset,kind,pc,seed,reader,rule,recall,centres_scored,clusters_read,rows_read
+glove,item,2000,0,whole clusters,"fixed count, order: clairvoyant",0.9,592,4.935420743639922,11461.44940117417
+glove,item,2000,0,whole clusters,"fixed count, order: clairvoyant",0.95,592,6.266666666666668,14792.20086666667
+glove,item,2000,0,whole clusters,"fixed count, order: clairvoyant",0.99,592,8.22222222222221,19717.929444444413
+glove,item,2000,0,whole clusters,"fixed count, order: common",0.9,592,22.29411764705884,50523.45082352944
+glove,item,2000,0,whole clusters,"fixed count, order: common",0.95,592,50.49999999999996,111809.47799999992
+glove,item,2000,0,whole clusters,"fixed count, order: common",0.99,592,154.0,324696.105
+glove,item,2000,0,whole clusters,"fixed count, order: mix_key",0.9,592,23.580645161290345,55169.60109677425
+glove,item,2000,0,whole clusters,"fixed count, order: mix_key",0.95,592,54.71428571428572,123517.61885714286
+glove,item,2000,0,whole clusters,"fixed count, order: mix_key",0.99,592,162.5,348006.507
+glove,item,2000,0,whole clusters,"fixed count, order: mix_key_emp",0.9,592,23.600000000000023,55155.52120000005
+glove,item,2000,0,whole clusters,"fixed count, order: mix_key_emp",0.95,592,54.69230769230772,123170.10730769236
+glove,item,2000,0,whole clusters,"fixed count, order: mix_key_emp",0.99,592,163.0,346539.719
+glove,item,2000,0,whole clusters,"fixed count, order: mix_qmetric",0.9,592,27.480000000000025,63825.61840000006
+glove,item,2000,0,whole clusters,"fixed count, order: mix_qmetric",0.95,592,64.72727272727265,144772.81018181803
+glove,item,2000,0,whole clusters,"fixed count, order: mix_qmetric",0.99,592,184.0,392543.029
+glove,item,2000,0,whole clusters,"fixed count, order: mix_qmetric_emp",0.9,592,27.33333333333333,63584.624
+glove,item,2000,0,whole clusters,"fixed count, order: mix_qmetric_emp",0.95,592,63.66666666666654,142694.60233333308
+glove,item,2000,0,whole clusters,"fixed count, order: mix_qmetric_emp",0.99,592,179.0,381588.672
+glove,item,2000,0,whole clusters,"fixed count, order: mupsi",0.9,592,22.514285714285744,51277.46674285721
+glove,item,2000,0,whole clusters,"fixed count, order: mupsi",0.95,592,51.0,114555.467
+glove,item,2000,0,whole clusters,"fixed count, order: mupsi",0.99,592,155.50000000000028,332291.8960000006
+glove,item,2000,0,whole clusters,"fixed count, order: mupsi_ac_key",0.9,592,22.45454545454546,53361.91872727274
+glove,item,2000,0,whole clusters,"fixed count, order: mupsi_ac_key",0.95,592,50.90909090909091,117561.94063636364
+glove,item,2000,0,whole clusters,"fixed count, order: mupsi_ac_key",0.99,592,160.0,346598.764
+glove,item,2000,0,whole clusters,"fixed count, order: mupsi_ac_qmetric",0.9,592,22.218750000000004,53324.37009375001
+glove,item,2000,0,whole clusters,"fixed count, order: mupsi_ac_qmetric",0.95,592,51.36363636363632,118364.400090909
+glove,item,2000,0,whole clusters,"fixed count, order: mupsi_ac_qmetric",0.99,592,161.0,348289.301
+glove,item,2000,0,whole clusters,"fixed count, order: nonpar_fit",0.9,592,20.51515151515152,46255.98236363636
+glove,item,2000,0,whole clusters,"fixed count, order: nonpar_fit",0.95,592,48.727272727272656,104333.80618181804
+glove,item,2000,0,whole clusters,"fixed count, order: nonpar_fit",0.99,592,163.0,326354.25
+glove,item,2000,0,whole clusters,"fixed count, order: normal",0.9,592,22.5,50846.9675
+glove,item,2000,0,whole clusters,"fixed count, order: normal",0.95,592,51.181818181818144,112864.77190909084
+glove,item,2000,0,whole clusters,"fixed count, order: normal",0.99,592,152.66666666666666,321074.785
+glove,item,2000,0,whole clusters,"fixed count, order: scale_fit",0.9,592,24.25000000000001,51850.85925000003
+glove,item,2000,0,whole clusters,"fixed count, order: scale_fit",0.95,592,58.555555555555614,119015.1271111112
+glove,item,2000,0,whole clusters,"fixed count, order: scale_fit",0.99,592,187.0,363636.569
+yahoo,item,2000,0,whole clusters,"fixed count, order: clairvoyant",0.9,339,3.273972602739728,6660.628808219181
+yahoo,item,2000,0,whole clusters,"fixed count, order: clairvoyant",0.95,339,4.403124999999997,8979.343543749994
+yahoo,item,2000,0,whole clusters,"fixed count, order: clairvoyant",0.99,339,6.383720930232549,13053.254941860449
+yahoo,item,2000,0,whole clusters,"fixed count, order: common",0.9,339,6.6623376623376656,13443.135883116887
+yahoo,item,2000,0,whole clusters,"fixed count, order: common",0.95,339,12.803571428571429,25490.926375
+yahoo,item,2000,0,whole clusters,"fixed count, order: common",0.99,339,48.0,94260.979
+yahoo,item,2000,0,whole clusters,"fixed count, order: mix_key",0.9,339,6.579310344827586,13315.943420689651
+yahoo,item,2000,0,whole clusters,"fixed count, order: mix_key",0.95,339,12.59259259259258,25130.93837037035
+yahoo,item,2000,0,whole clusters,"fixed count, order: mix_key",0.99,339,47.8,93987.8692
+yahoo,item,2000,0,whole clusters,"fixed count, order: mix_key_emp",0.9,339,6.6415094339622645,13404.383471698116
+yahoo,item,2000,0,whole clusters,"fixed count, order: mix_key_emp",0.95,339,12.796610169491515,25471.479966101677
+yahoo,item,2000,0,whole clusters,"fixed count, order: mix_key_emp",0.99,339,47.6,93445.5014
+yahoo,item,2000,0,whole clusters,"fixed count, order: mix_qmetric",0.9,339,6.601307189542487,13377.318065359485
+yahoo,item,2000,0,whole clusters,"fixed count, order: mix_qmetric",0.95,339,12.774999999999975,25531.728874999957
+yahoo,item,2000,0,whole clusters,"fixed count, order: mix_qmetric",0.99,339,48.20000000000018,95093.70220000036
+yahoo,item,2000,0,whole clusters,"fixed count, order: mix_qmetric_emp",0.9,339,6.604166666666666,13345.362166666666
+yahoo,item,2000,0,whole clusters,"fixed count, order: mix_qmetric_emp",0.95,339,12.901960784313694,25717.41031372543
+yahoo,item,2000,0,whole clusters,"fixed count, order: mix_qmetric_emp",0.99,339,47.0,92462.418
+yahoo,item,2000,0,whole clusters,"fixed count, order: mupsi",0.9,339,6.579617834394902,13348.706821656047
+yahoo,item,2000,0,whole clusters,"fixed count, order: mupsi",0.95,339,12.399999999999986,24935.90639999997
+yahoo,item,2000,0,whole clusters,"fixed count, order: mupsi",0.99,339,47.5,93894.742
+yahoo,item,2000,0,whole clusters,"fixed count, order: mupsi_ac_key",0.9,339,6.625000000000002,13446.874500000004
+yahoo,item,2000,0,whole clusters,"fixed count, order: mupsi_ac_key",0.95,339,12.392156862745075,24917.766431372507
+yahoo,item,2000,0,whole clusters,"fixed count, order: mupsi_ac_key",0.99,339,51.33333333333358,102085.28833333382
+yahoo,item,2000,0,whole clusters,"fixed count, order: mupsi_ac_qmetric",0.9,339,6.590604026845636,13374.45706040268
+yahoo,item,2000,0,whole clusters,"fixed count, order: mupsi_ac_qmetric",0.95,339,12.36538461538462,24879.773442307694
+yahoo,item,2000,0,whole clusters,"fixed count, order: mupsi_ac_qmetric",0.99,339,51.6,102603.0958
+yahoo,item,2000,0,whole clusters,"fixed count, order: nonpar_fit",0.9,339,6.529761904761905,13214.202970238097
+yahoo,item,2000,0,whole clusters,"fixed count, order: nonpar_fit",0.95,339,12.558139534883704,25025.13511627904
+yahoo,item,2000,0,whole clusters,"fixed count, order: nonpar_fit",0.99,339,49.333333333333336,97153.85333333332
+yahoo,item,2000,0,whole clusters,"fixed count, order: normal",0.9,339,6.6,13358.3922
+yahoo,item,2000,0,whole clusters,"fixed count, order: normal",0.95,339,12.47999999999998,24909.55727999996
+yahoo,item,2000,0,whole clusters,"fixed count, order: normal",0.99,339,47.0,92389.141
+yahoo,item,2000,0,whole clusters,one price: common,0.9,339,5.188,10447.393
+yahoo,item,2000,0,whole clusters,one price: common,0.95,339,9.624,19095.085
+yahoo,item,2000,0,whole clusters,one price: common,0.99,339,30.968,60593.344
+yahoo,item,2000,0,whole clusters,one price: mix_key,0.9,339,5.105,10362.612
+yahoo,item,2000,0,whole clusters,one price: mix_key,0.95,339,9.346,18600.876
+yahoo,item,2000,0,whole clusters,one price: mix_key,0.99,339,28.885,56685.433
+yahoo,item,2000,0,whole clusters,one price: mix_key_emp,0.9,339,5.239,10545.521
+yahoo,item,2000,0,whole clusters,one price: mix_key_emp,0.95,339,9.712,19257.149
+yahoo,item,2000,0,whole clusters,one price: mix_key_emp,0.99,339,30.396,59594.834
+yahoo,item,2000,0,whole clusters,one price: mix_qmetric,0.9,339,5.113,10393.003
+yahoo,item,2000,0,whole clusters,one price: mix_qmetric,0.95,339,9.396,18751.383
+yahoo,item,2000,0,whole clusters,one price: mix_qmetric,0.99,339,28.765,56611.422
+yahoo,item,2000,0,whole clusters,one price: mix_qmetric_emp,0.9,339,5.242,10566.744
+yahoo,item,2000,0,whole clusters,one price: mix_qmetric_emp,0.95,339,9.758,19381.97
+yahoo,item,2000,0,whole clusters,one price: mix_qmetric_emp,0.99,339,30.238,59369.166
+yahoo,item,2000,0,whole clusters,one price: nonpar_fit,0.9,339,5.14,10375.759
+yahoo,item,2000,0,whole clusters,one price: nonpar_fit,0.95,339,9.331,18653.351
+yahoo,item,2000,0,whole clusters,one price: nonpar_fit,0.99,339,30.18,59373.833
+yahoo,item,2000,0,whole clusters,one price: normal,0.9,339,5.061,10279.729
+yahoo,item,2000,0,whole clusters,one price: normal,0.95,339,9.101,18183.839
+yahoo,item,2000,0,whole clusters,one price: normal,0.99,339,29.412,57675.565
+yahoo,item,2000,0,whole clusters,one price: scale_fit,0.9,339,5.116,10406.549
+yahoo,item,2000,0,whole clusters,one price: scale_fit,0.95,339,9.271,18557.712
+yahoo,item,2000,0,whole clusters,one price: scale_fit,0.99,339,29.523,58079.966
+yahoo,item,2000,0,whole clusters,"fixed count, order: scale_fit",0.9,339,6.462857142857144,13117.304731428574
+yahoo,item,2000,0,whole clusters,"fixed count, order: scale_fit",0.95,339,12.26315789473681,24537.99115789468
+yahoo,item,2000,0,whole clusters,"fixed count, order: scale_fit",0.99,339,46.5,91648.7275
+yahoo,item,2000,1,whole clusters,"fixed count, order: clairvoyant",0.9,339,3.2080808080808083,6624.421804040405
+yahoo,item,2000,1,whole clusters,"fixed count, order: clairvoyant",0.95,339,4.368600682593857,9044.022180887372
+yahoo,item,2000,1,whole clusters,"fixed count, order: clairvoyant",0.99,339,6.420454545454543,13318.247602272722
+yahoo,item,2000,1,whole clusters,"fixed count, order: common",0.9,339,6.824675324675329,14007.070064935073
+yahoo,item,2000,1,whole clusters,"fixed count, order: common",0.95,339,13.69230769230767,27502.87538461534
+yahoo,item,2000,1,whole clusters,"fixed count, order: common",0.99,339,50.33333333333358,99172.01066666712
+yahoo,item,2000,1,whole clusters,"fixed count, order: mix_key",0.9,339,6.916167664670661,14118.355455089826
+yahoo,item,2000,1,whole clusters,"fixed count, order: mix_key",0.95,339,13.71428571428571,27577.28514285713
+yahoo,item,2000,1,whole clusters,"fixed count, order: mix_key",0.99,339,47.75,94106.23175
+yahoo,item,2000,1,whole clusters,"fixed count, order: mix_key_emp",0.9,339,6.838709677419353,14031.449774193545
+yahoo,item,2000,1,whole clusters,"fixed count, order: mix_key_emp",0.95,339,13.767441860465109,27638.83558139533
+yahoo,item,2000,1,whole clusters,"fixed count, order: mix_key_emp",0.99,339,49.39999999999991,97298.66059999984
+yahoo,item,2000,1,whole clusters,"fixed count, order: mix_qmetric",0.9,339,6.899371069182394,14140.4536855346
+yahoo,item,2000,1,whole clusters,"fixed count, order: mix_qmetric",0.95,339,13.69999999999997,27594.09799999994
+yahoo,item,2000,1,whole clusters,"fixed count, order: mix_qmetric",0.99,339,49.0,96664.293
+yahoo,item,2000,1,whole clusters,"fixed count, order: mix_qmetric_emp",0.9,339,6.840000000000008,14036.998600000015
+yahoo,item,2000,1,whole clusters,"fixed count, order: mix_qmetric_emp",0.95,339,13.84615384615383,27821.08153846151
+yahoo,item,2000,1,whole clusters,"fixed count, order: mix_qmetric_emp",0.99,339,49.75,98051.3565
+yahoo,item,2000,1,whole clusters,"fixed count, order: mupsi",0.9,339,6.910256410256412,14192.03802564103
+yahoo,item,2000,1,whole clusters,"fixed count, order: mupsi",0.95,339,13.735294117647028,27674.70747058817
+yahoo,item,2000,1,whole clusters,"fixed count, order: mupsi",0.99,339,49.16666666666682,97734.09450000033
+yahoo,item,2000,1,whole clusters,"fixed count, order: mupsi_ac_key",0.9,339,6.874251497005983,14110.660958083825
+yahoo,item,2000,1,whole clusters,"fixed count, order: mupsi_ac_key",0.95,339,13.4642857142857,27346.617964285684
+yahoo,item,2000,1,whole clusters,"fixed count, order: mupsi_ac_key",0.99,339,49.0,97397.008
+yahoo,item,2000,1,whole clusters,"fixed count, order: mupsi_ac_qmetric",0.9,339,6.939597315436242,14237.499187919464
+yahoo,item,2000,1,whole clusters,"fixed count, order: mupsi_ac_qmetric",0.95,339,13.428571428571416,27276.96114285712
+yahoo,item,2000,1,whole clusters,"fixed count, order: mupsi_ac_qmetric",0.99,339,49.0,97395.007
+yahoo,item,2000,1,whole clusters,"fixed count, order: nonpar_fit",0.9,339,6.798449612403104,13939.955232558146
+yahoo,item,2000,1,whole clusters,"fixed count, order: nonpar_fit",0.95,339,13.346938775510187,26861.14493877548
+yahoo,item,2000,1,whole clusters,"fixed count, order: nonpar_fit",0.99,339,46.16666666666682,91319.99233333363
+yahoo,item,2000,1,whole clusters,"fixed count, order: normal",0.9,339,6.870129870129877,14073.001831168844
+yahoo,item,2000,1,whole clusters,"fixed count, order: normal",0.95,339,13.697674418604633,27503.853976744147
+yahoo,item,2000,1,whole clusters,"fixed count, order: normal",0.99,339,49.0,96606.218
+yahoo,item,2000,1,whole clusters,one price: common,0.9,339,5.428,11072.065
+yahoo,item,2000,1,whole clusters,one price: common,0.95,339,10.224,20564.299
+yahoo,item,2000,1,whole clusters,one price: common,0.99,339,32.268,63866.027
+yahoo,item,2000,1,whole clusters,one price: mix_key,0.9,339,5.32,10882.429
+yahoo,item,2000,1,whole clusters,one price: mix_key,0.95,339,10.008,20160.896
+yahoo,item,2000,1,whole clusters,one price: mix_key,0.99,339,31.879,63133.678
+yahoo,item,2000,1,whole clusters,one price: mix_key_emp,0.9,339,5.49,11188.704
+yahoo,item,2000,1,whole clusters,one price: mix_key_emp,0.95,339,10.25,20593.209
+yahoo,item,2000,1,whole clusters,one price: mix_key_emp,0.99,339,32.428,64130.358
+yahoo,item,2000,1,whole clusters,one price: mix_qmetric,0.9,339,5.361,10957.973
+yahoo,item,2000,1,whole clusters,one price: mix_qmetric,0.95,339,10.005,20180.413
+yahoo,item,2000,1,whole clusters,one price: mix_qmetric,0.99,339,31.175,61754.066
+yahoo,item,2000,1,whole clusters,one price: mix_qmetric_emp,0.9,339,5.482,11174.14
+yahoo,item,2000,1,whole clusters,one price: mix_qmetric_emp,0.95,339,10.244,20588.266
+yahoo,item,2000,1,whole clusters,one price: mix_qmetric_emp,0.99,339,32.337,63918.37
+yahoo,item,2000,1,whole clusters,one price: nonpar_fit,0.9,339,5.439,11093.172
+yahoo,item,2000,1,whole clusters,one price: nonpar_fit,0.95,339,10.062,20258.898
+yahoo,item,2000,1,whole clusters,one price: nonpar_fit,0.99,339,30.692,60893.478
+yahoo,item,2000,1,whole clusters,one price: normal,0.9,339,5.323,10899.44
+yahoo,item,2000,1,whole clusters,one price: normal,0.95,339,9.975,20116.599
+yahoo,item,2000,1,whole clusters,one price: normal,0.99,339,32.25,63945.073
+yahoo,item,2000,1,whole clusters,one price: scale_fit,0.9,339,5.428,11093.981
+yahoo,item,2000,1,whole clusters,one price: scale_fit,0.95,339,9.654,19486.102
+yahoo,item,2000,1,whole clusters,one price: scale_fit,0.99,339,30.996,61488.174
+yahoo,item,2000,1,whole clusters,"fixed count, order: scale_fit",0.9,339,6.687500000000003,13722.974250000005
+yahoo,item,2000,1,whole clusters,"fixed count, order: scale_fit",0.95,339,13.239130434782586,26658.624956521697
+yahoo,item,2000,1,whole clusters,"fixed count, order: scale_fit",0.99,339,46.333333333333336,91475.03566666666
+yahoo,item,2000,2,whole clusters,"fixed count, order: clairvoyant",0.9,339,3.299802761341223,6774.652384615385
+yahoo,item,2000,2,whole clusters,"fixed count, order: clairvoyant",0.95,339,4.478547854785477,9245.794425742572
+yahoo,item,2000,2,whole clusters,"fixed count, order: clairvoyant",0.99,339,6.58064516129032,13616.770354838703
+yahoo,item,2000,2,whole clusters,"fixed count, order: common",0.9,339,6.44897959183674,13206.769938775522
+yahoo,item,2000,2,whole clusters,"fixed count, order: common",0.95,339,13.174999999999985,26436.18154999997
+yahoo,item,2000,2,whole clusters,"fixed count, order: common",0.99,339,48.14285714285726,94084.57085714307
+yahoo,item,2000,2,whole clusters,"fixed count, order: mix_key",0.9,339,6.513513513513519,13369.511270270285
+yahoo,item,2000,2,whole clusters,"fixed count, order: mix_key",0.95,339,13.230769230769228,26600.11699999999
+yahoo,item,2000,2,whole clusters,"fixed count, order: mix_key",0.99,339,47.85714285714285,93701.32428571428
+yahoo,item,2000,2,whole clusters,"fixed count, order: mix_key_emp",0.9,339,6.468085106382982,13240.504765957454
+yahoo,item,2000,2,whole clusters,"fixed count, order: mix_key_emp",0.95,339,13.142857142857157,26379.1925714286
+yahoo,item,2000,2,whole clusters,"fixed count, order: mix_key_emp",0.99,339,48.375,94571.9585
+yahoo,item,2000,2,whole clusters,"fixed count, order: mix_qmetric",0.9,339,6.549668874172191,13451.78769536425
+yahoo,item,2000,2,whole clusters,"fixed count, order: mix_qmetric",0.95,339,13.186046511627888,26560.65574418601
+yahoo,item,2000,2,whole clusters,"fixed count, order: mix_qmetric",0.99,339,48.0,94228.837
+yahoo,item,2000,2,whole clusters,"fixed count, order: mix_qmetric_emp",0.9,339,6.467105263157898,13254.20809210527
+yahoo,item,2000,2,whole clusters,"fixed count, order: mix_qmetric_emp",0.95,339,13.21428571428572,26559.422285714296
+yahoo,item,2000,2,whole clusters,"fixed count, order: mix_qmetric_emp",0.99,339,46.83333333333336,91703.9413333334
+yahoo,item,2000,2,whole clusters,"fixed count, order: mupsi",0.9,339,6.430656934306568,13176.797664233574
+yahoo,item,2000,2,whole clusters,"fixed count, order: mupsi",0.95,339,13.0,26171.853
+yahoo,item,2000,2,whole clusters,"fixed count, order: mupsi",0.99,339,47.33333333333358,93061.07200000048
+yahoo,item,2000,2,whole clusters,"fixed count, order: mupsi_ac_key",0.9,339,6.48299319727891,13323.97176190476
+yahoo,item,2000,2,whole clusters,"fixed count, order: mupsi_ac_key",0.95,339,13.157894736842088,26482.451947368383
+yahoo,item,2000,2,whole clusters,"fixed count, order: mupsi_ac_key",0.99,339,47.0,92388.334
+yahoo,item,2000,2,whole clusters,"fixed count, order: mupsi_ac_qmetric",0.9,339,6.4933333333333305,13349.704999999994
+yahoo,item,2000,2,whole clusters,"fixed count, order: mupsi_ac_qmetric",0.95,339,13.11111111111112,26476.74000000002
+yahoo,item,2000,2,whole clusters,"fixed count, order: mupsi_ac_qmetric",0.99,339,48.0,94416.116
+yahoo,item,2000,2,whole clusters,"fixed count, order: nonpar_fit",0.9,339,6.420289855072465,13186.589202898553
+yahoo,item,2000,2,whole clusters,"fixed count, order: nonpar_fit",0.95,339,12.794871794871812,25768.227512820547
+yahoo,item,2000,2,whole clusters,"fixed count, order: nonpar_fit",0.99,339,46.33333333333358,91189.46033333382
+yahoo,item,2000,2,whole clusters,"fixed count, order: normal",0.9,339,6.445205479452056,13170.380650684936
+yahoo,item,2000,2,whole clusters,"fixed count, order: normal",0.95,339,13.065217391304342,26264.608260869554
+yahoo,item,2000,2,whole clusters,"fixed count, order: normal",0.99,339,48.0,93774.74
+yahoo,item,2000,2,whole clusters,"fixed count, order: scale_fit",0.9,339,6.476821192052979,13332.594370860925
+yahoo,item,2000,2,whole clusters,"fixed count, order: scale_fit",0.95,339,12.799999999999994,25809.26699999999
+yahoo,item,2000,2,whole clusters,"fixed count, order: scale_fit",0.99,339,46.0,90320.994
+glove,item,2000,0,whole clusters,fixed count,0.9,592,22.049999999999997,50902.87174999999
+glove,item,2000,0,whole clusters,per-query oracle (LP),0.9,592,8.816999999998481,20499.15999999544
+glove,item,2000,0,whole clusters,each query >= r,0.9,592,21.217,46765.979
+glove,item,2000,0,whole clusters,fixed count,0.95,592,51.0,114555.467
+glove,item,2000,0,whole clusters,per-query oracle (LP),0.95,592,15.037999999993524,34017.744999985895
+glove,item,2000,0,whole clusters,each query >= r,0.95,592,46.135,98872.895
+glove,item,2000,0,whole clusters,fixed count,0.99,592,155.50000000000028,332291.8960000006
+glove,item,2000,0,whole clusters,per-query oracle (LP),0.99,592,30.166999999969992,66281.51699993784
+glove,item,2000,0,whole clusters,each query >= r,0.99,592,46.135,98872.895
+glove,item,2000,0,whole clusters,expected unread: normal,0.9,592,38.8256315789474,85974.54523157902
+glove,item,2000,0,whole clusters,expected unread: normal,0.95,592,77.7620625,167324.2011875
+glove,item,2000,0,whole clusters,expected unread: normal,0.99,592,206.17125000000075,428097.4095000015
+glove,item,2000,0,whole clusters,expected unread: common,0.9,592,53.38832000000006,116171.47512800012
+glove,item,2000,0,whole clusters,expected unread: common,0.95,592,111.0492835820895,235818.67837313423
+glove,item,2000,0,whole clusters,expected unread: common,0.99,592,286.991,590491.957
+glove,item,2000,0,whole clusters,expected unread: mix_key,0.9,592,42.93279787234045,94894.22428723409
+glove,item,2000,0,whole clusters,expected unread: mix_key,0.95,592,83.7108333333331,180039.36961111063
+glove,item,2000,0,whole clusters,expected unread: mix_key,0.99,592,216.53359999999967,449413.95559999946
+glove,item,2000,0,whole clusters,expected unread: mix_key_emp,0.9,592,51.100689320388334,111740.2644951456
+glove,item,2000,0,whole clusters,expected unread: mix_key_emp,0.95,592,103.17844615384604,219885.95855384597
+glove,item,2000,0,whole clusters,expected unread: mix_key_emp,0.99,592,277.5703333333337,571793.4420000007
+glove,item,2000,0,whole clusters,expected unread: mix_qmetric,0.9,592,60.93821052631587,132354.2141578949
+glove,item,2000,0,whole clusters,expected unread: mix_qmetric,0.95,592,114.15645454545452,242512.49105454545
+glove,item,2000,0,whole clusters,expected unread: mix_qmetric,0.99,592,255.7040909090909,527773.4664545454
+glove,item,2000,0,whole clusters,expected unread: mix_qmetric_emp,0.9,592,60.78190265486733,132017.49212389396
+glove,item,2000,0,whole clusters,expected unread: mix_qmetric_emp,0.95,592,115.17951388888866,244687.1734027773
+glove,item,2000,0,whole clusters,expected unread: mix_qmetric_emp,0.99,592,264.0234374999998,544672.3111249995
+glove,item,2000,0,whole clusters,expected unread: scale_fit,0.9,592,56.296978723404266,121185.60680851068
+glove,item,2000,0,whole clusters,expected unread: scale_fit,0.95,592,117.79012500000005,248261.5251250001
+glove,item,2000,0,whole clusters,expected unread: scale_fit,0.99,592,282.4977499999995,579970.851499999
+glove,item,2000,0,whole clusters,expected unread: nonpar_fit,0.9,592,56.43635937499996,121953.5121640624
+glove,item,2000,0,whole clusters,expected unread: nonpar_fit,0.95,592,117.70644444444429,248600.63088888853
+glove,item,2000,0,whole clusters,expected unread: nonpar_fit,0.99,592,287.2991428571426,589930.0991428568
+glove,item,2000,0,whole clusters,expected unread: stopfit,0.9,592,36.351875,80756.57425
+glove,item,2000,0,whole clusters,expected unread: stopfit,0.95,592,82.14432692307687,176339.43015384607
+glove,item,2000,0,whole clusters,expected unread: stopfit,0.99,592,231.45233333333368,479051.8900000007
+glove,item,2000,0,whole clusters,expected unread: oracle_pairs,0.9,592,18.087411764705887,40121.61730929792
+glove,item,2000,0,whole clusters,expected unread: oracle_pairs,0.95,592,28.34950382848393,61769.20973047475
+glove,item,2000,0,whole clusters,expected unread: oracle_pairs,0.99,592,42.625154670750376,91555.00391117916
+glove,item,2000,0,whole clusters,expected unread: built_psi,0.9,592,20.736569920844325,47739.74019788917
+glove,item,2000,0,whole clusters,expected unread: built_psi,0.95,592,46.899342465753385,103698.40270776248
+glove,item,2000,0,whole clusters,expected unread: built_psi,0.99,592,154.06895238095242,323383.8878095239
+yahoo,item,2000,0,whole clusters,fixed count,0.9,339,6.512820512820511,13270.767846153843
+yahoo,item,2000,0,whole clusters,per-query oracle (LP),0.9,339,3.3329999999997684,6816.479999999492
+yahoo,item,2000,0,whole clusters,each query >= r,0.9,339,7.098,14182.581
+yahoo,item,2000,0,whole clusters,fixed count,0.95,339,12.399999999999986,24935.90639999997
+yahoo,item,2000,0,whole clusters,per-query oracle (LP),0.95,339,4.971999999998917,10069.850499998198
+yahoo,item,2000,0,whole clusters,each query >= r,0.95,339,14.711,29172.839
+yahoo,item,2000,0,whole clusters,fixed count,0.99,339,49.0,97024.772
+yahoo,item,2000,0,whole clusters,per-query oracle (LP),0.99,339,9.258999999993067,18583.02849998624
+yahoo,item,2000,0,whole clusters,each query >= r,0.99,339,14.711,29172.839
+yahoo,item,2000,0,whole clusters,expected unread: normal,0.9,339,6.598891891891892,13414.658054054054
+yahoo,item,2000,0,whole clusters,expected unread: normal,0.95,339,12.970333333333327,25998.672749999987
+yahoo,item,2000,0,whole clusters,expected unread: normal,0.99,339,43.269,85541.28725
+yahoo,item,2000,0,whole clusters,expected unread: common,0.9,339,9.85406666666667,19829.308066666672
+yahoo,item,2000,0,whole clusters,expected unread: common,0.95,339,18.04885294117646,35974.13604411762
+yahoo,item,2000,0,whole clusters,expected unread: common,0.99,339,52.40892000000005,103545.5296800001
+yahoo,item,2000,0,whole clusters,expected unread: mix_key,0.9,339,6.752499999999997,13732.606999999996
+yahoo,item,2000,0,whole clusters,expected unread: mix_key,0.95,339,12.952227272727256,25983.00959090906
+yahoo,item,2000,0,whole clusters,expected unread: mix_key,0.99,339,43.06950000000028,85167.71500000053
+yahoo,item,2000,0,whole clusters,expected unread: mix_key_emp,0.9,339,9.7311512605042,19591.47324369748
+yahoo,item,2000,0,whole clusters,expected unread: mix_key_emp,0.95,339,17.734219512195114,35375.67680487803
+yahoo,item,2000,0,whole clusters,expected unread: mix_key_emp,0.99,339,52.13299999999993,103006.83866666652
+yahoo,item,2000,0,whole clusters,expected unread: mix_qmetric,0.9,339,7.079883720930239,14406.34839534885
+yahoo,item,2000,0,whole clusters,expected unread: mix_qmetric,0.95,339,13.046032258064502,26206.742645161263
+yahoo,item,2000,0,whole clusters,expected unread: mix_qmetric,0.99,339,43.133,85349.926
+yahoo,item,2000,0,whole clusters,expected unread: mix_qmetric_emp,0.9,339,9.891293577981656,19908.934018348627
+yahoo,item,2000,0,whole clusters,expected unread: mix_qmetric_emp,0.95,339,18.275543478260865,36433.82608695651
+yahoo,item,2000,0,whole clusters,expected unread: mix_qmetric_emp,0.99,339,52.74186956521724,104210.92413043448
+yahoo,item,2000,0,whole clusters,expected unread: scale_fit,0.9,339,9.990083333333333,20091.648249999995
+yahoo,item,2000,0,whole clusters,expected unread: scale_fit,0.95,339,18.17946835443037,36235.91162025314
+yahoo,item,2000,0,whole clusters,expected unread: scale_fit,0.99,339,52.94834782608699,104649.03060869571
+yahoo,item,2000,0,whole clusters,expected unread: nonpar_fit,0.9,339,9.838209523809525,19791.46249523809
+yahoo,item,2000,0,whole clusters,expected unread: nonpar_fit,0.95,339,17.98162337662336,35843.10758441555
+yahoo,item,2000,0,whole clusters,expected unread: nonpar_fit,0.99,339,52.82518181818183,104383.54550000002
+yahoo,item,2000,0,whole clusters,expected unread: oracle_pairs,0.9,339,5.470509635974303,10996.92997216274
+yahoo,item,2000,0,whole clusters,expected unread: oracle_pairs,0.95,339,8.794760683760689,17513.246692307705
+yahoo,item,2000,0,whole clusters,expected unread: oracle_pairs,0.99,339,13.527752136752138,26840.92053846154
+yahoo,item,2000,1,whole clusters,fixed count,0.9,339,6.910256410256412,14192.03802564103
+yahoo,item,2000,1,whole clusters,per-query oracle (LP),0.9,339,3.438999999999757,7125.44299999939
+yahoo,item,2000,1,whole clusters,each query >= r,0.9,339,7.3,14733.994
+yahoo,item,2000,1,whole clusters,fixed count,0.95,339,13.735294117647028,27674.70747058817
+yahoo,item,2000,1,whole clusters,per-query oracle (LP),0.95,339,5.282999999999063,10849.1939999978
+yahoo,item,2000,1,whole clusters,each query >= r,0.95,339,15.456,30804.967
+yahoo,item,2000,1,whole clusters,fixed count,0.99,339,48.0,94999.251
+yahoo,item,2000,1,whole clusters,per-query oracle (LP),0.99,339,10.018999999991822,20149.598999986127
+yahoo,item,2000,1,whole clusters,each query >= r,0.99,339,15.456,30804.967
+yahoo,item,2000,1,whole clusters,expected unread: normal,0.9,339,7.071571428571426,14541.23728571428
+yahoo,item,2000,1,whole clusters,expected unread: normal,0.95,339,13.856111111111105,28066.24022222221
+yahoo,item,2000,1,whole clusters,expected unread: normal,0.99,339,40.877000000000194,81412.06533333372
+yahoo,item,2000,1,whole clusters,expected unread: common,0.9,339,9.917627118644065,20265.535983050835
+yahoo,item,2000,1,whole clusters,expected unread: common,0.95,339,18.661012987013,37653.575467532486
+yahoo,item,2000,1,whole clusters,expected unread: common,0.99,339,53.637625000000064,106873.66612500012
+yahoo,item,2000,1,whole clusters,expected unread: mix_key,0.9,339,7.124875000000001,14640.858500000002
+yahoo,item,2000,1,whole clusters,expected unread: mix_key,0.95,339,13.952125000000006,28228.18262500001
+yahoo,item,2000,1,whole clusters,expected unread: mix_key,0.99,339,42.33,84234.362
+yahoo,item,2000,1,whole clusters,expected unread: mix_key_emp,0.9,339,9.774153846153848,19985.33476923077
+yahoo,item,2000,1,whole clusters,expected unread: mix_key_emp,0.95,339,18.49794117647059,37327.24735294118
+yahoo,item,2000,1,whole clusters,expected unread: mix_key_emp,0.99,339,53.145749999999786,105890.54693749956
+yahoo,item,2000,1,whole clusters,expected unread: mix_qmetric,0.9,339,7.265888888888891,14932.218611111117
+yahoo,item,2000,1,whole clusters,expected unread: mix_qmetric,0.95,339,14.213000000000006,28734.32871428573
+yahoo,item,2000,1,whole clusters,expected unread: mix_qmetric,0.99,339,44.241,87960.888
+yahoo,item,2000,1,whole clusters,expected unread: mix_qmetric_emp,0.9,339,9.817934306569349,20049.69138686132
+yahoo,item,2000,1,whole clusters,expected unread: mix_qmetric_emp,0.95,339,18.92503030303029,38145.40703030301
+yahoo,item,2000,1,whole clusters,expected unread: mix_qmetric_emp,0.99,339,54.323666666666725,108212.99050000012
+yahoo,item,2000,1,whole clusters,expected unread: scale_fit,0.9,339,10.00166666666667,20419.49166666668
+yahoo,item,2000,1,whole clusters,expected unread: scale_fit,0.95,339,18.739536231884028,37798.78297101443
+yahoo,item,2000,1,whole clusters,expected unread: scale_fit,0.99,339,53.86783333333334,107339.38416666668
+yahoo,item,2000,1,whole clusters,expected unread: nonpar_fit,0.9,339,10.017964601769904,20447.41564601769
+yahoo,item,2000,1,whole clusters,expected unread: nonpar_fit,0.95,339,18.765426666666677,37841.907466666686
+yahoo,item,2000,1,whole clusters,expected unread: nonpar_fit,0.99,339,54.26220000000028,108100.75320000054
+yahoo,item,2000,1,whole clusters,expected unread: oracle_pairs,0.9,339,5.654547916666667,11461.420933333337
+yahoo,item,2000,1,whole clusters,expected unread: oracle_pairs,0.95,339,9.221139116202943,18501.041468085103
+yahoo,item,2000,1,whole clusters,expected unread: oracle_pairs,0.99,339,14.20902782324059,28344.18189361702
+yahoo,item,2000,1,whole clusters,expected unread: built_psi,0.9,339,6.529236559139782,13325.109408602144
+yahoo,item,2000,1,whole clusters,expected unread: built_psi,0.95,339,13.223757281553404,26638.66600970875
+yahoo,item,2000,1,whole clusters,expected unread: built_psi,0.99,339,40.60955555555548,80738.10666666651
+yahoo,item,2000,2,whole clusters,fixed count,0.9,339,6.430656934306568,13176.797664233574
+yahoo,item,2000,2,whole clusters,per-query oracle (LP),0.9,339,3.3129999999997493,6814.598999999451
+yahoo,item,2000,2,whole clusters,each query >= r,0.9,339,7.077,14111.895
+yahoo,item,2000,2,whole clusters,fixed count,0.95,339,13.0,26171.853
+yahoo,item,2000,2,whole clusters,per-query oracle (LP),0.95,339,5.004999999998902,10208.797999997874
+yahoo,item,2000,2,whole clusters,each query >= r,0.95,339,15.12,29880.214
+yahoo,item,2000,2,whole clusters,fixed count,0.99,339,47.66666666666666,93543.95266666666
+yahoo,item,2000,2,whole clusters,per-query oracle (LP),0.99,339,9.434999999993511,18903.918999986763
+yahoo,item,2000,2,whole clusters,each query >= r,0.99,339,15.12,29880.214
+yahoo,item,2000,2,whole clusters,expected unread: normal,0.9,339,6.338750000000003,12923.644000000006
+yahoo,item,2000,2,whole clusters,expected unread: normal,0.95,339,12.875266666666658,25764.03726666665
+yahoo,item,2000,2,whole clusters,expected unread: normal,0.99,339,41.50225,81619.102
+yahoo,item,2000,2,whole clusters,expected unread: common,0.9,339,9.003795454545466,18078.29700000002
+yahoo,item,2000,2,whole clusters,expected unread: common,0.95,339,18.4432580645161,36550.41864516123
+yahoo,item,2000,2,whole clusters,expected unread: common,0.99,339,52.65090909090893,103334.00509090876
+yahoo,item,2000,2,whole clusters,expected unread: mix_key,0.9,339,6.423624999999997,13088.521749999994
+yahoo,item,2000,2,whole clusters,expected unread: mix_key,0.95,339,12.967799999999986,25974.235199999974
+yahoo,item,2000,2,whole clusters,expected unread: mix_key,0.99,339,42.044222222222224,82704.25266666667
+yahoo,item,2000,2,whole clusters,expected unread: mix_key_emp,0.9,339,9.125031250000008,18322.704500000014
+yahoo,item,2000,2,whole clusters,expected unread: mix_key_emp,0.95,339,18.344368421052614,36364.9528596491
+yahoo,item,2000,2,whole clusters,expected unread: mix_key_emp,0.99,339,51.956454545454825,101982.03990909146
+yahoo,item,2000,2,whole clusters,expected unread: mix_qmetric,0.9,339,6.609000000000004,13476.787600000009
+yahoo,item,2000,2,whole clusters,expected unread: mix_qmetric,0.95,339,13.214499999999989,26498.255999999976
+yahoo,item,2000,2,whole clusters,expected unread: mix_qmetric,0.99,339,42.855,84327.36514285713
+yahoo,item,2000,2,whole clusters,expected unread: mix_qmetric_emp,0.9,339,9.200058823529414,18471.34864705883
+yahoo,item,2000,2,whole clusters,expected unread: mix_qmetric_emp,0.95,339,18.626777777777736,36900.62222222214
+yahoo,item,2000,2,whole clusters,expected unread: mix_qmetric_emp,0.99,339,53.58057894736837,105166.50994736834
+yahoo,item,2000,2,whole clusters,expected unread: scale_fit,0.9,339,9.256269841269845,18559.75913492064
+yahoo,item,2000,2,whole clusters,expected unread: scale_fit,0.95,339,18.557156249999974,36769.00523437496
+yahoo,item,2000,2,whole clusters,expected unread: scale_fit,0.99,339,52.84375000000015,103723.63518750027
+yahoo,item,2000,2,whole clusters,expected unread: nonpar_fit,0.9,339,9.241600000000004,18541.71120000001
+yahoo,item,2000,2,whole clusters,expected unread: nonpar_fit,0.95,339,18.45593548387095,36588.26303225803
+yahoo,item,2000,2,whole clusters,expected unread: nonpar_fit,0.99,339,52.08447368421069,102269.88700000032
+yahoo,item,2000,2,whole clusters,expected unread: stopfit,0.9,339,8.272625,16657.7445
+yahoo,item,2000,2,whole clusters,expected unread: stopfit,0.95,339,17.75084745762712,35195.73405084746
+yahoo,item,2000,2,whole clusters,expected unread: stopfit,0.99,339,51.30384210526319,100685.8258947369
+yahoo,item,2000,2,whole clusters,expected unread: oracle_pairs,0.9,339,5.570985714285715,11135.476714285718
+yahoo,item,2000,2,whole clusters,expected unread: oracle_pairs,0.95,339,8.758841567291304,17391.16118909709
+yahoo,item,2000,2,whole clusters,expected unread: oracle_pairs,0.99,339,13.84776831345826,27382.40343781942
+yahoo,item,2000,2,whole clusters,expected unread: built_psi,0.9,339,6.099282758620695,12362.324068965529
+yahoo,item,2000,2,whole clusters,expected unread: built_psi,0.95,339,12.355754716981108,24631.747481132024
+yahoo,item,2000,2,whole clusters,expected unread: built_psi,0.99,339,39.61518181818184,77824.8710454546
+yahoo,item,2000,0,partial: keyshell_exact,psi=4,0.9,2712,,9951.033384615386
+yahoo,item,2000,0,partial: keyshell_exact,psi=4,0.95,2712,,18813.032142857137
+yahoo,item,2000,0,partial: keyshell_exact,psi=5,0.99,2712,,59234.2935
+yahoo,item,2000,0,partial: law_global[key],nan,0.9,339,6.846569620253168,11362.04820253165
+yahoo,item,2000,0,partial: law_global[key],nan,0.95,339,12.625439024390236,20609.11080487804
+yahoo,item,2000,0,partial: law_global[key],nan,0.99,339,45.71752941176465,62762.05741176464
+yahoo,item,2000,0,partial: law_global[p16],nan,0.9,339,11.27896428571429,698.0345803571433
+yahoo,item,2000,0,partial: law_global[p16],nan,0.95,339,18.093841269841263,1545.791904761904
+yahoo,item,2000,0,partial: law_global[p16],nan,0.99,339,49.38641666666662,7463.935499999989
+yahoo,item,2000,0,partial: law_global[qmetric],nan,0.9,339,29.12991282051282,11541.910133333336
+yahoo,item,2000,0,partial: law_global[qmetric],nan,0.95,339,47.529024999999976,19977.67024999999
+yahoo,item,2000,0,partial: law_global[qmetric],nan,0.99,339,108.92107692307698,57885.92830769234
+yahoo,item,2000,0,partial: law_inorder[key],"R=0,gamma=5.0",0.9,339,6.686666666666669,11928.165680000004
+yahoo,item,2000,0,partial: law_inorder[key],"R=0,gamma=5.0",0.95,339,13.827586206896534,20247.002448275845
+yahoo,item,2000,0,partial: law_inorder[p16],"R=0,gamma=4.0",0.9,339,8.585714285714284,1169.8864
+yahoo,item,2000,0,partial: law_inorder[p16],"R=0,gamma=5.0",0.95,339,13.833333333333314,3356.2009999999987
+yahoo,item,2000,0,partial: law_inorder[qmetric],"R=1,gamma=4.0",0.9,339,11.037037037037036,10778.43262962963
+yahoo,item,2000,0,partial: law_inorder[qmetric],"R=0,gamma=5.0",0.95,339,13.766666666666657,20741.374133333324
+yahoo,item,2000,0,partial: outer_f[key],"R=5,f=0.5",0.9,339,7.855263157894739,13100.205552631582
+yahoo,item,2000,0,partial: outer_f[key],"R=10,f=0.4",0.95,339,14.454545454545435,23721.87154545453
+yahoo,item,2000,0,partial: outer_f[key],"R=20,f=0.75",0.99,339,50.5,84967.17050000001
+yahoo,item,2000,0,partial: outer_f[qmetric],"R=5,f=0.4",0.9,339,8.660714285714286,13161.534035714289
+yahoo,item,2000,0,partial: outer_f[qmetric],"R=5,f=0.6",0.95,339,21.35714285714283,29630.992357142823
+yahoo,item,2000,0,partial: outer_f[qmetric],"R=20,f=0.6",0.99,339,59.75,86878.66925
+yahoo,item,2000,0,partial: shells8[key],psi=2.5,0.9,339,8.914520000000003,12827.148000000005
+yahoo,item,2000,0,partial: shells8[key],psi=3,0.95,339,15.912,22589.857
+yahoo,item,2000,0,partial: shells8[key],psi=3,0.99,339,53.173,79594.009
+yahoo,item,2000,0,partial: shells8[qmetric],psi=2.5,0.9,339,11.73,12725.522
+yahoo,item,2000,0,partial: shells8[qmetric],psi=2.5,0.95,339,20.443249999999995,23221.035749999992
+yahoo,item,2000,0,partial: shells8[qmetric],psi=3,0.99,339,70.504,81567.333
+yahoo,item,2000,0,partial: whole,nan,0.9,339,6.5128205128205146,13270.76784615385
+yahoo,item,2000,0,partial: whole,nan,0.95,339,12.4,24935.9064
+yahoo,item,2000,0,partial: whole,nan,0.99,339,49.0,97024.772
+yahoo,item,2000,0,partial: whole_global[normal],nan,0.9,339,5.258870129870129,10590.968272727272
+yahoo,item,2000,0,partial: whole_global[normal],nan,0.95,339,9.76949999999999,19355.70699999998
+yahoo,item,2000,0,partial: whole_global[normal],nan,0.99,339,30.910666666666668,60563.03
+yahoo,item,2000,0,partial: whole_inorder[normal],gamma=4.0,0.9,339,9.84615384615386,10479.689461538466
+yahoo,item,2000,0,partial: whole_inorder[normal],gamma=4.5,0.95,339,21.249999999999964,19106.678
+yahoo,item,2000,0,partial: whole_inorder[normal],gamma=6.0,0.99,339,59.6,68680.2374
+yahoo,item,2000,1,partial: keyshell_exact,psi=3.5,0.9,2712,,10713.867680000008
+yahoo,item,2000,1,partial: keyshell_exact,psi=3.5,0.95,2712,,20189.179199999984
+yahoo,item,2000,1,partial: keyshell_exact,psi=4,0.99,2712,,58574.522
+yahoo,item,2000,1,partial: law_global[key],nan,0.9,339,7.09964383561644,11926.76768493151
+yahoo,item,2000,1,partial: law_global[key],nan,0.95,339,13.484214285714271,22020.520591836717
+yahoo,item,2000,1,partial: law_global[key],nan,0.99,339,45.0905,62597.4165
+yahoo,item,2000,1,partial: law_global[p16],nan,0.9,339,11.373146788990825,702.3739999999999
+yahoo,item,2000,1,partial: law_global[p16],nan,0.95,339,18.572862068965517,1598.6544482758618
+yahoo,item,2000,1,partial: law_global[p16],nan,0.99,339,46.70240000000002,6982.476333333337
+yahoo,item,2000,1,partial: law_global[qmetric],nan,0.9,339,30.04911888111888,11902.842384615384
+yahoo,item,2000,1,partial: law_global[qmetric],nan,0.95,339,47.892275,20364.0582875
+yahoo,item,2000,1,partial: law_global[qmetric],nan,0.99,339,115.64718181818188,63225.4564545455
+yahoo,item,2000,1,partial: law_inorder[key],"R=0,gamma=5.0",0.9,339,7.13131313131313,12857.199020202015
+yahoo,item,2000,1,partial: law_inorder[key],"R=0,gamma=5.0",0.95,339,15.839999999999977,22377.009639999986
+yahoo,item,2000,1,partial: law_inorder[p16],"R=0,gamma=4.0",0.9,339,9.283783783783784,1170.2446216216215
+yahoo,item,2000,1,partial: law_inorder[p16],"R=0,gamma=5.0",0.95,339,15.724137931034477,3407.816758620689
+yahoo,item,2000,1,partial: law_inorder[qmetric],"R=0,gamma=4.0",0.9,339,13.23076923076921,11422.700769230763
+yahoo,item,2000,1,partial: law_inorder[qmetric],"R=0,gamma=5.0",0.95,339,15.222222222222204,22438.431444444428
+yahoo,item,2000,1,partial: outer_f[key],"R=5,f=0.4",0.9,339,9.33333333333334,13786.971333333338
+yahoo,item,2000,1,partial: outer_f[key],"R=10,f=0.4",0.95,339,16.571428571428562,25503.26671428571
+yahoo,item,2000,1,partial: outer_f[key],"R=20,f=0.75",0.99,339,51.75,86792.06224999999
+yahoo,item,2000,1,partial: outer_f[qmetric],"R=5,f=0.3",0.9,339,9.929824561403516,13269.719508771934
+yahoo,item,2000,1,partial: outer_f[qmetric],"R=5,f=0.75",0.95,339,16.74999999999998,27815.66624999997
+yahoo,item,2000,1,partial: outer_f[qmetric],"R=20,f=0.6",0.99,339,68.0,96709.611
+yahoo,item,2000,1,partial: shells8[key],psi=3,0.9,339,9.345000000000002,13020.734764705889
+yahoo,item,2000,1,partial: shells8[key],psi=2,0.95,339,16.155499999999975,25312.200499999966
+yahoo,item,2000,1,partial: shells8[key],psi=3.5,0.99,339,51.918,76028.343
+yahoo,item,2000,1,partial: shells8[qmetric],psi=2.5,0.9,339,11.660684210526323,12691.763315789482
+yahoo,item,2000,1,partial: shells8[qmetric],psi=2.5,0.95,339,21.270875,24324.613125
+yahoo,item,2000,1,partial: shells8[qmetric],psi=2.5,0.99,339,65.4495,80343.69450000001
+yahoo,item,2000,1,partial: whole,nan,0.9,339,6.910256410256412,14192.03802564103
+yahoo,item,2000,1,partial: whole,nan,0.95,339,13.735294117647053,27674.707470588222
+yahoo,item,2000,1,partial: whole,nan,0.99,339,48.0,94999.251
+yahoo,item,2000,1,partial: whole_global[normal],nan,0.9,339,5.705599999999999,11625.28478181818
+yahoo,item,2000,1,partial: whole_global[normal],nan,0.95,339,10.70605128205128,21493.11935897436
+yahoo,item,2000,1,partial: whole_global[normal],nan,0.99,339,35.029,69361.70485714285
+yahoo,item,2000,1,partial: whole_inorder[normal],gamma=4.0,0.9,339,,
+yahoo,item,2000,1,partial: whole_inorder[normal],gamma=4.5,0.95,339,,
+yahoo,item,2000,1,partial: whole_inorder[normal],gamma=6.0,0.99,339,65.0,72050.556
+yahoo,item,2000,2,partial: keyshell_exact,psi=3.5,0.9,2712,,10158.123400000002
+yahoo,item,2000,2,partial: keyshell_exact,psi=3.5,0.95,2712,,19211.55766666664
+yahoo,item,2000,2,partial: keyshell_exact,psi=5,0.99,2712,,58781.871
+yahoo,item,2000,2,partial: law_global[key],nan,0.9,339,6.883815789473688,11464.336947368429
+yahoo,item,2000,2,partial: law_global[key],nan,0.95,339,13.252670731707308,21484.014256097547
+yahoo,item,2000,2,partial: law_global[key],nan,0.99,339,42.16428571428565,58269.02842857135
+yahoo,item,2000,2,partial: law_global[p16],nan,0.9,339,11.487438095238094,701.4325047619046
+yahoo,item,2000,2,partial: law_global[p16],nan,0.95,339,18.312947368421035,1577.4819999999977
+yahoo,item,2000,2,partial: law_global[p16],nan,0.99,339,48.56333333333324,7313.245999999977
+yahoo,item,2000,2,partial: law_global[qmetric],nan,0.9,339,28.362993670886084,11270.434278481016
+yahoo,item,2000,2,partial: law_global[qmetric],nan,0.95,339,47.49371428571429,20006.962142857144
+yahoo,item,2000,2,partial: law_global[qmetric],nan,0.99,339,108.2038333333334,57354.45283333338
+yahoo,item,2000,2,partial: law_inorder[key],"R=0,gamma=5.0",0.9,339,6.648854961832066,11967.93595419848
+yahoo,item,2000,2,partial: law_inorder[key],"R=0,gamma=5.0",0.95,339,15.481481481481463,21749.298481481463
+yahoo,item,2000,2,partial: law_inorder[p16],"R=0,gamma=4.0",0.9,339,8.333333333333334,1154.7856666666669
+yahoo,item,2000,2,partial: law_inorder[p16],"R=0,gamma=5.0",0.95,339,15.0,3379.088
+yahoo,item,2000,2,partial: law_inorder[qmetric],"R=1,gamma=4.0",0.9,339,11.44827586206897,10880.14382758621
+yahoo,item,2000,2,partial: law_inorder[qmetric],"R=0,gamma=5.0",0.95,339,14.5,21514.012
+yahoo,item,2000,2,partial: outer_f[key],"R=5,f=0.5",0.9,339,7.590361445783136,12882.466325301208
+yahoo,item,2000,2,partial: outer_f[key],"R=10,f=0.6",0.95,339,14.749999999999972,25875.55724999997
+yahoo,item,2000,2,partial: outer_f[key],"R=20,f=0.6",0.99,339,60.5,87068.554
+yahoo,item,2000,2,partial: outer_f[qmetric],"R=5,f=0.3",0.9,339,9.588235294117656,13026.62141176471
+yahoo,item,2000,2,partial: outer_f[qmetric],"R=10,f=0.2",0.95,339,21.0,24576.278
+yahoo,item,2000,2,partial: outer_f[qmetric],"R=20,f=0.6",0.99,339,64.0,91170.62
+yahoo,item,2000,2,partial: shells8[key],psi=3,0.9,339,9.049347826086962,12499.984000000008
+yahoo,item,2000,2,partial: shells8[key],psi=3.5,0.95,339,17.35544444444444,23975.43977777777
+yahoo,item,2000,2,partial: shells8[key],psi=3.5,0.99,339,53.677,77866.67
+yahoo,item,2000,2,partial: shells8[qmetric],psi=2.5,0.9,339,11.389,12490.0155
+yahoo,item,2000,2,partial: shells8[qmetric],psi=3.5,0.95,339,23.34536363636362,23378.01509090907
+yahoo,item,2000,2,partial: shells8[qmetric],psi=3,0.99,339,70.081,80694.976
+yahoo,item,2000,2,partial: whole,nan,0.9,339,6.430656934306569,13176.797664233576
+yahoo,item,2000,2,partial: whole,nan,0.95,339,13.0,26171.853
+yahoo,item,2000,2,partial: whole,nan,0.99,339,47.66666666666666,93543.95266666666
+yahoo,item,2000,2,partial: whole_global[normal],nan,0.9,339,5.2378750000000025,10628.722906250005
+yahoo,item,2000,2,partial: whole_global[normal],nan,0.95,339,10.278971428571422,20448.30417142856
+yahoo,item,2000,2,partial: whole_global[normal],nan,0.99,339,32.561499999999995,63724.2765
+yahoo,item,2000,2,partial: whole_inorder[normal],gamma=4.0,0.9,339,10.884615384615394,10609.857346153847
+yahoo,item,2000,2,partial: whole_inorder[normal],gamma=4.5,0.95,339,30.0,20537.526
+yahoo,item,2000,2,partial: whole_inorder[normal],gamma=6.0,0.99,339,53.0,65379.328

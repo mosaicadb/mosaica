@@ -1,0 +1,43 @@
+--- a/crates/liminal/src/v2/q.rs
++++ b/crates/liminal/src/v2/q.rs
+@@ -4032,6 +4032,8 @@
+     qq: Option<f64>,
+     /// the next cluster's coefficients on its order directions when the caller has them (`visit` takes them)
+     pub coef: Option<[f32; super::order::R_MAX]>,
++    /// the candidate list's buffer, kept between visits
++    cbuf: Vec<u32>,
+     pub st: Stats,
+ }
+ 
+@@ -4039,7 +4041,7 @@
+     pub fn new(ix: &'a Index2, pr: &'a Prep2, vis: Option<&'a Vis2>, kk: usize, plan: Plan, st: Stats) -> KnnReader<'a> {
+         assert!(matches!(ix.full, Full2::Real { .. }), "approximate k-NN scores from stored vectors");
+         let top = TopK { kk, h: std::collections::BinaryHeap::with_capacity(kk + 1) };
+-        KnnReader { ix, pr, vis, kk, plan, top, sv: State::default(), rows_in: Vec::new(), pend: Vec::new(), flat: Vec::new(), zcl: Vec::new(), z: (0.0, 0.0, 0.0), width: None, qq: None, coef: None, st }
++        KnnReader { ix, pr, vis, kk, plan, top, sv: State::default(), rows_in: Vec::new(), pend: Vec::new(), flat: Vec::new(), zcl: Vec::new(), z: (0.0, 0.0, 0.0), width: None, qq: None, coef: None, cbuf: Vec::new(), st }
+     }
+ 
+     /// The reader with each cluster's deterministic levels on the index path read at its level width for `psi` (at
+@@ -4160,9 +4162,11 @@
+             }
+         }
+         // the visible rows of [d0, d1) from the sorted list, not by testing every row
+-        let mut cands: Vec<u32> = match vis {
+-            None => (0..(d1 - d0) as u32).map(|i| i + (d0 - c.r0) as u32).collect(),
+-            Some(_) => self.vis_rows(d0, d1).iter().map(|&r| r - c.r0 as u32).collect(),
++        let mut cands = std::mem::take(&mut self.cbuf);
++        cands.clear();
++        match vis {
++            None => cands.extend((0..(d1 - d0) as u32).map(|i| i + (d0 - c.r0) as u32)),
++            Some(_) => cands.extend(self.vis_rows(d0, d1).iter().map(|&r| r - c.r0 as u32)),
+         };
+         if !self.top.full() && cands.len() > kk - self.top.h.len() {
+             // enough here to fill the k best: score the items nearest the centre direction (largest key), then run the
+@@ -4200,6 +4204,7 @@
+         self.top.score(ix, pr, &self.rows_in, &mut self.st);
+         self.top.score(ix, pr, &self.pend, &mut self.st);
+         self.st.cyc[P_FULL] += tick() - tf;
++        self.cbuf = cands;
+     }
+ 
+     /// The running k-th best score (-inf until k are held), with the batched rows scored first.

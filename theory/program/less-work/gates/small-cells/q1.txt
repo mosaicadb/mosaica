@@ -1,0 +1,10 @@
+python3 check.py /home/user/liminal-data/work/small-cells
+python3 leaveout.py yahoo 0
+python3 compose.py yahoo 0 125
+python3 fit_nested.py laion 0
+python3 accum.py laion 0 nest
+python3 leaveout.py laion 0
+python3 analyse_m1.py laion 0 nest
+python3 compose.py laion 0 125
+python3 compose.py yahoo 0 31
+python3 compose.py laion 0 31
