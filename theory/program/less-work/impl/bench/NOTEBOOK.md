@@ -20,3 +20,4 @@
   ending in `exit <code>`.
 - glove: done in 554 s (exit 0).
 - cargo build --release OK; cargo test --release: 132 passed, 17 ignored, 0 failed (+4 in another target); pyliminal set_opts/get_opts checked.
+- All four downloads complete (DL.done; img/text_emb_0 both (1000448, 512) f16). yahoo running at 19:43; laion queued in the chain.
