@@ -34,3 +34,22 @@ machine is the shared 4-core VM of the harness (TIMING.md); every absolute time 
 - Indexes copied from the harness (without `Xs.npy`, per-query files and cached constants):
   glove_pc2000_s0, laion_pc{1000,2000,4000}_s0. Built here with `scripts/build_idx.sh` (as `run_lib.py build`
   does, on core 1, one thread): glove_pc1000_s0, glove_pc4000_s0, yahoo (below).
+
+## Runs
+
+- **00:45–01:08.** Two builds of the bindings (11 min each on core 1, shared). The first (instrumentation only) could
+  not open any index: the library's source fingerprint (`build.rs`, every `.rs` under `src/`) enters the saved index's
+  key, so any edit makes every saved index stale and the open falls into a rebuild (which then fails for want of the
+  fit's `Xs.npy`). The study copy `src-opt` therefore takes `LIMINAL_LIB_FINGERPRINT_OVERRIDE=d43f06cc5f1809bd` (the
+  fingerprint recorded in the indexes' `index.json`): safe here because the copy changes only query-side code, never
+  the encoder. Also needed: `profile.npy` from the fit, and `perm.npy` with its modification time to the nanosecond
+  (copies otherwise read as "changed since the index was built").
+- `src-opt` = instrumentation + the switchable arms of Part 2 (`scripts/opt_arms.py`, `Index.set_opt(mask)`), with
+  every arm off by default, so one wheel serves both Part 1 (mask 0) and Part 2. Built glove_pc1000_s0 and
+  glove_pc4000_s0 (fit 94 / 56 s, encode 381 / 357 s), yahoo_pc1000_s0 (fit 160 s, encode 425 s).
+- **01:10–01:13.** Identical-ids check, glove_pc2000, 1,000 queries, psi 4 and 4.5: arms 1, 2, 4, 8 and 15 all
+  return the same ten ids as arm 0 on 1,000 of 1,000 queries at both psi.
+- **01:15.** The container restarted: the LAION identical-ids checks, the yahoo 2,000 build (half-fitted, deleted)
+  and a smoke-test's numbers (taken while a build shared the core) were lost. yahoo_pc1000_s0 checked whole
+  (build.json, rebuild log ends in "built"). Core 1 is now this study's alone.
+- **After the restart.** `scripts/battery.sh`: Part 1's anatomy runs, one after another, arm 0.

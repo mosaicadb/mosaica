@@ -32,3 +32,37 @@ least squares. So:
   µs on LAION at n = 512, 8 groups).
 
 The instrumented reader below measures the opening in place instead.
+
+## 1. Anatomy (in progress)
+
+**Preliminary, not to be quoted as a result** [measured, glove_pc2000_s0, 200 item queries, psi 4 and 5,
+`scripts/anatomy.py` + `analyse.py`, taken while an index build shared core 1, so absolute times are inflated; the
+shares and the units are less affected]. At recall 0.95 (interpolated), per query:
+
+| | share of the query | per unit |
+|---|---|---|
+| stored vectors (mostly clusters read directly: 29.5 of 47.7 visited) | 57% | 5.7 u a vector |
+| level rows (52,940 enter level 0; 4,683 level 1) | 18% | 1, 6.4, 7.8, 7.7 u a row at levels 0 to 3 |
+| per-candidate preparation (item scales, integer thresholds, candidate list) | 10% | 0.95 u a candidate |
+| **opening, 18.2 clusters opened** | **5%** | **≈ 1,470 u ≈ 18 µs a cluster** (q2w 190, integer step 240, width 120, tables 400, run_cluster's fixed part 420, rest 100) |
+| **group set-up, 10.4 groups** | **4%** | **≈ 2,000 u ≈ 25 µs a group** (basis, rotation, group tables about a third each) |
+| routing (centre scores 1 u a centre, order, spreads, path choice) | 4% | |
+
+u = 12.5 ns here (level 0's 16 B a row at n = 128). In these units the opening is about 5 times the "300 row
+reads" of the cost model, because the model's row is a fitted slope per row the range leaves (about 2 to 3 u), not a
+first-level row. On glove the reader already avoids most openings by reading half the clusters directly, which is
+why stored vectors dominate: the fixed costs (opening + group) shape the path choice more than the time they take.
+
+The full battery (glove, yahoo, LAION at 1,000 / 2,000 / 4,000 rows, recall 0.9 and 0.95; `scripts/battery.sh`,
+outputs `out/anatomy_*.json`) was started on a quiet core 1 after the 01:15 restart and had not finished when this
+study was handed back.
+
+## 2. Options (in progress)
+
+Arms built behind `Index.set_opt` (`scripts/opt_arms.py`, applied to `work/open-cost/src-opt`): O_CUT (hand the
+sorted range and q·m computed by the path choice to the visit; today both are computed twice per index-path cluster),
+O_STEP (the integer step from the units' range bounds, 6 bytes a unit, instead of `det_spans`' pass over every
+combined unit), O_PF (prefetch the likeliest next cluster's opening data), O_BUF (no candidate-list allocation a
+visit). **Answers unchanged** [measured, glove_pc2000_s0, 1,000 queries, psi 4 and 4.5]: every arm and all four
+together return the same ten ids as the library on 1,000 of 1,000 queries. Not yet timed; no patch files beyond
+`patches/00-instrumentation.diff` yet. Part 3 not started.
