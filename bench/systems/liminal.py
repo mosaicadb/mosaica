@@ -2,6 +2,7 @@
 # suite). Built as bench/adapters/annb/liminal/module.py builds it: crates/liminal/tools/fit.py --basis dual on the corpus (with
 # --query-sample from the learn sample on out-of-distribution sets), then pyliminal.Index, which encodes the fit and
 # saves the index in the work directory. Queries run on the index's own one-thread pool, pinned to the timing core.
+import json
 import os
 import subprocess
 import sys
@@ -13,7 +14,6 @@ from .base import System, Unavailable
 from common import REPO
 
 MIN_DIM = 64  # the randomised levels need at least 50 dimensions; narrower vectors get zero columns
-KK_MAX = 4096  # the most clusters the library encodes without anchors (v2::KK_MAX)
 
 
 class Liminal(System):
@@ -39,13 +39,9 @@ class Liminal(System):
             return self._from_fit(out)
         args = [sys.executable, os.path.join(REPO, "crates", "liminal", "tools", "fit.py"), src, out, "--metric", "angular",
                 "--basis", self.params.get("basis", "dual")]
-        # fit.py's cluster size and groups (`per_cluster`, `groups`: its --per-cluster and --groups); unset, its defaults.
-        # A number of items per cluster is raised to keep at most KK_MAX clusters, the most the library encodes without
-        # anchors (v2::KK_MAX)
-        pc = self.params.get("per_cluster")
-        if pc is not None:
-            self.per_cluster = max(int(pc), -(-self.prep.N // KK_MAX))
-            args += ["--per-cluster", str(self.per_cluster)]
+        # fit.py's cluster size and groups (`per_cluster`, `groups`: its --per-cluster and --groups); unset, its defaults
+        if self.params.get("per_cluster") is not None:
+            args += ["--per-cluster", str(self.params["per_cluster"])]
         if self.params.get("groups") is not None:
             args += ["--groups", str(self.params["groups"])]
         learn = self.prep.learn()
@@ -81,7 +77,7 @@ class Liminal(System):
             self.qbuf = np.zeros(-(-self.dp // 32) * 32, np.float32)
         self.ids = None
         return dict(fit_s=round(self.fit_s, 1), encode_s=round(self.encode_s, 1), sample=learn is not None,
-                    **({"per_cluster": self.per_cluster} if pc is not None else {}),
+                    clusters=self._clusters(out),
                     **({} if reopen_s is None else dict(reopen_s=reopen_s)))
 
     def _from_fit(self, out):
@@ -107,7 +103,13 @@ class Liminal(System):
         self.encode_s = time.time() - t
         self.qbuf = np.zeros(self.ix.dim, np.float32)
         self.ids = None
-        return dict(fit_from=src, encode_s=round(self.encode_s, 1))
+        return dict(fit_from=src, encode_s=round(self.encode_s, 1), clusters=self._clusters(out))
+
+    @staticmethod
+    def _clusters(out):
+        """The number of clusters the fit in out chose (its meta.json's K)."""
+        with open(os.path.join(out, "meta.json")) as f:
+            return json.load(f)["K"]
 
     disk = True
 

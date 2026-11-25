@@ -75,10 +75,11 @@ research/native-prototype/REPORT_CONSOLIDATION.md records what was checked; thes
   one thread, are level (0.97–1.00). Not the largest cluster (ruled out across seeds) and not more work (bytes and full
   reads per item the same or lower). Next: how the item 0.1% query's work splits across the four threads on each
   index, and the partition.py side rebuilt by a binary with `create`'s compile flags (it was not).
-- **Clusters by N above 32M.** The defaults now grow the clusters with N (2,000 items per cluster up to 2M, doubling
-  for each 4x N with no cap: 64,000 at 1B, up to 64 groups) with deterministic levels at 16 and 32 B
-  (research/native-prototype/REPORT_BUILD.md, the owner's decision). Before relying on them above 32M: time 16,000 per cluster there, give
-  the approximate mode u32 positions for clusters of 65,536 rows or more, and grow the k-means sample with K.
+- **Clusters by N above 10M.** The default cluster size is max(1000, isqrt(N)) items (3,162 at 10M, 10,000 at 100M,
+  31,622 at 1B), with deterministic levels at 16 and 32 B. Before relying on it above 10M: time 10,000 per cluster
+  there, give the approximate mode u32 positions for clusters of 65,536 rows or more, and grow the k-means sample
+  with K. The largest cluster is 4 to 5 times the mean, so some clusters pass 65,536 rows from about 170M to 270M
+  items.
 - **A hot-row cache over O_DIRECT,** only if repeated small queries under a memory cap matter: direct reads miss the
   page cache, so a warm repeat at 1% answers costs 65 ms against 48–50 through the mapping. RWF_DONTCACHE was tried and
   lost (REPORT_DISK.md on research/disk-reads).
@@ -139,14 +140,14 @@ assembled phase holds what still grows). Before a billion-row build, in rough or
 2. **No per-row work at open:** the escapes are now a sorted array with the first entry of every 32 rows (d6adf05,
    no longer a `HashMap`), but open still builds it from the codes; it should be stored at build and mapped, so opening
    stays proportional to the clusters.
-3. **Bound the per-cluster build buffers:** with clusters growing with N (about 64,000 rows a cluster at 1B), the
+3. **Bound the per-cluster build buffers:** with clusters growing with N (about 31,600 rows a cluster at 1B), the
    support table's `px` and the encoder's per-cluster rows must be processed in bounded chunks.
 4. **A stored `pm` table,** mapped at open rather than computed.
 5. **The partition's cell count at scale:** the partition is now Rust (`crates/liminal/src/partition.rs`, `create` runs it in
    the process; no Python): it reads the vectors through a mapping and holds one cell's training sample in f16, and
    at 4M it takes 18 s and 111 MB at the new defaults (partition.py: 72 s, 466 MB in the same session). `create`
-   still uses one cell, so the fine k-means trains K centres on 200 K rows of one cell; at 1B (K = 15,625, a 3.1M-row
-   sample, 4.8 GB in f16 at 768 dimensions) the cells must be set from N and memory (`vexact ... partition --cells C
+   still uses one cell, so the fine k-means trains K centres on 200 K rows of one cell; at 1B (K = 31,624, a 6.3M-row
+   sample, 9.7 GB in f16 at 768 dimensions) the cells must be set from N and memory (`vexact ... partition --cells C
    --cross T` runs the experiments): the question of the cell count remains. Open files grow with the cells: pass 1
    keeps 2 per cell open and pass 2 up to 3, each with a 64 KiB buffer, so the partition refuses more cells than
    `ulimit -n` allows (3 C + 32 files; about 330 cells at the usual 1,024). Many cells need the limit raised, or the
@@ -168,7 +169,8 @@ dumps before and after. Still to rule: keep or drop the norm sort.
    scores in entity order; k = 0 panics; a non-power-of-two `--nguar` overstates `npow`.
 4. **The performance findings,** measured one at a time: k-NN selection rebuilds a cluster's tables per refined row;
    sparse-cluster gathers and the full vectors the index path reads are unpriced; the scan constant is timed out of
-   cache; the K x K support table cannot reach a billion items.
+   cache; the K x K support table, now built only when the anchors given are the centres, cannot reach a billion
+   items.
 
 ## Benchmarks
 

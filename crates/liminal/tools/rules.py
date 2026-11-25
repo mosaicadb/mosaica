@@ -4,10 +4,9 @@ import math
 
 
 def per_cluster(N):
-    """Items per cluster for N items by research/levels-clusters' rule: 2,000 x sqrt(N / 1M), rounded in log2 to a
-    power-of-two multiple of 2,000 (ties down), at least 2,000. That is 2,000 up to 2M items, 4,000 up to 8M, 8,000 up
-    to 32M, and double for each further 4x (64,000 at 1B)."""
-    return 2000 * 2 ** max(0, math.ceil(math.log2(N / 1e6) / 2 - 0.5))
+    """Items per cluster for N items: max(1000, isqrt(N)). That is 1,000 up to 1,002,000 items and isqrt(N) above it
+    (2,195 at 4.82M, 31,622 at 1B)."""
+    return max(1000, math.isqrt(int(N)))
 
 
 KAPPA = 0.5  # items per group in units of n0^2 for by-n (fit::GROUP_KAPPA)

@@ -2093,6 +2093,75 @@ fn a_rebuild_writes_the_anchors_it_is_given() {
     std::fs::remove_dir_all(&tmp).unwrap();
 }
 
+/// `tmp/v.npy`: 2 (KK_MAX + 4) random rows of 64 dimensions, which `create` at 2 items per cluster fits into 4,100
+/// clusters, past KK_MAX.
+fn vectors_past_kk_max(tmp: &std::path::Path) -> std::path::PathBuf {
+    let (rows, n0) = (2 * (KK_MAX + 4), 64);
+    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(5);
+    let x: Vec<f32> = (0..rows * n0).map(|_| rng.gen::<f32>() - 0.5).collect();
+    let vectors = tmp.join("v.npy");
+    let bytes = unsafe { std::slice::from_raw_parts(x.as_ptr() as *const u8, std::mem::size_of_val(&x[..])) };
+    crate::util::write_npy(vectors.to_str().unwrap(), "<f4", &[rows, n0], bytes);
+    vectors
+}
+
+/// A fit of more than KK_MAX clusters with no anchors.npy (here 4,100 clusters of about 2 rows, made by `create`, its
+/// anchors then removed) is built with the default anchors: a build in memory uses them and writes nothing; a rebuild
+/// writes them into the fit only at install, so one that fails in the encoding, or as it writes them, leaves the fit
+/// with none; one that completes writes them, and they are those `create` made.
+#[test]
+fn a_fit_past_kk_max_without_anchors_builds_with_the_default_ones() {
+    let tmp = tmp_dir("kkmax");
+    let vectors = vectors_past_kk_max(&tmp);
+    let fit = tmp.join("index");
+    let dir = fit.to_str().unwrap();
+    // the plain sub-Gaussian constant spares each build the exact-law constants' seconds
+    let plain = BuildOptions { csg_plain: true, ..BuildOptions::default() };
+    let o = BuildOptions { per_cluster: PerCluster::Items(2), cert_time: 0.0, ..plain.clone() };
+    let (p, made) = create(vectors.to_str().unwrap(), dir, &o, &mut |_| {}).unwrap();
+    let image = Anchors::default().image;
+    assert!(p.meta.k > KK_MAX && made.k() == p.meta.k && made.nanch == image, "{} clusters, {} anchors", p.meta.k, made.nanch);
+    crate::fit::put_anchors(dir, None).unwrap();
+    let none = || !fit.join("anchors.npy").exists() && !fit.join("anchors.json").exists();
+    assert!(none());
+    // a rebuild that fails in the encoding (a partition file one row longer than when fitted)
+    let cl = fit.join("partition/cell0.cl");
+    let orig = std::fs::read(&cl).unwrap();
+    std::fs::write(&cl, [&orig[..], &[0u8; 4]].concat()).unwrap();
+    let e = rebuild(dir, &plain, &mut |_| {}).map(|_| ()).unwrap_err();
+    assert!(e.contains("cell0.cl"), "{e}");
+    assert!(none(), "a rebuild that failed in the encoding wrote the anchors");
+    std::fs::write(&cl, &orig).unwrap();
+    // one that fails as it writes them
+    crate::fit::FAIL_STEP.with(|f| f.set(Some(0)));
+    let r = rebuild(dir, &plain, &mut |_| {});
+    crate::fit::FAIL_STEP.with(|f| f.set(None));
+    assert!(r.map(|_| ()).unwrap_err().contains("injected"));
+    assert!(none(), "a rebuild that failed writing the anchors left some");
+    // a build in memory
+    let (_, ix) = build(dir, &plain, &mut |_| {}).unwrap();
+    assert!(ix.nanch == image && !ix.anc_centres && none(), "{} anchors in memory", ix.nanch);
+    // a rebuild that completes
+    let (_, ix) = rebuild(dir, &plain, &mut |_| {}).unwrap();
+    assert!(fit.join("anchors.npy").exists() && ix.nanch == image && ix.store_hash() == made.store_hash());
+    let (_, ix) = open(dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+    assert_eq!(ix.store_hash(), made.store_hash());
+}
+
+/// Anchors stated as all the centres (A >= K, no prompts) on a fit past KK_MAX are refused by `create` as by a
+/// rebuild, never replaced by the default ones: no index is saved and no anchors.npy written.
+#[test]
+fn create_refuses_anchors_as_the_centres_past_kk_max() {
+    let tmp = tmp_dir("kkcent");
+    let vectors = vectors_past_kk_max(&tmp);
+    let fit = tmp.join("index");
+    let centres = Anchors { image: usize::MAX, text: None, text_count: 0 };
+    let o = BuildOptions { per_cluster: PerCluster::Items(2), cert_time: 0.0, csg_plain: true, anchors: Some(centres), ..BuildOptions::default() };
+    let e = create(vectors.to_str().unwrap(), fit.to_str().unwrap(), &o, &mut |_| {}).map(|_| ()).unwrap_err();
+    assert!(e.contains("fewer anchors"), "{e}");
+    assert!(!fit.join(ENCODED).join("index.json").exists() && !fit.join("anchors.npy").exists());
+}
+
 /// `cp -al DIR DIR2` (every file a hard link, as README advises for a variant of one fit) then a rebuild of DIR2 with
 /// other anchors: DIR keeps its anchors' bytes and opens with the index and anchors it had; DIR2 opens with the new
 /// ones. A rebuild with anchors that fails (here: levels out of range) leaves the fit's anchors and saved index as they
