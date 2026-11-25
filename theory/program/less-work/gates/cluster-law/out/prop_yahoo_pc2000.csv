@@ -1,0 +1,20 @@
+dataset,kind,pc,what,value
+yahoo,item,2000,share of test z>=3 events in top 1% rows by train propensity (within cluster),0.0594262403434838
+yahoo,item,2000,share of test z>=3 events in top 10% rows by train propensity (within cluster),0.3345173195996214
+yahoo,item,2000,rows with any train z>=3 event,0.8250433704165775
+yahoo,item,2000,neighbours ranked first: share in top quartile by propensity,0.1408351026185421
+yahoo,item,2000,neighbours ranked first: median propensity quantile,0.3643087260827256
+yahoo,item,2000,neighbours ranked 2-3: share in top quartile by propensity,0.21618150684931506
+yahoo,item,2000,neighbours ranked 2-3: median propensity quantile,0.4743885918811164
+yahoo,item,2000,neighbours ranked 4-10: share in top quartile by propensity,0.33959537572254334
+yahoo,item,2000,neighbours ranked 4-10: median propensity quantile,0.6189569918373716
+yahoo,item,2000,neighbours ranked 11+: share in top quartile by propensity,0.4984076433121019
+yahoo,item,2000,neighbours ranked 11+: median propensity quantile,0.7475851873017874
+yahoo,item,2000,neighbours ranked not first: share in top quartile by propensity,0.29622815087396503
+yahoo,item,2000,neighbours ranked not first: median propensity quantile,0.5698606489941653
+yahoo,item,2000,"outer_f[propensity] rows at 0.9 (R=3, f=0.6, chosen on train)",14303.694070422533
+yahoo,item,2000,whole rows at 0.9,13270.76784615385
+yahoo,item,2000,"outer_f[propensity] rows at 0.95 (R=5, f=0.6, chosen on train)",29210.077
+yahoo,item,2000,whole rows at 0.95,24935.9064
+yahoo,item,2000,"outer_f[propensity] rows at 0.99 (R=20, f=0.5, chosen on train)",90766.40666666668
+yahoo,item,2000,whole rows at 0.99,97024.772

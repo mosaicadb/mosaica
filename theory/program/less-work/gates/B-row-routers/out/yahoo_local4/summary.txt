@@ -1,0 +1,14 @@
+rows as routers: summary (idealised reader: whole clusters, exact scores; not the library's reader)
+
+coverage test (bar: list / static >= 1.3 at J = 8 and J = 32, in-distribution queries)
+  item pc 2000 J 8: list 0.322 static 0.376 ratio 0.85 (seeds 0.84-0.86) -> fail
+  item pc 2000 J 32: list 0.450 static 0.541 ratio 0.83 (seeds 0.81-0.85) -> fail
+
+replay at recall 0.95: static best rows / arm rows per seed (bar: >= 1.25 on every seed)
+  item pc 2000 clair            rows       9103  gain 2.77 3.03 2.80  
+  item pc 2000 list_J32         rows      31742  gain 0.79 0.84 0.83  fail
+  item pc 2000 list_J8          rows      28152  gain 0.90 0.95 0.93  fail
+  item pc 2000 oracle_J32       rows      28648  gain 0.88 0.93 0.92  fail
+  item pc 2000 oracle_J8        rows      25982  gain 0.98 1.03 1.00  fail
+  item pc 2000 static_best      rows      26077  gain 1.00 1.00 1.00  
+  item pc 2000 static_mu        rows      31768  gain 0.83 0.81 0.82  

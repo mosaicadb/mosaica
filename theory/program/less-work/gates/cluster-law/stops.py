@@ -9,7 +9,7 @@
 import csv, sys
 import numpy as np
 from common import WORK, HERE, RECALLS, K_ANS, log, part_path, query_sets, curves, at, at_xy, found_matrix
-from laws import EmpTail, Law, fit_scale, fit_nonpar, TS
+from laws import EmpTail, Law, TabLaw, fit_scale, fit_nonpar, TS
 
 name, pc, seed = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 D = np.load(f"{WORK}/{name}/pass_pc{pc}_s{seed}.npz")
@@ -103,6 +103,23 @@ for kind in kinds:
             if j % 1 == 0:
                 above[:, j] = ((top >= that[:, j][:, None, None]).sum(2) * ~rd).sum(1)
         unread_nb = K_ANS - cumfound
+        if role == "train":
+            # 'stopfit': the rate of rows above t^ per row of the clusters still unread, by zeta_c(t^), over the
+            # training queries' steps (every step to 50, then every 10th); a law fitted to the stop's own situation
+            zb = np.arange(0, 14, 0.1)
+            rows_b = np.zeros(len(zb)); n_b = np.zeros(len(zb))
+            rdt = np.zeros((nq, K), bool)
+            for j in range(J):
+                rdt[ar, order[:, j]] = True
+                if j >= 50 and j % 10:
+                    continue
+                z = (that[:, j][:, None] - mu) / sg
+                real = (top >= that[:, j][:, None, None]).sum(2)
+                ok = (~rdt) & (z >= 0)
+                b = np.clip((z[ok] / 0.1).astype(np.int64), 0, len(zb) - 1)
+                rows_b += np.bincount(b, weights=real[ok], minlength=len(zb))
+                n_b += np.bincount(b, weights=np.broadcast_to(nc[None, :], z.shape)[ok], minlength=len(zb))
+            laws["stopfit"] = TabLaw(zb, rows_b, n_b)
         # the laws' calibration per unread cluster, as the stop sees it: after j = 5, 10, 20, 40 clusters, every unread
         # cluster binned by zeta_c(t^); realised rows above t^ (capped at 10) against each law's n_c F-bar_c (test only)
         if role == "test":
@@ -112,7 +129,7 @@ for kind in kinds:
                 np.put_along_axis(rdj, order[:, :j + 1], True, 1)
                 z = (that[:, j][:, None] - mu) / sg
                 real = (top >= that[:, j][:, None, None]).sum(2)
-                for lname in ("normal", "common", "mix_key", "scale_fit", "nonpar_fit"):
+                for lname in ("normal", "common", "mix_key", "scale_fit", "nonpar_fit", "stopfit"):
                     pred = np.exp(laws[lname].logsf(z)) * nc[None, :]
                     for lo, hi in ((1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 8), (8, 99)):
                         mm = (~rdj) & (z >= lo) & (z < hi)

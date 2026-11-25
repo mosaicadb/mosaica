@@ -114,3 +114,21 @@ def fit_nonpar(base, cnt, rowsK, prior_rows=2e5):
     """Per-cluster log tail at TS, shrunk to the common shape with a prior of prior_rows pseudo-rows."""
     p0 = np.exp(base.logsf(np.asarray(TS, np.float64)))
     return np.log((cnt.T + prior_rows * p0[None, :]) / (rowsK[:, None] + prior_rows))
+
+
+class TabLaw:
+    """A common law tabulated as the stop sees it: the per-row rate of rows above t^ in clusters still unread, by
+    zeta_c(t^), fitted on TRAINING queries (stops.py). Log-linear between bins, monotone, extrapolated beyond the last
+    bin with at least 20 rows at the decay of its last two spreads."""
+
+    def __init__(self, zc, rows, rowsn):
+        good = rows >= 20                                     # bins with at least 20 realised rows
+        rate = rows[good] / np.maximum(rowsn[good], 1)
+        self.z = zc[good] + (zc[1] - zc[0]) / 2
+        self.l = np.minimum.accumulate(np.log(np.maximum(rate, 1e-300)))
+        j2 = np.searchsorted(self.z, self.z[-1] - 2)
+        self.slope = (self.l[-1] - self.l[j2]) / max(self.z[-1] - self.z[j2], 1e-9)
+
+    def logsf(self, zeta, cols=None):
+        out = np.interp(zeta, self.z, self.l)
+        return np.minimum(np.where(zeta > self.z[-1], self.l[-1] + self.slope * (zeta - self.z[-1]), out), 0.0)
