@@ -5,9 +5,8 @@ recall 0.9, 0.95 and 0.99 (each system's fastest grid point whose mean recall@10
 target; a cell's time is the median over those queries of each query's median repetition), then LIMINAL's exact k-NN
 (k = 10) and threshold queries (0.01% and 1% of the corpus answering). A system that does not reach a recall at a size
 leaves a gap, with a hollow marker at its best grid point's time. For the scale-size suite, LIMINAL fitted with 2,000
-items per cluster at every size (2,356 at 9.65M, the fewest the library encodes without anchors) is drawn dashed when
-its results exist: the scale-size-pc2000 suite's rows where fit.py's default is larger, the default's elsewhere, where
-the two fits are the same. Also writes REPORT.md beside the PNG: the same numbers, the log-log slope from the smallest size to the largest, and the builds.
+items per cluster at every size is drawn dashed when its results exist: the scale-size-pc2000 suite's rows, else the
+default's where its build recorded the same number of clusters. Also writes REPORT.md beside the PNG: the same numbers, the log-log slope from the smallest size to the largest, and the builds.
 A suite whose threshold type names `counts` (scale-size-count) gets its own chart instead, scale_size_count.png:
 LIMINAL's threshold time against N with one line per answer size in rows, text and image queries apart, and the
 scale-size suite's fixed-share lines for comparison (`count_main`).
@@ -30,9 +29,6 @@ from matplotlib.ticker import FuncFormatter, LogLocator  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import suites as S  # noqa: E402
 from datasets import DATASETS  # noqa: E402
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "crates", "liminal",
-                                "tools"))
-from rules import per_cluster  # noqa: E402
 
 suite = S.SUITES[sys.argv[2] if len(sys.argv) > 2 else "scale-size"]
 root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else
@@ -61,11 +57,17 @@ def read(ds, sysn, base=None):
 
 
 def fixed_base(ds):
-    """Where the fixed-cluster-size LIMINAL's rows for ds are: the default's where its fit has that cluster size, else
-    the fixed suite's (None when that has not run at ds)."""
-    if per_cluster(NS[ds]) == FIXED[1]:
-        return root
-    return fixed_root if (fixed_root / ds / "liminal.csv").exists() else None
+    """Where the fixed-cluster-size LIMINAL's rows for ds are: the fixed suite's when it has run at ds, else the
+    default's when its build recorded the clusters that fit.py gives that cluster size (max(1, round(N / size))), else
+    None."""
+    if (fixed_root / ds / "liminal.csv").exists():
+        return fixed_root
+    p = root / ds / "builds.csv"
+    for r in csv.DictReader(open(p)) if p.exists() else []:
+        if r["system"] == "liminal" and r["status"] == "ok":
+            if json.loads(r["detail"] or "{}").get("clusters") == max(1, round(NS[ds] / FIXED[1])):
+                return root
+    return None
 
 
 def cells(ds, sysn, qtype, qs, base=None):
@@ -276,9 +278,8 @@ def write_report(table, xs, interp):
              "grid point whose mean recall@10 over those queries reaches the target; `n/r (0.97)` = not reached, "
              "best mean recall in brackets. The slope is d log(time) / d log(N) between the smallest and the "
              "largest size (1 = linear in N)." + (
-                 f" `{FIXED[2]}` (dashed): LIMINAL fitted with `--per-cluster {FIXED[1]}` (results/{FIXED[0]}), or at "
-                 "9.65M 2,356, the fewest that keep the clusters within the 4,096 the library encodes without anchors; "
-                 f"at the sizes where fit.py's default is already {FIXED[1]:,} per cluster its rows are the default's."
+                 f" `{FIXED[2]}` (dashed): LIMINAL fitted with `--per-cluster {FIXED[1]}` (results/{FIXED[0]}), or "
+                 "the default's rows at a size where its fit has the same number of clusters."
                  if has_fixed else ""), "", "![scale_size](scale_size.png)", "", hdr,
              "|" + "---|" * (len(xs) + 4)]
     for (kind, measure, name), (ys, best) in table.items():

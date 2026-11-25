@@ -446,10 +446,9 @@ Two experiments on the same corpora and queries (2026-11-23, same machine and li
 
 **A fixed cluster size (`scale-size-pc2000`).** fit.py's default cluster size grows with N above 2M rows (4,000 at
 4.82M, 8,000 at 9.65M). The suite `scale-size-pc2000` refits LIMINAL at 4.82M with 2,000 items per cluster and at
-9.65M with 2,356, the fewest that keep the clusters within the 4,096 the library encodes without anchors (at 2,000 it
-would have 4,823, and the encode refuses: "a K x K support table would take 0.2 GB"); groups stay by N. The adapter
-takes `per_cluster` (and `groups`) and raises a cluster size that would pass that limit. Below 2M the default fit
-already has 2,000 per cluster, so its rows serve. `scale_size.png` draws this LIMINAL dashed, and `REPORT.md` adds its
+9.65M with 2,356, the fewest that kept the clusters within the 4,096 the library then encoded without anchors (at
+2,000 it would have had 4,823); groups stay by N. Below 2M the default fit then had 2,000 per cluster, so its rows
+served. `scale_size.png` draws this LIMINAL dashed, and `REPORT.md` adds its
 rows and a table interpolated between psi grid points (the grid's steps move single cells by up to half). Interpolated,
 0.48M to 9.65M: image queries at recall 0.95 go from 0.172 to 0.612 ms with fixed clusters against 0.893 ms by default
 (slope 0.42 against 0.55), and at 0.99 from 0.515 to 1.87 against 3.59 ms (0.43 against 0.65); text queries gain at
