@@ -10,7 +10,7 @@ md = []
 
 
 def load(pat):
-    fs = sorted(glob.glob(f"{O}/{pat}"))
+    fs = sorted(f for f in glob.glob(f"{O}/{pat}") if not f.endswith("_all.csv"))
     return pd.concat([pd.read_csv(f) for f in fs], ignore_index=True) if fs else pd.DataFrame()
 
 

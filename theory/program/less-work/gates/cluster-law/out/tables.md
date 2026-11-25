@@ -3,6 +3,10 @@
 
 | queries | ranks | P2/normal | P3/normal | P4/normal | P5/normal | P6/normal | decay_3_4 | decay_3_6 | decay_5_6 | seeds |
 |---|---|---|---|---|---|---|---|---|---|---|
+| glove item | 1-10 | 0.74 | 0.55 | 1.68 | 28.16 | 1.4k | 2.63 | 2.09 | 1.76 | 3.00 |
+| glove item | 101+ | 0.89 | 0.69 | 0.64 | 2.53 | 69.06 | 3.82 | 3.17 | 2.37 | 3.00 |
+| glove item | 11-100 | 0.79 | 0.49 | 0.57 | 5.25 | 226.02 | 3.61 | 2.67 | 1.91 | 3.00 |
+| glove item | all | 0.87 | 0.65 | 0.65 | 3.50 | 121.90 | 3.75 | 2.97 | 2.12 | 3.00 |
 | laion image | 1-10 | 0.69 | 0.66 | 1.93 | 21.51 | 710.72 | 2.68 | 2.39 | 2.18 | 3.00 |
 | laion image | 101+ | 0.79 | 0.78 | 2.04 | 21.09 | 755.70 | 2.79 | 2.42 | 2.09 | 3.00 |
 | laion image | 11-100 | 0.68 | 0.64 | 1.70 | 17.65 | 594.08 | 2.77 | 2.43 | 2.16 | 3.00 |
@@ -20,6 +24,11 @@
 
 | queries | variant | P3/normal | P4/normal | P5/normal | P6/normal | decay_3_6 | decay_min | decay_max |
 |---|---|---|---|---|---|---|---|---|
+| glove item | gauss | 0.50 | 0.69 | 7.74 | 353.71 | 2.52 | 2.51 | 2.54 |
+| glove item | key | 0.96 | 1.38 | 13.65 | 656.99 | 2.53 | 2.50 | 2.57 |
+| glove item | p16 | 0.91 | 0.92 | 5.48 | 187.54 | 2.93 | 2.89 | 2.96 |
+| glove item | qmetric | 0.79 | 1.09 | 8.63 | 301.50 | 2.73 | 2.71 | 2.77 |
+| glove item | res | 0.94 | 1.08 | 7.15 | 201.52 | 2.92 | 2.90 | 2.95 |
 | laion image | gauss | 0.64 | 1.72 | 18.04 | 605.93 | 2.43 | 2.40 | 2.45 |
 | laion image | key | 2.45 | 9.87 | 120.71 | 5.3k | 2.15 | 2.14 | 2.17 |
 | laion image | p16 | 1.79 | 7.92 | 131.47 | 7.2k | 1.94 | 1.93 | 1.95 |
@@ -40,6 +49,9 @@
 
 | queries | variant | sd_between_P3 | sd_between_P4 | sd_between_P5 | scalefit_expl_P4 | scalefit_expl_P5 | between_cluster_share_z3 | between_cluster_share_z4 |
 |---|---|---|---|---|---|---|---|---|
+| glove item | gauss | 0.47 | 0.66 | – | 0.35 | – | 0.24 | 0.13 |
+| glove item | key | 0.24 | 0.44 | – | 0.38 | – | 0.12 | 0.08 |
+| glove item | qmetric | 0.32 | 0.47 | – | 0.52 | – | 0.20 | 0.15 |
 | laion image | gauss | 0.55 | 0.72 | 0.78 | 0.80 | 0.51 | 0.17 | 0.05 |
 | laion image | key | 0.24 | 0.49 | 0.82 | 0.78 | 0.47 | 0.16 | 0.09 |
 | laion image | qmetric | 0.42 | 0.69 | 1.00 | 0.87 | 0.63 | 0.22 | 0.14 |
@@ -54,6 +66,26 @@
 
 | queries | scale | ranks | share_of_answers | outer_quartile | top_fifth | median_quantile | inner_quartile |
 |---|---|---|---|---|---|---|---|
+| glove item | key | first | 0.44 | 0.05 | 0.03 | 0.17 | 0.61 |
+| glove item | key | 2-3 | 0.22 | 0.08 | 0.06 | 0.25 | 0.50 |
+| glove item | key | 4-10 | 0.17 | 0.12 | 0.09 | 0.29 | 0.44 |
+| glove item | key | 11+ | 0.17 | 0.20 | 0.16 | 0.40 | 0.33 |
+| glove item | key | not first | 0.56 | 0.13 | 0.10 | 0.30 | 0.43 |
+| glove item | p16 | first | 0.44 | 0.03 | 0.02 | 0.15 | 0.66 |
+| glove item | p16 | 2-3 | 0.22 | 0.07 | 0.05 | 0.24 | 0.52 |
+| glove item | p16 | 4-10 | 0.17 | 0.11 | 0.08 | 0.31 | 0.42 |
+| glove item | p16 | 11+ | 0.17 | 0.22 | 0.18 | 0.46 | 0.28 |
+| glove item | p16 | not first | 0.56 | 0.13 | 0.10 | 0.32 | 0.42 |
+| glove item | qmetric | first | 0.44 | 0.20 | 0.16 | 0.33 | 0.43 |
+| glove item | qmetric | 2-3 | 0.22 | 0.22 | 0.18 | 0.42 | 0.34 |
+| glove item | qmetric | 4-10 | 0.17 | 0.26 | 0.21 | 0.51 | 0.25 |
+| glove item | qmetric | 11+ | 0.17 | 0.32 | 0.26 | 0.60 | 0.18 |
+| glove item | qmetric | not first | 0.56 | 0.26 | 0.21 | 0.51 | 0.26 |
+| glove item | res | first | 0.44 | 0.05 | 0.03 | 0.17 | 0.61 |
+| glove item | res | 2-3 | 0.22 | 0.08 | 0.06 | 0.25 | 0.50 |
+| glove item | res | 4-10 | 0.17 | 0.11 | 0.09 | 0.29 | 0.44 |
+| glove item | res | 11+ | 0.17 | 0.20 | 0.16 | 0.40 | 0.33 |
+| glove item | res | not first | 0.56 | 0.13 | 0.10 | 0.31 | 0.43 |
 | laion image | key | first | 0.59 | 0.05 | 0.04 | 0.19 | 0.59 |
 | laion image | key | 2-3 | 0.24 | 0.09 | 0.07 | 0.30 | 0.43 |
 | laion image | key | 4-10 | 0.12 | 0.15 | 0.11 | 0.40 | 0.33 |
@@ -119,6 +151,7 @@
 
 | queries | logsd_qmetric_median | logsd_key_median | logsd_p16_median | sdratio_outer_inner_median |
 |---|---|---|---|---|
+| glove item | 0.13 | 0.07 | 0.13 | 1.19 |
 | laion image | 0.32 | 0.11 | 0.18 | 1.30 |
 | laion text | 0.17 | 0.11 | 0.18 | 1.28 |
 | yahoo item | 0.11 | 0.06 | 0.13 | 1.16 |
@@ -127,58 +160,66 @@
 
 | queries | order | 0.9 | 0.95 | 0.99 |
 |---|---|---|---|---|
-| glove item | clairvoyant | 0.23 | 0.13 | 0.06 |
-| glove item | common | 0.99 | 0.99 | 1.01 |
-| glove item | mix_key | 1.09 | 1.09 | 1.08 |
-| glove item | mix_key_emp | 1.08 | 1.09 | 1.08 |
-| glove item | mix_qmetric | 1.26 | 1.28 | 1.22 |
-| glove item | mix_qmetric_emp | 1.25 | 1.26 | 1.19 |
-| glove item | mupsi | 1.01 | 1.01 | 1.03 |
-| glove item | mupsi_ac_key | 1.05 | 1.04 | 1.08 |
-| glove item | mupsi_ac_qmetric | 1.05 | 1.05 | 1.08 |
-| glove item | nonpar_fit | 0.91 | 0.92 | 1.02 |
+| glove item | clairvoyant | 0.22 | 0.13 | 0.06 |
+| glove item | common | 1.00 | 1.00 | 1.00 |
+| glove item | mix_key | 1.10 | 1.09 | 1.08 |
+| glove item | mix_key_emp | 1.10 | 1.09 | 1.07 |
+| glove item | mix_qmetric | 1.30 | 1.28 | 1.25 |
+| glove item | mix_qmetric_emp | 1.30 | 1.26 | 1.22 |
+| glove item | mupsi | 1.01 | 1.01 | 1.02 |
+| glove item | mupsi_ac_key | 1.07 | 1.05 | 1.06 |
+| glove item | mupsi_ac_qmetric | 1.06 | 1.07 | 1.06 |
+| glove item | nonpar_fit | 0.91 | 0.93 | 0.99 |
 | glove item | normal | 1.00 | 1.00 | 1.00 |
-| glove item | scale_fit | 1.02 | 1.05 | 1.13 |
+| glove item | oneprice:common | 0.72 | 0.64 | 0.59 |
+| glove item | oneprice:mix_key | 0.81 | 0.71 | 0.66 |
+| glove item | oneprice:mix_key_emp | 0.82 | 0.71 | 0.65 |
+| glove item | oneprice:mix_qmetric | 1.01 | 0.87 | 0.80 |
+| glove item | oneprice:mix_qmetric_emp | 1.00 | 0.86 | 0.78 |
+| glove item | oneprice:nonpar_fit | 0.65 | 0.59 | 0.57 |
+| glove item | oneprice:normal | 0.73 | 0.65 | 0.60 |
+| glove item | oneprice:scale_fit | 0.73 | 0.65 | 0.63 |
+| glove item | scale_fit | 1.03 | 1.06 | 1.09 |
 | laion image | clairvoyant | 0.57 | 0.42 | 0.19 |
 | laion image | common | 1.00 | 0.99 | 0.98 |
-| laion image | mix_key | 1.04 | 1.07 | 1.09 |
-| laion image | mix_key_emp | 1.09 | 1.09 | 1.15 |
-| laion image | mix_qmetric | 1.44 | 1.64 | 1.83 |
-| laion image | mix_qmetric_emp | 1.51 | 1.80 | 1.95 |
-| laion image | mupsi | 1.01 | 1.00 | 1.00 |
-| laion image | mupsi_ac_key | 1.04 | 1.03 | 1.06 |
-| laion image | mupsi_ac_qmetric | 1.03 | 1.03 | 1.02 |
-| laion image | nonpar_fit | 0.95 | 0.94 | 0.89 |
+| laion image | mix_key | 1.05 | 1.07 | 1.10 |
+| laion image | mix_key_emp | 1.09 | 1.11 | 1.15 |
+| laion image | mix_qmetric | 1.45 | 1.64 | 1.81 |
+| laion image | mix_qmetric_emp | 1.53 | 1.79 | 1.93 |
+| laion image | mupsi | 1.01 | 1.00 | 0.99 |
+| laion image | mupsi_ac_key | 1.04 | 1.03 | 1.05 |
+| laion image | mupsi_ac_qmetric | 1.02 | 1.03 | 1.01 |
+| laion image | nonpar_fit | 0.95 | 0.93 | 0.86 |
 | laion image | normal | 1.00 | 1.00 | 1.00 |
-| laion image | oneprice:common | 0.75 | 0.69 | 0.58 |
+| laion image | oneprice:common | 0.75 | 0.68 | 0.58 |
 | laion image | oneprice:mix_key | 0.81 | 0.75 | 0.66 |
-| laion image | oneprice:mix_key_emp | 0.89 | 0.82 | 0.70 |
-| laion image | oneprice:mix_qmetric | 1.33 | 1.31 | 1.20 |
-| laion image | oneprice:mix_qmetric_emp | 1.48 | 1.46 | 1.32 |
-| laion image | oneprice:nonpar_fit | 0.72 | 0.64 | 0.54 |
-| laion image | oneprice:normal | 0.76 | 0.69 | 0.59 |
-| laion image | oneprice:scale_fit | 0.76 | 0.68 | 0.53 |
-| laion image | scale_fit | 1.00 | 0.95 | 0.90 |
-| laion text | clairvoyant | 0.34 | 0.23 | 0.11 |
-| laion text | common | 1.01 | 1.00 | 1.00 |
-| laion text | mix_key | 1.05 | 1.06 | 1.09 |
-| laion text | mix_key_emp | 1.03 | 1.04 | 1.05 |
-| laion text | mix_qmetric | 1.08 | 1.10 | 1.16 |
-| laion text | mix_qmetric_emp | 1.06 | 1.08 | 1.13 |
-| laion text | mupsi | 1.00 | 1.01 | 1.00 |
-| laion text | mupsi_ac_key | 1.05 | 1.04 | 1.05 |
-| laion text | mupsi_ac_qmetric | 1.08 | 1.06 | 1.07 |
-| laion text | nonpar_fit | 0.98 | 0.99 | 0.97 |
+| laion image | oneprice:mix_key_emp | 0.90 | 0.81 | 0.71 |
+| laion image | oneprice:mix_qmetric | 1.35 | 1.30 | 1.19 |
+| laion image | oneprice:mix_qmetric_emp | 1.51 | 1.45 | 1.30 |
+| laion image | oneprice:nonpar_fit | 0.72 | 0.63 | 0.54 |
+| laion image | oneprice:normal | 0.76 | 0.69 | 0.60 |
+| laion image | oneprice:scale_fit | 0.75 | 0.67 | 0.53 |
+| laion image | scale_fit | 1.00 | 0.96 | 0.90 |
+| laion text | clairvoyant | 0.34 | 0.23 | 0.10 |
+| laion text | common | 1.01 | 1.00 | 1.01 |
+| laion text | mix_key | 1.06 | 1.06 | 1.07 |
+| laion text | mix_key_emp | 1.04 | 1.04 | 1.04 |
+| laion text | mix_qmetric | 1.07 | 1.11 | 1.15 |
+| laion text | mix_qmetric_emp | 1.06 | 1.09 | 1.11 |
+| laion text | mupsi | 1.01 | 1.01 | 1.00 |
+| laion text | mupsi_ac_key | 1.05 | 1.04 | 1.04 |
+| laion text | mupsi_ac_qmetric | 1.07 | 1.07 | 1.06 |
+| laion text | nonpar_fit | 0.98 | 1.00 | 0.97 |
 | laion text | normal | 1.00 | 1.00 | 1.00 |
-| laion text | oneprice:common | 0.82 | 0.80 | 0.82 |
-| laion text | oneprice:mix_key | 0.87 | 0.84 | 0.87 |
-| laion text | oneprice:mix_key_emp | 0.85 | 0.83 | 0.84 |
-| laion text | oneprice:mix_qmetric | 0.88 | 0.88 | 0.92 |
-| laion text | oneprice:mix_qmetric_emp | 0.88 | 0.86 | 0.88 |
-| laion text | oneprice:nonpar_fit | 0.79 | 0.78 | 0.82 |
-| laion text | oneprice:normal | 0.83 | 0.81 | 0.83 |
-| laion text | oneprice:scale_fit | 0.80 | 0.78 | 0.80 |
-| laion text | scale_fit | 0.98 | 0.97 | 0.95 |
+| laion text | oneprice:common | 0.82 | 0.81 | 0.80 |
+| laion text | oneprice:mix_key | 0.87 | 0.85 | 0.84 |
+| laion text | oneprice:mix_key_emp | 0.86 | 0.83 | 0.82 |
+| laion text | oneprice:mix_qmetric | 0.88 | 0.89 | 0.90 |
+| laion text | oneprice:mix_qmetric_emp | 0.88 | 0.87 | 0.86 |
+| laion text | oneprice:nonpar_fit | 0.81 | 0.78 | 0.80 |
+| laion text | oneprice:normal | 0.83 | 0.82 | 0.81 |
+| laion text | oneprice:scale_fit | 0.80 | 0.77 | 0.79 |
+| laion text | scale_fit | 0.98 | 0.97 | 0.97 |
 | yahoo item | clairvoyant | 0.49 | 0.35 | 0.14 |
 | yahoo item | common | 1.00 | 1.01 | 1.02 |
 | yahoo item | mix_key | 1.01 | 1.01 | 1.00 |
@@ -190,34 +231,34 @@
 | yahoo item | mupsi_ac_qmetric | 1.01 | 1.00 | 1.04 |
 | yahoo item | nonpar_fit | 0.99 | 0.99 | 0.99 |
 | yahoo item | normal | 1.00 | 1.00 | 1.00 |
-| yahoo item | oneprice:common | 0.78 | 0.76 | 0.66 |
-| yahoo item | oneprice:mix_key | 0.77 | 0.74 | 0.63 |
-| yahoo item | oneprice:mix_key_emp | 0.79 | 0.76 | 0.65 |
-| yahoo item | oneprice:mix_qmetric | 0.78 | 0.74 | 0.63 |
-| yahoo item | oneprice:mix_qmetric_emp | 0.79 | 0.76 | 0.65 |
-| yahoo item | oneprice:nonpar_fit | 0.78 | 0.74 | 0.64 |
-| yahoo item | oneprice:normal | 0.77 | 0.73 | 0.64 |
-| yahoo item | oneprice:scale_fit | 0.78 | 0.73 | 0.63 |
+| yahoo item | oneprice:common | 0.79 | 0.76 | 0.65 |
+| yahoo item | oneprice:mix_key | 0.78 | 0.74 | 0.63 |
+| yahoo item | oneprice:mix_key_emp | 0.80 | 0.76 | 0.65 |
+| yahoo item | oneprice:mix_qmetric | 0.78 | 0.75 | 0.62 |
+| yahoo item | oneprice:mix_qmetric_emp | 0.80 | 0.76 | 0.64 |
+| yahoo item | oneprice:nonpar_fit | 0.79 | 0.74 | 0.63 |
+| yahoo item | oneprice:normal | 0.78 | 0.73 | 0.64 |
+| yahoo item | oneprice:scale_fit | 0.79 | 0.74 | 0.62 |
 | yahoo item | scale_fit | 0.99 | 0.98 | 0.97 |
 
 ### T7. The stop: mean rows at equal mean recall (over the fixed count's; seed range)
 
 | queries | name | 0.9 | 0.95 | 0.99 |
 |---|---|---|---|---|
-| glove item | each query >= r | 46.8k (0.92; 0.92–0.92) | 98.9k (0.86; 0.86–0.86) | 98.9k (0.30; 0.30–0.30) |
-| glove item | expected unread: built_psi | 47.7k (0.94; 0.94–0.94) | 103.7k (0.91; 0.91–0.91) | 323.4k (0.97; 0.97–0.97) |
-| glove item | expected unread: common | 116.2k (2.28; 2.28–2.28) | 235.8k (2.06; 2.06–2.06) | 590.5k (1.78; 1.78–1.78) |
-| glove item | expected unread: mix_key | 94.9k (1.86; 1.86–1.86) | 180.0k (1.57; 1.57–1.57) | 449.4k (1.35; 1.35–1.35) |
-| glove item | expected unread: mix_key_emp | 111.7k (2.20; 2.20–2.20) | 219.9k (1.92; 1.92–1.92) | 571.8k (1.72; 1.72–1.72) |
-| glove item | expected unread: mix_qmetric | 132.4k (2.60; 2.60–2.60) | 242.5k (2.12; 2.12–2.12) | 527.8k (1.59; 1.59–1.59) |
-| glove item | expected unread: mix_qmetric_emp | 132.0k (2.59; 2.59–2.59) | 244.7k (2.14; 2.14–2.14) | 544.7k (1.64; 1.64–1.64) |
-| glove item | expected unread: nonpar_fit | 122.0k (2.40; 2.40–2.40) | 248.6k (2.17; 2.17–2.17) | 589.9k (1.78; 1.78–1.78) |
-| glove item | expected unread: normal | 86.0k (1.69; 1.69–1.69) | 167.3k (1.46; 1.46–1.46) | 428.1k (1.29; 1.29–1.29) |
-| glove item | expected unread: oracle_pairs | 40.1k (0.79; 0.79–0.79) | 61.8k (0.54; 0.54–0.54) | 91.6k (0.28; 0.28–0.28) |
-| glove item | expected unread: scale_fit | 121.2k (2.38; 2.38–2.38) | 248.3k (2.17; 2.17–2.17) | 580.0k (1.75; 1.75–1.75) |
-| glove item | expected unread: stopfit | 80.8k (1.59; 1.59–1.59) | 176.3k (1.54; 1.54–1.54) | 479.1k (1.44; 1.44–1.44) |
-| glove item | fixed count | 50.9k (1.00; 1.00–1.00) | 114.6k (1.00; 1.00–1.00) | 332.3k (1.00; 1.00–1.00) |
-| glove item | per-query oracle (LP) | 20.5k (0.40; 0.40–0.40) | 34.0k (0.30; 0.30–0.30) | 66.3k (0.20; 0.20–0.20) |
+| glove item | each query >= r | 47.0k (0.90; 0.88–0.92) | 100.3k (0.87; 0.85–0.90) | 100.3k (0.30; 0.30–0.31) |
+| glove item | expected unread: built_psi | 47.6k (0.91; 0.87–0.94) | 101.9k (0.89; 0.83–0.92) | 342.9k (1.04; 0.97–1.18) |
+| glove item | expected unread: common | 114.7k (2.19; 2.11–2.28) | 245.0k (2.13; 2.02–2.32) | 580.9k (1.76; 1.76–1.78) |
+| glove item | expected unread: mix_key | 95.8k (1.83; 1.77–1.86) | 185.2k (1.61; 1.55–1.72) | 464.6k (1.41; 1.35–1.50) |
+| glove item | expected unread: mix_key_emp | 111.5k (2.13; 2.06–2.20) | 227.0k (1.98; 1.86–2.15) | 563.6k (1.71; 1.70–1.72) |
+| glove item | expected unread: mix_qmetric | 132.3k (2.53; 2.43–2.60) | 250.0k (2.18; 2.09–2.32) | 529.7k (1.61; 1.57–1.67) |
+| glove item | expected unread: mix_qmetric_emp | 132.0k (2.52; 2.41–2.59) | 251.7k (2.19; 2.10–2.34) | 545.8k (1.66; 1.64–1.69) |
+| glove item | expected unread: nonpar_fit | 117.3k (2.24; 2.10–2.40) | 255.2k (2.22; 2.10–2.39) | 580.3k (1.76; 1.73–1.78) |
+| glove item | expected unread: normal | 86.9k (1.66; 1.59–1.70) | 168.9k (1.47; 1.40–1.55) | 447.5k (1.36; 1.29–1.45) |
+| glove item | expected unread: oracle_pairs | 40.4k (0.77; 0.76–0.79) | 62.5k (0.54; 0.53–0.56) | 92.7k (0.28; 0.28–0.29) |
+| glove item | expected unread: scale_fit | 119.3k (2.28; 2.17–2.38) | 250.5k (2.18; 2.04–2.33) | 580.4k (1.76; 1.72–1.82) |
+| glove item | expected unread: stopfit | 82.0k (1.57; 1.49–1.62) | 176.9k (1.54; 1.48–1.60) | 465.7k (1.41; 1.33–1.47) |
+| glove item | fixed count | 52.4k (1.00; 1.00–1.00) | 115.0k (1.00; 1.00–1.00) | 329.4k (1.00; 1.00–1.00) |
+| glove item | per-query oracle (LP) | 20.5k (0.39; 0.38–0.40) | 34.1k (0.30; 0.29–0.30) | 68.1k (0.21; 0.20–0.21) |
 | laion image | each query >= r | 11.3k (1.07; 1.06–1.08) | 22.2k (1.11; 1.10–1.13) | 22.2k (0.33; 0.32–0.34) |
 | laion image | expected unread: built_psi | 11.7k (1.10; 1.08–1.11) | 25.4k (1.27; 1.23–1.37) | 102.9k (1.53; 1.47–1.58) |
 | laion image | expected unread: common | 23.2k (2.18; 2.11–2.24) | 47.3k (2.37; 2.29–2.43) | 152.8k (2.28; 2.23–2.30) |
@@ -265,39 +306,39 @@
 
 | queries | law | recall | delivered | dl_rows | below |
 |---|---|---|---|---|---|
-| glove item | built_psi | 0.90 | 0.93 | 72.7k | 0.25 |
-| glove item | built_psi | 0.95 | 0.95 | 106.1k | 0.29 |
-| glove item | built_psi | 0.99 | 0.99 | 341.5k | 0.07 |
-| glove item | common | 0.90 | 0.92 | 142.0k | 0.21 |
-| glove item | common | 0.95 | 0.96 | 256.3k | 0.20 |
-| glove item | common | 0.99 | 0.99 | 590.5k | 0.05 |
-| glove item | mix_key | 0.90 | 0.91 | 102.9k | 0.22 |
-| glove item | mix_key | 0.95 | 0.95 | 194.2k | 0.24 |
-| glove item | mix_key | 0.99 | 0.99 | 456.6k | 0.06 |
-| glove item | mix_key_emp | 0.90 | 0.92 | 137.7k | 0.21 |
-| glove item | mix_key_emp | 0.95 | 0.96 | 240.3k | 0.20 |
-| glove item | mix_key_emp | 0.99 | 0.99 | 555.9k | 0.05 |
-| glove item | mix_qmetric | 0.90 | 0.91 | 146.4k | 0.20 |
-| glove item | mix_qmetric | 0.95 | 0.96 | 277.6k | 0.21 |
-| glove item | mix_qmetric | 0.99 | 0.99 | 529.3k | 0.05 |
-| glove item | mix_qmetric_emp | 0.90 | 0.91 | 146.9k | 0.20 |
-| glove item | mix_qmetric_emp | 0.95 | 0.96 | 267.8k | 0.22 |
-| glove item | mix_qmetric_emp | 0.99 | 0.99 | 540.8k | 0.04 |
-| glove item | nonpar_fit | 0.90 | 0.91 | 143.9k | 0.23 |
-| glove item | nonpar_fit | 0.95 | 0.96 | 274.1k | 0.20 |
-| glove item | nonpar_fit | 0.99 | 0.99 | 584.8k | 0.05 |
-| glove item | normal | 0.90 | 0.91 | 96.4k | 0.23 |
-| glove item | normal | 0.95 | 0.95 | 173.7k | 0.24 |
-| glove item | normal | 0.99 | 0.99 | 446.9k | 0.06 |
-| glove item | oracle_pairs | 0.90 | 0.93 | 50.2k | 0.00 |
-| glove item | oracle_pairs | 0.95 | 1.00 | 98.8k | 0.00 |
-| glove item | oracle_pairs | 0.99 | 1.00 | 98.8k | 0.00 |
-| glove item | scale_fit | 0.90 | 0.91 | 150.0k | 0.22 |
-| glove item | scale_fit | 0.95 | 0.95 | 256.5k | 0.22 |
-| glove item | scale_fit | 0.99 | 0.99 | 574.3k | 0.05 |
-| glove item | stopfit | 0.90 | 0.91 | 93.1k | 0.24 |
-| glove item | stopfit | 0.95 | 0.96 | 195.9k | 0.24 |
-| glove item | stopfit | 0.99 | 0.99 | 485.9k | 0.05 |
+| glove item | built_psi | 0.90 | 0.92 | 65.1k | 0.25 |
+| glove item | built_psi | 0.95 | 0.95 | 103.5k | 0.27 |
+| glove item | built_psi | 0.99 | 0.99 | 333.5k | 0.06 |
+| glove item | common | 0.90 | 0.91 | 131.0k | 0.21 |
+| glove item | common | 0.95 | 0.95 | 262.0k | 0.20 |
+| glove item | common | 0.99 | 0.99 | 587.1k | 0.05 |
+| glove item | mix_key | 0.90 | 0.91 | 103.6k | 0.21 |
+| glove item | mix_key | 0.95 | 0.95 | 190.6k | 0.24 |
+| glove item | mix_key | 0.99 | 0.99 | 448.4k | 0.06 |
+| glove item | mix_key_emp | 0.90 | 0.91 | 127.4k | 0.21 |
+| glove item | mix_key_emp | 0.95 | 0.95 | 242.6k | 0.21 |
+| glove item | mix_key_emp | 0.99 | 0.99 | 567.7k | 0.05 |
+| glove item | mix_qmetric | 0.90 | 0.91 | 148.8k | 0.21 |
+| glove item | mix_qmetric | 0.95 | 0.96 | 267.9k | 0.20 |
+| glove item | mix_qmetric | 0.99 | 0.99 | 527.9k | 0.05 |
+| glove item | mix_qmetric_emp | 0.90 | 0.91 | 148.6k | 0.21 |
+| glove item | mix_qmetric_emp | 0.95 | 0.95 | 263.2k | 0.21 |
+| glove item | mix_qmetric_emp | 0.99 | 0.99 | 549.8k | 0.05 |
+| glove item | nonpar_fit | 0.90 | 0.91 | 137.9k | 0.22 |
+| glove item | nonpar_fit | 0.95 | 0.95 | 258.3k | 0.20 |
+| glove item | nonpar_fit | 0.99 | 0.99 | 588.6k | 0.05 |
+| glove item | normal | 0.90 | 0.91 | 94.3k | 0.23 |
+| glove item | normal | 0.95 | 0.95 | 174.2k | 0.24 |
+| glove item | normal | 0.99 | 0.99 | 428.7k | 0.06 |
+| glove item | oracle_pairs | 0.90 | 0.94 | 51.5k | 0.00 |
+| glove item | oracle_pairs | 0.95 | 1.00 | 100.0k | 0.00 |
+| glove item | oracle_pairs | 0.99 | 1.00 | 100.0k | 0.00 |
+| glove item | scale_fit | 0.90 | 0.91 | 136.8k | 0.21 |
+| glove item | scale_fit | 0.95 | 0.95 | 260.6k | 0.21 |
+| glove item | scale_fit | 0.99 | 0.99 | 578.5k | 0.05 |
+| glove item | stopfit | 0.90 | 0.91 | 91.1k | 0.23 |
+| glove item | stopfit | 0.95 | 0.95 | 187.8k | 0.24 |
+| glove item | stopfit | 0.99 | 0.99 | 454.0k | 0.05 |
 | laion image | built_psi | 0.90 | 0.91 | 13.7k | 0.21 |
 | laion image | built_psi | 0.95 | 0.95 | 27.6k | 0.25 |
 | laion image | built_psi | 0.99 | 0.99 | 118.9k | 0.05 |
@@ -402,66 +443,66 @@
 
 | queries | law | decile | pred | real_rows_above | real_unread_nb | dispersion | p_zero | poisson_p_zero |
 |---|---|---|---|---|---|---|---|---|
-| glove item | common | 1.00 | 0.02 | 0.01 | 0.01 | 1.24 | 0.99 | 0.98 |
-| glove item | common | 3.00 | 0.15 | 0.01 | 0.01 | 2.54 | 1.00 | 0.86 |
-| glove item | common | 5.00 | 0.42 | 0.02 | 0.02 | 1.60 | 0.99 | 0.66 |
-| glove item | common | 7.00 | 1.01 | 0.06 | 0.05 | 1.49 | 0.96 | 0.37 |
-| glove item | common | 9.00 | 2.77 | 0.23 | 0.21 | 1.48 | 0.84 | 0.07 |
-| glove item | common | 10.00 | 5.86 | 0.89 | 0.75 | 1.46 | 0.53 | 0.01 |
-| glove item | mix_key | 1.00 | 0.02 | 0.01 | 0.01 | 1.47 | 0.99 | 0.98 |
-| glove item | mix_key | 3.00 | 0.07 | 0.02 | 0.02 | 1.49 | 0.99 | 0.93 |
-| glove item | mix_key | 5.00 | 0.25 | 0.04 | 0.03 | 1.39 | 0.97 | 0.78 |
-| glove item | mix_key | 7.00 | 0.81 | 0.08 | 0.08 | 1.36 | 0.93 | 0.45 |
-| glove item | mix_key | 9.00 | 2.96 | 0.26 | 0.23 | 1.45 | 0.81 | 0.06 |
-| glove item | mix_key | 10.00 | 6.48 | 0.57 | 0.50 | 1.41 | 0.65 | 0.00 |
-| glove item | mix_key_emp | 1.00 | 0.03 | 0.01 | 0.01 | 1.06 | 1.00 | 0.97 |
-| glove item | mix_key_emp | 3.00 | 0.24 | 0.00 | 0.00 | 2.17 | 1.00 | 0.79 |
-| glove item | mix_key_emp | 5.00 | 0.69 | 0.01 | 0.01 | 1.73 | 0.99 | 0.50 |
-| glove item | mix_key_emp | 7.00 | 1.60 | 0.04 | 0.03 | 1.47 | 0.97 | 0.21 |
-| glove item | mix_key_emp | 9.00 | 4.02 | 0.11 | 0.10 | 1.50 | 0.91 | 0.02 |
-| glove item | mix_key_emp | 10.00 | 7.21 | 0.28 | 0.25 | 1.47 | 0.81 | 0.00 |
-| glove item | mix_qmetric | 1.00 | 0.03 | 0.00 | 0.00 | 1.47 | 1.00 | 0.98 |
-| glove item | mix_qmetric | 3.00 | 0.21 | 0.00 | 0.00 | 1.79 | 1.00 | 0.81 |
-| glove item | mix_qmetric | 5.00 | 0.81 | 0.02 | 0.01 | 1.81 | 0.99 | 0.45 |
-| glove item | mix_qmetric | 7.00 | 2.15 | 0.03 | 0.02 | 1.51 | 0.98 | 0.12 |
-| glove item | mix_qmetric | 9.00 | 5.12 | 0.05 | 0.05 | 1.59 | 0.96 | 0.01 |
-| glove item | mix_qmetric | 10.00 | 8.00 | 0.10 | 0.09 | 1.54 | 0.92 | 0.00 |
+| glove item | common | 1.00 | 0.02 | 0.01 | 0.01 | 1.33 | 0.99 | 0.98 |
+| glove item | common | 3.00 | 0.15 | 0.01 | 0.01 | 2.26 | 0.99 | 0.86 |
+| glove item | common | 5.00 | 0.44 | 0.02 | 0.02 | 1.51 | 0.98 | 0.65 |
+| glove item | common | 7.00 | 1.05 | 0.06 | 0.05 | 1.58 | 0.96 | 0.35 |
+| glove item | common | 9.00 | 2.82 | 0.23 | 0.21 | 1.46 | 0.84 | 0.07 |
+| glove item | common | 10.00 | 5.89 | 0.90 | 0.74 | 1.43 | 0.53 | 0.01 |
+| glove item | mix_key | 1.00 | 0.02 | 0.02 | 0.01 | 1.45 | 0.99 | 0.98 |
+| glove item | mix_key | 3.00 | 0.07 | 0.02 | 0.02 | 1.50 | 0.98 | 0.93 |
+| glove item | mix_key | 5.00 | 0.25 | 0.04 | 0.04 | 1.55 | 0.97 | 0.78 |
+| glove item | mix_key | 7.00 | 0.82 | 0.09 | 0.08 | 1.46 | 0.93 | 0.45 |
+| glove item | mix_key | 9.00 | 2.98 | 0.26 | 0.23 | 1.46 | 0.82 | 0.06 |
+| glove item | mix_key | 10.00 | 6.52 | 0.59 | 0.51 | 1.41 | 0.64 | 0.00 |
+| glove item | mix_key_emp | 1.00 | 0.03 | 0.00 | 0.00 | 1.02 | 1.00 | 0.97 |
+| glove item | mix_key_emp | 3.00 | 0.25 | 0.00 | 0.00 | 2.50 | 1.00 | 0.78 |
+| glove item | mix_key_emp | 5.00 | 0.71 | 0.02 | 0.02 | 1.58 | 0.99 | 0.49 |
+| glove item | mix_key_emp | 7.00 | 1.64 | 0.04 | 0.04 | 1.57 | 0.97 | 0.20 |
+| glove item | mix_key_emp | 9.00 | 4.07 | 0.12 | 0.11 | 1.52 | 0.91 | 0.02 |
+| glove item | mix_key_emp | 10.00 | 7.24 | 0.27 | 0.24 | 1.47 | 0.81 | 0.00 |
+| glove item | mix_qmetric | 1.00 | 0.03 | 0.00 | 0.00 | 1.22 | 1.00 | 0.98 |
+| glove item | mix_qmetric | 3.00 | 0.22 | 0.01 | 0.01 | 1.68 | 1.00 | 0.81 |
+| glove item | mix_qmetric | 5.00 | 0.82 | 0.02 | 0.02 | 1.61 | 0.99 | 0.44 |
+| glove item | mix_qmetric | 7.00 | 2.17 | 0.03 | 0.03 | 1.67 | 0.98 | 0.12 |
+| glove item | mix_qmetric | 9.00 | 5.16 | 0.06 | 0.05 | 1.65 | 0.96 | 0.01 |
+| glove item | mix_qmetric | 10.00 | 8.03 | 0.09 | 0.09 | 1.63 | 0.93 | 0.00 |
 | glove item | mix_qmetric_emp | 1.00 | 0.03 | 0.00 | 0.00 | 1.00 | 1.00 | 0.97 |
-| glove item | mix_qmetric_emp | 3.00 | 0.24 | 0.00 | 0.00 | 1.50 | 1.00 | 0.79 |
-| glove item | mix_qmetric_emp | 5.00 | 0.81 | 0.01 | 0.01 | 1.94 | 0.99 | 0.45 |
-| glove item | mix_qmetric_emp | 7.00 | 2.05 | 0.02 | 0.02 | 1.59 | 0.98 | 0.13 |
-| glove item | mix_qmetric_emp | 9.00 | 4.93 | 0.05 | 0.05 | 1.54 | 0.96 | 0.01 |
-| glove item | mix_qmetric_emp | 10.00 | 7.88 | 0.11 | 0.10 | 1.55 | 0.92 | 0.00 |
-| glove item | nonpar_fit | 1.00 | 0.03 | 0.01 | 0.01 | 1.18 | 0.99 | 0.97 |
-| glove item | nonpar_fit | 3.00 | 0.19 | 0.01 | 0.01 | 2.51 | 1.00 | 0.83 |
-| glove item | nonpar_fit | 5.00 | 0.49 | 0.02 | 0.02 | 1.55 | 0.99 | 0.61 |
-| glove item | nonpar_fit | 7.00 | 1.14 | 0.05 | 0.04 | 1.51 | 0.96 | 0.32 |
-| glove item | nonpar_fit | 9.00 | 2.85 | 0.23 | 0.21 | 1.49 | 0.84 | 0.06 |
-| glove item | nonpar_fit | 10.00 | 5.83 | 0.92 | 0.78 | 1.44 | 0.52 | 0.01 |
-| glove item | normal | 1.00 | 0.01 | 0.01 | 0.01 | 1.27 | 0.99 | 0.99 |
-| glove item | normal | 3.00 | 0.05 | 0.03 | 0.03 | 1.47 | 0.97 | 0.95 |
-| glove item | normal | 5.00 | 0.17 | 0.05 | 0.05 | 1.49 | 0.96 | 0.84 |
-| glove item | normal | 7.00 | 0.58 | 0.12 | 0.12 | 1.38 | 0.90 | 0.56 |
-| glove item | normal | 9.00 | 2.31 | 0.41 | 0.37 | 1.35 | 0.72 | 0.11 |
-| glove item | normal | 10.00 | 5.85 | 1.02 | 0.87 | 1.40 | 0.48 | 0.01 |
+| glove item | mix_qmetric_emp | 3.00 | 0.24 | 0.00 | 0.00 | 2.25 | 1.00 | 0.79 |
+| glove item | mix_qmetric_emp | 5.00 | 0.82 | 0.01 | 0.01 | 1.63 | 0.99 | 0.44 |
+| glove item | mix_qmetric_emp | 7.00 | 2.09 | 0.03 | 0.03 | 1.61 | 0.98 | 0.13 |
+| glove item | mix_qmetric_emp | 9.00 | 4.98 | 0.06 | 0.05 | 1.60 | 0.96 | 0.01 |
+| glove item | mix_qmetric_emp | 10.00 | 7.92 | 0.10 | 0.09 | 1.64 | 0.93 | 0.00 |
+| glove item | nonpar_fit | 1.00 | 0.03 | 0.01 | 0.01 | 1.29 | 0.99 | 0.97 |
+| glove item | nonpar_fit | 3.00 | 0.18 | 0.01 | 0.01 | 2.22 | 0.99 | 0.84 |
+| glove item | nonpar_fit | 5.00 | 0.50 | 0.02 | 0.02 | 1.58 | 0.98 | 0.61 |
+| glove item | nonpar_fit | 7.00 | 1.16 | 0.05 | 0.05 | 1.59 | 0.96 | 0.32 |
+| glove item | nonpar_fit | 9.00 | 2.88 | 0.23 | 0.21 | 1.47 | 0.84 | 0.06 |
+| glove item | nonpar_fit | 10.00 | 5.85 | 0.94 | 0.78 | 1.42 | 0.51 | 0.01 |
+| glove item | normal | 1.00 | 0.01 | 0.02 | 0.02 | 1.36 | 0.98 | 0.99 |
+| glove item | normal | 3.00 | 0.05 | 0.03 | 0.03 | 1.55 | 0.98 | 0.95 |
+| glove item | normal | 5.00 | 0.17 | 0.05 | 0.05 | 1.46 | 0.96 | 0.84 |
+| glove item | normal | 7.00 | 0.58 | 0.13 | 0.12 | 1.38 | 0.90 | 0.56 |
+| glove item | normal | 9.00 | 2.33 | 0.42 | 0.37 | 1.39 | 0.72 | 0.11 |
+| glove item | normal | 10.00 | 5.88 | 1.04 | 0.86 | 1.34 | 0.46 | 0.01 |
 | glove item | oracle_pairs | 1.00 | – | – | – | – | – | – |
 | glove item | oracle_pairs | 3.00 | – | – | – | – | – | – |
 | glove item | oracle_pairs | 5.00 | – | – | – | – | – | – |
 | glove item | oracle_pairs | 7.00 | – | – | – | – | – | – |
-| glove item | oracle_pairs | 9.00 | 3.37 | 3.37 | 2.72 | 0.18 | 0.00 | 0.04 |
-| glove item | oracle_pairs | 10.00 | 6.68 | 6.68 | 4.00 | 0.30 | 0.00 | 0.00 |
-| glove item | scale_fit | 1.00 | 0.03 | 0.01 | 0.01 | 1.13 | 0.99 | 0.97 |
-| glove item | scale_fit | 3.00 | 0.21 | 0.01 | 0.00 | 2.25 | 1.00 | 0.82 |
-| glove item | scale_fit | 5.00 | 0.59 | 0.02 | 0.02 | 1.41 | 0.99 | 0.55 |
-| glove item | scale_fit | 7.00 | 1.34 | 0.04 | 0.04 | 1.55 | 0.97 | 0.27 |
-| glove item | scale_fit | 9.00 | 3.29 | 0.21 | 0.19 | 1.47 | 0.85 | 0.04 |
-| glove item | scale_fit | 10.00 | 6.33 | 0.78 | 0.67 | 1.41 | 0.56 | 0.00 |
-| glove item | stopfit | 1.00 | 0.01 | 0.01 | 0.01 | 1.49 | 0.99 | 0.99 |
-| glove item | stopfit | 3.00 | 0.03 | 0.03 | 0.03 | 1.36 | 0.98 | 0.97 |
-| glove item | stopfit | 5.00 | 0.07 | 0.05 | 0.05 | 1.44 | 0.96 | 0.94 |
-| glove item | stopfit | 7.00 | 0.19 | 0.13 | 0.12 | 1.44 | 0.90 | 0.83 |
-| glove item | stopfit | 9.00 | 0.67 | 0.55 | 0.49 | 1.32 | 0.64 | 0.52 |
-| glove item | stopfit | 10.00 | 2.92 | 2.63 | 1.78 | 1.56 | 0.25 | 0.14 |
+| glove item | oracle_pairs | 9.00 | 3.37 | 3.37 | 2.64 | 0.19 | 0.00 | 0.04 |
+| glove item | oracle_pairs | 10.00 | 6.70 | 6.70 | 3.99 | 0.32 | 0.00 | 0.00 |
+| glove item | scale_fit | 1.00 | 0.03 | 0.01 | 0.00 | 1.04 | 1.00 | 0.97 |
+| glove item | scale_fit | 3.00 | 0.21 | 0.01 | 0.01 | 2.22 | 1.00 | 0.81 |
+| glove item | scale_fit | 5.00 | 0.61 | 0.02 | 0.02 | 1.54 | 0.98 | 0.54 |
+| glove item | scale_fit | 7.00 | 1.38 | 0.05 | 0.04 | 1.62 | 0.97 | 0.26 |
+| glove item | scale_fit | 9.00 | 3.33 | 0.21 | 0.19 | 1.45 | 0.85 | 0.04 |
+| glove item | scale_fit | 10.00 | 6.36 | 0.79 | 0.67 | 1.39 | 0.56 | 0.00 |
+| glove item | stopfit | 1.00 | 0.01 | 0.01 | 0.01 | 1.40 | 0.99 | 0.99 |
+| glove item | stopfit | 3.00 | 0.02 | 0.03 | 0.03 | 1.40 | 0.98 | 0.98 |
+| glove item | stopfit | 5.00 | 0.05 | 0.05 | 0.04 | 1.50 | 0.96 | 0.95 |
+| glove item | stopfit | 7.00 | 0.16 | 0.12 | 0.11 | 1.45 | 0.91 | 0.85 |
+| glove item | stopfit | 9.00 | 0.63 | 0.52 | 0.46 | 1.35 | 0.66 | 0.54 |
+| glove item | stopfit | 10.00 | 2.84 | 2.57 | 1.71 | 1.56 | 0.26 | 0.15 |
 | laion image | common | 1.00 | 0.01 | 0.00 | 0.00 | 0.33 | 1.00 | 0.99 |
 | laion image | common | 3.00 | 0.03 | 0.00 | 0.00 | 0.74 | 1.00 | 0.97 |
 | laion image | common | 5.00 | 0.06 | 0.00 | 0.00 | 1.17 | 1.00 | 0.94 |
@@ -647,83 +688,122 @@
 
 | queries | method | recall | rows | gain | gmin | gmax | clusters | seeds |
 |---|---|---|---|---|---|---|---|---|
-| laion image | keyshell_exact | 0.90 | 7.5k | 1.42 | 1.39 | 1.49 | – | 3.00 |
-| laion image | law_global[key] | 0.90 | 12.9k | 0.68 | 0.66 | 0.69 | 9.81 | 3.00 |
-| laion image | law_global[p16] | 0.90 | 1.0k | 8.48 | 8.41 | 8.63 | 18.08 | 3.00 |
-| laion image | law_global[qmetric] | 0.90 | 74.3k | 0.12 | 0.12 | 0.12 | 491.29 | 3.00 |
-| laion image | law_inorder[key] | 0.90 | 8.1k | 1.09 | 1.05 | 1.10 | 6.25 | 3.00 |
-| laion image | law_inorder[p16] | 0.90 | 1.6k | 5.66 | 5.58 | 5.85 | 6.68 | 3.00 |
-| laion image | law_inorder[qmetric] | 0.90 | 9.8k | 0.90 | 0.89 | 0.91 | 5.50 | 3.00 |
-| laion image | outer_f[key] | 0.90 | 10.6k | 1.00 | 1.00 | 1.00 | 4.83 | 3.00 |
-| laion image | outer_f[qmetric] | 0.90 | 10.8k | 0.99 | 0.92 | 1.00 | 5.14 | 3.00 |
-| laion image | shells8[key] | 0.90 | 15.0k | 0.71 | 0.70 | 0.73 | 11.73 | 3.00 |
-| laion image | shells8[qmetric] | 0.90 | 16.3k | 0.65 | 0.65 | 0.67 | 13.37 | 3.00 |
-| laion image | whole | 0.90 | 10.6k | 1.00 | 1.00 | 1.00 | 4.83 | 3.00 |
-| laion image | whole_global[normal] | 0.90 | 8.8k | 1.21 | 1.20 | 1.23 | 4.25 | 3.00 |
-| laion image | whole_inorder[normal] | 0.90 | 8.8k | 1.20 | 1.19 | 1.21 | 5.05 | 3.00 |
-| laion image | keyshell_exact | 0.95 | 14.9k | 1.32 | 1.29 | 1.46 | – | 3.00 |
-| laion image | law_global[key] | 0.95 | 24.9k | 0.61 | 0.58 | 0.63 | 17.14 | 3.00 |
-| laion image | law_global[p16] | 0.95 | 2.2k | 6.82 | 6.69 | 7.43 | 30.62 | 3.00 |
-| laion image | law_global[qmetric] | 0.95 | 100.8k | 0.15 | 0.15 | 0.16 | 494.55 | 3.00 |
-| laion image | law_inorder[p16] | 0.95 | 3.5k | 4.15 | 4.02 | 4.75 | 13.06 | 3.00 |
-| laion image | law_inorder[qmetric] | 0.95 | 20.5k | 0.72 | 0.70 | 0.78 | 15.26 | 3.00 |
-| laion image | outer_f[key] | 0.95 | 19.7k | 1.00 | 1.00 | 1.00 | 8.98 | 3.00 |
-| laion image | outer_f[qmetric] | 0.95 | 19.7k | 1.00 | 1.00 | 1.00 | 8.98 | 3.00 |
-| laion image | shells8[key] | 0.95 | 27.1k | 0.73 | 0.72 | 0.74 | 21.25 | 3.00 |
-| laion image | shells8[qmetric] | 0.95 | 31.6k | 0.62 | 0.61 | 0.66 | 39.03 | 3.00 |
-| laion image | whole | 0.95 | 19.7k | 1.00 | 1.00 | 1.00 | 8.98 | 3.00 |
-| laion image | whole_global[normal] | 0.95 | 15.2k | 1.30 | 1.30 | 1.30 | 7.41 | 3.00 |
-| laion image | whole_inorder[normal] | 0.95 | 14.7k | 1.34 | 1.24 | 1.36 | 14.38 | 3.00 |
-| laion image | keyshell_exact | 0.99 | 53.3k | 1.27 | 1.26 | 1.30 | – | 3.00 |
-| laion image | law_global[key] | 0.99 | 90.4k | 0.53 | 0.46 | 0.64 | 59.68 | 3.00 |
-| laion image | law_global[p16] | 0.99 | 11.5k | 4.14 | 3.97 | 4.95 | 94.45 | 3.00 |
-| laion image | law_global[qmetric] | 0.99 | 180.2k | 0.26 | 0.26 | 0.29 | 497.22 | 3.00 |
-| laion image | outer_f[key] | 0.99 | 82.1k | 0.83 | 0.82 | 0.85 | 44.07 | 3.00 |
-| laion image | outer_f[qmetric] | 0.99 | 64.6k | 1.05 | 1.04 | 1.05 | 33.15 | 3.00 |
-| laion image | shells8[key] | 0.99 | 89.6k | 0.76 | 0.68 | 0.78 | 80.85 | 3.00 |
-| laion image | shells8[qmetric] | 0.99 | 112.8k | 0.60 | 0.58 | 0.63 | 117.29 | 3.00 |
-| laion image | whole | 0.99 | 67.8k | 1.00 | 1.00 | 1.00 | 31.36 | 3.00 |
-| laion image | whole_global[normal] | 0.99 | 47.6k | 1.43 | 1.39 | 1.44 | 24.01 | 3.00 |
-| laion image | whole_inorder[normal] | 0.99 | 48.0k | 1.41 | 1.35 | 1.47 | 41.78 | 3.00 |
-| laion text | keyshell_exact | 0.90 | 18.0k | 1.48 | 1.44 | 1.50 | – | 3.00 |
-| laion text | law_global[key] | 0.90 | 27.7k | 0.81 | 0.78 | 0.82 | 23.29 | 3.00 |
-| laion text | law_global[p16] | 0.90 | 3.0k | 7.54 | 7.46 | 7.74 | 52.20 | 3.00 |
-| laion text | law_global[qmetric] | 0.90 | 41.6k | 0.54 | 0.54 | 0.54 | 364.10 | 3.00 |
-| laion text | law_inorder[key] | 0.90 | 24.4k | 0.96 | 0.95 | 0.98 | 13.27 | 3.00 |
-| laion text | law_inorder[p16] | 0.90 | 3.2k | 7.51 | 5.41 | 7.95 | 49.33 | 3.00 |
-| laion text | law_inorder[qmetric] | 0.90 | 23.9k | 0.98 | 0.98 | 0.99 | 13.54 | 3.00 |
-| laion text | outer_f[key] | 0.90 | 26.2k | 1.02 | 0.99 | 1.03 | 14.42 | 3.00 |
-| laion text | outer_f[qmetric] | 0.90 | 26.4k | 1.01 | 0.98 | 1.02 | 15.55 | 3.00 |
-| laion text | shells8[key] | 0.90 | 29.6k | 0.90 | 0.89 | 0.91 | 32.52 | 3.00 |
-| laion text | shells8[qmetric] | 0.90 | 35.8k | 0.75 | 0.71 | 0.76 | 46.10 | 3.00 |
-| laion text | whole | 0.90 | 26.7k | 1.00 | 1.00 | 1.00 | 12.87 | 3.00 |
-| laion text | whole_global[normal] | 0.90 | 22.4k | 1.19 | 1.15 | 1.21 | 11.02 | 3.00 |
-| laion text | whole_inorder[normal] | 0.90 | 23.5k | 1.14 | 1.12 | 1.15 | 14.22 | 3.00 |
-| laion text | keyshell_exact | 0.95 | 35.4k | 1.47 | 1.40 | 1.49 | – | 3.00 |
-| laion text | law_global[key] | 0.95 | 50.6k | 0.87 | 0.86 | 0.88 | 40.52 | 3.00 |
-| laion text | law_global[p16] | 0.95 | 6.5k | 6.74 | 6.57 | 6.98 | 90.77 | 3.00 |
-| laion text | law_global[qmetric] | 0.95 | 70.6k | 0.62 | 0.60 | 0.65 | 418.41 | 3.00 |
-| laion text | law_inorder[key] | 0.95 | 43.0k | 1.06 | 1.05 | 1.06 | 28.08 | 3.00 |
-| laion text | law_inorder[p16] | 0.95 | 9.6k | 4.72 | 4.56 | 4.79 | 30.34 | 3.00 |
-| laion text | law_inorder[qmetric] | 0.95 | 43.1k | 1.05 | 1.02 | 1.07 | 30.32 | 3.00 |
-| laion text | outer_f[key] | 0.95 | 49.3k | 1.05 | 1.02 | 1.06 | 27.45 | 3.00 |
-| laion text | outer_f[qmetric] | 0.95 | 50.7k | 1.02 | 1.02 | 1.04 | 28.59 | 3.00 |
-| laion text | shells8[key] | 0.95 | 51.9k | 1.00 | 0.97 | 1.01 | 55.59 | 3.00 |
-| laion text | shells8[qmetric] | 0.95 | 70.1k | 0.74 | 0.72 | 0.77 | 95.40 | 3.00 |
-| laion text | whole | 0.95 | 52.0k | 1.00 | 1.00 | 1.00 | 25.01 | 3.00 |
-| laion text | whole_global[normal] | 0.95 | 43.8k | 1.19 | 1.13 | 1.22 | 21.75 | 3.00 |
-| laion text | whole_inorder[normal] | 0.95 | 45.3k | 1.15 | 1.14 | 1.15 | 27.51 | 3.00 |
-| laion text | keyshell_exact | 0.99 | 96.1k | 1.52 | 1.49 | 1.65 | – | 3.00 |
-| laion text | law_global[key] | 0.99 | 142.1k | 0.92 | 0.91 | 0.95 | 112.68 | 3.00 |
-| laion text | law_global[p16] | 0.99 | 23.4k | 5.56 | 5.53 | 5.59 | 205.57 | 3.00 |
-| laion text | law_global[qmetric] | 0.99 | 163.9k | 0.79 | 0.78 | 0.80 | 475.46 | 3.00 |
-| laion text | outer_f[key] | 0.99 | 165.5k | 0.88 | 0.87 | 0.90 | 101.08 | 3.00 |
-| laion text | outer_f[qmetric] | 0.99 | 176.0k | 0.83 | 0.79 | 0.90 | 108.11 | 3.00 |
-| laion text | shells8[key] | 0.99 | 140.1k | 1.04 | 1.03 | 1.08 | 153.00 | 3.00 |
-| laion text | shells8[qmetric] | 0.99 | 180.8k | 0.81 | 0.77 | 0.90 | 242.85 | 3.00 |
-| laion text | whole | 0.99 | 145.7k | 1.00 | 1.00 | 1.00 | 70.72 | 3.00 |
-| laion text | whole_global[normal] | 0.99 | 130.2k | 1.12 | 1.08 | 1.20 | 66.01 | 3.00 |
-| laion text | whole_inorder[normal] | 0.99 | 129.1k | 1.13 | 1.12 | 1.15 | 75.43 | 3.00 |
+| glove item | keyshell_exact | 0.90 | 33.3k | 1.57 | 1.52 | 1.63 | – | 3.00 |
+| glove item | law_global[key] | 0.90 | 56.1k | 0.67 | 0.63 | 0.69 | 44.66 | 3.00 |
+| glove item | law_global[p16] | 0.90 | 10.1k | 3.70 | 3.55 | 3.96 | 157.25 | 3.00 |
+| glove item | law_global[qmetric] | 0.90 | 100.3k | 0.37 | 0.37 | 0.38 | 538.73 | 3.00 |
+| glove item | law_inorder[key] | 0.90 | 40.9k | 1.08 | 1.07 | 1.10 | 25.44 | 3.00 |
+| glove item | law_inorder[p16] | 0.90 | 12.2k | 4.10 | 2.35 | 5.18 | 70.40 | 3.00 |
+| glove item | law_inorder[qmetric] | 0.90 | 45.7k | 0.97 | 0.97 | 0.97 | 23.51 | 3.00 |
+| glove item | outer_f[key] | 0.90 | 54.1k | 0.97 | 0.96 | 0.98 | 24.94 | 3.00 |
+| glove item | outer_f[qmetric] | 0.90 | 51.7k | 1.01 | 1.00 | 1.03 | 25.67 | 3.00 |
+| glove item | shells8[key] | 0.90 | 68.8k | 0.76 | 0.75 | 0.77 | 41.31 | 3.00 |
+| glove item | shells8[qmetric] | 0.90 | 64.9k | 0.81 | 0.79 | 0.82 | 56.04 | 3.00 |
+| glove item | whole | 0.90 | 52.4k | 1.00 | 1.00 | 1.00 | 22.93 | 3.00 |
+| glove item | whole_global[normal] | 0.90 | 37.5k | 1.40 | 1.38 | 1.42 | 16.69 | 3.00 |
+| glove item | whole_inorder[normal] | 0.90 | 44.3k | 1.18 | 1.18 | 1.19 | 23.93 | 3.00 |
+| glove item | keyshell_exact | 0.95 | 76.3k | 1.51 | 1.42 | 1.56 | – | 3.00 |
+| glove item | law_global[key] | 0.95 | 111.6k | 0.66 | 0.63 | 0.69 | 88.19 | 3.00 |
+| glove item | law_global[p16] | 0.95 | 23.0k | 3.21 | 3.09 | 3.36 | 227.60 | 3.00 |
+| glove item | law_global[qmetric] | 0.95 | 148.8k | 0.50 | 0.49 | 0.50 | 555.45 | 3.00 |
+| glove item | law_inorder[key] | 0.95 | 79.8k | 1.02 | 1.01 | 1.04 | 63.35 | 3.00 |
+| glove item | law_inorder[p16] | 0.95 | 31.6k | 2.57 | 2.51 | 2.62 | 57.09 | 3.00 |
+| glove item | law_inorder[qmetric] | 0.95 | 88.5k | 0.92 | 0.91 | 0.93 | 54.62 | 3.00 |
+| glove item | outer_f[key] | 0.95 | 183.3k | 0.63 | 0.61 | 0.66 | 106.22 | 3.00 |
+| glove item | outer_f[qmetric] | 0.95 | 123.2k | 0.93 | 0.89 | 0.96 | 67.85 | 3.00 |
+| glove item | shells8[key] | 0.95 | 144.7k | 0.79 | 0.79 | 0.80 | 89.20 | 3.00 |
+| glove item | shells8[qmetric] | 0.95 | 140.1k | 0.82 | 0.81 | 0.84 | 126.41 | 3.00 |
+| glove item | whole | 0.95 | 115.0k | 1.00 | 1.00 | 1.00 | 51.80 | 3.00 |
+| glove item | whole_global[normal] | 0.95 | 73.7k | 1.56 | 1.50 | 1.60 | 33.95 | 3.00 |
+| glove item | whole_inorder[normal] | 0.95 | 81.2k | 1.42 | 1.39 | 1.44 | 57.13 | 3.00 |
+| glove item | keyshell_exact | 0.99 | 260.1k | 1.27 | 1.24 | 1.29 | – | 3.00 |
+| glove item | law_global[key] | 0.99 | 324.6k | 0.63 | 0.59 | 0.65 | 239.06 | 3.00 |
+| glove item | law_global[p16] | 0.99 | 110.4k | 1.85 | 1.72 | 1.99 | 390.64 | 3.00 |
+| glove item | law_global[qmetric] | 0.99 | 267.9k | 0.76 | 0.75 | 0.78 | 573.68 | 3.00 |
+| glove item | law_inorder[p16] | 0.99 | 65.7k | 3.37 | 3.26 | 3.44 | 249.33 | 3.00 |
+| glove item | law_inorder[qmetric] | 0.99 | 217.1k | 1.02 | 0.98 | 1.05 | 213.83 | 3.00 |
+| glove item | shells8[key] | 0.99 | 374.6k | 0.88 | 0.85 | 0.91 | 253.92 | 3.00 |
+| glove item | shells8[qmetric] | 0.99 | 377.4k | 0.87 | 0.86 | 0.90 | 389.32 | 3.00 |
+| glove item | whole | 0.99 | 329.4k | 1.00 | 1.00 | 1.00 | 155.50 | 3.00 |
+| glove item | whole_global[normal] | 0.99 | 204.0k | 1.62 | 1.52 | 1.68 | 98.00 | 3.00 |
+| glove item | whole_inorder[normal] | 0.99 | 221.5k | 1.49 | 1.45 | 1.54 | 167.00 | 3.00 |
+| laion image | keyshell_exact | 0.90 | 7.3k | 1.45 | 1.39 | 1.49 | – | 3.00 |
+| laion image | law_global[key] | 0.90 | 13.0k | 0.67 | 0.66 | 0.69 | 9.84 | 3.00 |
+| laion image | law_global[p16] | 0.90 | 1.0k | 8.54 | 8.41 | 8.63 | 17.82 | 3.00 |
+| laion image | law_global[qmetric] | 0.90 | 73.8k | 0.12 | 0.12 | 0.12 | 491.93 | 3.00 |
+| laion image | law_inorder[key] | 0.90 | 8.2k | 1.08 | 1.05 | 1.10 | 6.44 | 3.00 |
+| laion image | law_inorder[p16] | 0.90 | 1.6k | 5.69 | 5.58 | 5.85 | 6.68 | 3.00 |
+| laion image | law_inorder[qmetric] | 0.90 | 9.8k | 0.90 | 0.89 | 0.91 | 5.54 | 3.00 |
+| laion image | outer_f[key] | 0.90 | 10.6k | 1.00 | 1.00 | 1.00 | 4.84 | 3.00 |
+| laion image | outer_f[qmetric] | 0.90 | 10.9k | 0.97 | 0.92 | 1.00 | 5.47 | 3.00 |
+| laion image | shells8[key] | 0.90 | 14.9k | 0.71 | 0.70 | 0.73 | 11.74 | 3.00 |
+| laion image | shells8[qmetric] | 0.90 | 16.2k | 0.66 | 0.65 | 0.67 | 13.39 | 3.00 |
+| laion image | whole | 0.90 | 10.6k | 1.00 | 1.00 | 1.00 | 4.84 | 3.00 |
+| laion image | whole_global[normal] | 0.90 | 8.8k | 1.21 | 1.20 | 1.23 | 4.23 | 3.00 |
+| laion image | whole_inorder[normal] | 0.90 | 8.9k | 1.20 | 1.19 | 1.21 | 5.10 | 3.00 |
+| laion image | keyshell_exact | 0.95 | 14.7k | 1.36 | 1.29 | 1.46 | – | 3.00 |
+| laion image | law_global[key] | 0.95 | 25.2k | 0.61 | 0.58 | 0.63 | 17.34 | 3.00 |
+| laion image | law_global[p16] | 0.95 | 2.2k | 6.94 | 6.69 | 7.43 | 30.26 | 3.00 |
+| laion image | law_global[qmetric] | 0.95 | 99.9k | 0.15 | 0.15 | 0.16 | 495.11 | 3.00 |
+| laion image | law_inorder[p16] | 0.95 | 3.5k | 4.29 | 4.02 | 4.75 | 13.44 | 3.00 |
+| laion image | law_inorder[qmetric] | 0.95 | 20.7k | 0.73 | 0.70 | 0.78 | 15.53 | 3.00 |
+| laion image | outer_f[key] | 0.95 | 19.9k | 1.00 | 1.00 | 1.00 | 9.11 | 3.00 |
+| laion image | outer_f[qmetric] | 0.95 | 19.9k | 1.00 | 1.00 | 1.00 | 9.11 | 3.00 |
+| laion image | shells8[key] | 0.95 | 27.3k | 0.73 | 0.72 | 0.74 | 22.59 | 3.00 |
+| laion image | shells8[qmetric] | 0.95 | 31.4k | 0.63 | 0.61 | 0.66 | 38.96 | 3.00 |
+| laion image | whole | 0.95 | 19.9k | 1.00 | 1.00 | 1.00 | 9.11 | 3.00 |
+| laion image | whole_global[normal] | 0.95 | 15.3k | 1.30 | 1.30 | 1.30 | 7.48 | 3.00 |
+| laion image | whole_inorder[normal] | 0.95 | 15.2k | 1.31 | 1.24 | 1.36 | 13.90 | 3.00 |
+| laion image | keyshell_exact | 0.99 | 52.4k | 1.28 | 1.26 | 1.30 | – | 3.00 |
+| laion image | law_global[key] | 0.99 | 89.2k | 0.54 | 0.46 | 0.64 | 58.92 | 3.00 |
+| laion image | law_global[p16] | 0.99 | 11.1k | 4.31 | 3.97 | 4.95 | 91.78 | 3.00 |
+| laion image | law_global[qmetric] | 0.99 | 176.0k | 0.27 | 0.26 | 0.29 | 497.59 | 3.00 |
+| laion image | outer_f[key] | 0.99 | 80.5k | 0.83 | 0.82 | 0.85 | 43.13 | 3.00 |
+| laion image | outer_f[qmetric] | 0.99 | 64.1k | 1.05 | 1.04 | 1.05 | 32.91 | 3.00 |
+| laion image | shells8[key] | 0.99 | 90.8k | 0.74 | 0.68 | 0.78 | 83.44 | 3.00 |
+| laion image | shells8[qmetric] | 0.99 | 111.7k | 0.60 | 0.58 | 0.63 | 116.67 | 3.00 |
+| laion image | whole | 0.99 | 67.1k | 1.00 | 1.00 | 1.00 | 31.06 | 3.00 |
+| laion image | whole_global[normal] | 0.99 | 47.6k | 1.41 | 1.39 | 1.44 | 23.97 | 3.00 |
+| laion image | whole_inorder[normal] | 0.99 | 47.5k | 1.41 | 1.35 | 1.47 | 40.89 | 3.00 |
+| laion text | keyshell_exact | 0.90 | 18.0k | 1.46 | 1.44 | 1.50 | – | 3.00 |
+| laion text | law_global[key] | 0.90 | 27.9k | 0.81 | 0.78 | 0.82 | 23.30 | 3.00 |
+| laion text | law_global[p16] | 0.90 | 2.9k | 7.62 | 7.46 | 7.74 | 51.82 | 3.00 |
+| laion text | law_global[qmetric] | 0.90 | 41.6k | 0.54 | 0.54 | 0.54 | 364.58 | 3.00 |
+| laion text | law_inorder[key] | 0.90 | 24.0k | 0.97 | 0.95 | 0.98 | 13.02 | 3.00 |
+| laion text | law_inorder[p16] | 0.90 | 3.4k | 7.10 | 5.41 | 7.95 | 44.65 | 3.00 |
+| laion text | law_inorder[qmetric] | 0.90 | 23.7k | 0.98 | 0.98 | 0.99 | 13.34 | 3.00 |
+| laion text | outer_f[key] | 0.90 | 26.1k | 1.01 | 0.99 | 1.03 | 14.50 | 3.00 |
+| laion text | outer_f[qmetric] | 0.90 | 26.3k | 1.00 | 0.98 | 1.02 | 15.65 | 3.00 |
+| laion text | shells8[key] | 0.90 | 29.4k | 0.90 | 0.89 | 0.91 | 32.53 | 3.00 |
+| laion text | shells8[qmetric] | 0.90 | 35.8k | 0.74 | 0.71 | 0.76 | 46.52 | 3.00 |
+| laion text | whole | 0.90 | 26.4k | 1.00 | 1.00 | 1.00 | 12.68 | 3.00 |
+| laion text | whole_global[normal] | 0.90 | 22.5k | 1.18 | 1.15 | 1.21 | 11.02 | 3.00 |
+| laion text | whole_inorder[normal] | 0.90 | 23.3k | 1.13 | 1.12 | 1.15 | 14.07 | 3.00 |
+| laion text | keyshell_exact | 0.95 | 35.7k | 1.44 | 1.40 | 1.49 | – | 3.00 |
+| laion text | law_global[key] | 0.95 | 50.3k | 0.87 | 0.86 | 0.88 | 40.15 | 3.00 |
+| laion text | law_global[p16] | 0.95 | 6.5k | 6.75 | 6.57 | 6.98 | 90.24 | 3.00 |
+| laion text | law_global[qmetric] | 0.95 | 69.9k | 0.62 | 0.60 | 0.65 | 417.85 | 3.00 |
+| laion text | law_inorder[key] | 0.95 | 42.5k | 1.06 | 1.05 | 1.06 | 27.63 | 3.00 |
+| laion text | law_inorder[p16] | 0.95 | 9.6k | 4.66 | 4.56 | 4.79 | 30.75 | 3.00 |
+| laion text | law_inorder[qmetric] | 0.95 | 43.4k | 1.04 | 1.02 | 1.07 | 30.72 | 3.00 |
+| laion text | outer_f[key] | 0.95 | 49.2k | 1.04 | 1.02 | 1.06 | 27.41 | 3.00 |
+| laion text | outer_f[qmetric] | 0.95 | 50.1k | 1.03 | 1.02 | 1.04 | 27.86 | 3.00 |
+| laion text | shells8[key] | 0.95 | 52.1k | 0.99 | 0.97 | 1.01 | 57.00 | 3.00 |
+| laion text | shells8[qmetric] | 0.95 | 69.2k | 0.74 | 0.72 | 0.77 | 90.15 | 3.00 |
+| laion text | whole | 0.95 | 51.4k | 1.00 | 1.00 | 1.00 | 24.77 | 3.00 |
+| laion text | whole_global[normal] | 0.95 | 43.6k | 1.18 | 1.13 | 1.22 | 21.63 | 3.00 |
+| laion text | whole_inorder[normal] | 0.95 | 44.9k | 1.14 | 1.14 | 1.15 | 27.25 | 3.00 |
+| laion text | keyshell_exact | 0.99 | 97.5k | 1.54 | 1.49 | 1.65 | – | 3.00 |
+| laion text | law_global[key] | 0.99 | 140.6k | 0.93 | 0.91 | 0.95 | 111.50 | 3.00 |
+| laion text | law_global[p16] | 0.99 | 23.4k | 5.56 | 5.53 | 5.59 | 205.45 | 3.00 |
+| laion text | law_global[qmetric] | 0.99 | 164.5k | 0.79 | 0.78 | 0.80 | 475.51 | 3.00 |
+| laion text | outer_f[key] | 0.99 | 169.7k | 0.89 | 0.87 | 0.90 | 104.17 | 3.00 |
+| laion text | outer_f[qmetric] | 0.99 | 174.3k | 0.86 | 0.79 | 0.90 | 107.22 | 3.00 |
+| laion text | shells8[key] | 0.99 | 142.9k | 1.05 | 1.03 | 1.08 | 156.25 | 3.00 |
+| laion text | shells8[qmetric] | 0.99 | 179.0k | 0.84 | 0.77 | 0.90 | 244.91 | 3.00 |
+| laion text | whole | 0.99 | 150.4k | 1.00 | 1.00 | 1.00 | 73.23 | 3.00 |
+| laion text | whole_global[normal] | 0.99 | 130.2k | 1.15 | 1.08 | 1.20 | 66.03 | 3.00 |
+| laion text | whole_inorder[normal] | 0.99 | 132.3k | 1.14 | 1.12 | 1.15 | 78.26 | 3.00 |
 | yahoo item | keyshell_exact | 0.90 | 10.3k | 1.32 | 1.30 | 1.33 | – | 3.00 |
 | yahoo item | law_global[key] | 0.90 | 11.6k | 0.94 | 0.93 | 0.97 | 6.94 | 3.00 |
 | yahoo item | law_global[p16] | 0.90 | 700.61 | 15.63 | 15.15 | 16.55 | 11.38 | 3.00 |

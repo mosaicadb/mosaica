@@ -164,3 +164,25 @@ RESULTS.md from yahoo (3 seeds) and LAION and glove seed 0; LAION seeds 1–2 fo
 `READY` (model fitted on LAION only): `timings.py` converts LAION counts into time over this gate's fixed-count reader
 at 2,000 rows [model]; Timings section written. yahoo's stops (seeds 0, 1) and partial reads (0–2) rerun with the final
 code (stopfit, built_psi, whole_inorder). Next in the chain: the order (orders.py) on LAION, then glove.
+
+**03:00–04:20.** The order on LAION (13 min a seed) and yahoo seed 2; glove seed 2's pass, `tailsrc.py glove`,
+glove's stops, partial reads and orders (seeds 0–2); `shape.py glove`. RESULTS updated per measurement as each landed.
+
+**A bug in `tables.py`, found at 04:15**: it wrote `out/orders_all.csv` and `out/partial_all.csv` and then, on the next
+run, read them back through its own `orders_*` / `partial_*` globs, so every later table averaged in stale copies of
+earlier runs (glove's order still showed its 01:09 seed-0 run; LAION's partial gains were pulled towards seed 0's first
+run). Fixed (the globs skip `*_all.csv`), both files regenerated, and every M3a, M3c and timing figure in RESULTS.md
+re-copied from the corrected tables; the changes were at most 0.05 in a ratio, no verdict moved. The stop tables
+(`stops_*`) were never affected.
+
+**Variants tried, all reported in RESULTS.md (none tuned on test queries):** order laws normal, common, mix_key,
+mix_key_emp, mix_qmetric, mix_qmetric_emp, scale_fit, nonpar_fit, μ + ψσ, μ + ψ·a_c·σ (key, υ), each with κ ∈ {1, 4,
+16} chosen on training; the same laws as one-price rules; stop laws the same plus stopfit, built_psi and the perfect-law
+reference, θ swept and also chosen on training; partial readers outer_f (key, υ; 6 × 10 grid), shells8 (υ, key; ψ
+grid), law_inorder (key, υ, p16; 12 γ × R ∈ {0, 1}), law_global (key, υ, p16), keyshell_exact (reference),
+outer_f by a learned propensity (`prop.py`), replay B. **Not done:** the other cluster sizes (1,000, 4,000, 8,000 rows)
+were dropped after the restart to keep the coordinator's order; a dispersion-aware stop that varies by query.
+**Limits to keep in mind:** the γ grid of the law-driven key range stops at 5, so "not reached" means the widest
+range tried still drops too many answers; for in-order partial readers `clusters_read` is the number scanned in order,
+an upper bound; p16 readers (16 coordinates of every row known) are references only and their row counts exclude that
+cost.

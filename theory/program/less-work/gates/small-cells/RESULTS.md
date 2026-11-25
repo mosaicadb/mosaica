@@ -208,6 +208,28 @@ parents opened (the flat order reads 6.5 / 12.4), 2.7 / 4.6 groups touched, 151 
 (c) groups·F ≤ K₁: met. These are counts; no opening cost is charged (coordinator's note: the 8.1 µs figure is the
 cost model's intercept, not a measured opening).
 
+**Yahoo, 31 rows, seed 0, recall 0.9 / 0.95** [measured; `compose.py`]: exact nested μ 2,368 / 5,784 (leave-out
+3,150 / 7,735), exact flat μ 1,508 / 3,467 (leave-out 1,983 / 4,643), parents μ 15,780 / 30,079.
+
+| system | scored (share of flat K = 21,849) | rows 0.9 (ratio to nested μ) | rows 0.95 | exact mean of same cells, 0.9 | λ (S1) |
+|---|---|---|---|---|---|
+| add G1 raw | 404 (0.018) | 8,091 (3.4) | 15,626 | 5,334 | 0.50 |
+| add G = G_lim (9) raw | 924 (0.042) | 6,834 (2.9) | 14,232 | 4,371 | 0.58 |
+| add G16 raw | 1,379 (0.063) | 6,593 (2.8) | 13,696 | 4,261 | 0.60 |
+| add G64 raw | 4,499 (0.21) | 5,094 (2.2) | 11,485 | 4,064 | 0.65 |
+| rvq / tree G_lim 16×4 | 487 / 547 | 9,325 / 9,314 (3.9) | 18,853 / 19,275 | 5,954 / 5,907 | 0.52 / – |
+| imi OPQ 148×148 | 296 (0.014) | 13,084 (5.5) | 25,584 | 7,527 | 0.11 |
+
+- **Fails measurement 3's bar at 31 rows too** (best arm under a tenth of K: G16, 2.8 times nested, 4.4 times flat).
+  Against keys without memory the ratio is still 2.2 (G_lim over nested leave-out μ) and 3.4 (over flat leave-out μ).
+  What the composed key does buy is a factor over its parents: 2.3 at 31 rows and 1.5 at 125 (μ order, recall 0.9).
+- **S2 (a) at 31 rows on yahoo: passes** (composed key with the rank-16 group-code spread reads 6,520 rows, 0.49 of
+  the parents' 13,271 exact μ+ψσ; bar 0.5), but (b) is 6.9 times the free cells (kill above 2.5) and (c) 3.0. With
+  leave-out free cells (2,801) (b) is still 2.3.
+- S6 (two stages): rvq and tree at 16×4 read 1.36 times one-stage add at 31 rows: **S6 fails** (bar 1.2).
+- S5 (add G_lim, 31 rows, recall 0.9): 19.9 parents opened (flat order 6.5; (b) fails), 3.9 groups, 1,296 keys for
+  6,462 rows ((a) met, 0.20 a row), (c) met.
+
 **Control: one codebook a parent (G = K₁ = 339), yahoo 125 rows**: 6,002 rows at recall 0.9 (exact means of the
 same cells 5,976) against the free nested cells' 4,850 and G = 9's 10,254. So the construction is not broken: with a
 private codebook it comes within 1.24 of free cells (the rest is fitting on a 200,000-row sample with a Euclidean
