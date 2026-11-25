@@ -1,7 +1,7 @@
 # Small-cells gate: results
 
-Written as results come; the theorist reads it while the gate runs. **Status: in progress** (yahoo seed 0, nested
-cells only, so far).
+Written as results come; the theorist reads it while the gate runs. **Status: in progress** (yahoo seed 0 flat and nested so far;
+seeds 1, 2, glove and LAION running).
 
 Every count here is of an **idealised reader**, not the library's: whole cells read, the exact per-cell mean score
 μ_c = q·m_c (m_c the cell's mean row) and the exact spread σ_c (sd of q·x over the cell's rows), exact scores inside a
@@ -41,3 +41,44 @@ First reading (one seed; flat cells and seeds 1, 2 running):
 - **Routing need not score every sub-centre**: opening parents best-first (parent key μ_p + ψ_p σ_p, ψ_p = 6) keeps the
   rows within 1 to 8 % of scoring all 21,852 sub-centres while scoring about 2,500 centres at recall 0.9 and 0.95
   and 9,200 at 0.99 (table `out/tables_m1.md`, T1b).
+
+**Yahoo seed 0, flat cells** (k-means at K = N/size; sizes ≤ 62 fitted on min(N, 20·K) rows, 8 iterations)
+[measured; `analyse_m1.py`]: μ / μ+ψσ / clairvoyant rows.
+
+| rows/cell | K | recall 0.9 | 0.95 | 0.99 |
+|---|---|---|---|---|
+| 2,000 | 339 | 15,780 / 13,271 / 6,661 | 30,079 / 24,898 / 8,979 | 120,984 / 92,993 / 13,053 |
+| 1,000 | 677 | 10,382 / 8,046 / 3,702 | 21,216 / 16,640 / 4,961 | see `out/tables_m1.md` |
+| 500 | 1,355 | 7,201 / 5,088 / 2,065 | 14,950 / 11,093 / 2,723 | |
+| 250 | 2,709 | 4,570 / 3,368 / 1,209 | 10,903 / 7,172 / 1,556 | |
+| 125 | 5,418 | 3,505 / 2,254 / 724 | 8,499 / 5,004 / 899 | |
+| 62 | 10,924 | 2,444 / 1,475 / 426 | 5,796 / 2,980 / 517 | 37,852 / 13,992 / 640 |
+| 31 | 21,849 | 1,508 / 794 / 230 | 3,467 / 1,624 / 274 | 20,075 / 5,645 / 331 |
+
+- Flat cells read 10 to 20 % fewer rows than nested cells of the same size with μ+ψσ (794 against 951 at 31 rows,
+  recall 0.9), and 30 to 40 % fewer with μ alone. Nesting costs rows, as the leaves study found in time.
+- Flat 31-row cells read 17, 15 and 16 times fewer rows than flat 2,000-row clusters (μ+ψσ, recall 0.9, 0.95, 0.99).
+
+## Measurement 2: where routing eats the gain [model]
+
+The harness is not ready (no `gates/harness/READY`), so this uses a **provisional** model, to be redone with the
+harness's constants. Unit: one row read. time = rows + c·(centres scored) + c·(spreads formed, one per scored cell,
+for the μ+ψσ order) + e·(cells read). c = n/18.5 ("parity": an 8-bit centre against an 18.5 B first-level row,
+proposal 04) or n/100 ("stream": int8 centres streamed at about 5 GB/s against the library's 0.022 µs a row, harness
+glove constants and a matrix–vector timing in NOTEBOOK 00:05); e = 0 or 20 (the library's 0.44 µs a cluster read
+directly). The spread at the cost of one centre is optimistic: the library's σ costs 0.58 µs, about 26 rows.
+
+Yahoo, seed 0 (`model_m2.py`, `out/tables_m2.md`):
+
+| model (c, e) | recall | flat optimum: size, time | routing-free at 125 / 31 | prize (flat optimum / routing-free) at 125 / 62 / 31 | nested lazy best: size, time |
+|---|---|---|---|---|---|
+| parity (20.8, 0) | 0.9 | 2,000, 22,816 | 2,254 / 794 | 10 / 16 / 29 | 500, 22,606 |
+| parity (20.8, 0) | 0.95 | 1,000, 35,269 | 5,004 / 1,624 | 7.0 / 12 / 22 | 500, 31,332 |
+| parity (20.8, 0) | 0.99 | 1,000, 90,655 | 25,389 / 5,645 | 3.6 / 6.5 / 16 | 250, 76,899 |
+| stream (3.8, 20) | 0.9 | 500, 12,671 | 2,600 / 1,293 | 4.9 / 6.5 / 9.8 | 125, 8,080 |
+| stream (3.8, 20) | 0.95 | 500, 20,725 | 5,807 / 2,714 | 3.6 / 5.2 / 7.6 | 125, 12,639 |
+| stream (3.8, 20) | 0.99 | 250, 55,724 | 29,569 / 9,645 | 1.9 / 3.0 / 5.8 | 62, 38,165 |
+
+- Under flat routing the time-optimal cell is 1,000 to 2,000 rows at parity cost and 250 to 500 rows at stream cost.
+- The routing-free bound at 31 rows is 6 to 29 times below the flat optimum on yahoo: that is the prize for free
+  routing. The nested lazy reader already takes 1.2 to 1.6 times of it under the stream model.

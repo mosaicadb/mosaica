@@ -1,0 +1,261 @@
+--- a/crates/liminal/src/kernel.rs
++++ b/crates/liminal/src/kernel.rs
+@@ -26,6 +26,7 @@
+     pub cert_viol: u64,   // lanes whose exact score lies outside the f64 certificate
+     pub cyc: [u64; 32], // time-stamp-counter cycles by phase (v2 breakdown), then counts (v2::q::C_*)
+     pub lcyc: Vec<u64>, // time-stamp-counter cycles of each level's blocks, tables not included
++    pub cyx: [u64; 32], // open-cost study: finer phases of the index path (v2::q::X_*)
+     pub errs: Vec<(u8, f32)>, // (level, |true - estimate| / half-width), when v2::q::ERRS is set
+ }
+ impl Stats {
+@@ -69,6 +70,9 @@
+         for (a, b) in self.lcyc.iter_mut().zip(&o.lcyc) {
+             *a += b;
+         }
++        for k in 0..32 {
++            self.cyx[k] += o.cyx[k];
++        }
+     }
+ }
+ 
+--- a/crates/liminal/src/v2/q.rs
++++ b/crates/liminal/src/v2/q.rs
+@@ -59,6 +59,25 @@
+ pub const C_GROUPS: usize = 29;
+ pub const C_VISITED: usize = 31;
+ pub static PROF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++/// Open-cost study (Stats::cyx), see the study's NOTEBOOK.
++pub const X_VPRE: usize = 0;
++pub const X_CANDS: usize = 1;
++pub const X_Q2W: usize = 2;
++pub const X_ENINT: usize = 3;
++pub const X_GTAB: usize = 4;
++pub const X_WIDTH: usize = 5;
++pub const X_RECYC: usize = 6;
++pub const X_RTAB: usize = 7;
++pub const X_FULLIX: usize = 8;
++pub const XC_CANDS: usize = 9;
++pub const XC_FULLIX: usize = 10;
++pub const X_VISITIX: usize = 11;
++pub const X_PREP: usize = 12;
++pub const XC_OPENED: usize = 13;
++pub const X_GETGQ: usize = 14;
++pub const X_RUNCL: usize = 15;
++pub const X_LTAB: usize = 16;
++pub const XC_LTAB: usize = 24;
+ /// In verify mode, record (true - estimate) / half-width of the checked intervals of items in the answer (true score
+ /// at least the threshold) in Stats::errs.
+ pub static ERRS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+@@ -1678,12 +1697,23 @@
+         let lut: &LevelLut = {
+             if cq.luts[l].is_none() {
+                 st.cyc[C_TABLES] += 1;
++                if l < 8 {
++                    st.cyx[XC_LTAB + l] += 1;
++                }
+                 st.cyc[C_UNITS] += lp.units as u64;
+                 st.cyc[C_TSURV] += live as u64;
+                 st.cyc[C_TSMALL] += (live <= 8) as u64;
+                 let mut lut = sv.lut();
+                 if cq.gtab {
+-                    let gt = gq.gtab[l].get_or_init(|| group_tab(w, lp, &ix.etab));
++                    let gt = match gq.gtab[l].get() {
++                        Some(g) => g,
++                        None => {
++                            let tg = tick();
++                            let g = gq.gtab[l].get_or_init(|| group_tab(w, lp, &ix.etab));
++                            st.cyx[X_GTAB] += tick() - tg;
++                            g
++                        }
++                    };
+                     combine_lut(gt, &ix.ctab[ci][l], lp, cq.alr, step, &mut lut);
+                 } else {
+                     build_lut(&cq.w, lp, &ix.etab, step, &mut lut);
+@@ -1694,7 +1724,11 @@
+         };
+         // tables are cached by level alone: the integer levels must not read ones built with another step
+         assert!(step.map_or(true, |s| lut.parts.iter().all(|p| p.scale == s)), "level {l}'s cached tables have another step than the integer levels' {step:?}; open the cluster afresh for another mode");
+-        st.cyc[P_TABLES] += tick() - tt;
++        let tte = tick();
++        st.cyc[P_TABLES] += tte - tt;
++        if l < 8 {
++            st.cyx[X_LTAB + l] += tte - tt;
++        }
+         let tls = tick();
+         for pl in &lut.parts {
+             match pl.j {
+@@ -1710,6 +1744,7 @@
+             id.b[l] = b0 + lut.parts.iter().map(|p| p.off as f64).sum::<f64>();
+             id.e[l] = e0 + lut.parts.iter().map(|p| p.err as f64).sum::<f64>() * (1.0 + 1e-6);
+             if id.rt[l].is_none() {
++                let trt = tick();
+                 let (b, e, sg, d) = (id.b[l], id.e[l], id.sigma as f64, cq.ddial[l] as f64);
+                 let dw = cq.dwa[l] as f64 * gp.pconst[l] as f64 * (1.0 + 1e-6);
+                 let mut rin = [None; 16];
+@@ -1720,6 +1755,7 @@
+                     rout[n] = Some((b + e + d * x) / sg);
+                 }
+                 id.rt[l] = Some(rtab(&rin, &rout));
++                st.cyx[X_RTAB] += tick() - trt;
+             }
+         }
+         // verify: the level's tables in f64 from the same weights, unit by unit in row order
+@@ -3313,6 +3349,38 @@
+     cq
+ }
+ 
++/// open_cluster with its parts timed (open-cost study): cluster_q2w, then enable_int.
++pub fn open_cluster_st(ix: &Index2, ci: usize, gq: &GQ2, pr: &Prep2, qm: f64, pl: Plan, int: bool, st: &mut Stats) -> CQ2 {
++    let t0 = tick();
++    let gt = pl.gtab;
++    let mut cq = cluster_q2w(ix, ci, gq, pr, qm, !gt);
++    cq.gtab = gt;
++    cq.repack = if pl.repack { pl.repack_mul } else { 0.0 };
++    cq.tol = pl.tol;
++    if let Some(d) = pl.ddec {
++        cq.ddec = d;
++    }
++    let t1 = tick();
++    st.cyx[X_Q2W] += t1 - t0;
++    if int {
++        // the group's deterministic tables first built here are the group's cost, not the cluster's
++        let gp = &ix.groups[ix.cl[ci].g];
++        if gt {
++            for l in 0..ix.meta.ndl() {
++                if gq.gtab[l].get().is_none() {
++                    let tg = tick();
++                    let _ = gq.gtab[l].get_or_init(|| unsafe { group_tab(&gq.wq, &gp.levels[l], &ix.etab) });
++                    st.cyx[X_GTAB] += tick() - tg;
++                }
++            }
++        }
++        let t2 = tick();
++        cq.enable_int(ix, ci, gq);
++        st.cyx[X_ENINT] += tick() - t2;
++    }
++    cq
++}
++
+ /// The threshold query over the clusters as planned.
+ pub fn run_planned(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, pre: &[Pre], use_idx: &[bool], cut_cyc: u64) -> ThrOut2 {
+     check_threshold(t);
+@@ -4143,6 +4211,7 @@
+             return;
+         }
+         self.flush();
++        let tv0 = tick();
+         let t = self.top.kth();
+         self.rows_in.clear();
+         self.pend.clear();
+@@ -4159,6 +4228,8 @@
+                 }
+             }
+         }
++        let tv1 = tick();
++        self.st.cyx[X_VPRE] += tv1 - tv0;
+         // the visible rows of [d0, d1) from the sorted list, not by testing every row
+         let mut cands: Vec<u32> = match vis {
+             None => (0..(d1 - d0) as u32).map(|i| i + (d0 - c.r0) as u32).collect(),
+@@ -4173,6 +4244,7 @@
+             self.top.score(ix, pr, &rows, &mut self.st);
+         }
+         let t = self.top.kth();
++        self.st.cyx[X_CANDS] += tick() - tv1;
+         self.st.range_in += self.pend.len() as u64;
+         self.st.range_out += ((u0 - c.r0) + (c.r1 - u1)) as u64;
+         self.st.touched += (cands.len() + self.pend.len()) as u64;
+@@ -4182,16 +4254,26 @@
+             // to their full vectors, which reads far more and saves no time
+             if self.top.full() && (path == KnnPath::Index || cands.len() as f64 * COSTS.full_us > COSTS.index_us(cands.len(), d)) {
+                 self.st.clusters_open += 1;
++                self.st.cyx[XC_OPENED] += 1;
++                self.st.cyx[XC_CANDS] += cands.len() as u64;
++                let tg = tick();
+                 let gq = get_gq2(ix, pr, c.g, &mut self.st);
+                 let tq = tick();
+-                let mut cq = open_cluster(ix, ci, gq, pr, qm, self.plan, self.plan.int_det);
++                self.st.cyx[X_GETGQ] += tq - tg;
++                let mut cq = open_cluster_st(ix, ci, gq, pr, qm, self.plan, self.plan.int_det, &mut self.st);
++                let tw = tick();
+                 if let Some(psi) = self.width {
+                     self.width(ci, gq, &mut cq, psi, coef, t);
+                 }
+-                self.st.cyc[P_CLSETUP] += tick() - tq;
++                let tw1 = tick();
++                self.st.cyx[X_WIDTH] += tw1 - tw;
++                self.st.cyc[P_CLSETUP] += tw1 - tq;
+                 let mut out = RunOut { rows_in: &mut self.rows_in, pend: &mut self.pend, iv: None };
+                 unsafe { run_cluster(ix, ci, pr, gq, &mut cq, &cands, t, Mode2::Thr, false, &mut self.sv, &mut self.st, &mut out) };
++                let tr = tick();
++                self.st.cyx[X_RUNCL] += tr - tw1;
+                 self.sv.recycle(&mut cq);
++                self.st.cyx[X_RECYC] += tick() - tr;
+             } else {
+                 self.pend.extend(cands.iter().map(|&i| (c.r0 + i as usize) as u32));
+             }
+@@ -4199,7 +4281,11 @@
+         let tf = tick();
+         self.top.score(ix, pr, &self.rows_in, &mut self.st);
+         self.top.score(ix, pr, &self.pend, &mut self.st);
+-        self.st.cyc[P_FULL] += tick() - tf;
++        let te = tick();
++        self.st.cyc[P_FULL] += te - tf;
++        self.st.cyx[X_FULLIX] += te - tf;
++        self.st.cyx[XC_FULLIX] += (self.rows_in.len() + self.pend.len()) as u64;
++        self.st.cyx[X_VISITIX] += te - tv0;
+     }
+ 
+     /// The running k-th best score (-inf until k are held), with the batched rows scored first.
+--- a/crates/liminal/src/v2/adaptive.rs
++++ b/crates/liminal/src/v2/adaptive.rs
+@@ -730,8 +730,10 @@
+             o.st.touched = o.st.touched.max(o.st.full_reads);
+             return (o, info);
+         }
++        let tp0 = tick();
+         let pr = prep2(ix, q);
+         let mut st = Stats::new(nl);
++        st.cyx[X_PREP] += tick() - tp0;
+         if nvis <= kk {
+             info.path = "scan";
+             st.full_reads += nvis as u64;
+@@ -739,8 +741,10 @@
+             return (out(scan_knn(ix, &pr.q16, &pr.q32, pr.qn, kk, vis), st), info);
+         }
+         // scores below are the scaled query's (Prep2::unit), scaled back on the way out
++        let tp1 = tick();
+         let mut pr = pr.unit();
+         pr.dial = self.dial(psi);
++        st.cyx[X_PREP] += tick() - tp1;
+         let tc = tick();
+         let qm = self.centres.centre_scores(ix, &pr.q32);
+         st.cyc[P_PLAN] += tick() - tc;
+--- a/python/src/lib.rs
++++ b/python/src/lib.rs
+@@ -257,6 +257,26 @@
+         })))
+     }
+ 
++    /// Open-cost study: profile_approx with the finer phases (cyc, cyx, lcyc, enter, blocks, dec_in, dec_out,
++    /// [full_reads, touched, clusters_open, groups], cycles per second).
++    #[pyo3(signature = (q, k=10, psi=PSI))]
++    #[allow(clippy::type_complexity)]
++    fn profile_approx2(&self, py: Python<'_>, q: PyReadonlyArray1<'_, f32>, k: usize, psi: f64) -> PyResult<(Vec<u64>, Vec<u64>, Vec<u64>, Vec<u64>, Vec<u64>, Vec<u64>, Vec<u64>, Vec<u64>, f64)> {
++        let q = q.as_slice()?;
++        let ad = self.adaptive_args(q, Some(k), psi)?;
++        let (ix, plan, vis) = (&self.ix, self.plan, self.vis.as_ref());
++        Ok(py.detach(|| self.pool.install(|| {
++            liminal::v2::q::PROF.store(true, Relaxed);
++            let (tm, c0) = (std::time::Instant::now(), unsafe { core::arch::x86_64::_rdtsc() });
++            let mut st = ad.knn(ix, q, k, vis, psi, plan).0.st;
++            let c1 = unsafe { core::arch::x86_64::_rdtsc() };
++            liminal::v2::q::PROF.store(false, Relaxed);
++            st.cyc[liminal::v2::q::P_QUERY] = c1 - c0;
++            let misc = vec![st.full_reads, st.touched, st.clusters_open, st.groups];
++            (st.cyc.to_vec(), st.cyx.to_vec(), st.lcyc.clone(), st.enter.clone(), st.blocks.clone(), st.dec_in.clone(), st.dec_out.clone(), misc, (c1 - c0) as f64 / tm.elapsed().as_secs_f64())
++        })))
++    }
++
+     /// The approximate queries' measured constants (`adaptive::Measured`, microseconds), with the exact planner's rule
+     /// in rows they give (r_rows, r_kappa; None where every cluster would be scored directly) and the plan's own.
+     #[getter]

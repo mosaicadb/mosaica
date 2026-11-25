@@ -28,6 +28,20 @@ def rows_at(key, Nc):
     return {r: at(rw, rec, r) for r in RECALLS}
 
 
+def oneprice(key, Nc):
+    """Theorem 6.2.4's one price: read every (query, cluster) whose expected neighbours per row (the key) is above
+    one threshold for all queries; a static, per-query cluster count. Rows at a mean recall; clusters read."""
+    nq = key.shape[0]
+    o = np.argsort(-key, axis=None, kind="stable")
+    cr = np.cumsum(np.broadcast_to(nc[None, :], key.shape).ravel()[o]) / nq
+    cf = np.cumsum(Nc.ravel()[o]) / (nq * K_ANS)
+    out = {}
+    for r in RECALLS:
+        i = int(np.searchsorted(cf, r - 1e-12))
+        out[r] = (float(cr[min(i, len(cr) - 1)]), (i + 1) / nq)
+    return out
+
+
 for kind in kinds:
     te, tr = names.index(f"test_{kind}"), names.index(f"train_{kind}")
     sets = {"test": sid == te, "train": sid == tr}
@@ -65,6 +79,7 @@ for kind in kinds:
                 t = tau_hat(law, mu, sg, nc, kap)
                 key = law.logsf((t[:, None] - mu) / np.maximum(sg, 1e-9))
                 res[(role, ln_, kap)] = rows_at(key, Nc[role])
+                res[(role, "oneprice:" + ln_, kap)] = oneprice(key, Nc[role])
         log(kind, role, "done")
     families = sorted({(o) for (_, o, _) in res})
     for fam in families:

@@ -116,3 +116,21 @@ Other things on the way: `stops.py` gained the per-ζ calibration of each law ov
 when no unread μ_c + ψσ_c reaches t̂, ψ swept). `partial.py` gained `whole_inorder[normal]`, the whole-cluster
 counterpart of the law-driven in-order key range (first m clusters, each read whole iff ζ_c(t̂) ≤ γ), so that the
 partial-read gain is not confused with the per-query selection that a statistical threshold also makes.
+
+**01:40. The stop, yahoo seeds 0 to 2.** The per-ζ calibration (`zcal`, seed 1) explains the first look: over the
+clusters still unread after 5 to 40 clusters, the realised rows above t̂ are 3.5 times the normal law's prediction at
+ζ = 3–4, 15 times at 4–5, 290 times at 5–6 and 10⁴ times at 6–8; and 0.2 to 0.34 of the heavy common law's at every
+ζ from 3 to 8 (that law is fitted on all pairs ranked ≤ 100, which include the clusters holding the query's own
+neighbourhood). So the common law has the right ζ-shape and a level about three times high for the clusters a stop
+is deciding about. Added `stopfit`: a law fitted on the training queries to exactly that situation (rows above t̂ per
+row of the clusters still unread, by ζ_c(t̂), over the steps of the stop). On seed 2 it reads 16.7k / 35.2k / 101k
+rows at 0.9 / 0.95 / 0.99 against the normal law's 12.9k / 25.8k / 81.6k and the fixed count's 13.2k / 26.2k / 93.5k.
+A better-calibrated law makes this stop worse. The idealised built stop (`built_psi`) is the best law-free
+cluster-level stop: 12.4k / 24.6k / 77.8k.
+
+Also seen: the whole-cluster one-price rule of Theorem 6.2.4 with the normal law and the plug-in τ̂ (read every cluster
+with ζ_c(τ̂) ≤ γ, γ one value for all queries; `partial.py`'s `whole_global[normal]`) reads 10.6k / 20.4k / 63.7k: a
+static per-query cluster count, decided before any row is read, that beats every running-threshold stop here by 1.2
+to 1.3 times. Since a common shape leaves that rule unchanged except through τ̂ (the cut is ζ_c ≤ γ for every query
+whatever the shape), only per-cluster laws can change it; `orders.py` now also writes the one-price rule for every law
+(`oneprice:<law>`). Rerun for yahoo (`rerun_yahoo.sh`).
