@@ -25,6 +25,7 @@ pub struct LevelLut {
     pub hi: Vec<u8>, // per group 64 bytes: lane j = unit 4g + j, 16 entries
     pub lo: Vec<u8>, // low bytes of the 16-bit tables
     pub qsum: f64,   // with a common step: a bound on the sum over units of the largest entry
+    pub ext: Vec<f32>, // combine_lut's scratch for a long part's extremes (kept with the storage)
 }
 
 /// Build the level's tables from the cluster's combined weights w (det by coordinate, rand by n + position).
@@ -95,7 +96,7 @@ pub unsafe fn build_lut(w: &[f32], lp: &LevelPlan, et: &ExpTab, step: Option<f32
 
 /// Where a dest block's rows come from: the distinct source blocks (at most 32) with, for each, the dest bytes whose
 /// low-nibble and high-nibble items it supplies; and for each dest byte the source byte of those items.
-#[cfg(target_feature = "avx512f")]
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vbmi"))]
 pub struct Gather {
     pub ident: Option<usize>, // the whole block is source block s in order
     pub nsrc: usize,
@@ -108,7 +109,7 @@ pub struct Gather {
     pub shhi: u64,
 }
 
-#[cfg(target_feature = "avx512f")]
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vbmi"))]
 #[inline(always)]
 fn rep16(m: u16) -> u64 {
     let m = m as u64;
@@ -116,7 +117,7 @@ fn rep16(m: u16) -> u64 {
 }
 
 /// Plan the gather of 32 survivors (local item indices, ascending; u32::MAX for empty lanes).
-#[cfg(target_feature = "avx512f")]
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vbmi"))]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl,avx512vbmi")]
 pub unsafe fn plan_gather(lanes: &[u32; 32], g: &mut Gather) {
     let l0 = _mm512_loadu_si512(lanes.as_ptr() as *const _);
@@ -166,16 +167,26 @@ pub unsafe fn plan_gather(lanes: &[u32; 32], g: &mut Gather) {
 }
 
 /// Assemble `rows` rows of a dest block from the source blocks at `base` (row stride `rows` x 16 per block) into dst.
-#[cfg(target_feature = "avx512f")]
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vbmi"))]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl,avx512vbmi")]
 pub unsafe fn gather_rows(g: &Gather, base: *const u8, rows: usize, dst: *mut u8) {
     let stride = rows * 16;
     let m0f = _mm512_set1_epi8(0x0f);
     let mf0 = _mm512_set1_epi8(0xf0u8 as i8);
     let ng = (rows + 3) / 4;
+    // each source block's rows are a stream of `stride` bytes that this loop reads 64 at a time, all sources in step:
+    // their first 256 bytes are read ahead now, then each stream 256 bytes ahead of its reads
+    for s in 0..g.nsrc {
+        prefetch_lines(base.add(*g.src.get_unchecked(s) as usize * stride), stride.min(256));
+    }
     for gi in 0..ng {
         let mut t1 = _mm512_setzero_si512();
         let mut t2 = _mm512_setzero_si512();
+        if (gi + 4) * 64 < stride {
+            for s in 0..g.nsrc {
+                _mm_prefetch::<_MM_HINT_T0>(base.add(*g.src.get_unchecked(s) as usize * stride + (gi + 4) * 64) as *const i8);
+            }
+        }
         for s in 0..g.nsrc {
             let (ml, mh) = (*g.mlo.get_unchecked(s), *g.mhi.get_unchecked(s));
             if ml | mh == 0 {
@@ -194,7 +205,7 @@ pub unsafe fn gather_rows(g: &Gather, base: *const u8, rows: usize, dst: *mut u8
 /// The two tables of a 16-bit part (high and low bytes, the same codes) over one block, 256 S_hi + S_lo for items
 /// 0..15 and 16..31: each block of codes is read and split into nibbles once for both tables.
 #[cfg(target_feature = "avx512f")]
-#[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl,avx512vbmi")]
+#[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
 pub unsafe fn part_sums2(codes: *const u8, th: *const u8, tl: *const u8, groups: usize) -> (__m512, __m512) {
     let m0f = _mm512_set1_epi8(0x0f);
     let z = _mm512_setzero_si512();
@@ -230,7 +241,7 @@ unsafe fn lane_sum_i(e: __m512i, o: __m512i) -> __m512i {
     _mm512_cvtepu16_epi32(_mm256_set_m128i(_mm_unpackhi_epi16(e, o), _mm_unpacklo_epi16(e, o)))
 }
 
-#[cfg(target_feature = "avx512f")]
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vbmi"))]
 impl Gather {
     pub fn new() -> Gather {
         let z = unsafe { _mm512_setzero_si512() };
@@ -238,40 +249,101 @@ impl Gather {
     }
 }
 
-/// Where a dest block's rows come from: the distinct source blocks (at most 32) with, for each, byte masks of the dest
-/// bytes whose low-nibble and high-nibble items it supplies; and for each dest byte the source byte of those items and
-/// whether each sits in the other nibble of its source byte.
-#[cfg(not(target_feature = "avx512f"))]
+/// Where a dest block's rows come from: the distinct source blocks (at most 32) with, for each, the byte shuffles that
+/// move its items into their dest bytes (0x80, a zero byte, for the dest bytes of other sources' items): of the
+/// low-nibble items (dest items 0..15), then of the high-nibble items (16..31), each repeated in both 128-bit lanes
+/// (two rows a shuffle); and for each dest byte whether its item sits in the other nibble of its source byte. With AVX2,
+/// and with AVX-512 without VBMI (whose byte permutes the AVX-512 gather takes).
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi")))]
 pub struct Gather {
     pub ident: Option<usize>, // the whole block is source block s in order
     pub nsrc: usize,
     pub src: [u32; 32],
-    pub mlo: [[u8; 16]; 32],
-    pub mhi: [[u8; 16]; 32],
-    pub idxlo: [u8; 16],
-    pub idxhi: [u8; 16],
+    pub slo: [[u8; 32]; 32],
+    pub shi: [[u8; 32]; 32],
     pub shlo: [u8; 16], // the low-nibble item is in the high nibble of its source byte
     pub shhi: [u8; 16], // the high-nibble item is in the low nibble of its source byte
 }
 
-#[cfg(not(target_feature = "avx512f"))]
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi")))]
 impl Gather {
     pub fn new() -> Gather {
-        Gather { ident: None, nsrc: 0, src: [0; 32], mlo: [[0; 16]; 32], mhi: [[0; 16]; 32], idxlo: [0; 16], idxhi: [0; 16], shlo: [0; 16], shhi: [0; 16] }
+        Gather { ident: None, nsrc: 0, src: [0; 32], slo: [[0; 32]; 32], shi: [[0; 32]; 32], shlo: [0; 16], shhi: [0; 16] }
     }
 }
 
 /// Plan the gather of 32 survivors (local item indices, ascending; u32::MAX for empty lanes).
-#[cfg(not(target_feature = "avx512f"))]
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi")))]
 pub unsafe fn plan_gather(lanes: &[u32; 32], g: &mut Gather) {
+    // the vector plan packs block numbers into 16-bit lanes
+    if lanes.iter().all(|&l| l == u32::MAX || l < 1 << 20) {
+        plan_gather_v(lanes, g)
+    } else {
+        plan_gather_s(lanes, g)
+    }
+}
+
+/// `plan_gather` with vector compares (local item indices below 2^20): the source blocks are runs, each found by one
+/// compare of every lane's block with that of the first lane left.
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi")))]
+#[target_feature(enable = "avx2,fma")]
+unsafe fn plan_gather_v(lanes: &[u32; 32], g: &mut Gather) {
+    let ld = |i: usize| _mm256_loadu_si256(lanes.as_ptr().add(8 * i) as *const _);
+    let (l0, l1, l2, l3) = (ld(0), ld(1), ld(2), ld(3));
+    let none = _mm256_set1_epi32(-1);
+    let first = lanes[0];
+    if first != u32::MAX && first % 32 == 0 {
+        let iota = _mm256_add_epi32(_mm256_set1_epi32(first as i32), _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7));
+        let e = |l: __m256i, k: i32| _mm256_movemask_epi8(_mm256_cmpeq_epi32(l, _mm256_add_epi32(iota, _mm256_set1_epi32(k)))) == -1;
+        if e(l0, 0) && e(l1, 8) && e(l2, 16) && e(l3, 24) {
+            g.ident = Some(first as usize / 32);
+            return;
+        }
+    }
+    g.ident = None;
+    // 16-bit lanes in item order (packs_epi32 interleaves the 128-bit halves; the permute puts them back)
+    let pk = |a: __m256i, b: __m256i| _mm256_permute4x64_epi64::<0xd8>(_mm256_packs_epi32(a, b));
+    // 16 bytes from 16-bit lanes (each in -1..=15, which packs_epi16's saturation to -128..=127 keeps)
+    let b16 = |w: __m256i| _mm_packs_epi16(_mm256_castsi256_si128(w), _mm256_extracti128_si256::<1>(w));
+    // each lane's block (an empty lane: -1), its byte in a source row, whether it is a high-nibble item, whether it is
+    // a survivor
+    let blk = |l: __m256i| _mm256_or_si256(_mm256_srli_epi32::<5>(l), _mm256_cmpeq_epi32(l, none));
+    let byte = |l: __m256i| _mm256_and_si256(l, _mm256_set1_epi32(15));
+    let hib = |l: __m256i| _mm256_cmpeq_epi32(_mm256_and_si256(l, _mm256_set1_epi32(16)), _mm256_set1_epi32(16));
+    let valid = |l: __m256i| _mm256_xor_si256(_mm256_cmpeq_epi32(l, none), none);
+    let (b01, b23) = (pk(blk(l0), blk(l1)), pk(blk(l2), blk(l3)));
+    let (ilo, ihi) = (b16(pk(byte(l0), byte(l1))), b16(pk(byte(l2), byte(l3))));
+    let (h01, h23) = (b16(pk(hib(l0), hib(l1))), b16(pk(hib(l2), hib(l3))));
+    let (v01, v23) = (b16(pk(valid(l0), valid(l1))), b16(pk(valid(l2), valid(l3))));
+    _mm_storeu_si128(g.shlo.as_mut_ptr() as *mut _, _mm_and_si128(h01, v01));
+    _mm_storeu_si128(g.shhi.as_mut_ptr() as *mut _, _mm_andnot_si128(h23, v23));
+    let z80 = _mm_set1_epi8(0x80u8 as i8);
+    let bits = |a: __m128i, b: __m128i| (_mm_movemask_epi8(a) as u32 & 0xffff) | (_mm_movemask_epi8(b) as u32) << 16;
+    let mut left = bits(v01, v23);
+    let mut ns = 0;
+    while left != 0 {
+        let d = left.trailing_zeros() as usize;
+        let b = _mm256_set1_epi16((lanes[d] >> 5) as i16);
+        let (e01, e23) = (b16(_mm256_cmpeq_epi16(b01, b)), b16(_mm256_cmpeq_epi16(b23, b)));
+        let (sl, sh) = (_mm_blendv_epi8(z80, ilo, e01), _mm_blendv_epi8(z80, ihi, e23));
+        _mm256_storeu_si256(g.slo[ns].as_mut_ptr() as *mut _, _mm256_set_m128i(sl, sl));
+        _mm256_storeu_si256(g.shi[ns].as_mut_ptr() as *mut _, _mm256_set_m128i(sh, sh));
+        g.src[ns] = lanes[d] >> 5;
+        ns += 1;
+        left &= !bits(e01, e23);
+    }
+    g.nsrc = ns;
+}
+
+/// `plan_gather` lane by lane.
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi")))]
+unsafe fn plan_gather_s(lanes: &[u32; 32], g: &mut Gather) {
     let first = lanes[0];
     if first != u32::MAX && first % 32 == 0 && (1..32).all(|d| lanes[d] == first + d as u32) {
         g.ident = Some(first as usize / 32);
         return;
     }
     g.ident = None;
-    g.idxlo = [0; 16];
-    g.idxhi = [0; 16];
     g.shlo = [0; 16];
     g.shhi = [0; 16];
     // survivors ascend, so the source blocks are runs
@@ -284,47 +356,58 @@ pub unsafe fn plan_gather(lanes: &[u32; 32], g: &mut Gather) {
         let b = v >> 5;
         if ns == 0 || g.src[ns - 1] != b {
             g.src[ns] = b;
-            g.mlo[ns] = [0; 16];
-            g.mhi[ns] = [0; 16];
+            g.slo[ns] = [0x80; 32];
+            g.shi[ns] = [0x80; 32];
             ns += 1;
         }
         let (src_byte, src_hi) = ((v & 15) as u8, v & 16 != 0);
         if d < 16 {
-            g.mlo[ns - 1][d] = 0xff;
-            g.idxlo[d] = src_byte;
+            g.slo[ns - 1][d] = src_byte;
+            g.slo[ns - 1][d + 16] = src_byte;
             g.shlo[d] = if src_hi { 0xff } else { 0 };
         } else {
-            g.mhi[ns - 1][d - 16] = 0xff;
-            g.idxhi[d - 16] = src_byte;
+            g.shi[ns - 1][d - 16] = src_byte;
+            g.shi[ns - 1][d] = src_byte;
             g.shhi[d - 16] = if src_hi { 0 } else { 0xff };
         }
     }
     g.nsrc = ns;
 }
 
-#[cfg(not(target_feature = "avx512f"))]
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi")))]
 #[inline(always)]
 unsafe fn bcast16(p: &[u8; 16]) -> __m256i {
     _mm256_broadcastsi128_si256(_mm_loadu_si128(p.as_ptr() as *const _))
 }
 
 /// Assemble `rows` rows of a dest block from the source blocks at `base` (row stride `rows` x 16 per block) into dst,
-/// two rows per pass (dst gets whole pairs of rows).
-#[cfg(not(target_feature = "avx512f"))]
+/// two rows per pass (dst gets whole pairs of rows): each source's items shuffled into their dest bytes (the others
+/// zero) and OR-ed together, then each item's nibble moved where its dest byte holds it.
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi")))]
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn gather_rows(g: &Gather, base: *const u8, rows: usize, dst: *mut u8) {
     let stride = rows * 16;
     let m0f = _mm256_set1_epi8(0x0f);
     let mf0 = _mm256_set1_epi8(0xf0u8 as i8);
-    let (ilo, ihi, slo, shi) = (bcast16(&g.idxlo), bcast16(&g.idxhi), bcast16(&g.shlo), bcast16(&g.shhi));
+    let (slo, shi) = (bcast16(&g.shlo), bcast16(&g.shhi));
     let np = (rows + 1) / 2;
+    // each source block's rows are a stream of `stride` bytes that this loop reads 32 at a time, all sources in step:
+    // their first 256 bytes are read ahead now, then each stream 256 bytes ahead of its reads
+    for s in 0..g.nsrc {
+        prefetch_lines(base.add(*g.src.get_unchecked(s) as usize * stride), stride.min(256));
+    }
     for gi in 0..np {
         let mut t1 = _mm256_setzero_si256();
         let mut t2 = _mm256_setzero_si256();
+        if gi % 2 == 0 && (gi + 8) * 32 < stride {
+            for s in 0..g.nsrc {
+                _mm_prefetch::<_MM_HINT_T0>(base.add(*g.src.get_unchecked(s) as usize * stride + (gi + 8) * 32) as *const i8);
+            }
+        }
         for s in 0..g.nsrc {
             let v = _mm256_loadu_si256(base.add(*g.src.get_unchecked(s) as usize * stride + gi * 32) as *const _);
-            t1 = _mm256_blendv_epi8(t1, _mm256_shuffle_epi8(v, ilo), bcast16(g.mlo.get_unchecked(s)));
-            t2 = _mm256_blendv_epi8(t2, _mm256_shuffle_epi8(v, ihi), bcast16(g.mhi.get_unchecked(s)));
+            t1 = _mm256_or_si256(t1, _mm256_shuffle_epi8(v, _mm256_loadu_si256(g.slo.get_unchecked(s).as_ptr() as *const _)));
+            t2 = _mm256_or_si256(t2, _mm256_shuffle_epi8(v, _mm256_loadu_si256(g.shi.get_unchecked(s).as_ptr() as *const _)));
         }
         let lo = _mm256_and_si256(_mm256_blendv_epi8(t1, _mm256_srli_epi16::<4>(t1), slo), m0f);
         let hi = _mm256_and_si256(_mm256_blendv_epi8(t2, _mm256_slli_epi16::<4>(t2), shi), mf0);
@@ -468,26 +551,73 @@ pub struct RTab {
 
 /// Margins in fine steps (real values; None for the escape code), rounded up and checked against their ranges.
 pub fn rtab(rin: &[Option<f64>; 16], rout: &[Option<f64>; 16]) -> RTab {
-    #[cfg(not(target_feature = "avx512f"))]
-    let mut r = RTab { inh: [[0; 32]; 2], inl: [0; 32], outh: [[0; 32]; 2], outl: [0; 32], sent: 0 };
-    #[cfg(target_feature = "avx512f")]
-    let mut r = RTab { w: [[0; 32]; 4], sent: 0 };
     let up = |x: f64| (x + (x.abs() + 1.0) * 1e-12).ceil();
+    let (mut ri, mut ro, mut sent) = ([0i64; 16], [0i64; 16], 0u32);
     for n in 0..16 {
-        let ri = match rin[n] {
+        ri[n] = match rin[n] {
             Some(x) if up(x) >= RIN_MIN as f64 && up(x) < RSENT as f64 => up(x) as i64,
             _ => {
-                r.sent |= 1 << n;
+                sent |= 1 << n;
                 RSENT
             }
         };
-        let ro = match rout[n] {
+        ro[n] = match rout[n] {
             Some(x) if up(x) >= ROUT_MIN as f64 && up(x) < RSENT as f64 => up(x) as i64,
             _ => {
-                r.sent |= 1 << (16 + n);
+                sent |= 1 << (16 + n);
                 RSENT
             }
         };
+    }
+    rtab_pack(&ri, &ro, sent)
+}
+
+/// A deterministic level's margins (`rtab`) over its 15 norm codes (code 15 escapes), four codes at a time with the
+/// scalar version's f64 operations: the half-width at code c, x = dw ntab[c] + ew; in (x + e - b) / sg, out
+/// (b + e + d x) / sg.
+#[target_feature(enable = "avx2,fma")]
+#[allow(clippy::too_many_arguments)]
+pub unsafe fn rtab_det(dw: f64, ntab: &[f32; 16], ew: f64, b: f64, e: f64, d: f64, sg: f64) -> RTab {
+    let (mut ri, mut ro) = ([0i64; 16], [0i64; 16]);
+    let mut sent = 0u32;
+    let (vdw, vew, vb, ve, vd, vsg) = (_mm256_set1_pd(dw), _mm256_set1_pd(ew), _mm256_set1_pd(b), _mm256_set1_pd(e), _mm256_set1_pd(d), _mm256_set1_pd(sg));
+    let (one, tiny, sign) = (_mm256_set1_pd(1.0), _mm256_set1_pd(1e-12), _mm256_set1_pd(-0.0));
+    // up(x) = ceil(x + (|x| + 1) 1e-12), and whether lo <= up(x) < RSENT (false for a NaN)
+    let up = |x: __m256d, lo: f64| {
+        let u = _mm256_ceil_pd(_mm256_add_pd(x, _mm256_mul_pd(_mm256_add_pd(_mm256_andnot_pd(sign, x), one), tiny)));
+        let ok = _mm256_and_pd(_mm256_cmp_pd::<_CMP_GE_OQ>(u, _mm256_set1_pd(lo)), _mm256_cmp_pd::<_CMP_LT_OQ>(u, _mm256_set1_pd(RSENT as f64)));
+        (u, _mm256_movemask_pd(ok) as u32)
+    };
+    for c0 in (0..16).step_by(4) {
+        let nt = _mm256_cvtps_pd(_mm_loadu_ps(ntab.as_ptr().add(c0)));
+        let x = _mm256_add_pd(_mm256_mul_pd(vdw, nt), vew);
+        let vin = _mm256_div_pd(_mm256_sub_pd(_mm256_add_pd(x, ve), vb), vsg);
+        let vout = _mm256_div_pd(_mm256_add_pd(_mm256_add_pd(vb, ve), _mm256_mul_pd(vd, x)), vsg);
+        let (ui, oki) = up(vin, RIN_MIN as f64);
+        let (uo, oko) = up(vout, ROUT_MIN as f64);
+        let (mut a, mut z) = ([0f64; 4], [0f64; 4]);
+        _mm256_storeu_pd(a.as_mut_ptr(), ui);
+        _mm256_storeu_pd(z.as_mut_ptr(), uo);
+        for i in 0..4 {
+            let c = c0 + i;
+            // code 15 is the escape: no margin
+            let (gi, go) = (c < 15 && oki >> i & 1 == 1, c < 15 && oko >> i & 1 == 1);
+            ri[c] = if gi { a[i] as i64 } else { RSENT };
+            ro[c] = if go { z[i] as i64 } else { RSENT };
+            sent |= (!gi as u32) << c | (!go as u32) << (16 + c);
+        }
+    }
+    rtab_pack(&ri, &ro, sent)
+}
+
+/// The margins (fine steps, RSENT for none) as `RTab` lays them out, with the codes whose margin is the sentinel.
+fn rtab_pack(ri: &[i64; 16], ro: &[i64; 16], sent: u32) -> RTab {
+    #[cfg(not(target_feature = "avx512f"))]
+    let mut r = RTab { inh: [[0; 32]; 2], inl: [0; 32], outh: [[0; 32]; 2], outl: [0; 32], sent };
+    #[cfg(target_feature = "avx512f")]
+    let mut r = RTab { w: [[0; 32]; 4], sent };
+    for n in 0..16 {
+        let (ri, ro) = (ri[n], ro[n]);
         #[cfg(target_feature = "avx512f")]
         {
             r.w[0][n] = (ri >> 8) as i16;
@@ -510,12 +640,17 @@ pub fn rtab(rin: &[Option<f64>; 16], rout: &[Option<f64>; 16]) -> RTab {
     r
 }
 
-/// The integer state of the slots is stored by block of 32: six rows of 32 words, Hs, Ls, TinH, TinL, ToutH, ToutL.
+/// The integer state of the slots is stored by block of 32: six rows of 32 words, Hs, Ls, TinH, TinL, ToutH, ToutL,
+/// each followed by 16 words of padding, so that a 16-word store starting anywhere in a row stays in it (`cs_int`).
 pub const IROWS: usize = 6;
+/// Words from one row of the integer state to the next.
+pub const ISTRIDE: usize = 48;
+/// Words of the integer state of one block.
+pub const IBLK: usize = ISTRIDE * IROWS;
 /// Position of field f of slot k in the integer state.
 #[inline(always)]
 pub fn ip(k: usize, f: usize) -> usize {
-    (k / 32) * (32 * IROWS) + f * 32 + (k & 31)
+    (k / 32) * IBLK + f * ISTRIDE + (k & 31)
 }
 
 /// Per-item thresholds for slots 0..n (rounded up to 4; s and mr are read that far) from s and mr:
@@ -524,6 +659,13 @@ pub fn ip(k: usize, f: usize) -> usize {
 #[cfg(not(target_feature = "avx512f"))]
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn int_thresholds(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f64, alr: f64, mag: f64, sigma: f64, ist: &mut [i16]) {
+    int_thresholds_sel::<true, true>(s, mr, n, cin, cout, alr, mag, sigma, ist)
+}
+
+/// `int_thresholds` writing the in thresholds (`IN`) and the out ones (`OUT`) only: the same values.
+#[cfg(not(target_feature = "avx512f"))]
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn int_thresholds_sel<const IN: bool, const OUT: bool>(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f64, alr: f64, mag: f64, sigma: f64, ist: &mut [i16]) {
     let eps = 2f64.powi(-46);
     let (vcin, vcout, valr, vmag) = (_mm256_set1_pd(cin), _mm256_set1_pd(cout), _mm256_set1_pd(alr), _mm256_set1_pd(mag));
     let (vinv, veps, vse) = (_mm256_set1_pd(1.0 / sigma), _mm256_set1_pd(eps), _mm256_set1_pd(eps / sigma));
@@ -545,8 +687,12 @@ pub unsafe fn int_thresholds(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f6
         let yo = _mm256_mul_pd(_mm256_mul_pd(_mm256_sub_pd(vcout, a), r), vinv);
         let ti = _mm256_ceil_pd(_mm256_add_pd(_mm256_add_pd(yi, slack), _mm256_mul_pd(abs(yi), veps)));
         let to = _mm256_floor_pd(_mm256_sub_pd(_mm256_sub_pd(yo, slack), _mm256_mul_pd(abs(yo), veps)));
-        put(ti, k, 2, ist);
-        put(to, k, 4, ist);
+        if IN {
+            put(ti, k, 2, ist);
+        }
+        if OUT {
+            put(to, k, 4, ist);
+        }
     }
 }
 
@@ -555,6 +701,13 @@ pub unsafe fn int_thresholds(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f6
 #[cfg(target_feature = "avx512f")]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
 pub unsafe fn int_thresholds(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f64, alr: f64, mag: f64, sigma: f64, ist: &mut [i16]) {
+    int_thresholds_sel::<true, true>(s, mr, n, cin, cout, alr, mag, sigma, ist)
+}
+
+/// `int_thresholds` writing the in thresholds (`IN`) and the out ones (`OUT`) only: the same values.
+#[cfg(target_feature = "avx512f")]
+#[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
+pub unsafe fn int_thresholds_sel<const IN: bool, const OUT: bool>(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f64, alr: f64, mag: f64, sigma: f64, ist: &mut [i16]) {
     let eps = 2f64.powi(-46);
     let (vcin, vcout, valr, vmag) = (_mm512_set1_pd(cin), _mm512_set1_pd(cout), _mm512_set1_pd(alr), _mm512_set1_pd(mag));
     let (vinv, veps, vse) = (_mm512_set1_pd(1.0 / sigma), _mm512_set1_pd(eps), _mm512_set1_pd(eps / sigma));
@@ -573,8 +726,12 @@ pub unsafe fn int_thresholds(s: &[f32], mr: &[f32], n: usize, cin: f64, cout: f6
         let yo = _mm512_mul_pd(_mm512_mul_pd(_mm512_sub_pd(vcout, a), r), vinv);
         let ti = _mm512_roundscale_pd::<{ _MM_FROUND_TO_POS_INF | _MM_FROUND_NO_EXC }>(_mm512_add_pd(_mm512_add_pd(yi, slack), _mm512_mul_pd(_mm512_abs_pd(yi), veps)));
         let to = _mm512_roundscale_pd::<{ _MM_FROUND_TO_NEG_INF | _MM_FROUND_NO_EXC }>(_mm512_sub_pd(_mm512_sub_pd(yo, slack), _mm512_mul_pd(_mm512_abs_pd(yo), veps)));
-        put(ti, k, 2, ist);
-        put(to, k, 4, ist);
+        if IN {
+            put(ti, k, 2, ist);
+        }
+        if OUT {
+            put(to, k, 4, ist);
+        }
     }
 }
 
@@ -621,8 +778,8 @@ unsafe fn mask32(a: __m256i, b: __m256i) -> u32 {
 /// margins by the norm code in the scalar row sp.
 #[cfg(not(target_feature = "avx512f"))]
 #[target_feature(enable = "avx2,fma")]
-pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RTab, ist: *mut i16, decide: bool) -> (u32, u32) {
-    let (hs, ls) = (ist, ist.add(32));
+pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RTab, ist: *mut i16, decide: bool, tin: bool) -> (u32, u32) {
+    let (hs, ls) = (ist, ist.add(ISTRIDE));
     let mut acc = [[_mm256_setzero_si256(); 2]; 2];
     for pl in &lut.parts {
         let [(h0, h1), (l0, l1)] = sums16::<2>(codes.add(pl.g0 * 64), [lut.hi.as_ptr().add(pl.g0 * 64), lut.lo.as_ptr().add(pl.g0 * 64)], pl.groups);
@@ -642,6 +799,14 @@ pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RT
     if !decide {
         return (0, 0);
     }
+    decide_block(hv, lv, sp, rt, ist, tin)
+}
+
+/// The (in, out) masks of a block of the integer state whose sums are hv, lv, from its thresholds and the margins by the
+/// norm code in sp; without `tin`, the in test against the out thresholds (Tout <= Tin: a superset of the in lanes).
+#[cfg(not(target_feature = "avx512f"))]
+#[inline(always)]
+unsafe fn decide_block(hv: [__m256i; 2], lv: [__m256i; 2], sp: *const u8, rt: &RTab, ist: *const i16, tin: bool) -> (u32, u32) {
     let r = _mm_loadu_si128(sp as *const _);
     let m = _mm_set1_epi8(0x0f);
     let idx = _mm256_set_m128i(_mm_and_si128(_mm_srli_epi16::<4>(r), m), _mm_and_si128(r, m));
@@ -650,10 +815,19 @@ pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RT
     let ril = look16(ld32(&rt.inl), z, idx);
     let roh = look16(ld32(&rt.outh[0]), ld32(&rt.outh[1]), idx);
     let rol = look16(ld32(&rt.outl), z, idx);
-    let ldt = |k: usize, h: usize| _mm256_loadu_si256(ist.add(64 + 32 * k + 16 * h) as *const _);
-    let (i0, o0) = cmp2w(hv[0], lv[0], [ldt(0, 0), ldt(1, 0), ldt(2, 0), ldt(3, 0)], (rih.0, ril.0), (roh.0, rol.0));
-    let (i1, o1) = cmp2w(hv[1], lv[1], [ldt(0, 1), ldt(1, 1), ldt(2, 1), ldt(3, 1)], (rih.1, ril.1), (roh.1, rol.1));
+    let ti = if tin { 2 } else { 4 };
+    let ldt = |f: usize, h: usize| _mm256_loadu_si256(ist.add(ISTRIDE * f + 16 * h) as *const _);
+    let (i0, o0) = cmp2w(hv[0], lv[0], [ldt(ti, 0), ldt(ti + 1, 0), ldt(4, 0), ldt(5, 0)], (rih.0, ril.0), (roh.0, rol.0));
+    let (i1, o1) = cmp2w(hv[1], lv[1], [ldt(ti, 1), ldt(ti + 1, 1), ldt(4, 1), ldt(5, 1)], (rih.1, ril.1), (roh.1, rol.1));
     (mask32(i0, i1), mask32(o0, o1))
+}
+
+/// The (in, out) masks of a block from its stored sums and every threshold (`int_level`'s, once the in thresholds are in).
+#[cfg(not(target_feature = "avx512f"))]
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn int_decide(sp: *const u8, rt: &RTab, ist: *const i16) -> (u32, u32) {
+    let ld = |f: usize, h: usize| _mm256_loadu_si256(ist.add(ISTRIDE * f + 16 * h) as *const _);
+    decide_block([ld(0, 0), ld(0, 1)], [ld(1, 0), ld(1, 1)], sp, rt, ist, true)
 }
 
 /// The two-word compares for 32 slots: the slots where Theta - Rin >= Tin, and where Theta + Rout < Tout.
@@ -673,7 +847,7 @@ pub unsafe fn cmp2w(hs: __m512i, ls: __m512i, t: [__m512i; 4], rin: (__m512i, __
 /// apart over every part and are summed once, as 16-bit sums modulo 2^16 like the parts' sums they add up to.
 #[cfg(target_feature = "avx512f")]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
-pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RTab, ist: *mut i16, decide: bool) -> (u32, u32) {
+pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RTab, ist: *mut i16, decide: bool, tin: bool) -> (u32, u32) {
     let m0f = _mm512_set1_epi8(0x0f);
     let z = _mm512_setzero_si512();
     // per table: even and odd bytes of the low-nibble items (0..15), then of the high-nibble items (16..31)
@@ -696,18 +870,35 @@ pub unsafe fn int_level(codes: *const u8, lut: &LevelLut, sp: *const u8, rt: &RT
         }
     }
     let hv = _mm512_add_epi16(_mm512_loadu_si512(ist as *const _), order32(&acc[0]));
-    let lv = _mm512_add_epi16(_mm512_loadu_si512(ist.add(32) as *const _), order32(&acc[1]));
+    let lv = _mm512_add_epi16(_mm512_loadu_si512(ist.add(ISTRIDE) as *const _), order32(&acc[1]));
     _mm512_storeu_si512(ist as *mut _, hv);
-    _mm512_storeu_si512(ist.add(32) as *mut _, lv);
+    _mm512_storeu_si512(ist.add(ISTRIDE) as *mut _, lv);
     if !decide {
         return (0, 0);
     }
+    decide_block(hv, lv, sp, rt, ist, tin)
+}
+
+/// The (in, out) masks of a block of the integer state whose sums are hv, lv, from its thresholds and the margins by the
+/// norm code in sp; without `tin`, the in test against the out thresholds (Tout <= Tin: a superset of the in lanes).
+#[cfg(target_feature = "avx512f")]
+#[inline(always)]
+unsafe fn decide_block(hv: __m512i, lv: __m512i, sp: *const u8, rt: &RTab, ist: *const i16, tin: bool) -> (u32, u32) {
     let r = _mm_loadu_si128(sp as *const _);
     let m = _mm_set1_epi8(0x0f);
     let idx = _mm512_cvtepu8_epi16(_mm256_set_m128i(_mm_and_si128(_mm_srli_epi16::<4>(r), m), _mm_and_si128(r, m)));
     let lk = |t: &[i16; 32]| _mm512_permutexvar_epi16(idx, _mm512_loadu_si512(t.as_ptr() as *const _));
-    let ldt = |f: usize| _mm512_loadu_si512(ist.add(32 * f) as *const _);
-    cmp2w(hv, lv, [ldt(2), ldt(3), ldt(4), ldt(5)], (lk(&rt.w[0]), lk(&rt.w[1])), (lk(&rt.w[2]), lk(&rt.w[3])))
+    let ldt = |f: usize| _mm512_loadu_si512(ist.add(ISTRIDE * f) as *const _);
+    let ti = if tin { 2 } else { 4 };
+    cmp2w(hv, lv, [ldt(ti), ldt(ti + 1), ldt(4), ldt(5)], (lk(&rt.w[0]), lk(&rt.w[1])), (lk(&rt.w[2]), lk(&rt.w[3])))
+}
+
+/// The (in, out) masks of a block from its stored sums and every threshold (`int_level`'s, once the in thresholds are in).
+#[cfg(target_feature = "avx512f")]
+#[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
+pub unsafe fn int_decide(sp: *const u8, rt: &RTab, ist: *const i16) -> (u32, u32) {
+    let ld = |f: usize| _mm512_loadu_si512(ist.add(ISTRIDE * f) as *const _);
+    decide_block(ld(0), ld(1), sp, rt, ist, true)
 }
 
 /// The 32 word sums in item order from a table's accumulators (even and odd bytes of items 0..15, of items 16..31,
@@ -726,7 +917,7 @@ unsafe fn order32(a: &[__m512i; 4]) -> __m512i {
     _mm512_mask_blend_epi64(0xcc, _mm512_unpacklo_epi16(e, o), _mm512_unpackhi_epi16(e, o))
 }
 
-#[cfg(not(target_feature = "avx512f"))]
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi2")))]
 const fn compress16_lut() -> [[u8; 16]; 256] {
     let mut t = [[0x80u8; 16]; 256];
     let mut m = 0;
@@ -745,36 +936,60 @@ const fn compress16_lut() -> [[u8; 16]; 256] {
     }
     t
 }
-#[cfg(not(target_feature = "avx512f"))]
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi2")))]
 static C16: [[u8; 16]; 256] = compress16_lut();
 
 /// Move the kept slots of o..o+16 (o a multiple of 16) to slots w.. of the integer state, every row (w <= o: only
-/// slots already read are overwritten).
-#[cfg(not(target_feature = "avx512f"))]
+/// slots already read are overwritten). Each row's kept words are stored whole from w (16 words: those past the kept
+/// ones land on slots already read, or in the row's padding), and again ending at the next block's start when they
+/// spill over into it (the words before it land in the padding of the row before): no copy of variable length. With
+/// AVX2, and with AVX-512 without VBMI2 (whose word compresses the AVX-512 form takes).
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi2")))]
 #[inline(always)]
 pub unsafe fn cs_int(v: &mut [i16], w: usize, m: u16, o: usize) {
+    cs_int_rows::<true>(v, w, m, o)
+}
+
+/// `cs_int` of the sums and the out thresholds, and the in thresholds when `TIN`.
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi2")))]
+#[inline(always)]
+pub unsafe fn cs_int_rows<const TIN: bool>(v: &mut [i16], w: usize, m: u16, o: usize) {
     let (m0, m1) = ((m & 255) as usize, (m >> 8) as usize);
     let (c0, n) = (m0.count_ones() as usize, m.count_ones() as usize);
     let n1 = n.min(32 - (w & 31));
-    let mut buf = [0i16; 24];
+    let (l0, l1) = (_mm_loadu_si128(C16[m0].as_ptr() as *const _), _mm_loadu_si128(C16[m1].as_ptr() as *const _));
+    debug_assert!(ip(w, IROWS - 1) + 16 <= v.len() && ip(o, IROWS - 1) + 16 <= v.len());
+    let p = v.as_mut_ptr();
     for f in 0..IROWS {
-        let x = _mm256_loadu_si256(v.as_ptr().add(ip(o, f)) as *const _);
-        let a = _mm_shuffle_epi8(_mm256_castsi256_si128(x), _mm_loadu_si128(C16[m0].as_ptr() as *const _));
-        let b = _mm_shuffle_epi8(_mm256_extracti128_si256::<1>(x), _mm_loadu_si128(C16[m1].as_ptr() as *const _));
-        _mm_storeu_si128(buf.as_mut_ptr() as *mut _, a);
-        _mm_storeu_si128(buf.as_mut_ptr().add(c0) as *mut _, b);
-        std::ptr::copy_nonoverlapping(buf.as_ptr(), v.as_mut_ptr().add(ip(w, f)), n1);
+        if !TIN && (f == 2 || f == 3) {
+            continue;
+        }
+        let x = _mm256_loadu_si256(p.add(ip(o, f)) as *const _);
+        let a = _mm_shuffle_epi8(_mm256_castsi256_si128(x), l0);
+        let b = _mm_shuffle_epi8(_mm256_extracti128_si256::<1>(x), l1);
+        let d = p.add(ip(w, f));
+        _mm_storeu_si128(d as *mut _, a);
+        _mm_storeu_si128(d.add(c0) as *mut _, b);
         if n > n1 {
-            std::ptr::copy_nonoverlapping(buf.as_ptr().add(n1), v.as_mut_ptr().add(ip(w + n1, f)), n - n1);
+            let d = p.add(ip(w + n1, f) - n1);
+            _mm_storeu_si128(d as *mut _, a);
+            _mm_storeu_si128(d.add(c0) as *mut _, b);
         }
     }
 }
 
 /// cs_int with word compresses and masked stores: the first kept slots up to the end of w's block, the rest from the
 /// start of the next.
-#[cfg(target_feature = "avx512f")]
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vbmi2"))]
 #[inline(always)]
 pub unsafe fn cs_int(v: &mut [i16], w: usize, m: u16, o: usize) {
+    cs_int_rows::<true>(v, w, m, o)
+}
+
+/// `cs_int` of the sums and the out thresholds, and the in thresholds when `TIN`.
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vbmi2"))]
+#[inline(always)]
+pub unsafe fn cs_int_rows<const TIN: bool>(v: &mut [i16], w: usize, m: u16, o: usize) {
     let n = m.count_ones();
     let n1 = n.min(32 - (w & 31) as u32);
     // the kept slots that go to w's block, and the rest
@@ -782,6 +997,9 @@ pub unsafe fn cs_int(v: &mut [i16], w: usize, m: u16, o: usize) {
     let mb = m & !ma;
     let (sa, sb) = (((1u32 << n1) - 1) as u16, ((1u32 << (n - n1)) - 1) as u16);
     for f in 0..IROWS {
+        if !TIN && (f == 2 || f == 3) {
+            continue;
+        }
         let x = _mm256_loadu_si256(v.as_ptr().add(ip(o, f)) as *const _);
         _mm256_mask_storeu_epi16(v.as_mut_ptr().add(ip(w, f)), sa, _mm256_maskz_compress_epi16(ma, x));
         if mb != 0 {
@@ -831,7 +1049,11 @@ pub struct CTab {
 /// f32 tables of weights w over a level's units.
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn group_tab(w: &[f32], lp: &LevelPlan, et: &ExpTab) -> GTab {
-    let mut g = GTab { t: Vec::with_capacity(lp.units), tmin: Vec::with_capacity(lp.units), tmax: Vec::with_capacity(lp.units), err: Vec::new() };
+    let nunits: usize = lp.parts.iter().map(|p| p.units()).sum();
+    let mut g = GTab { t: Vec::with_capacity(nunits), tmin: Vec::with_capacity(nunits + 8), tmax: Vec::with_capacity(nunits + 8), err: Vec::with_capacity(lp.parts.len()) };
+    // each unit's 16 entries written in place
+    let tp = g.t.as_mut_ptr() as *mut f32;
+    let mut u = 0;
     for part in &lp.parts {
         let mut sabs = 0f64;
         for fs in &part.ufields {
@@ -841,15 +1063,16 @@ pub unsafe fn group_tab(w: &[f32], lp: &LevelPlan, et: &ExpTab) -> GTab {
                 let w = *w.get_unchecked(f.widx as usize);
                 let e = f.eid as usize;
                 t = _mm512_fmadd_ps(_mm512_set1_ps(w), _mm512_loadu_ps(et.e.get_unchecked(e).as_ptr()), t);
-                sabs += w.abs() as f64 * (*et.hi.get_unchecked(e)).abs().max((*et.lo.get_unchecked(e)).abs()) as f64;
+                // |w| max(|hi|, |lo|): the codebook's largest magnitude, found once (ExpTab::amax)
+                sabs += w.abs() as f64 * *et.amax.get_unchecked(e) as f64;
             }
-            let mut a = [0f32; 16];
-            _mm512_storeu_ps(a.as_mut_ptr(), t);
-            g.t.push(a);
+            _mm512_storeu_ps(tp.add(16 * u), t);
+            u += 1;
         }
         // each entry: at most 4 fields, a rounded product and sum each
         g.err.push(8.0 * U32 * sabs * (1.0 + 1e-6));
     }
+    g.t.set_len(u);
     // the units' extremes, eight at a time
     let nu = g.t.len();
     g.tmin.resize(nu + 8, 0.0);
@@ -892,7 +1115,9 @@ pub fn centre_tab(wm: &[f32], lp: &LevelPlan, et: &ExpTab) -> CTab {
     c
 }
 
-/// A unit's combined values v = Tq - alpha sigma_m theta^m in f32 (entries 0..7, 8..15) and their extremes.
+/// A unit's combined values v = Tq - alpha sigma_m theta^m in f32 (entries 0..7, 8..15) and their extremes (the
+/// reference of `combine_lut`'s and `det_ext`'s eight at a time).
+#[cfg(test)]
 #[inline(always)]
 pub unsafe fn unit_v(gt: &GTab, ct: &CTab, u: usize, am: __m256) -> (__m256, __m256, f32, f32) {
     let tq = gt.t.get_unchecked(u).as_ptr();
@@ -909,26 +1134,6 @@ pub unsafe fn unit_v(gt: &GTab, ct: &CTab, u: usize, am: __m256) -> (__m256, __m
     let lo = hred(_mm256_min_ps(v0, v1), &|a, b| _mm_min_ps(a, b));
     let hi = hred(_mm256_max_ps(v0, v1), &|a, b| _mm_max_ps(a, b));
     (v0, v1, lo, hi)
-}
-
-/// Sum and largest of the combined units' ranges over the deterministic levels, for the integer step.
-#[target_feature(enable = "avx2,fma")]
-pub unsafe fn det_spans(gts: &[&GTab], cts: &[CTab], levels: &[LevelPlan], alpha: f32) -> (f64, f64) {
-    let (mut s, mut m) = (0f64, 0f64);
-    for ((gt, ct), lp) in gts.iter().zip(cts).zip(levels) {
-        let mut u = 0;
-        for (p, part) in lp.parts.iter().enumerate() {
-            let am = _mm256_set1_ps(alpha * ct.step[p]);
-            for _ in 0..part.units() {
-                let (_, _, lo, hi) = unit_v(gt, ct, u, am);
-                let r = (hi - lo) as f64;
-                s += r;
-                m = m.max(r);
-                u += 1;
-            }
-        }
-    }
-    (s, m)
 }
 
 /// Lane u of the result: the smallest (MAX: largest) of the 8 lanes of x[u].
@@ -950,95 +1155,176 @@ unsafe fn reduce8<const MAX: bool>(x: &[__m256; 8]) -> __m256 {
 /// tables equal combine_lut_unitwise's.
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn combine_lut(gt: &GTab, ct: &CTab, lp: &LevelPlan, alpha: f32, step: Option<f32>, out: &mut LevelLut) {
+    lut_room(lp, out);
+    // the units' extremes, eight at a time, a part at a time (on the stack unless a part is long: then in the
+    // table's own scratch, kept with its storage)
+    let maxu = lp.parts.iter().map(|p| p.units()).max().unwrap_or(0) + 8;
+    let (mut ls, mut hs) = ([0f32; 136], [0f32; 136]);
+    let mut ext = std::mem::take(&mut out.ext);
+    let (los, his): (&mut [f32], &mut [f32]) = if maxu <= 136 {
+        (&mut ls, &mut hs)
+    } else {
+        if ext.len() < 2 * maxu {
+            ext.resize(2 * maxu, 0f32);
+        }
+        ext.split_at_mut(maxu)
+    };
+    let (mut g0, mut u0) = (0, 0);
+    for (p, part) in lp.parts.iter().enumerate() {
+        let nu = part.units();
+        let rmax = part_ext(gt, ct, u0, nu, _mm256_set1_ps(alpha * ct.step[p]), los, his);
+        part_quant(gt, ct, p, part.j, u0, g0, nu, alpha, step, rmax, los, his, out);
+        g0 += nu / 4;
+        u0 += nu;
+    }
+    out.ext = ext;
+}
+
+/// combine_lut on the integer deterministic levels' common `step`, with every unit's extremes given in unit order
+/// (`det_ext`, which finds them as combine_lut does): its second pass alone, the same tables.
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn combine_lut_ext(gt: &GTab, ct: &CTab, lp: &LevelPlan, alpha: f32, step: f32, los: &[f32], his: &[f32], out: &mut LevelLut) {
+    lut_room(lp, out);
+    let (mut g0, mut u0) = (0, 0);
+    for (p, part) in lp.parts.iter().enumerate() {
+        let nu = part.units();
+        part_quant(gt, ct, p, part.j, u0, g0, nu, alpha, Some(step), 0.0, &los[u0..u0 + nu], &his[u0..u0 + nu], out);
+        g0 += nu / 4;
+        u0 += nu;
+    }
+}
+
+/// The deterministic levels' extremes of every combined unit (each level's units in order, then the next level's),
+/// found as combine_lut finds them (`part_ext`), into lo and hi (room for the units and 8 more), and the sum and the
+/// largest of the units' ranges, for the integer step.
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn det_ext(gts: &[&GTab], cts: &[CTab], levels: &[LevelPlan], alpha: f32, lo: &mut [f32], hi: &mut [f32]) -> (f64, f64) {
+    let (mut s, mut m) = (0f64, 0f64);
+    let mut base = 0;
+    for ((gt, ct), lp) in gts.iter().zip(cts).zip(levels) {
+        let mut u0 = 0;
+        for (p, part) in lp.parts.iter().enumerate() {
+            let nu = part.units();
+            part_ext(gt, ct, u0, nu, _mm256_set1_ps(alpha * ct.step[p]), &mut lo[base + u0..], &mut hi[base + u0..]);
+            for k in base + u0..base + u0 + nu {
+                let r = (hi[k] - lo[k]) as f64;
+                s += r;
+                m = m.max(r);
+            }
+            u0 += nu;
+        }
+        base += lp.units;
+    }
+    (s, m)
+}
+
+/// A level's table storage cleared and sized for its units.
+#[inline(always)]
+fn lut_room(lp: &LevelPlan, out: &mut LevelLut) {
     out.qsum = 0.0;
     out.parts.clear();
     out.hi.clear();
     out.lo.clear();
     out.hi.resize(lp.units * 16, 0);
     out.lo.resize(lp.units * 16, 0);
-    let mut g0 = 0;
-    let mut u0 = 0;
-    // the units' extremes, eight at a time (on the stack unless a part is long)
-    let maxu = lp.parts.iter().map(|p| p.units()).max().unwrap_or(0) + 8;
-    let (mut ls, mut hs) = ([0f32; 136], [0f32; 136]);
-    let (mut lv, mut hv) = (Vec::new(), Vec::new());
-    let (los, his): (&mut [f32], &mut [f32]) = if maxu <= 136 {
-        (&mut ls, &mut hs)
-    } else {
-        lv.resize(maxu, 0f32);
-        hv.resize(maxu, 0f32);
-        (&mut lv, &mut hv)
-    };
-    for (p, part) in lp.parts.iter().enumerate() {
-        let nu = part.units();
-        let sm = ct.step[p];
-        let am = _mm256_set1_ps(alpha * sm);
-        let mut rmaxv = _mm256_setzero_ps();
-        let mut k0 = 0;
-        while k0 < nu {
-            let mut mn = [_mm256_setzero_ps(); 8];
-            let mut mx = [_mm256_setzero_ps(); 8];
-            for i in 0..8 {
-                // past the part's units, repeat its last one
-                let u = u0 + (k0 + i).min(nu - 1);
-                let tq = gt.t.get_unchecked(u).as_ptr();
-                let tm = _mm256_loadu_si256(ct.th.get_unchecked(u).as_ptr() as *const _);
-                let m0 = _mm256_cvtepi32_ps(_mm256_cvtepu16_epi32(_mm256_castsi256_si128(tm)));
-                let m1 = _mm256_cvtepi32_ps(_mm256_cvtepu16_epi32(_mm256_extracti128_si256::<1>(tm)));
-                let v0 = _mm256_fnmadd_ps(m0, am, _mm256_loadu_ps(tq));
-                let v1 = _mm256_fnmadd_ps(m1, am, _mm256_loadu_ps(tq.add(8)));
-                mn[i] = _mm256_min_ps(v0, v1);
-                mx[i] = _mm256_max_ps(v0, v1);
-            }
-            let lo = reduce8::<false>(&mn);
-            let hi = reduce8::<true>(&mx);
-            _mm256_storeu_ps(los.as_mut_ptr().add(k0), lo);
-            _mm256_storeu_ps(his.as_mut_ptr().add(k0), hi);
-            rmaxv = _mm256_max_ps(rmaxv, _mm256_sub_ps(hi, lo));
-            k0 += 8;
-        }
-        let rmax = reduce8::<true>(&[rmaxv; 8]);
-        let rmax = _mm_cvtss_f32(_mm256_castps256_ps128(rmax));
-        let sc = match step {
-            Some(s) => s,
-            None => (rmax / 65533.0).max(1e-30),
-        };
-        let inv = 1.0 / sc;
-        let a = _mm256_set1_ps(inv);
-        let (mut off, mut ey) = (0f64, 0f64);
-        let asm = (alpha as f64 * sm as f64).abs();
-        for k in 0..nu {
-            let u = u0 + k;
+}
+
+/// combine_lut's first pass over one part (units u0..u0 + nu, `am` alpha times the part's centre step): each unit's
+/// smallest and largest combined value v = Tq - am theta^m into los/his[0..nu] (eight units at a time, so up to 7
+/// entries past nu are written too), and the largest range.
+#[inline(always)]
+unsafe fn part_ext(gt: &GTab, ct: &CTab, u0: usize, nu: usize, am: __m256, los: &mut [f32], his: &mut [f32]) -> f32 {
+    debug_assert!(los.len() >= (nu + 7) / 8 * 8 && his.len() >= (nu + 7) / 8 * 8);
+    let mut rmaxv = _mm256_setzero_ps();
+    let mut k0 = 0;
+    while k0 < nu {
+        let mut mn = [_mm256_setzero_ps(); 8];
+        let mut mx = [_mm256_setzero_ps(); 8];
+        for i in 0..8 {
+            // past the part's units, repeat its last one
+            let u = u0 + (k0 + i).min(nu - 1);
             let tq = gt.t.get_unchecked(u).as_ptr();
             let tm = _mm256_loadu_si256(ct.th.get_unchecked(u).as_ptr() as *const _);
             let m0 = _mm256_cvtepi32_ps(_mm256_cvtepu16_epi32(_mm256_castsi256_si128(tm)));
             let m1 = _mm256_cvtepi32_ps(_mm256_cvtepu16_epi32(_mm256_extracti128_si256::<1>(tm)));
             let v0 = _mm256_fnmadd_ps(m0, am, _mm256_loadu_ps(tq));
             let v1 = _mm256_fnmadd_ps(m1, am, _mm256_loadu_ps(tq.add(8)));
-            let (lo, hi) = (*los.get_unchecked(k), *his.get_unchecked(k));
-            off += lo as f64;
-            if step.is_some() {
-                out.qsum += ((hi - lo) as f64 / sc as f64 * (1.0 + 1e-6)).ceil() + 1.0;
-            }
-            // f32 error of v (the product alpha sigma_m theta^m and the fused subtraction) and of (v - mu) / sc, in steps
-            let mag = (gt.tmin[u].abs().max(gt.tmax[u].abs()) as f64 + asm * ct.tmax[u] as f64 + (lo.abs().max(hi.abs())) as f64) / sc as f64;
-            ey += 4.0 * U32 * mag + 3.0 * U32 * 65536.0;
-            let mu = _mm256_set1_ps(lo);
-            let y0 = _mm256_mul_ps(_mm256_sub_ps(v0, mu), a);
-            let y1 = _mm256_mul_ps(_mm256_sub_ps(v1, mu), a);
-            // to u16 (saturating; the step keeps every value within 0..65535), then high and low bytes
-            let v = _mm256_permute4x64_epi64::<0xd8>(_mm256_packus_epi32(_mm256_cvtps_epi32(y0), _mm256_cvtps_epi32(y1)));
-            let hl = _mm256_permute4x64_epi64::<0xd8>(_mm256_packus_epi16(_mm256_srli_epi16::<8>(v), _mm256_and_si256(v, _mm256_set1_epi16(255))));
-            let gl = (g0 + k / 4) * 64 + (k % 4) * 16;
-            _mm_storeu_si128(out.hi.as_mut_ptr().add(gl) as *mut _, _mm256_castsi256_si128(hl));
-            _mm_storeu_si128(out.lo.as_mut_ptr().add(gl) as *mut _, _mm256_extracti128_si256::<1>(hl));
+            mn[i] = _mm256_min_ps(v0, v1);
+            mx[i] = _mm256_max_ps(v0, v1);
         }
-        off -= alpha as f64 * ct.off[p];
-        let err = gt.err[p] + (alpha as f64).abs() * ct.err[p] + sc as f64 * (nu as f64 * 0.5 * (1.0 + 1e-6) + ey) + 4.0 * U32 * off.abs() + 1e-30;
-        out.parts.push(PartLut { j: part.j, g0, groups: nu / 4, off: off as f32, scale: sc, err: err as f32 });
-        g0 += nu / 4;
-        u0 += nu;
+        let lo = reduce8::<false>(&mn);
+        let hi = reduce8::<true>(&mx);
+        _mm256_storeu_ps(los.as_mut_ptr().add(k0), lo);
+        _mm256_storeu_ps(his.as_mut_ptr().add(k0), hi);
+        rmaxv = _mm256_max_ps(rmaxv, _mm256_sub_ps(hi, lo));
+        k0 += 8;
     }
+    let rmax = reduce8::<true>(&[rmaxv; 8]);
+    _mm_cvtss_f32(_mm256_castps256_ps128(rmax))
+}
+
+/// combine_lut's second pass over part p (units u0..u0 + nu, groups from g0, its units' extremes in los/his[0..nu]
+/// and the largest range `rmax`, read without a common `step`): the part's tables, offset, step and error bound.
+#[inline(always)]
+#[allow(clippy::too_many_arguments)]
+unsafe fn part_quant(gt: &GTab, ct: &CTab, p: usize, j: Option<usize>, u0: usize, g0: usize, nu: usize, alpha: f32, step: Option<f32>, rmax: f32, los: &[f32], his: &[f32], out: &mut LevelLut) {
+    debug_assert!(nu % 4 == 0);
+    let sm = ct.step[p];
+    let am = _mm256_set1_ps(alpha * sm);
+    let sc = match step {
+        Some(s) => s,
+        None => (rmax / 65533.0).max(1e-30),
+    };
+    let inv = 1.0 / sc;
+    let a = _mm256_set1_ps(inv);
+    let (mut off, mut ey) = (0f64, 0f64);
+    let asm = (alpha as f64 * sm as f64).abs();
+    // each unit's terms of the error bound (and of qsum), four units at a time (a part has a multiple of 4 units,
+    // `Part::pack`) with the f64 operations of `combine_lut_unitwise`'s scalar form, summed in unit order
+    let (mut eyt, mut qst) = ([0f64; 4], [0f64; 4]);
+    let (vasm, vsc, c4, c3, q6, one) = (_mm256_set1_pd(asm), _mm256_set1_pd(sc as f64), _mm256_set1_pd(4.0 * U32), _mm256_set1_pd(3.0 * U32 * 65536.0), _mm256_set1_pd(1.0 + 1e-6), _mm256_set1_pd(1.0));
+    let absf = _mm_castsi128_ps(_mm_set1_epi32(0x7fff_ffff));
+    for k in 0..nu {
+        let u = u0 + k;
+        let tq = gt.t.get_unchecked(u).as_ptr();
+        let tm = _mm256_loadu_si256(ct.th.get_unchecked(u).as_ptr() as *const _);
+        let m0 = _mm256_cvtepi32_ps(_mm256_cvtepu16_epi32(_mm256_castsi256_si128(tm)));
+        let m1 = _mm256_cvtepi32_ps(_mm256_cvtepu16_epi32(_mm256_extracti128_si256::<1>(tm)));
+        let v0 = _mm256_fnmadd_ps(m0, am, _mm256_loadu_ps(tq));
+        let v1 = _mm256_fnmadd_ps(m1, am, _mm256_loadu_ps(tq.add(8)));
+        let lo = *los.get_unchecked(k);
+        off += lo as f64;
+        if k % 4 == 0 {
+            // f32 error of v (the product alpha sigma_m theta^m and the fused subtraction) and of (v - mu) / sc, in
+            // steps: (max(|tmin|, |tmax|) + asm theta^m_max + max(|lo|, |hi|)) / sc
+            let (l4, h4) = (_mm_loadu_ps(los.as_ptr().add(k)), _mm_loadu_ps(his.as_ptr().add(k)));
+            let gm = _mm_max_ps(_mm_and_ps(_mm_loadu_ps(gt.tmin.as_ptr().add(u)), absf), _mm_and_ps(_mm_loadu_ps(gt.tmax.as_ptr().add(u)), absf));
+            let cm = _mm256_cvtepi32_pd(_mm_cvtepu16_epi32(_mm_loadl_epi64(ct.tmax.as_ptr().add(u) as *const _)));
+            let lm = _mm_max_ps(_mm_and_ps(l4, absf), _mm_and_ps(h4, absf));
+            let mag = _mm256_div_pd(_mm256_add_pd(_mm256_add_pd(_mm256_cvtps_pd(gm), _mm256_mul_pd(vasm, cm)), _mm256_cvtps_pd(lm)), vsc);
+            _mm256_storeu_pd(eyt.as_mut_ptr(), _mm256_add_pd(_mm256_mul_pd(c4, mag), c3));
+            if step.is_some() {
+                let q = _mm256_add_pd(_mm256_ceil_pd(_mm256_mul_pd(_mm256_div_pd(_mm256_cvtps_pd(_mm_sub_ps(h4, l4)), vsc), q6)), one);
+                _mm256_storeu_pd(qst.as_mut_ptr(), q);
+            }
+        }
+        if step.is_some() {
+            out.qsum += qst[k % 4];
+        }
+        ey += eyt[k % 4];
+        let mu = _mm256_set1_ps(lo);
+        let y0 = _mm256_mul_ps(_mm256_sub_ps(v0, mu), a);
+        let y1 = _mm256_mul_ps(_mm256_sub_ps(v1, mu), a);
+        // to u16 (saturating; the step keeps every value within 0..65535), then high and low bytes
+        let v = _mm256_permute4x64_epi64::<0xd8>(_mm256_packus_epi32(_mm256_cvtps_epi32(y0), _mm256_cvtps_epi32(y1)));
+        let hl = _mm256_permute4x64_epi64::<0xd8>(_mm256_packus_epi16(_mm256_srli_epi16::<8>(v), _mm256_and_si256(v, _mm256_set1_epi16(255))));
+        let gl = (g0 + k / 4) * 64 + (k % 4) * 16;
+        _mm_storeu_si128(out.hi.as_mut_ptr().add(gl) as *mut _, _mm256_castsi256_si128(hl));
+        _mm_storeu_si128(out.lo.as_mut_ptr().add(gl) as *mut _, _mm256_extracti128_si256::<1>(hl));
+    }
+    off -= alpha as f64 * ct.off[p];
+    let err = gt.err[p] + (alpha as f64).abs() * ct.err[p] + sc as f64 * (nu as f64 * 0.5 * (1.0 + 1e-6) + ey) + 4.0 * U32 * off.abs() + 1e-30;
+    out.parts.push(PartLut { j, g0, groups: nu / 4, off: off as f32, scale: sc, err: err as f32 });
 }
 
 /// combine_lut one unit at a time (each unit's extremes by its own horizontal reduction); kept as its reference.
@@ -1191,7 +1477,9 @@ mod tests {
     }
 
     /// int_level against i64 arithmetic: the sums added to Hs and Ls over two parts, and the decisions from the clamped
-    /// thresholds and the margins by norm code (the escape code's is the sentinel).
+    /// thresholds and the margins by norm code (the escape code's is the sentinel); without `decide` the sums alone;
+    /// with the in thresholds left out (`tin` false, the lazy path), the in test against the out thresholds, and then,
+    /// once the block's in thresholds are in, `int_decide` on the stored sums gives the decisions `tin` does.
     #[test]
     fn int_level_matches_scalar() {
         let mut x = 0x2545F4914F6CDD1Du64;
@@ -1206,7 +1494,7 @@ mod tests {
         for _ in 0..2000 {
             let codes: Vec<u8> = (0..(g0 + g1) * 64).map(|_| rnd(256) as u8).collect();
             let parts = vec![PartLut { j: None, g0: 0, groups: g0, ..Default::default() }, PartLut { j: None, g0, groups: g1, ..Default::default() }];
-            let lut = LevelLut { parts, hi: (0..(g0 + g1) * 64).map(|_| rnd(256) as u8).collect(), lo: (0..(g0 + g1) * 64).map(|_| rnd(256) as u8).collect(), qsum: 0.0 };
+            let lut = LevelLut { parts, hi: (0..(g0 + g1) * 64).map(|_| rnd(256) as u8).collect(), lo: (0..(g0 + g1) * 64).map(|_| rnd(256) as u8).collect(), qsum: 0.0, ext: Vec::new() };
             let sp: Vec<u8> = (0..16).map(|_| rnd(256) as u8).collect();
             let mut rin = [None; 16];
             let mut rout = [None; 16];
@@ -1221,8 +1509,8 @@ mod tests {
                 });
             }
             let rt = rtab(&rin, &rout);
-            let mut ist = vec![0i16; 32 * IROWS];
-            let mut want = [(0i64, 0i64, false, false); 32];
+            let mut ist = vec![0i16; IBLK];
+            let mut want = [(0i64, 0i64, false, false, false); 32];
             for i in 0..32 {
                 let (h, l) = (rnd(3000) as i64, rnd(11000) as i64);
                 let tin = (TMIN + rnd((TMAX - TMIN + 1) as u64) as i64).clamp(TMIN, TMAX);
@@ -1238,12 +1526,20 @@ mod tests {
                 let theta = 256 * hs + ls;
                 let din = ri && theta - up(rin[code].unwrap()) as i64 >= tin;
                 let dout = ro && theta + (up(rout[code].unwrap()) as i64) < tout;
-                want[i] = (hs, ls, din, dout);
+                let din_out = ri && theta - up(rin[code].unwrap()) as i64 >= tout;
+                want[i] = (hs, ls, din, dout, din_out);
             }
-            let (inm, outm) = unsafe { int_level(codes.as_ptr(), &lut, sp.as_ptr(), &rt, ist.as_mut_ptr(), true) };
+            let (mut lazy, mut sums) = (ist.clone(), ist.clone());
+            let (inm, outm) = unsafe { int_level(codes.as_ptr(), &lut, sp.as_ptr(), &rt, ist.as_mut_ptr(), true, true) };
+            let (lin, lout) = unsafe { int_level(codes.as_ptr(), &lut, sp.as_ptr(), &rt, lazy.as_mut_ptr(), true, false) };
+            assert_eq!(unsafe { int_level(codes.as_ptr(), &lut, sp.as_ptr(), &rt, sums.as_mut_ptr(), false, true) }, (0, 0));
+            assert_eq!(lazy, ist, "the sums and thresholds int_level leaves, the in test against the out thresholds or not");
+            assert_eq!(sums, ist, "the sums int_level adds without deciding");
+            assert_eq!(unsafe { int_decide(sp.as_ptr(), &rt, sums.as_ptr()) }, (inm, outm), "int_decide on the stored sums");
             for i in 0..32 {
-                let got = (ist[ip(i, 0)] as i64, ist[ip(i, 1)] as i64, inm >> i & 1 == 1, outm >> i & 1 == 1);
+                let got = (ist[ip(i, 0)] as i64, ist[ip(i, 1)] as i64, inm >> i & 1 == 1, outm >> i & 1 == 1, lin >> i & 1 == 1);
                 assert_eq!(got, want[i], "item {i}");
+                assert_eq!(lout >> i & 1, outm >> i & 1, "item {i}: the out test with the in thresholds left out");
             }
         }
     }
@@ -1265,8 +1561,26 @@ mod tests {
             let (cin, cout, alr) = (4.0 * rnd() - 2.0, 4.0 * rnd() - 2.0, 3.0 * rnd() - 1.5);
             let mag = cin.abs() + cout.abs() + 1.0;
             let sigma = 10f64.powf(-6.0 * rnd() - 1.0);
-            let mut ist = vec![0i16; (n + 32) / 32 * 32 * IROWS];
+            let mut ist = vec![0i16; (n + 32) / 32 * IBLK];
             unsafe { int_thresholds(&s, &mr, n, cin, cout, alr, mag, sigma, &mut ist) };
+            // the in thresholds alone (where a block of the lazy path needs them) and the out ones alone: the same
+            // words, the others left as they were
+            for f in [2, 4] {
+                let mut part = vec![0x5a5ai16; ist.len()];
+                unsafe {
+                    if f == 2 {
+                        int_thresholds_sel::<true, false>(&s, &mr, n, cin, cout, alr, mag, sigma, &mut part);
+                    } else {
+                        int_thresholds_sel::<false, true>(&s, &mr, n, cin, cout, alr, mag, sigma, &mut part);
+                    }
+                }
+                for k in 0..n {
+                    for g in 0..IROWS {
+                        let want = if g == f || g == f + 1 { ist[ip(k, g)] } else { 0x5a5a };
+                        assert_eq!(part[ip(k, g)], want, "trial {trial} slot {k} row {g}, thresholds {f}");
+                    }
+                }
+            }
             let eps = 2f64.powi(-46);
             for k in 0..n {
                 let r = 1.0 / s[k] as f64;
@@ -1289,16 +1603,16 @@ mod tests {
         let groups = 2;
         let nb: usize = std::env::var("NB").map(|v| v.parse().unwrap()).unwrap_or(4096);
         let codes: Vec<u8> = (0..nb * groups * 64).map(|i| (i * 37 % 251) as u8).collect();
-        let lut = LevelLut { parts: vec![PartLut { j: None, g0: 0, groups, off: 0.0, scale: 1.0, err: 0.0 }], hi: vec![3; groups * 64], lo: vec![7; groups * 64], qsum: 0.0 };
+        let lut = LevelLut { parts: vec![PartLut { j: None, g0: 0, groups, off: 0.0, scale: 1.0, err: 0.0 }], hi: vec![3; groups * 64], lo: vec![7; groups * 64], qsum: 0.0, ext: Vec::new() };
         let rt = rtab(&[Some(100.0); 16], &[Some(100.0); 16]);
         let sp: Vec<u8> = (0..nb * 16).map(|i| (i * 13 % 256) as u8).collect();
-        let mut ist = vec![3i16; 64 * 32 * IROWS];
+        let mut ist = vec![3i16; 64 * IBLK];
         let mut x = 0u32;
         let t = std::time::Instant::now();
         let reps = (200_000 / nb).max(3);
         for _ in 0..reps {
             for b in 0..nb {
-                let (i, o) = unsafe { int_level(codes.as_ptr().add(b * groups * 64), &lut, sp.as_ptr().add(b * 16), &rt, ist.as_mut_ptr().add(b % 64 * 32 * IROWS), true) };
+                let (i, o) = unsafe { int_level(codes.as_ptr().add(b * groups * 64), &lut, sp.as_ptr().add(b * 16), &rt, ist.as_mut_ptr().add(b % 64 * IBLK), true, true) };
                 x = x.wrapping_add(i ^ o);
             }
         }
@@ -1306,16 +1620,68 @@ mod tests {
         println!("int_level, 8 units: {ns:.3} ns per item ({x})");
     }
 
+    /// rtab_det's vector margins are rtab's from the scalar f64 values, byte for byte, over widths, offsets and steps
+    /// from tiny to past the sentinel, NaN and infinities among them.
+    #[test]
+    fn rtab_det_is_rtab() {
+        let mut x = 0x2545F4914F6CDD1Du64;
+        let mut rnd = || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        let mut val = |scale: f64| -> f64 {
+            let r = rnd();
+            match r % 16 {
+                0 => 0.0,
+                1 => f64::NAN,
+                2 => f64::INFINITY,
+                3 => -scale,
+                _ => ((r >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0) * scale * 10f64.powi((r % 7) as i32 - 3),
+            }
+        };
+        for _ in 0..20_000 {
+            let (dw, ew, b, e, d) = (val(3.0).abs(), val(1e-3).abs(), val(1e4), val(10.0).abs(), val(1.0).abs());
+            let sg = val(1e-2).abs().max(1e-30);
+            let ntab: [f32; 16] = std::array::from_fn(|_| val(2.0).abs() as f32);
+            let (mut rin, mut rout) = ([None; 16], [None; 16]);
+            for n in 0..15 {
+                let x = dw * ntab[n] as f64 + ew;
+                rin[n] = Some((x + e - b) / sg);
+                rout[n] = Some((b + e + d * x) / sg);
+            }
+            let (a, v) = (rtab(&rin, &rout), unsafe { rtab_det(dw, &ntab, ew, b, e, d, sg) });
+            assert_eq!(a.sent, v.sent, "{dw} {ew} {b} {e} {d} {sg} {ntab:?}");
+            #[cfg(not(target_feature = "avx512f"))]
+            assert!(a.inh == v.inh && a.inl == v.inl && a.outh == v.outh && a.outl == v.outl, "{dw} {ew} {b} {e} {d} {sg} {ntab:?}");
+            #[cfg(target_feature = "avx512f")]
+            assert!(a.w == v.w, "{dw} {ew} {b} {e} {d} {sg} {ntab:?}");
+        }
+    }
+
     #[test]
     fn cs_int_keeps_order() {
-        for (w, o) in [(3usize, 16usize), (25, 32), (31, 48), (40, 48), (0, 0)] {
-            for m in [0u16, 1, 0x8000, 0xffff, 0x5a5a, 0x00f0, 0x0f0f, 0x1234] {
-                let mut v: Vec<i16> = (0..4 * 32 * IROWS).map(|i| i as i16).collect();
+        for (w, o) in [(3usize, 16usize), (25, 32), (31, 48), (40, 48), (0, 0), (17, 32), (30, 64), (63, 64), (60, 80)] {
+            for m in [0u16, 1, 0x8000, 0xffff, 0x5a5a, 0x00f0, 0x0f0f, 0x1234, 0xff00, 0x00ff, 0xfffe] {
+                let mut v: Vec<i16> = (0..4 * IBLK).map(|i| i as i16).collect();
                 let src: Vec<Vec<i16>> = (0..IROWS).map(|f| (0..16).filter(|&i| m >> i & 1 == 1).map(|i| v[ip(o + i, f)]).collect()).collect();
-                unsafe { cs_int(&mut v, w, m, o) };
+                let before = v.clone();
+                // without the in thresholds (the lazy path's), the other rows alike and those two untouched
+                let mut lazy = v.clone();
+                unsafe {
+                    cs_int(&mut v, w, m, o);
+                    cs_int_rows::<false>(&mut lazy, w, m, o);
+                }
                 for f in 0..IROWS {
                     let got: Vec<i16> = (0..src[f].len()).map(|k| v[ip(w + k, f)]).collect();
                     assert_eq!(got, src[f], "w {w} o {o} m {m:#x} row {f}");
+                    // slots before w and from the end of those read on are as they were
+                    for k in (0..w).chain(o + 16..4 * 32) {
+                        assert_eq!(v[ip(k, f)], before[ip(k, f)], "w {w} o {o} m {m:#x} row {f}: slot {k} overwritten");
+                    }
+                    let want = if f == 2 || f == 3 { &before } else { &v };
+                    assert!((0..4 * 32).all(|k| lazy[ip(k, f)] == want[ip(k, f)]), "w {w} o {o} m {m:#x} row {f}: without the in thresholds");
                 }
             }
         }
@@ -1352,6 +1718,42 @@ mod tests {
             _mm512_storeu_ps(got.as_mut_ptr().add(16), s1);
         }
         assert!(got.iter().all(|&x| x == (257 * 255 * 4 * groups) as f32), "{got:?}");
+    }
+
+    #[test]
+    #[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vbmi")))]
+    fn gather_plans_agree() {
+        // the vector plan against the lane-by-lane one, through the gather, on random ascending survivors
+        let rows = 7;
+        let nblk = 40;
+        let src: Vec<u8> = (0..nblk * rows * 16 + 128).map(|i| (i * 97 % 251) as u8).collect();
+        let mut x = 12345u64;
+        for t in 0..2000 {
+            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let n = (x >> 40) as usize % 33;
+            let mut v: Vec<u32> = (0..n).map(|i| ((x >> (i % 30)) as u32 ^ (i as u32).wrapping_mul(2654435761)) % (nblk as u32 * 32)).collect();
+            if t % 7 == 0 {
+                v = (0..n as u32).map(|i| 64 + i).collect();
+            }
+            v.sort();
+            v.dedup();
+            let mut lanes = [u32::MAX; 32];
+            lanes[..v.len()].copy_from_slice(&v);
+            let (mut a, mut b) = (Gather::new(), Gather::new());
+            unsafe {
+                plan_gather_s(&lanes, &mut a);
+                plan_gather_v(&lanes, &mut b);
+            }
+            assert_eq!(a.ident, b.ident, "{lanes:?}");
+            if a.ident.is_none() {
+                let (mut da, mut db) = (vec![0u8; rows * 16 + 64], vec![0u8; rows * 16 + 64]);
+                unsafe {
+                    gather_rows(&a, src.as_ptr(), rows, da.as_mut_ptr());
+                    gather_rows(&b, src.as_ptr(), rows, db.as_mut_ptr());
+                }
+                assert_eq!(da, db, "{lanes:?}");
+            }
+        }
     }
 
     #[test]
@@ -1403,7 +1805,8 @@ mod tests {
             let alpha = ((rnd() * 2.0 - 1.0) * 3.0) as f32;
             let gt = unsafe { group_tab(&wq, &lp, &et) };
             let ct = centre_tab(&wm, &lp, &et);
-            let (_, rmax) = unsafe { det_spans(&[&gt], std::slice::from_ref(&ct), std::slice::from_ref(&lp), alpha) };
+            let (mut lo, mut hi) = (vec![0f32; units + 8], vec![0f32; units + 8]);
+            let (_, rmax) = unsafe { det_ext(&[&gt], std::slice::from_ref(&ct), std::slice::from_ref(&lp), alpha, &mut lo, &mut hi) };
             for step in [None, Some((rmax / 60000.0 * (1.0 + rnd())) as f32)] {
                 let mut lut = LevelLut::default();
                 unsafe { combine_lut(&gt, &ct, &lp, alpha, step, &mut lut) };
@@ -1435,6 +1838,73 @@ mod tests {
         }
     }
 
+    /// The deterministic levels' unit extremes and their ranges' sum and largest (`det_ext`, eight units at a time,
+    /// level after level) against each unit's own (`unit_v`), and the tables on a common step from those extremes
+    /// (`combine_lut_ext`) against `combine_lut`'s: the same bits, over two levels of two parts each and random
+    /// weights, centres and signs of alpha.
+    #[test]
+    fn det_ext_and_combine_lut_ext_match_their_references() {
+        let mut x = 0x9E3779B97F4A7C15u64;
+        let mut rnd = || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let mut et = ExpTab::default();
+        let n = 48;
+        let mk = |j: Option<usize>, nb: u8, c0: usize, et: &mut ExpTab, r: &mut dyn FnMut() -> f64| {
+            let fields: Vec<Field> = (c0..c0 + 16 * 4 / nb as usize).map(|c| Field { widx: (c % n) as u16, nb, unit: 0, off: 0, kind: FK::Rand { d: 0 }, eid: 0 }).collect();
+            let vals: Vec<[f32; 16]> = fields.iter().map(|_| core::array::from_fn(|k| if k < 1 << nb { (r() * 4.0 - 2.0) as f32 } else { 0.0 })).collect();
+            Part::pack(j, fields, vals, et)
+        };
+        let lps: Vec<LevelPlan> = [(2u8, 1u8, 0usize), (1, 4, 20)].iter().map(|&(a, b, c0)| {
+            let parts = vec![mk(None, a, c0, &mut et, &mut rnd), mk(Some(0), b, c0 + 7, &mut et, &mut rnd), mk(Some(1), a, c0 + 3, &mut et, &mut rnd)];
+            let units = parts.iter().map(|p| p.units()).sum();
+            LevelPlan { parts, units, srows: 0 }
+        }).collect();
+        let total: usize = lps.iter().map(|l| l.units).sum();
+        for trial in 0..100 {
+            let wq: Vec<f32> = (0..n).map(|_| (rnd() * 2.0 - 1.0) as f32 * 10f32.powi(trial % 3 - 1)).collect();
+            let wm: Vec<f32> = (0..n).map(|_| (rnd() * 2.0 - 1.0) as f32).collect();
+            let alpha = ((rnd() * 2.0 - 1.0) * 3.0) as f32;
+            let gts: Vec<GTab> = lps.iter().map(|lp| unsafe { group_tab(&wq, lp, &et) }).collect();
+            let cts: Vec<CTab> = lps.iter().map(|lp| centre_tab(&wm, lp, &et)).collect();
+            let (mut lo, mut hi) = (vec![0f32; total + 8], vec![0f32; total + 8]);
+            let (sum, max) = unsafe { det_ext(&gts.iter().collect::<Vec<_>>(), &cts, &lps, alpha, &mut lo, &mut hi) };
+            // each unit's extremes by its own reduction, in unit order, and their ranges' sum and largest
+            let (mut rs, mut rm, mut base) = (0f64, 0f64, 0);
+            for ((gt, ct), lp) in gts.iter().zip(&cts).zip(&lps) {
+                let mut u = 0;
+                for (p, part) in lp.parts.iter().enumerate() {
+                    for _ in 0..part.units() {
+                        let (_, _, l, h) = unsafe { unit_v(gt, ct, u, _mm256_set1_ps(alpha * ct.step[p])) };
+                        assert!(l == lo[base + u] && h == hi[base + u], "trial {trial}: unit {u} of a level from {base}");
+                        rs += (h - l) as f64;
+                        rm = rm.max((h - l) as f64);
+                        u += 1;
+                    }
+                }
+                base += lp.units;
+            }
+            assert!(sum.to_bits() == rs.to_bits() && max.to_bits() == rm.to_bits(), "trial {trial}: {sum} {max} against {rs} {rm}");
+            let step = (sum / 60000.0 * (1.0 + rnd())) as f32;
+            let mut base = 0;
+            for ((gt, ct), lp) in gts.iter().zip(&cts).zip(&lps) {
+                let (mut a, mut b) = (LevelLut::default(), LevelLut::default());
+                unsafe {
+                    combine_lut(gt, ct, lp, alpha, Some(step), &mut a);
+                    combine_lut_ext(gt, ct, lp, alpha, step, &lo[base..], &hi[base..], &mut b);
+                }
+                assert!(a.hi == b.hi && a.lo == b.lo && a.qsum.to_bits() == b.qsum.to_bits(), "trial {trial}: the tables of the level from {base}");
+                for (pa, pb) in a.parts.iter().zip(&b.parts) {
+                    assert!(pa.off.to_bits() == pb.off.to_bits() && pa.scale == pb.scale && pa.err.to_bits() == pb.err.to_bits() && (pa.g0, pa.groups, pa.j) == (pb.g0, pb.groups, pb.j), "trial {trial}");
+                }
+                base += lp.units;
+            }
+        }
+    }
+
     #[test]
     fn compress_keeps_order() {
         let v: Vec<i32> = (0..16).map(|i| 100 + i).collect();
@@ -1447,6 +1917,11 @@ mod tests {
             let want: Vec<i32> = (0..16).filter(|&i| m >> i & 1 == 1).map(|i| 100 + i).collect();
             assert_eq!(&out[..want.len()], &want[..]);
             assert!(out[want.len()..].iter().all(|&x| x == 0));
+            // the store: the kept lanes in order, nothing written past 16 lanes
+            let mut buf = [-7i32; 20];
+            unsafe { compress_store_epi32(buf.as_mut_ptr().add(2), m, _mm512_loadu_si512(v.as_ptr() as *const _)) };
+            assert_eq!(&buf[2..2 + want.len()], &want[..], "m {m:#x}");
+            assert!(buf[..2].iter().chain(&buf[18..]).all(|&x| x == -7), "m {m:#x}");
         }
     }
 }

@@ -1,0 +1,21 @@
+# thresholds from stored (f16) vectors at the prep's ranks [10, 100, 1000, 10000]: 0.1 s
+# A: venv /home/user/ann-work/venv-base-avx2 (commit e27453abb9 dirty 0 diff da39a3ee5e6b avx2); index /home/user/suite-data/ab/arxiv-nomic-768-normalized/venv-base-avx2
+# B: venv /home/user/ann-work/venv-final-avx2 (commit b52b861e9a dirty 1 diff 6b5e3e0c3258 avx2); index /home/user/suite-data/ab/arxiv-nomic-768-normalized/venv-final-avx2
+# A: opened in 2.1 s; occupancy thresholds by level [0.13, 0.13, 0.06, 0.11, 0.15, 0.18] (timed in 0.0s); plan: r_rows=64 r_kappa=0.186 r_seed=6000 io_us=5.7 io_gbps=3.3
+# B: opened in 2.4 s; occupancy thresholds by level [0.25, 0.25, 0.19, 0.26, 0.3, 0.31] (timed in 0.0s); plan: r_rows=64 r_kappa=0.186 r_seed=6000 io_us=5.7 io_gbps=3.3
+arxiv-nomic-768-normalized: 672 clusters, 100 queries, filter none, 3 repetitions, cells ['thr@10', 'thr@100', 'thr@1000', 'thr@10000', 'knn@10'], core 3
+# queries 0..19 done (32 s; lock waited 0 s so far)
+# queries 20..39 done (56 s; lock waited 0 s so far)
+# queries 40..59 done (79 s; lock waited 0 s so far)
+# queries 60..79 done (100 s; lock waited 0 s so far)
+# queries 80..99 done (124 s; lock waited 0 s so far)
+
+== exact queries arxiv-nomic-768-normalized (none): B / A (A = /home/user/ann-work/venv-base-avx2, B = /home/user/ann-work/venv-final-avx2); 100 queries x 3 reps; a query's time = median of its reps
+   cell           rows    med A    med B   mean A   mean B    p90 A    p90 B B/A med B/A mean  paired   same
+   thr@10           10   20.901   17.295   21.111   17.486   28.036   23.464   0.827    0.828   0.828 100/100
+   thr@100         100   27.136   22.127   26.387   21.842   32.658   27.851   0.815    0.828   0.825 100/100
+   thr@1000       1000   33.998   28.109   33.828   28.199   40.310   34.497   0.827    0.834   0.831 100/100
+   thr@10000     10000   47.104   39.624   47.181   39.807   54.165   46.227   0.841    0.844   0.842 100/100
+   knn@10           10   24.166   19.645   23.828   19.700   33.035   27.254   0.813    0.827   0.827 100/100
+== geomean of the paired ratios: threshold cells 0.832 (4), all cells 0.831 (5); answers identical in 500 of 500
+# total 124 s; lock waited 0 s

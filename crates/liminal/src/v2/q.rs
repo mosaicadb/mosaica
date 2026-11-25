@@ -112,11 +112,14 @@ pub struct GQ2 {
     pub gtab: Vec<OnceLock<GTab>>,     // f32 tables of the weights per level, combined per cluster with the centre's
 }
 
-/// A group's weights for every level: `wq` is GQ2::wq followed by R_j (qv*dt) by position (2n, as the levels' fields
-/// index them), `l1j` the |.| sums of each block's rotated weights.
+/// A group's weights for every level: `wq` is GQ2::wq followed by R~_j (qv*dt) by position (2n, as the levels' fields
+/// index them; R~_j the f32 copy of the rotation, `Rots32`), `l1j` the |.| sums of each block's rotated weights (before
+/// their f32 cast), `ewr` each block's allowance for reading R~_j in place of R_j, per unit of kappa
+/// (`Rots32::slot[j] * ||x_j||`, x_j = qv*dt on the block's positions).
 pub struct Rot2 {
     pub wq: Vec<f32>,
     pub l1j: [f64; J],
+    pub ewr: [f64; J],
 }
 
 pub struct Prep2 {
@@ -324,10 +327,11 @@ pub fn prep2(ix: &Index2, q: &[f32]) -> Prep2 {
 }
 
 /// V_q^T q exactly: int8 basis x (q * 2^24 split into 13-bit halves), i32 sums (VNNI), then one rounding to f64.
-/// Four basis vectors at a time share the query loads; the next four are prefetched meanwhile (setup::qv_exact_v).
-#[cfg(target_feature = "avx512f")]
+/// Four basis vectors at a time share the query loads; the basis about 6 KB ahead is prefetched meanwhile
+/// (setup::qv_exact_vt).
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vnni"))]
 pub unsafe fn qv_exact(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
-    super::setup::qv_exact_v::<4, 1>(v8t, vsc, n, qhi, qlo, out)
+    super::setup::qv_exact_vt(v8t, vsc, n, qhi, qlo, out)
 }
 
 /// f64 dot product, two 8-lane accumulators.
@@ -350,37 +354,146 @@ pub unsafe fn dot64v(a: &[f64], b: &[f64]) -> f64 {
     r
 }
 
-/// One output of a rotation, row . x: two 8-lane sums over 16 columns at a time, one more 8-column step into the
-/// first, their reduction, then the remaining columns in order.
+/// f64 lanes per vector: 8 on AVX-512, 4 on AVX2.
 #[cfg(target_feature = "avx512f")]
-#[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl")]
-pub unsafe fn row64(row: &[f64], x: &[f64]) -> f64 {
-    let n = x.len();
-    let row = row.as_ptr();
-    let (mut s0, mut s1) = (_mm512_setzero_pd(), _mm512_setzero_pd());
-    let mut i = 0;
-    while i + 16 <= n {
-        s0 = _mm512_fmadd_pd(_mm512_loadu_pd(row.add(i)), _mm512_loadu_pd(x.as_ptr().add(i)), s0);
-        s1 = _mm512_fmadd_pd(_mm512_loadu_pd(row.add(i + 8)), _mm512_loadu_pd(x.as_ptr().add(i + 8)), s1);
-        i += 16;
+pub const ROT_W: usize = 8;
+#[cfg(not(target_feature = "avx512f"))]
+pub const ROT_W: usize = 4;
+/// The products' register tile on a batch of groups (`setup_groups`): ROT_BV vectors of rows (rows widened to f64 once
+/// for the batch) times ROT_BG groups. AVX-512: 16 rows x 8 groups, 16 sums, 2 row vectors and a broadcast in 19 of the
+/// 32 registers. AVX2: 8 rows x 6 groups, 12 sums, 2 row vectors and a broadcast in 15 of the 16. Each row chunk serves
+/// ROT_BG groups and each group's entry ROT_BV * ROT_W rows.
+pub const ROT_BV: usize = 2;
+#[cfg(target_feature = "avx512f")]
+pub const ROT_BG: usize = 8;
+#[cfg(not(target_feature = "avx512f"))]
+pub const ROT_BG: usize = 6;
+
+/// The f64 vector `rot_panel` sums in (ROT_W lanes) and the operations it takes.
+#[cfg(target_feature = "avx512f")]
+mod rotv {
+    use crate::simd::*;
+    pub type V = __m512d;
+    #[inline(always)] pub unsafe fn zero() -> V { _mm512_setzero_pd() }
+    #[inline(always)] pub unsafe fn splat(x: f64) -> V { _mm512_set1_pd(x) }
+    #[inline(always)] pub unsafe fn fmadd(a: V, b: V, c: V) -> V { _mm512_fmadd_pd(a, b, c) }
+    #[inline(always)] pub unsafe fn load(p: *const f64) -> V { _mm512_loadu_pd(p) }
+    #[inline(always)] pub unsafe fn widen(p: *const f32) -> V { _mm512_cvtps_pd(_mm256_loadu_ps(p)) }
+    #[inline(always)] pub unsafe fn store(p: *mut f64, v: V) { _mm512_storeu_pd(p, v) }
+}
+#[cfg(not(target_feature = "avx512f"))]
+mod rotv {
+    use crate::simd::*;
+    pub type V = __m256d;
+    #[inline(always)] pub unsafe fn zero() -> V { _mm256_setzero_pd() }
+    #[inline(always)] pub unsafe fn splat(x: f64) -> V { _mm256_set1_pd(x) }
+    #[inline(always)] pub unsafe fn fmadd(a: V, b: V, c: V) -> V { _mm256_fmadd_pd(a, b, c) }
+    #[inline(always)] pub unsafe fn load(p: *const f64) -> V { _mm256_loadu_pd(p) }
+    #[inline(always)] pub unsafe fn widen(p: *const f32) -> V { _mm256_cvtps_pd(_mm_loadu_ps(p)) }
+    #[inline(always)] pub unsafe fn store(p: *mut f64, v: V) { _mm256_storeu_pd(p, v) }
+}
+
+/// The entries of a panel `rot_panel` reads: f32 (the rotation's copy, widened as read and streamed from memory, so
+/// requested `PF_AHEAD` bytes ahead) or f64 (rows widened beforehand, read from L1).
+trait PanelEntry: Copy {
+    const STREAM: bool;
+    /// ROT_W entries from p, as f64
+    unsafe fn lanes(p: *const Self) -> rotv::V;
+}
+impl PanelEntry for f32 {
+    const STREAM: bool = true;
+    #[inline(always)] unsafe fn lanes(p: *const f32) -> rotv::V { rotv::widen(p) }
+}
+impl PanelEntry for f64 {
+    const STREAM: bool = false;
+    #[inline(always)] unsafe fn lanes(p: *const f64) -> rotv::V { rotv::load(p) }
+}
+
+/// One panel's products, y[(v * ROT_W + l) * m + g] = (row v * ROT_W + l of the panel) . xs[g] for V vectors of rows
+/// and G groups: the panel's columns c (f32, widened as read; or f64, widened beforehand: the same values), column k's
+/// V vectors at c + k * stride, and each sum the f64 products added one column after the other, k = 0 to n - 1, from
+/// 0, by fused multiply-adds (each lane's own chain). Every output is that chain whatever V, G and the entries (and on
+/// AVX2 and AVX-512 alike, and as `rot_scalar` gives it), so a group's rotated weights do not depend on the groups
+/// rotated with it nor on the path (`get_rot` alone, `setup_groups` in batches). Within gamma_n sum |r_k x_k| of the
+/// exact value, as any order of f64 sums of n products (`Rots32`).
+#[cfg_attr(target_feature = "avx512f", target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl"))]
+#[cfg_attr(not(target_feature = "avx512f"), target_feature(enable = "avx2,fma"))]
+unsafe fn rot_panel<E: PanelEntry, const V: usize, const G: usize>(c: *const E, stride: usize, xs: [*const f64; G], n: usize, y: *mut f64, m: usize) {
+    let mut s = [[rotv::zero(); G]; V];
+    let mut rv = [rotv::zero(); V];
+    for k in 0..n {
+        if E::STREAM {
+            // the panel PF_AHEAD bytes ahead (its columns are contiguous: stride entries each)
+            prefetch_lines((c.wrapping_add(k * stride) as *const u8).wrapping_add(PF_AHEAD), 128);
+        }
+        for v in 0..V {
+            rv[v] = E::lanes(c.add(k * stride + v * ROT_W));
+        }
+        for g in 0..G {
+            let xb = rotv::splat(*xs[g].add(k));
+            for v in 0..V {
+                s[v][g] = rotv::fmadd(rv[v], xb, s[v][g]);
+            }
+        }
     }
-    while i + 8 <= n {
-        s0 = _mm512_fmadd_pd(_mm512_loadu_pd(row.add(i)), _mm512_loadu_pd(x.as_ptr().add(i)), s0);
-        i += 8;
+    let mut t = [0f64; ROT_W];
+    for v in 0..V {
+        for g in 0..G {
+            rotv::store(t.as_mut_ptr(), s[v][g]);
+            for (l, &x) in t.iter().enumerate() {
+                *y.add((v * ROT_W + l) * m + g) = x;
+            }
+        }
     }
-    let mut v = _mm512_reduce_add_pd(_mm512_add_pd(s0, s1));
-    while i < n {
-        v += *row.add(i) * x[i];
-        i += 1;
+}
+
+/// One row's product as `rot_panel` computes each lane: column after column from 0, by fused multiply-adds (`mul_add`
+/// is one rounding, as the vector form's).
+#[inline]
+fn rot_scalar(c: &[f32], stride: usize, n: usize, x: &[f64]) -> f64 {
+    let mut t = 0f64;
+    for k in 0..n {
+        t = (c[k * stride] as f64).mul_add(x[k], t);
     }
-    v
+    t
+}
+
+/// `rot_panel` for v vectors of f32 rows (one group, v from 1 to ROT_PANEL / ROT_W: 4 with AVX-512, 8 with AVX2;
+/// outputs m apart).
+unsafe fn panel_one(v: usize, c: *const f32, stride: usize, x: *const f64, n: usize, y: *mut f64, m: usize) {
+    macro_rules! go {
+        ($($v:literal)*) => {
+            match v {
+                $($v => rot_panel::<f32, $v, 1>(c, stride, [x], n, y, m),)*
+                _ => unreachable!("{v} vectors of rows for one group"),
+            }
+        };
+    }
+    // the arms below are every width a panel can have
+    const _: () = assert!(ROT_PANEL / ROT_W == if cfg!(target_feature = "avx512f") { 4 } else { 8 });
+    #[cfg(target_feature = "avx512f")]
+    go!(1 2 3 4);
+    #[cfg(not(target_feature = "avx512f"))]
+    go!(1 2 3 4 5 6 7 8);
+}
+
+/// `rot_panel` for v (1 or ROT_BV) vectors of widened rows and ROT_BG groups.
+unsafe fn panel_wide(v: usize, c: *const f64, stride: usize, xs: &[&[f64]], n: usize, y: *mut f64, m: usize) {
+    debug_assert!(xs.len() == ROT_BG);
+    let xp: [*const f64; ROT_BG] = std::array::from_fn(|i| xs[i].as_ptr());
+    match v {
+        1 => rot_panel::<f64, 1, ROT_BG>(c, stride, xp, n, y, m),
+        ROT_BV => rot_panel::<f64, ROT_BV, ROT_BG>(c, stride, xp, n, y, m),
+        _ => unreachable!("{v} vectors of widened rows"),
+    }
 }
 
 /// V_q^T q exactly: int8 basis x (q * 2^24 split into 13-bit halves), i32 sums (vpmaddwd), then one rounding to f64.
-/// Four basis vectors at a time share the query loads; the next four are prefetched meanwhile (setup::qv_exact_r).
-#[cfg(not(target_feature = "avx512f"))]
+/// Four basis vectors at a time share the query loads; the basis about 6 KB ahead is prefetched meanwhile
+/// (setup::qv_exact_t; AVX2, and AVX-512 without VNNI).
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vnni")))]
 pub unsafe fn qv_exact(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
-    super::setup::qv_exact_r::<4, 1>(v8t, vsc, n, qhi, qlo, out)
+    super::setup::qv_exact_t(v8t, vsc, n, qhi, qlo, out)
 }
 
 #[cfg(not(target_feature = "avx512f"))]
@@ -409,12 +522,6 @@ pub unsafe fn dot64v(a: &[f64], b: &[f64]) -> f64 {
         i += 1;
     }
     r
-}
-
-/// One output of a rotation, row . x (`dot64v`).
-#[cfg(not(target_feature = "avx512f"))]
-pub unsafe fn row64(row: &[f64], x: &[f64]) -> f64 {
-    dot64v(row, x)
 }
 
 /// f32 dot product (eight 8-lane accumulators); |result - exact| <= 64 u sum |a_i b_i| for n <= 4096.
@@ -448,19 +555,105 @@ pub unsafe fn dot32(a: &[f32], b: &[f32]) -> f64 {
     r
 }
 
+/// The group setup after the basis product qv, for L deterministic levels, in two passes:
+/// - by coordinate: the weights wq = qv sig, their |.| sum l1det (in coordinate order), qv in f32, and per level
+///   qvd2 = qv D_l^2 with cq[l] = sum qv^2 D_l^2 in four partial sums (lane c mod 4, joined as (0 + 1) + (2 + 3));
+/// - by position: qvt_pos = qv dt, each block's a2 = sum qvt_pos^2 (in position order; the blocks' sums advance side by
+///   side) and qdt2 = qv dt^2 on the block's coordinates.
+///
+/// Every sum keeps its terms and their order (and its starting zero: `Iterator::sum`'s -0.0 where the per-quantity
+/// passes summed with it), so each value is the one those passes gave, bit for bit; only independent sums share a loop
+/// (checked against them, `post_lib`, by `run2::tests::gsetup_candidates_give_the_librarys_values`).
+fn group_post<const L: usize>(ix: &Index2, gp: &GroupPlan2, qv: Vec<f64>) -> GQ2 {
+    let n = ix.n();
+    debug_assert_eq!(L, ix.meta.ndl());
+    let mut wq = vec![0f32; n];
+    let mut qv32 = vec![0f32; n];
+    let mut qvd2 = vec![0f32; L * n];
+    let d: [&[f32]; L] = core::array::from_fn(|l| &gp.d[l][..n]);
+    let (sig, qvs) = (&gp.sig[..n], &qv[..n]);
+    let mut acc = [[0f64; 4]; L];
+    let mut l1det = -0.0f64;
+    for c4 in (0..n).step_by(4) {
+        for k in 0..4 {
+            let c = c4 + k;
+            let x = qvs[c];
+            let w = (x * sig[c] as f64) as f32;
+            wq[c] = w;
+            l1det += w.abs() as f64;
+            qv32[c] = x as f32;
+            for l in 0..L {
+                let d2 = (d[l][c] as f64) * (d[l][c] as f64);
+                acc[l][k] += x * x * d2;
+                qvd2[l * n + c] = (x * d2) as f32;
+            }
+        }
+    }
+    let mut cq = [0f64; NDL_MAX];
+    for l in 0..L {
+        cq[l] = (acc[l][0] + acc[l][1]) + (acc[l][2] + acc[l][3]);
+    }
+    let mut qvt_pos = vec![0f64; n];
+    let mut qdt2 = vec![0f32; J * n];
+    let mut a2 = [-0.0f64; J];
+    let len: [usize; J] = core::array::from_fn(|j| gp.boff[j + 1] - gp.boff[j]);
+    let lmax = len.iter().copied().max().unwrap_or(0);
+    for t in 0..lmax {
+        for j in 0..J {
+            if t < len[j] {
+                let pp = gp.boff[j] + t;
+                let c = gp.ridx[pp] as usize;
+                let x = qvs[c] * gp.dt[c] as f64;
+                qvt_pos[pp] = x;
+                a2[j] += x * x;
+                qdt2[j * n + c] = (qvs[c] * (gp.dt[c] as f64).powi(2)) as f32;
+            }
+        }
+    }
+    GQ2 { qv, qv32, qvd2, qdt2, wq, cq, qvt_pos, a2, l1det, rot: OnceLock::new(), cyc: (0, 0), gtab: (0..ix.meta.nl()).map(|_| OnceLock::new()).collect() }
+}
+
+/// Every cache line of `v` prefetched.
+#[inline(always)]
+fn prefetch_all<T>(v: &[T]) {
+    prefetch_lines(v.as_ptr() as *const u8, std::mem::size_of_val(v));
+}
+
+/// What a group's setup reads besides the basis, requested before the basis product so that it arrives while the
+/// basis streams: the basis's scales, the post-processing's per-coordinate arrays (sig, D_l, dt, ridx) and the
+/// deterministic levels' plans, whose group tables follow at the group's first cluster (`CQ2::enable_int`). In a query
+/// these are as cold as the basis; read after it, each missed line waited in turn.
+fn prefetch_group(ix: &Index2, gp: &GroupPlan2) {
+    let ndl = ix.meta.ndl();
+    prefetch_all(&gp.vsc);
+    prefetch_all(&gp.sig);
+    for d in &gp.d[..ndl] {
+        prefetch_all(d);
+    }
+    prefetch_all(&gp.dt);
+    prefetch_all(&gp.ridx);
+    for lp in &gp.levels[..ndl] {
+        for part in &lp.parts {
+            prefetch_all(&part.fields);
+            prefetch_all(&part.ufields);
+        }
+    }
+}
+
 /// The group setup; with rot = false the rotated weights are left for a batched product (setup_groups) or for when
 /// they are first read (get_rot).
 pub fn group_q2r(ix: &Index2, g: usize, pr: &Prep2, rot: bool) -> GQ2 {
     let n = ix.n();
     let gp = &ix.groups[g];
     let t0 = tick();
+    prefetch_group(ix, gp);
     let mut qv = vec![0f64; n];
     // qv_exact's i32 sums hold the integers v = q16 2^24 below 2^25 in magnitude; a larger query is taken as
     // a + b 2^-24 with a = v >> 24 and b = v mod 2^24, each part's product rounded once
-    let fx: Vec<i64> = pr.q16.iter().map(|&h| f16_fixed(h)).collect();
-    if fx.iter().all(|v| v.abs() < 1 << 25) {
+    if pr.q16.iter().all(|&h| f16_fixed(h).abs() < 1 << 25) {
         unsafe { qv_exact(&gp.v8t, &gp.vsc, n, &pr.qhi, &pr.qlo, &mut qv) };
     } else {
+        let fx: Vec<i64> = pr.q16.iter().map(|&h| f16_fixed(h)).collect();
         let mut hi = vec![0f64; n];
         let (ah, al) = halves(fx.iter().map(|v| v >> 24));
         let (bh, bl) = halves(fx.iter().map(|v| v & ((1 << 24) - 1)));
@@ -474,45 +667,16 @@ pub fn group_q2r(ix: &Index2, g: usize, pr: &Prep2, rot: bool) -> GQ2 {
         qv.iter_mut().for_each(|v| *v *= pow2(-pr.sh));
     }
     let t1 = tick();
-    let mut wq = vec![0f32; n];
-    for c in 0..n {
-        wq[c] = (qv[c] * gp.sig[c] as f64) as f32;
-    }
-    // cq[l] = sum qv^2 D_l^2 in four partial sums (any order is within the 1e-12 cq slack of cluster_q2w), with
-    // qvd2 = qv D_l^2 in the same pass
-    let ndl = ix.meta.ndl();
-    let mut cq = [0f64; NDL_MAX];
-    let mut qvd2 = vec![0f32; ndl * n];
-    for l in 0..ndl {
-        let d = &gp.d[l];
-        let mut acc = [0f64; 4];
-        for c4 in (0..n).step_by(4) {
-            for k in 0..4 {
-                let c = c4 + k;
-                let d2 = (d[c] as f64) * (d[c] as f64);
-                acc[k] += qv[c] * qv[c] * d2;
-                qvd2[l * n + c] = (qv[c] * d2) as f32;
-            }
-        }
-        cq[l] = (acc[0] + acc[1]) + (acc[2] + acc[3]);
-    }
-    let qvt_pos: Vec<f64> = (0..n).map(|pp| {
-        let c = gp.ridx[pp] as usize;
-        qv[c] * gp.dt[c] as f64
-    }).collect();
-    let mut a2 = [0f64; J];
-    let mut qdt2 = vec![0f32; J * n];
-    for j in 0..J {
-        let xs = &qvt_pos[gp.boff[j]..gp.boff[j + 1]];
-        a2[j] = xs.iter().map(|x| x * x).sum();
-        for pp in gp.boff[j]..gp.boff[j + 1] {
-            let c = gp.ridx[pp] as usize;
-            qdt2[j * n + c] = (qv[c] * (gp.dt[c] as f64).powi(2)) as f32;
-        }
-    }
-    let l1det = wq.iter().map(|x| x.abs() as f64).sum();
-    let qv32 = qv.iter().map(|&x| x as f32).collect();
-    let gq = GQ2 { qv, qv32, qvd2, qdt2, wq, cq, qvt_pos, a2, l1det, rot: OnceLock::new(), cyc: (0, 0), gtab: (0..ix.meta.nl()).map(|_| OnceLock::new()).collect() };
+    // an index has 1 to NDL_MAX deterministic levels (`prepare`)
+    let gq = match ix.meta.ndl() {
+        1 => group_post::<1>(ix, gp, qv),
+        2 => group_post::<2>(ix, gp, qv),
+        3 => group_post::<3>(ix, gp, qv),
+        4 => group_post::<4>(ix, gp, qv),
+        5 => group_post::<5>(ix, gp, qv),
+        6 => group_post::<6>(ix, gp, qv),
+        l => panic!("{l} deterministic levels, not 1 to NDL_MAX = {NDL_MAX}"),
+    };
     if rot {
         let _ = gq.rot.set(rotate(ix, &[&gq]).pop().unwrap());
     }
@@ -520,35 +684,83 @@ pub fn group_q2r(ix: &Index2, g: usize, pr: &Prep2, rot: bool) -> GQ2 {
     GQ2 { cyc: (t1 - t0, t3 - t1), ..gq }
 }
 
-/// The groups' rotated weights, each row of a rotation read once for up to 8 groups; each product is row64's, so a
-/// group's values do not depend on the groups rotated with it.
-pub fn rotate(ix: &Index2, gqs: &[&GQ2]) -> Vec<Rot2> {
-    let m = gqs.len();
+/// Block j's rotated weights of m groups, y[a * m + i] = R~_j row a . x_i (`rot_rows`), x_i group i's qv dt on the
+/// block's positions (`GQ2::qvt_pos`).
+pub fn rot_block(ix: &Index2, j: usize, gqs: &[&GQ2]) -> Vec<f64> {
     // the blocks are the index's, the same in every group
-    let gp0 = &ix.groups[0];
-    let ys: Vec<Vec<f64>> = (0..J).map(|j| {
-        let (b0, nbj) = (gp0.boff[j], gp0.nb[j]);
-        let r = &ix.rots[j];
-        let mut y = vec![0f64; nbj * m];
-        for c0 in (0..m).step_by(8) {
-            for a in 0..nbj {
-                let row = &r[a * nbj..(a + 1) * nbj];
-                for i in c0..(c0 + 8).min(m) {
-                    y[a * m + i] = unsafe { row64(row, &gqs[i].qvt_pos[b0..b0 + nbj]) };
-                }
+    let (b0, nbj) = (ix.groups[0].boff[j], ix.groups[0].nb[j]);
+    let xs: Vec<&[f64]> = gqs.iter().map(|gq| &gq.qvt_pos[b0..b0 + nbj]).collect();
+    rot_rows(&ix.rots32.p[j], nbj, &xs)
+}
+
+/// y[a * m + i] = row a of the nbj x nbj f32 matrix packed in p (`Rots32::p`) . xs[i], each in f64 sums of the widened
+/// entries (`rot_panel`), the matrix read once: panel after panel of ROT_PANEL rows, each column by column. One group:
+/// each panel's rows as vectors, widened as read. Several: the panel's rows ROT_BV vectors at a time widened once into
+/// a small f64 buffer, which every ROT_BG groups then read (the panel stays in L1 or L2 meanwhile). A group's values do
+/// not depend on the groups rotated with it, nor on whether k-NN (`get_rot`, one group) or a threshold query
+/// (`setup_groups`, a batch) rotates it.
+pub fn rot_rows(p: &[f32], nbj: usize, xs: &[&[f64]]) -> Vec<f64> {
+    let m = xs.len();
+    assert!(p.len() == nbj * nbj && xs.iter().all(|x| x.len() == nbj));
+    let mut y = vec![0f64; nbj * m];
+    let mut wb = if m >= ROT_BG { vec![0f64; ROT_BV * ROT_W * nbj] } else { Vec::new() };
+    for a0 in (0..nbj).step_by(ROT_PANEL) {
+        let w = ROT_PANEL.min(nbj - a0);
+        // the panel: column k's w entries at c[k * w..]
+        let c = &p[a0 * nbj..(a0 + w) * nbj];
+        // the groups of whole tiles through the widened rows, the others each alone through the f32 panel (from L1 or
+        // L2: the panel was just read)
+        let full = m / ROT_BG * ROT_BG;
+        let v = w / ROT_W;
+        if v > 0 {
+            for i in full..m {
+                unsafe { panel_one(v, c.as_ptr(), w, xs[i].as_ptr(), nbj, y.as_mut_ptr().add(a0 * m + i), m) };
             }
         }
-        y
-    }).collect();
-    (0..m).map(|i| rot2(ix, gqs[i], &ys, m, i)).collect()
+        let mut r = 0;
+        if full > 0 {
+            while r + ROT_W <= w {
+                let v = if r + ROT_BV * ROT_W <= w { ROT_BV } else { 1 };
+                let pw = v * ROT_W;
+                for k in 0..nbj {
+                    for (d, &s) in wb[k * pw..(k + 1) * pw].iter_mut().zip(&c[k * w + r..k * w + r + pw]) {
+                        *d = s as f64;
+                    }
+                }
+                for c0 in (0..full).step_by(ROT_BG) {
+                    unsafe { panel_wide(v, wb.as_ptr(), pw, &xs[c0..c0 + ROT_BG], nbj, y.as_mut_ptr().add((a0 + r) * m + c0), m) };
+                }
+                r += pw;
+            }
+        } else {
+            r = v * ROT_W;
+        }
+        // rows short of a vector, one at a time
+        for a in a0 + r..a0 + w {
+            for i in 0..m {
+                y[a * m + i] = rot_scalar(&c[a - a0..], w, nbj, xs[i]);
+            }
+        }
+    }
+    y
+}
+
+/// The groups' rotated weights (`rot_block`, block by block).
+pub fn rotate(ix: &Index2, gqs: &[&GQ2]) -> Vec<Rot2> {
+    let ys: Vec<Vec<f64>> = (0..J).map(|j| rot_block(ix, j, gqs)).collect();
+    (0..gqs.len()).map(|i| rot2(ix, gqs[i], &ys, gqs.len(), i)).collect()
 }
 
 /// Group i's Rot2 from the rotated weights of m groups, block j's in ys[j][a * m + i].
 fn rot2(ix: &Index2, gq: &GQ2, ys: &[Vec<f64>], m: usize, i: usize) -> Rot2 {
     let n = ix.n();
     let gp0 = &ix.groups[0];
-    let mut r = Rot2 { wq: gq.wq.clone(), l1j: [0.0; J] };
-    r.wq.resize(2 * n, 0.0);
+    let mut wq = Vec::with_capacity(2 * n);
+    wq.extend_from_slice(&gq.wq[..n]);
+    wq.resize(2 * n, 0.0);
+    // ||x_j|| from a2 (its f64 sum of squares, rounded up)
+    let ewr = std::array::from_fn(|j| ix.rots32.slot[j] * gq.a2[j].sqrt() * (1.0 + 1e-6));
+    let mut r = Rot2 { wq, l1j: [0.0; J], ewr };
     for j in 0..J {
         for a in 0..gp0.nb[j] {
             let v = ys[j][a * m + i];
@@ -559,8 +771,9 @@ fn rot2(ix: &Index2, gq: &GQ2, ys: &[Vec<f64>], m: usize, i: usize) -> Rot2 {
     r
 }
 
-/// Set up several groups at once: exact basis products in parallel, then one product per randomised block with the
-/// rotation of all groups' query weights (each rotation is read once, not once per group).
+/// Set up several groups at once: exact basis products in parallel, then each randomised block's rotation of all the
+/// groups' query weights, the blocks in parallel (`rot_block`: each block's matrix read and widened once for the
+/// batch).
 pub fn setup_groups(ix: &Index2, pr: &Prep2, gs: &[usize], st: &mut Stats) {
     let gs: Vec<usize> = gs.iter().copied().filter(|&g| pr.gq[g].get().is_none()).collect();
     if gs.is_empty() {
@@ -573,22 +786,8 @@ pub fn setup_groups(ix: &Index2, pr: &Prep2, gs: &[usize], st: &mut Stats) {
     }
     let t0 = tick();
     let m = gs.len();
-    let gp0 = &ix.groups[gs[0]];
-    let ys: Vec<Vec<f64>> = (0..J).into_par_iter().map(|j| {
-        let nbj = gp0.nb[j];
-        let mut x = vec![0f64; nbj * m];
-        for (i, gq) in gqs.iter().enumerate() {
-            let gp = &ix.groups[gs[i]];
-            for b in 0..nbj {
-                x[b * m + i] = gq.qvt_pos[gp.boff[j] + b];
-            }
-        }
-        let mut y = vec![0f64; nbj * m];
-        unsafe {
-            matrixmultiply::dgemm(nbj, nbj, m, 1.0, ix.rots[j].as_ptr(), nbj as isize, 1, x.as_ptr(), m as isize, 1, 0.0, y.as_mut_ptr(), m as isize, 1);
-        }
-        y
-    }).collect();
+    let refs: Vec<&GQ2> = gqs.iter().collect();
+    let ys: Vec<Vec<f64>> = (0..J).into_par_iter().map(|j| rot_block(ix, j, &refs)).collect();
     for (i, gq) in gqs.iter().enumerate() {
         let _ = gq.rot.set(rot2(ix, gq, &ys, m, i));
     }
@@ -618,9 +817,9 @@ pub fn get_gq2<'a>(ix: &Index2, pr: &'a Prep2, g: usize, st: &mut Stats) -> &'a 
     })
 }
 
-/// gq's weights for every level (gq one of pr's groups). The first read rotates gq together with every other group
-/// set up for this query and not yet rotated, each rotation's rows read once for all of them (`rotate`); one thread
-/// rotates them while any other that reads one waits for it.
+/// gq's weights for every level (gq one of pr's groups), rotated on its first read (`rotate`); one thread rotates it
+/// while any other that reads it waits. Each group is rotated alone, so that a group's rotations cost what approximate
+/// k-NN's choice prices them at (`adaptive::Measured::rot_us`).
 pub fn get_rot<'a>(ix: &Index2, pr: &Prep2, gq: &'a GQ2, st: &mut Stats) -> &'a Rot2 {
     if let Some(r) = gq.rot.get() {
         return r;
@@ -628,11 +827,8 @@ pub fn get_rot<'a>(ix: &Index2, pr: &Prep2, gq: &'a GQ2, st: &mut Stats) -> &'a 
     let _claim = pr.rotating.lock().unwrap_or_else(|e| e.into_inner());
     if gq.rot.get().is_none() {
         let t0 = tick();
-        let todo: Vec<&GQ2> = pr.gq.iter().filter_map(|x| x.get()).filter(|x| x.rot.get().is_none()).collect();
-        assert!(todo.iter().any(|&x| std::ptr::eq(x, gq)), "get_rot reads a group of the query's, already set up");
-        for (x, r) in todo.iter().zip(rotate(ix, &todo)) {
-            let _ = x.rot.set(r);
-        }
+        assert!(pr.gq.iter().filter_map(|x| x.get()).any(|x| std::ptr::eq(x, gq)), "get_rot reads a group of the query's, already set up");
+        let _ = gq.rot.set(rotate(ix, &[gq]).pop().unwrap());
         st.cyc[P_ROTLATE] += tick() - t0;
     }
     gq.rot.get().unwrap()
@@ -658,6 +854,55 @@ pub struct CQ2 {
     /// per deterministic level, the factor on the item intervals' upper half-width: the query's (`Prep2::dial`), or
     /// the cluster's level width (`set_width`)
     pub ddial: [f32; NDL_MAX],
+    /// which randomised levels Thr mode reads
+    pub rand_levels: RandLevels,
+}
+
+/// The randomised levels a threshold read of a cluster (`Mode2::Thr`) reads: every one (the default); none, the rows
+/// the deterministic levels leave going to `RunOut::pend` (approximate k-NN's lean reader, `KnnReader::lean`); or every
+/// one when the gate says they pay on the rows the deterministic levels leave, decided once those are read
+/// (`RandGate::enters`; the decision in `RunOut::gated`), else none (`KnnReader::gated`).
+#[derive(Clone, Copy, Debug)]
+pub enum RandLevels {
+    All,
+    Never,
+    Gated(RandGate),
+}
+
+/// What reading the randomised levels costs a cluster of approximate k-NN against scoring the rows its deterministic
+/// levels leave from their stored vectors, each a measured cost (`adaptive::Measured`) in microseconds: a stored
+/// vector scored at a cluster's visible share (`row_us`, `Measured::direct`'s per-row cost) and, where the reads are
+/// priced, read from the device (`io_us`); the randomised levels' fixed cost per cluster (`rcl_us`: their tables and
+/// inputs) and their cost per row entering them, the stored vectors of the rows they keep included (`rrow_us`); and what
+/// the group's rotations still cost (`rot_us`, 0 once rotated).
+#[derive(Clone, Copy, Debug)]
+pub struct RandGate {
+    pub row_us: [f64; 4],
+    pub io_us: f64,
+    pub rcl_us: f64,
+    pub rrow_us: f64,
+    pub rot_us: f64,
+}
+
+impl RandGate {
+    /// What reading the randomised levels saves on `live` rows past the deterministic levels of a cluster of `rows`
+    /// rows, before the rotations: their stored vectors against the randomised levels' rows and tables.
+    pub fn saving(&self, live: usize, rows: usize) -> f64 {
+        let v = crate::v2::adaptive::Measured::row_at_share(&self.row_us, live, rows) + self.io_us;
+        live as f64 * (v - self.rrow_us) - self.rcl_us
+    }
+
+    /// Whether the randomised levels are read on `live` rows of a cluster of `rows` rows: when they save more than the
+    /// rotations still cost.
+    pub fn enters(&self, live: usize, rows: usize) -> bool {
+        live > 0 && self.saving(live, rows) > self.rot_us
+    }
+
+    /// Whether they can save anything on any rows: when a stored vector at some visible share costs more than a row
+    /// through the randomised levels. When not, the reader is plain lean (no decision to make).
+    pub fn can_pay(&self) -> bool {
+        self.row_us.iter().any(|&v| v + self.io_us > self.rrow_us)
+    }
 }
 
 /// The integer deterministic levels of one (query, cluster): the common table step, and per level the margins and
@@ -668,6 +913,15 @@ pub struct IntDet {
     pub b: [f64; NDL_MAX],
     pub e: [f64; NDL_MAX],
     pub q: [f64; NDL_MAX], // bound on the largest Theta through each level
+    /// with combined tables: every deterministic unit's smallest and largest combined value (`det_ext`, level by
+    /// level, then 8 entries of scratch), from which the levels' tables are made (`combine_lut_ext`)
+    pub ext: Option<DetExt>,
+}
+
+/// The extremes of the deterministic levels' combined units, in unit order (and 8 more entries of scratch).
+pub struct DetExt {
+    pub lo: [f32; DET_UNITS_MAX + 8],
+    pub hi: [f32; DET_UNITS_MAX + 8],
 }
 
 impl CQ2 {
@@ -696,7 +950,8 @@ impl CQ2 {
         let c = &ix.cl[ci];
         let a = self.alr as f64;
         for j in 0..J {
-            self.ewj[j] = (4.0 * U * (rot.l1j[j] + a.abs() * c.l1m[1 + j] as f64) + 1e-30) as f32;
+            // the f32 casts of the rotated weights and of the centre's, and reading R~_j for R_j (`Rots32`)
+            self.ewj[j] = (4.0 * U * (rot.l1j[j] + a.abs() * c.l1m[1 + j] as f64) + rot.ewr[j] + 1e-30) as f32;
         }
         if !self.w.is_empty() {
             let al = self.alr;
@@ -711,16 +966,22 @@ impl CQ2 {
     pub fn enable_int(&mut self, ix: &Index2, ci: usize, gq: &GQ2) {
         let gp = &ix.groups[ix.cl[ci].g];
         let ndl = ix.meta.ndl();
-        let sigma = if self.gtab {
-            let ts: Vec<&GTab> = (0..ndl).map(|l| gq.gtab[l].get_or_init(|| unsafe { group_tab(&gq.wq, &gp.levels[l], &ix.etab) })).collect();
-            let (s, m) = unsafe { det_spans(&ts, &ix.ctab[ci][..ndl], &gp.levels[..ndl], self.alr) };
+        let (sigma, ext) = if self.gtab {
             let units = det_units(&gp.levels[..ndl]);
+            static NONE: GTab = GTab { t: Vec::new(), tmin: Vec::new(), tmax: Vec::new(), err: Vec::new() };
+            let mut ts: [&GTab; NDL_MAX] = [&NONE; NDL_MAX];
+            for (l, t) in ts.iter_mut().enumerate().take(ndl) {
+                *t = gq.gtab[l].get_or_init(|| unsafe { group_tab(&gq.wq, &gp.levels[l], &ix.etab) });
+            }
+            // the units' extremes, kept for the levels' tables (`combine_lut_ext`), and their ranges' sum and largest
+            let mut x = DetExt { lo: [0.0; DET_UNITS_MAX + 8], hi: [0.0; DET_UNITS_MAX + 8] };
+            let (s, m) = unsafe { det_ext(&ts[..ndl], &ix.ctab[ci][..ndl], &gp.levels[..ndl], self.alr, &mut x.lo, &mut x.hi) };
             let budget = (256 * IHMAX - 3 * units as i64) as f64;
-            ((s * (1.0 + 1.0 / 512.0) / budget).max(m * (1.0 + 1.0 / 512.0) / 65533.0) as f32).max(1e-30)
+            (((s * (1.0 + 1.0 / 512.0) / budget).max(m * (1.0 + 1.0 / 512.0) / 65533.0) as f32).max(1e-30), Some(x))
         } else {
-            int_sigma(&self.w, &gp.levels[..ndl], &ix.etab)
+            (int_sigma(&self.w, &gp.levels[..ndl], &ix.etab), None)
         };
-        self.int = Some(IntDet { sigma, rt: vec![None; ndl], b: [0.0; NDL_MAX], e: [0.0; NDL_MAX], q: [0.0; NDL_MAX] });
+        self.int = Some(IntDet { sigma, rt: vec![None; ndl], b: [0.0; NDL_MAX], e: [0.0; NDL_MAX], q: [0.0; NDL_MAX], ext });
     }
 }
 
@@ -791,7 +1052,7 @@ pub fn cluster_q2w(ix: &Index2, ci: usize, gq: &GQ2, pr: &Prep2, qm: f64, want_w
     let ewdet = (12.0 * U * (gq.l1det + a.abs() * c.l1m[0] as f64) + 1e-30) as f32;
     let fixed = a.abs() * c.mn * c.da() + gp.e_inv * (pr.qn + a.abs() * c.mn) * c.rmax + 4e-6;
     // ewj is NaN until the randomised levels' inputs are in, so that an interval read before them is no interval
-    let mut cq = CQ2 { qm: qm as f32, alr, dwa, nd, fixed: fixed as f32, ewdet, ewj: [f32::NAN; J], w, rand: false, luts: (0..ix.meta.nl()).map(|_| None).collect(), gtab: false, repack: 0.0, tol: 0.0, ddec: ix.meta.ddec, int: None, ddial: std::array::from_fn(|l| pr.dial.get(l).copied().unwrap_or(1.0)) };
+    let mut cq = CQ2 { qm: qm as f32, alr, dwa, nd, fixed: fixed as f32, ewdet, ewj: [f32::NAN; J], w, rand: false, luts: (0..ix.meta.nl()).map(|_| None).collect(), gtab: false, repack: 0.0, tol: 0.0, ddec: ix.meta.ddec, int: None, ddial: std::array::from_fn(|l| pr.dial.get(l).copied().unwrap_or(1.0)), rand_levels: RandLevels::All };
     if let Some(rot) = gq.rot.get() {
         cq.fill_rand(ix, ci, rot);
     }
@@ -1007,6 +1268,12 @@ impl Vis2 {
     pub fn has(&self, r: usize) -> bool {
         self.bits[r / 64] >> (r % 64) & 1 == 1
     }
+    /// The visible rows of [a, b), ascending, from the sorted list.
+    #[inline]
+    pub fn rows_in(&self, a: usize, b: usize) -> &[u32] {
+        let i = self.rows.partition_point(|&r| (r as usize) < a);
+        &self.rows[i..i + self.rows[i..].partition_point(|&r| (r as usize) < b)]
+    }
     /// Calls `f` with every visible row of [a, b), ascending, a word of the bit set at a time: the cost follows the
     /// visible rows and the words, not every row of the range.
     #[inline]
@@ -1125,9 +1392,24 @@ impl State {
     pub fn recycle(&mut self, cq: &mut CQ2) {
         self.luts.extend(cq.luts.iter_mut().filter_map(|x| x.take()));
     }
-    /// Room for `cap` candidates; accumulators zeroed, lanes past the candidates empty. Everything else is written
-    /// before it is read.
-    pub fn reset(&mut self, cap: usize) {
+    /// A state from this thread's finished ones (`give`), its storage kept, else a new one.
+    pub fn take() -> State {
+        STATES.with(|s| s.borrow_mut().pop()).unwrap_or_default()
+    }
+    /// Keep a finished state's storage for the next `take` on this thread (a few at most).
+    pub fn give(self) {
+        STATES.with(|s| {
+            let mut v = s.borrow_mut();
+            if v.len() < 4 {
+                v.push(self);
+            }
+        });
+    }
+    /// Room for `cap` candidates, lanes past the candidates empty; zeroed, the accumulators that are read before they
+    /// are written: the integer levels' sums with `int`, else the float deterministic sum, and the f64 sum when
+    /// `verify`. Everything else is written before it is read (a randomised block's sum starts from 0 at its first
+    /// rise, `RandLv::fresh`).
+    pub fn reset_for(&mut self, cap: usize, int: bool, verify: bool) {
         let full = (cap + 2 * BLK) / BLK * BLK;
         let grow = |v: &mut Vec<f32>| {
             if v.len() < full {
@@ -1152,26 +1434,49 @@ impl State {
             self.truth.resize(full, 0.0);
             self.a64.resize(full, 0.0);
         }
-        if self.ist.len() < full * IROWS {
-            self.ist.resize(full * IROWS, 0);
+        if self.ist.len() < full / BLK * IBLK {
+            self.ist.resize(full / BLK * IBLK, 0);
         }
         let used = (cap + BLK - 1) / BLK * BLK + BLK;
-        self.adet[..used].fill(0.0);
-        for b in 0..used / BLK {
-            self.ist[b * BLK * IROWS..b * BLK * IROWS + 2 * BLK].fill(0);
+        if int {
+            for b in 0..used / BLK {
+                self.ist[b * IBLK..b * IBLK + 2 * ISTRIDE].fill(0);
+            }
+        } else {
+            self.adet[..used].fill(0.0);
         }
-        self.a64[..used].fill(0.0);
-        for j in 0..J {
-            self.aj[j][..used].fill(0.0);
+        if verify {
+            self.a64[..used].fill(0.0);
         }
         self.idx[cap..used].fill(u32::MAX);
     }
+}
+
+thread_local! {
+    /// Finished readers' survivor states on this thread (`State::give`), whose storage the next reader takes.
+    static STATES: std::cell::RefCell<Vec<State>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 pub struct RunOut<'a> {
     pub rows_in: &'a mut Vec<u32>,
     pub pend: &'a mut Vec<u32>,
     pub iv: Option<&'a mut Vec<(u32, f32, f32, u8)>>,
+    /// what the gate decided (`RandLevels::Gated`), once the deterministic levels are read
+    pub gated: Option<Gated>,
+}
+
+impl<'a> RunOut<'a> {
+    pub fn new(rows_in: &'a mut Vec<u32>, pend: &'a mut Vec<u32>, iv: Option<&'a mut Vec<(u32, f32, f32, u8)>>) -> RunOut<'a> {
+        RunOut { rows_in, pend, iv, gated: None }
+    }
+}
+
+/// A gate's decision on a cluster (`RandLevels::Gated`): the rows its deterministic levels left undecided, and whether
+/// it sent them through the randomised levels.
+#[derive(Clone, Copy, Debug)]
+pub struct Gated {
+    pub live: usize,
+    pub entered: bool,
 }
 
 #[inline(always)]
@@ -1183,7 +1488,7 @@ unsafe fn ld(v: &[f32], i: usize) -> __m512 {
 #[inline(always)]
 unsafe fn cs(v: &mut [f32], w: usize, m: u16, o: usize) {
     let x = _mm512_loadu_ps(v.as_ptr().add(o));
-    _mm512_storeu_ps(v.as_mut_ptr().add(w), _mm512_maskz_compress_ps(m, x));
+    compress_store_ps(v.as_mut_ptr().add(w), m, x);
 }
 #[inline(always)]
 unsafe fn arr(v: __m512) -> [f32; 16] {
@@ -1197,7 +1502,7 @@ unsafe fn arr(v: __m512) -> [f32; 16] {
 unsafe fn push_rows(v: &mut Vec<u32>, idx: *const u32, m: u16, r0: u32) {
     v.reserve(16);
     let x = _mm512_add_epi32(_mm512_loadu_si512(idx as *const _), _mm512_set1_epi32(r0 as i32));
-    _mm512_storeu_si512(v.as_mut_ptr().add(v.len()) as *mut _, _mm512_maskz_compress_epi32(m, x));
+    compress_store_epi32(v.as_mut_ptr().add(v.len()) as *mut i32, m, x);
     v.set_len(v.len() + m.count_ones() as usize);
 }
 
@@ -1292,8 +1597,11 @@ unsafe fn nib(p: *const u8, u: usize, i: usize) -> usize {
 /// Compact the deterministic state of 16 slots: the integer accumulators and thresholds on the integer path, else the
 /// float sum; in verify mode also the f64 sum.
 #[inline(always)]
-unsafe fn compact_det(sv: &mut State, int: bool, verify: bool, w: usize, m: u16, o: usize) {
-    if int {
+unsafe fn compact_det(sv: &mut State, int: bool, lazy: bool, verify: bool, w: usize, m: u16, o: usize) {
+    if int && lazy {
+        // the in thresholds are computed where a block needs them, not kept
+        cs_int_rows::<false>(&mut sv.ist, w, m, o);
+    } else if int {
         cs_int(&mut sv.ist, w, m, o);
     } else {
         cs(&mut sv.adet, w, m, o);
@@ -1347,6 +1655,7 @@ struct RandLv<'a> {
     lr: usize,
     coded: u32, // bit j: block j coded at this level
     rise: u32,  // bit j: block j rises here (its kappa and tan are decoded)
+    fresh: u32, // bit j: block j's first rise (its sum starts from 0)
     row: [usize; J],
     kb8: u32, // bit j: an 8-bit kappa code
     ktab: [&'a [f32; 16]; J],
@@ -1448,7 +1757,8 @@ unsafe fn rand_half<const H: usize>(ix: &Index2, rl: &RandLv, sv: &mut State, sp
         }
         let (kap, vj, aj);
         if rl.rise >> j & 1 == 1 {
-            let a = _mm512_add_ps(ld(&sv.aj[j], o), pv[1 + j][H]);
+            // the block's sum so far (0 at its first rise: nothing has written it)
+            let a = _mm512_add_ps(if rl.fresh >> j & 1 == 1 { _mm512_setzero_ps() } else { ld(&sv.aj[j], o) }, pv[1 + j][H]);
             if rl.st_aj >> j & 1 == 1 {
                 _mm512_storeu_ps(sv.aj[j].as_mut_ptr().add(o), a);
             }
@@ -1535,6 +1845,17 @@ unsafe fn check_det(ix: &Index2, ci: usize, cq: &CQ2, l: usize, t: f64, sv: &Sta
     }
 }
 
+/// The inputs of a cluster's integer thresholds (`int_thresholds`): the in and out levels c (t less the fixed terms and
+/// the centre score), alr, the bound on |t| + |fixed| + |qm| and the tables' step.
+#[derive(Default, Clone, Copy)]
+struct IntThr {
+    cin: f64,
+    cout: f64,
+    alr: f64,
+    mag: f64,
+    sigma: f64,
+}
+
 /// Run the index path for candidates `cands` (local item indices, ascending) of one cluster. Decisions in Thr mode;
 /// in Interval(L) mode every candidate's interval at level L goes to out.iv.
 #[target_feature(enable = "avx2,fma")]
@@ -1554,15 +1875,27 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
     let span = ((cands[cands.len() - 1] + 1 - a0) as usize + BLK - 1) / BLK * BLK;
     let mut aligned = cands.len() as f32 >= span as f32 * occ(0);
     let mut nsurv;
+    // the integer deterministic levels (not where every interval is wanted)
+    let intm = cq.int.is_some() && !matches!(mode, Mode2::Interval(_));
+    // the randomised levels' sums are zeroed when those levels are entered (for the slots left then)
     if aligned {
-        sv.reset(span);
-        sv.idx[..span].fill(u32::MAX);
-        for &i in cands {
-            sv.idx[(i - a0) as usize] = i;
+        sv.reset_for(span, intm, verify);
+        let (first, last) = (cands[0], cands[cands.len() - 1]);
+        if (last - first) as usize + 1 == cands.len() {
+            // every item of [first, last] (cands ascending): in place, the slots around them empty
+            let h = (first - a0) as usize;
+            sv.idx[..h].fill(u32::MAX);
+            sv.idx[h..h + cands.len()].copy_from_slice(cands);
+            sv.idx[h + cands.len()..span].fill(u32::MAX);
+        } else {
+            sv.idx[..span].fill(u32::MAX);
+            for &i in cands {
+                sv.idx[(i - a0) as usize] = i;
+            }
         }
         nsurv = span;
     } else {
-        sv.reset(cands.len());
+        sv.reset_for(cands.len(), intm, verify);
         sv.idx[..cands.len()].copy_from_slice(cands);
         nsurv = cands.len();
     }
@@ -1612,7 +1945,9 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
             };
         }
     }
-    let intm = cq.int.is_some() && !matches!(mode, Mode2::Interval(_));
+    // the integer thresholds' inputs, and whether the in thresholds wait until a block needs them (`lazy`)
+    let mut thr = IntThr::default();
+    let mut lazy = false;
     if intm {
         // Tout is shared by the deterministic levels, so the fixed term takes their largest factor; a larger factor
         // only lowers Tout. An item taken in must carry its interval (out.iv), which the integer levels do not give,
@@ -1621,7 +1956,17 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         let (qm, alr, fixed) = (cq.qm as f64, cq.alr as f64, cq.fixed as f64);
         let sigma = cq.int.as_ref().unwrap().sigma as f64;
         let cin = if out.iv.is_some() { f64::INFINITY } else { t - cq.tol + fixed - qm };
-        int_thresholds(&sv.s, &sv.mr, nsurv, cin, t - dmax * fixed - qm, alr, t.abs() + fixed.abs() + qm.abs(), sigma, &mut sv.ist);
+        thr = IntThr { cin, cout: t - dmax * fixed - qm, alr, mag: t.abs() + fixed.abs() + qm.abs(), sigma };
+        // With cin >= cout every Tin >= Tout (the same rounded operations, monotone in c), so a slot is in only if
+        // Theta - Rin >= Tout: the levels test that, and a block where some live slot passes gets its in thresholds
+        // then (from s and mr, which move with the slots) and is decided again; most blocks never need them
+        // (no slot's lower bound is near t). verify computes them all.
+        lazy = cin >= thr.cout && !verify;
+        if lazy {
+            int_thresholds_sel::<false, true>(&sv.s, &sv.mr, nsurv, thr.cin, thr.cout, thr.alr, thr.mag, thr.sigma, &mut sv.ist);
+        } else {
+            int_thresholds(&sv.s, &sv.mr, nsurv, thr.cin, thr.cout, thr.alr, thr.mag, thr.sigma, &mut sv.ist);
+        }
     }
     st.cyc[P_INIT] += tick() - ti;
     let t32 = t as f32;
@@ -1642,7 +1987,14 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
     let mut g = Gather::new();
     // survivors entering the level (slots held in place may be holes)
     let mut live = cands.len();
-    for l in 0..nl {
+    // the levels read: in Thr mode without the randomised levels (`CQ2::rand_levels`), the deterministic ones, whose
+    // survivors then go to out.pend, or every level when the gate sends the survivors on (decided after them)
+    let gate = match cq.rand_levels {
+        RandLevels::Gated(g) if mode == Mode2::Thr => Some(g),
+        _ => None,
+    };
+    let mut nrun = if mode == Mode2::Thr && matches!(cq.rand_levels, RandLevels::Never) { ndl } else { nl };
+    for l in 0..nrun {
         if nsurv == 0 {
             break;
         }
@@ -1684,9 +2036,19 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 let mut lut = sv.lut();
                 if cq.gtab {
                     let gt = gq.gtab[l].get_or_init(|| group_tab(w, lp, &ix.etab));
-                    combine_lut(gt, &ix.ctab[ci][l], lp, cq.alr, step, &mut lut);
+                    match (step, cq.int.as_ref().and_then(|id| id.ext.as_ref())) {
+                        // the integer levels' units' extremes, found when the step was
+                        (Some(s), Some(x)) => {
+                            let u0: usize = gp.levels[..l].iter().map(|lp| lp.units).sum();
+                            combine_lut_ext(gt, &ix.ctab[ci][l], lp, cq.alr, s, &x.lo[u0..], &x.hi[u0..], &mut lut);
+                        }
+                        _ => combine_lut(gt, &ix.ctab[ci][l], lp, cq.alr, step, &mut lut),
+                    }
                 } else {
                     build_lut(&cq.w, lp, &ix.etab, step, &mut lut);
+                }
+                if l < ndl {
+                } else {
                 }
                 cq.luts[l] = Some(lut);
             }
@@ -1712,14 +2074,8 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
             if id.rt[l].is_none() {
                 let (b, e, sg, d) = (id.b[l], id.e[l], id.sigma as f64, cq.ddial[l] as f64);
                 let dw = cq.dwa[l] as f64 * gp.pconst[l] as f64 * (1.0 + 1e-6);
-                let mut rin = [None; 16];
-                let mut rout = [None; 16];
-                for n in 0..15 {
-                    let x = dw * gp.ntab[l][n] as f64 + cq.ewdet as f64;
-                    rin[n] = Some((x + e - b) / sg);
-                    rout[n] = Some((b + e + d * x) / sg);
-                }
-                id.rt[l] = Some(rtab(&rin, &rout));
+                // per norm code n < 15, x = dw ntab[n] + ewdet; in (x + e - b) / sg, out (b + e + d x) / sg
+                id.rt[l] = Some(rtab_det(dw, &gp.ntab[l], cq.ewdet as f64, b, e, d, sg));
             }
         }
         // verify: the level's tables in f64 from the same weights, unit by unit in row order
@@ -1765,17 +2121,14 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         }
         let lr = l.wrapping_sub(ndl);
         if l >= ndl {
+            let kd = &gp.kdmx[lr];
             for &j in &gp.thchg[lr] {
-                let e = eta_steps(gp.kstep[lr][j]);
-                dmxj[j] = (e / (1.0 - e) + 1e-6) as f32;
+                dmxj[j] = kd[j];
             }
         }
         if aligned {
             let sb = a0 as usize / BLK;
-            let pc = cbase.add(sb * units * 16);
-            for x in (0..(units * 16 * PF.min(nb))).step_by(64) {
-                _mm_prefetch::<_MM_HINT_T0>(pc.add(x) as *const i8);
-            }
+            prefetch_lines(cbase.add(sb * units * 16), units * 16 * PF.min(nb));
         }
         // what a later level reads of the survivors' state: nothing after the last level but their slots; the
         // accumulators of blocks coded so far; kappa and tan of a coded block that does not rise at the next level
@@ -1810,6 +2163,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 lr,
                 coded: bits(&|j| gp.rates[lr][j] > 0.0),
                 rise: bits(&|j| gp.thchg[lr].contains(&j)),
+                fresh: gp.fresh[lr],
                 row,
                 kb8: bits(&|j| gp.kbits[lr][j] == 8),
                 ktab: std::array::from_fn(|j| gp.ktab[lr][j][..16].try_into().unwrap()),
@@ -1834,9 +2188,23 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 st_c0: verify || need.c0,
             }
         });
+        // the next randomised level's centre tables (from memory), on their way while this level's blocks are read: a
+        // share of their lines with each block, so that the misses overlap the blocks' work. Only for a level that is
+        // read: not past the levels this read runs, nor the first randomised level while a gate is still to decide
+        // whether it is read (it mostly is not)
+        let ahead = (cq.gtab && l + 1 >= ndl && l + 1 < nrun && !(gate.is_some() && l + 1 == ndl)).then(|| {
+            let th = &ix.ctab[ci][l + 1].th;
+            let lines = (std::mem::size_of_val(&th[..]) + 63) / 64;
+            (th.as_ptr() as *const i8, lines, (lines + nb - 1) / nb.max(1))
+        });
         let mut wpos = 0usize;
         for b in 0..nb {
             let k0 = b * BLK;
+            if let Some((p, lines, per)) = ahead {
+                for x in b * per..((b + 1) * per).min(lines) {
+                    _mm_prefetch::<_MM_HINT_T1>(p.add(x * 64));
+                }
+            }
             let t0 = tick();
             // the state arrays hold u32::MAX past the survivors, so a block can be read whole
             let l0 = _mm512_loadu_si512(sv.idx.as_ptr().add(k0) as *const _);
@@ -1857,10 +2225,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                     _mm512_cmpeq_epi32_mask(x0, none) & _mm512_cmpeq_epi32_mask(x1, none) != 0xffff
                 };
                 if b + PF < nb && live_ahead() {
-                    let pc = cbase.add((sb + PF) * units * 16);
-                    for x in (0..units * 16).step_by(64) {
-                        _mm_prefetch::<_MM_HINT_T0>(pc.add(x) as *const i8);
-                    }
+                    prefetch_lines(cbase.add((sb + PF) * units * 16), units * 16);
                     _mm_prefetch::<_MM_HINT_T0>(sbase.add((sb + PF) * srows * 16) as *const i8);
                 }
             } else {
@@ -1889,7 +2254,13 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
             }
             if intm && l < ndl {
                 let rt = cq.int.as_ref().unwrap().rt[l].as_ref().unwrap();
-                let (inm, outm) = int_level(cp, lut, sp, rt, sv.ist.as_mut_ptr().add(ip(k0, 0)), !dnodec || verify);
+                let (mut inm, mut outm) = int_level(cp, lut, sp, rt, sv.ist.as_mut_ptr().add(ip(k0, 0)), !dnodec || verify, !lazy);
+                if lazy && inm & act & !outm != 0 {
+                    // a slot may be in: the block's in thresholds, and the block decided on them
+                    let (b0, b1) = (k0 / BLK * IBLK, (k0 / BLK + 1) * IBLK);
+                    int_thresholds_sel::<true, false>(&sv.s[k0..], &sv.mr[k0..], BLK, thr.cin, thr.cout, thr.alr, thr.mag, thr.sigma, &mut sv.ist[b0..b1]);
+                    (inm, outm) = int_decide(sp, rt, sv.ist.as_ptr().add(b0));
+                }
                 let t2 = tick();
                 st.cyc[P_DECODE] += t2 - t1;
                 let (inm, outm) = (inm & act, outm & act);
@@ -2099,11 +2470,12 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                     wpos += 16;
                     continue;
                 }
-                _mm512_storeu_si512(sv.idx.as_mut_ptr().add(w) as *mut _, _mm512_maskz_compress_epi32(m, _mm512_loadu_si512(sv.idx.as_ptr().add(o) as *const _)));
-                if l < ndl {
+                compress_store_epi32(sv.idx.as_mut_ptr().add(w) as *mut i32, m, _mm512_loadu_si512(sv.idx.as_ptr().add(o) as *const _));
+                // after the last level read, only the slots are read
+                if l < ndl && l + 1 < nrun {
                     cs(&mut sv.s, w, m, o);
                     cs(&mut sv.mr, w, m, o);
-                    compact_det(sv, intm, verify, w, m, o);
+                    compact_det(sv, intm, lazy, verify, w, m, o);
                 }
                 compact_rand(sv, w, m, o, need);
                 if verify {
@@ -2129,7 +2501,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         if aligned {
             if kept_tot == 0 {
                 nsurv = 0;
-            } else if (kept_tot as f32) < nsurv as f32 * occ((l + 1).min(nl - 1)) {
+            } else if l + 1 < nrun && (kept_tot as f32) < nsurv as f32 * occ((l + 1).min(nl - 1)) {
                 // occupancy fell: compact once, then re-pack from here on
                 let mut w = 0;
                 let mut o = 0;
@@ -2137,11 +2509,11 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                     let iv = _mm512_loadu_si512(sv.idx.as_ptr().add(o) as *const _);
                     let m = !_mm512_cmpeq_epi32_mask(iv, _mm512_set1_epi32(-1));
                     if m != 0 {
-                        _mm512_storeu_si512(sv.idx.as_mut_ptr().add(w) as *mut _, _mm512_maskz_compress_epi32(m, iv));
+                        compress_store_epi32(sv.idx.as_mut_ptr().add(w) as *mut i32, m, iv);
                         if l < ndl {
                             cs(&mut sv.s, w, m, o);
                             cs(&mut sv.mr, w, m, o);
-                            compact_det(sv, intm, verify, w, m, o);
+                            compact_det(sv, intm, lazy, verify, w, m, o);
                         }
                         compact_rand(sv, w, m, o, need);
                         if verify {
@@ -2172,6 +2544,14 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         st.cyc[P_COMPACT] += tick() - tc;
         st.lcyc[l] += _rdtsc() - tl0;
         let _ = nr;
+        if let Some(g) = gate.filter(|_| l + 1 == ndl) {
+            let entered = g.enters(live, c.r1 - c.r0);
+            out.gated = Some(Gated { live, entered });
+            if !entered {
+                nrun = ndl;
+                break;
+            }
+        }
     }
     let mut np = 0;
     for k in 0..nsurv {
@@ -2180,7 +2560,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
             np += 1;
         }
     }
-    st.enter[nl] += np;
+    st.enter[nrun] += np;
     st.cyc[P_RUNCL] += tick() - ti;
 }
 
@@ -2196,15 +2576,19 @@ pub fn calibrate_repack(ix: &Index2) -> Vec<f32> {
     let ndl = ix.meta.ndl();
     let nb = c.nblk & !1;
     let mut out = Vec::new();
+    // the least of 9 short windows: interference (another process, an interrupt) only adds time, so the least is the
+    // steadiest estimate of the work itself (one 2 ms window gave an outlier now and then, 0.77 against 0.13 to 0.18)
     let time = |f: &mut dyn FnMut()| -> f64 {
         f();
-        let t = Timer::new();
-        let mut reps = 0;
-        while t.ms() < 2.0 {
-            f();
-            reps += 1;
-        }
-        t.ms() * 1e6 / reps as f64
+        (0..9).map(|_| {
+            let t = Timer::new();
+            let mut reps = 0;
+            while t.ms() < 0.25 {
+                f();
+                reps += 1;
+            }
+            t.ms() * 1e6 / reps as f64
+        }).fold(f64::INFINITY, f64::min)
     };
     for l in 0..ix.meta.nl() {
         let lp = &gp.levels[l];
@@ -3437,7 +3821,7 @@ pub fn run_planned(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, pre: &[Pre], use_
                             let mut cq = open_cluster(ix, ci, gq, pr, qm, pl, pl.int_det);
                             acc.st.cyc[P_CLSETUP] += tick() - tq;
                             let mut ivv = Vec::new();
-                            let mut out = RunOut { rows_in: &mut acc.rows, pend: &mut pend, iv: if o.want_iv { Some(&mut ivv) } else { None } };
+                            let mut out = RunOut::new(&mut acc.rows, &mut pend, if o.want_iv { Some(&mut ivv) } else { None });
                             unsafe { run_cluster(ix, ci, pr, gq, &mut cq, &cands, t, Mode2::Thr, o.verify, &mut sv, &mut acc.st, &mut out) };
                             sv.recycle(&mut cq);
                             acc.iv.extend(ivv);
@@ -3557,7 +3941,7 @@ impl<'a> Refiner<'a> {
             let cands: Vec<u32> = g.iter().map(|x| x.2 - c.r0 as u32).collect();
             let (mut rin, mut pend) = (Vec::new(), Vec::new());
             iv.clear();
-            let mut o = RunOut { rows_in: &mut rin, pend: &mut pend, iv: Some(&mut iv) };
+            let mut o = RunOut::new(&mut rin, &mut pend, Some(&mut iv));
             unsafe { run_cluster(ix, ci, pr, gq, cq, &cands, f64::NAN, Mode2::Interval(lv), false, &mut self.sv, st, &mut o) };
             // nothing is decided at a threshold of NaN, so every row's interval comes back, in row order
             assert_eq!(iv.len(), g.len(), "an interval for every row refined");
@@ -3595,7 +3979,7 @@ pub fn probe(ix: &Index2, pr: &Prep2, clusters: Vec<usize>, vis: Option<&Vis2>, 
         let qm = pr.qm(ix, ci);
         let mut cq = cluster_q2(ix, ci, gq, pr, qm);
         let (mut rin, mut pend) = (Vec::new(), Vec::new());
-        let mut out = RunOut { rows_in: &mut rin, pend: &mut pend, iv: Some(&mut iv) };
+        let mut out = RunOut::new(&mut rin, &mut pend, Some(&mut iv));
         unsafe { run_cluster(ix, ci, pr, gq, &mut cq, &cands, f64::NAN, Mode2::Interval(level), false, &mut sv, st, &mut out) };
         if nvis >= budget {
             break;
@@ -3920,13 +4304,23 @@ impl TopK {
         self.score_sums::<false>(ix, pr, rows, st);
     }
 
-    /// `score`, returning with SUMS the sum of the scores and of their squares (else zeros).
+    /// `score`, returning with SUMS the sum of the scores and of their squares (else zeros). Rows are scored four at
+    /// a time, the next four (or the rows past the last four) read ahead meanwhile (`kernel::dot_f16_x4_next`), the
+    /// first four before; the products are those of `kernel::dot_f16_x4`.
     fn score_sums<const SUMS: bool>(&mut self, ix: &Index2, pr: &Prep2, rows: &[u32], st: &mut Stats) -> (f64, f64) {
         st.full_reads += rows.len() as u64;
         let (mut a, mut b) = (0f64, 0f64);
+        let row = |r: u32| ix.full_row_f16(r as usize);
+        for &r in &rows[..rows.len().min(4)] {
+            crate::kernel::prefetch_row(row(r));
+        }
         let mut ch = rows.chunks_exact(4);
-        for r in &mut ch {
-            let sc = unsafe { crate::kernel::dot_f16_x4(&pr.q32, [0, 1, 2, 3].map(|i| ix.full_row_f16(r[i] as usize))) };
+        let tail = rows.len() / 4 * 4;
+        for (g, r) in (&mut ch).enumerate() {
+            // the next four, or the rows past the last four (repeated to make four), or these again
+            let nx = 4 * g + 4;
+            let next: [&[u16]; 4] = core::array::from_fn(|i| row(if nx < tail { rows[nx + i] } else if tail < rows.len() { rows[tail + i % (rows.len() - tail)] } else { r[i] }));
+            let sc = unsafe { crate::kernel::dot_f16_x4_next(&pr.q32, [0, 1, 2, 3].map(|i| row(r[i])), next) };
             for i in 0..4 {
                 let x = sc[i] as f64;
                 if SUMS {
@@ -4028,18 +4422,98 @@ pub struct KnnReader<'a> {
     z: (f64, f64, f64),
     /// psi of the deterministic levels' width (`with_width`)
     width: Option<f64>,
+    /// the randomised levels the index path reads (`lean`, `gated`); gated, per group the savings its clusters forwent
+    /// while it was not rotated
+    rand: RandLevels,
+    lost: Vec<f64>,
+    /// the clusters whose gate decided, and of those, sent their survivors through the randomised levels
+    pub gated_cl: usize,
+    pub rand_cl: usize,
     /// |q|^2 of the query's f32 values, once a rule needs it
     qq: Option<f64>,
     /// the next cluster's coefficients on its order directions when the caller has them (`visit` takes them)
     pub coef: Option<[f32; super::order::R_MAX]>,
+    /// a cluster's candidates (local indices), the storage kept from cluster to cluster
+    cands: Vec<u32>,
+    /// the next cluster's centre score and sorted range at a running k-th best when the caller has them (`Cut2`):
+    /// `visit` takes them for that cluster at that k-th best instead of finding them again
+    pub cut: Option<Cut2>,
     pub st: Stats,
+}
+
+/// A cluster's centre score in f64 (`Prep2::qm`) and its sorted range (`sorted_range2`) at a running k-th best t.
+#[derive(Clone, Copy, Debug)]
+pub struct Cut2 {
+    pub ci: usize,
+    pub t: f64,
+    pub qm: f64,
+    pub range: (usize, usize, usize, usize),
+}
+
+impl Cut2 {
+    /// Cluster ci's centre score and sorted range at t (the anchor found).
+    pub fn new(ix: &Index2, pr: &Prep2, ci: usize, t: f64) -> Cut2 {
+        let qm = pr.qm(ix, ci);
+        Cut2 { ci, t, qm, range: sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t) }
+    }
+}
+
+/// The survivor state goes back to its thread for the next reader (`State::give`).
+impl Drop for KnnReader<'_> {
+    fn drop(&mut self) {
+        std::mem::take(&mut self.sv).give();
+    }
 }
 
 impl<'a> KnnReader<'a> {
     pub fn new(ix: &'a Index2, pr: &'a Prep2, vis: Option<&'a Vis2>, kk: usize, plan: Plan, st: Stats) -> KnnReader<'a> {
         assert!(matches!(ix.full, Full2::Real { .. }), "approximate k-NN scores from stored vectors");
         let top = TopK { kk, h: std::collections::BinaryHeap::with_capacity(kk + 1) };
-        KnnReader { ix, pr, vis, kk, plan, top, sv: State::default(), rows_in: Vec::new(), pend: Vec::new(), flat: Vec::new(), zcl: Vec::new(), z: (0.0, 0.0, 0.0), width: None, qq: None, coef: None, st }
+        KnnReader { ix, pr, vis, kk, plan, top, sv: State::take(), rows_in: Vec::new(), pend: Vec::new(), flat: Vec::new(), zcl: Vec::new(), z: (0.0, 0.0, 0.0), width: None, rand: RandLevels::All, lost: Vec::new(), gated_cl: 0, rand_cl: 0, qq: None, coef: None, cands: Vec::new(), cut: None, st }
+    }
+
+    /// The reader with the index path ending at the deterministic levels: the rows they leave are scored from their
+    /// stored vectors, with no randomised level read, so no group is rotated (`RandLevels::Never`).
+    pub fn lean(mut self) -> KnnReader<'a> {
+        self.rand = RandLevels::Never;
+        self
+    }
+
+    /// The lean reader with each index-path cluster's survivors sent through the randomised levels (at the query's
+    /// dial) when the measured costs `m` say they pay (`RandGate::enters`): their stored vectors against the
+    /// randomised levels' rows and tables, plus the group's rotations while it is not rotated. A group's rotations are
+    /// bought as skis are (as `adaptive::Adaptive::knn` buys its setup): while it is not rotated, the savings its
+    /// clusters would have had are summed, and the cluster whose saving takes the sum to the rotations' cost rotates it.
+    pub fn gated(mut self, m: &crate::v2::adaptive::Measured) -> KnnReader<'a> {
+        let io_us = if self.ix.own_rows().is_some_and(|r| r.priced()) { self.plan.io_us } else { 0.0 };
+        let g = RandGate { row_us: m.row_us, io_us, rcl_us: m.rcl_us, rrow_us: m.rrow_us, rot_us: m.rot_us };
+        self.rand = if g.can_pay() { RandLevels::Gated(g) } else { RandLevels::Never };
+        self.lost = vec![0.0; self.ix.groups.len()];
+        self
+    }
+
+    /// Scores `rows` from their stored vectors into the k best (for timing the reads).
+    pub(crate) fn score_rows(&mut self, rows: &[u32]) {
+        self.top.score(self.ix, self.pr, rows, &mut self.st);
+    }
+
+    /// Cluster ci opened on the index path as this reader opens it, and its group's setup (made when new): at its level
+    /// width when the reader has one, reading the randomised levels as the reader does (a gated reader's gate pricing
+    /// the group's rotations at what they still cost: nothing once rotated, else less the savings its clusters forwent).
+    pub(crate) fn open_at_width(&mut self, ci: usize, qm: f64, coef: Option<[f32; super::order::R_MAX]>, t: f64) -> (CQ2, &'a GQ2) {
+        let (ix, pr, g) = (self.ix, self.pr, self.ix.cl[ci].g);
+        let gq = get_gq2(ix, pr, g, &mut self.st);
+        let tq = tick();
+        let mut cq = open_cluster(ix, ci, gq, pr, qm, self.plan, self.plan.int_det);
+        if let Some(psi) = self.width {
+            self.width(ci, gq, &mut cq, psi, coef, t);
+        }
+        cq.rand_levels = match self.rand {
+            RandLevels::Gated(gt) => RandLevels::Gated(RandGate { rot_us: if gq.rot.get().is_some() { 0.0 } else { (gt.rot_us - self.lost[g]).max(0.0) }, ..gt }),
+            r => r,
+        };
+        self.st.cyc[P_CLSETUP] += tick() - tq;
+        (cq, gq)
     }
 
     /// The reader with each cluster's deterministic levels on the index path read at its level width for `psi` (at
@@ -4070,13 +4544,6 @@ impl<'a> KnnReader<'a> {
         let (v, pp) = a[..r].iter().zip(lam).fold((0f64, 0f64), |(v, pp), (&x, &l)| (v + l as f64 * x as f64 * x as f64, pp + x as f64 * x as f64));
         let sigma = (v + st.rest(ci) * (qq - pp).max(0.0)).max(0.0).sqrt();
         cq.set_width(ix, ci, psi, &tau2, (t - cq.qm as f64) / sigma, sigma);
-    }
-
-    /// The visible rows of [a, b), from the sorted list.
-    fn vis_rows(&self, a: usize, b: usize) -> &'a [u32] {
-        let v = self.vis.unwrap();
-        let i = v.rows.partition_point(|&r| (r as usize) < a);
-        &v.rows[i..i + v.rows[i..].partition_point(|&r| (r as usize) < b)]
     }
 
     /// The batched directly scored rows, scored in row order; the rows of the clusters given by `visit_z` (contiguous
@@ -4123,6 +4590,7 @@ impl<'a> KnnReader<'a> {
     pub fn visit(&mut self, ci: usize, path: KnnPath) {
         let (ix, pr, vis, kk) = (self.ix, self.pr, self.vis, self.kk);
         let coef = self.coef.take();
+        let given = self.cut.take();
         let c = &ix.cl[ci];
         let nv = vis.map_or(c.r1 - c.r0, |v| v.cl_cnt[ci] as usize);
         let fits = !self.top.full() && self.top.h.len() + self.flat.len() + nv <= kk;
@@ -4134,7 +4602,7 @@ impl<'a> KnnReader<'a> {
         if direct {
             match vis {
                 None => self.flat.extend(c.r0 as u32..c.r1 as u32),
-                Some(_) => self.flat.extend_from_slice(self.vis_rows(c.r0, c.r1)),
+                Some(v) => self.flat.extend_from_slice(v.rows_in(c.r0, c.r1)),
             }
             self.st.touched += nv as u64;
             if self.flat.len() >= 256 || !self.top.full() {
@@ -4146,8 +4614,10 @@ impl<'a> KnnReader<'a> {
         let t = self.top.kth();
         self.rows_in.clear();
         self.pend.clear();
-        let qm = pr.qm(ix, ci);
-        let (u0, u1, d0, d1) = if self.top.full() && ix.nukey.is_empty() { sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t) } else { (c.r0, c.r1, c.r0, c.r1) };
+        // the caller's centre score and sorted range when they are this cluster's at this k-th best
+        let given = given.filter(|g| g.ci == ci && g.t.to_bits() == t.to_bits());
+        let qm = given.map_or_else(|| pr.qm(ix, ci), |g| g.qm);
+        let (u0, u1, d0, d1) = if self.top.full() && ix.nukey.is_empty() { given.map_or_else(|| sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t), |g| g.range) } else { (c.r0, c.r1, c.r0, c.r1) };
         // the key alone takes these in
         if u0 < d0 || d1 < u1 {
             match vis {
@@ -4159,16 +4629,19 @@ impl<'a> KnnReader<'a> {
                 }
             }
         }
-        // the visible rows of [d0, d1) from the sorted list, not by testing every row
-        let mut cands: Vec<u32> = match vis {
-            None => (0..(d1 - d0) as u32).map(|i| i + (d0 - c.r0) as u32).collect(),
-            Some(_) => self.vis_rows(d0, d1).iter().map(|&r| r - c.r0 as u32).collect(),
-        };
+        // the visible rows of [d0, d1) from the sorted list, not by testing every row (into the reader's storage)
+        let mut cands = std::mem::take(&mut self.cands);
+        cands.clear();
+        match vis {
+            None => cands.extend((0..(d1 - d0) as u32).map(|i| i + (d0 - c.r0) as u32)),
+            Some(v) => cands.extend(v.rows_in(d0, d1).iter().map(|&r| r - c.r0 as u32)),
+        }
         if !self.top.full() && cands.len() > kk - self.top.h.len() {
             // enough here to fill the k best: score the items nearest the centre direction (largest key), then run the
             // rest against the k-th of those
-            let first = cands.split_off(cands.len() - (kk - self.top.h.len()));
-            let rows: Vec<u32> = first.iter().map(|&i| (c.r0 + i as usize) as u32).collect();
+            let keep = cands.len() - (kk - self.top.h.len());
+            let rows: Vec<u32> = cands[keep..].iter().map(|&i| (c.r0 + i as usize) as u32).collect();
+            cands.truncate(keep);
             self.st.touched += rows.len() as u64;
             self.top.score(ix, pr, &rows, &mut self.st);
         }
@@ -4182,20 +4655,24 @@ impl<'a> KnnReader<'a> {
             // to their full vectors, which reads far more and saves no time
             if self.top.full() && (path == KnnPath::Index || cands.len() as f64 * COSTS.full_us > COSTS.index_us(cands.len(), d)) {
                 self.st.clusters_open += 1;
-                let gq = get_gq2(ix, pr, c.g, &mut self.st);
-                let tq = tick();
-                let mut cq = open_cluster(ix, ci, gq, pr, qm, self.plan, self.plan.int_det);
-                if let Some(psi) = self.width {
-                    self.width(ci, gq, &mut cq, psi, coef, t);
-                }
-                self.st.cyc[P_CLSETUP] += tick() - tq;
-                let mut out = RunOut { rows_in: &mut self.rows_in, pend: &mut self.pend, iv: None };
+                let (mut cq, gq) = self.open_at_width(ci, qm, coef, t);
+                let rotated = gq.rot.get().is_some();
+                let mut out = RunOut::new(&mut self.rows_in, &mut self.pend, None);
                 unsafe { run_cluster(ix, ci, pr, gq, &mut cq, &cands, t, Mode2::Thr, false, &mut self.sv, &mut self.st, &mut out) };
+                if let (RandLevels::Gated(g), Some(d)) = (cq.rand_levels, out.gated.filter(|d| d.live > 0)) {
+                    self.gated_cl += 1;
+                    self.rand_cl += d.entered as usize;
+                    // a cluster of a group not rotated whose randomised levels would have saved adds to its group's sum
+                    if !rotated && !d.entered {
+                        self.lost[c.g] += g.saving(d.live, c.r1 - c.r0).max(0.0);
+                    }
+                }
                 self.sv.recycle(&mut cq);
             } else {
                 self.pend.extend(cands.iter().map(|&i| (c.r0 + i as usize) as u32));
             }
         }
+        self.cands = cands;
         let tf = tick();
         self.top.score(ix, pr, &self.rows_in, &mut self.st);
         self.top.score(ix, pr, &self.pend, &mut self.st);
@@ -4219,9 +4696,9 @@ impl<'a> KnnReader<'a> {
     /// The k best (score, entity), best first (the lower entity first among equal scores), and the work done.
     pub fn finish(mut self) -> (Vec<(f64, u32)>, Stats) {
         self.flush();
-        let mut ents: Vec<(f64, u32)> = self.top.h.into_iter().map(|x| (x.0 .0, x.0 .1)).collect();
+        let mut ents: Vec<(f64, u32)> = std::mem::take(&mut self.top.h).into_iter().map(|x| (x.0 .0, x.0 .1)).collect();
         ents.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap().then(a.1.cmp(&b.1)));
-        (ents, self.st)
+        (ents, std::mem::take(&mut self.st))
     }
 }
 

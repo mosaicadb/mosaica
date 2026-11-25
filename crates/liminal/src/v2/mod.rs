@@ -508,6 +508,8 @@ pub struct ExpTab {
     pub e: Vec<[f32; 16]>,
     pub lo: Vec<f32>,
     pub hi: Vec<f32>,
+    /// the largest magnitude, max(|lo|, |hi|)
+    pub amax: Vec<f32>,
     map: HashMap<[u32; 16], u16>,
 }
 impl ExpTab {
@@ -518,8 +520,10 @@ impl ExpTab {
         }
         let i = self.e.len() as u16;
         self.e.push(v);
-        self.lo.push(v.iter().cloned().fold(f32::INFINITY, f32::min));
-        self.hi.push(v.iter().cloned().fold(f32::NEG_INFINITY, f32::max));
+        let (lo, hi) = (v.iter().cloned().fold(f32::INFINITY, f32::min), v.iter().cloned().fold(f32::NEG_INFINITY, f32::max));
+        self.lo.push(lo);
+        self.hi.push(hi);
+        self.amax.push(hi.abs().max(lo.abs()));
         let _ = nb;
         self.map.insert(key, i);
         i
@@ -622,11 +626,15 @@ pub struct GroupPlan2 {
     pub yhl: [[[f32; 16]; 2]; J],
     pub rates: Vec<[f64; J]>,
     pub thchg: Vec<Vec<usize>>,
+    /// per randomised level, bit j: block j's first rise (its sum starts from 0 there)
+    pub fresh: Vec<u32>,
     pub ttab: Vec<[[f32; 16]; J]>,
     pub ktab: Vec<[[f32; 256]; J]>,
     /// 8-bit kappa codes: ktab[c] = khl[1][c >> 4] * khl[0][c & 15] in f32 (4-bit codes read ktab[..16])
     pub khl: Vec<[[[f32; 16]; 2]; J]>,
     pub kstep: Vec<[f64; J]>, // kappa code steps per octave, per rise
+    /// per randomised level and block, a decoded kappa's relative rounding bound from its grid (`kdmx_of`)
+    pub kdmx: Vec<[f32; J]>,
     pub kbits: Vec<[u8; J]>,  // kappa code bits (4 or 8), per rise
     pub rrow: Vec<Vec<usize>>, // per rand level, per rising block (thchg order): first scalar row of that rise
     pub ystep: [f64; J],
@@ -762,6 +770,15 @@ fn quant_basis(v: &[f32], n: usize) -> (Vec<i8>, Vec<f64>, Vec<f64>, Vec<f64>, f
     (v8t, vsc, x, vq, e_inv)
 }
 
+/// Per randomised level and block, the relative rounding bound of a kappa decoded from its grid of `kstep` steps per
+/// octave (eta / (1 - eta), eta = `eta_steps`) plus 1e-6, as the reader's bounds take it.
+fn kdmx_of(kstep: &[[f64; J]]) -> Vec<[f32; J]> {
+    kstep.iter().map(|r| std::array::from_fn(|j| {
+        let e = eta_steps(r[j]);
+        (e / (1.0 - e) + 1e-6) as f32
+    })).collect()
+}
+
 impl GroupPlan2 {
     fn new(p: &Params, prof: &[f64], g: usize, dt_: &DetTab, et: &mut ExpTab, tof: &dyn Fn(f64) -> f64, design_c: Option<&[f64]>) -> GroupPlan2 {
         let m = &p.meta;
@@ -874,6 +891,7 @@ impl GroupPlan2 {
             let units = parts.iter().map(|p| p.units()).sum();
             levels.push(LevelPlan { parts, units, srows: 0 });
         }
+        let fresh = (0..nr).map(|lr| thchg[lr].iter().filter(|&&j| !thchg[..lr].iter().any(|t| t.contains(&j))).fold(0u32, |m, &j| m | 1 << j)).collect();
         let (v8t, vsc, vinv, vq, e_inv) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), 0.0);
         let mut gp = GroupPlan2 {
             sig,
@@ -893,10 +911,12 @@ impl GroupPlan2 {
             ystep: [256.0; J],
             rates,
             thchg,
+            fresh,
             ttab: vec![[[0.0; 16]; J]; nr],
             ktab: vec![[[0.0; 256]; J]; nr],
             khl: vec![[[[0.0; 16]; 2]; J]; nr],
             kstep: vec![[256.0; J]; nr],
+            kdmx: kdmx_of(&vec![[256.0; J]; nr]),
             kbits: vec![[8; J]; nr],
             rrow: Vec::new(),
             rdepth,
@@ -968,6 +988,8 @@ impl GroupPlan2 {
                 }
             }
         }
+        // the kappa bounds follow the grids set here
+        self.kdmx = kdmx_of(&self.kstep);
         self.kbits = kb;
         self.set_rows();
     }
@@ -1223,6 +1245,91 @@ impl FromIterator<((u8, u8, u32), f32)> for Esc {
     }
 }
 
+/// Rows of a rotation's f32 copy per packed panel (`Rots32::p`).
+pub const ROT_PANEL: usize = 32;
+
+/// The query side's rotations of the randomised blocks: each block's Haar matrix R_j (f64, regenerated from the seed,
+/// `plans`) rounded to f32, and per block the allowance its use costs (`theory/03-randomised.md` Proposition 3.25, the
+/// rotations track's E1). Every item is encoded against R_j itself (the build rule: the codeword, kappa and tan phi are
+/// functions of R_j y alone); a query rotates its weights by the copy R~_j, in f64 sums of the widened f32 entries
+/// (`q::rot_block`), and the levels add to the f32-cast slot `CQ2::ewj` the term `slot[j] * ||x_j||` per (group,
+/// block), x_j the query's block weights (`Rot2::ewr`). Derivation, per unit of kappa, with o the codeword (|o_p| <= 1),
+/// x~ the computed product, N = R~_j - R_j:
+///
+///   |sum_p o_p (x~ - R_j x_j)_p| <= ||x~ - R_j x_j||_1 <= sqrt(n_j) (||N x_j|| + ||x~ - R~_j x_j||)
+///                                <= sqrt(n_j) (rho_j + eta_j) ||x_j||,
+///
+/// with rho_j = ||N||_F >= ||N||_2 (computed from the two matrices; |N_ik| <= 2^-24 |R_ik| gives rho_j <= 2^-24
+/// sqrt(n_j), the referee's item 7) and eta_j = gamma_{n_j} ||R~_j||_F, gamma_m = m u / (1 - m u), u = 2^-53, the bound
+/// of any order of f64 sums of m products (each row: gamma_m sum_k |R~_ik x_k|; over rows by Cauchy-Schwarz). The term
+/// is against ||x_j||, not ||x_j - alpha m_j||: the stored rotated centres (`Cl2::wmr`, `l1m`, the centre tables) were
+/// computed with R_j (the referee's item 5). Both norms are rounded up (factors 1 + 1e-6). The slot is per unit of the
+/// true kappa: the levels multiply it by the decoded kappa times 1 + dmxj and the half-width by 1 + 1e-6, which covers
+/// the referee's item 1 (the factor 1 + dk_j = 1 + dmxj + 16u). The product sums in f64 (item 3: eta_j about 1e-12 of
+/// ||x_j||). As a share of the random half-width c sd this is the referee's item 7 (rho_j <= 2^-24 sqrt(n_j): 0.07% at
+/// depth 8, n_j = 768) times sqrt(n_j)/||o|| (2 to 4, item 2) and ||x_j||/||x_j - alpha m_j||: about 0.1 to 0.3% at
+/// depth 8 and 0.001% at depth 1, at the rms tan phi.
+pub struct Rots32 {
+    /// Per block, R_j rounded to nearest f32 and packed for the products (`q::rot_rows`): its rows in panels of
+    /// `ROT_PANEL` (the last panel the rows left), each panel column by column, so that a product reads each panel's
+    /// columns in turn, contiguous. Entry (a, k) of block j is at `p[j][a0 * n_j + k * w + a - a0]`, a0 = a - a %
+    /// ROT_PANEL the panel's first row and w its width (`Rots32::get`).
+    pub p: Vec<Vec<f32>>,
+    /// rho_j >= ||R~_j - R_j||_2 (its Frobenius norm)
+    pub rho: [f64; J],
+    /// sqrt(n_j) (rho_j + eta_j): the slot's allowance per unit of ||x_j||
+    pub slot: [f64; J],
+}
+
+impl Rots32 {
+    pub fn new(rots: &[Vec<f64>]) -> Rots32 {
+        let up = 1.0 + 1e-6;
+        let u = f64::EPSILON / 2.0;
+        let mut out = Rots32 { p: Vec::with_capacity(J), rho: [0.0; J], slot: [0.0; J] };
+        for (j, r) in rots.iter().enumerate() {
+            let m = (r.len() as f64).sqrt().round() as usize;
+            assert_eq!(m * m, r.len(), "a rotation that is not square");
+            let r32: Vec<f32> = r.iter().map(|&x| x as f32).collect();
+            // the differences are exact (f32(x) and x within a factor 2); the sums carry far less than 1e-6
+            let rho = r32.iter().zip(r).map(|(&a, &b)| (a as f64 - b).powi(2)).sum::<f64>().sqrt() * up;
+            let fro = r32.iter().map(|&a| (a as f64).powi(2)).sum::<f64>().sqrt() * up;
+            let gamma = m as f64 * u / (1.0 - m as f64 * u);
+            out.rho[j] = rho;
+            out.slot[j] = (m as f64).sqrt() * (rho + gamma * fro) * up;
+            let mut p = vec![0f32; m * m];
+            for a0 in (0..m).step_by(ROT_PANEL) {
+                let w = ROT_PANEL.min(m - a0);
+                for k in 0..m {
+                    for a in a0..a0 + w {
+                        p[a0 * m + k * w + a - a0] = r32[a * m + k];
+                    }
+                }
+            }
+            out.p.push(p);
+        }
+        out
+    }
+
+    /// n_j, block j's size.
+    pub fn n(&self, j: usize) -> usize {
+        (self.p[j].len() as f64).sqrt().round() as usize
+    }
+
+    /// Entry (a, k) of block j's f32 copy, row a and column k.
+    pub fn get(&self, j: usize, a: usize, k: usize) -> f32 {
+        let m = self.n(j);
+        let a0 = a - a % ROT_PANEL;
+        self.p[j][a0 * m + k * ROT_PANEL.min(m - a0) + a - a0]
+    }
+
+    /// A line for the open's log: the copy's bytes and each block's size, rho and slot.
+    pub fn describe(&self) -> String {
+        let bytes: usize = self.p.iter().map(|r| 4 * r.len()).sum();
+        let blocks: Vec<String> = (0..self.p.len()).map(|j| format!("{} rho {:.2e} slot {:.2e}", self.n(j), self.rho[j], self.slot[j])).collect();
+        format!("rotations: the f32 copy, {:.2} MB (the f64 matrices dropped); blocks {}", bytes as f64 / 1e6, blocks.join(", "))
+    }
+}
+
 /// The query-independent parts that do not depend on which rows a cluster holds are shared (Arc) with the indexes
 /// compacted from this one (`Index2::compact`).
 pub struct Index2 {
@@ -1233,7 +1340,11 @@ pub struct Index2 {
     pub cl: Vec<Cl2>,
     /// The stored centres (K x n), whose values are f32: q.m reads them widened (`Index2::qm`).
     pub centres32: Arc<Vec<f32>>,
-    pub rots: Arc<Vec<Vec<f64>>>,
+    /// The rotations the queries read (`Rots32`); no query reads the f64 matrices, which only the build encodes with,
+    /// so an open derives this copy and drops them (their hash is in `plan_h`).
+    pub rots32: Arc<Rots32>,
+    /// `plan_hash`, taken when the index was assembled, while the f64 rotations it covers were at hand.
+    pub plan_h: u64,
     pub anchors: Arc<Vec<f64>>,
     /// The anchors rounded to f32, for the search of a query's nearest (whose beta is then taken from `anchors`).
     pub anchors32: Arc<Vec<f32>>,
@@ -1465,7 +1576,8 @@ impl Index2 {
             etab: self.etab.clone(),
             cl,
             centres32: self.centres32.clone(),
-            rots: self.rots.clone(),
+            rots32: self.rots32.clone(),
+            plan_h: self.plan_h,
             anchors: self.anchors.clone(),
             anchors32: self.anchors32.clone(),
             apm: self.apm.clone(),
@@ -2355,7 +2467,8 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         etab: Arc::new(et),
         cl,
         centres32: Arc::new(p.centres[..k * n].to_vec()),
-        rots: Arc::new(rots),
+        rots32: Arc::new(Rots32::new(&rots)),
+        plan_h: 0,
         anchors32: Arc::new(anchors.iter().map(|&x| x as f32).collect()),
         apm: Arc::new(apm),
         anchors: Arc::new(anchors),
@@ -2378,6 +2491,8 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         nrows,
         wforms: None,
     };
+    ix.plan_h = ix.plan_hash_with(&rots);
+    drop(rots);
     if let (Some(sums), Some(gs)) = (w2sums, gsums) {
         let tw = Timer::new();
         let secs: f64 = sums.iter().map(|s| s.secs).sum();
@@ -2405,6 +2520,8 @@ pub fn prepare(dir: &str, o: &BuildOptions) -> Result<(Params, Vec<f64>), String
 /// `prepare` with the anchors `anchors` in place of the fit's anchors.npy when given (`fit::make_anchors`: None for
 /// one anchor per cluster, its centre), which is then not read.
 fn prepare_with(dir: &str, o: &BuildOptions, anchors: Option<&Option<Vec<f64>>>) -> Result<(Params, Vec<f64>), String> {
+    // every build and open starts here
+    crate::simd::cpu_check()?;
     let mut p = crate::index::load_params(dir)?;
     p.anchors = match anchors {
         Some(a) => a.clone().unwrap_or_default(),

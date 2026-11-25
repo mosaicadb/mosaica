@@ -1,0 +1,202 @@
+# A: venv /home/user/ann-work/venv-base-avx2 (commit e27453abb9 dirty 0 diff da39a3ee5e6b avx2) so /home/user/ann-work/venv-base-avx2/lib/python3.13/site-packages/vexact_py/vexact_py.abi3.so; index /home/user/suite-data/ab/yahoo-minilm-384-normalized/venv-base-avx2
+# B: venv /home/user/ann-work/venv-final2-avx2 (commit 805f2e13dc dirty 1 diff 6b5e3e0c3258 avx2) so /home/user/ann-work/venv-final2-avx2/lib/python3.13/site-packages/vexact_py/vexact_py.abi3.so; index /home/user/suite-data/ab/yahoo-minilm-384-normalized/venv-final2-avx2
+# A: opened in 1.4 s; occupancy thresholds by level [0.13, 0.14, 0.07, 0.12, 0.15, 0.19] (timed in 0.0s); constants timed now on core 3: {'dir_us': 0.4701833389417789, 'row_us_1': 0.10632940562070728, 'row_us_4': 0.1261577197248494, 'row_us_16': 0.09533460811033637, 'row_us_64': 0.07916768678925164, 'cl_us': 18.0455218139764, 'cut_row_us_1': 0.028818105780821734, 'cut_row_us_4': 0.0987477116328012, 'cut_row_us_16': 0.13263595592183403, 'cut_row_us_64': 0.1111270362473106, 'cut_us': 2.4268124999999996, 'grp_us': 29.975, 'sig_us': 1.68884375, 'rule': (258, 0.0), 'plan_rule': (64, 0.186)}
+# B: opened in 0.9 s; occupancy thresholds by level [0.26, 0.25, 0.18, 0.27, 0.28, 0.3] (timed in 0.0s); constants timed now on core 3: {'dir_us': 0.63, 'row_us_1': 0.06491369424947348, 'row_us_4': 0.07377093093656299, 'row_us_16': 0.07679719966197768, 'row_us_64': 0.018653818014434612, 'cl_us': 12.40479401197243, 'cut_row_us_1': 0.010772412171349064, 'cut_row_us_4': 0.028656465092184207, 'cut_row_us_16': 0.07120330436401857, 'cut_row_us_64': 0.17124039518495499, 'cut_us': 2.2918125, 'grp_us': 15.319999999999999, 'sig_us': 0.87825, 'rot_us': 4.046, 'kcl_us': 5.489542862884179, 'kcut_row_us_1': 0.004200647947401929, 'kcut_row_us_4': 0.014658923428460403, 'kcut_row_us_16': 0.0316686482845648, 'kcut_row_us_64': 0.06259644268099192, 'rcl_us': 14.810490214444616, 'rrow_us': 0.09598702851788377, 'rule': (260, 0.0), 'plan_rule': (64, 0.186)}
+# constants B/A: dir_us 1.34 row_us_1 0.61 row_us_4 0.58 row_us_16 0.81 row_us_64 0.24 cl_us 0.69 cut_row_us_1 0.37 cut_row_us_4 0.29 cut_row_us_16 0.54 cut_row_us_64 1.54 cut_us 0.94 grp_us 0.51 sig_us 0.52
+# WARNING: the arms' measured constants differ by more than 15% (dir_us, row_us_1, row_us_4, row_us_16, row_us_64, cl_us, cut_row_us_1, cut_row_us_4, cut_row_us_16, cut_row_us_64, grp_us, sig_us): plans may differ for that reason alone (timing noise of the constants, up to 2x across machine states here). Compare with --share-constants, or --retime both arms in one session, before crediting a speed-up to the code.
+yahoo-minilm-384-normalized: 339 clusters, 100 queries, k 10, 3 repetitions; arms A, B; core 3; psi 2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,8
+none       A   psi=2.5: 0.559     2153 rows    360.1 us  p90    460.0 us  visited 1.0 direct 0.0 index 1.0 groups 1.00 spreads 8.0 stored 999
+none       A   psi=3: 0.606     2371 rows    368.2 us  p90    482.8 us  visited 1.1 direct 0.0 index 1.1 groups 1.07 spreads 8.1 stored 1007
+none       A   psi=3.5: 0.674     3139 rows    386.9 us  p90    587.5 us  visited 1.5 direct 0.0 index 1.5 groups 1.28 spreads 8.5 stored 1014
+none       A   psi=4: 0.777     5153 rows    479.9 us  p90    698.3 us  visited 2.4 direct 0.0 index 2.4 groups 1.75 spreads 9.4 stored 1021
+none       A   psi=4.5: 0.851     8119 rows    603.6 us  p90    882.6 us  visited 3.9 direct 0.0 index 3.9 groups 2.54 spreads 10.9 stored 1027
+none       A   psi=5: 0.899    13444 rows    750.8 us  p90   1272.1 us  visited 6.5 direct 0.0 index 6.5 groups 3.68 spreads 13.5 stored 1033
+none       A   psi=5.5: 0.940    20438 rows    883.9 us  p90   1679.3 us  visited 10.1 direct 0.0 index 10.1 groups 5.30 spreads 17.1 stored 1038
+none       A   psi=6: 0.967    30918 rows   1148.9 us  p90   2415.2 us  visited 15.3 direct 0.0 index 15.3 groups 7.61 spreads 22.3 stored 1044
+none       A   psi=6.5: 0.978    41561 rows   1374.6 us  p90   3224.0 us  visited 20.6 direct 0.0 index 20.6 groups 9.76 spreads 27.6 stored 1049
+none       A   psi=7: 0.987    55755 rows   1684.8 us  p90   4731.9 us  visited 27.8 direct 0.0 index 27.8 groups 12.45 spreads 34.8 stored 1054
+none       A   psi=8: 0.995    92384 rows   2870.7 us  p90   7679.9 us  visited 46.2 direct 0.0 index 46.2 groups 18.75 spreads 53.2 stored 1062
+none       B   psi=2.5: 0.559     2153 rows    196.4 us  p90    262.8 us  visited 1.0 direct 0.0 index 1.0 groups 1.00 spreads 8.0 stored 1498
+none       B   psi=3: 0.606     2371 rows    209.3 us  p90    289.6 us  visited 1.1 direct 0.0 index 1.1 groups 1.07 spreads 8.1 stored 1599
+none       B   psi=3.5: 0.674     3139 rows    222.6 us  p90    300.8 us  visited 1.5 direct 0.0 index 1.5 groups 1.28 spreads 8.5 stored 1703
+none       B   psi=4: 0.777     5153 rows    269.9 us  p90    359.5 us  visited 2.4 direct 0.0 index 2.4 groups 1.75 spreads 9.4 stored 1813
+none       B   psi=4.5: 0.851     8119 rows    298.5 us  p90    456.2 us  visited 3.9 direct 0.0 index 3.9 groups 2.54 spreads 10.9 stored 1931
+none       B   psi=5: 0.899    13444 rows    370.9 us  p90    642.3 us  visited 6.5 direct 0.0 index 6.5 groups 3.68 spreads 13.5 stored 2073
+none       B   psi=5.5: 0.940    20438 rows    455.1 us  p90    883.3 us  visited 10.1 direct 0.0 index 10.1 groups 5.30 spreads 17.1 stored 2251
+none       B   psi=6: 0.967    30918 rows    605.4 us  p90   1290.6 us  visited 15.3 direct 0.0 index 15.3 groups 7.61 spreads 22.3 stored 2490
+none       B   psi=6.5: 0.978    41561 rows    761.9 us  p90   1880.2 us  visited 20.6 direct 0.0 index 20.6 groups 9.76 spreads 27.6 stored 2809
+none       B   psi=7: 0.987    55755 rows    921.0 us  p90   2464.3 us  visited 27.8 direct 0.0 index 27.8 groups 12.45 spreads 34.8 stored 3241
+none       B   psi=8: 0.995    92384 rows   1593.2 us  p90   4419.8 us  visited 46.2 direct 0.0 index 46.2 groups 18.75 spreads 53.2 stored 4640
+# none: 11 s (lock held 11 s, waited 0 s so far)
+random-1   A   psi=2.5: 0.814      195 rows     86.2 us  p90    119.7 us  visited 6.1 direct 6.1 index 0.0 groups 0.00 spreads 13.1 stored 195
+random-1   A   psi=3: 0.881      306 rows     95.3 us  p90    146.7 us  visited 10.7 direct 10.7 index 0.0 groups 0.00 spreads 17.7 stored 306
+random-1   A   psi=3.5: 0.919      462 rows    122.8 us  p90    196.1 us  visited 16.6 direct 16.6 index 0.0 groups 0.00 spreads 23.6 stored 462
+random-1   A   psi=4: 0.951      680 rows    142.2 us  p90    283.7 us  visited 25.0 direct 25.0 index 0.0 groups 0.00 spreads 32.0 stored 680
+random-1   A   psi=4.5: 0.969     1007 rows    195.9 us  p90    397.7 us  visited 36.5 direct 36.5 index 0.0 groups 0.00 spreads 43.5 stored 1007
+random-1   A   psi=5: 0.981     1399 rows    246.1 us  p90    479.4 us  visited 49.7 direct 49.7 index 0.0 groups 0.00 spreads 56.7 stored 1399
+random-1   A   psi=5.5: 0.991     1967 rows    325.5 us  p90    686.5 us  visited 68.1 direct 68.1 index 0.0 groups 0.00 spreads 75.1 stored 1967
+random-1   A   psi=6: 0.993     2562 rows    428.8 us  p90    794.8 us  visited 86.7 direct 86.7 index 0.0 groups 0.00 spreads 93.7 stored 2562
+random-1   A   psi=6.5: 0.997     3112 rows    527.5 us  p90    970.7 us  visited 104.1 direct 104.1 index 0.0 groups 0.00 spreads 111.0 stored 3112
+random-1   A   psi=7: 0.998     3859 rows    692.5 us  p90   1131.1 us  visited 128.8 direct 128.8 index 0.0 groups 0.00 spreads 135.4 stored 3859
+random-1   A   psi=8: 1.000     5246 rows   1126.3 us  p90   1343.8 us  visited 175.3 direct 175.3 index 0.0 groups 0.00 spreads 180.6 stored 5246
+random-1   B   psi=2.5: 0.833      225 rows     77.5 us  p90     99.1 us  visited 6.9 direct 6.9 index 0.0 groups 0.00 spreads 0.0 stored 225
+random-1   B   psi=3: 0.912      389 rows     96.1 us  p90    138.7 us  visited 12.7 direct 12.7 index 0.0 groups 0.00 spreads 0.0 stored 389
+random-1   B   psi=3.5: 0.949      676 rows    124.4 us  p90    192.9 us  visited 22.3 direct 22.3 index 0.0 groups 0.00 spreads 0.0 stored 676
+random-1   B   psi=4: 0.975     1150 rows    171.5 us  p90    312.3 us  visited 38.5 direct 38.5 index 0.0 groups 0.00 spreads 0.0 stored 1150
+random-1   B   psi=4.5: 0.990     1855 rows    247.5 us  p90    452.9 us  visited 62.5 direct 62.5 index 0.0 groups 0.00 spreads 0.0 stored 1855
+random-1   B   psi=5: 0.995     2765 rows    350.1 us  p90    601.7 us  visited 92.9 direct 92.9 index 0.0 groups 0.00 spreads 0.0 stored 2765
+random-1   B   psi=5.5: 0.999     3752 rows    479.8 us  p90    718.1 us  visited 126.3 direct 126.3 index 0.0 groups 0.00 spreads 0.0 stored 3752
+random-1   B   psi=6: 1.000     4753 rows    613.6 us  p90    793.3 us  visited 160.6 direct 160.6 index 0.0 groups 0.00 spreads 0.0 stored 4753
+random-1   B   psi=6.5: 1.000     5580 rows    724.7 us  p90    822.2 us  visited 188.5 direct 188.5 index 0.0 groups 0.00 spreads 0.0 stored 5580
+random-1   B   psi=7: 1.000     6149 rows    792.0 us  p90    853.0 us  visited 207.4 direct 207.4 index 0.0 groups 0.00 spreads 0.0 stored 6149
+random-1   B   psi=8: 1.000     6672 rows    816.3 us  p90    858.2 us  visited 224.8 direct 224.8 index 0.0 groups 0.00 spreads 0.0 stored 6672
+# random-1: 5 s (lock held 5 s, waited 0 s so far)
+random-25  A   psi=2.5: 0.624      721 rows    116.6 us  p90    182.1 us  visited 1.4 direct 1.4 index 0.0 groups 0.00 spreads 8.3 stored 721
+random-25  A   psi=3: 0.717     1204 rows    163.6 us  p90    258.7 us  visited 2.3 direct 2.3 index 0.0 groups 0.00 spreads 9.3 stored 1204
+random-25  A   psi=3.5: 0.818     2143 rows    242.2 us  p90    449.1 us  visited 4.1 direct 4.1 index 0.0 groups 0.00 spreads 11.1 stored 2143
+random-25  A   psi=4: 0.897     3808 rows    378.4 us  p90    862.2 us  visited 7.5 direct 7.5 index 0.0 groups 0.00 spreads 14.4 stored 3808
+random-25  A   psi=4.5: 0.943     6271 rows    529.3 us  p90   1456.0 us  visited 12.2 direct 12.2 index 0.0 groups 0.00 spreads 19.2 stored 6271
+random-25  A   psi=5: 0.970     9207 rows    746.2 us  p90   1947.1 us  visited 18.1 direct 18.1 index 0.0 groups 0.00 spreads 25.1 stored 9207
+random-25  A   psi=5.5: 0.977    13106 rows   1036.0 us  p90   3248.3 us  visited 26.1 direct 26.1 index 0.0 groups 0.00 spreads 33.1 stored 13106
+random-25  A   psi=6: 0.985    18411 rows   1436.0 us  p90   4542.2 us  visited 36.8 direct 36.8 index 0.0 groups 0.00 spreads 43.8 stored 18411
+random-25  A   psi=6.5: 0.993    23995 rows   2121.6 us  p90   6463.1 us  visited 48.0 direct 48.0 index 0.0 groups 0.00 spreads 55.0 stored 23995
+random-25  A   psi=7: 0.996    32005 rows   3329.6 us  p90   9782.2 us  visited 64.1 direct 64.1 index 0.0 groups 0.00 spreads 71.1 stored 32005
+random-25  A   psi=8: 0.998    50672 rows   5614.3 us  p90  14560.8 us  visited 101.7 direct 101.7 index 0.0 groups 0.00 spreads 108.7 stored 50672
+random-25  B   psi=2.5: 0.589      633 rows    132.3 us  p90    191.8 us  visited 1.2 direct 0.1 index 1.1 groups 1.05 spreads 8.2 stored 424
+random-25  B   psi=3: 0.675      956 rows    152.9 us  p90    251.3 us  visited 1.8 direct 0.1 index 1.6 groups 1.39 spreads 8.8 stored 479
+random-25  B   psi=3.5: 0.786     1676 rows    202.8 us  p90    315.4 us  visited 3.2 direct 0.3 index 2.9 groups 2.02 spreads 10.2 stored 575
+random-25  B   psi=4: 0.864     2963 rows    242.2 us  p90    486.8 us  visited 5.7 direct 0.5 index 5.2 groups 3.07 spreads 12.7 stored 704
+random-25  B   psi=4.5: 0.924     4996 rows    327.6 us  p90    739.5 us  visited 9.8 direct 0.9 index 8.9 groups 4.64 spreads 16.8 stored 893
+random-25  B   psi=5: 0.959     8164 rows    446.2 us  p90   1080.1 us  visited 16.1 direct 1.5 index 14.6 groups 7.04 spreads 23.1 stored 1175
+random-25  B   psi=5.5: 0.975    11943 rows    662.5 us  p90   1719.0 us  visited 23.8 direct 2.0 index 21.7 groups 9.78 spreads 30.8 stored 1481
+random-25  B   psi=6: 0.981    16851 rows    881.8 us  p90   2221.3 us  visited 33.6 direct 2.7 index 30.9 groups 12.94 spreads 40.6 stored 1868
+random-25  B   psi=6.5: 0.993    23118 rows   1260.3 us  p90   3336.6 us  visited 46.3 direct 3.6 index 42.7 groups 17.16 spreads 53.3 stored 2370
+random-25  B   psi=7: 0.996    29837 rows   1578.4 us  p90   4150.6 us  visited 59.8 direct 4.3 index 55.4 groups 21.13 spreads 66.8 stored 2903
+random-25  B   psi=8: 0.998    49142 rows   2875.9 us  p90   7253.3 us  visited 98.4 direct 6.1 index 92.3 groups 29.85 spreads 105.4 stored 4455
+# random-25: 16 s (lock held 16 s, waited 0 s so far)
+region-1   A   psi=2.5: 0.456      721 rows    130.9 us  p90    275.0 us  visited 2.2 direct 2.0 index 0.2 groups 0.20 spreads 9.2 stored 502
+region-1   A   psi=3: 0.598     1184 rows    212.8 us  p90    330.8 us  visited 3.7 direct 3.4 index 0.3 groups 0.33 spreads 10.7 stored 820
+region-1   A   psi=3.5: 0.759     1978 rows    294.1 us  p90    491.9 us  visited 6.8 direct 6.2 index 0.6 groups 0.55 spreads 13.8 stored 1342
+region-1   A   psi=4: 0.907     2985 rows    404.1 us  p90    641.2 us  visited 11.0 direct 10.0 index 1.0 groups 0.87 spreads 17.7 stored 1937
+region-1   A   psi=4.5: 0.962     4049 rows    558.0 us  p90    812.9 us  visited 15.2 direct 13.7 index 1.4 groups 1.19 spreads 20.8 stored 2576
+region-1   A   psi=5: 0.980     4911 rows    718.9 us  p90    870.8 us  visited 18.8 direct 17.0 index 1.8 groups 1.45 spreads 23.0 stored 3101
+region-1   A   psi=5.5: 0.994     5497 rows    769.3 us  p90    888.4 us  visited 21.2 direct 19.2 index 2.0 groups 1.62 spreads 24.2 stored 3463
+region-1   A   psi=6: 0.995     5869 rows    814.5 us  p90    915.8 us  visited 22.5 direct 20.4 index 2.2 groups 1.73 spreads 24.7 stored 3691
+region-1   A   psi=6.5: 0.995     6159 rows    831.5 us  p90    916.0 us  visited 23.6 direct 21.3 index 2.3 groups 1.84 spreads 25.2 stored 3842
+region-1   A   psi=7: 0.995     6313 rows    829.9 us  p90    916.7 us  visited 24.3 direct 21.9 index 2.4 groups 1.90 spreads 25.5 stored 3920
+region-1   A   psi=8: 1.000     6618 rows    856.3 us  p90    937.9 us  visited 25.4 direct 23.0 index 2.5 groups 1.96 spreads 25.9 stored 4130
+region-1   B   psi=2.5: 0.476      776 rows    128.3 us  p90    209.1 us  visited 2.1 direct 1.6 index 0.6 groups 0.50 spreads 6.5 stored 397
+region-1   B   psi=3: 0.596     1188 rows    160.0 us  p90    255.0 us  visited 3.5 direct 2.5 index 0.9 groups 0.74 spreads 7.3 stored 564
+region-1   B   psi=3.5: 0.748     1932 rows    212.9 us  p90    330.2 us  visited 6.3 direct 4.6 index 1.8 groups 1.13 spreads 9.4 stored 838
+region-1   B   psi=4: 0.890     2988 rows    287.1 us  p90    469.1 us  visited 10.6 direct 7.5 index 3.0 groups 1.65 spreads 12.0 stored 1220
+region-1   B   psi=4.5: 0.944     4055 rows    365.5 us  p90    569.7 us  visited 15.2 direct 11.1 index 4.2 groups 2.00 spreads 14.4 stored 1665
+region-1   B   psi=5: 0.980     4927 rows    463.8 us  p90    604.8 us  visited 19.0 direct 14.1 index 5.0 groups 2.32 spreads 15.8 stored 2103
+region-1   B   psi=5.5: 0.995     5592 rows    525.5 us  p90    661.3 us  visited 21.8 direct 16.1 index 5.7 groups 2.58 spreads 16.8 stored 2489
+region-1   B   psi=6: 0.995     5999 rows    537.8 us  p90    709.7 us  visited 23.2 direct 17.1 index 6.1 groups 2.77 spreads 17.3 stored 2784
+region-1   B   psi=6.5: 0.995     6286 rows    574.0 us  p90    726.1 us  visited 24.5 direct 18.1 index 6.4 groups 2.86 spreads 17.8 stored 3101
+region-1   B   psi=7: 0.999     6562 rows    599.9 us  p90    748.1 us  visited 25.3 direct 18.6 index 6.7 groups 2.97 spreads 18.0 stored 3390
+region-1   B   psi=8: 1.000     6720 rows    665.0 us  p90    809.4 us  visited 25.9 direct 19.0 index 6.9 groups 2.99 spreads 18.0 stored 3922
+# region-1: 6 s (lock held 6 s, waited 0 s so far)
+region-25  A   psi=2.5: 0.484     1075 rows    132.3 us  p90    299.7 us  visited 2.4 direct 1.9 index 0.4 groups 0.42 spreads 9.4 stored 551
+region-25  A   psi=3: 0.577     1606 rows    208.9 us  p90    362.2 us  visited 3.3 direct 2.7 index 0.6 groups 0.61 spreads 10.3 stored 736
+region-25  A   psi=3.5: 0.715     2865 rows    297.2 us  p90    484.0 us  visited 5.5 direct 4.3 index 1.2 groups 1.05 spreads 12.4 stored 1100
+region-25  A   psi=4: 0.794     4789 rows    374.8 us  p90    842.7 us  visited 9.2 direct 7.2 index 2.0 groups 1.50 spreads 16.2 stored 1820
+region-25  A   psi=4.5: 0.874     7484 rows    537.8 us  p90   1262.5 us  visited 14.8 direct 11.6 index 3.2 groups 2.24 spreads 21.9 stored 2754
+region-25  A   psi=5: 0.928    11269 rows    775.9 us  p90   1735.1 us  visited 22.9 direct 18.0 index 4.9 groups 3.32 spreads 29.9 stored 4245
+region-25  A   psi=5.5: 0.952    16400 rows   1017.6 us  p90   2586.3 us  visited 32.8 direct 25.7 index 7.1 groups 4.66 spreads 39.8 stored 5968
+region-25  A   psi=6: 0.969    22648 rows   1322.1 us  p90   3603.2 us  visited 46.5 direct 36.8 index 9.7 groups 6.41 spreads 53.5 stored 8384
+region-25  A   psi=6.5: 0.982    29996 rows   1887.9 us  p90   5017.6 us  visited 62.0 direct 49.1 index 13.0 groups 8.35 spreads 69.0 stored 11123
+region-25  A   psi=7: 0.994    38752 rows   2671.5 us  p90   6547.6 us  visited 79.9 direct 62.8 index 17.0 groups 10.67 spreads 86.9 stored 14081
+region-25  A   psi=8: 0.998    64804 rows   4569.7 us  p90  10692.6 us  visited 130.1 direct 100.3 index 29.8 groups 16.70 spreads 137.0 stored 22186
+region-25  B   psi=2.5: 0.475     1060 rows    120.2 us  p90    194.7 us  visited 2.2 direct 1.4 index 0.8 groups 0.80 spreads 8.3 stored 564
+region-25  B   psi=3: 0.567     1602 rows    144.8 us  p90    212.3 us  visited 3.0 direct 1.8 index 1.2 groups 1.05 spreads 9.1 stored 692
+region-25  B   psi=3.5: 0.715     2952 rows    189.6 us  p90    310.4 us  visited 5.3 direct 2.9 index 2.4 groups 1.65 spreads 11.3 stored 951
+region-25  B   psi=4: 0.787     4551 rows    238.6 us  p90    430.1 us  visited 8.5 direct 4.7 index 3.8 groups 2.30 spreads 14.2 stored 1295
+region-25  B   psi=4.5: 0.882     7637 rows    318.8 us  p90    692.2 us  visited 14.5 direct 7.8 index 6.7 groups 3.80 spreads 19.9 stored 1818
+region-25  B   psi=5: 0.925    11610 rows    462.9 us  p90    984.3 us  visited 22.5 direct 12.1 index 10.4 groups 5.48 spreads 27.3 stored 2575
+region-25  B   psi=5.5: 0.954    16643 rows    621.6 us  p90   1614.1 us  visited 32.2 direct 17.2 index 15.0 groups 7.61 spreads 36.1 stored 3446
+region-25  B   psi=6: 0.972    23507 rows    865.4 us  p90   2028.7 us  visited 47.2 direct 25.3 index 21.9 groups 10.53 spreads 49.8 stored 4665
+region-25  B   psi=6.5: 0.991    31896 rows   1145.3 us  p90   2968.1 us  visited 64.4 direct 34.7 index 29.7 groups 13.76 spreads 65.6 stored 6173
+region-25  B   psi=7: 0.995    43070 rows   1516.4 us  p90   4098.3 us  visited 87.8 direct 46.9 index 40.9 groups 17.81 spreads 86.8 stored 8071
+region-25  B   psi=8: 0.999    70448 rows   3131.5 us  p90   6713.7 us  visited 141.2 direct 73.6 index 67.6 groups 26.28 spreads 135.2 stored 12547
+# region-25: 15 s (lock held 15 s, waited 0 s so far)
+
+== summary yahoo-minilm-384-normalized: B / A (A = /home/user/ann-work/venv-base-avx2, B = /home/user/ann-work/venv-final2-avx2); 100 queries x 3 reps; ms = median over queries of each query's median
+   B/A: ratio of the two medians; pair: geometric mean over queries of each query's B/A (paired, tighter, meaningful when both arms read the same rows); mean: ratio of the mean times
+-- none
+     psi  rec A  rec B     ms A     ms B    B/A   pair   mean    p90 A    p90 B
+     2.5  0.559  0.559    0.360    0.196  0.545  0.563  0.562    0.460    0.263
+       3  0.606  0.606    0.368    0.209  0.569  0.570  0.576    0.483    0.290
+     3.5  0.674  0.674    0.387    0.223  0.575  0.550  0.550    0.587    0.301
+       4  0.777  0.777    0.480    0.270  0.562  0.560  0.551    0.698    0.360
+     4.5  0.851  0.851    0.604    0.298  0.494  0.521  0.515    0.883    0.456
+       5  0.899  0.899    0.751    0.371  0.494  0.522  0.515    1.272    0.642
+     5.5  0.940  0.940    0.884    0.455  0.515  0.520  0.514    1.679    0.883
+       6  0.967  0.967    1.149    0.605  0.527  0.537  0.529    2.415    1.291
+     6.5  0.978  0.978    1.375    0.762  0.554  0.547  0.531    3.224    1.880
+       7  0.987  0.987    1.685    0.921  0.547  0.549  0.540    4.732    2.464
+       8  0.995  0.995    2.871    1.593  0.555  0.579  0.585    7.680    4.420
+   time to recall (A / B ms, B/A): 0.8: 0.518 / 0.279 ms x0.538   0.9: 0.754 / 0.373 ms x0.495   0.95: 0.982 / 0.511 ms x0.520   0.99: 2.129 / 1.173 ms x0.551
+   the same on mean times: 0.8: x0.538   0.9: x0.515   0.95: x0.521   0.99: x0.562;  paired geomean over psi 0.547
+-- random-1
+     psi  rec A  rec B     ms A     ms B    B/A   pair   mean    p90 A    p90 B
+     2.5  0.814  0.833    0.086    0.078  0.899  0.935  0.917    0.120    0.099
+       3  0.881  0.912    0.095    0.096  1.008  1.008  0.992    0.147    0.139
+     3.5  0.919  0.949    0.123    0.124  1.013  1.022  1.016    0.196    0.193
+       4  0.951  0.975    0.142    0.171  1.206  1.087  1.105    0.284    0.312
+     4.5  0.969  0.990    0.196    0.247  1.263  1.254  1.214    0.398    0.453
+       5  0.981  0.995    0.246    0.350  1.423  1.399  1.328    0.479    0.602
+     5.5  0.991  0.999    0.325    0.480  1.474  1.413  1.298    0.687    0.718
+       6  0.993  1.000    0.429    0.614  1.431  1.397  1.251    0.795    0.793
+     6.5  0.997  1.000    0.527    0.725  1.374  1.343  1.197    0.971    0.822
+       7  0.998  1.000    0.693    0.792  1.144  1.165  1.050    1.131    0.853
+       8  1.000  1.000    1.126    0.816  0.725  0.843  0.793    1.344    0.858
+   time to recall (A / B ms, B/A): 0.8: 0.085 / 0.074 ms x0.879   0.9: 0.109 / 0.093 ms x0.855   0.95: 0.142 / 0.126 ms x0.892   0.99: 0.318 / 0.247 ms x0.779
+   the same on mean times: 0.8: x0.896   0.9: x0.828   0.95: x0.801   0.99: x0.743;  paired geomean over psi 1.153
+-- random-25
+     psi  rec A  rec B     ms A     ms B    B/A   pair   mean    p90 A    p90 B
+     2.5  0.624  0.589    0.117    0.132  1.135  1.109  1.110    0.182    0.192
+       3  0.717  0.675    0.164    0.153  0.934  0.977  0.955    0.259    0.251
+     3.5  0.818  0.786    0.242    0.203  0.837  0.836  0.788    0.449    0.315
+       4  0.897  0.864    0.378    0.242  0.640  0.706  0.664    0.862    0.487
+     4.5  0.943  0.924    0.529    0.328  0.619  0.628  0.583    1.456    0.740
+       5  0.970  0.959    0.746    0.446  0.598  0.603  0.565    1.947    1.080
+     5.5  0.977  0.975    1.036    0.662  0.639  0.581  0.533    3.248    1.719
+       6  0.985  0.981    1.436    0.882  0.614  0.559  0.517    4.542    2.221
+     6.5  0.993  0.993    2.122    1.260  0.594  0.560  0.518    6.463    3.337
+       7  0.996  0.996    3.330    1.578  0.474  0.522  0.478    9.782    4.151
+       8  0.998  0.998    5.614    2.876  0.512  0.502  0.487   14.561    7.253
+   time to recall (A / B ms, B/A): 0.8: 0.228 / 0.210 ms x0.920   0.9: 0.388 / 0.293 ms x0.756   0.95: 0.586 / 0.416 ms x0.710   0.99: 1.865 / 1.166 ms x0.625
+   the same on mean times: 0.8: x0.893   0.9: x0.806   0.95: x0.683   0.99: x0.537;  paired geomean over psi 0.667
+-- region-1
+     psi  rec A  rec B     ms A     ms B    B/A   pair   mean    p90 A    p90 B
+     2.5  0.456  0.476    0.131    0.128  0.980  0.893  0.874    0.275    0.209
+       3  0.598  0.596    0.213    0.160  0.752  0.805  0.775    0.331    0.255
+     3.5  0.759  0.748    0.294    0.213  0.724  0.731  0.723    0.492    0.330
+       4  0.907  0.890    0.404    0.287  0.711  0.697  0.707    0.641    0.469
+     4.5  0.962  0.944    0.558    0.365  0.655  0.660  0.673    0.813    0.570
+       5  0.980  0.980    0.719    0.464  0.645  0.689  0.688    0.871    0.605
+     5.5  0.994  0.995    0.769    0.526  0.683  0.687  0.696    0.888    0.661
+       6  0.995  0.995    0.814    0.538  0.660  0.709  0.710    0.916    0.710
+     6.5  0.995  0.995    0.832    0.574  0.690  0.733  0.730    0.916    0.726
+       7  0.995  0.999    0.830    0.600  0.723  0.753  0.751    0.917    0.748
+       8  1.000  1.000    0.856    0.665  0.777  0.773  0.778    0.938    0.809
+   time to recall (A / B ms, B/A): 0.8: 0.325 / 0.240 ms x0.740   0.9: 0.399 / 0.302 ms x0.756   0.95: 0.524 / 0.382 ms x0.728   0.99: 0.755 / 0.505 ms x0.669
+   the same on mean times: 0.8: x0.737   0.9: x0.745   0.95: x0.731   0.99: x0.691;  paired geomean over psi 0.737
+-- region-25
+     psi  rec A  rec B     ms A     ms B    B/A   pair   mean    p90 A    p90 B
+     2.5  0.484  0.475    0.132    0.120  0.909  0.817  0.756    0.300    0.195
+       3  0.577  0.567    0.209    0.145  0.693  0.738  0.681    0.362    0.212
+     3.5  0.715  0.715    0.297    0.190  0.638  0.683  0.647    0.484    0.310
+       4  0.794  0.787    0.375    0.239  0.637  0.615  0.572    0.843    0.430
+     4.5  0.874  0.882    0.538    0.319  0.593  0.611  0.595    1.262    0.692
+       5  0.928  0.925    0.776    0.463  0.597  0.598  0.590    1.735    0.984
+     5.5  0.952  0.954    1.018    0.622  0.611  0.596  0.599    2.586    1.614
+       6  0.969  0.972    1.322    0.865  0.655  0.579  0.582    3.603    2.029
+     6.5  0.982  0.991    1.888    1.145  0.607  0.611  0.616    5.018    2.968
+       7  0.994  0.995    2.671    1.516  0.568  0.644  0.643    6.548    4.098
+       8  0.998  0.999    4.570    3.132  0.685  0.631  0.624   10.693    6.714
+   time to recall (A / B ms, B/A): 0.8: 0.387 / 0.250 ms x0.645   0.9: 0.652 / 0.379 ms x0.581   0.95: 0.997 / 0.600 ms x0.601   0.99: 2.410 / 1.131 ms x0.469
+   the same on mean times: 0.8: x0.590   0.9: x0.578   0.95: x0.589   0.99: x0.493;  paired geomean over psi 0.644
+== geometric mean of B/A time to recall: all targets 0.672 (20 cells), 0.9/0.95/0.99 0.654 (15 cells); min 0.469 max 0.920; on mean times 0.662; paired per-query geomean over all (filter, psi) 0.724
+# total 54 s; lock held per filter, waited 0 s in all

@@ -870,7 +870,7 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
     let wforms = super::wrule::WForms { r, h: wg.to_vec(), c: wc.to_vec() };
     wforms.check(groups.len(), k, meta.ndl(), n).map_err(|e| damaged(&e))?;
     let apm = anchor_mhat(&anchors, &cl, n);
-    let ix = Index2 {
+    let mut ix = Index2 {
         order,
         nukey,
         repack: vec![0.6; nl],
@@ -881,7 +881,8 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
         etab: Arc::new(et),
         cl,
         centres32: Arc::new(p.centres[..k * n].to_vec()),
-        rots: Arc::new(rots),
+        rots32: Arc::new(super::Rots32::new(&rots)),
+        plan_h: 0,
         anchors32: Arc::new(anchors.iter().map(|&x| x as f32).collect()),
         apm: Arc::new(apm),
         anchors: Arc::new(anchors),
@@ -905,7 +906,10 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
         wforms: Some(Arc::new(wforms)),
     };
     // what this open derived again (plans, codebooks, rotations, centres; with this library and its dependencies) must
-    // be what the build derived
+    // be what the build derived; the f64 rotations, hashed here, are dropped (the queries read their f32 copy)
+    ix.plan_h = ix.plan_hash_with(&rots);
+    drop(rots);
+    log(format!("[open] {}", ix.rots32.describe()));
     let ph = format!("{:016x}", ix.plan_hash());
     match v["plan_hash"].as_str() {
         Some(h) if h == ph => {}
@@ -1061,8 +1065,15 @@ impl Index2 {
     /// tables of every group, the deterministic and expanded codebooks, the rotations, the centres and whether the
     /// support table's anchors are the centres (an open derives it from the fit and checks the build's). The build
     /// records it and an open must derive the same (another library or dependency version could derive others).
-    /// The repack thresholds are timed, not derived, and left out.
+    /// The repack thresholds are timed, not derived, and left out. Taken once, when the index is assembled
+    /// (`plan_hash_with`), since the index keeps only the f32 copy of the rotations it covers.
     pub fn plan_hash(&self) -> u64 {
+        self.plan_h
+    }
+
+    /// `plan_hash` with the f64 rotations `rots` the index was assembled with (taken once, at the build or the open,
+    /// while they are at hand; the index then keeps only their f32 copy, `Rots32`).
+    pub(crate) fn plan_hash_with(&self, rots: &[Vec<f64>]) -> u64 {
         let mut h = Fx::default();
         h.str("vexact plans");
         h.usizes(&[self.n(), self.k(), self.meta.npow as usize]);
@@ -1136,7 +1147,7 @@ impl Index2 {
         h.pod(&self.etab.lo);
         h.pod(&self.etab.hi);
         h.pod(&self.centres32.iter().map(|&x| x as f64).collect::<Vec<f64>>());
-        self.rots.iter().for_each(|r| h.pod(r));
+        rots.iter().for_each(|r| h.pod(r));
         h.u64(self.anc_centres as u64);
         h.finish()
     }

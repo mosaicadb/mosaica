@@ -330,6 +330,128 @@ fn exact_knn_returns_the_k_best_visible_items() {
     }
 }
 
+/// x . y in f64 with a compensated sum (TwoProduct by fma, TwoSum): within about 2u |x . y| + n^2 u^2 sum |x_k y_k|,
+/// far below the allowances checked against it.
+fn dot_ref(x: &[f64], y: &[f64]) -> f64 {
+    let (mut s, mut c) = (0f64, 0f64);
+    for (&a, &b) in x.iter().zip(y) {
+        let p = a * b;
+        let pe = a.mul_add(b, -p);
+        let t = s + p;
+        let z = t - s;
+        c += (s - (t - z)) + (p - z) + pe;
+        s = t;
+    }
+    s + c
+}
+
+/// The query side's f32 rotations (`Rots32`) stay within their allowance against the f64 matrices the build encodes
+/// with: the copy is R_j rounded to nearest f32 and rho_j is at least ||R~_j - R_j||_F and at most 2^-24 sqrt(n_j)
+/// (with its margin); on synth4k's groups and blocks, for its stored items, near-items and random directions, the
+/// rotated weights the levels read (f32) are within the slot `ewj` charges for them (4u |y|_1 for the cast plus
+/// `Rot2::ewr`) of R_j x_j, in l1 (what the slot bounds, with |o_p| <= 1); and on Haar blocks of 64, 256 and 768 with
+/// random weights, the f64 product of the f32 copy is within sqrt(n_j) (rho_j + eta_j) ||x|| of R_j x in l1. Prints the
+/// largest share of the allowance reached.
+#[test]
+fn f32_rotations_stay_within_their_allowance() {
+    let f = fixture();
+    let ix = &f.ix;
+    let n = ix.n();
+    let gp0 = &ix.groups[0];
+    let r64: Vec<Vec<f64>> = (0..J).map(|j| crate::util::haar_rotation(gp0.nb[j], crate::index::SEED, j as u64)).collect();
+    for j in 0..J {
+        let m = gp0.nb[j];
+        assert!((0..m * m).all(|e| ix.rots32.get(j, e / m, e % m) == r64[j][e] as f32), "block {j}: the copy is not R_j rounded to f32");
+        let fro = (0..m * m).map(|e| (ix.rots32.get(j, e / m, e % m) as f64 - r64[j][e]).powi(2)).sum::<f64>().sqrt();
+        assert!(ix.rots32.rho[j] >= fro && ix.rots32.rho[j] <= 2f64.powi(-24) * (m as f64).sqrt() * (1.0 + 1e-6), "block {j}: rho {} against ||N||_F {fro}", ix.rots32.rho[j]);
+    }
+    let mut worst = 0f64;
+    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(31);
+    let mut qs = f.queries.clone();
+    qs.push((0..n).map(|_| rng.gen::<f32>() * 3.0 - 1.5).collect());
+    for q in &qs {
+        let pr = prep2(ix, q).unit();
+        for g in 0..ix.groups.len() {
+            let gq = group_q2r(ix, g, &pr, true);
+            let rot = gq.rot.get().unwrap();
+            for j in 0..J {
+                let (b0, m) = (gp0.boff[j], gp0.nb[j]);
+                let x = &gq.qvt_pos[b0..b0 + m];
+                let err: f64 = (0..m).map(|a| (rot.wq[n + b0 + a] as f64 - dot_ref(&r64[j][a * m..(a + 1) * m], x)).abs()).sum();
+                let slot = 4.0 * U * rot.l1j[j] + rot.ewr[j];
+                assert!(err <= slot, "group {g}, block {j}: |R~x - Rx|_1 = {err:e} above the slot {slot:e}");
+                worst = worst.max(err / slot);
+            }
+        }
+    }
+    let mut worst_big = 0f64;
+    for (k, &m) in [64usize, 256, 768].iter().enumerate() {
+        let r = crate::util::haar_rotation(m, 7, k as u64);
+        let r32 = Rots32::new(std::slice::from_ref(&r));
+        assert!(r32.rho[0] <= 2f64.powi(-24) * (m as f64).sqrt() * (1.0 + 1e-6));
+        for _ in 0..4 {
+            let x: Vec<f64> = (0..m).map(|_| rng.gen::<f64>() * 2.0 - 1.0).collect();
+            let xn = x.iter().map(|v| v * v).sum::<f64>().sqrt();
+            let y = rot_rows(&r32.p[0], m, &[&x]);
+            let err: f64 = (0..m).map(|a| (y[a] - dot_ref(&r[a * m..(a + 1) * m], &x)).abs()).sum();
+            let allow = r32.slot[0] * xn;
+            assert!(err <= allow, "Haar {m}: |R~x - Rx|_1 = {err:e} above sqrt(n) (rho + eta) |x| = {allow:e}");
+            worst_big = worst_big.max(err / allow);
+        }
+    }
+    eprintln!("f32 rotations: largest share of the slot reached on synth4k {worst:.3}, of the allowance on Haar blocks {worst_big:.3}");
+}
+
+/// A group's rotated weights are the same bit for bit whether k-NN rotates it alone (`get_rot`) or a threshold query
+/// rotates it with the others (`setup_groups`): the kernel gives each (row, vector) the same value at every tile shape
+/// and batch size (each alone against its chain of fused multiply-adds column after column, batches of 2 to 17 against
+/// each alone, sizes with a short panel and rows short of a vector), and on synth4k every group's Rot2 from
+/// setup_groups' batch equals get_rot's.
+#[test]
+fn rotations_are_the_same_alone_and_in_a_batch() {
+    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(41);
+    for nbj in [1usize, 3, 4, 7, 8, 9, 13, 31, 33, 48, 61, 144] {
+        let r64: Vec<f64> = (0..nbj * nbj).map(|_| rng.gen::<f64>() * 2.0 - 1.0).collect();
+        let r32 = Rots32::new(std::slice::from_ref(&r64));
+        let xs: Vec<Vec<f64>> = (0..17).map(|_| (0..nbj).map(|_| rng.gen::<f64>() * 2.0 - 1.0).collect()).collect();
+        let alone: Vec<Vec<f64>> = xs.iter().map(|x| rot_rows(&r32.p[0], nbj, &[x.as_slice()])).collect();
+        // each output: the row's widened entries times x, added column after column from 0 by fused multiply-adds
+        for (i, x) in xs.iter().enumerate() {
+            for a in 0..nbj {
+                let chain = (0..nbj).fold(0f64, |t, k| (r32.get(0, a, k) as f64).mul_add(x[k], t));
+                assert_eq!(chain.to_bits(), alone[i][a].to_bits(), "n {nbj}: vector {i} alone, row {a}, against its chain");
+            }
+        }
+        for m in 2..=17 {
+            let refs: Vec<&[f64]> = xs[..m].iter().map(|x| x.as_slice()).collect();
+            let y = rot_rows(&r32.p[0], nbj, &refs);
+            for i in 0..m {
+                for a in 0..nbj {
+                    assert_eq!(y[a * m + i].to_bits(), alone[i][a].to_bits(), "n {nbj}: vector {i} of {m} against alone, row {a}");
+                }
+            }
+        }
+    }
+    let f = fixture();
+    let ix = &f.ix;
+    let gs: Vec<usize> = (0..ix.groups.len()).collect();
+    let bits32 = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    let bits64 = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    for (qi, q) in f.queries.iter().enumerate() {
+        let mut st = crate::kernel::Stats::new(ix.meta.nl());
+        let batch = prep2(ix, q).unit();
+        setup_groups(ix, &batch, &gs, &mut st);
+        let alone = prep2(ix, q).unit();
+        for &g in &gs {
+            let gq = get_gq2(ix, &alone, g, &mut st);
+            let a = get_rot(ix, &alone, gq, &mut st);
+            let b = batch.gq[g].get().unwrap().rot.get().unwrap();
+            assert!(bits32(&a.wq) == bits32(&b.wq), "query {qi}, group {g}: rotated weights alone and in a batch");
+            assert!(bits64(&a.l1j) == bits64(&b.l1j) && bits64(&a.ewr) == bits64(&b.ewr), "query {qi}, group {g}: l1j or ewr alone and in a batch");
+        }
+    }
+}
+
 #[test]
 fn approximate_knn_over_every_cluster_without_a_dial_is_exact_up_to_f32() {
     let f = fixture();
@@ -902,7 +1024,8 @@ fn same_index(a: &Index2, b: &Index2) {
     };
     assert_eq!(esc(a), esc(b));
     assert_eq!((f32b(&a.centres32), f64b(&a.anchors), f64b(&a.apm), f32b(&a.hi), f32b(&a.lo)), (f32b(&b.centres32), f64b(&b.anchors), f64b(&b.apm), f32b(&b.hi), f32b(&b.lo)));
-    assert_eq!(a.rots.iter().map(|r| f64b(r)).collect::<Vec<_>>(), b.rots.iter().map(|r| f64b(r)).collect::<Vec<_>>());
+    assert_eq!(a.rots32.p.iter().map(|r| r.iter().map(|x| x.to_bits()).collect::<Vec<_>>()).collect::<Vec<_>>(), b.rots32.p.iter().map(|r| r.iter().map(|x| x.to_bits()).collect::<Vec<_>>()).collect::<Vec<_>>());
+    assert_eq!((f64b(&a.rots32.rho), f64b(&a.rots32.slot), a.plan_h), (f64b(&b.rots32.rho), f64b(&b.rots32.slot), b.plan_h));
     assert_eq!((a.etab.e.iter().map(|e| f32b(e)).collect::<Vec<_>>(), f32b(&a.etab.lo), f32b(&a.etab.hi)), (b.etab.e.iter().map(|e| f32b(e)).collect::<Vec<_>>(), f32b(&b.etab.lo), f32b(&b.etab.hi)));
     for (x, y) in a.cl.iter().zip(&b.cl) {
         assert_eq!((x.g, x.r0, x.r1, x.nblk, x.mn32.to_bits()), (y.g, y.r0, y.r1, y.nblk, y.mn32.to_bits()));
@@ -2278,7 +2401,7 @@ fn create_makes_the_index_the_steps_by_hand_make() {
 /// Constants for the approximate queries that do not depend on the machine (in the proportions LAION's measured ones
 /// have), for tests that compare runs.
 fn fixed_costs() -> adaptive::Measured {
-    adaptive::Measured { dir_us: 1.2, row_us: [0.047, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.014, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.3 }
+    adaptive::Measured { dir_us: 1.2, row_us: [0.047, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.014, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.3, rot_us: 0.0, kcl_us: 15.0, kcut_row_us: [0.014, 0.03, 0.05, 0.08], rcl_us: 10.0, rrow_us: 1.0 }
 }
 
 /// The approximate queries on `ix` with the constants timed on it, with `fixed_costs`, and with constants under which
@@ -2302,17 +2425,99 @@ fn thr_plans() -> [(&'static str, Plan); 2] {
     [("default", Plan::default()), ("index", Plan { mode: PlanMode::Index, ..Plan::default() })]
 }
 
-/// The query's dial leaves the deterministic levels certified (k-NN sets them cluster by cluster, at their level width) and
-/// reads a randomised level at min(1, psi / c) of its half-width; every level is certified when psi is infinite.
+/// Approximate k-NN's index path reads the randomised levels only when its gate says they pay (`q::RandGate`): never
+/// when they cost more per row than a stored vector (the fixed costs, `rrow_us` above every `row_us`), and on every
+/// cluster with rows past the deterministic levels when they cost nothing (the cheap index path's, whose rotations are
+/// free too), where those rows then enter them; their answers are k items either way.
 #[test]
-fn the_query_dial_leaves_the_deterministic_levels_to_the_reader() {
-    let ix = &fixture().ix;
-    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
-    assert!(ad.dial(f64::INFINITY).iter().all(|&d| d == 1.0));
-    let (lo, hi) = (ad.dial(1.0), ad.dial(4.0));
-    assert_eq!(lo.len(), ix.meta.nl());
-    assert!(lo[..ix.meta.ndl()].iter().chain(&hi[..ix.meta.ndl()]).all(|&d| d == 1.0), "{lo:?} {hi:?}");
-    assert!(lo.iter().zip(&hi).all(|(&a, &b)| a > 0.0 && a <= b && b <= 1.0), "{lo:?} {hi:?}");
+fn approximate_knn_reads_the_randomised_levels_when_they_pay() {
+    let f = fixture();
+    let ix = &f.ix;
+    let (ndl, nl) = (ix.meta.ndl(), ix.meta.nl());
+    let (mut past, mut entered) = (0, 0);
+    for (mi, m) in [fixed_costs(), cheap_index(fixed_costs())].into_iter().enumerate() {
+        let ad = adaptive::Adaptive::new(ix, m).unwrap();
+        for q in &f.queries {
+            for (_, bm) in &f.sets {
+                let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+                for psi in [1.0, 2.0, adaptive::PSI, 50.0] {
+                    let (o, info) = ad.knn(ix, q, 10, vis.as_ref(), psi, probe_plan());
+                    let st = &o.st;
+                    assert!(o.ents.len() == 10.min(vis.as_ref().map_or(ix.nrows, |v| v.rows.len())), "psi {psi}");
+                    past += st.enter[ndl];
+                    if mi == 0 {
+                        assert!(info.rand == 0 && st.blocks[ndl..].iter().chain(&st.enter[ndl + 1..=nl]).all(|&x| x == 0), "psi {psi}: {:?} {:?}", st.blocks, st.enter);
+                    } else {
+                        assert_eq!(info.rand, info.gated, "psi {psi}");
+                        entered += info.rand;
+                    }
+                }
+            }
+        }
+    }
+    assert!(past > 0 && entered > 0, "{past} rows passed the deterministic levels, {entered} clusters entered the randomised levels at the cheap costs");
+}
+
+/// The gate decides each index-path cluster on the rows its deterministic levels leave and on what its group's
+/// rotations still cost (`q::RandGate`, `KnnReader::gated`): synth4k's clusters read on the index path at certified
+/// widths (so that the k best, and each cluster's rows past the deterministic levels, do not depend on the gate), with
+/// a stored vector at 1, a row through the randomised levels at 0.5 and their fixed cost set so that the clusters with
+/// the fewest such rows save nothing, and the rotations above what any one cluster saves: a group is rotated only once
+/// the savings its clusters forwent add up (paid down cluster by cluster), and once it is, its clusters enter on their
+/// own rows alone. Every decision is the rule's, replayed from the rows each cluster left.
+#[test]
+fn the_gate_weighs_live_rows_and_pays_the_rotations_down() {
+    let f = fixture();
+    let ix = &f.ix;
+    let (ndl, nl, ng) = (ix.meta.ndl(), ix.meta.nl(), ix.groups.len());
+    // per cluster read, in order: its group, its rows, the rows past its deterministic levels, whether the gate decided
+    // and whether it entered
+    let run = |q: &[f32], rcl: f64, rot: f64| -> Vec<(usize, usize, usize, bool, bool)> {
+        let pr = prep2(ix, q).unit();
+        // groups set up unrotated here, whatever ROTATE_AT_SETUP another test holds
+        for g in 0..ng {
+            let _ = pr.gq[g].set(group_q2r(ix, g, &pr, false));
+        }
+        let mut rd = KnnReader::new(ix, &pr, None, 100, probe_plan(), crate::kernel::Stats::new(nl)).gated(&adaptive::Measured { row_us: [1.0; 4], rcl_us: rcl, rrow_us: 0.5, rot_us: rot, ..fixed_costs() });
+        by_centre(ix, &pr, (0..ix.k()).collect()).into_iter().map(|ci| {
+            let (e, g, r) = (rd.st.enter[ndl], rd.gated_cl, rd.rand_cl);
+            rd.visit(ci, KnnPath::Index);
+            (ix.cl[ci].g, ix.cl[ci].r1 - ix.cl[ci].r0, (rd.st.enter[ndl] - e) as usize, rd.gated_cl > g, rd.rand_cl > r)
+        }).collect()
+    };
+    let (mut paid_down, mut entered_rotated, mut declined_rotated, mut declined_unrotated) = (0, 0, 0, 0);
+    for q in &f.queries {
+        // the rows each cluster leaves, from a run whose gate never enters
+        let mut lives: Vec<usize> = run(q, 0.0, f64::INFINITY).iter().map(|x| x.2).filter(|&l| l > 0).collect();
+        lives.sort_unstable();
+        if lives.len() < 8 {
+            continue;
+        }
+        let rcl = 0.5 * lives[lives.len() / 3] as f64;
+        let rot = 1.5 * (0.5 * lives[lives.len() - 1] as f64 - rcl);
+        let (mut lost, mut rotated) = (vec![0f64; ng], vec![false; ng]);
+        for (g, rows, live, gated, entered) in run(q, rcl, rot) {
+            assert_eq!(gated, live > 0);
+            if live == 0 {
+                continue;
+            }
+            let gate = RandGate { row_us: [1.0; 4], io_us: 0.0, rcl_us: rcl, rrow_us: 0.5, rot_us: if rotated[g] { 0.0 } else { (rot - lost[g]).max(0.0) } };
+            let saving = gate.saving(live, rows);
+            assert_eq!(entered, saving > gate.rot_us, "{live} rows, saving {saving}, rotations {}", gate.rot_us);
+            match (rotated[g], entered) {
+                (false, true) => paid_down += (saving < rot) as usize,
+                (true, true) => entered_rotated += 1,
+                (true, false) => declined_rotated += 1,
+                (false, false) => {
+                    declined_unrotated += (saving > 0.0) as usize;
+                    lost[g] += saving.max(0.0);
+                }
+            }
+            rotated[g] |= entered;
+        }
+    }
+    assert!(paid_down > 0 && entered_rotated > 0 && declined_rotated > 0 && declined_unrotated > 0,
+            "rotations paid down {paid_down}, rotated groups' clusters entered {entered_rotated} and declined {declined_rotated}, saving clusters declined unrotated {declined_unrotated}");
 }
 
 /// The build stores the W2 forms (M and N second moments, gamma at least 0, U above 0 for every cluster with rows); a
@@ -2942,7 +3147,7 @@ fn the_approximate_queries_run_on_a_norm_sorted_index() {
 fn measured_constants_are_cached_and_read_again() {
     let f = fixture();
     let m = adaptive::measure(&f.ix).unwrap();
-    assert!(m.to_kv().lines().count() == 13 && adaptive::Measured::from_kv(&m.to_kv()).unwrap() == m);
+    assert!(m.to_kv().lines().count() == 21 && adaptive::Measured::from_kv(&m.to_kv()).unwrap() == m);
     assert!(m.check().is_ok(), "{m:?}");
     let d = tmp_dir("measured");
     let path = d.join(adaptive::COMPUTE_CACHE);
@@ -2984,7 +3189,7 @@ fn measured_constants_are_cached_and_read_again() {
     let (_, other) = build(dir, &BuildOptions { nusort: true, ..BuildOptions::default() }, &mut |_| {}).unwrap();
     assert_ne!(adaptive::compute_key(&other), key, "a norm-sorted build of the same fit");
     // the rule: direct exactly where dir + row v <= cut + cl + cut_row v, at visible share 1
-    let r = adaptive::Measured { dir_us: 1.0, row_us: [0.1, 0.2, 0.3, 0.4], cl_us: 6.5, cut_row_us: [0.04, 0.05, 0.06, 0.07], cut_us: 0.5, grp_us: 0.0, sig_us: 0.0 };
+    let r = adaptive::Measured { dir_us: 1.0, row_us: [0.1, 0.2, 0.3, 0.4], cl_us: 6.5, cut_row_us: [0.04, 0.05, 0.06, 0.07], cut_us: 0.5, grp_us: 0.0, sig_us: 0.0, rot_us: 0.0, kcl_us: 6.5, kcut_row_us: [0.04, 0.05, 0.06, 0.07], rcl_us: 0.0, rrow_us: 0.0 };
     assert_eq!(r.rule(), Some((100, 0.0)));
     assert_eq!(adaptive::Measured { cut_row_us: [0.2; 4], ..r }.rule(), None);
 }
@@ -3232,7 +3437,7 @@ fn the_constants_change_the_answer_only_through_a_sigma_and_the_moments() {
     let f = fixture();
     let ix = &f.ix;
     let base = fixed_costs();
-    let (a, b) = (adaptive::Adaptive::new(ix, cheap_index(base)).unwrap(), adaptive::Adaptive::new(ix, adaptive::Measured { cl_us: 1e6, ..base }).unwrap());
+    let (a, b) = (adaptive::Adaptive::new(ix, cheap_index(base)).unwrap(), adaptive::Adaptive::new(ix, adaptive::Measured { cl_us: 1e6, kcl_us: 1e6, ..base }).unwrap());
     let (mut both, mut index) = (0, 0);
     for (qi, q) in f.queries.iter().enumerate() {
         for (sname, bm) in &f.sets {
@@ -3272,15 +3477,16 @@ fn the_constants_change_the_answer_only_through_a_sigma_and_the_moments() {
     assert!(both > 0 && index > 0, "{both} probes compared whole, {index} runs with index-path reads compared to the lambdas' parting");
 }
 
-/// A group's rotations wait until one of its clusters first reaches a randomised level, and are then done for every
-/// group set up and not yet rotated: every query answers (scores to the bit) and works (counters, reads, paths,
-/// modelled costs) exactly as when each group is rotated at its setup and each cluster takes its randomised levels'
-/// inputs when opened. On synth4k under every visible set of the fixture: approximate k-NN at every psi with the index
-/// path at its fixed cost and cheap; exact k-NN (seed, threshold sweep on worker threads, the refiner) at k 1, 10 and
-/// 100 and exact threshold queries, under the default plan and the index path's. A read of a randomised level's inputs
-/// before they are in meets NaN bounds or a short weight vector, so it shows here as different work or a panic. Some
-/// approximate queries set up groups whose clusters reach no randomised level and some reach one, so both the rotation
-/// skipped and the rotation done late are compared.
+/// A group's rotations wait until one of its clusters first reaches a randomised level, and are then done for that
+/// group: every query answers (scores to the bit) and works (counters, reads, paths, modelled costs) exactly as when
+/// each group is rotated at its setup and each cluster takes its randomised levels' inputs when opened. On synth4k
+/// under every visible set of the fixture: approximate k-NN at every psi with the index path at its fixed cost (its
+/// randomised levels never pay: groups set up and never rotated) and cheap (they always pay); a k-NN reader through the
+/// randomised levels (knn2_fast's, its 12 clusters of largest centre score on the index path: its groups rotated late);
+/// exact k-NN (seed, threshold sweep on worker threads, the refiner) at k 1, 10 and 100 and exact threshold queries,
+/// under the default plan and the index path's. A read of a randomised level's inputs before they are in meets NaN
+/// bounds or a short weight vector, so it shows here as different work or a panic. Both the rotation skipped and the
+/// rotation done late are compared.
 #[test]
 fn rotations_when_first_read_change_nothing() {
     use std::sync::atomic::Ordering::Relaxed;
@@ -3299,6 +3505,9 @@ fn rotations_when_first_read_change_nothing() {
         (a, run())
     };
     let (mut skipped, mut reached) = (0, 0);
+    // approximate k-NN (its gate keeps every cluster off the randomised levels at the fixed costs and sends each through
+    // them at the cheap ones), and a k-NN reader through the randomised levels (knn2_fast's, here on the index path for
+    // the 12 clusters of largest centre score)
     let ads = [fixed_costs(), cheap_index(fixed_costs())].map(|m| adaptive::Adaptive::new(ix, m).unwrap());
     for (qi, q) in f.queries.iter().enumerate() {
         for (sname, bm) in &f.sets {
@@ -3311,9 +3520,23 @@ fn rotations_when_first_read_change_nothing() {
                     });
                     assert_eq!(a, b, "approximate k-NN, costs {ai}, query {qi}, set {sname}, psi {psi}");
                     if st.groups > 0 {
-                        if st.enter[ndl] > 0 { reached += 1 } else { skipped += 1 }
+                        if st.blocks[ndl..].iter().any(|&b| b > 0) { reached += 1 } else { skipped += 1 }
                     }
                 }
+            }
+            let ((a, _), (b, st)) = both(&|| {
+                let pr = prep2(ix, q).unit();
+                let order = by_centre(ix, &pr, (0..ix.k()).collect());
+                let mut rd = KnnReader::new(ix, &pr, vis.as_ref(), 10, probe_plan(), crate::kernel::Stats::new(ix.meta.nl()));
+                for &ci in order.iter().take(12) {
+                    rd.visit(ci, KnnPath::Index);
+                }
+                let (e, st) = rd.finish();
+                (format!("{} | {}", ents(&e), counts(&st)), st)
+            });
+            assert_eq!(a, b, "k-NN through the randomised levels, query {qi}, set {sname}");
+            if st.groups > 0 {
+                if st.enter[ndl] > 0 { reached += 1 } else { skipped += 1 }
             }
             for (pi, plan) in [Plan::default(), probe_plan()].into_iter().enumerate() {
                 for kk in [1, 10, 100] {
@@ -3341,7 +3564,7 @@ fn rotations_when_first_read_change_nothing() {
 
 /// `m` with the index path and its groups cheap.
 fn cheap_index(m: adaptive::Measured) -> adaptive::Measured {
-    adaptive::Measured { cl_us: 0.01, cut_row_us: [1e-4; 4], cut_us: 1e-4, grp_us: 0.01, ..m }
+    adaptive::Measured { cl_us: 0.01, cut_row_us: [1e-4; 4], cut_us: 1e-4, grp_us: 0.01, rot_us: 0.0, kcl_us: 0.01, kcut_row_us: [1e-4; 4], rcl_us: 0.0, rrow_us: 0.0, ..m }
 }
 
 // ---------------- the score's definition, and checks that hold on any fixture ----------------
@@ -5219,7 +5442,7 @@ fn oracle_c(c: &WidthCall, l: usize) -> f64 {
     let (mut sv, mut rin, mut pend, mut iv) = (State::default(), Vec::new(), Vec::new(), Vec::new());
     let mut cq = open_cluster(ix, ci, c.gq, pr, c.cq.qm as f64, Plan::default(), false);
     cq.ddial = [1.0; NDL_MAX];
-    let mut ro = RunOut { rows_in: &mut rin, pend: &mut pend, iv: Some(&mut iv) };
+    let mut ro = RunOut::new(&mut rin, &mut pend, Some(&mut iv));
     unsafe { run_cluster(ix, ci, pr, c.gq, &mut cq, &cands, f64::NAN, Mode2::Interval(l), false, &mut sv, &mut st, &mut ro) };
     let (mut n, mut sd, mut se, mut sdd, mut sde) = (0f64, 0f64, 0f64, 0f64, 0f64);
     for x in &iv {
@@ -5354,8 +5577,7 @@ fn study_w_principled() {
                                 cll += &format!("{set} {mode} {psi} {qi} {} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {}\n", r.ci, s(r.t - r.mu), s(r.tau[0]), s(r.tau[1.min(ndl - 1)]), r.built[0] / r.tau[0], r.built[1.min(ndl - 1)] / r.tau[1.min(ndl - 1)], r.dial[0], r.dial[1.min(ndl - 1)], r.alr, holds.contains(&r.ci) as u8);
                             }
                             if miss {
-                                let mut pr = prep2(&ix, q).unit();
-                                pr.dial = ad.dial(psi);
+                                let pr = prep2(&ix, q).unit();
                                 for &e in &truth {
                                     let row = ix.row_of_ent(e);
                                     let ci = cl_of(row);
@@ -5377,7 +5599,8 @@ fn study_w_principled() {
                                     let (mut rin, mut pend) = (Vec::new(), Vec::new());
                                     let mut cq = open_cluster(&ix, ci, gq, &pr, qm, plan, plan.int_det);
                                     cq.ddial[..ndl].copy_from_slice(&r.dial[..ndl]);
-                                    let mut ro = RunOut { rows_in: &mut rin, pend: &mut pend, iv: None };
+                                    cq.rand_levels = RandLevels::Never;
+                                    let mut ro = RunOut::new(&mut rin, &mut pend, None);
                                     unsafe { run_cluster(&ix, ci, &pr, gq, &mut cq, &[idx], r.t, Mode2::Thr, false, &mut sv, &mut st, &mut ro) };
                                     let kept = !rin.is_empty() || !pend.is_empty();
                                     let lv = (0..nl).find(|&l| st.dec_out[l] > 0);
@@ -5390,7 +5613,7 @@ fn study_w_principled() {
                                         let mut iv = Vec::new();
                                         let mut cq = open_cluster(&ix, ci, gq, &pr, qm, plan, false);
                                         cq.ddial = [1.0; NDL_MAX];
-                                        let mut ro = RunOut { rows_in: &mut rin, pend: &mut pend, iv: Some(&mut iv) };
+                                        let mut ro = RunOut::new(&mut rin, &mut pend, Some(&mut iv));
                                         unsafe { run_cluster(&ix, ci, &pr, gq, &mut cq, &[idx], f64::NAN, Mode2::Interval(l), false, &mut sv, &mut st, &mut ro) };
                                         *zl = iv.first().map_or(f64::NAN, |x| (sc - (x.1 as f64 + x.2 as f64) / 2.0) / r.tau[l]);
                                     }
@@ -5400,8 +5623,7 @@ fn study_w_principled() {
                             }
                             let (mut pol, mut prl) = (String::new(), String::new());
                             if post.contains(&psi) && vis.is_none() {
-                                let mut pr = prep2(&ix, q).unit();
-                                pr.dial = ad.dial(psi);
+                                let pr = prep2(&ix, q).unit();
                                 let score = |row: usize| unsafe { crate::kernel::dot_f16(&pr.q32, ix.full_row_f16(row)) } as f64;
                                 let mut tv: Vec<f64> = truth.iter().map(|&e| score(ix.row_of_ent(e))).collect();
                                 tv.sort_by(f64::total_cmp);
@@ -5419,7 +5641,7 @@ fn study_w_principled() {
                                         let (mut sv, mut rin, mut pend, mut iv) = (State::default(), Vec::new(), Vec::new(), Vec::new());
                                         let mut cq = open_cluster(&ix, ci, gq, &pr, qm, plan, false);
                                         cq.ddial = [1.0; NDL_MAX];
-                                        let mut ro = RunOut { rows_in: &mut rin, pend: &mut pend, iv: Some(&mut iv) };
+                                        let mut ro = RunOut::new(&mut rin, &mut pend, Some(&mut iv));
                                         unsafe { run_cluster(&ix, ci, &pr, gq, &mut cq, &cands, f64::NAN, Mode2::Interval(l), false, &mut sv, &mut st, &mut ro) };
                                         for x in &iv {
                                             el[x.0 as usize - c.r0] = (x.1 as f64 + x.2 as f64) / 2.0;
@@ -5479,4 +5701,96 @@ fn study_w_principled() {
     }
     WIDTH_HOOK_ON.store(false, Ordering::Relaxed);
     *WIDTH_HOOK.write().unwrap() = None;
+}
+
+/// Study (ignored; run by hand on a fit, rebuilt when stale): the measured constants (`adaptive::measure`) DIAG_REPS (4)
+/// times, one line each. DIAG_DIR, DIAG_BUILD_ONLY (encode and stop).
+#[test]
+#[ignore]
+fn study_measure_repeat() {
+    let env = |k: &str| std::env::var(k).ok();
+    let dir = env("DIAG_DIR").unwrap();
+    let mut log = |s: String| eprintln!("{s}");
+    let (_, ix) = match open(&dir, &OpenOptions::default(), &mut log) {
+        Ok(x) => x,
+        Err(e) => {
+            eprintln!("{e}");
+            rebuild(&dir, &BuildOptions::default(), &mut log).unwrap()
+        }
+    };
+    if env("DIAG_BUILD_ONLY").is_some() {
+        return;
+    }
+    for rep in 0..env("DIAG_REPS").map_or(4, |s| s.parse().unwrap()) {
+        let t = std::time::Instant::now();
+        let m = adaptive::measure(&ix).unwrap();
+        eprintln!("measure rep {rep} ({:.1}s): {}", t.elapsed().as_secs_f64(), m.to_kv().trim().replace('\n', " "));
+    }
+}
+
+/// Study (ignored; run by hand on a built index, one thread): approximate k-NN timed under the index's measured
+/// constants and under the same constants with the randomised levels free (`rcl_us`, `rrow_us`, `rot_us` 0: every
+/// cluster with rows past its deterministic levels reads them), interleaved per query (3 timed repetitions, the median),
+/// for whether the gate's choice is the faster one. Per (set, psi, arm): recall@k, the median query time, clusters
+/// gated and read through the randomised levels, stored vectors. DIAG_DIR, DIAG_PREP, DIAG_COSTS, DIAG_SETS (none),
+/// DIAG_PSIS (4,5,6), DIAG_K (10), DIAG_NQ (100).
+#[test]
+#[ignore]
+fn study_gate_force() {
+    let env = |k: &str| std::env::var(k).ok();
+    let dir = env("DIAG_DIR").unwrap();
+    let prep = env("DIAG_PREP").unwrap();
+    let (_, ix) = open(&dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+    let m = adaptive::Measured::from_kv(&std::fs::read_to_string(env("DIAG_COSTS").unwrap()).unwrap()).unwrap();
+    let free = adaptive::Measured { rcl_us: 0.0, rrow_us: 0.0, rot_us: 0.0, ..m };
+    let arms = [("gate", adaptive::Adaptive::new(&ix, m).unwrap()), ("forced", adaptive::Adaptive::new(&ix, free).unwrap())];
+    let kk: usize = env("DIAG_K").map_or(10, |s| s.parse().unwrap());
+    let psis: Vec<f64> = env("DIAG_PSIS").unwrap_or("4,5,6".into()).split(',').map(|s| s.parse().unwrap()).collect();
+    let n = ix.n();
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qs, d) = qn.rows_f32("queries").unwrap();
+    let nq = (qs.len() / d).min(env("DIAG_NQ").map_or(100, |s| s.parse().unwrap()));
+    let qsp: Vec<Vec<f32>> = (0..nq).map(|i| { let mut v = vec![0f32; n]; v[..d].copy_from_slice(&qs[i * d..(i + 1) * d]); v }).collect();
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+    pool.install(|| {
+        for set in env("DIAG_SETS").unwrap_or("none".into()).split(',') {
+            let bm: Option<RoaringBitmap> = (set != "none").then(|| crate::util::read_npy(&format!("{prep}/vis_{set}.npy")).i32s().into_iter().map(|x| x as u32).collect());
+            let vis = bm.as_ref().map(|b| Vis2::new(&ix, b));
+            let on = crate::util::read_npy(&if set == "none" { format!("{prep}/order.npy") } else { format!("{prep}/order_{set}.npy") });
+            let (ow, ord) = (on.shape[1], on.i32s());
+            for &psi in &psis {
+                let mut res = vec![(Vec::new(), 0f64, 0f64, 0f64, 0f64); 2];
+                for (qi, q) in qsp.iter().enumerate() {
+                    let truth: std::collections::HashSet<u32> = ord[qi * ow..qi * ow + kk].iter().map(|&e| e as u32).collect();
+                    let mut ts = [Vec::new(), Vec::new()];
+                    for rep in 0..4 {
+                        for a in [qi % 2, 1 - qi % 2] {
+                            let t0 = std::time::Instant::now();
+                            let (o, info) = arms[a].1.knn(&ix, q, kk, vis.as_ref(), psi, Plan::default());
+                            let us = t0.elapsed().as_secs_f64() * 1e6;
+                            if rep == 0 {
+                                res[a].1 += o.ents.iter().filter(|x| truth.contains(&x.1)).count() as f64 / kk as f64;
+                                res[a].2 += info.gated as f64;
+                                res[a].3 += info.rand as f64;
+                                res[a].4 += o.st.full_reads as f64;
+                            } else {
+                                ts[a].push(us);
+                            }
+                        }
+                    }
+                    for a in 0..2 {
+                        ts[a].sort_by(f64::total_cmp);
+                        res[a].0.push(ts[a][1]);
+                    }
+                }
+                for a in 0..2 {
+                    let (t, rec, g, r, f) = &mut res[a];
+                    t.sort_by(f64::total_cmp);
+                    let nqf = nq as f64;
+                    eprintln!("{set:<10} k {kk} psi {psi} {:<6}: recall {:.3} median {:.0} us mean {:.0} us gated {:.1} rand {:.1} stored {:.0}",
+                              arms[a].0, *rec / nqf, t[t.len() / 2], t.iter().sum::<f64>() / nqf, *g / nqf, *r / nqf, *f / nqf);
+                }
+            }
+        }
+    });
 }

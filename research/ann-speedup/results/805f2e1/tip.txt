@@ -1,0 +1,1 @@
+tip 805f2e1 v2: the randomised levels' constants timed on the clusters a query sends through them, fitted in microseconds

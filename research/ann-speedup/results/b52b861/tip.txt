@@ -1,0 +1,1 @@
+tip b52b861 run2: gsetup's rotation check reads each group's rotations on its own, as get_rot now rotates

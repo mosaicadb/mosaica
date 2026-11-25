@@ -17,3 +17,4 @@ matrixmultiply.workspace = true
 rand.workspace = true
 rand_chacha.workspace = true
 serde_json.workspace = true
+libc.workspace = true
