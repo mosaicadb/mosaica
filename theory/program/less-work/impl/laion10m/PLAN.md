@@ -45,6 +45,13 @@ fault counts; `WARM=1 run5m.sh time ...`) stays only as the fallback if the self
 missing. Stage V (the glove re-order check, section 3.4) still decides between three shared arms timed together
 (preferred) and native arms timed in pairs (37 vs 19, 37 vs 10).
 
+**Prep done** (25 Nov, 23:09–23:42, `run5m.sh prep` under `heavy`, 1,989 s): `prep/laion5m/` with corpus.npy
+(4,823,354 × 512 f16, 4.94 GB), q_text / q_image (1,000 each), qtrain_text (20,000) / qtrain_image (2,000), truth
+for q_* and the first 2,000 of each training sample; τ₁₀ mean 0.338 text, 0.812 image. Checks: truth ids in range and
+scores sorted; a full scan for 2 text + 2 image queries gives the same top 10 [checked]. The downloads (9 parts,
+100–360 s each, far below the 100 MB/s seen earlier) were most of the time under the lock; next time download the
+parts first, outside the lock (+9 GB for a moment, or one part ahead). Free disk after: 23 GB (others' files moved too).
+
 **Coordinator's alternative, kept open**: deterministic counts (groups set up, clusters opened) could still be taken
 at 9.65M later, one arm at a time, since counts are not I/O-sensitive; not planned now.
 
