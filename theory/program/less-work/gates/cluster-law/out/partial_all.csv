@@ -1,0 +1,82 @@
+dataset,kind,pc,seed,method,config,chosen_on,recall,rows,clusters,centres,base_rows,base_recall,removed_share,removed_at_gamma5,loss_at_gamma5,queries
+yahoo,item,2000,0,keyshell_exact,psi=4,train,0.9,9951.033384615386,,2712,,,,,,yahoo item
+yahoo,item,2000,0,keyshell_exact,psi=4,test,0.9,9951.033384615386,,2712,,,,,,yahoo item
+yahoo,item,2000,0,keyshell_exact,psi=4,train,0.95,18813.032142857137,,2712,,,,,,yahoo item
+yahoo,item,2000,0,keyshell_exact,psi=4,test,0.95,18813.032142857137,,2712,,,,,,yahoo item
+yahoo,item,2000,0,keyshell_exact,psi=5,train,0.99,59234.2935,,2712,,,,,,yahoo item
+yahoo,item,2000,0,keyshell_exact,psi=5,test,0.99,59234.2935,,2712,,,,,,yahoo item
+yahoo,item,2000,0,law_global[key],,train,0.9,11362.04820253165,6.846569620253168,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[key],,test,0.9,11362.04820253165,6.846569620253168,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[key],,train,0.95,20609.11080487804,12.625439024390236,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[key],,test,0.95,20609.11080487804,12.625439024390236,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[key],,train,0.99,62762.05741176464,45.71752941176465,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[key],,test,0.99,62762.05741176464,45.71752941176465,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[p16],,train,0.9,698.0345803571433,11.27896428571429,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[p16],,test,0.9,698.0345803571433,11.27896428571429,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[p16],,train,0.95,1545.791904761904,18.093841269841263,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[p16],,test,0.95,1545.791904761904,18.093841269841263,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[p16],,train,0.99,7463.935499999989,49.38641666666662,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[p16],,test,0.99,7463.935499999989,49.38641666666662,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[qmetric],,train,0.9,11541.910133333336,29.12991282051282,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[qmetric],,test,0.9,11541.910133333336,29.12991282051282,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[qmetric],,train,0.95,19977.67024999999,47.529024999999976,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[qmetric],,test,0.95,19977.67024999999,47.529024999999976,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[qmetric],,train,0.99,57885.92830769234,108.92107692307698,339,,,,,,yahoo item
+yahoo,item,2000,0,law_global[qmetric],,test,0.99,57885.92830769234,108.92107692307698,339,,,,,,yahoo item
+yahoo,item,2000,0,law_inorder[key],"R=0,gamma=5.0",train,0.9,11928.165680000004,6.686666666666669,339,,,,,,yahoo item
+yahoo,item,2000,0,law_inorder[key],"R=0,gamma=5.0",test,0.9,11928.165680000004,6.686666666666669,339,,,,,,yahoo item
+yahoo,item,2000,0,law_inorder[key],"R=0,gamma=5.0",train,0.95,20247.002448275845,13.827586206896534,339,,,,,,yahoo item
+yahoo,item,2000,0,law_inorder[key],"R=0,gamma=5.0",test,0.95,20247.002448275845,13.827586206896534,339,,,,,,yahoo item
+yahoo,item,2000,0,law_inorder[p16],"R=0,gamma=4.0",train,0.9,1169.8864,8.585714285714284,339,,,,,,yahoo item
+yahoo,item,2000,0,law_inorder[p16],"R=0,gamma=4.0",test,0.9,1169.8864,8.585714285714284,339,,,,,,yahoo item
+yahoo,item,2000,0,law_inorder[p16],"R=0,gamma=5.0",train,0.95,3356.2009999999987,13.833333333333314,339,,,,,,yahoo item
+yahoo,item,2000,0,law_inorder[p16],"R=0,gamma=5.0",test,0.95,3356.2009999999987,13.833333333333314,339,,,,,,yahoo item
+yahoo,item,2000,0,law_inorder[qmetric],"R=1,gamma=4.0",train,0.9,10778.43262962963,11.037037037037036,339,,,,,,yahoo item
+yahoo,item,2000,0,law_inorder[qmetric],"R=0,gamma=4.0",test,0.9,10776.796629629627,11.037037037037036,339,,,,,,yahoo item
+yahoo,item,2000,0,law_inorder[qmetric],"R=0,gamma=5.0",train,0.95,20741.374133333324,13.766666666666657,339,,,,,,yahoo item
+yahoo,item,2000,0,law_inorder[qmetric],"R=0,gamma=5.0",test,0.95,20741.374133333324,13.766666666666657,339,,,,,,yahoo item
+yahoo,item,2000,0,outer_f[key],"R=5,f=0.5",train,0.9,13100.205552631582,7.855263157894739,339,,,,,,yahoo item
+yahoo,item,2000,0,outer_f[key],"R=5,f=0.6",test,0.9,13049.305,7.333333333333333,339,,,,,,yahoo item
+yahoo,item,2000,0,outer_f[key],"R=10,f=0.4",train,0.95,23721.87154545453,14.454545454545435,339,,,,,,yahoo item
+yahoo,item,2000,0,outer_f[key],"R=10,f=0.25",test,0.95,23438.254888888856,16.555555555555486,339,,,,,,yahoo item
+yahoo,item,2000,0,outer_f[key],"R=20,f=0.75",train,0.99,84967.17050000001,50.5,339,,,,,,yahoo item
+yahoo,item,2000,0,outer_f[key],"R=20,f=0.6",test,0.99,81292.391,55.0,339,,,,,,yahoo item
+yahoo,item,2000,0,outer_f[qmetric],"R=5,f=0.4",train,0.9,13161.534035714289,8.660714285714286,339,,,,,,yahoo item
+yahoo,item,2000,0,outer_f[qmetric],"R=5,f=0.6",test,0.9,12889.545400000005,7.200000000000003,339,,,,,,yahoo item
+yahoo,item,2000,0,outer_f[qmetric],"R=5,f=0.6",train,0.95,29630.992357142823,21.35714285714283,339,,,,,,yahoo item
+yahoo,item,2000,0,outer_f[qmetric],"R=10,f=0.4",test,0.95,23327.77066666667,13.952380952380958,339,,,,,,yahoo item
+yahoo,item,2000,0,outer_f[qmetric],"R=20,f=0.6",train,0.99,86878.66925,59.75,339,,,,,,yahoo item
+yahoo,item,2000,0,outer_f[qmetric],"R=20,f=0.75",test,0.99,86199.52466666666,51.333333333333336,339,,,,,,yahoo item
+yahoo,item,2000,0,shells8[key],psi=2.5,train,0.9,12827.148000000005,8.914520000000003,339,,,,,,yahoo item
+yahoo,item,2000,0,shells8[key],psi=2.5,test,0.9,12827.148000000005,8.914520000000003,339,,,,,,yahoo item
+yahoo,item,2000,0,shells8[key],psi=3,train,0.95,22589.857,15.912,339,,,,,,yahoo item
+yahoo,item,2000,0,shells8[key],psi=3,test,0.95,22589.857,15.912,339,,,,,,yahoo item
+yahoo,item,2000,0,shells8[key],psi=3,train,0.99,79594.009,53.173,339,,,,,,yahoo item
+yahoo,item,2000,0,shells8[key],psi=4,test,0.99,74896.167,52.787,339,,,,,,yahoo item
+yahoo,item,2000,0,shells8[qmetric],psi=2.5,train,0.9,12725.522,11.73,339,,,,,,yahoo item
+yahoo,item,2000,0,shells8[qmetric],psi=2,test,0.9,12673.202272727276,10.702727272727277,339,,,,,,yahoo item
+yahoo,item,2000,0,shells8[qmetric],psi=2.5,train,0.95,23221.035749999992,20.443249999999995,339,,,,,,yahoo item
+yahoo,item,2000,0,shells8[qmetric],psi=2.5,test,0.95,23221.035749999992,20.443249999999995,339,,,,,,yahoo item
+yahoo,item,2000,0,shells8[qmetric],psi=3,train,0.99,81567.333,70.504,339,,,,,,yahoo item
+yahoo,item,2000,0,shells8[qmetric],psi=2.5,test,0.99,81233.363,66.464,339,,,,,,yahoo item
+yahoo,item,2000,0,whole,,train,0.9,13270.76784615385,6.5128205128205146,339,,,,,,yahoo item
+yahoo,item,2000,0,whole,,test,0.9,13270.76784615385,6.5128205128205146,339,,,,,,yahoo item
+yahoo,item,2000,0,whole,,train,0.95,24935.9064,12.4,339,,,,,,yahoo item
+yahoo,item,2000,0,whole,,test,0.95,24935.9064,12.4,339,,,,,,yahoo item
+yahoo,item,2000,0,whole,,train,0.99,97024.772,49.0,339,,,,,,yahoo item
+yahoo,item,2000,0,whole,,test,0.99,97024.772,49.0,339,,,,,,yahoo item
+yahoo,item,2000,0,whole_global[normal],,train,0.9,10590.968272727272,5.258870129870129,339,,,,,,yahoo item
+yahoo,item,2000,0,whole_global[normal],,test,0.9,10590.968272727272,5.258870129870129,339,,,,,,yahoo item
+yahoo,item,2000,0,whole_global[normal],,train,0.95,19355.70699999998,9.76949999999999,339,,,,,,yahoo item
+yahoo,item,2000,0,whole_global[normal],,test,0.95,19355.70699999998,9.76949999999999,339,,,,,,yahoo item
+yahoo,item,2000,0,whole_global[normal],,train,0.99,60563.03,30.910666666666668,339,,,,,,yahoo item
+yahoo,item,2000,0,whole_global[normal],,test,0.99,60563.03,30.910666666666668,339,,,,,,yahoo item
+yahoo,item,2000,0,replayB_keyrange[key],"m=7,gamma=5.0",test (grid point losing <= 0.5 pt),0.9,12399.273,7.0,339,14262.524,0.9076,0.1306396399403079,0.1306396399403079,0.0029,yahoo item
+yahoo,item,2000,0,replayB_keyrange[qmetric],"m=7,gamma=5.0",test (grid point losing <= 0.5 pt),0.9,12680.751,7.0,339,14262.524,0.9076,0.1109041429132738,0.1109041429132738,0.0027999999999999,yahoo item
+yahoo,item,2000,0,replayB_keyrange[p16],"m=7,gamma=5.0",test (grid point losing <= 0.5 pt),0.9,2722.657,7.0,339,14262.524,0.9076,0.8091041249080457,0.8091041249080457,0.0032999999999999,yahoo item
+yahoo,item,2000,0,replayB_keyrange[key],"m=13,gamma=inf",test (grid point losing <= 0.5 pt),0.95,26110.323,13.0,339,26110.323,0.953,0.0,0.2535754153634943,0.0053999999999999,yahoo item
+yahoo,item,2000,0,replayB_keyrange[qmetric],"m=13,gamma=inf",test (grid point losing <= 0.5 pt),0.95,26110.323,13.0,339,26110.323,0.953,0.0,0.2340384682334263,0.0052999999999999,yahoo item
+yahoo,item,2000,0,replayB_keyrange[p16],"m=13,gamma=inf",test (grid point losing <= 0.5 pt),0.95,26110.323,13.0,339,26110.323,0.953,0.0,0.8732887754778063,0.0054999999999999,yahoo item
+yahoo,item,2000,0,replayB_keyrange[key],"m=49,gamma=inf",test (grid point losing <= 0.5 pt),0.99,97024.772,49.0,339,97024.772,0.99,0.0,0.6597228386169256,0.0138,yahoo item
+yahoo,item,2000,0,replayB_keyrange[qmetric],"m=49,gamma=inf",test (grid point losing <= 0.5 pt),0.99,97024.772,49.0,339,97024.772,0.99,0.0,0.6354529439141583,0.012,yahoo item
+yahoo,item,2000,0,replayB_keyrange[p16],"m=49,gamma=inf",test (grid point losing <= 0.5 pt),0.99,97024.772,49.0,339,97024.772,0.99,0.0,0.9581073068638596,0.0119,yahoo item

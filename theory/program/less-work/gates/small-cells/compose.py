@@ -159,7 +159,6 @@ for rname, Rm in (("opq", R), ("pca", R_pca), ("rand", R_rand)):
     systems.append(dict(sys="imi", cfg=f"{rname}_{Kh}x{Kh}", R=Rm, A=A, B=B, Kh=Kh, ncells=Kh * Kh, scored=2 * Kh,
                         bytes_row=2 * Kh * h / N))
 log("imi fitted", Kh)
-del Xs, Rs
 
 
 def assign_sys(s, X, c):

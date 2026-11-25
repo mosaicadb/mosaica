@@ -21,7 +21,7 @@ MU, SD = D["MU"].astype(np.float64), D["SD"].astype(np.float64)
 rank = D["rank"]; hist = D["hist"]; pe = D["pair_exc"]; TOP = D["top10"]
 PSIS = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8]
 J = min(K, 450)
-THETAS = np.exp(np.linspace(np.log(1e-4), np.log(30), 90))
+THETAS = np.exp(np.linspace(np.log(1e-9), np.log(30), 160))
 lnc = np.log(nc)
 out, cal = [], []
 
@@ -103,6 +103,26 @@ for kind in kinds:
             if j % 1 == 0:
                 above[:, j] = ((top >= that[:, j][:, None, None]).sum(2) * ~rd).sum(1)
         unread_nb = K_ANS - cumfound
+        # the laws' calibration per unread cluster, as the stop sees it: after j = 5, 10, 20, 40 clusters, every unread
+        # cluster binned by zeta_c(t^); realised rows above t^ (capped at 10) against each law's n_c F-bar_c (test only)
+        if role == "test":
+            zrows = []
+            for j in (4, 9, 19, 39):
+                rdj = np.zeros((nq, K), bool)
+                np.put_along_axis(rdj, order[:, :j + 1], True, 1)
+                z = (that[:, j][:, None] - mu) / sg
+                real = (top >= that[:, j][:, None, None]).sum(2)
+                for lname in ("normal", "common", "mix_key", "scale_fit", "nonpar_fit"):
+                    pred = np.exp(laws[lname].logsf(z)) * nc[None, :]
+                    for lo, hi in ((1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 8), (8, 99)):
+                        mm = (~rdj) & (z >= lo) & (z < hi)
+                        if mm.sum() == 0:
+                            continue
+                        zrows.append(dict(dataset=name, kind=kind, pc=pc, seed=seed, step=j + 1, law=lname,
+                                          zeta_lo=lo, zeta_hi=hi, clusters=int(mm.sum()),
+                                          pred=float(pred[mm].sum()), real=float(real[mm].sum())))
+            with open(f"{HERE}/out/zcal_{name}_{kind}_pc{pc}_s{seed}.csv", "w", newline="") as fh:
+                w = csv.DictWriter(fh, list(zrows[0])); w.writeheader(); w.writerows(zrows)
         # fixed count and oracle stops for this order (test only)
         if role == "test":
             rw, rec = np.concatenate([[0], cumrows.mean(0)]), np.concatenate([[0], cumfound.mean(0) / K_ANS])
@@ -117,12 +137,26 @@ for kind in kinds:
                 x, cl_ = qstop_each(order, found, nc, r)
                 out.append(dict(dataset=name, kind=kind, pc=pc, seed=seed, psi=psi, stop="each query >= r",
                                 law="", recall=r, rows=x, clusters=cl_, centres=K))
-        for ln_, law in laws.items():
+        # the built stop, idealised (every unread cluster priced): stop when no unread cluster has mu_c + psi sig_c >= t^,
+        # i.e. when min over unread of zeta_c(t^) >= psi; carried on the same theta grid as exp(-min zeta)
+        mz = np.zeros((nq, J))
+        rd2 = np.zeros((nq, K), bool)
+        for j in range(J):
+            rd2[ar, order[:, j]] = True
+            z = (that[:, j][:, None] - mu) / sg
+            z[rd2] = np.inf
+            mz[:, j] = z.min(1)
+        for ln_, law in list(laws.items()) + [("oracle_pairs", None), ("built_psi", None)]:
+            if ln_ == "oracle_pairs":          # a perfect within-cluster law: the realised rows above t^ in unread clusters
+                Mh = above.copy()
+            elif ln_ == "built_psi":
+                Mh = np.exp(-np.minimum(mz, 700))
             # M^_j, non-increasing in j; recomputed fully where t^ changed, else the newly read cluster subtracted
-            Mh = np.zeros((nq, J))
             rd = np.zeros((nq, K), bool)
             cur = np.zeros(nq); tprev = np.full(nq, np.nan)
-            for j in range(J):
+            if law is not None:
+                Mh = np.zeros((nq, J))
+            for j in (range(J) if law is not None else []):
                 rd[ar, order[:, j]] = True
                 t = that[:, j]
                 ch = ~(t == tprev)
@@ -166,7 +200,7 @@ for kind in kinds:
             # calibration by decile of M^ over (query, step) pairs with 0.01 <= M^ <= 10
             sel = (Mh >= 0.01) & (Mh <= 10)
             pm, ra, ru = Mh[sel], above[sel], unread_nb[sel]
-            if len(pm) > 100:
+            if len(pm) > 100 and ln_ != "built_psi":
                 qe = np.quantile(pm, np.linspace(0, 1, 11))
                 b = np.clip(np.searchsorted(qe, pm, side="right") - 1, 0, 9)
                 for d in range(10):

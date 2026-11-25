@@ -158,6 +158,12 @@ for kind in kinds:
         clg = np.array([(zc <= g).sum(1).mean() for g in grid])
         res[(role, "whole_global[normal]", "")] = {r: (at_xy(rowsg, recg, r), np.interp(at_xy(rowsg, recg, r), rowsg, clg))
                                                    for r in RECALLS}
+        # the whole-cluster counterpart of law_inorder: first m clusters, each read whole iff zeta_c <= gamma
+        zord = np.take_along_axis(zc, order, 1)
+        for gam in list(np.arange(0, 8.01, 0.5)) + [np.inf]:
+            ok = nbz <= gam
+            rw, rec = curve_from(p2[ok], np.where(zord <= gam, ncord, 0), nq, K)
+            res[(role, "whole_inorder[normal]", f"gamma={gam}")] = {r: at(rw, rec, r) for r in RECALLS}
         log(kind, role, "done")
     methods = sorted({mm for (_, mm, _) in res})
     for meth in methods:
@@ -187,12 +193,16 @@ for kind in kinds:
             for k_ in range(len(GGRID)):
                 rows_k.append(np.take_along_axis(D["gcount"][gi, m, :, k_].astype(np.int64), order[:, :mfix], 1).sum(1).mean())
                 rec_k.append(((p2 < mfix) & (g2 <= GGRID[k_])).sum() / (nq * K_ANS))
-            target = base_rec - 0.005
-            rr = np.interp(target, rec_k, rows_k) if rec_k[-1] >= target else np.nan
+            # the grid point that removes most rows while losing at most 0.5 points (none: nothing removed)
+            ok = [k_ for k_ in range(len(GGRID)) if rec_k[k_] >= base_rec - 0.005]
+            kb = min(ok, key=lambda k_: rows_k[k_]) if ok else None
+            rr = rows_k[kb] if ok else base_rows
             out.append(dict(dataset=name, kind=kind, pc=pc, seed=seed, method=f"replayB_keyrange[{gv}]",
-                            config=f"m={mfix}", chosen_on="test (dial matched to -0.5 pt)", recall=r,
+                            config=f"m={mfix},gamma={GGRID[kb] if ok else 'inf'}",
+                            chosen_on="test (grid point losing <= 0.5 pt)", recall=r,
                             rows=rr, clusters=mfix, centres=K, base_rows=base_rows, base_recall=base_rec,
-                            removed_share=1 - rr / base_rows if not np.isnan(rr) else np.nan))
+                            removed_share=1 - rr / base_rows,
+                            removed_at_gamma5=1 - rows_k[-1] / base_rows, loss_at_gamma5=base_rec - rec_k[-1]))
 
 with open(f"{HERE}/out/partial_{name}_pc{pc}_s{seed}.csv", "w", newline="") as fh:
     keys = []

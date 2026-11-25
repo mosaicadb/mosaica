@@ -57,25 +57,25 @@ class Law:
         if self.kind in ("normal", "common"):
             return self._base(zeta)
         if self.kind == "mix":
-            nu = self.nu16 if cols is None else self.nu16[cols]
-            return lse_mean(np.stack([self._base(zeta / nu[None, ..., j]) for j in range(nu.shape[-1])]))
+            nu = self.nu16[None, :, :] if cols is None else self.nu16[cols]     # (1, K, 16) or cols.shape + (16,)
+            return lse_mean(np.stack([self._base(zeta / nu[..., j]) for j in range(nu.shape[-1])]))
         if self.kind == "scale":
             a = self.a_c if cols is None else self.a_c[cols]
             return self._base(zeta / a)
         if self.kind == "nonpar":
-            cl = self.cl if cols is None else self.cl[cols]        # (K', len(TS)) log tail at TS
+            cl = self.cl[None, :, :] if cols is None else self.cl[cols]     # (1, K, len(TS)) log tail at TS
             zz = np.asarray(TS, np.float64)
             base = self._base(zeta)
             corr = np.zeros_like(zeta)
             # log ratio of the cluster's tail to the common one, interpolated in z, held constant outside [2, 6]
-            ratio = cl - self.base.logsf(zz)[None, :]
+            ratio = cl - self.base.logsf(zz)
             for i in range(len(TS) - 1):
                 lo, hi = zz[i], zz[i + 1]
                 w = np.clip((zeta - lo) / (hi - lo), 0, 1)
                 seg = (zeta >= lo) & ((zeta < hi) | (i == len(TS) - 2))
-                corr = np.where(seg, ratio[None, :, i] * (1 - w) + ratio[None, :, i + 1] * w, corr)
-            corr = np.where(zeta < zz[0], ratio[None, :, 0] * np.clip(zeta - zz[0] + 1, 0, 1), corr)
-            corr = np.where(zeta >= zz[-1], ratio[None, :, -1], corr)
+                corr = np.where(seg, ratio[..., i] * (1 - w) + ratio[..., i + 1] * w, corr)
+            corr = np.where(zeta < zz[0], ratio[..., 0] * np.clip(zeta - zz[0] + 1, 0, 1), corr)
+            corr = np.where(zeta >= zz[-1], ratio[..., -1], corr)
             return np.minimum(base + corr, 0.0)
         raise ValueError(self.kind)
 

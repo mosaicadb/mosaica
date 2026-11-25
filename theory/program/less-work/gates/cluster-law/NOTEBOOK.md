@@ -61,3 +61,34 @@ Two things in the notes fix what a better law can do before anything is run:
   (‖x − m_c‖² = 1 + ‖m_c‖² − 2x·m_c, nearly a function of â) are free; `qmetric` (υ) needs one stored scalar per row
   computed at build with Σ_Q from training queries, and to be usable as a range the rows sorted by it instead of the
   key; `p16` needs 16 coordinates of the row (upper reference only).
+
+**00:00. `pass.py yahoo 2000 0`** (232 s alone; 9 min for seed 1 while sharing the core). The test-set μ_c and σ_c
+agree with gate A's to 6e-8 and 1.5e-7; the training pseudo-queries differ by up to 2e-3 in σ_c because their own row
+is now removed from their cluster (intended). The chain of the remaining 2,000-row passes runs in the background
+(`chain_pass.sh`).
+
+**First look, yahoo seed 0** (`shape.py`, `orders.py`, `stops.py`, `partial.py`):
+
+- The pooled law of z is heavy-tailed everywhere, also in clusters ranked beyond 100: decay between 3 and 6 spreads
+  1.88 (best ten clusters), 1.99 (ranks 11–100), 1.88 (101+), as A2.4 recorded (1.96–1.98). P(z ≥ 5) is 230 to 350
+  times the normal's.
+- Re-standardising by any per-row scale changes nothing: key 2.02, residual norm 2.08, υ 1.99, and even the upper
+  reference with 16 coordinates of the row (p16) 1.75. Conjecture 1.3's bar is 3.5, its death line 2.8. So on yahoo the
+  tail is not a scale mixture over rows.
+- Neighbours outside the first cluster: 28% in the outer key quartile (03's bar 50%, dead below 35%); median scale
+  quantile 0.54 (06's kill line 0.6). But the stragglers (clusters ranked 11+, 6% of answers) are 53% in the outer
+  key quartile, median 0.77.
+- Between clusters the tail differs (sd of ln P(z ≥ 4) about 0.22 beyond Poisson noise) and a per-cluster scale on one
+  shape explains 79% of that at z = 4 and 53% at z = 5; but between clusters is only 6% to 8% of the variance of a
+  pair's tail count. The tail is mostly a property of the (query, cluster) pair.
+- Order: every law within 0.98 to 1.02 of the normal-law order. Stop: the normal-law stop reads what a fixed count
+  reads; laws with the heavy common tail read 1.4 to 1.5 times more at 0.9 and 0.95; the common law over-predicts the
+  rows above t̂ in unread clusters 2 to 4 times (the selection that §8.3 / A2.5 recorded).
+- Bugs on the way: the laws' per-column evaluation (`cols=`) broadcast wrongly for the mixture and non-parametric laws
+  (crash in `stops.py`, fixed; `orders.py` does not use it, so its first output stands); the θ grid stopped at 1e-4,
+  too high for the normal law to reach recall 0.99 (widened to 1e-9); replay B's interpolation to "−0.5 points" fell
+  off the γ grid (now reports the best grid point within 0.5 points, and what γ = 5 removes and costs).
+- Added `tailsrc.py` (seed 0): z standardised within 8 key shells, within gate A's 16 k-means sub-cells, after the
+  top-64 principal directions as location, and with each query's 100 nearest rows removed, to locate the tail if it is
+  not radial. Added a perfect-law stop (`oracle_pairs`: the realised rows above t̂ in unread clusters) as the ceiling for
+  any stop of this form.
