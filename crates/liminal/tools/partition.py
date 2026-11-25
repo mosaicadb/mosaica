@@ -7,8 +7,8 @@
 #        [--sample-per-centre 200] [--cell-sample 1000] [--niter 20] [--seed S]
 #   VECTORS.npy: N x n0, float16/32/64; row i is entity i.
 #   --cells C: coarse cells (default 1: one cell, one k-means over a sample of the whole set).
-#   --per-cluster: by-n (default): research/levels-clusters' rule, 2,000 items per cluster up to 2M items, doubling for
-#     each 4x N (tools/rules.py `per_cluster`, shared with fit.py); or items per cluster on average (1,000 before).
+#   --per-cluster: by-n (default): max(1000, isqrt(N)) items per cluster (tools/rules.py `per_cluster`, shared with
+#     fit.py); or items per cluster on average.
 #   --cross T: each row is assigned to its nearest fine centre among those of its cell's T nearest cells (default 1;
 #     T >= C is exact assignment over all centres). A row whose centre lies in another cell moves to that cell.
 # Writes to OUTDIR, per cell c: cell{c}.f16 (unit rows, float16, zero-padded to n, a multiple of 32), cell{c}.ids

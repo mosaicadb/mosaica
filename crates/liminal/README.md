@@ -54,8 +54,8 @@ In the library these are `v2::create(vectors, dir, &BuildOptions, log)`, `v2::op
 `v2::rebuild(dir, &BuildOptions, log)`; `v2::build` encodes in memory and saves nothing (`--in-memory`).
 
 The build flags are the fields of `v2::BuildOptions`. The partition and the fit, given to `create` only (a rebuild
-re-encodes the fit as it is): `--per-cluster by-n|M` (items per cluster; default by-n, 2,000 up to 2M items, doubling
-for each 4x N), `--groups by-n|by-k8|G` (default by-n), `--basis dual|pca` (default dual), `--query-sample QUERIES.npy`,
+re-encodes the fit as it is): `--per-cluster by-n|M` (items per cluster; default by-n, max(1000, isqrt(N))),
+`--groups by-n|by-k8|G` (default by-n), `--basis dual|pca` (default dual), `--query-sample QUERIES.npy`,
 `--cert-time SECONDS` (the time the fit may spend certifying a layout the table lacks; default 600; 0: no certificate,
 the build then uses larger closed-form constants). The support table's anchors, to `create` or a rebuild (which builds with them and writes them
 into the fit as it installs the index): `--anchors A` (from the centres; default 1,024), `--text-anchors PROMPTS.npy`,
@@ -86,8 +86,8 @@ a second directory (`cp -al DIR DIR2`) and rebuild that one. Other `encoded*` di
 python3 -I tools/fit.py VECTORS.npy INDEX [--metric angular] [--per-cluster M]   # N x n floats; row i is entity i
 ```
 
-Both normalise (angular), zero-pad to a multiple of 32 dimensions, cluster (by default 2,000 items per cluster up to 2M
-items, doubling for each 4x N; `--per-cluster M` for about M; 8-bit centres), group the clusters (by default at most 64
+Both normalise (angular), zero-pad to a multiple of 32 dimensions, cluster (by default max(1000, isqrt(N)) items per
+cluster; `--per-cluster M` for about M; 8-bit centres), group the clusters (by default at most 64
 groups and 20 n items per group; `--groups by-k8` also at most 8 clusters per group on average) with a basis per group
 (by default the dual pair of the query and residual covariances; `--basis pca`: the residuals' PCA basis), and write the data-only `H25` profile (`profile.npy`), the level schedule and the randomised
 blocks (`meta.json`). The fit's deterministic levels end at 4 / 8 / 12 / 16 / 24 / 32 B, and the build's default

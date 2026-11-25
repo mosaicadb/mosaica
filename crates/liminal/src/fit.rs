@@ -61,12 +61,11 @@ impl Groups {
     }
 }
 
-/// Items per cluster by research/levels-clusters' rule for N items: 2,000 x sqrt(N / 1M), rounded in log2 to a
-/// power-of-two multiple of 2,000 (ties down), at least 2,000 (2,000 up to 2M items, 4,000 up to 8M, 8,000 up to 32M,
-/// 64,000 at 1B). The partition (`partition::partition`, tools/partition.py) and tools/fit.py apply it with
-/// `--per-cluster by-n`, their default.
+/// Items per cluster for N items: max(1000, isqrt(N)), so 1,000 up to 1,002,000 items and isqrt(N) above it (31,622 at
+/// 1B). The partition (`partition::partition`, tools/partition.py) and tools/fit.py apply it with `--per-cluster by-n`,
+/// their default; tools/rules.py's `per_cluster` is the same rule.
 pub fn per_cluster_by_n(nrow: usize) -> usize {
-    2000 << ((nrow as f64 / 1e6).log2() / 2.0 - 0.5).ceil().max(0.0) as u32
+    nrow.isqrt().max(1000)
 }
 
 /// What a fit takes besides the partition.
@@ -938,9 +937,9 @@ mod tests {
     /// The cluster-size rule (as tools/fit.py's and tools/partition.py's `by-n`) and the group rules.
     #[test]
     fn cluster_size_and_group_rules() {
-        let pc: Vec<usize> = [0, 500_000, 1_000_000, 2_000_000, 2_100_000, 8_000_000, 8_100_000, 32_000_000, 33_000_000, 1_000_000_000].iter().map(|&n| per_cluster_by_n(n)).collect();
-        assert_eq!(pc, [2000, 2000, 2000, 2000, 4000, 4000, 8000, 8000, 16000, 64000]);
-        // 1M items of 768 dimensions: 1,000 clusters by default, 500 by the rule
+        let pc: Vec<usize> = [0, 500_000, 1_000_000, 1_002_000, 1_002_001, 1_004_004, 4_820_000, 9_650_000, 1_000_000_000].iter().map(|&n| per_cluster_by_n(n)).collect();
+        assert_eq!(pc, [1000, 1000, 1000, 1000, 1001, 1002, 2195, 3106, 31622]);
+        // 1M items of 768 dimensions in 1,000 or 500 clusters
         assert_eq!(Groups::ByK8.count(1_000_000, 1000, 768), 64);
         assert_eq!(Groups::ByK8.count(1_000_000, 500, 768), 62);
         assert_eq!(Groups::ByN.count(1_000_000, 500, 768), 3);
@@ -961,7 +960,7 @@ mod tests {
     #[test]
     fn python_rules_agree() {
         let tools = concat!(env!("CARGO_MANIFEST_DIR"), "/tools");
-        let ns: [usize; 13] = [1_000, 60_000, 1_000_000, 1_999_999, 2_000_000, 2_000_001, 8_000_000, 8_000_001, 32_000_000, 32_000_001, 128_000_000, 128_000_001, 1_000_000_000];
+        let ns: [usize; 13] = [1_000, 60_000, 999_999, 1_000_000, 1_002_000, 1_002_001, 1_004_003, 1_004_004, 4_820_000, 9_650_000, 999_999_999, 1_000_000_000, 18_446_744_073_709_551_615];
         let gs: [(usize, usize, usize); 10] = [(1_000_000, 500, 768), (1_000_000, 1000, 768), (60_000, 30, 768), (60_000, 60, 768), (1_000, 4, 768), (1_000_000_000, 15_625, 768), (4_000, 32, 64), (1_000_000, 500, 128), (1_000_000, 500, 384), (1_183_514, 592, 100)];
         let script = format!(
             "import sys\nsys.path.insert(0, {tools:?})\nimport rules\n\
@@ -985,8 +984,8 @@ mod tests {
         lines.retain(|l| !l.starts_with("skip ") && !l.starts_with("shared "));
         let nums = |l: &str| l.split_whitespace().map(|x| x.parse::<usize>().unwrap()).collect::<Vec<_>>();
         assert_eq!(nums(lines[0]), ns.iter().map(|&n| per_cluster_by_n(n)).collect::<Vec<_>>());
-        assert_eq!(nums(lines[0])[4..9], [2000, 4000, 4000, 8000, 8000]);
-        assert_eq!(*nums(lines[0]).last().unwrap(), 64000);
+        assert_eq!(nums(lines[0])[2..8], [1000, 1000, 1000, 1001, 1001, 1002]);
+        assert_eq!(nums(lines[0])[10..12], [31622, 31622]);
         for (l, g) in lines[1..].iter().zip([Groups::ByK8, Groups::ByN, Groups::Fixed(10)]) {
             assert_eq!(nums(l), gs.iter().map(|&(n, k, n0)| g.count(n, k, n0)).collect::<Vec<_>>(), "{g:?}");
         }

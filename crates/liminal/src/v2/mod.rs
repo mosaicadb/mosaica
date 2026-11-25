@@ -154,7 +154,7 @@ impl BuildOptions {
 pub enum PerCluster {
     /// About this many items per cluster.
     Items(usize),
-    /// research/levels-clusters' rule by N (`fit::per_cluster_by_n`, tools/rules.py `per_cluster`).
+    /// max(1000, isqrt(N)) items per cluster (`fit::per_cluster_by_n`, tools/rules.py `per_cluster`).
     ByN,
 }
 impl PerCluster {

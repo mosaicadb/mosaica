@@ -350,10 +350,10 @@ capped runs built in memory, then moved the vectors to a file).
 
 **Known limits of the index at scale** (flagged, not fixed here, since `crates/liminal/` is out of bounds for this work):
 
-- Cluster size: 1,000 items per cluster by default, so 10,000 clusters at 10M and 100,000 at 100M; `--per-cluster by-n`
-  (research/levels-clusters' rule) is untested above 3M.
+- Cluster size: max(1000, isqrt(N)) items per cluster by default (`--per-cluster by-n`), so about 3,160 clusters at
+  10M and 10,000 at 100M; untested above 10M.
 - The approximate mode stores row positions within a cluster as u16: clusters over 65,536 rows overflow, which the
-  by-n rule reaches from about 32M.
+  default rule reaches only above 4.29B items.
 - `fit.py` fits its k-means on a 200,000-row sample, whatever N.
 - Build memory above 3M is unmeasured (`research/native-prototype/REPORT_SCALING.md` stops there).
 
