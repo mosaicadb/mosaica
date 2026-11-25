@@ -89,3 +89,15 @@ of S3 and of `add` G_lim at 125 and 31 rows (yahoo, LAION), LAION flat cells (se
 then measurements 4, 5 and S4 on LAION. `analyse_m1.py` (the routing policies) is not rerun for seeds 1, 2:
 `leaveout.py` gives both the exact-key and leave-out rows for every seed. Per-query accumulations are deleted once
 used (`cleanup.sh`) to stay under 5 GB.
+
+**03:32 to 04:55.** `compose.py yahoo 0 31` done (35 min). `compose.py laion 0 31` reached 9 GB resident (four
+systems with per-cell spread accumulators at 32,000 cells and 2,000 queries), over the 3 GB rule; killed after 80
+min, nothing written. Rerun per query kind with `COMPOSE_LIGHT=1` (spreads for `add` G_lim raw only). Seeds 1, 2 run
+with `COMPOSE_NOSPREAD=1` (rows and ledger only).
+
+**04:55 to 07:16.** `compose.py laion 0 31` per kind in light mode (resident anonymous memory 1.4 to 3.6 GB; the
+earlier 5 to 9 GB readings were mostly the corpus's file-backed pages from the memory map, but the four-spread run
+was genuinely too large). Yahoo seeds 1, 2: nested accumulation, leave-out, `add` G_lim at 125 and 31 rows (1 min
+each without spreads). LAION flat cells seed 0: fits 47 min in all (31 rows: 31 min, 644,800-row sample, 8
+iterations), accumulation 6 min, leave-out 12 min. Measurement 2 rewritten on leave-out rows and as counts first
+(`model_m2.py` now reads `out/lo_all.csv`). `exact.py laion` started at 07:16.

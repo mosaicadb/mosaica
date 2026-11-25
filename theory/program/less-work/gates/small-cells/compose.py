@@ -39,6 +39,7 @@ samp = np.sort(rng.choice(N, 200_000, replace=False))
 Xs = np.asarray(mm[samp]); Rs = Xs - Mp[a1[samp]]
 G_LIM = max(1, round(N / (0.5 * n * n)))
 GS = sorted({1, 4, 16, G_LIM, 64} - {g for g in [64] if g > K1 // 4})
+LIGHT = bool(os.environ.get("COMPOSE_LIGHT"))    # spreads (S2, S5) for add G_lim raw only: memory under 3 GB at LAION
 ONLY_G = os.environ.get("COMPOSE_GS")          # control run: only these G (e.g. G = K1, one codebook a parent)
 if ONLY_G:
     GS = [K1 if x == "K1" else int(x) for x in ONLY_G.split(",")]
@@ -217,7 +218,9 @@ def score_sys(s, Q):
 
 
 for s_ in systems:
-    s_["spread"] = (s_["sys"] == "add" and s_["G"] == G_LIM) or (s_["sys"] in ("rvq", "tree") and s_["G"] == G_LIM)
+    s_["spread"] = ((s_["sys"] == "add" and s_["G"] == G_LIM and (s_["basis"] == "raw" or not LIGHT))
+                    or (s_["sys"] in ("rvq", "tree") and s_["G"] == G_LIM and not LIGHT)) \
+        and not os.environ.get("COMPOSE_NOSPREAD")              # seeds 1, 2: rows and the ledger only
 # rank-16 spreads per (group, code), from the sample: residual about the composed centre
 SAMP_A1 = a1[samp]
 for s_ in systems:
@@ -241,6 +244,9 @@ for s_ in systems:
     log("rank-16 spreads", s_["sys"], s_["cfg"])
 
 del Xs, Rs
+for _v in ("Rres", "cen", "cid", "gc", "Y", "Yh", "R2", "Rg", "blk", "o_", "SAMP_A1", "samp", "gs", "j"):
+    globals().pop(_v, None)                     # fitting temporaries (several 100 MB each at LAION)
+import gc as _gc; _gc.collect()
 
 # ---------------------------------------------------------------- corpus pass: membership, cell means; for the systems
 # with spreads, the exact cell sums of q.x and (q.x)^2 and the pooled (group, code) sums of (q.(x - composed centre))^2
