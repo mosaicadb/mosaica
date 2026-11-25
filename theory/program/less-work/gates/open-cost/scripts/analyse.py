@@ -86,6 +86,26 @@ def main():
             tmean = interp(rows, lambda r: r["t_mean_us"], t)
             s["targets"][t] = dict(u_cyc=u, u_us=u / hz * 1e6, c=cv, n=nv, t_min_mean_us=tm, t_mean_us=tmean)
         summ[name] = s
+        # categories and per-unit summaries
+        CAT = dict(query_setup=["prep"], routing=["centres", "order", "spreads", "choice"],
+                   group_setup=["group_basis", "group_rot", "group_tabs"],
+                   opening=["open_prelude", "open_centre_q2w", "open_int_step", "open_width", "open_tables",
+                            "open_lvsetup", "open_runcl_other", "open_recycle"],
+                   per_row_prep=["open_cands", "open_init"], stored_vectors=["full_ix", "full_direct"])
+        for t, T in s["targets"].items():
+            c, n = T["c"], T["n"]
+            T["cat"] = {k: sum(c[x] for x in v) for k, v in CAT.items()}
+            T["cat"]["level_rows"] = sum(v for k, v in c.items() if k.startswith("rows_l"))
+            T["per_open_u"] = T["cat"]["opening"] / max(n["opened"], 1e-9) / T["u_cyc"]
+            T["per_open_us"] = T["cat"]["opening"] / max(n["opened"], 1e-9) / hz * 1e6
+            T["per_open_lines_u"] = {k: c[k] / max(n["opened"], 1e-9) / T["u_cyc"] for k in CAT["opening"]}
+            T["per_group_u"] = T["cat"]["group_setup"] / max(n["groups"], 1e-9) / T["u_cyc"]
+            T["per_group_us"] = T["cat"]["group_setup"] / max(n["groups"], 1e-9) / hz * 1e6
+            T["per_table_u"] = {l: n[f"ltab_cyc_l{l}"] / max(n[f"tables_l{l}"], 1e-9) / T["u_cyc"] for l in range(nl)}
+            T["per_row_u"] = {l: c[f"rows_l{l}"] / max(n[f"enter_l{l}"], 1e-9) / T["u_cyc"] for l in range(nl)}
+            T["init_per_row_u"] = c["open_init"] / max(n["cands"], 1e-9) / T["u_cyc"]
+            T["vec_u"] = (c["full_ix"] + c["full_direct"]) / max(n["full_reads"], 1e-9) / T["u_cyc"]
+            T["route_per_centre_u"] = c["centres"] / d["K"] / T["u_cyc"]
         # markdown
         md.append(f"\n### {name} (K = {d['K']})\n")
         ts = sorted(s["targets"])
@@ -112,6 +132,16 @@ def main():
         md.append("|---" * (1 + len(ts)) + "|")
         for k in s["targets"][ts[0]]["n"]:
             md.append(f"| {k} | " + " | ".join(f"{s['targets'][t]['n'][k]:.1f}" for t in ts) + " |")
+        for lab, f in [("category share of query: " + ", ".join(CAT) + ", level_rows", lambda T: " / ".join(f"{100 * v / T['c']['query']:.0f}" for v in T["cat"].values())),
+                       ("opening per opened cluster (u; µs)", lambda T: f"{T['per_open_u']:.0f}; {T['per_open_us']:.1f}"),
+                       ("  its lines (u)", lambda T: ", ".join(f"{k[5:]} {v:.0f}" for k, v in T["per_open_lines_u"].items())),
+                       ("group set-up per group (u; µs)", lambda T: f"{T['per_group_u']:.0f}; {T['per_group_us']:.1f}"),
+                       ("a cluster's table per level (u)", lambda T: ", ".join(f"{v:.0f}" for v in T["per_table_u"].values())),
+                       ("row cost per level (u)", lambda T: ", ".join(f"{v:.2f}" for v in T["per_row_u"].values())),
+                       ("init + candidate list per candidate (u)", lambda T: f"{T['init_per_row_u'] + T['c']['open_cands'] / max(T['n']['cands'], 1e-9) / T['u_cyc']:.2f}"),
+                       ("stored vector read (u)", lambda T: f"{T['vec_u']:.1f}"),
+                       ("centre score per centre (u)", lambda T: f"{T['route_per_centre_u']:.2f}")]:
+            md.append(f"| {lab} | " + " | ".join(f(s["targets"][t]) for t in ts) + " |")
         md.append("| time unprofiled, mean of per-query minima (µs) | " + " | ".join(f"{s['targets'][t]['t_min_mean_us']:.0f}" for t in ts) + " |")
     if a.md:
         open(a.md, "w").write("\n".join(md) + "\n")

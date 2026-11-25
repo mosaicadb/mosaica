@@ -1,0 +1,2 @@
+wait /home/user/liminal-data/work/small-cells/glove/flat_pc31_s2.npz
+python3 fit_flat.py laion 500,250,125,62,31 0

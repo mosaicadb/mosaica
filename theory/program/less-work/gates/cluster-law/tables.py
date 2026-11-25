@@ -135,5 +135,25 @@ if len(pa):
           "T10. Partial reads: rows, and whole-cluster rows over the reader's (gain; min and max over seeds), parameters chosen on training queries")
     pa.to_csv(f"{O}/partial_all.csv", index=False)
 
+# ---------------------------------------------------------------- timing input: mean counts per query
+rows_ = []
+if len(od):
+    for _, r in od[od.chosen_on == "train"].iterrows():
+        rows_.append(dict(dataset=r.dataset, kind=r.kind, pc=r.pc, seed=r.seed, reader="whole clusters",
+                          rule=("one price: " if r.order.startswith("oneprice") else "fixed count, order: ") + r.order.replace("oneprice:", ""),
+                          recall=r.recall, centres_scored=r.centres, clusters_read=r.clusters, rows_read=r.rows))
+if len(sd):
+    for _, r in sd.iterrows():
+        rows_.append(dict(dataset=r.dataset, kind=r.kind, pc=r.pc, seed=r.seed, reader="whole clusters",
+                          rule=r["name"], recall=r.recall, centres_scored=r.centres, clusters_read=r.clusters,
+                          rows_read=r.rows))
+if len(pa):
+    for _, r in pa[pa.chosen_on.isin(["train"])].iterrows():
+        rows_.append(dict(dataset=r.dataset, kind=r.kind, pc=r.pc, seed=r.seed, reader="partial: " + r.method,
+                          rule=str(r.config), recall=r.recall, centres_scored=r.centres, clusters_read=r.clusters,
+                          rows_read=r.rows))
+if rows_:
+    pd.DataFrame(rows_).to_csv(f"{O}/counts.csv", index=False)
+
 open(f"{O}/tables.md", "w").write("\n".join(md) + "\n")
 print("\n".join(md))

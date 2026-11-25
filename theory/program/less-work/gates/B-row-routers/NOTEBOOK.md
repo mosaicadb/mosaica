@@ -117,3 +117,20 @@ ranges reported.
   clusters named at each J and cluster size; bytes a row under a stated layout; the exact list cost a row.
 - `localrecall`: lists from the row's own and nearest P − 1 clusters (P = 2, 4, 8, pc 2000 seed 0) against exact.
 - `steer`: `sim_planted.py`'s rule on the real partitions (pc 2000, 3 seeds, all queries).
+
+### 2.6 Local lists (item 6)
+
+`routers_test.py --list-source local:P` (P = 2, 4, 8 on glove and yahoo; 4, 8 on LAION images; pc 2000, three seeds,
+J = 8 and 32, no timing), sharing the main runs' scoring pass. Each partition gets its own local lists (the P nearest
+clusters of that partition). On LAION each P took about 25 min: the local search gathers P x 2,000 rows from the
+memory-mapped corpus for every row; acceptable, not optimised. Table by `local_table.py` (`out/local_lists.md`).
+Local lists lose *less* than exact ones in most cells, because they name fewer and nearer clusters, so they override
+the static order less often: the same pattern as the variants (§2.3 of RESULTS).
+
+### 2.7 Exponent (item 4)
+
+`run_scale.sh`: LAION, nested subsamples of 125k, 250k, 500k (first N of one seeded permutation of the corpus), with
+the full 999,448 taken from the main run (prep's partitions are the same k-means at that N). Truth recomputed by
+the scoring pass, k-means by `fit_partition` (prep's rule: K = round(N/2000), 200,000-row sample, seed 1000·pc + s);
+at 125k the k-means sample is the whole corpus. Lists exact within each subsample, computed lazily. Fit by
+`fit_exponent.py`.

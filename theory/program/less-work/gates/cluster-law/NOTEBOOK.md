@@ -93,7 +93,7 @@ is now removed from their cluster (intended). The chain of the remaining 2,000-r
   not radial. Added a perfect-law stop (`oracle_pairs`: the realised rows above t̂ in unread clusters) as the ceiling for
   any stop of this form.
 
-**00:50. Where the yahoo tail is not** (`tailsrc.py yahoo 2000`, seed 0, test queries; decay of ln P between 3 and 6
+**00:25. Where the yahoo tail is not** (`tailsrc.py yahoo 2000`, seed 0, test queries; decay of ln P between 3 and 6
 spreads, strata best 10 / 11–100 / 101+):
 
 | standardised within | 1–10 | 11–100 | 101+ |
@@ -117,7 +117,7 @@ when no unread μ_c + ψσ_c reaches t̂, ψ swept). `partial.py` gained `whole_
 counterpart of the law-driven in-order key range (first m clusters, each read whole iff ζ_c(t̂) ≤ γ), so that the
 partial-read gain is not confused with the per-query selection that a statistical threshold also makes.
 
-**01:40. The stop, yahoo seeds 0 to 2.** The per-ζ calibration (`zcal`, seed 1) explains the first look: over the
+**00:50. The stop, yahoo seeds 0 to 2.** The per-ζ calibration (`zcal`, seed 1) explains the first look: over the
 clusters still unread after 5 to 40 clusters, the realised rows above t̂ are 3.5 times the normal law's prediction at
 ζ = 3–4, 15 times at 4–5, 290 times at 5–6 and 10⁴ times at 6–8; and 0.2 to 0.34 of the heavy common law's at every
 ζ from 3 to 8 (that law is fitted on all pairs ranked ≤ 100, which include the clusters holding the query's own

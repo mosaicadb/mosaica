@@ -82,3 +82,35 @@ Yahoo, seed 0 (`model_m2.py`, `out/tables_m2.md`):
 - Under flat routing the time-optimal cell is 1,000 to 2,000 rows at parity cost and 250 to 500 rows at stream cost.
 - The routing-free bound at 31 rows is 6 to 29 times below the flat optimum on yahoo: that is the prize for free
   routing. The nested lazy reader already takes 1.2 to 1.6 times of it under the stream model.
+
+## Measurement 6: the exact modes
+
+Rows left undecided by the cluster cut (Proposition 1.7.1) and the key's sorted range (Lemmas 1.7.2 to 1.7.4,
+exact-key form (d)) of `01-certificates.md`, with each row's reference point its 2,000-row parent's centre, its
+nested sub-cell's exact centre, or its composed centre (parent mean + shared codeword, `add` G = G_lim raw), the key
+recomputed against that direction. **Idealised**: float64 from the f32 rows, no rounding allowances, R² = the
+largest ‖x‖² of the corpus, a support table with exact per-cell extremes whose anchors are the 339 parents' centre
+directions (the same for every arrangement; the query's anchor its nearest one); "range only" drops the table. Not
+the library's kernel. [measured; `exact.py`, seed 0, all 1,000 queries]
+
+**Yahoo (item queries, held out)**: share of the 677,305 rows undecided, table + range (range only).
+
+| reference point | cells | k-NN (t = τ₁₀) | 0.01 % answer | 1 % answer | cells with no undecided row (k-NN) | key ranges to locate |
+|---|---|---|---|---|---|---|
+| parent, 2,000 | 339 | 99.46 % (99.59) | 99.94 % | 100.00 % | 0 | 339 |
+| sub-cell, 500 | 1,347 | 97.58 % (98.37) | 99.54 % | 100.00 % | 0 | 1,347 |
+| sub-cell, 125 | 5,423 | 92.96 % (95.83) | 98.10 % | 99.99 % | 14 | 5,423 |
+| sub-cell, 31 | 21,852 | 83.84 % (91.06) | 94.27 % | 99.92 % | 852 | 21,843 |
+| composed, 500 | 1,356 | 98.87 % (99.41) | 99.85 % | 100.00 % | 0 | 1,356 |
+| composed, 125 | 5,412 | 97.60 % (99.12) | 99.61 % | 100.00 % | 8 | 5,412 |
+| composed, 31 | 21,032 | 94.85 % (98.36) | 98.96 % | 100.00 % | 227 | 21,020 |
+
+- On yahoo the cut and the range decide almost nothing at 2,000-row parents (0.5 % of rows for exact k-NN): the
+  clusters are wide (the key bound is the cosine of the angle between query and row about m̂, and that angle range is
+  wide), so this corpus is a hard case for the exact modes whatever the cells.
+- Sub-cells help a little and only at the smallest size: at 31 rows, 16 % of rows decided for exact k-NN instead of
+  0.5 %, 6 % instead of 0.06 % at a 0.01 % answer, nothing at 1 %; the cut itself decides 9 of 21,852 cells and the
+  query must locate a key range in every other one (21,843 ranges, against 339). Composed centres keep about a third
+  of the sub-cells' gain (5 % decided at 31 rows).
+- The coordinator's expectation holds on yahoo: the sound bound scales with the residual angle, which a 31-row cell
+  shortens only modestly. LAION (both kinds) follows.

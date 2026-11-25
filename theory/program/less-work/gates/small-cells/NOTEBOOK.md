@@ -60,3 +60,12 @@ First `compose.py` run failed on a leftover `del` (fixed, restarted).
 **00:50.** Coordinator added measurement 6 (exact modes: cut and sorted range with parent, sub-cell and composed
 reference points). Wrote `exact.py` (float64, no allowances, support table with the parents' centre directions as
 anchors and exact per-cell extremes, also the range alone without a table); started on yahoo, all 1,000 queries.
+
+**01:15.** Yahoo seed 0: `compose.py` at 500 rows (34 min), `exact.py` (34 min), `subq.py`, `variance.py`,
+`extras.py` done. **S3 changes the reading of measurement 1**: with the answer rows left out of their own cell's
+mean and spread, μ+ψσ over 31-row nested cells reads 2.9 (recall 0.9) and 3.8 (0.95) times the rows of the exact
+keys; μ alone 1.3 times. A 31-row cell's exact spread is largely memory of the answer rows it holds (one high-scoring
+row inflates a 31-row cell's σ along q). Wrote `leaveout.py` to redo the whole prize curve, flat and nested, with
+leave-out keys, and started it on yahoo seed 0. Queues `qA` to `qD` (`queue.sh`) hold the rest: yahoo seeds 1 and 2,
+glove, LAION (flat seed 0 only at sizes below 1,000: the 31-row fit costs about 2 h a seed there), composed systems
+at 125 and 31 rows.
