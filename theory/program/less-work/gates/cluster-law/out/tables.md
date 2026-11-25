@@ -94,38 +94,38 @@
 | yahoo item | oneprice:scale_fit | 0.78 | 0.73 | 0.63 |
 | yahoo item | scale_fit | 0.99 | 0.98 | 0.97 |
 
-### T7. The stop: mean rows at equal mean recall (seed means)
+### T7. The stop: mean rows at equal mean recall (over the fixed count's; seed range)
 
 | queries | name | 0.9 | 0.95 | 0.99 |
 |---|---|---|---|---|
-| glove item | each query >= r | 46.8k | 98.9k | 98.9k |
-| glove item | expected unread: built_psi | 47.7k | 103.7k | 323.4k |
-| glove item | expected unread: common | 116.2k | 235.8k | 590.5k |
-| glove item | expected unread: mix_key | 94.9k | 180.0k | 449.4k |
-| glove item | expected unread: mix_key_emp | 111.7k | 219.9k | 571.8k |
-| glove item | expected unread: mix_qmetric | 132.4k | 242.5k | 527.8k |
-| glove item | expected unread: mix_qmetric_emp | 132.0k | 244.7k | 544.7k |
-| glove item | expected unread: nonpar_fit | 122.0k | 248.6k | 589.9k |
-| glove item | expected unread: normal | 86.0k | 167.3k | 428.1k |
-| glove item | expected unread: oracle_pairs | 40.1k | 61.8k | 91.6k |
-| glove item | expected unread: scale_fit | 121.2k | 248.3k | 580.0k |
-| glove item | expected unread: stopfit | 80.8k | 176.3k | 479.1k |
-| glove item | fixed count | 50.9k | 114.6k | 332.3k |
-| glove item | per-query oracle (LP) | 20.5k | 34.0k | 66.3k |
-| yahoo item | each query >= r | 14.3k | 30.0k | 30.0k |
-| yahoo item | expected unread: built_psi | 12.8k | 25.6k | 79.3k |
-| yahoo item | expected unread: common | 19.4k | 36.7k | 104.6k |
-| yahoo item | expected unread: mix_key | 13.8k | 26.7k | 84.0k |
-| yahoo item | expected unread: mix_key_emp | 19.3k | 36.4k | 103.6k |
-| yahoo item | expected unread: mix_qmetric | 14.3k | 27.1k | 85.9k |
-| yahoo item | expected unread: mix_qmetric_emp | 19.5k | 37.2k | 105.9k |
-| yahoo item | expected unread: nonpar_fit | 19.6k | 36.8k | 104.9k |
-| yahoo item | expected unread: normal | 13.6k | 26.6k | 82.9k |
-| yahoo item | expected unread: oracle_pairs | 11.2k | 17.8k | 27.5k |
-| yahoo item | expected unread: scale_fit | 19.7k | 36.9k | 105.2k |
-| yahoo item | expected unread: stopfit | 16.7k | 35.2k | 100.7k |
-| yahoo item | fixed count | 13.5k | 26.3k | 95.2k |
-| yahoo item | per-query oracle (LP) | 6.9k | 10.4k | 19.2k |
+| glove item | each query >= r | 46.8k (0.92; 0.92–0.92) | 98.9k (0.86; 0.86–0.86) | 98.9k (0.30; 0.30–0.30) |
+| glove item | expected unread: built_psi | 47.7k (0.94; 0.94–0.94) | 103.7k (0.91; 0.91–0.91) | 323.4k (0.97; 0.97–0.97) |
+| glove item | expected unread: common | 116.2k (2.28; 2.28–2.28) | 235.8k (2.06; 2.06–2.06) | 590.5k (1.78; 1.78–1.78) |
+| glove item | expected unread: mix_key | 94.9k (1.86; 1.86–1.86) | 180.0k (1.57; 1.57–1.57) | 449.4k (1.35; 1.35–1.35) |
+| glove item | expected unread: mix_key_emp | 111.7k (2.20; 2.20–2.20) | 219.9k (1.92; 1.92–1.92) | 571.8k (1.72; 1.72–1.72) |
+| glove item | expected unread: mix_qmetric | 132.4k (2.60; 2.60–2.60) | 242.5k (2.12; 2.12–2.12) | 527.8k (1.59; 1.59–1.59) |
+| glove item | expected unread: mix_qmetric_emp | 132.0k (2.59; 2.59–2.59) | 244.7k (2.14; 2.14–2.14) | 544.7k (1.64; 1.64–1.64) |
+| glove item | expected unread: nonpar_fit | 122.0k (2.40; 2.40–2.40) | 248.6k (2.17; 2.17–2.17) | 589.9k (1.78; 1.78–1.78) |
+| glove item | expected unread: normal | 86.0k (1.69; 1.69–1.69) | 167.3k (1.46; 1.46–1.46) | 428.1k (1.29; 1.29–1.29) |
+| glove item | expected unread: oracle_pairs | 40.1k (0.79; 0.79–0.79) | 61.8k (0.54; 0.54–0.54) | 91.6k (0.28; 0.28–0.28) |
+| glove item | expected unread: scale_fit | 121.2k (2.38; 2.38–2.38) | 248.3k (2.17; 2.17–2.17) | 580.0k (1.75; 1.75–1.75) |
+| glove item | expected unread: stopfit | 80.8k (1.59; 1.59–1.59) | 176.3k (1.54; 1.54–1.54) | 479.1k (1.44; 1.44–1.44) |
+| glove item | fixed count | 50.9k (1.00; 1.00–1.00) | 114.6k (1.00; 1.00–1.00) | 332.3k (1.00; 1.00–1.00) |
+| glove item | per-query oracle (LP) | 20.5k (0.40; 0.40–0.40) | 34.0k (0.30; 0.30–0.30) | 66.3k (0.20; 0.20–0.20) |
+| yahoo item | each query >= r | 14.3k (1.06; 1.04–1.07) | 30.0k (1.14; 1.11–1.17) | 30.0k (0.31; 0.30–0.32) |
+| yahoo item | expected unread: built_psi | 12.8k (0.94; 0.94–0.94) | 25.6k (0.95; 0.94–0.96) | 79.3k (0.84; 0.83–0.85) |
+| yahoo item | expected unread: common | 19.4k (1.43; 1.37–1.49) | 36.7k (1.40; 1.36–1.44) | 104.6k (1.10; 1.07–1.12) |
+| yahoo item | expected unread: mix_key | 13.8k (1.02; 0.99–1.03) | 26.7k (1.02; 0.99–1.04) | 84.0k (0.88; 0.88–0.89) |
+| yahoo item | expected unread: mix_key_emp | 19.3k (1.43; 1.39–1.48) | 36.4k (1.39; 1.35–1.42) | 103.6k (1.09; 1.06–1.11) |
+| yahoo item | expected unread: mix_qmetric | 14.3k (1.05; 1.02–1.09) | 27.1k (1.03; 1.01–1.05) | 85.9k (0.90; 0.88–0.93) |
+| yahoo item | expected unread: mix_qmetric_emp | 19.5k (1.44; 1.40–1.50) | 37.2k (1.42; 1.38–1.46) | 105.9k (1.11; 1.07–1.14) |
+| yahoo item | expected unread: nonpar_fit | 19.6k (1.45; 1.41–1.49) | 36.8k (1.40; 1.37–1.44) | 104.9k (1.10; 1.08–1.14) |
+| yahoo item | expected unread: normal | 13.6k (1.01; 0.98–1.02) | 26.6k (1.01; 0.98–1.04) | 82.9k (0.87; 0.86–0.88) |
+| yahoo item | expected unread: oracle_pairs | 11.2k (0.83; 0.81–0.85) | 17.8k (0.68; 0.66–0.70) | 27.5k (0.29; 0.28–0.30) |
+| yahoo item | expected unread: scale_fit | 19.7k (1.45; 1.41–1.51) | 36.9k (1.41; 1.37–1.45) | 105.2k (1.11; 1.08–1.13) |
+| yahoo item | expected unread: stopfit | 16.7k (1.26; 1.26–1.26) | 35.2k (1.34; 1.34–1.34) | 100.7k (1.08; 1.08–1.08) |
+| yahoo item | fixed count | 13.5k (1.00; 1.00–1.00) | 26.3k (1.00; 1.00–1.00) | 95.2k (1.00; 1.00–1.00) |
+| yahoo item | per-query oracle (LP) | 6.9k (0.51; 0.50–0.52) | 10.4k (0.40; 0.39–0.40) | 19.2k (0.20; 0.19–0.21) |
 
 ### T8. The stop with theta chosen on training queries: delivered mean recall and rows on test; share of test queries below r at the theta that gives mean recall r
 
@@ -328,12 +328,12 @@
 | queries | method | recall | rows | gain | gmin | gmax | clusters | seeds |
 |---|---|---|---|---|---|---|---|---|
 | yahoo item | keyshell_exact | 0.90 | 10.3k | 1.32 | 1.30 | 1.33 | – | 3.00 |
-| yahoo item | law_global[key] | 0.90 | 11.6k | 1.17 | 1.15 | 1.19 | 6.94 | 3.00 |
-| yahoo item | law_global[p16] | 0.90 | 700.61 | 19.33 | 18.79 | 20.21 | 11.38 | 3.00 |
-| yahoo item | law_global[qmetric] | 0.90 | 11.6k | 1.17 | 1.15 | 1.19 | 29.18 | 3.00 |
-| yahoo item | law_inorder[key] | 0.90 | 12.3k | 1.11 | 1.10 | 1.11 | 6.82 | 3.00 |
-| yahoo item | law_inorder[p16] | 0.90 | 1.2k | 11.63 | 11.34 | 12.13 | 8.73 | 3.00 |
-| yahoo item | law_inorder[qmetric] | 0.90 | 11.0k | 1.23 | 1.21 | 1.24 | 11.91 | 3.00 |
+| yahoo item | law_global[key] | 0.90 | 11.6k | 0.94 | 0.93 | 0.97 | 6.94 | 3.00 |
+| yahoo item | law_global[p16] | 0.90 | 700.61 | 15.63 | 15.15 | 16.55 | 11.38 | 3.00 |
+| yahoo item | law_global[qmetric] | 0.90 | 11.6k | 0.95 | 0.92 | 0.98 | 29.18 | 3.00 |
+| yahoo item | law_inorder[key] | 0.90 | 12.3k | 0.88 | 0.88 | 0.89 | 6.82 | 3.00 |
+| yahoo item | law_inorder[p16] | 0.90 | 1.2k | 9.07 | 8.96 | 9.19 | 8.73 | 3.00 |
+| yahoo item | law_inorder[qmetric] | 0.90 | 11.0k | 0.97 | 0.97 | 0.98 | 11.91 | 3.00 |
 | yahoo item | outer_f[key] | 0.90 | 13.3k | 1.02 | 1.01 | 1.03 | 8.26 | 3.00 |
 | yahoo item | outer_f[qmetric] | 0.90 | 13.2k | 1.03 | 1.01 | 1.07 | 9.39 | 3.00 |
 | yahoo item | shells8[key] | 0.90 | 12.8k | 1.06 | 1.03 | 1.09 | 9.10 | 3.00 |
@@ -342,12 +342,12 @@
 | yahoo item | whole_global[normal] | 0.90 | 10.9k | 1.24 | 1.22 | 1.25 | 5.40 | 3.00 |
 | yahoo item | whole_inorder[normal] | 0.90 | 10.5k | 1.25 | 1.24 | 1.27 | 10.37 | 3.00 |
 | yahoo item | keyshell_exact | 0.95 | 19.4k | 1.35 | 1.33 | 1.37 | – | 3.00 |
-| yahoo item | law_global[key] | 0.95 | 21.4k | 1.23 | 1.21 | 1.26 | 13.12 | 3.00 |
-| yahoo item | law_global[p16] | 0.95 | 1.6k | 16.68 | 16.13 | 17.31 | 18.33 | 3.00 |
-| yahoo item | law_global[qmetric] | 0.95 | 20.1k | 1.31 | 1.25 | 1.36 | 47.64 | 3.00 |
-| yahoo item | law_inorder[key] | 0.95 | 21.5k | 1.22 | 1.20 | 1.24 | 15.05 | 3.00 |
-| yahoo item | law_inorder[p16] | 0.95 | 3.4k | 7.77 | 7.43 | 8.12 | 14.85 | 3.00 |
-| yahoo item | law_inorder[qmetric] | 0.95 | 21.6k | 1.22 | 1.20 | 1.23 | 14.50 | 3.00 |
+| yahoo item | law_global[key] | 0.95 | 21.4k | 0.96 | 0.94 | 0.98 | 13.12 | 3.00 |
+| yahoo item | law_global[p16] | 0.95 | 1.6k | 12.98 | 12.52 | 13.44 | 18.33 | 3.00 |
+| yahoo item | law_global[qmetric] | 0.95 | 20.1k | 1.02 | 0.97 | 1.06 | 47.64 | 3.00 |
+| yahoo item | law_inorder[key] | 0.95 | 21.5k | 0.94 | 0.94 | 0.94 | 15.05 | 3.00 |
+| yahoo item | law_inorder[p16] | 0.95 | 3.4k | 5.89 | 5.69 | 6.08 | 14.85 | 3.00 |
+| yahoo item | law_inorder[qmetric] | 0.95 | 21.6k | 0.94 | 0.92 | 0.95 | 14.50 | 3.00 |
 | yahoo item | outer_f[key] | 0.95 | 25.0k | 1.05 | 1.01 | 1.09 | 15.26 | 3.00 |
 | yahoo item | outer_f[qmetric] | 0.95 | 27.3k | 0.97 | 0.84 | 1.06 | 19.70 | 3.00 |
 | yahoo item | shells8[key] | 0.95 | 24.0k | 1.10 | 1.09 | 1.10 | 16.47 | 3.00 |
@@ -356,9 +356,9 @@
 | yahoo item | whole_global[normal] | 0.95 | 20.4k | 1.29 | 1.28 | 1.29 | 10.25 | 3.00 |
 | yahoo item | whole_inorder[normal] | 0.95 | 19.8k | 1.29 | 1.27 | 1.31 | 25.62 | 3.00 |
 | yahoo item | keyshell_exact | 0.99 | 58.9k | 1.62 | 1.59 | 1.64 | – | 3.00 |
-| yahoo item | law_global[key] | 0.99 | 61.2k | 1.56 | 1.52 | 1.61 | 44.32 | 3.00 |
-| yahoo item | law_global[p16] | 0.99 | 7.3k | 13.13 | 12.79 | 13.61 | 48.22 | 3.00 |
-| yahoo item | law_global[qmetric] | 0.99 | 59.5k | 1.60 | 1.50 | 1.68 | 110.92 | 3.00 |
+| yahoo item | law_global[key] | 0.99 | 61.2k | 1.06 | 0.96 | 1.11 | 44.32 | 3.00 |
+| yahoo item | law_global[p16] | 0.99 | 7.3k | 8.92 | 8.11 | 9.93 | 48.22 | 3.00 |
+| yahoo item | law_global[qmetric] | 0.99 | 59.5k | 1.08 | 1.05 | 1.11 | 110.92 | 3.00 |
 | yahoo item | outer_f[key] | 0.99 | 86.3k | 1.10 | 1.07 | 1.14 | 54.25 | 3.00 |
 | yahoo item | outer_f[qmetric] | 0.99 | 91.6k | 1.04 | 0.98 | 1.12 | 63.92 | 3.00 |
 | yahoo item | shells8[key] | 0.99 | 77.8k | 1.22 | 1.20 | 1.25 | 52.92 | 3.00 |

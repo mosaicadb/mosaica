@@ -100,10 +100,17 @@ if len(sd):
     sd = sd[sd.pc == 2000]
     sd["queries"] = sd["dataset"] + " " + sd["kind"]
     sd["name"] = np.where(sd["law"].fillna("") == "", sd["stop"], "expected unread: " + sd["law"].fillna(""))
-    g = sd.groupby(["queries", "name", "recall"]).agg(rows=("rows", "mean")).reset_index()
-    p = g.pivot_table(index=["queries", "name"], columns="recall", values="rows").reset_index()
+    fx = sd[sd["stop"] == "fixed count"][["queries", "seed", "recall", "rows"]].rename(columns={"rows": "fixed"})
+    y = sd.merge(fx, on=["queries", "seed", "recall"])
+    y["ratio"] = y["rows"] / y["fixed"]
+    g = y.groupby(["queries", "name", "recall"]).agg(rows=("rows", "mean"), ratio=("ratio", "mean"),
+                                                    rmin=("ratio", "min"), rmax=("ratio", "max"),
+                                                    seeds=("seed", "nunique")).reset_index()
+    g["cell"] = [f"{fmt(a)} ({b:.2f}; {c:.2f}–{d:.2f})" for a, b, c, d in zip(g.rows, g.ratio, g.rmin, g.rmax)]
+    p = g.pivot_table(index=["queries", "name"], columns="recall", values="cell", aggfunc="first").reset_index()
     p.columns = [str(c) for c in p.columns]
-    table(p, ["queries", "name", "0.9", "0.95", "0.99"], "T7. The stop: mean rows at equal mean recall (seed means)")
+    table(p, ["queries", "name", "0.9", "0.95", "0.99"],
+          "T7. The stop: mean rows at equal mean recall (over the fixed count's; seed range)")
     e = sd[sd["stop"] == "expected unread"].groupby(["queries", "law", "recall"]).agg(
         delivered=("delivered_recall", "mean"), dl_rows=("delivered_rows", "mean"),
         below=("share_queries_below_r", "mean")).reset_index()
@@ -123,9 +130,18 @@ pa = load("partial_*.csv")
 if len(pa):
     pa = pa[pa.pc == 2000]
     pa["queries"] = pa["dataset"] + " " + pa["kind"]
-    base = pa[(pa.method == "whole") & (pa.chosen_on == "train")][["queries", "seed", "recall", "rows"]].rename(
-        columns={"rows": "base"})
-    x = pa.merge(base, on=["queries", "seed", "recall"])
+    # each partial reader against the whole-cluster reader of the same kind of rule
+    def basename(m):
+        if m.startswith("law_inorder"):
+            return "whole_inorder[normal]"
+        if m.startswith("law_global"):
+            return "whole_global[normal]"
+        return "whole"
+    pa = pa[~pa.method.str.startswith("replayB")]
+    pa["basemethod"] = pa.method.map(basename)
+    base = pa[pa.chosen_on == "train"][["queries", "seed", "recall", "method", "rows"]].rename(
+        columns={"rows": "base", "method": "basemethod"})
+    x = pa.merge(base, on=["queries", "seed", "recall", "basemethod"])
     x["gain"] = x["base"] / x["rows"]
     g = x.groupby(["queries", "method", "chosen_on", "recall"]).agg(
         rows=("rows", "mean"), gain=("gain", "mean"), gmin=("gain", "min"), gmax=("gain", "max"),
