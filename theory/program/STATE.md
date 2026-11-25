@@ -23,8 +23,8 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
 | 6, §6.18 | The levels' dial against the stop's: the shape and the criterion stand; the derived formula is not to be built | [model], [measured]; one statement [refuted] |
 | 6, §6.20 | The tree as a random energy model; two leaf floors | revised after a referee, not re-read |
 | 8 | Eight things tried and ruled out | carried from the tracks |
-| 3, §3.18 | After the pass: the per-match guarantee (Proposition 3.18.1), its constants, why no data-statistical width enters the whole-answer guarantee, how exact reads and bytes scale with d, and the two together | 3.18.1 [proved, unrefereed]; the savings [measured] for d, [model] for the combination |
-| 6, §6.26 | After the pass: what the k-NN results give the approximate threshold query, and how it compares with Proposition 3.18.1 | [model], with readings of Theorems 6.21.2, 6.20.2 and 6.20.3 [proved, unrefereed] |
+| 3, §3.19 | After the pass: the per-match guarantee (Proposition 3.19.1), its constants, why no data-statistical width enters the whole-answer guarantee, how exact reads and bytes scale with d, and the two together | 3.19.1 [proved, unrefereed]; the savings [measured] for d, [model] for the combination |
+| 6, §6.26 | After the pass: what the k-NN results give the approximate threshold query, and how it compares with Proposition 3.19.1 | [model], with readings of Theorems 6.21.2, 6.20.2 and 6.20.3 [proved, unrefereed] |
 | 7, §7.4; `theory/related-work.md` item 11; `research/origins/DESIGN.md` §8 | After the pass: range-query prior art and benchmarks (`library/range-search.md`) | [cited], [cited, unchecked] |
 
 ## Owed
@@ -45,7 +45,7 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
 - Level width: a derivation of the slope; filters that select on the coded part of a row; the plain rule at equal
   rows.
 - Threshold parameters (the owner's decision of 21 November below): a referee for the per-match guarantee, now
-  Proposition 3.18.1 in chapter 3, §3.18 (the decision's δ is the chapter's ε_item); the tie of δ to ψ fitted for
+  Proposition 3.19.1 in chapter 3, §3.19 (the decision's δ is the chapter's ε_item); the tie of δ to ψ fitted for
   threshold queries, whose heights move with the answer size, so k-NN's offset of 1.5 does not carry over; the level
   widths of chapter 6 carried to the approximate threshold query, which today reads every level at certified widths.
 - Less work (`less-work/README.md`, 24 to 25 November 2026): nothing has entered the chapters. Owed: a fold-in to
@@ -110,12 +110,12 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
   chooses the clusters read and is ∞ for the exact query. δ is the probability over the seed that one match is lost at
   the randomised levels; at ψ = ∞ it is the caller's, and it defaults to the whole-answer rate, so that the default is
   today's exact query. At finite ψ, δ is tied to ψ, as the approximate k-NN reads its randomised levels at about ψ
-  spreads (chapter 3 §3.18), because one price across clusters and levels is the optimum for a threshold query
+  spreads (chapter 3 §3.19), because one price across clusters and levels is the optimum for a threshold query
   (chapter 6, Theorems 6.2.4 and 6.21.2). d and ε act on precision in every mode: nothing below t − d is returned,
   except with probability ε. The reasons against the other two options: four free knobs let a caller set δ at finite
   ψ, where it promises nothing about the clusters not read; two separate modes either keep certified widths in the
   approximate one, giving up its randomised-level savings, or are (b) with a different interface. The per-match
-  constant is independent of N (3.47 at δ = 10⁻³, n = 768, four levels, chapter 3 §3.18) and depends on one row only,
+  constant is independent of N (3.47 at δ = 10⁻³, n = 768, four levels, chapter 3 §3.19) and depends on one row only,
   so a result masked per viewer stays correct. With δ above the whole-answer rate, Theorem 3.5.1 (adaptive clients)
   gives only n_q·δ·|S(t)|; with d > 0 the answer is in addition not unique.
 

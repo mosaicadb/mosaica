@@ -235,7 +235,7 @@ range search in FAISS, and metrics for small radii [57]; the NeurIPS'21 challeng
 by range search [61]. Conformal methods bound the false-negative rate over a query distribution
 [58]. Concurrent work [18] gives per-query guarantees over a random rotation, states range queries
 in the whole-answer form with a budget of δ/N, and gives a per-neighbour form for k-NN, which for
-threshold sets is our per-match guarantee (notes, chapter 3, Proposition 3.18.1). Arya and Mount's
+threshold sets is our per-match guarantee (notes, chapter 3, Proposition 3.19.1). Arya and Mount's
 approximate range searching [60] lets points near the boundary go either way; our tolerance does so
 on one side only. We have not found count-based unions for threshold sets, the attainment of the
 union over N, or a tolerance confined to precision.

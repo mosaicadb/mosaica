@@ -327,18 +327,18 @@ chapter cites them; paths are those of the chapter.
 | 3.be | With one codeword the union over N is not attained (π₂ of order δ) (the track's Claim E) | [proved, unrefereed] | 3.17 | `CLAIMS.md` C2; `referee-lower-bounds.md` §6 |
 | 3.bf | The excess Pr[F_2 \| F_1] − p̄ of a small random code depends on d and δ, not on M/N alone | [model] | 3.17 | `ref_sim_c.py` part D |
 | 3.bg | 3.17.6 does not cover the factor N·L over levels, other rules, several blocks or the built code (G3); k-NN not at all | [sketch: gap named] | 3.17 | `CLAIMS.md` C2; `referee-lower-bounds.md` §6 |
-| 3.18.1 | The per-match guarantee: each match is excluded with probability at most ε_item over ω, so every query's expected recall is at least 1 − ε_item; the constant depends on no other item and not on N; Markov's tail on the misses | [proved, unrefereed] | 3.18 | `research/design-studies/surge/bounds2.txt` "Expected errors", written out by the PI |
-| 3.cf | Consequences of 3.18.1: precision keeps a separate budget; masking per viewer commutes; the answer is not unique, so 3.5.1 does not apply; only the expectation is promised (near-duplicates fail together) | [proved, unrefereed] | 3.18 | the PI, from 3.7.1, §3.7 "Filters", §3.5 and §3.6 |
-| 3.cg | Per-match constants for ε_item = 10⁻⁹ to 10⁻² at d_j = 95, 287 and 767 and the normal tail, L = 4 (3.47 at 10⁻³ and d_j = 767, against the whole-answer 8.69 at four levels); a level coding all four blocks should be taken near d_j = 767 | [computed] | 3.18 | the PI and the auditor (`scipy.stats.beta`) |
-| 3.ch | At a deterministic level (bytes a fixed function of the item), a rule deciding from the item's bytes, the query and summaries unchanged by replacing it, not from ω, that excludes a row whose pre-image reaches t is wrong for every ω on some corpus | [proved, unrefereed] | 3.18 | the PI, from Theorem 2.6.1; restricted after the audit |
-| 3.ci | Once d ≥ c_in·sd_ℓ every estimate in the undecided window lies below t | [proved, unrefereed] | 3.18 | the PI, algebra on §3.7's window |
-| 3.cj | Exact reads per match against d on the flat code and the local stream at five shares; the local stream has none from d = 0.002, the flat code none at 0.01; its reads left at 0.005 are all non-matches; code bytes fall 0–13% at d = 0.01; T3's smaller exclusion constant left 20% fewer undecided after the flat code's 1-bit level at 0.01% | [measured] | 3.18 | `research/threshold-sets/REPORT.md`; `research/threshold-sets/logs/flat.log`; `research/design-studies/surge/bounds2.txt` |
-| 3.ck | d = 0.01 saves 0.2–16% of the local stream's bytes; bytes spent before the first randomised level are 91–29% of its code bytes (arithmetic on measured counts) | [measured] | 3.18 | the PI, from `research/threshold-sets/REPORT.md` |
-| 3.cl | ε_item = 10⁻³ cuts each randomised level's window by 30% and exact reads by 30%; alone an estimated 1.3–16% of bytes saved, with d = 0.005 1.5–27% | [model] | 3.18 | the PI, the window model on `research/threshold-sets/REPORT.md` |
-| 3.bw | G1: no lower bound outside 𝓛; a trimmed Urysohn inequality is missing | [sketch: gap named] | 3.19 | `CLAIMS.md` C1; `referee-lower-bounds.md` §7 |
-| 3.bx | The least mean half-width in the full model is R8's, ζ·tan θ_ν·√(1 + ξ² − v²)/(1 + ξ²) | [conjecture] | 3.19 | `CLAIMS.md` C1 |
-| 3.by | G2: the first-order constant for δ fixed as d → ∞ | [sketch: gap named] | 3.19 | `CLAIMS.md` C1 |
-| 3.bz | G3: no bound on Pr[χ > χ₀ \| F_1] at 10⁻¹¹ for the built scalar code | [sketch: gap named] | 3.19 | `CLAIMS.md` C2; `referee-lower-bounds.md` §6 |
+| 3.bw | G1: no lower bound outside 𝓛; a trimmed Urysohn inequality is missing | [sketch: gap named] | 3.18 | `CLAIMS.md` C1; `referee-lower-bounds.md` §7 |
+| 3.bx | The least mean half-width in the full model is R8's, ζ·tan θ_ν·√(1 + ξ² − v²)/(1 + ξ²) | [conjecture] | 3.18 | `CLAIMS.md` C1 |
+| 3.by | G2: the first-order constant for δ fixed as d → ∞ | [sketch: gap named] | 3.18 | `CLAIMS.md` C1 |
+| 3.bz | G3: no bound on Pr[χ > χ₀ \| F_1] at 10⁻¹¹ for the built scalar code | [sketch: gap named] | 3.18 | `CLAIMS.md` C2; `referee-lower-bounds.md` §6 |
+| 3.19.1 | The per-match guarantee: each match is excluded with probability at most ε_item over ω, so every query's expected recall is at least 1 − ε_item; the constant depends on no other item and not on N; Markov's tail on the misses | [proved, unrefereed] | 3.19 | `research/design-studies/surge/bounds2.txt` "Expected errors", written out by the PI |
+| 3.cf | Consequences of 3.19.1: precision keeps a separate budget; masking per viewer commutes; at d = 0 the answer is unique but an adaptive client gets only n_q·ε_item·|S(t)| from 3.5.1, and with d > 0 it is not unique; only the expectation is promised (near-duplicates fail together) | [proved, unrefereed] | 3.19 | the PI, from 3.7.1, §3.7 "Filters", §3.5 and §3.6 |
+| 3.cg | Per-match constants for ε_item = 10⁻⁹ to 10⁻² at d_j = 95, 287 and 767 and the normal tail, L = 4 (3.47 at 10⁻³ and d_j = 767, against the whole-answer 8.69 at four levels); a level coding all four blocks should be taken near d_j = 767 | [computed] | 3.19 | the PI and the auditor (`scipy.stats.beta`) |
+| 3.ch | At a deterministic level (bytes a fixed function of the item), a rule deciding from the item's bytes, the query and summaries unchanged by replacing it, not from ω, that excludes a row whose pre-image reaches t is wrong for every ω on some corpus | [proved, unrefereed] | 3.19 | the PI, from Theorem 2.6.1; restricted after the audit |
+| 3.ci | Once d ≥ c_in·sd_ℓ every estimate in the undecided window lies below t | [proved, unrefereed] | 3.19 | the PI, algebra on §3.7's window |
+| 3.cj | Exact reads per match against d on the flat code and the local stream at five shares; the local stream has none from d = 0.002, the flat code none at 0.01; its reads left at 0.005 are all non-matches; code bytes fall 0–13% at d = 0.01; T3's smaller exclusion constant left 20% fewer undecided after the flat code's 1-bit level at 0.01% | [measured] | 3.19 | `research/threshold-sets/REPORT.md`; `research/threshold-sets/logs/flat.log`; `research/design-studies/surge/bounds2.txt` |
+| 3.ck | d = 0.01 saves 0.2–16% of the local stream's bytes; bytes spent before the first randomised level are 91–29% of its code bytes (arithmetic on measured counts) | [measured] | 3.19 | the PI, from `research/threshold-sets/REPORT.md` |
+| 3.cl | ε_item = 10⁻³ cuts each randomised level's window by 30% and exact reads by 30%; alone an estimated 1.3–16% of bytes saved, with d = 0.005 1.5–27% | [model] | 3.19 | the PI, the window model on `research/threshold-sets/REPORT.md` |
 | 3.am | PQR-Search; from 21 November its (τ, δ)-recall, expected-recall and per-neighbour modes (Theorems 3 and 4, Corollary 3), its range remark (its δ/n, the exclude side only) and its SSNPP range experiment (§6.6) | [cited] | 3.20 | `research/design-studies/surge2/literature.txt`; `program/library/range-search.md` |
 | 3.an | ADSampling; RaBitQ | [cited, unchecked] | 3.20 | `research/design-studies/surge2/literature.txt` |
 | 4.a | Baseline share read at 1M by threshold and d | [measured] | 4.1 | `research/origins/FINDINGS.md` §1 |
@@ -674,10 +674,10 @@ reordered and renumbered on 24 November 2026, each numbered result's row took th
 row kept its letter under the number of the chapter it now sits in. So chapter 5's rows, which were chapter 4's §4.9,
 begin at 5.ag; a row that moved into chapter 6 or 8 and found its letter taken there continues that chapter's sequence
 (6.dd to 6.df, 8.cx to 8.df); the two remarks keep the number of the result they follow (2.1.1R, 2.9.4′); and R9 and R10
-of chapter 3 are 3.17.1 and 3.8.8. The rows of chapter 3's §3.18 and chapter 6's §6.26, written on 21 November 2026
-on the branch `research/theory-program` as 3.51, 3.ca to 3.cg and 5.dd to 5.dl, entered on 25 November 2026 as 3.18.1,
-3.cf to 3.cl and 6.dg to 6.do, since 3.ca to 3.ce and 6.dd to 6.df were taken; the rows of the sections after them
-took those sections' new numbers (3.19, 3.20, 6.27, 6.28). Chapter 8's sections 8.7 and most of 8.3 restate rows of chapters 3, 5 and 6 and of
+of chapter 3 are 3.17.1 and 3.8.8. The rows of chapter 3's §3.19 and chapter 6's §6.26, written on 21 November 2026
+on the branch `research/theory-program` as 3.51, 3.ca to 3.cg and 5.dd to 5.dl, entered on 25 November 2026 as 3.19.1,
+3.cf to 3.cl and 6.dg to 6.do, since 3.ca to 3.ce and 6.dd to 6.df were taken; the rows of the sections they displaced
+took those sections' new numbers (3.20, 6.27, 6.28). Chapter 8's sections 8.7 and most of 8.3 restate rows of chapters 3, 5 and 6 and of
 its own §8.9 (3.17.1, 3.17.3, 3.15.1 to 3.15.3, 3.bc, 3.bd, 5.bi to 5.bl, 6.ad to 6.af, 8.cx and 8.cy) and add no row of
 their own beyond those listed. Its §8.9 holds the statements of chapter 6's approximate track that a referee refuted or
 the track withdrew, with the figures stated beside them; their rows moved there from chapter 6, which keeps the rows of

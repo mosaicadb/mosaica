@@ -44,11 +44,12 @@ union over N except by making its failures fall together on a few seeds (§3.17)
   queries must pay for, and the constant a level with several blocks needs. It ends with what the constants save,
   which ones the index uses, and the proof that the f32 arithmetic of the levels as built loses nothing, under
   conditions the build does not assert (the stored tan φ, overflow, an exact rotation) (§3.10).
-- **Part II, what any rule must pay (§3.11–3.19).** What the law needs of the rotation and what a seed of finite
+- **Part II, what any rule must pay (§3.11–3.18).** What the law needs of the rotation and what a seed of finite
   width can promise (§3.11); for one block at a given rate, how narrow a δ-valid half-width can be in a class 𝓛 of
   schemes that contains the plain rule, and what that costs in bits (§3.12–3.16); whether a per-item rule can avoid
-  the union over N (§3.17); what a guarantee per match, which does not pay that union, and the tolerance d buy
-  (§3.18); and what is not proved (§3.19).
+  the union over N (§3.17); and what is not proved (§3.18).
+- **After the two parts (§3.19–3.20).** What a guarantee per match, which does not pay the union over N, and the
+  tolerance d buy (§3.19), which uses both parts; and the prior work (§3.20).
 
 Part II uses Part I's error law, its self-normalised interval (R8) and its bound on the overlap of two events; nothing in
 Part I depends on Part II.
@@ -74,8 +75,8 @@ Part I depends on Part II.
 | §3.15 | Which scheme in 𝓛 meets the bound? | Propositions 3.15.1–3.15.3; Lemma 3.15.4; the optimum in 𝓛 |
 | §3.16 | How many bits does the confidence constant cost? | Corollary 3.16.1 |
 | §3.17 | Can a per-item rule avoid the union over N? | Claim 3.17.1 (refuted); Theorem 3.17.2; Corollary 3.17.3; Lemmas 3.17.4, 3.17.5; Theorem 3.17.6 |
-| §3.18 | What does a guarantee per match buy, alone and with the tolerance d? | Proposition 3.18.1; why no data-statistical width enters the guarantee at the deterministic levels; measurements; a model |
-| §3.19 | What is not proved? | the gaps G1–G3 |
+| §3.18 | What is not proved? | the gaps G1–G3 |
+| §3.19 | What does a guarantee per match buy, alone and with the tolerance d? | Proposition 3.19.1; why no data-statistical width enters the guarantee at the deterministic levels; measurements; a model |
 | §3.20 | Prior work | |
 
 R1 to R7 are Theorems 3.8.1–3.8.6 and Proposition 3.8.7, R8 is Theorem 3.6.3, R9 is Claim 3.17.1 and R10 is
@@ -84,7 +85,7 @@ chapter 0's (1M BioCLIP-2, n = 768), ε = 10⁻⁹, and a "one-sided" budget is 
 only, while "two-sided" is δ = ε/(2NL) per side, which the code used before the third pass. Chapter 1 treats the
 deterministic levels in front of these, and chapter 6 the approximate mode that reuses their intervals.
 
-The chapter was reordered and renumbered on 24 November 2026, and §3.18 was inserted on 25 November 2026; the
+The chapter was reordered and renumbered on 24 November 2026, and §3.19 was added after the two parts on 25 November 2026; the
 concordance at its end maps the old numbers to the new.
 
 ## Part I: the guarantee as built
@@ -2856,7 +2857,7 @@ It is Proposition 3.8.7's method with two items in place of two levels. The boun
 0.52 / 0.45 / 0.34 / 0.33 at d = 95 / 127 / 255 / 287 [computed, `c2_union.log` part 3; reproduced by the referee]. So
 for any code π₂ ≤ δ·10⁻¹¹ + Pr[F_1 and χ > χ₀]: the question is how often two unrelated items' errors are aligned by
 more than about a third (a half on the smallest block), given that one of them fails. Theorem 3.17.6 does not use this
-lemma; it is the route to the built code (gap G3, §3.19).
+lemma; it is the route to the built code (gap G3, §3.18).
 
 **Theorem 3.17.6** (the union over N is attained). [proved, unrefereed] Take one block of d degrees of
 freedom, one level, a random codebook of M = 2^B codewords shared by the items and independent of the shared Haar
@@ -2937,137 +2938,7 @@ and its referee, `theory/program/confidence/referee/referee-lower-bounds.md` sec
   construction. If R9 held, a union only over the levels an item reaches could not lower the default constant, because
   an item at the threshold reaches every level.
 
-### 3.18 A per-match guarantee, the tolerance, and what they buy
-
-Added on 21 November 2026 by the PI, from a discussion with the owner after the first pass; the owner's decision on the
-threshold query's parameters that follows from it is in `program/STATE.md`. Section 3.7 states a per-item guarantee in
-one line. This section states it as a recall guarantee for every query, gives its constants, says why no width computed
-from statistics over rows or queries can enter chapter 0's guarantee at the deterministic levels, and estimates what the
-per-match constant and the tolerance d buy, alone and together. In this section d is always the tolerance; a block's
-degrees of freedom are written d_j. Chapter 6 §6.26 compares the result with the approximate threshold query. The
-per-neighbour form of the guarantee for k-NN is published (PQR-Search, §3.20).
-
-**Proposition 3.18.1 (the per-match guarantee).** Fix the corpus, the visible set, q and t independently of ω. At each
-randomised level ℓ let the exclusion test use a constant of at least that level's confidence constant for a one-sided
-per-event budget δ_ℓ, with Σ_ℓ δ_ℓ ≤ ε_item, and let the certify-in side use any constant. Then every match
-x ∈ S(t) is excluded with probability at most ε_item over ω, so E_ω[|S(t) \ R|] ≤ ε_item·|S(t)|, and when S(t) is not
-empty the query's expected recall E_ω[|R ∩ S(t)|/|S(t)|] is at least 1 − ε_item. The constant depends on the block
-sizes, L and ε_item, and not on N, on |S(t)| or on any other item. By Markov's inequality, the probability of losing at
-least a given number of matches is at most ε_item·|S(t)| divided by that number.
-
-*Proof.* A match is lost only through an upper bound that falls below t ≤ s(x) at some randomised level, since the
-deterministic levels' bounds hold for every ω; this is the one-sided event of Theorem 3.7.1, of probability at most δ_ℓ
-at level ℓ by Lemma 3.2.1 and the definition of the level's constant. The union over the item's levels gives ε_item.
-Summing over the matches gives the expectation, and dividing by |S(t)| the recall. Markov's inequality gives the last
-statement. ∎
-
-[proved, unrefereed: the second pass's per-item statement (§3.7, "Expected errors";
-`research/design-studies/surge/bounds2.txt`), written out by the PI; no referee.] Four consequences follow, each from
-the statement [proved, unrefereed].
-
-- *Precision is a separate budget.* Theorem 3.7.1's union splits by side, so the certify-in side may keep the
-  whole-answer constant: then nothing below t − d is returned except with probability ε_in, whatever ε_item is.
-- *Masking commutes.* Each decision depends on one item's data and on constants that depend on no other item, so a
-  result masked per viewer equals the result computed over the visible set for every ω, as with the all-items constant
-  (§3.7, "Filters").
-- *Adaptive clients are not covered.* At d = 0 the correct answer S(t) is still unique, but Pr_ω[R ≠ S(t)] may be as
-  large as ε_item·|S(t)|, so Theorem 3.5.1 gives only n_q·ε_item·|S(t)| for a client that adapts, and nothing about its
-  expected recall. With d > 0 the answer is in addition not unique (§3.5). A lost match is lost on every run of that
-  query until the item is re-encoded, as in §3.6.
-- *Only the expectation is promised.* Near-duplicates fail together (correlation 0.92 at residual cosine 0.999,
-  `pairdep.py`, §3.6), so the misses of one query can come in clumps; Markov's tail above is the most the statement
-  gives.
-
-**The constants** [computed, by the PI: the one-sided tail of one coordinate of a uniform unit vector in ℝ^(d_j),
-δ_ℓ = ε_item/4 for L = 4 levels, by the Beta law of Editor's query 2; the d_j = 767 row recomputed by the auditor]:
-
-| ε_item | 10⁻⁹ | 10⁻⁶ | 10⁻⁴ | 10⁻³ | 10⁻² |
-|---|---|---|---|---|---|
-| d_j = 95 | 5.67 | 4.74 | 3.91 | 3.40 | 2.77 |
-| d_j = 287 | 6.03 | 4.93 | 4.01 | 3.45 | 2.80 |
-| d_j = 767 | 6.15 | 4.99 | 4.04 | 3.47 | 2.80 |
-| normal tail | 6.22 | 5.03 | 4.06 | 3.48 | 2.81 |
-
-The rows at d_j = 95 and 287 are single blocks, the first and the largest of the layout of §3.1. A level that codes all
-four blocks should be expected near the d_j = 767 row, because §3.8 finds the four-block worst case within 0.0006 of
-the tail of one coordinate of a sphere in Σ_j(d_j + 2) − 2 dimensions (8.7659 against 8.7653 in 767 dimensions); taking
-the d_j = 287 row for it would make the constant too small. The 10⁻⁹ entry of that row is §3.7's single-item constant
-6.15. The whole-answer exclusion constant they replace is 8.69 at n = 768 with four levels (8.72 with five, Theorem
-3.7.1's T1 row). PQR-Search's expected-recall mode, at a per-neighbour budget of 0.1 over two test stages, needs 1.65
-error spreads (§3.20), the normal tail at 0.05.
-
-**Why no data-statistical width can enter the whole-answer guarantee at the deterministic levels** [proved,
-unrefereed: a direct consequence of Theorem 2.6.1, written by the PI; restricted after the auditor's report]. Let a
-level's bytes be a fixed function of the item (a deterministic level, the encoder a fixed map, as Theorem 2.6.1
-requires), and let a rule decide item x at that level from x's bytes, the query and shared summaries that do not change
-when x is replaced, and not from ω; a width ψ·σ̂ set from statistics over other rows or over queries is such a rule. If
-it excludes x while some x′ in x's pre-image 𝓕_ℓ(x) has q·x′ ≥ t, then on the corpus with x′ in place of x the answer
-is wrong for every ω. *Proof.* Theorem 2.6.1's replacement leaves x's bytes, the summaries and so the decision
-unchanged, and the decision does not depend on ω. ∎ At a randomised level the bytes depend on ω, so the argument holds
-one seed at a time, and a width narrower than the certified one can enter chapter 0's guarantee there, through ω, which
-is what Proposition 3.18.1 and the randomised levels do; Theorem 3.5.3 rules out randomness drawn at query time. The
-approximate k-NN reads its randomised levels at a factor min(1, ψ·(median over groups of 1/c)) on the whole upper
-half-width, deterministic terms included (`adaptive.rs` and `q.rs` on branch research/sampled-width at `5dd425a9b`,
-under `rust/src/v2/` in that branch's layout and `crates/liminal/src/v2/` in this one; the branch's code was not
-merged), which is approximately Proposition 3.18.1's width at constant ψ; its statistical widths at the deterministic
-levels and its cluster stop are the parts that the argument excludes. Proposition 6.3.4 is the same exclusion for a
-cluster stop, in the language of a data model.
-
-**How exact reads and bytes scale with d** [measured: 150k BioCLIP-2 rows, 100 held-out item queries,
-`research/threshold-sets/REPORT.md` and `research/threshold-sets/logs/flat.log`; the flat code uses 8.72 on both
-sides, the local stream an exact Chernoff bound over its four blocks at the same budget]. Section 3.7 gives the window:
-an item is undecided at level ℓ when its estimate lies in [t − c_ex·sd_ℓ, t − d + c_in·sd_ℓ), of width
-(c_in + c_ex)·sd_ℓ − d. Once d ≥ c_in·sd_ℓ every estimate in the window lies below t, so the exact reads it leaves are
-of rows whose estimate is below t [proved, unrefereed: algebra on §3.7's window]; on the flat code they were all
-non-matches at d = 0.005 (below) [measured]. Exact reads per true match after the last level, at d = 0 / 0.002 /
-0.005 / 0.01:
-
-| Answer share | 0.01% | 0.1% | 1% | 10% | 30% |
-|---|---|---|---|---|---|
-| flat code | 0.432 / 0.115 / 0.009 / 0 | 0.266 / 0.075 / 0.010 / 0 | 0.176 / 0.061 / 0.011 / 0 | 0.098 / 0.043 / 0.010 / 0 | 0.061 / 0.034 / 0.008 / 0 |
-| local-basis stream | 0.125 / 0 / 0 / 0 | 0.064 / 0 / 0 / 0 | 0.033 / 0 / 0 / 0 | 0.016 / 0 / 0 / 0 | 0.011 / 0 / 0 / 0 |
-| local stream, code bytes per item at d = 0 / 0.01 | 10.2 / 10.2 | 15.3 / 15.0 | 29.7 / 27.7 | 70.6 / 61.5 | 109.4 / 96.3 |
-
-On the flat code every exact read left at d = 0.005 is a non-match (`flat.log`, the match column 0.000 at every share),
-as the window's algebra says. The flat code's run differs from §3.7's table (6 levels against 4, 100 held-out queries
-against 40 corpus items), so its figures differ from §3.7's by up to a quarter at d = 0 and 0.002, and the small counts
-at d = 0.005 by up to 2.3 times. Counting the exact reads' bytes, d = 0.01 saves 0.2, 2.6, 8.3, 15.9 and 16.0% of the
-local stream's bytes at the five shares [measured: arithmetic by the PI on the table], and on the 1M index of chapter
-4 §4.1 the dataset read falls by 8 to 15% at d = 0.01 and 11 to 33% at d = 0.05 [measured]. The bytes resist because d
-is worth d/(2·sd_ℓ) units of constant at level ℓ (§3.7): everything at the last level, little at the shallow ones,
-where the bytes are spent on rows far below t ("per-match exact reads concentrate at t, the code bytes in the bulk",
-`research/threshold-sets/REPORT.md`).
-
-**The two together** [model: the PI's estimate]. ε_item raises the window's lower end and d lowers its upper end, so
-at each level the window narrows by (c_ex − c_ex′)·sd_ℓ + d, and the two effects add while that sum stays below the
-window's width. With c_ex′ = 3.47 (ε_item = 10⁻³, d_j = 767) against 8.72, and the certify-in side kept at 8.72, the
-window loses 30% at every randomised level where the density is flat across it, and exact reads, linear in c_in + c_ex
-(§3.7), fall by 30%; the measured single-item row of §3.7 (6.15 on both sides, 0.112 against 0.157 reads per match at
-1%) is that law's 0.71 [measured]. For the local stream, whose constant is a Chernoff bound and not 8.72, the 30% is
-taken as it is. Applied to the local stream's counts after each randomised level (`research/threshold-sets/REPORT.md`,
-undecided per match after 48 to 384 code bytes, which decide the reads at 96 to 576 B), with the entrants of the first
-randomised level unchanged, the share of total bytes saved is:
-
-| Answer share | 0.01% | 0.1% | 1% | 10% | 30% |
-|---|---|---|---|---|---|
-| d = 0.005 alone [measured] | 0.2% | 1.9% | 5.7% | 11.1% | 11.2% |
-| ε_item = 10⁻³ alone [model] | 1.3% | 3.5% | 8.2% | 14.1% | 16.3% |
-| both [model] | 1.5% | 5.4% | 13.9% | 25.2% | 27.4% |
-
-The row for ε_item alone leaves out the 30% fall in exact reads, worth 0.06 to 1.4 points; leaving it out is
-conservative and avoids counting twice in the last row, where d = 0.005 has already removed the exact reads. The last
-row is the sum of the two above it. The flat-density assumption probably understates the effect at small answers,
-where the rows below t are denser than those above: on the flat code, T3's smaller exclusion constant (7.95 against
-T1's 8.69 for an answer of 10⁵ at N = 10⁹) left 20% fewer undecided after the 1-bit level at 0.01%
-(`research/design-studies/surge/bounds2.txt`) [measured]. ε_item does not reach the bytes spent before the first
-randomised level, and d reaches them only slightly; they are 91, 80, 59, 36 and 29% of the local stream's code bytes at
-the five shares [measured: arithmetic by the PI on the table]. The per-match constant reaches them only by moving the
-hand-over to randomised levels, which moves as c²: at c = 4 chapter 5 §5.2 puts it at 8 B or less with built curves,
-against 32 to 40 B at c = 8 [model]. The decode of the randomised scalars, about half of the bounds' time at item 50%
-(chapter 5, §5.4), would grow with it. A count of c_ex and d together on the local stream, and of where the randomised
-levels should start for a range of ε_item, are owed (`program/STATE.md`).
-
-### 3.19 Gaps
+### 3.18 Gaps
 
 Part II leaves three gaps. G1 and G2 concern the bound in 𝓛 of §3.12 to §3.16: whether it holds outside 𝓛, and
 its first-order constant when δ stays fixed. G3 concerns the union over N of §3.17 for the index's own code.
@@ -3100,6 +2971,146 @@ its first-order constant when δ stays fixed. G3 concerns the union over N of §
 
 ## After the two parts
 
+### 3.19 A per-match guarantee, the tolerance, and what they buy
+
+Section 3.7 states a per-item guarantee in one line. This section states it as a recall guarantee for every query, gives
+its constants, says why no width computed from statistics over rows or queries can enter chapter 0's guarantee at the
+deterministic levels, and estimates what the per-match constant and the tolerance d buy, alone and together. In this section d is always the tolerance; a block's
+degrees of freedom are written d_j. Chapter 6 §6.26 compares the result with the approximate threshold query. The
+per-neighbour form of the guarantee for k-NN is published (PQR-Search, §3.20).
+
+**Proposition 3.19.1** (the per-match guarantee). [proved, unrefereed] Fix the corpus, the visible set, q and t
+independently of ω. At each randomised level ℓ let the exclusion test use a constant of at least that level's confidence
+constant for a one-sided per-event budget δ_ℓ, with Σ_ℓ δ_ℓ ≤ ε_item, and let the certify-in side use any constant. Then every match
+x ∈ S(t) is excluded with probability at most ε_item over ω, so E_ω[|S(t) \ R|] ≤ ε_item·|S(t)|, and when S(t) is not
+empty the query's expected recall E_ω[|R ∩ S(t)|/|S(t)|] is at least 1 − ε_item. The constant depends on the block
+sizes, L and ε_item, and not on N, on |S(t)| or on any other item. By Markov's inequality, the probability of losing at
+least a given number of matches is at most ε_item·|S(t)| divided by that number.
+
+*Proof.* A match is lost only through an upper bound that falls below t ≤ s(x) at some randomised level, since the
+deterministic levels' bounds hold for every ω; this is the one-sided event of Theorem 3.7.1, of probability at most δ_ℓ
+at level ℓ by Lemma 3.2.1 and the definition of the level's constant. The union over the item's levels gives ε_item.
+Summing over the matches gives the expectation, and dividing by |S(t)| the recall. Markov's inequality gives the last
+statement. ∎
+
+Four consequences follow, each from the statement [proved, unrefereed].
+
+- *Precision is a separate budget.* Theorem 3.7.1's union splits by side, so the certify-in side may keep the
+  whole-answer constant: then nothing below t − d is returned except with probability ε_in, whatever ε_item is.
+- *Masking commutes.* Each decision depends on one item's data and on constants that depend on no other item, so a
+  result masked per viewer equals the result computed over the visible set for every ω, as with the all-items constant
+  (§3.7, "Filters").
+- *Adaptive clients are not covered.* At d = 0 the correct answer S(t) is still unique, but Pr_ω[R ≠ S(t)] may be as
+  large as ε_item·|S(t)|, so Theorem 3.5.1 gives only n_q·ε_item·|S(t)| for a client that adapts, and nothing about its
+  expected recall. With d > 0 the answer is in addition not unique (§3.5). A lost match is lost on every run of that
+  query until the item is re-encoded, as in §3.6.
+- *Only the expectation is promised.* Near-duplicates fail together (correlation 0.92 at residual cosine 0.999,
+  `pairdep.py`, §3.6), so the misses of one query can come in clumps; Markov's tail above is the most the statement
+  gives.
+
+**The constants** [computed]. Each is the one-sided tail of one coordinate of a uniform unit vector in ℝ^(d_j) at
+δ_ℓ = ε_item/4 for L = 4 levels, by the Beta law of Editor's query 2:
+
+| ε_item | 10⁻⁹ | 10⁻⁶ | 10⁻⁴ | 10⁻³ | 10⁻² |
+|---|---|---|---|---|---|
+| d_j = 95 | 5.67 | 4.74 | 3.91 | 3.40 | 2.77 |
+| d_j = 287 | 6.03 | 4.93 | 4.01 | 3.45 | 2.80 |
+| d_j = 767 | 6.15 | 4.99 | 4.04 | 3.47 | 2.80 |
+| normal tail | 6.22 | 5.03 | 4.06 | 3.48 | 2.81 |
+
+The rows at d_j = 95 and 287 are single blocks, the first and the largest of the layout of §3.1. A level that codes all
+four blocks should be expected near the d_j = 767 row, because §3.8 finds the four-block worst case within 0.0006 of
+the tail of one coordinate of a sphere in Σ_j(d_j + 2) − 2 dimensions (8.7659 against 8.7653 in 767 dimensions); taking
+the d_j = 287 row for it would make the constant too small. The 10⁻⁹ entry of that row is §3.7's single-item constant
+6.15. The whole-answer exclusion constant they replace is 8.69 at n = 768 with four levels (8.72 with five, Theorem
+3.7.1's T1 row). PQR-Search's expected-recall mode, at a per-neighbour budget of 0.1 over two test stages, needs 1.65
+error spreads (§3.20), the normal tail at 0.05.
+
+**Why no data-statistical width can enter the whole-answer guarantee at the deterministic levels** [proved,
+unrefereed]. Let a level's bytes be a fixed function of the item (a deterministic level, the encoder a fixed map, as
+Theorem 2.6.1 requires), and let a rule decide item x at that level from x's bytes, the query and shared summaries that do not change
+when x is replaced, and not from ω; a width ψ·σ̂ set from statistics over other rows or over queries is such a rule. If
+it excludes x while some x′ in x's pre-image 𝓕_ℓ(x) has q·x′ ≥ t, then on the corpus with x′ in place of x the answer
+is wrong for every ω. *Proof.* Theorem 2.6.1's replacement leaves x's bytes, the summaries and so the decision
+unchanged, and the decision does not depend on ω. ∎ At a randomised level the bytes depend on ω, so the argument holds
+one seed at a time, and a width narrower than the certified one can enter chapter 0's guarantee there, through ω, which
+is what Proposition 3.19.1 and the randomised levels do; Theorem 3.5.3 rules out randomness drawn at query time.
+Proposition 6.3.4 is the same exclusion for a cluster stop, in the language of a data model.
+
+**The tolerance's window.** Section 3.7 gives the window: an item is undecided at level ℓ when its estimate lies in
+[t − c_ex·sd_ℓ, t − d + c_in·sd_ℓ), of width (c_in + c_ex)·sd_ℓ − d. Once d ≥ c_in·sd_ℓ every estimate in the window
+lies below t, so the exact reads it leaves are of rows whose estimate is below t [proved, unrefereed]. The bytes resist
+d because d is worth d/(2·sd_ℓ) units of constant at level ℓ (§3.7): everything at the last level, little at the
+shallow ones, where the bytes are spent on rows far below t (Measured, below).
+
+**The two together** [model]. ε_item raises the window's lower end and d lowers its upper end, so at each level the
+window narrows by (c_ex − c_ex′)·sd_ℓ + d, and the two effects add while that sum stays below the window's width. With c_ex′ = 3.47 (ε_item = 10⁻³, d_j = 767) against 8.72, and the certify-in side kept at 8.72, the
+window loses 30% at every randomised level where the density is flat across it, and exact reads, linear in c_in + c_ex
+(§3.7), fall by 30%; the measured single-item row of §3.7 (6.15 on both sides, 0.112 against 0.157 reads per match at
+1%) is that law's 0.71 [measured]. For the local stream, whose constant is a Chernoff bound and not 8.72, the 30% is
+taken as it is. Applied to the local stream's counts after each randomised level (`research/threshold-sets/REPORT.md`,
+undecided per match after 48 to 384 code bytes, which decide the reads at 96 to 576 B), with the entrants of the first
+randomised level unchanged, the share of total bytes saved is:
+
+| Answer share | 0.01% | 0.1% | 1% | 10% | 30% |
+|---|---|---|---|---|---|
+| d = 0.005 alone [measured] | 0.2% | 1.9% | 5.7% | 11.1% | 11.2% |
+| ε_item = 10⁻³ alone [model] | 1.3% | 3.5% | 8.2% | 14.1% | 16.3% |
+| both [model] | 1.5% | 5.4% | 13.9% | 25.2% | 27.4% |
+
+The row for ε_item alone leaves out the 30% fall in exact reads, worth 0.06 to 1.4 points; leaving it out is
+conservative and avoids counting twice in the last row, where d = 0.005 has already removed the exact reads. The last
+row is the sum of the two above it. The flat-density assumption probably understates the effect at small answers,
+where the rows below t are denser than those above: on the flat code, T3's smaller exclusion constant (7.95 against
+T1's 8.69 for an answer of 10⁵ at N = 10⁹) left 20% fewer undecided after the 1-bit level at 0.01%
+(`research/design-studies/surge/bounds2.txt`) [measured]. ε_item does not reach the bytes spent before the first
+randomised level, and d reaches them only slightly; they are 91, 80, 59, 36 and 29% of the local stream's code bytes at
+the five shares [measured: arithmetic by the PI on the table]. The per-match constant reaches them only by moving the
+hand-over to randomised levels, which moves as c²: at c = 4 chapter 5 §5.2 puts it at 8 B or less with built curves,
+against 32 to 40 B at c = 8 [model]. The decode of the randomised scalars, about half of the bounds' time at item 50%
+(chapter 5, §5.4), would grow with it. A count of c_ex and d together on the local stream, and of where the randomised
+levels should start for a range of ε_item, are owed (`program/STATE.md`).
+
+*Status and sources.* Added on 21 November 2026 by the PI, from a discussion with the owner after the first pass, on the
+branch `research/theory-program` (as §3.6b and Proposition 3.51), and placed here on 25 November 2026. The owner's
+decision on the threshold query's parameters that follows from it is in `program/STATE.md`. An auditor checked every
+addition against its sources and its corrections are applied; no referee has read the section.
+
+- Proposition 3.19.1 is the second pass's per-item statement (§3.7, "Expected errors";
+  `research/design-studies/surge/bounds2.txt`), written out as a recall guarantee by the PI. The four consequences are
+  the PI's, from Theorem 3.7.1, §3.7 "Filters", §3.5 and §3.6.
+- The constants were computed by the PI; the auditor recomputed the d_j = 767 row (`scipy.stats.beta`).
+- The exclusion at the deterministic levels is a direct consequence of Theorem 2.6.1, written by the PI and restricted
+  after the auditor's report.
+- The window's algebra and the model of the two together are the PI's, on §3.7's window and on
+  `research/threshold-sets/REPORT.md`.
+
+*As built.* Approximate k-NN reads its randomised levels at a factor min(1, ψ·(median over groups of 1/c)) on the whole
+upper half-width, deterministic terms included (`dial_of` and `inv_c_of` in `crates/liminal/src/v2/adaptive.rs`; the PI
+read it on branch research/sampled-width at `5dd425a9b`), which is approximately Proposition 3.19.1's width at constant
+ψ. Its statistical widths at the deterministic levels and its cluster stop are the parts that the exclusion above rules
+out of chapter 0's guarantee.
+
+*Measured* [measured]. A tolerance d removes almost all exact reads past the last level but saves at most about a sixth
+of the bytes, because most bytes are spent at the shallow levels, on rows far below t. 150k BioCLIP-2 rows, 100 held-out item queries
+(`research/threshold-sets/REPORT.md` and `research/threshold-sets/logs/flat.log`); the flat code uses 8.72 on both
+sides, the local stream an exact Chernoff bound over its four blocks at the same budget. Exact reads per true match
+after the last level, at d = 0 / 0.002 / 0.005 / 0.01:
+
+| Answer share | 0.01% | 0.1% | 1% | 10% | 30% |
+|---|---|---|---|---|---|
+| flat code | 0.432 / 0.115 / 0.009 / 0 | 0.266 / 0.075 / 0.010 / 0 | 0.176 / 0.061 / 0.011 / 0 | 0.098 / 0.043 / 0.010 / 0 | 0.061 / 0.034 / 0.008 / 0 |
+| local-basis stream | 0.125 / 0 / 0 / 0 | 0.064 / 0 / 0 / 0 | 0.033 / 0 / 0 / 0 | 0.016 / 0 / 0 / 0 | 0.011 / 0 / 0 / 0 |
+| local stream, code bytes per item at d = 0 / 0.01 | 10.2 / 10.2 | 15.3 / 15.0 | 29.7 / 27.7 | 70.6 / 61.5 | 109.4 / 96.3 |
+
+On the flat code every exact read left at d = 0.005 is a non-match (`flat.log`, the match column 0.000 at every share),
+as the window's algebra says. The flat code's run differs from §3.7's table (6 levels against 4, 100 held-out queries
+against 40 corpus items), so its figures differ from §3.7's by up to a quarter at d = 0 and 0.002, and the small counts
+at d = 0.005 by up to 2.3 times. Counting the exact reads' bytes, d = 0.01 saves 0.2, 2.6, 8.3, 15.9 and 16.0% of the
+local stream's bytes at the five shares [measured: arithmetic by the PI on the table], and on the 1M index of chapter
+4 §4.1 the dataset read falls by 8 to 15% at d = 0.01 and 11 to 33% at d = 0.05 [measured]. As
+`research/threshold-sets/REPORT.md` puts it, "per-match exact reads concentrate at t, the code bytes in the bulk".
+
 ### 3.20 Prior work
 
 The union over the k true neighbours and the exact law of the error coordinate are published, and the chapter builds on
@@ -3129,7 +3140,7 @@ them by name (`research/design-studies/surge2/literature.txt`).
   Its §6.6 runs that form on the Big-ANN'21 SSNPP range ground truth at 1M and 10M with a miss budget of 0.01: no copy
   missed in 50,000 trials, 20 times FAISS's flat range search at 10M on one thread, where HNSW missed copies for 16.7%
   of the 10M queries that have copies, and IVF tuned to an average recall of 0.99 missed copies for 5.7% of the queries
-  (the paper does not name the base) [cited]. Proposition 3.18.1 is its per-neighbour form carried to threshold sets,
+  (the paper does not name the base) [cited]. Proposition 3.19.1 is its per-neighbour form carried to threshold sets,
   and the exclude side of Theorem 3.7.1 is its range remark; neither is new. Its remark has no certify-in side and no
   split of the budget by side.
 - RaBitQ (arXiv:2405.12497), Appendix B.3, states the exact density of the error coordinate, proportional to
@@ -3161,7 +3172,7 @@ search of hours, not a proof of novelty.
   several blocks, the built code (G3), small codes between one codeword and 30 to 41 bits, and k-NN. Each is stated at
   the end of §3.17.
 - **G1, G2** [sketch: gap named; conjecture]: a lower bound outside 𝓛, and the first-order constant for δ fixed as d →
-  ∞. Both are stated in §3.19.
+  ∞. Both are stated in §3.18.
 - **A lower bound for the index's certificate as built.** Several blocks, intersections across levels and with the
   deterministic bound, and the radial slack are all outside 𝓛; the factor L over levels is a sketch.
 - **An f32 build** (§3.3) [sketch: gap named]. Encoding against a rounded matrix costs a factor E[2^Q] on δ (about
@@ -3201,8 +3212,8 @@ search of hours, not a proof of novelty.
   referee.
 - **A drawn seed.** As built the seed is a public constant (§3.11), so no probability over ω exists outside the model.
   Whether to draw it from the system's entropy at build is a design question, not a mathematical one.
-- **Proposition 3.18.1 for a referee**, and its constants for the four-block layout (§3.18).
-- **The per-match constant on the built stream** (§3.18). A count of c_ex and d together on the local stream, in place
+- **Proposition 3.19.1 for a referee**, and its constants for the four-block layout (§3.19).
+- **The per-match constant on the built stream** (§3.19). A count of c_ex and d together on the local stream, in place
   of the window model, and where the randomised levels should start for a range of ε_item.
 - **T5's rule** [conjecture]. A lower-tail bound for the undecided count D_ℓ under one shared rotation that beats Markov.
 - **T4's gaps**. A seed-free bracket on tan φ at 6 bits, and the proof for Theorem 3.6.2's width.
@@ -3404,19 +3415,19 @@ The symbols of chapter 0 apply. This chapter adds the following, each defined wh
 | J | the number of blocks coded at a level |
 | ω_m | the volume of the unit ball of ℝᵐ, always subscripted; bare ω is the seed |
 | p_x | an item's distance from t in units of its scale (T4's b and T5's p in the second pass) |
-| d (unsubscripted, in §3.2, §3.4, Theorem 3.6.2, δ_d, §3.12 to §3.17 and §3.19) | the degrees of freedom of a single block, d_j with j dropped; in §3.12 to §3.17 and §3.19 the block lives in ℝ^(d+1) and its unit sphere is S^d; where §3.5, §3.7 and §3.18 speak of a tolerance d, d is chapter 0's tolerance (§3.18 writes d_j for a block's degrees of freedom) |
+| d (unsubscripted, in §3.2, §3.4, Theorem 3.6.2, δ_d, §3.12 to §3.19) | the degrees of freedom of a single block, d_j with j dropped; in §3.12 to §3.19 the block lives in ℝ^(d+1) and its unit sphere is S^d; where §3.5, §3.7 and §3.19 speak of a tolerance d, d is chapter 0's tolerance (§3.19 writes d_j for a block's degrees of freedom) |
 | m, s (Propositions 3.4.1 and 3.4.2) | the dimension of a sphere's space and a tail level; elsewhere m is a centre and s(x) a score, as in chapter 0; in §3.14 m is the number of grid points of Lemma 3.14.3 |
-| ζ_d(δ), ζ, ζ₀ (§3.12 to §3.17 and §3.19) | the upper δ-quantile of U in ℝ^d, Pr[U ≥ ζ_d(δ)] = δ, so ζ_d(δ)·√d is the one-block constant c with δ_d(c) = δ; ζ₀ is a smaller trial value. The confidence track writes q and q₀ |
+| ζ_d(δ), ζ, ζ₀ (§3.12 to §3.19) | the upper δ-quantile of U in ℝ^d, Pr[U ≥ ζ_d(δ)] = δ, so ζ_d(δ)·√d is the one-block constant c with δ_d(c) = δ; ζ₀ is a smaller trial value. The confidence track writes q and q₀ |
 | T_d(x) | Pr[U ≥ x] for U one coordinate of a uniform unit vector in ℝ^d, equal to 1 below −1 and 0 above 1; T_d(c/√d) = δ_d(c). The subscript d distinguishes it from T(a; x) |
-| **c**, B, ν (§3.12 to §3.17 and §3.19) | the stored message of one block of an item, one of M = 2^B values; ν = B/d, the rate in bits per degree of freedom (the track writes c and R) |
+| **c**, B, ν (§3.12 to §3.19) | the stored message of one block of an item, one of M = 2^B values; ν = B/d, the rate in bits per degree of freedom (the track writes c and R) |
 | 𝒞, x₀, Δ′ | a codebook; the decoded direction Rᵀ·(codeword), a unit vector; the rotated query offset R·Δ (per block, Δ′_j) |
 | Ω_d(θ), C_d | the normalised measure of a cap of angle θ on S^d; C_d = Γ((d+1)/2)/(√π·Γ(d/2)) (the track writes κ_d) |
 | θ, θ_ν | a cap angle; sin θ_ν = 2^(−ν), so tan θ_ν = (4^ν − 1)^(−½) (the track writes θ_R) |
-| 𝓛, ŷ, κ, h₁, e_∥, e_⊥ (§3.12 to §3.17 and §3.19) | the class of schemes with estimate Δ·ŷ(**c**, ω) and half-width h₁(**c**, ω)·‖Δ‖; κ = ‖ŷ‖; with e = ŷ − y, e_∥ = e·y and e_⊥ = ‖ŷ − (ŷ·y)y‖ (the track writes η, a and b) |
-| ŝ, h (§3.12 to §3.17 and §3.19) | a scheme's estimate of Δ·y and its half-width, any functions of (**c**, Δ, ω) in the model; Ê keeps its meaning, the unbiased estimate Δ·x₀/cos φ |
+| 𝓛, ŷ, κ, h₁, e_∥, e_⊥ (§3.12 to §3.19) | the class of schemes with estimate Δ·ŷ(**c**, ω) and half-width h₁(**c**, ω)·‖Δ‖; κ = ‖ŷ‖; with e = ŷ − y, e_∥ = e·y and e_⊥ = ‖ŷ − (ŷ·y)y‖ (the track writes η, a and b) |
+| ŝ, h (§3.12 to §3.19) | a scheme's estimate of Δ·y and its half-width, any functions of (**c**, Δ, ω) in the model; Ê keeps its meaning, the unbiased estimate Δ·x₀/cos φ |
 | W_ζ(φ) | ζ·tan φ/√(1 + ζ²tan²φ) for φ < π/2, and 1 for φ ≥ π/2 (the track writes H_q) |
-| ξ² (§3.12 to §3.17 and §3.19) | ζ²·tan²φ, which is Theorem 3.6.2's ξ² for one block of unit norm (the track writes k) |
-| v (§3.12 to §3.17 and §3.19) | Δ·y for ‖y‖ = ‖Δ‖ = 1, the latitude of the query relative to the item (the track writes s); it is §3.6's v in these units; in Lemma 3.14.3, v_i are grid latitudes, not block contributions |
+| ξ² (§3.12 to §3.19) | ζ²·tan²φ, which is Theorem 3.6.2's ξ² for one block of unit norm (the track writes k) |
+| v (§3.12 to §3.19) | Δ·y for ‖y‖ = ‖Δ‖ = 1, the latitude of the query relative to the item (the track writes s); it is §3.6's v in these units; in Lemma 3.14.3, v_i are grid latitudes, not block contributions |
 | ψ_m | the half-spacing π/(2(m − 1)) of the grid of Lemma 3.14.3 (the track writes ε_m) |
 | w*, R_cert, R_sd | the least mean half-width in 𝓛 at rate ν, and the rates a certificate and a standard deviation of a given size need (§3.15, §3.16) |
 | F_i, p(ω), p̄, π₂ (§3.17) | item i fails; p(ω) = Pr[F_i given ω]; p̄ = E p(ω); π₂ = E p(ω)² = Pr[F_1 ∩ F_2] |
@@ -3432,9 +3443,9 @@ The symbols of chapter 0 apply. This chapter adds the following, each defined wh
 | 𝓔₁ (Proposition 3.15.3) | the one-sided event {−U ≤ ζ} (the track writes E₁, which here is block 1's error) |
 | R̃_j, ρ_R,j, η_R,j, dk_j (§3.3) | a rounded copy of the rotation R_j held for queries; a bound on ‖R̃_j − R_j‖₂; a bound on the relative error of the computed product; the relative rounding of the decoded κ_j (`dk` in the kernel) |
 | D_ℓ | the number of items still undecided after level ℓ (chapter 1's D_ℓ, a level's weights, does not appear here) |
-| ε_item, ε_ex, ε_in | the budget per match: each match is excluded with probability at most ε_item (§3.7, §3.18); the whole-answer budgets of the exclude side (Theorem 3.7.2) and of the certify-in side (§3.18). The owner's decision of 21 November 2026 (`program/STATE.md`) writes δ for ε_item |
+| ε_item, ε_ex, ε_in | the budget per match: each match is excluded with probability at most ε_item (§3.7, §3.19); the whole-answer budgets of the exclude side (Theorem 3.7.2) and of the certify-in side (§3.19). The owner's decision of 21 November 2026 (`program/STATE.md`) writes δ for ε_item |
 | K (Proposition 3.7.5 and its rule) | the factor 2/(1 − 2δ(c)); in the certificate method, K is a grid resolution; in Proposition 3.10.12, the set of positions a rise codes; chapter 0's cluster count K does not appear here |
-| M, M_j | the number of subspaces in a union (after Theorem 3.4.4) and the caps of Theorem 3.7.3; in §3.11 to §3.17 and §3.19, M is the number of messages or codewords of a block (and of a density ratio in Theorem 3.11.1); chapter 0's metric M does not appear here |
+| M, M_j | the number of subspaces in a union (after Theorem 3.4.4) and the caps of Theorem 3.7.3; in §3.11 to §3.19, M is the number of messages or codewords of a block (and of a density ratio in Theorem 3.11.1); chapter 0's metric M does not appear here |
 | G | the event of Theorem 3.7.2, and the surge referee's gap in S(t + G) ⊆ R ⊆ S(t − G) (§3.7); chapter 0's group count G does not appear here |
 | β, P | the scale bracket and the set of near items of Theorem 3.7.4 |
 | η | a slack: the radial-error and floating-point slacks after Lemma 3.2.1, and the lattice step of the certificate method; in §3.10's subsections η is chapter 1's item scale; η_g is the ratio of a geometric grid for a stored scalar (§3.13, §3.15), and η_R,j and η_κ,j are defined above and below |
@@ -3460,8 +3471,8 @@ The symbols of chapter 0 apply. This chapter adds the following, each defined wh
 | η_κ,j, dκ_j | the κ grid's relative bound (`eta_steps`), and fl32(η_κ,j/(1 − η_κ,j) + 10⁻⁶) (`dmxj`); §3.3's dk_j is dκ_j, and the code's `dk` is dκ_j + 16u |
 | ĉ_ℓ, c′ (§3.10) | the level's constant in f32 (`csgl`), and ĉ_ℓ/(1 + 15u); the ĉ of §3.13 is a rounded cosine, and the c′ of §3.17 a codeword |
 | ψ | the caller's dial at a level, 1 unless set; ψ_m is the half-spacing of §3.14 |
-| q·m, α, m·r, h_fix, e_fl, ŝ (§3.10) | chapter 1's: the centre's score, the centre coefficient, the item's centre term, the fixed term and the weights' rounding, as the f32 values the code uses read as reals; ŝ is the row's deterministic table sum on the ideal tables (the ŝ of §3.12 to §3.17 and §3.19 is a scheme's estimate) |
-| adet, edet, e, hh, lb, ub, c0, eb_j | the f32 deterministic sum and its allowance; the level's estimate, half-width and bounds; the estimate's constant part and a coded block's term fl(κ̂_j·Â_j) (e is not the error vector of §3.11 to §3.17 and §3.19) |
+| q·m, α, m·r, h_fix, e_fl, ŝ (§3.10) | chapter 1's: the centre's score, the centre coefficient, the item's centre term, the fixed term and the weights' rounding, as the f32 values the code uses read as reals; ŝ is the row's deterministic table sum on the ideal tables (the ŝ of §3.12 to §3.19 is a scheme's estimate) |
+| adet, edet, e, hh, lb, ub, c0, eb_j | the f32 deterministic sum and its allowance; the level's estimate, half-width and bounds; the estimate's constant part and a coded block's term fl(κ̂_j·Â_j) (e is not the error vector of §3.11 to §3.19) |
 | B_ℓ, σ, Θ, δ_ℓ, Hs, Ls (Lemma 3.10.4) | chapter 1's offset sum, table step, integer accumulator 256·Hs + Ls and slack (Lemma 1.6.1); the Θ of §3.6 and a budget δ are other quantities |
 | Ŝ_ℓ, H̄_ℓ, sd̄, b̄_j, ā_j | the real interval's centre and half-width (Proposition 3.10.1), and the bounds it is built from |
 | X_ℓ, D_fix | the random part −Σ_{j∈C_ℓ} ⟨R_jΔ_j, e_j⟩ and the prefix's remainder (not the D_ℓ of chapters 0 and 1) |
@@ -3482,11 +3493,11 @@ dimensions, so its m is n − 1, and its w_j is ‖Δ‖ = ‖q − αm‖. The 
 
 The chapter was reordered and renumbered on 24 November 2026; files written before then use the old numbers. Editor's
 queries and Figures 3.1–3.3 keep their numbers. The second part of old §3.4 moved to the start of Part II, R9 moved
-from old §3.7 to the start of the new §3.17 (old §3.6a), and old §3.7a was divided among §3.12–§3.16 and the gaps
-(now §3.19), with old Lemma 3.34 moved from its "Achievability" to §3.12. On 25 November 2026 old §3.6b, added on 21
-November 2026 on the branch `research/theory-program` and not carried in the renumbering of 24 November, was inserted
-as §3.18, and the two sections after it were renumbered: the gaps from §3.18 to §3.19 and the prior work from §3.19 to
-§3.20. The New column gives the numbers after that, and the last two rows map the numbers of 24 November.
+from old §3.7 to the start of the new §3.17 (old §3.6a), and old §3.7a was divided among §3.12–§3.16 and §3.18,
+with old Lemma 3.34 moved from its "Achievability" to §3.12. On 25 November 2026 old §3.6b, added on 21 November 2026
+on the branch `research/theory-program` and not carried in the renumbering of 24 November, was placed after the two
+parts as §3.19, and the prior work moved from §3.19 to §3.20. The New column gives the numbers after that, and the last
+row maps the number of 24 November.
 
 The Content column gives the old titles.
 
@@ -3561,9 +3572,8 @@ The Content column gives the old titles.
 | Lemma 3.31 | Lemma 3.17.4 | a random codebook: the pair term |
 | Lemma 3.32 | Lemma 3.17.5 | any code, through the angle between two errors |
 | Theorem 3.33 | Theorem 3.17.6 | the union over N is attained |
-| §3.6b | §3.18 | A per-match guarantee, the tolerance, and what they buy (added 21 November 2026; inserted 25 November 2026) |
-| Proposition 3.51 | Proposition 3.18.1 | the per-match guarantee |
-| §3.7a, "Gaps" | §3.19 | Gaps |
+| §3.6b | §3.19 | A per-match guarantee, the tolerance, and what they buy (added 21 November 2026; placed 25 November 2026) |
+| Proposition 3.51 | Proposition 3.19.1 | the per-match guarantee |
+| §3.7a, "Gaps" | §3.18 | Gaps |
 | §3.10 | §3.20 | Prior work |
-| §3.18 (24 November 2026) | §3.19 | Gaps; renumbered 25 November 2026 |
 | §3.19 (24 November 2026) | §3.20 | Prior work; renumbered 25 November 2026 |

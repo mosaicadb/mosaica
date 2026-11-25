@@ -4,7 +4,7 @@ Written 21 November 2026 by the PI, after the owner's decision on the threshold 
 "The threshold query's parameters"). It records what the published work says about the guarantees that decision uses:
 a per-match miss probability δ over the seed, a whole-answer ε, a tolerance d and a data-statistical ψ. Sources marked
 [read] were read in full text (by a reader agent or by the PI); [summary] means through a search or fetch summary only.
-The chapters carry the results: chapter 3, §3.18 and §3.20; chapter 6, §6.26; chapter 7, §7.4;
+The chapters carry the results: chapter 3, §3.19 and §3.20; chapter 6, §6.26; chapter 7, §7.4;
 `theory/related-work.md`, item 11 and references 56 to 63; `research/origins/DESIGN.md` §8. Section and result numbers
 here are those of the chapters as renumbered on 24 and 25 November 2026.
 

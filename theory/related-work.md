@@ -98,7 +98,7 @@ form, run on the Big-ANN'21 SSNPP range benchmark.
    `theory/program/library/range-search.md`. PQR-Search [18] states range queries with a whole-answer
    budget δ/n (δ/N in our symbols; its §3.2) and runs them on SSNPP at 1M and 10M (§6.6); its per-neighbour guarantee
    (Corollary 3) and expected-recall mode (Theorem 4) are stated for k-NN, and their form for
-   threshold sets is one line from them (chapter 3, Proposition 3.18.1). PUFFINN [63] gives the
+   threshold sets is one line from them (chapter 3, Proposition 3.19.1). PUFFINN [63] gives the
    per-neighbour form by LSH, and LSH range reporting [59] is output-sensitive. Approximate range
    search on graph indices [56] and IVF range search are heuristic; conformal methods [58] bound the false-negative rate over a query distribution;
    Szilvasy et al. [57] argue range metrics for small radii. Arya and Mount [60] let points within ε

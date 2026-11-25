@@ -3,13 +3,18 @@
 Phase 1 (up to 2M rows, with filters) comes first. Phase 2 (4.82M and 9.65M, unfiltered, with slopes in N and
 profiles) is the section "Phase 2" at the end, and its summary is here.
 
-
+> **Outcome: not adopted.** Leaves beat today's default from about 2.5M rows, but only matched plain clusters of a
+> similar size (behind by 11 to 27% on image queries at recall 0.99), and the "Verdict after 4a" below finds that a
+> smaller default cluster size captures most of the gain. Studies B and C turned that into the rule max(1,500, √N); the
+> library took its √N part as max(1,000, √N) (`fit::per_cluster_by_n`); study C found that the 1,500 floor trades
+> approximate for exact speed. The theory program's less-work track later compared flat clusters against
+> nested sub-cells like for like and closed the nested direction: flat ties or wins, 0.93 to 1.07
+> (`theory/program/less-work/README.md`, the flat-vs-nested gate).
+>
 > **Code.** This is a write-up: the leaves themselves (`BuildOptions::leaves`, `v2/leaf.rs`, the leaf cut, the stream's
 > leaf keys, `tools/leaf_fit.py`) are not in the library. They are on the branch `research/leaves` at 47ed693, built
 > on the approximate k-NN speed-up (`research/ann-speedup/`, which is in the library), and that commit reproduces the
 > runs under `results/`. Study B there notes that `run_cluster` segfaults in exact and threshold queries with leaves.
-> The library's cluster-size rule, max(1,000, √N) rows per cluster (`fit::per_cluster_by_n`), takes the √N part of
-> studies B and C; their optimum had a 1,500 floor, which study C found trades approximate for exact speed.
 
 ## Phase 2 in short
 

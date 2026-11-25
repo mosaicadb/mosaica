@@ -57,7 +57,7 @@ withdrawn are in chapter 8, §8.9; where one leaves a corrected statement, that 
 | §6.23 | What do sub-clusters buy? | measurements |
 | §6.24 | What do the groups cost? | measurements |
 | §6.25 | Approximate threshold queries | Theorems 6.2.2 to 6.2.4, 6.4.2 and 6.21.2 at a given t |
-| §6.26 | What do the k-NN results give the approximate threshold query? | readings of Theorems 6.21.2, 6.20.2 and 6.20.3 and of A2.2 at a fixed threshold; models; a comparison with chapter 3's Proposition 3.18.1 |
+| §6.26 | What do the k-NN results give the approximate threshold query? | readings of Theorems 6.21.2, 6.20.2 and 6.20.3 and of A2.2 at a fixed threshold; models; a comparison with chapter 3's Proposition 3.19.1 |
 | §6.27 | Visible sets | |
 | §6.28 | What was rejected | |
 
@@ -1649,16 +1649,8 @@ nothing fitted.
 
 ### 6.26 What the k-NN results give the approximate threshold query
 
-Added on 21 November 2026 by the PI, from a discussion with the owner after the first pass. Nothing here is measured on
-a threshold query; each statement is a model, or a result of this chapter read at a fixed threshold, and says which.
-
-**As built.** On the visit-order session's latest branch (research/sampled-width at `5dd425a9b`, `adaptive.rs`, module
-comment and `threshold`; the file is under `rust/src/v2/` in that branch's layout and `crates/liminal/src/v2/` in this
-one, and the branch's code was not merged), the approximate threshold query applies ψ to the choice of clusters only: it
-reads the clusters whose μ_c + ψσ_c reaches t, and reads each "exactly as the exact query reads it", at certified widths
-at every level. It uses no pooled shift δ_q or scale ρ_q. The k-NN path, by contrast, takes rule (6.7) at the
-deterministic levels and reads the randomised levels at a factor min(1, ψ·(median over groups of 1/c)) on the whole
-upper half-width, about ψ spreads of each row's error (chapter 3 §3.18).
+Nothing here is measured on a threshold query; each statement is a model, or a result of this chapter read at a fixed
+threshold, and says which. How the two queries read their levels as built is at the end of the section (*As built*).
 
 **The level widths carry over** [model]. Rule (6.7) and the width W of §6.13 are statements about one row at a fixed
 threshold: a row with s ≥ t is kept exactly when e ≤ Y + (s − t) (§6.14). They therefore apply with t in place of t̂,
@@ -1701,20 +1693,20 @@ under in-cluster bottom sets it reads clusters whose visible rows cannot reach t
 it skips clusters whose visible rows can, which costs recall. Per-cluster visible centres (§6.8, open) make each
 cluster's shift exact once a session, which suits a plan made before reading.
 
-**Against the per-match guarantee of chapter 3.** Proposition 3.18.1 gives every query an expected recall of at least
+**Against the per-match guarantee of chapter 3.** Proposition 3.19.1 gives every query an expected recall of at least
 1 − ε_item over ω, for every corpus and every query chosen independently of ω, and rests only on the rotation (Theorem
 3.11.1) [proved, unrefereed]. The approximate query's recall is an average over queries and rests on the data's
 statistics, and no query is protected: by Proposition 6.3.4 two corpora with the same statistics can put every match in
 either of two clusters [proved, unrefereed]. The k-NN replays measured the spread: 18% of queries fell below a predicted
 recall of 0.9 (§6.7), and PQR-Search reports that indexes tuned to an average recall of 0.99 left 5.0 to 19.2% of
 in-distribution queries and 51.4 to 99.6% of out-of-distribution queries below 0.99 at k = 100 [cited] (§3.20). The
-misses differ in kind: under Proposition 3.18.1 a match is lost only if its error exceeds the constant plus its margin
+misses differ in kind: under Proposition 3.19.1 a match is lost only if its error exceeds the constant plus its margin
 above t, so the misses lie near t and are nearly uncorrelated across rows with unrelated residuals (§3.6) [proved,
 unrefereed; the correlation measured], while a skipped cluster loses all its matches at once, at any margin [model]. So
 do the costs: the per-match constant reads every cluster and every deterministic level that the exact query reads, and
-saves 1 to 16% of bytes alone and 1.5 to 27% with d = 0.005 by §3.18's model [model], while the approximate query skips
+saves 1 to 16% of bytes alone and 1.5 to 27% with d = 0.005 by §3.19's model [model], while the approximate query skips
 clusters and reached recall 0.9 in 0.20 to 0.38 of the exact query's time (§6.25) [measured]. The two compose: the k-NN
-reader's width at the randomised levels is approximately Proposition 3.18.1's width at constant ψ (§3.18), and the
+reader's width at the randomised levels is approximately Proposition 3.19.1's width at constant ψ (§3.19), and the
 parts that make the approximate query's promise statistical are the cluster choice and the widths at the deterministic
 levels.
 
@@ -1724,6 +1716,18 @@ IVF range search; 67 to 99% of their queries have empty answers, by their Table 
 false-negative rate on average over a query distribution (ConANN, PVLDB 2025) [cited, unchecked]. PQR-Search states
 per-query guarantees over a random transformation for range queries in the whole-answer form only (§3.20) [cited]. No
 published range method that the search found orders clusters by a spread at the true threshold, as §6.25's order does.
+
+*Status and sources.* Added on 21 November 2026 by the PI, from a discussion with the owner after the first pass, on the
+branch `research/theory-program` (as §5.11a), and placed here on 25 November 2026. An auditor checked it against its
+sources; no referee has read it. The readings of Theorems 6.21.2, 6.20.2 and 6.20.3 and of A2.2 at a fixed threshold are
+the PI's; the prior work is from `program/library/range-search.md`.
+
+*As built* (`crates/liminal/src/v2/adaptive.rs`, module comment and `Adaptive::threshold`). The approximate threshold
+query applies ψ to the choice of clusters only: it reads the clusters whose μ_c + ψσ_c reaches t, and reads each
+"exactly as the exact query reads it", at certified widths at every level. It uses no pooled shift δ_q or scale ρ_q. The
+k-NN path, by contrast, takes rule (6.7) at the deterministic levels and reads the randomised levels at a factor
+min(1, ψ·(median over groups of 1/c)) on the whole upper half-width (`dial_of`), about ψ spreads of each row's error
+(chapter 3 §3.19). The PI read the same on branch research/sampled-width at `5dd425a9b`.
 
 ### 6.27 Visible sets
 
