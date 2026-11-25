@@ -34,3 +34,10 @@
 01:28:02 laion_pc4000_s0 text psi 4.5 recall 0.9026 t 3018 min 2835 us opened 20.2 groups 3.47
 01:28:15 laion_pc4000_s0 text psi 5 recall 0.9531 t 4813 min 4417 us opened 37.5 groups 4.57
 01:28:34 laion_pc4000_s0 text psi 5.5 recall 0.9766 t 7288 min 6841 us opened 63.3 groups 5.78
+01:28:36 laion_pc4000_s0 image psi 3 recall 0.7004 t 695 min 654 us opened 1.4 groups 1.09
+01:28:39 laion_pc4000_s0 image psi 3.5 recall 0.8004 t 780 min 743 us opened 2.3 groups 1.28
+01:28:41 laion_pc4000_s0 image psi 4 recall 0.8752 t 973 min 909 us opened 4.1 groups 1.61
+01:28:44 laion_pc4000_s0 image psi 4.5 recall 0.9214 t 1196 min 1129 us opened 7.0 groups 2.03
+01:28:48 laion_pc4000_s0 image psi 5 recall 0.9492 t 1566 min 1453 us opened 11.2 groups 2.47
+01:28:54 laion_pc4000_s0 image psi 5.5 recall 0.9662 t 1874 min 1760 us opened 17.5 groups 2.96
+01:29:00 laion_pc4000_s0 image psi 6 recall 0.9758 t 2507 min 2288 us opened 26.1 groups 3.56
