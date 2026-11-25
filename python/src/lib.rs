@@ -410,6 +410,28 @@ impl Index {
         disk::uring_available()
     }
 
+    /// Read-only export for offline studies (nothing on the query path changes): for the query `q`, every cluster's
+    /// centre score mu_c (the int8 centres), its sigma_c(q) from the 16 stored directions and rest, both as
+    /// approximate k-NN computes them (`Adaptive::centre_spreads`), and its rows n_c; three arrays of length K.
+    fn centre_stats<'py>(&self, py: Python<'py>, q: PyReadonlyArray1<'py, f32>) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<i64>>)> {
+        let q = q.as_slice()?;
+        let ad = self.adaptive_args(q, None, 0.0)?;
+        let (mu, sg) = py.detach(|| self.pool.install(|| ad.centre_spreads(&self.ix, q)));
+        let nc: Vec<i64> = self.ix.cl.iter().map(|c| (c.r1 - c.r0) as i64).collect();
+        Ok((PyArray1::from_vec(py, mu), PyArray1::from_vec(py, sg), PyArray1::from_vec(py, nc)))
+    }
+
+    /// Read-only export: the cluster of every entity id (length `n`; -1 for an id no row holds).
+    fn entity_clusters<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<i32>> {
+        let mut out = vec![-1i32; self.ix.nent.max(self.ix.nrows)];
+        for (ci, c) in self.ix.cl.iter().enumerate() {
+            for r in c.r0..c.r1 {
+                out[self.ix.row_ent[r] as usize] = ci as i32;
+            }
+        }
+        PyArray1::from_vec(py, out)
+    }
+
     /// The dimension the index takes queries in (the fit's, padded to a multiple of 32).
     #[getter]
     fn dim(&self) -> usize {

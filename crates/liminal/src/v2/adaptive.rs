@@ -897,6 +897,19 @@ impl Adaptive {
         qm[ci] + psi * (self.top[ci] * qq).sqrt()
     }
 
+    /// Read-only export for offline studies (no query reads it): every cluster's centre score mu_c (the int8 centres)
+    /// and sigma_c(q) (its stored directions and rest), computed as approximate k-NN computes them, on the scaled
+    /// query (`Prep2::unit`), then scaled back to the query's own units.
+    pub fn centre_spreads(&self, ix: &Index2, q: &[f32]) -> (Vec<f64>, Vec<f64>) {
+        let pr = prep2(ix, q).unit();
+        let s = 2f64.powi(pr.sh);
+        let qm = self.centres.centre_scores(ix, &pr.q32);
+        let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
+        let mut p = vec![0f32; self.st.r];
+        let sg = (0..ix.k()).map(|ci| self.sigma(ix, ci, &pr.q32, qq, &mut p) * s).collect();
+        (qm.iter().map(|&x| x * s).collect(), sg)
+    }
+
     /// Every cluster's key mu + psi sigma for the query `q` (for tests).
     #[cfg(test)]
     pub(crate) fn keys(&self, ix: &Index2, q: &[f32], psi: f64) -> Vec<f64> {

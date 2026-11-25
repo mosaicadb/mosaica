@@ -1,0 +1,173 @@
+dataset,index,K,kind,arm,reader,param,recall,rows,clusters,delivered,chosen_on
+glove,item4-glove-pc2000-s0,592,item,diag,mu_err_in_sigmas all,-0.006193551698289235,,-1.764387270125844e-05,0.0061793513332670065,,
+glove,item4-glove-pc2000-s0,592,item,diag,mu_err_in_sigmas top30,-0.006226064991465602,,7.200257701414928e-07,0.006186148556794522,,
+glove,item4-glove-pc2000-s0,592,item,diag,sigma_ratio all,0.9795248854173216,,1.0021480380033974,1.0279883427988534,,
+glove,item4-glove-pc2000-s0,592,item,diag,sigma_ratio top30,0.9755138233148183,,0.9969399655364234,1.0199362789397417,,
+glove,item4-glove-pc2000-s0,592,item,exact,fixed,3,0.9,52802.065000000024,,,train
+glove,item4-glove-pc2000-s0,592,item,exact,fixed_normal,16,0.9,51781.12941860469,,,train
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice,1,0.9,37662.642,16.868,0.9,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_carried,1,0.9,40014.609,17.959,0.9056,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_testkappa,4,0.9,37655.225,16.618,0.9,test
+glove,item4-glove-pc2000-s0,592,item,exact,muonly,1,0.9,41469.666,18.502,0.9,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exact,muonly_carried,1,0.9,43345.441,19.387,0.9029,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exact,muonly_testkappa,4,0.9,41374.142,18.231,0.9,test
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top32,16,0.9,38420.542,16.928,0.9,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top32_carried,16,0.9,39948.954,17.613,0.9031,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top32_testkappa,4,0.9,38186.093,17.025,0.9,test
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top64,1,0.9,37718.582,16.955,0.9,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top64_carried,1,0.9,40021.0,18.059,0.9055,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top64_testkappa,4,0.9,37576.22,16.686,0.9,test
+glove,item4-glove-pc2000-s0,592,item,exact,fixed,3.5,0.95,112599.32657142848,,,train
+glove,item4-glove-pc2000-s0,592,item,exact,fixed_normal,16,0.95,111914.4911538462,,,train
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice,4,0.95,72448.705,33.119,0.95,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_carried,4,0.95,74893.346,34.284,0.9518000000000001,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_testkappa,4,0.95,72448.705,33.119,0.95,test
+glove,item4-glove-pc2000-s0,592,item,exact,muonly,1,0.95,81494.406,37.461,0.95,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exact,muonly_carried,1,0.95,78522.705,36.018,0.9479,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exact,muonly_testkappa,1,0.95,81494.406,37.461,0.95,test
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top32,4,0.95,72256.523,33.147,0.95,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top32_carried,4,0.95,73735.39,33.872,0.9516,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top32_testkappa,16,0.95,71908.456,32.507,0.95,test
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top64,4,0.95,71546.073,32.756,0.95,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top64_carried,4,0.95,73919.113,33.895,0.9522999999999999,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top64_testkappa,16,0.95,71154.064,32.073,0.95,test
+glove,item4-glove-pc2000-s0,592,item,exact,fixed,3.5,0.99,350386.03,,,train
+glove,item4-glove-pc2000-s0,592,item,exact,fixed_normal,16,0.99,339745.929,,,train
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice,16,0.99,205301.548,97.314,0.99,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_carried,16,0.99,211083.789,100.198,0.9904,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_testkappa,1,0.99,203249.363,98.214,0.99,test
+glove,item4-glove-pc2000-s0,592,item,exact,muonly,1,0.99,227005.531,109.451,0.99,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exact,muonly_carried,1,0.99,219428.59,105.647,0.9893000000000001,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exact,muonly_testkappa,1,0.99,227005.531,109.451,0.99,test
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top32,16,0.99,198734.997,94.148,0.99,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top32_carried,16,0.99,205421.28,97.419,0.9904999999999999,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top32_testkappa,4,0.99,198557.118,95.003,0.99,test
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top64,4,0.99,198811.54,95.12,0.99,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top64_carried,4,0.99,204866.101,98.123,0.9907,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exact,oneprice_top64_testkappa,4,0.99,198811.54,95.12,0.99,test
+glove,item4-glove-pc2000-s0,592,item,lib,fixed,3.5,0.9,53537.77423255816,,,train
+glove,item4-glove-pc2000-s0,592,item,lib,fixed_normal,4,0.9,53561.93412499999,,,train
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice,4,0.9,38069.412,16.857,0.9,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_carried,4,0.9,40224.875,17.871,0.906,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_testkappa,4,0.9,38069.412,16.857,0.9,test
+glove,item4-glove-pc2000-s0,592,item,lib,muonly,1,0.9,40696.161,18.13,0.9,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,lib,muonly_carried,1,0.9,42790.719,19.118,0.9031,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,lib,muonly_testkappa,1,0.9,40696.161,18.13,0.9,test
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top32,16,0.9,38781.969,17.121,0.9,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top32_carried,16,0.9,40441.013,17.888,0.9042,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top32_testkappa,4,0.9,38457.275,17.198,0.9,test
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top64,4,0.9,37944.776,16.898,0.9,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top64_carried,4,0.9,40325.778,18.015,0.905,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top64_testkappa,4,0.9,37944.776,16.898,0.9,test
+glove,item4-glove-pc2000-s0,592,item,lib,fixed,4,0.95,117463.21500000011,,,train
+glove,item4-glove-pc2000-s0,592,item,lib,fixed_normal,1,0.95,117275.52399999982,,,train
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice,4,0.95,73277.546,33.464,0.95,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_carried,4,0.95,74817.822,34.203,0.952,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_testkappa,1,0.95,72866.703,33.729,0.95,test
+glove,item4-glove-pc2000-s0,592,item,lib,muonly,1,0.95,80108.14,36.777,0.95,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,lib,muonly_carried,1,0.95,78409.763,35.952,0.9489000000000001,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,lib,muonly_testkappa,1,0.95,80108.14,36.777,0.95,test
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top32,4,0.95,71728.446,32.881,0.95,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top32_carried,4,0.95,73176.744,33.57,0.9512,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top32_testkappa,4,0.95,71728.446,32.881,0.95,test
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top64,4,0.95,72013.677,32.919,0.95,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top64_carried,4,0.95,74329.266,34.043,0.9523999999999999,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top64_testkappa,4,0.95,72013.677,32.919,0.95,test
+glove,item4-glove-pc2000-s0,592,item,lib,fixed,3.5,0.99,364838.809,,,train
+glove,item4-glove-pc2000-s0,592,item,lib,fixed_normal,16,0.99,346226.124,,,train
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice,4,0.99,214201.235,102.655,0.99,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_carried,4,0.99,212162.461,101.637,0.9898,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_testkappa,1,0.99,213128.095,103.063,0.99,test
+glove,item4-glove-pc2000-s0,592,item,lib,muonly,4,0.99,225965.131,107.975,0.99,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,lib,muonly_carried,4,0.99,222240.468,106.092,0.9898,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,lib,muonly_testkappa,1,0.99,221448.199,106.63,0.99,test
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top32,4,0.99,206099.079,98.626,0.99,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top32_carried,4,0.99,204326.324,97.755,0.9898999999999999,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top32_testkappa,1,0.99,204633.239,98.786,0.99,test
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top64,4,0.99,210500.238,100.787,0.99,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top64_carried,4,0.99,208648.763,99.882,0.9898999999999999,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,lib,oneprice_top64_testkappa,16,0.99,209667.226,99.386,0.99,test
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,fixed,3,0.9,53056.841214285705,,,train
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,fixed_normal,16,0.9,51905.46822222226,,,train
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice,4,0.9,37534.69,16.57,0.9,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_carried,4,0.9,40380.549,17.897,0.9066000000000001,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_testkappa,4,0.9,37534.69,16.57,0.9,test
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,muonly,1,0.9,41368.674,18.464,0.9,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,muonly_carried,1,0.9,43461.806,19.445,0.9029,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,muonly_testkappa,4,0.9,41329.287,18.211,0.9,test
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top32,16,0.9,38280.1,16.865,0.9,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top32_carried,16,0.9,40048.848,17.668,0.9037000000000001,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top32_testkappa,4,0.9,38171.227,17.025,0.9,test
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top64,4,0.9,37727.168,16.772,0.9,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top64_carried,4,0.9,40034.299,17.826,0.9065,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top64_testkappa,4,0.9,37727.168,16.772,0.9,test
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,fixed,3.5,0.95,113001.13238461525,,,train
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,fixed_normal,16,0.95,112540.552,,,train
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice,4,0.95,72231.39,33.011,0.95,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_carried,4,0.95,75226.781,34.46,0.9522999999999999,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_testkappa,4,0.95,72231.39,33.011,0.95,test
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,muonly,1,0.95,81637.321,37.54,0.95,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,muonly_carried,1,0.95,78525.14,36.022,0.9480000000000001,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,muonly_testkappa,1,0.95,81637.321,37.54,0.95,test
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top32,16,0.95,71906.649,32.499,0.95,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top32_carried,16,0.95,73848.571,33.426,0.9512,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top32_testkappa,4,0.95,71677.707,32.875,0.95,test
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top64,4,0.95,70949.902,32.472,0.95,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top64_carried,4,0.95,73963.598,33.928,0.9522,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top64_testkappa,4,0.95,70949.902,32.472,0.95,test
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,fixed,3.5,0.99,346863.86475000024,,,train
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,fixed_normal,16,0.99,340663.2095000005,,,train
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice,1,0.99,204096.249,98.658,0.99,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_carried,1,0.99,209044.597,101.144,0.9906,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_testkappa,1,0.99,204096.249,98.658,0.99,test
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,muonly,1,0.99,225447.035,108.672,0.99,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,muonly_carried,1,0.99,221810.503,106.856,0.9894000000000001,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,muonly_testkappa,1,0.99,225447.035,108.672,0.99,test
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top32,16,0.99,200801.742,95.152,0.99,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top32_carried,16,0.99,205701.067,97.556,0.9904999999999999,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top32_testkappa,4,0.99,198963.448,95.202,0.99,test
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top64,4,0.99,198258.181,94.848,0.99,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top64_carried,4,0.99,204962.841,98.183,0.9906,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,libmu_exsd,oneprice_top64_testkappa,4,0.99,198258.181,94.848,0.99,test
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,fixed,3.5,0.9,53371.78211904761,,,train
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,fixed_normal,16,0.9,53062.917315789506,,,train
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice,4,0.9,38164.421,16.908,0.9,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_carried,4,0.9,40276.522,17.892,0.906,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_testkappa,1,0.9,38092.247,17.112,0.9,test
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,muonly,1,0.9,40745.057,18.151,0.9,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,muonly_carried,1,0.9,42388.852,18.926,0.9023,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,muonly_testkappa,1,0.9,40745.057,18.151,0.9,test
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top32,16,0.9,38637.832,17.037,0.9,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top32_carried,16,0.9,40424.856,17.869,0.905,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top32_testkappa,1,0.9,38436.304,17.374,0.9,test
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top64,1,0.9,38278.994,17.248,0.9,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top64_carried,1,0.9,39993.951,18.074,0.9038999999999999,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top64_testkappa,4,0.9,38004.832,16.927,0.9,test
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,fixed,4,0.95,118088.68028571429,,,train
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,fixed_normal,4,0.95,115244.12445454545,,,train
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice,1,0.95,72759.337,33.663,0.95,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_carried,1,0.95,74006.017,34.277,0.9507,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_testkappa,1,0.95,72759.337,33.663,0.95,test
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,muonly,1,0.95,79879.172,36.658,0.95,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,muonly_carried,1,0.95,78155.841,35.829,0.9484,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,muonly_testkappa,1,0.95,79879.172,36.658,0.95,test
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top32,4,0.95,71972.516,32.992,0.95,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top32_carried,4,0.95,73435.923,33.685,0.9512,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top32_testkappa,4,0.95,71972.516,32.992,0.95,test
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top64,16,0.95,72466.358,32.692,0.95,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top64_carried,16,0.95,74590.906,33.723,0.9522999999999999,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top64_testkappa,4,0.95,72428.165,33.113,0.95,test
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,fixed,3.5,0.99,362828.87,,,train
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,fixed_normal,4,0.99,349109.078,,,train
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice,4,0.99,213899.772,102.501,0.99,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_carried,4,0.99,210852.069,100.966,0.9898999999999999,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_testkappa,1,0.99,212308.889,102.633,0.99,test
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,muonly,4,0.99,223017.797,106.479,0.99,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,muonly_carried,4,0.99,223023.644,106.481,0.99,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,muonly_testkappa,1,0.99,221291.204,106.552,0.99,test
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top32,4,0.99,204160.089,97.647,0.99,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top32_carried,4,0.99,204404.896,97.771,0.99,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top32_testkappa,4,0.99,204160.089,97.647,0.99,test
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top64,4,0.99,208446.431,99.768,0.99,train(kappa); gamma at equal test recall
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top64_carried,4,0.99,208455.324,99.773,0.99,"train(kappa, gamma)"
+glove,item4-glove-pc2000-s0,592,item,exmu_libsd,oneprice_top64_testkappa,16,0.99,207916.05,98.53,0.99,test
