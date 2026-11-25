@@ -1,0 +1,6 @@
+yahoo seed 0: 6 candidates; Spearman of rows (mean key, recall 0.9, item queries) with -Xi_0.9 on build pairs +0.60; with -theta (5 candidates) -0.20; with -isotropic share +1.00
+yahoo seed 1: 6 candidates; Spearman of rows (mean key, recall 0.9, item queries) with -Xi_0.9 on build pairs +0.77; with -theta (5 candidates) -0.30; with -isotropic share +0.90
+yahoo seed 2: 6 candidates; Spearman of rows (mean key, recall 0.9, item queries) with -Xi_0.9 on build pairs +0.83; with -theta (5 candidates) -0.50; with -isotropic share +0.90
+laion seed 0: 8 candidates; Spearman of rows (mean key, recall 0.9, image queries) with -Xi_0.9 on build pairs +0.98; with -theta (7 candidates) +0.32; with -isotropic share +0.96
+laion seed 1: 8 candidates; Spearman of rows (mean key, recall 0.9, image queries) with -Xi_0.9 on build pairs +1.00; with -theta (7 candidates) +0.32; with -isotropic share +0.96
+laion seed 2: 8 candidates; Spearman of rows (mean key, recall 0.9, image queries) with -Xi_0.9 on build pairs +0.95; with -theta (7 candidates) +0.29; with -isotropic share +0.89

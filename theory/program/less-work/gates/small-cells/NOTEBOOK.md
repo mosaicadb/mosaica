@@ -101,3 +101,9 @@ was genuinely too large). Yahoo seeds 1, 2: nested accumulation, leave-out, `add
 each without spreads). LAION flat cells seed 0: fits 47 min in all (31 rows: 31 min, 644,800-row sample, 8
 iterations), accumulation 6 min, leave-out 12 min. Measurement 2 rewritten on leave-out rows and as counts first
 (`model_m2.py` now reads `out/lo_all.csv`). `exact.py laion` started at 07:16.
+
+**07:16 to 09:50.** `exact.py laion` (24 min), LAION nested seeds 1, 2 (fits 16 min, accumulation 8 min each,
+leave-out, `add` G_lim at 125 and 31 rows), glove: leave-out on the nested cells (seed 0), flat fits seed 0 (31 rows:
+about 40 min on a 763,560-row sample), accumulation, leave-out. All into RESULTS.md as they came, with the verdict
+table and "what this means". Glove has no clairvoyant figures for the small cells (`analyse_m1.py` was not rerun
+there). Remaining in the queue: `extras.py`, `subq.py`, `variance.py` on LAION seed 0.

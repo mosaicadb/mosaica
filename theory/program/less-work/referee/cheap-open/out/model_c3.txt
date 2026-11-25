@@ -1,0 +1,4 @@
+Theorem C3 as stated: decisions in 112818, out 112705; not implied 0; least margin 6.29e-05 steps of eta sigma; decisions within 2 steps of the certificate's edge 126017
+control A (no |alpha| eps, |alpha| eps_b): decisions in 11380, out 11137; not implied 265; least margin -72.7 steps of eta sigma; decisions within 2 steps of the certificate's edge 12432
+control B (centre-table error uncarried): decisions in 11281, out 11294; not implied 628; least margin -430 steps of eta sigma; decisions within 2 steps of the certificate's edge 12431
+control C (another level's remainder): decisions in 11242, out 11142; not implied 16221; least margin -3.55e+06 steps of eta sigma; decisions within 2 steps of the certificate's edge 90

@@ -1,0 +1,12 @@
+[    0.5s] yahoo seed 0 sweep 0 moved 104858
+[    0.9s] yahoo seed 0 sweep 1 moved 32085
+[    1.4s] yahoo seed 0 sweep 2 moved 11928
+yahoo seed 0 item: graphlp over base, mu 0.9/0.95/0.99: 0.982 / 1.020 / 1.057; mu+psi sigma: 0.907 / 0.928 / 0.929; nn_own 0.671 -> 0.744; size cv 0.29 -> 0.34; iso 0.2792 -> 0.2705; base rows mu+psi 13271
+[   12.4s] yahoo seed 1 sweep 0 moved 107579
+[   12.8s] yahoo seed 1 sweep 1 moved 40023
+[   13.2s] yahoo seed 1 sweep 2 moved 16366
+yahoo seed 1 item: graphlp over base, mu 0.9/0.95/0.99: 1.034 / 1.030 / 1.079; mu+psi sigma: 0.875 / 0.916 / 0.902; nn_own 0.606 -> 0.714; size cv 0.32 -> 0.39; iso 0.2788 -> 0.2669; base rows mu+psi 13894
+[   24.2s] yahoo seed 2 sweep 0 moved 111093
+[   24.7s] yahoo seed 2 sweep 1 moved 37373
+[   25.1s] yahoo seed 2 sweep 2 moved 18164
+yahoo seed 2 item: graphlp over base, mu 0.9/0.95/0.99: 1.051 / 1.093 / 1.062; mu+psi sigma: 0.919 / 1.000 / 1.048; nn_own 0.609 -> 0.719; size cv 0.29 -> 0.38; iso 0.2785 -> 0.2667; base rows mu+psi 13177

@@ -1,0 +1,77 @@
+== LAION image queries; build pairs: trainrows
+ key mu    recall 0.90: rows mean    21501 sd  3.9%  best/worst 0.89; split-half Spearman -0.14, Pearson of logs +0.01, reliability of the full set (Spearman-Brown) +0.03
+      Xi (build, same key)                       Spearman with rows (sign set so that + is right) -0.18 (p 0.63)
+      N*M_r (build, same key)                    Spearman with rows (sign set so that + is right) -0.05 (p 0.88)
+      E ln U (build, same key)                   Spearman with rows (sign set so that + is right) +0.04 (p 0.91)
+      theta, queries' metric (build queries)     Spearman with rows (sign set so that + is right) +0.77 (p 0.01)
+      theta, test queries                        Spearman with rows (sign set so that + is right) +0.77 (p 0.01)
+      isotropic share (k-means objective)        Spearman with rows (sign set so that + is right) -0.03 (p 0.93)
+      size cv                                    Spearman with rows (sign set so that + is right) -0.27 (p 0.45)
+ key mu    recall 0.95: rows mean    46229 sd  4.9%  best/worst 0.85; split-half Spearman -0.36, Pearson of logs -0.29, reliability of the full set (Spearman-Brown) -0.84
+      Xi (build, same key)                       Spearman with rows (sign set so that + is right) +0.07 (p 0.85)
+      N*M_r (build, same key)                    Spearman with rows (sign set so that + is right) +0.39 (p 0.26)
+      E ln U (build, same key)                   Spearman with rows (sign set so that + is right) -0.19 (p 0.60)
+      theta, queries' metric (build queries)     Spearman with rows (sign set so that + is right) +0.82 (p 0.00)
+      theta, test queries                        Spearman with rows (sign set so that + is right) +0.82 (p 0.00)
+      isotropic share (k-means objective)        Spearman with rows (sign set so that + is right) -0.19 (p 0.60)
+      size cv                                    Spearman with rows (sign set so that + is right) -0.14 (p 0.70)
+ key mupsi recall 0.90: rows mean    10831 sd  3.2%  best/worst 0.90; split-half Spearman +0.35, Pearson of logs +0.42, reliability of the full set (Spearman-Brown) +0.59
+      Xi (build, same key)                       Spearman with rows (sign set so that + is right) -0.15 (p 0.68)
+      N*M_r (build, same key)                    Spearman with rows (sign set so that + is right) -0.08 (p 0.83)
+      E ln U (build, same key)                   Spearman with rows (sign set so that + is right) +0.38 (p 0.28)
+      theta, queries' metric (build queries)     Spearman with rows (sign set so that + is right) +0.37 (p 0.29)
+      theta, test queries                        Spearman with rows (sign set so that + is right) +0.37 (p 0.29)
+      isotropic share (k-means objective)        Spearman with rows (sign set so that + is right) +0.04 (p 0.91)
+      size cv                                    Spearman with rows (sign set so that + is right) +0.02 (p 0.96)
+ key mupsi recall 0.95: rows mean    20110 sd  3.7%  best/worst 0.90; split-half Spearman +0.54, Pearson of logs +0.48, reliability of the full set (Spearman-Brown) +0.65
+      Xi (build, same key)                       Spearman with rows (sign set so that + is right) +0.25 (p 0.49)
+      N*M_r (build, same key)                    Spearman with rows (sign set so that + is right) -0.01 (p 0.99)
+      E ln U (build, same key)                   Spearman with rows (sign set so that + is right) -0.18 (p 0.63)
+      theta, queries' metric (build queries)     Spearman with rows (sign set so that + is right) +0.83 (p 0.00)
+      theta, test queries                        Spearman with rows (sign set so that + is right) +0.83 (p 0.00)
+      isotropic share (k-means objective)        Spearman with rows (sign set so that + is right) -0.26 (p 0.47)
+      size cv                                    Spearman with rows (sign set so that + is right) -0.52 (p 0.13)
+== LAION text queries; build pairs: traintext
+ key mu    recall 0.90: rows mean    59037 sd  3.9%  best/worst 0.89; split-half Spearman +0.10, Pearson of logs +0.40, reliability of the full set (Spearman-Brown) +0.57
+      Xi (build, same key)                       Spearman with rows (sign set so that + is right) +0.07 (p 0.85)
+      N*M_r (build, same key)                    Spearman with rows (sign set so that + is right) +0.45 (p 0.19)
+      E ln U (build, same key)                   Spearman with rows (sign set so that + is right) +0.33 (p 0.35)
+      theta, queries' metric (build queries)     Spearman with rows (sign set so that + is right) +0.12 (p 0.75)
+      theta, test queries                        Spearman with rows (sign set so that + is right) +0.15 (p 0.68)
+      isotropic share (k-means objective)        Spearman with rows (sign set so that + is right) +0.48 (p 0.16)
+      size cv                                    Spearman with rows (sign set so that + is right) +0.30 (p 0.40)
+ key mu    recall 0.95: rows mean   123371 sd  4.1%  best/worst 0.87; split-half Spearman -0.08, Pearson of logs -0.00, reliability of the full set (Spearman-Brown) -0.01
+      Xi (build, same key)                       Spearman with rows (sign set so that + is right) -0.18 (p 0.63)
+      N*M_r (build, same key)                    Spearman with rows (sign set so that + is right) -0.18 (p 0.63)
+      E ln U (build, same key)                   Spearman with rows (sign set so that + is right) +0.44 (p 0.20)
+      theta, queries' metric (build queries)     Spearman with rows (sign set so that + is right) +0.31 (p 0.38)
+      theta, test queries                        Spearman with rows (sign set so that + is right) +0.39 (p 0.26)
+      isotropic share (k-means objective)        Spearman with rows (sign set so that + is right) +0.39 (p 0.26)
+      size cv                                    Spearman with rows (sign set so that + is right) -0.01 (p 0.99)
+ key mupsi recall 0.90: rows mean    27397 sd  4.1%  best/worst 0.88; split-half Spearman +0.81, Pearson of logs +0.89, reliability of the full set (Spearman-Brown) +0.94
+      Xi (build, same key)                       Spearman with rows (sign set so that + is right) -0.07 (p 0.85)
+      N*M_r (build, same key)                    Spearman with rows (sign set so that + is right) +0.02 (p 0.96)
+      E ln U (build, same key)                   Spearman with rows (sign set so that + is right) +0.70 (p 0.03)
+      theta, queries' metric (build queries)     Spearman with rows (sign set so that + is right) +0.27 (p 0.45)
+      theta, test queries                        Spearman with rows (sign set so that + is right) +0.21 (p 0.56)
+      isotropic share (k-means objective)        Spearman with rows (sign set so that + is right) +0.59 (p 0.07)
+      size cv                                    Spearman with rows (sign set so that + is right) +0.32 (p 0.37)
+ key mupsi recall 0.95: rows mean    52843 sd  3.8%  best/worst 0.89; split-half Spearman +0.87, Pearson of logs +0.78, reliability of the full set (Spearman-Brown) +0.87
+      Xi (build, same key)                       Spearman with rows (sign set so that + is right) -0.52 (p 0.13)
+      N*M_r (build, same key)                    Spearman with rows (sign set so that + is right) -0.49 (p 0.15)
+      E ln U (build, same key)                   Spearman with rows (sign set so that + is right) +0.84 (p 0.00)
+      theta, queries' metric (build queries)     Spearman with rows (sign set so that + is right) +0.24 (p 0.51)
+      theta, test queries                        Spearman with rows (sign set so that + is right) +0.20 (p 0.58)
+      isotropic share (k-means objective)        Spearman with rows (sign set so that + is right) +0.55 (p 0.10)
+      size cv                                    Spearman with rows (sign set so that + is right) +0.28 (p 0.43)
+seed,iso,theta_trainrows,theta_traintext,test_image_mu_rows95,test_image_mupsi_rows95,test_text_mu_rows95,test_text_mupsi_rows95,trainrows_mu_Xi95,trainrows_mu_NM95,traintext_mu_Xi95,traintext_mu_NM95,trainrows_mupsi_psi,traintext_mupsi_psi
+0,0.61952,0.6498,0.4409,47070,19420,123589,52505,1.456,50051,0.596,127905,3,4
+1,0.61985,0.6522,0.4425,43323,19330,120119,50257,1.486,47644,0.598,127785,3,3.5
+2,0.61965,0.6493,0.4407,48481,21021,129930,50699,1.456,50835,0.614,124816,2.5,4
+3,0.61927,0.6516,0.4413,45172,19593,126229,54520,1.486,48190,0.613,124166,2.5,4
+4,0.61979,0.6478,0.4400,47265,21402,127347,53864,1.512,48611,0.611,126728,2.5,4
+5,0.61968,0.6497,0.4405,47081,20085,120333,53265,1.486,48942,0.617,126493,2.5,4
+6,0.61958,0.6505,0.4409,42825,19467,124798,56404,1.457,49308,0.616,124759,2.5,4
+7,0.62027,0.6471,0.4413,50220,20922,112430,50584,1.474,49433,0.609,124845,2.5,4
+8,0.61982,0.6509,0.4413,45162,19753,127930,54506,1.477,49484,0.615,126003,2.5,4
+9,0.61976,0.6488,0.4417,45689,20103,121007,51822,1.488,48040,0.645,120621,2.5,3.5

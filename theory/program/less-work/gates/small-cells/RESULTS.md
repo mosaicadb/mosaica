@@ -1,8 +1,8 @@
 # Small-cells gate: results
 
 Written as results come; the theorist reads it while the gate runs. **Status: in progress.** Done: yahoo (flat and nested, seed 0;
-nested and composed, seeds 0 to 2), LAION seed 0 (flat, nested, composed, exact modes). Running: LAION seeds 1, 2
-(nested, composed), glove, then measurements 4, 5 and S4 on LAION. A container restart at 01:15 UTC cost the first
+nested and composed, seeds 0 to 2), LAION seed 0 (flat, nested, composed, exact modes). Done since: LAION seeds 1, 2 (nested, composed).
+Glove seed 0 (flat and nested, leave-out). Running: measurements 4, 5 and S4 on LAION. A container restart at 01:15 UTC cost the first
 queue; see NOTEBOOK.
 
 Every count here is of an **idealised reader**, not the library's: whole cells read, the exact per-cell mean score
@@ -82,6 +82,21 @@ queries; μ+ψσ exact → leave-out; clairvoyant (nested).
   times, less the answers' spread over cells) and says nothing about what a router can reach; the static order
   without memory reaches a fifth to a third of it.
 
+**Glove (1,183,514 × 100, held-out item queries, in-distribution), seed 0** [measured; `leaveout.py`]: rows at
+recall 0.9 / 0.95 / 0.99, exact → leave-out keys (factor below 2,000-row clusters with leave-out keys).
+
+| rows/cell | flat μ+ψσ | flat μ (leave-out) | nested μ+ψσ |
+|---|---|---|---|
+| 2,000 | 50,903 → 53,594 / 113,892 → 123,010 / 328,242 → 344,390 | 72,102 / 160,082 / 433,674 | – |
+| 500 | 33,322 → 39,769 (1.3×) / 79,023 → 96,114 / 244,939 → 311,937 | 53,742 / 124,329 / 350,590 | 32,254 → 39,554 / 76,255 → 93,003 / 248,660 → 291,747 |
+| 125 | 21,159 → 31,927 (1.7×) / 48,260 → 76,391 (1.6×) / 155,949 → 286,382 (1.2×) | 39,113 / 90,967 / 329,815 | 18,563 → 32,950 / 45,064 → 80,502 / 143,256 → 266,962 |
+| 31 | 8,319 → 23,103 (2.3×) / 17,829 → 62,896 (2.0×) / 61,945 → 241,566 (1.4×) | 26,652 / 70,948 / 263,850 | 8,288 → 28,384 / 19,578 → 72,448 / 65,743 → 251,841 |
+
+- **On glove small cells are worth little once memory is removed**: 2.3, 2.0 and 1.4 times at 31 rows (exact keys
+  said 6.1, 6.4, 5.3). S3 fails here too (leave-out μ over exact μ at 31 rows: 1.34 flat, 1.37 nested; μ+ψσ 2.8
+  and 3.4).
+- Gate A's glove figure at 1,000 rows (μ+ψσ 40,722, seed mean) matches this instrument's seed 0 (41,906).
+
 ## Measurement 2: where routing eats the gain
 
 **Counts first** (for the bill to be made with the harness's constants once `gates/harness/READY` exists; the
@@ -98,6 +113,9 @@ scored K, rows read, cells read.
 | 125 | 5,418, 3,246, 24 | 7,996, 2,774, 17 | 7,996, 9,945, 86 |
 | 62 | 10,924, 2,486, 36 | 16,120, 2,100, 24 | 16,120, 7,849, 125 |
 | 31 | 21,849, 1,740, 50 | 32,240, 1,585, 37 | 32,240, 6,328, 193 |
+
+Glove (K, rows, cells): 2,000: 592, 53,594, 23; 500: 2,367, 39,769, 62; 125: 9,468, 31,927, 152; 31: 38,178,
+23,103, 482.
 
 Nested readers (exact keys; measurement 1, T1b): the lazy best-first reader at 31 rows scores about 2,500 centres
 (339 parents + the sub-centres of about 34 opened parents) at recall 0.9 on yahoo, the best-P reader 1,876 (24
@@ -123,11 +141,14 @@ throughout, so the bound is reachable by a compact cell description.
 | LAION text | parity (27.7, 0) | 0.9 | 2,000, 55,972 | 9,945 / 6,328 | 5.6 / 7.1 / 8.8 |
 | LAION text | stream (5.1, 20) | 0.9 | 1,000, 31,710 | 11,658 / 10,198 | 2.7 / 3.1 / 3.1 |
 | LAION text | stream (5.1, 20) | 0.99 | 500, 137,097 | 112,765 / 154,143 | 1.2 / 1.2 / 0.9 |
+| glove item | parity (5.4, 0) | 0.9 | 1,000, 59,522 | 31,927 / 23,103 | 1.9 / 2.2 / 2.6 |
+| glove item | stream (1.0, 20) | 0.9 | 250, 44,909 | 34,977 / 32,743 | 1.3 / 1.4 / 1.4 |
+| glove item | stream (1.0, 20) | 0.99 | 62, 268,243 | 323,942 / 363,466 | 0.8 / 1.0 / 0.7 |
 
 - **Under flat routing the time-optimal cell is 500 to 2,000 rows** (2,000 or 1,000 at parity cost, 250 to 1,000 at
   stream cost). Below it the centre scan dominates: at 31 rows yahoo scores 21,849 centres to read 1,740 rows.
 - **The routing-free prize**, at the stream cost with 20 rows a cell read: 3.4 to 4.6 times (yahoo), 5 to 7 (LAION
-  image) and 2.7 to 3.1 (LAION text) at recall 0.9, falling to 1.2 to 2.5 at 0.99 (and below 1 for OOD text at 31
+  image), 2.7 to 3.1 (LAION text) and 1.3 to 1.4 (glove, where n = 100 makes centres cheap) at recall 0.9, falling to 1.2 to 2.5 at 0.99 (and below 1 for OOD text at 31
   rows, where the cells read cost more than they save). At parity cost it is 7 to 22 times at recall 0.9, because
   flat routing is then so expensive.
 - Most of that prize is already there at 125 rows (3.4 of 4.6 on yahoo, 5.1 of 6.9 on LAION image at stream cost).
@@ -150,6 +171,11 @@ truth scores); cells are re-ranked [measured; `extras.py`, yahoo seed 0, nested 
 per seed at recall 0.9: 31 rows 1.33 / 1.36 / 1.32 and 2.94 / 2.89 / 2.86; 125 rows 1.09 / 1.10 / 1.08 and
 1.56 / 1.56 / 1.55; 500 rows 1.03 / 1.02 / 1.03 and 1.15 / 1.17 / 1.15. The seeds agree to 0.05: the effect is not
 noise.
+
+**Three seeds, LAION nested cells** [measured; `leaveout.py`, seeds 0, 1, 2, recall 0.9]: leave-out over exact,
+μ and μ+ψσ: image 31 rows 1.25 / 1.27 / 1.27 and 1.85 / 1.87 / 1.84; image 125 rows 1.09 / 1.09 / 1.08 and 1.32 /
+1.32 / 1.29; text 31 rows 1.35 / 1.33 / 1.33 and 3.18 / 3.40 / 3.39; text 125 rows 1.11 / 1.10 / 1.07 and 1.62 /
+1.70 / 1.65. **S3 fails on both corpora on every seed** (μ ratio at 31 rows ≥ 1.25; with the spread far above).
 
 **Verdict against S3's bar (fixed before): failed on yahoo** (one of the two corpora it needs; LAION follows): the
 leave-out keys read 1.33 times the rows of the exact means at 31 rows (bar 1.25), and **2.9 to 3.8 times with the
@@ -316,6 +342,11 @@ nested μ: image 2,672 (leave-out 3,349), text 11,183 (15,058); parents' μ 21,3
 1.75. The bar (1.25) is missed by a factor 1.5 to 2.3 on every seed, far outside the 8 to 15 % that three seeds
 resolve.
 
+**Three seeds, LAION, add G = G_lim raw** [measured; `COMPOSE_GS=8`]: composed rows over exact nested μ of the same
+seed (over leave-out nested μ), recall 0.9: image 31 rows 3.73 / 3.96 / 3.79 (2.98 / 3.13 / 2.98), image 125 rows
+2.65 / 2.87 / 2.90 (2.43 / 2.63 / 2.69); text 31 rows 3.22 / 2.99 / 3.17 (2.39 / 2.24 / 2.37), text 125 rows 2.42 /
+2.30 / 2.31 (2.18 / 2.10 / 2.16). The bar fails on every seed of both corpora.
+
 **Control: one codebook a parent (G = K₁ = 339), yahoo 125 rows**: 6,002 rows at recall 0.9 (exact means of the
 same cells 5,976) against the free nested cells' 4,850 and G = 9's 10,254. So the construction is not broken: with a
 private codebook it comes within 1.24 of free cells (the rest is fitting on a 200,000-row sample with a Euclidean
@@ -473,14 +504,14 @@ the library's kernel. [measured; `exact.py`, seed 0, all 1,000 queries]
 
 | Bar | Fixed by | Verdict | Evidence |
 |---|---|---|---|
-| Measurement 3: composed ≤ 1.25 × the rows of exact centres at the same cell count, ≤ 1/10 of the centre scores, at some size ≤ 250 | brief | **fail**, every arm, every corpus | best arm under 1/10 of K: 1.9 to 2.3 × (yahoo 125), 2.4 to 2.9 × (yahoo 31, 3 seeds), 2.4 to 2.7 × (LAION 125), 3.2 to 3.7 × (LAION 31) |
+| Measurement 3: composed ≤ 1.25 × the rows of exact centres at the same cell count, ≤ 1/10 of the centre scores, at some size ≤ 250 | brief | **fail**, every arm, every corpus | best arm under 1/10 of K: 1.9 to 2.3 × (yahoo 125), 2.4 to 2.9 × (yahoo 31, 3 seeds), 2.3 to 2.9 × (LAION 125, 3 seeds), 3.0 to 4.0 × (LAION 31, 3 seeds) |
 | S1 (a): λ ≥ 0.6 at b = 31, G_lim, two corpora in and out of distribution | 08-TESTS | not met (between the bands) | λ = 0.58 yahoo, 0.82 LAION image, 0.49 LAION text |
 | S1 (b): membership ratio the smaller | 08-TESTS | holds | membership 0.71 to 0.87 against key 0.92 to 0.97 (LAION image membership ≥ 1) |
 | S1 (c): rows ratio within 1.5 of the ledger's | 08-TESTS | **fail** | ledger keeps 0.5 to 0.9 of the free cells' share, rows are 2 to 5 × theirs |
 | S2 (a): composed + rank-16 spread ≤ 0.5 × the parents' μ+ψσ rows; kill above 0.7 on two of three | 08-TESTS | **killed** | 0.49 yahoo 31, 0.77 yahoo 125; 0.82 / 1.13 LAION image / text 31; 1.13 / 1.63 at 125 |
 | S2 (b): ≤ 1.6 × free cells | 08-TESTS | **fail** (> 2.5) | 3.6 to 11 × |
 | S2 (c): pooled spread within 1.25 of the cell's own | 08-TESTS | fail | 2.2 to 4.5 × (the cell's own spread is largely memory, S3) |
-| S3: leave-out ≤ 1.25 × exact at 31 rows | 08-TESTS | **fail** on both corpora (3 seeds on yahoo) | μ: 1.32 to 1.36 yahoo, 1.25 LAION image, 1.35 LAION text; μ+ψσ: 1.8 to 3.2 |
+| S3: leave-out ≤ 1.25 × exact at 31 rows | 08-TESTS | **fail** on all three corpora (3 seeds each on yahoo and LAION) | μ: 1.32 to 1.36 yahoo, 1.25 to 1.27 LAION image, 1.33 to 1.35 LAION text, 1.34 to 1.37 glove; μ+ψσ: 1.8 to 3.4 |
 | S4 (a): ≥ 0.35 of the log gain kept at ρ_e = 1 | 08-TESTS | **pass** (0.61 to 0.63) | within ±0.12 of 1/(1+ρ_e) at every ρ_e: missed by up to 0.04 (data keep more) |
 | S4 (b)(iii) | 08-TESTS | undecided | best ρ_e 0.35 at 128 bits; arm (i) not run |
 | S5 (a) keys ≤ 0.25 a row | 08-TESTS | pass (0.04 to 0.20) | composed readers, 31 and 125 rows |
@@ -496,13 +527,13 @@ All figures are of the idealised reader, not the library's.
 
 1. **The prize is real but a third to a half of what the exact-key curves say.** Once a cell's statistics carry no
    memory of the query's own answers, flat 31-row cells read 8.1, 6.5 and 4.3 times fewer rows than 2,000-row
-   clusters on yahoo (recall 0.9, 0.95, 0.99), 6.8, 5.9, 3.6 on LAION image and 4.5, 3.6, 1.6 on LAION text (OOD),
-   against 14 to 17 times with exact spreads. Most of it is already there at 125 rows (4.3, 3.9, 2.8 at recall 0.9).
+   clusters on yahoo (recall 0.9, 0.95, 0.99), 6.8, 5.9, 3.6 on LAION image, 4.5, 3.6, 1.6 on LAION text (OOD) and
+   only 2.3, 2.0, 1.4 on glove, against 6 to 17 times with exact spreads. Most of it is already there at 125 rows (4.3, 3.9, 2.8 at recall 0.9).
    The audit's 21 to 36 times reproduces exactly (23 to 31 at recall 0.9) and is irrelevant to routing: it is the
    clairvoyant reading about 6 cells whatever their size.
 2. **Flat routing eats that prize.** Under any provisional cost of a centre the time-optimal flat cell is 500 to 2,000
-   rows. A free router would win 3 to 7 times in rows at recall 0.9 in distribution (stream cost), 2.7 to 3.1 for OOD
-   text, and 1 to 2.5 at recall 0.99.
+   rows. A free router would win 3 to 7 times in rows at recall 0.9 in distribution on yahoo and LAION (stream cost),
+   2.7 to 3.1 for OOD text, 1.3 to 1.4 on glove, and 0.7 to 2.5 at recall 0.99.
 3. **The obvious cheap routers reach little of it.** Composed keys from a codebook shared by a group of parents read
    2 to 4.7 times the rows of exact cells of the same size, on three seeds and both corpora; per scored centre they
    are worth 1.2 to 1.35 times flat clusters scoring as many centres (yahoo add G_lim at 31 rows reads 6,834 rows
@@ -524,6 +555,7 @@ All figures are of the idealised reader, not the library's.
 (composed) cells, product (multi-index) cells and two-stage residual trees all fail their bars by factors of 2 or
 more, and what they buy over plainly smaller flat clusters is 1.2 to 1.35 times in rows before the cost of opening
 3 to 6 times more parents. The prize that remains for a router that does not score a centre per cell is 3 to 7 times
-in rows at recall 0.9 in distribution, 2 to 3 for OOD, and under 2.5 at recall 0.99; the only description found to
+in rows at recall 0.9 in distribution on yahoo and LAION, 2 to 3 for OOD, 1.3 on glove, and under 2.5 at recall
+0.99; the only description found to
 reach a useful part of it is a private 16 to 32 B code per cell, read lazily inside opened parents, whose time
 depends on the parent-opening cost that S10 must measure.

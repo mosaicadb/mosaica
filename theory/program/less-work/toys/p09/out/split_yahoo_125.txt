@@ -1,0 +1,21 @@
+yahoo flat pc125 s0 test_item: pairs 10000
+  s mean 0.5870; a mean 0.3490 = radial 0.2614 + directional 0.0877
+  x.m_c mean 0.4415 sd 0.0791;  w.m_c mean 0.1103 sd 0.0735
+  var a 0.00918: radial 0.00429, directional 0.00336, 2cov 0.00153
+  corr(ln U, a) -0.763; corr(ln U, radial) -0.465; corr(ln U, directional) -0.736; corr(ln U, s) -0.319
+  hardest 10% of pairs: radial 0.1925 (all 0.2614); directional -0.0121 (all 0.0877); s 0.5353; x.m_c 0.3585; cell rows 156 (all 174)
+  centred: answers' score above the field mean 0.5781; key above 0.3401; field sd 0.0584
+yahoo nest pc125 s0 test_item: pairs 10000
+  s mean 0.5870; a mean 0.3362 = radial 0.2535 + directional 0.0828
+  x.m_c mean 0.4280 sd 0.0903;  w.m_c mean 0.1040 sd 0.0719
+  var a 0.00988: radial 0.00487, directional 0.00322, 2cov 0.00178
+  corr(ln U, a) -0.800; corr(ln U, radial) -0.551; corr(ln U, directional) -0.723; corr(ln U, s) -0.332
+  hardest 10% of pairs: radial 0.1751 (all 0.2535); directional -0.0113 (all 0.0828); s 0.5381; x.m_c 0.3249; cell rows 137 (all 143)
+  centred: answers' score above the field mean 0.5781; key above 0.3273; field sd 0.0585
+yahoo add9 pc125 s0 test_item: pairs 10000
+  s mean 0.5870; a mean 0.2961 = radial 0.2230 + directional 0.0730
+  x.m_c mean 0.3774 sd 0.0824;  w.m_c mean 0.0915 sd 0.0684
+  var a 0.00815: radial 0.00375, directional 0.00296, 2cov 0.00143
+  corr(ln U, a) -0.787; corr(ln U, radial) -0.546; corr(ln U, directional) -0.691; corr(ln U, s) -0.292
+  hardest 10% of pairs: radial 0.1547 (all 0.2230); directional -0.0113 (all 0.0730); s 0.5404; x.m_c 0.2862; cell rows 152 (all 179)
+  centred: answers' score above the field mean 0.5781; key above 0.2872; field sd 0.0574

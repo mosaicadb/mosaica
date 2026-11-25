@@ -1,0 +1,7 @@
+(1) retention ceiling
+  yahoo item: b = 31: mean ceiling 0.933, ratio of means 0.933
+  yahoo item: b = 100: mean ceiling 0.856, ratio of means 0.856
+(2) composed key against the same cells' exact means
+  rebuilt assignment equals the stored one: True
+  yahoo item size 31: test rows exact mean 4382 / 10119, composed key 6678 / 14477; ratio 1.52 / 1.43
+  build pairs: Xi_0.9 3.285 -> 2.879, Xi_0.95 2.461 -> 2.081; predicted ratio 1.50 / 1.46; N*M_r ratio 1.59 / 1.55

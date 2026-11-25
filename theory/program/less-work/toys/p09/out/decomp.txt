@@ -1,0 +1,64 @@
+nest: K 21852  iso share uncentred 0.46258  centred 0.45728  theta per-query mean 0.58813  ratio of traces 0.59388  size cv 0.602
+flat: K 21849  iso share uncentred 0.48241  centred 0.47730  theta per-query mean 0.59266  ratio of traces 0.59748  size cv 0.707
+N*M_r  (field, keys)        r=0.9     r=0.95
+  field nest     keys nest           2369      5662   E ln U -8.069
+  field nest     keys flat           1477      3440   E ln U -8.518
+  field flat     keys nest           2331      5471   E ln U -8.111
+  field flat     keys flat           1500      3376   E ln U -8.230
+answer-key difference nest - flat: mean -0.0141  sd 0.0747; mean keys 0.3832 0.3973; lower 10% quantile 0.2432 0.2674; answers' mean score 0.5870
+nest: K 21852  iso share uncentred 0.46258  centred 0.45728  theta per-query mean 0.58813  ratio of traces 0.59388  size cv 0.602
+add9: K 21135  iso share uncentred 0.41274  centred 0.40695  theta per-query mean 0.55947  ratio of traces 0.56655  size cv 1.141
+N*M_r  (field, keys)        r=0.9     r=0.95
+  field nest     keys nest           2369      5662   E ln U -8.069
+  field nest     keys add9           4646     10309   E ln U -7.236
+  field add9     keys nest           1990      5108   E ln U -8.965
+  field add9     keys add9           4191      9394   E ln U -7.354
+answer-key difference nest - add9: mean 0.0459  sd 0.0738; mean keys 0.3832 0.3373; lower 10% quantile 0.2432 0.2105; answers' mean score 0.5870
+nest: K 32239  iso share uncentred 0.71608  centred 0.52194  theta per-query mean 0.76791  ratio of traces 0.79284  size cv 0.768
+flat: K 32240  iso share uncentred 0.72296  centred 0.53352  theta per-query mean 0.76011  ratio of traces 0.78499  size cv 0.871
+N*M_r  (field, keys)        r=0.9     r=0.95
+  field nest     keys nest           2555      6847   E ln U -8.301
+  field nest     keys flat           1961      4755   E ln U -8.685
+  field flat     keys nest           2517      6696   E ln U -8.442
+  field flat     keys flat           1923      4703   E ln U -8.394
+answer-key difference nest - flat: mean -0.0038  sd 0.0375; mean keys 0.6882 0.6920; lower 10% quantile 0.5215 0.5304; answers' mean score 0.7965
+nest: K 32239  iso share uncentred 0.71608  centred 0.52194  theta per-query mean 0.76791  ratio of traces 0.79284  size cv 0.768
+add8: K 24274  iso share uncentred 0.68341  centred 0.46693  theta per-query mean 0.77017  ratio of traces 0.79659  size cv 1.081
+N*M_r  (field, keys)        r=0.9     r=0.95
+  field nest     keys nest           2555      6847   E ln U -8.301
+  field nest     keys add8           6138     13986   E ln U -7.342
+  field add8     keys nest           2318      6311   E ln U -9.047
+  field add8     keys add8           5756     13554   E ln U -7.472
+answer-key difference nest - add8: mean 0.0278  sd 0.0408; mean keys 0.6882 0.6603; lower 10% quantile 0.5215 0.5049; answers' mean score 0.7965
+nest: K 32239  iso share uncentred 0.71608  centred 0.52194  theta per-query mean 0.59976  ratio of traces 0.60465  size cv 0.768
+add8: K 24274  iso share uncentred 0.68341  centred 0.46693  theta per-query mean 0.55900  ratio of traces 0.56330  size cv 1.081
+N*M_r  (field, keys)        r=0.9     r=0.95
+  field nest     keys nest          10890     29255   E ln U -7.541
+  field nest     keys add8          27313     59689   E ln U -6.166
+  field add8     keys nest           8485     25043   E ln U -8.980
+  field add8     keys add8          23469     53367   E ln U -6.535
+answer-key difference nest - add8: mean 0.0194  sd 0.0250; mean keys 0.2588 0.2395; lower 10% quantile 0.2081 0.1927; answers' mean score 0.3335
+nest: K 32239  iso share uncentred 0.71608  centred 0.52194  theta per-query mean 0.59976  ratio of traces 0.60465  size cv 0.768
+flat: K 32240  iso share uncentred 0.72296  centred 0.53352  theta per-query mean 0.60340  ratio of traces 0.60828  size cv 0.871
+N*M_r  (field, keys)        r=0.9     r=0.95
+  field nest     keys nest          10890     29255   E ln U -7.541
+  field nest     keys flat           6391     16872   E ln U -8.203
+  field flat     keys nest          11080     29485   E ln U -7.735
+  field flat     keys flat           6694     17179   E ln U -7.800
+answer-key difference nest - flat: mean -0.0043  sd 0.0251; mean keys 0.2588 0.2631; lower 10% quantile 0.2081 0.2141; answers' mean score 0.3335
+nest: K 7992  iso share uncentred 0.68289  centred 0.46606  theta per-query mean 0.73385  ratio of traces 0.76205  size cv 0.469
+add8: K 6990  iso share uncentred 0.65736  centred 0.42307  theta per-query mean 0.75382  ratio of traces 0.78233  size cv 0.672
+N*M_r  (field, keys)        r=0.9     r=0.95
+  field nest     keys nest           5537     13381   E ln U -7.407
+  field nest     keys add8           9995     23954   E ln U -6.741
+  field add8     keys nest           5365     13390   E ln U -7.584
+  field add8     keys add8           9952     23783   E ln U -6.778
+answer-key difference nest - add8: mean 0.0234  sd 0.0355; mean keys 0.6648 0.6414; lower 10% quantile 0.5034 0.4880; answers' mean score 0.7965
+nest: K 7992  iso share uncentred 0.68289  centred 0.46606  theta per-query mean 0.73385  ratio of traces 0.76205  size cv 0.469
+flat: K 7996  iso share uncentred 0.68385  centred 0.46767  theta per-query mean 0.71795  ratio of traces 0.74656  size cv 0.814
+N*M_r  (field, keys)        r=0.9     r=0.95
+  field nest     keys nest           5537     13381   E ln U -7.407
+  field nest     keys flat           4809     10818   E ln U -7.509
+  field flat     keys nest           4979     12293   E ln U -7.503
+  field flat     keys flat           4527     10009   E ln U -7.335
+answer-key difference nest - flat: mean 0.0012  sd 0.0358; mean keys 0.6648 0.6636; lower 10% quantile 0.5034 0.5048; answers' mean score 0.7965

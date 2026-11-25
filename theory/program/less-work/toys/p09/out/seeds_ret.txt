@@ -1,0 +1,10 @@
+answers' retention on the mean key (ratio of means), per seed:
+  trainrows: 0.5218 0.5236 0.5215 0.5216 0.5215 0.5226 0.5212 0.5232 0.5231 0.5220
+  traintext: 0.3963 0.3959 0.3952 0.3943 0.3977 0.3951 0.3935 0.3984 0.3936 0.3948
+  test_image: 0.5162 0.5182 0.5160 0.5158 0.5146 0.5162 0.5154 0.5152 0.5184 0.5158
+  test_text: 0.3893 0.3884 0.3869 0.3869 0.3885 0.3891 0.3859 0.3932 0.3862 0.3887
+Spearman with the test rows (+ is right: higher retention, fewer rows), and with theta:
+  image, retention on trainrows:  mu 0.90: +0.32 (lower decile +0.07)  mu 0.95: -0.01 (lower decile +0.12)  mupsi 0.90: +0.36 (lower decile +0.02)  mupsi 0.95: +0.25 (lower decile +0.18);  with theta_trainrows: +0.15
+  image, retention on test_image:  mu 0.90: +0.73 (lower decile +0.48)  mu 0.95: +0.38 (lower decile +0.31)  mupsi 0.90: +0.48 (lower decile +0.43)  mupsi 0.95: +0.54 (lower decile +0.25);  with theta_trainrows: +0.67
+  text, retention on traintext:  mu 0.90: +0.50 (lower decile +0.64)  mu 0.95: +0.37 (lower decile +0.42)  mupsi 0.90: +0.68 (lower decile -0.02)  mupsi 0.95: +0.67 (lower decile +0.10);  with theta_traintext: -0.31
+  text, retention on test_text:  mu 0.90: +0.78 (lower decile +0.70)  mu 0.95: +0.67 (lower decile +0.64)  mupsi 0.90: +0.47 (lower decile +0.37)  mupsi 0.95: +0.53 (lower decile +0.49);  with theta_traintext: -0.16

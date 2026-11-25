@@ -1,0 +1,30 @@
+--- /home/user/liminal/crates/liminal-cli/src/main.rs	2026-11-24 21:20:02.267932750 +0000
++++ main.rs	2026-11-25 08:23:26.450967618 +0000
+@@ -1,4 +1,6 @@
++#![recursion_limit = "512"]
+ mod ann;
++mod cheap;
+ mod run2;
+ mod scale;
+ 
+@@ -70,6 +72,9 @@
+             vs.extend(same.iter().map(|(v, p)| (*v, &c, *p)));
+             run2::e2e2(&vs, get("--nq", 100));
+         }
++        if run2::has_mode("cheap") {
++            cheap::run(&c, get("--nq", 20));
++        }
+         if run2::has_mode("qbench") {
+             run2::qbench(&c, get("--nq", 50));
+         }
+--- /home/user/liminal/crates/liminal-cli/src/run2.rs	2026-11-24 21:20:02.267932750 +0000
++++ run2.rs	2026-11-25 08:23:20.522081871 +0000
+@@ -55,7 +55,7 @@
+     "--skip-all", "--sweep", "--v2", "--willneed",
+ ];
+ const MODES: &[&str] = &[
+-    "ann", "ann-truth", "breakdown", "bytesq", "cert-layouts", "certify-layout", "create", "dbcmp", "dbknn", "dbtopk", "e2e",
++    "ann", "ann-truth", "breakdown", "bytesq", "cheap", "cert-layouts", "certify-layout", "create", "dbcmp", "dbknn", "dbtopk", "e2e",
+     "filter", "gsetup", "levels", "oracle", "partition", "qbench", "qvbench", "scanbench", "setup", "verify",
+ ];
+ /// The flags that make an index (`v2::BuildOptions`): given only where one is made, with `create`, `--rebuild` or

@@ -1,0 +1,16 @@
+[    0.0s] arrangement nest cells 21852
+[    0.0s] arrangement flat cells 21849
+[   14.9s] arrangement add9 cells 21135
+[   19.4s] means done
+[   30.0s] nest test_item exact K 21852 theta 0.5881 rows@0.9 2368 rows@0.95 5784 N*M_0.9 2369
+[   39.6s] nest test_item lo K 21852 theta 0.5881 rows@0.9 3150 rows@0.95 7735 N*M_0.9 3103
+[   89.9s] nest trainrows exact K 21852 theta 0.5935 rows@0.9 2140 rows@0.95 5305 N*M_0.9 2100
+[  137.2s] nest trainrows lo K 21852 theta 0.5935 rows@0.9 2814 rows@0.95 7048 N*M_0.9 2776
+[  147.8s] flat test_item exact K 21849 theta 0.5927 rows@0.9 1508 rows@0.95 3467 N*M_0.9 1500
+[  158.7s] flat test_item lo K 21849 theta 0.5927 rows@0.9 1983 rows@0.95 4643 N*M_0.9 1920
+[  212.9s] flat trainrows exact K 21849 theta 0.598 rows@0.9 1208 rows@0.95 2877 N*M_0.9 1178
+[  265.9s] flat trainrows lo K 21849 theta 0.598 rows@0.9 1553 rows@0.95 3795 N*M_0.9 1505
+[  275.1s] add9 test_item exact K 21135 theta 0.5595 rows@0.9 4382 rows@0.95 10119 N*M_0.9 4191
+[  284.1s] add9 test_item lo K 21135 theta 0.5595 rows@0.9 5941 rows@0.95 13536 N*M_0.9 5560
+[  334.9s] add9 trainrows exact K 21135 theta 0.5652 rows@0.9 4009 rows@0.95 8667 N*M_0.9 3817
+[  382.3s] add9 trainrows lo K 21135 theta 0.5652 rows@0.9 5312 rows@0.95 11901 N*M_0.9 5068

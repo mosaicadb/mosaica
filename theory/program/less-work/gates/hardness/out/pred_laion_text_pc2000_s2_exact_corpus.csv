@@ -1,0 +1,46 @@
+dataset,kind,pc,seed,variant,train,K,psi,target,features,model,r2,spearman,top
+laion,text,2000,2,exact,corpus,500,2.5,all10,pre,ridge,0.3532439347146691,0.625258093925222,op_n0.99:0.11;E_ent:0.08;sg_top:0.08;tau1_mu1:0.07
+laion,text,2000,2,exact,corpus,500,2.5,all10,pre,gbm,0.328724628787761,0.6022550002407691,op_n0.99:0.34;E_ent:0.19;op_n0.95:0.08;E_top3:0.06
+laion,text,2000,2,exact,corpus,500,2.5,all10,pre+after1,ridge,0.1715876577608232,0.6196241591196825,op_n0.99:0.08;tau1_mu1:0.08;sg_top:0.07;minz@1:0.05
+laion,text,2000,2,exact,corpus,500,2.5,all10,pre+after1,gbm,0.36170337900266547,0.6083103970945515,op_n0.99:0.33;E_ent:0.17;op_n0.95:0.08;E_top3:0.05
+laion,text,2000,2,exact,corpus,500,2.5,all10,pre+after2,ridge,0.2315433346891006,0.6221190840274822,tau1_mu1:0.11;op_n0.99:0.08;sg_top:0.06;tau4_mu1:0.05
+laion,text,2000,2,exact,corpus,500,2.5,all10,pre+after2,gbm,0.3456841256479344,0.6042175797618229,op_n0.99:0.32;E_ent:0.14;op_n0.95:0.10;nlast@2:0.05
+laion,text,2000,2,exact,corpus,500,2.5,all10,pre+after4,ridge,0.2865114832004466,0.6364214671760047,tau1_mu1:0.08;op_n0.99:0.08;since@4:0.07;sg_top:0.06
+laion,text,2000,2,exact,corpus,500,2.5,all10,pre+after4,gbm,0.36883402197245685,0.6158208609279188,op_n0.99:0.33;since@4:0.20;op_n0.95:0.10;E_ent:0.05
+laion,text,2000,2,exact,corpus,500,2.5,all10,pre:single,spearman,nan,0.6503543780264451,op_n0.99:0.65;op_rows0.99:0.64;op_n0.95:0.59;key_n2:0.59;E_top3:0.57
+laion,text,2000,2,exact,corpus,500,2.5,lp0.9,pre,ridge,0.00512574638449681,0.5321708095592743,tau1_mu1:0.13;E_ent:0.08;sg_top:0.07;key1:0.06
+laion,text,2000,2,exact,corpus,500,2.5,lp0.9,pre,gbm,0.2081169763732209,0.5192552657151311,E_ent:0.25;E_top:0.13;op_n0.9:0.10;zeta_top:0.04
+laion,text,2000,2,exact,corpus,500,2.5,lp0.9,pre+after1,ridge,0.11980819124163555,0.4666954448854847,tau1_mu1:0.07;key1:0.07;sg_top:0.06;lphi_next@1:0.06
+laion,text,2000,2,exact,corpus,500,2.5,lp0.9,pre+after1,gbm,0.1752855985306665,0.5168310740045343,E_ent:0.22;op_n0.9:0.12;E_top:0.09;zeta_next@1:0.06
+laion,text,2000,2,exact,corpus,500,2.5,lp0.9,pre+after2,ridge,0.08215978940329882,0.4908011516745449,tau1_mu1:0.09;since@2:0.06;key1:0.05;tau4_mu1:0.05
+laion,text,2000,2,exact,corpus,500,2.5,lp0.9,pre+after2,gbm,0.09047895079058632,0.4903857547664982,nlast@2:0.46;op_n0.9:0.07;dthat@2:0.05;minz@2:0.02
+laion,text,2000,2,exact,corpus,500,2.5,lp0.9,pre+after4,ridge,0.10412776957112024,0.5765350093489936,nsrc@4:0.08;tau1_mu1:0.07;key1:0.06;tau4_mu1:0.05
+laion,text,2000,2,exact,corpus,500,2.5,lp0.9,pre+after4,gbm,0.26914939070966004,0.5705094583679964,nfirst@4:0.58;since@4:0.10;nsrc@4:0.06;dthat@4:0.04
+laion,text,2000,2,exact,corpus,500,2.5,lp0.9,pre:single,spearman,nan,0.6528279728552996,E_top3:0.65;E_ent:0.64;E_n90:0.63;key_gap10:0.62;op_n0.95:0.62
+laion,text,2000,2,exact,corpus,500,2.5,lp0.95,pre,ridge,0.231828206384054,0.6165255287321164,E_ent:0.09;tau1:0.07;E_top3:0.06;op_n0.99:0.06
+laion,text,2000,2,exact,corpus,500,2.5,lp0.95,pre,gbm,0.15446446052196028,0.5802693837718949,E_ent:0.44;op_n0.9:0.08;op_n0.95:0.05;key1:0.04
+laion,text,2000,2,exact,corpus,500,2.5,lp0.95,pre+after1,ridge,0.29295410683759093,0.5924268417768014,minz@1:0.09;lMhat@1:0.06;E_top3:0.05;tau1:0.05
+laion,text,2000,2,exact,corpus,500,2.5,lp0.95,pre+after1,gbm,0.045162353415883705,0.5815232746662317,E_ent:0.40;op_n0.9:0.08;op_n0.95:0.06;key1:0.05
+laion,text,2000,2,exact,corpus,500,2.5,lp0.95,pre+after2,ridge,0.30443512797661276,0.598913330958428,tau1_mu1:0.08;lMhat@2:0.06;minz@2:0.06;tau1:0.06
+laion,text,2000,2,exact,corpus,500,2.5,lp0.95,pre+after2,gbm,0.04208477013719669,0.5519321134353248,E_ent:0.28;op_n0.95:0.13;nlast@2:0.11;op_n0.9:0.06
+laion,text,2000,2,exact,corpus,500,2.5,lp0.95,pre+after4,ridge,0.3247283928589697,0.623042500377622,since@4:0.12;op_n0.99:0.06;lphi_next@4:0.06;E_top3:0.05
+laion,text,2000,2,exact,corpus,500,2.5,lp0.95,pre+after4,gbm,0.20303716165648733,0.5715411114430379,since@4:0.64;nfirst@4:0.04;op_n0.9:0.03;op_rows0.95:0.03
+laion,text,2000,2,exact,corpus,500,2.5,lp0.95,pre:single,spearman,nan,0.6422884704526558,E_top3:0.64;E_n90:0.64;op_n0.95:0.63;E_ent:0.63;op_n0.99:0.62
+laion,text,2000,2,exact,corpus,500,2.5,lp0.99,pre,ridge,0.3711958833362262,0.6073482794788587,op_n0.99:0.11;mu_gap50:0.08;key_n2:0.07;E_top3:0.06
+laion,text,2000,2,exact,corpus,500,2.5,lp0.99,pre,gbm,0.31256127722565763,0.5944909806370191,E_ent:0.42;op_n0.99:0.12;op_n0.95:0.12;E_top3:0.05
+laion,text,2000,2,exact,corpus,500,2.5,lp0.99,pre+after1,ridge,0.3275407240242506,0.5983591284433245,op_n0.99:0.08;mu1:0.06;mu_gap50:0.05;key_n2:0.05
+laion,text,2000,2,exact,corpus,500,2.5,lp0.99,pre+after1,gbm,0.326221489229532,0.5963837062457451,E_ent:0.38;op_n0.99:0.14;op_n0.95:0.10;E_top3:0.05
+laion,text,2000,2,exact,corpus,500,2.5,lp0.99,pre+after2,ridge,0.3554880378107127,0.5981250546406293,op_n0.99:0.08;mu1:0.07;E_top3:0.06;tau1_mu1:0.06
+laion,text,2000,2,exact,corpus,500,2.5,lp0.99,pre+after2,gbm,0.30207545258152624,0.5935197974252843,E_ent:0.33;op_n0.99:0.16;op_n0.95:0.11;E_top3:0.05
+laion,text,2000,2,exact,corpus,500,2.5,lp0.99,pre+after4,ridge,0.3919117803576613,0.6181490028516236,since@4:0.07;op_n0.99:0.06;key_n2:0.05;E_top3:0.05
+laion,text,2000,2,exact,corpus,500,2.5,lp0.99,pre+after4,gbm,0.3103258618783643,0.608028612203017,E_ent:0.21;since@4:0.18;op_n0.99:0.17;op_n0.95:0.13
+laion,text,2000,2,exact,corpus,500,2.5,lp0.99,pre:single,spearman,nan,0.628193409904431,op_n0.99:0.63;op_rows0.99:0.62;key_n2:0.59;op_n0.95:0.59;E_top3:0.58
+laion,text,2000,2,exact,corpus,500,2.5,"gain(pair, pre-read)",pair,poisson-linear,0.5677485188618765,0.3981563388978354,mu_rel:0.29;key_rel:0.24;logpos:0.18;tau1_mu1:0.07
+laion,text,2000,2,exact,corpus,500,2.5,"gain(pair, pre-read)",pair,gbm,0.6207509032769032,0.39943660796451397,logpos:0.55;E_top:0.22;z1:0.09;lphi1:0.08
+laion,text,2000,2,exact,corpus,500,2.5,"gain(step, full)",after-j full,poisson-linear,-4.892559940507603,0.342350939784692,minz:0.19;mu_next:0.17;logj:0.16;lMhat:0.09
+laion,text,2000,2,exact,corpus,500,2.5,"gain(step, full)",after-j full,gbm,0.16098296642561793,0.33911465787946976,gapkey:0.52;since:0.15;mu_next:0.10;mu_gap10:0.04
+laion,text,2000,2,exact,corpus,500,2.5,"remaining(step, full)",after-j full,poisson-linear,-15.121705544526595,0.6462414643280912,minz:0.17;lMhat:0.16;since:0.14;mu_next:0.09
+laion,text,2000,2,exact,corpus,500,2.5,"remaining(step, full)",after-j full,gbm,0.4302040560746814,0.6208461001340231,since:0.46;gapkey:0.18;minz:0.09;lMhat:0.06
+laion,text,2000,2,exact,corpus,500,2.5,"gain(step, cheap)",after-j cheap,poisson-linear,-0.1844991053474745,0.3402599904909333,mu_next:0.29;logj:0.22;sg_next:0.09;lnc_next:0.06
+laion,text,2000,2,exact,corpus,500,2.5,"gain(step, cheap)",after-j cheap,gbm,0.1769340411209097,0.33873199751818234,gapkey:0.52;since:0.15;mu_next:0.10;mu_gap10:0.04
+laion,text,2000,2,exact,corpus,500,2.5,"remaining(step, cheap)",after-j cheap,gbm,0.398492313293352,0.6024315977518415,since:0.52;gapkey:0.20;lphi_next:0.04;op_n0.95:0.04

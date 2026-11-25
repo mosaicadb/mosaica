@@ -1,0 +1,15 @@
+[    0.7s] laion seed 0 sweep 0 moved 134859
+[    1.3s] laion seed 0 sweep 1 moved 40669
+[    2.0s] laion seed 0 sweep 2 moved 15921
+laion seed 0 image: graphlp over base, mu 0.9/0.95/0.99: 1.065 / 1.062 / 0.943; mu+psi sigma: 1.024 / 1.024 / 1.015; nn_own 0.695 -> 0.752; size cv 0.41 -> 0.46; iso 0.6195 -> 0.6150; base rows mu+psi 10602
+laion seed 0 text: graphlp over base, mu 0.9/0.95/0.99: 0.961 / 1.024 / 1.017; mu+psi sigma: 0.952 / 0.979 / 1.068; nn_own 0.695 -> 0.752; size cv 0.41 -> 0.46; iso 0.6195 -> 0.6150; base rows mu+psi 26758
+[   40.9s] laion seed 1 sweep 0 moved 137662
+[   41.7s] laion seed 1 sweep 1 moved 51054
+[   42.5s] laion seed 1 sweep 2 moved 24596
+laion seed 1 image: graphlp over base, mu 0.9/0.95/0.99: 1.202 / 1.209 / 1.259; mu+psi sigma: 1.081 / 1.139 / 1.133; nn_own 0.641 -> 0.725; size cv 0.40 -> 0.48; iso 0.6199 -> 0.6136; base rows mu+psi 10371
+laion seed 1 text: graphlp over base, mu 0.9/0.95/0.99: 0.960 / 1.070 / 1.085; mu+psi sigma: 0.989 / 1.069 / 1.009; nn_own 0.641 -> 0.725; size cv 0.40 -> 0.48; iso 0.6199 -> 0.6136; base rows mu+psi 25841
+[   82.0s] laion seed 2 sweep 0 moved 141753
+[   82.8s] laion seed 2 sweep 1 moved 48855
+[   83.5s] laion seed 2 sweep 2 moved 26078
+laion seed 2 image: graphlp over base, mu 0.9/0.95/0.99: 1.084 / 1.109 / 1.040; mu+psi sigma: 1.029 / 1.040 / 1.038; nn_own 0.639 -> 0.721; size cv 0.41 -> 0.48; iso 0.6197 -> 0.6132; base rows mu+psi 10840
+laion seed 2 text: graphlp over base, mu 0.9/0.95/0.99: 0.944 / 1.033 / 1.067; mu+psi sigma: 1.023 / 1.031 / 1.011; nn_own 0.639 -> 0.721; size cv 0.41 -> 0.48; iso 0.6197 -> 0.6132; base rows mu+psi 26226

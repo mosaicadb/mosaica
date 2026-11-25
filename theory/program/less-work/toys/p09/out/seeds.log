@@ -1,0 +1,45 @@
+[   16.5s] pass 0
+[  177.0s] pass 200000
+[  341.0s] pass 400000
+[  422.4s] pass 600000
+[  500.3s] pass 800000
+[  572.1s] seed 0 test_image mu rows95 47070 mupsi rows95 19420 psi 2.5
+[  573.3s] seed 0 test_text mu rows95 123589 mupsi rows95 52505 psi 4
+[  580.2s] seed 0 trainrows mu rows95 48668 mupsi rows95 20900 psi 3
+[  584.2s] seed 0 traintext mu rows95 129062 mupsi rows95 54178 psi 4
+[  586.2s] seed 1 test_image mu rows95 43323 mupsi rows95 19330 psi 2.5
+[  587.6s] seed 1 test_text mu rows95 120119 mupsi rows95 50257 psi 3.5
+[  594.6s] seed 1 trainrows mu rows95 45707 mupsi rows95 20570 psi 3
+[  598.7s] seed 1 traintext mu rows95 128221 mupsi rows95 53329 psi 3.5
+[  600.9s] seed 2 test_image mu rows95 48481 mupsi rows95 21021 psi 2.5
+[  602.2s] seed 2 test_text mu rows95 129930 mupsi rows95 50699 psi 4
+[  608.6s] seed 2 trainrows mu rows95 50485 mupsi rows95 21555 psi 2.5
+[  612.8s] seed 2 traintext mu rows95 126482 mupsi rows95 52069 psi 4
+[  614.9s] seed 3 test_image mu rows95 45172 mupsi rows95 19593 psi 2.5
+[  616.2s] seed 3 test_text mu rows95 126229 mupsi rows95 54520 psi 4
+[  623.0s] seed 3 trainrows mu rows95 47028 mupsi rows95 21185 psi 2.5
+[  627.2s] seed 3 traintext mu rows95 126500 mupsi rows95 53569 psi 4
+[  629.5s] seed 4 test_image mu rows95 47265 mupsi rows95 21402 psi 2.5
+[  630.8s] seed 4 test_text mu rows95 127347 mupsi rows95 53864 psi 3.5
+[  637.6s] seed 4 trainrows mu rows95 46603 mupsi rows95 21295 psi 2.5
+[  641.6s] seed 4 traintext mu rows95 129122 mupsi rows95 52614 psi 4
+[  643.7s] seed 5 test_image mu rows95 47081 mupsi rows95 20085 psi 2.5
+[  644.9s] seed 5 test_text mu rows95 120333 mupsi rows95 53265 psi 4
+[  651.4s] seed 5 trainrows mu rows95 46910 mupsi rows95 21080 psi 2.5
+[  655.8s] seed 5 traintext mu rows95 127783 mupsi rows95 55359 psi 4
+[  657.9s] seed 6 test_image mu rows95 42825 mupsi rows95 19467 psi 2.5
+[  659.2s] seed 6 test_text mu rows95 124798 mupsi rows95 56404 psi 4
+[  665.9s] seed 6 trainrows mu rows95 48607 mupsi rows95 21346 psi 2.5
+[  670.3s] seed 6 traintext mu rows95 126947 mupsi rows95 53195 psi 4
+[  672.7s] seed 7 test_image mu rows95 50220 mupsi rows95 20922 psi 2.5
+[  673.9s] seed 7 test_text mu rows95 112430 mupsi rows95 50584 psi 4
+[  680.4s] seed 7 trainrows mu rows95 48764 mupsi rows95 21056 psi 2.5
+[  684.3s] seed 7 traintext mu rows95 127656 mupsi rows95 53117 psi 4
+[  686.6s] seed 8 test_image mu rows95 45162 mupsi rows95 19753 psi 2.5
+[  687.9s] seed 8 test_text mu rows95 127930 mupsi rows95 54506 psi 4
+[  694.8s] seed 8 trainrows mu rows95 47907 mupsi rows95 21429 psi 2.5
+[  700.4s] seed 8 traintext mu rows95 128830 mupsi rows95 53584 psi 4
+[  702.6s] seed 9 test_image mu rows95 45689 mupsi rows95 20103 psi 2.5
+[  704.0s] seed 9 test_text mu rows95 121007 mupsi rows95 51822 psi 4
+[  710.4s] seed 9 trainrows mu rows95 46871 mupsi rows95 20406 psi 2.5
+[  714.7s] seed 9 traintext mu rows95 122539 mupsi rows95 51280 psi 3.5

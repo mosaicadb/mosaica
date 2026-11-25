@@ -1,0 +1,2 @@
+yahoo seed 0: scale+offset fit: loss 1.0147 (beta 40, b 0) -> 0.8927; beta 52.8; sd of b_c/beta 0.0158; corr(b_c, 1 - |m_c|^2) +0.92; corr(b_c, ln n_c) -0.44; least-squares slope of b_c/beta on 1 - |m_c|^2 0.342 (sd of 1 - |m_c|^2 over cells 0.0424)
+  item: mean: 15,780 / 30,079 / 120,984; scale+offset: 15,196 / 29,688 / 123,044; offset without ln eta: 15,025 / 29,363 / 124,186; mean + 0.5 rad^2: 16,005 / 31,348 / 128,078; mean + sbar rad^2 (sbar 0.59, nothing fitted): 16,348 / 33,422 / 133,250; mean + rad^2: 23,292 / 46,841 / 171,799

@@ -1,0 +1,28 @@
+[    5.1s] arrangement nest cells 32239
+[    5.1s] arrangement flat cells 32240
+[   26.0s] arrangement add8 cells 24274
+[   38.0s] means done
+[   55.1s] nest test_image exact K 32239 theta 0.7679 rows@0.9 2672 rows@0.95 7152 N*M_0.9 2555
+[   71.3s] nest test_image lo K 32239 theta 0.7679 rows@0.9 3349 rows@0.95 9189 N*M_0.9 3268
+[   84.8s] nest test_text exact K 32239 theta 0.5998 rows@0.9 11183 rows@0.95 29270 N*M_0.9 10890
+[   99.2s] nest test_text lo K 32239 theta 0.5998 rows@0.9 15029 rows@0.95 39623 N*M_0.9 15218
+[  258.6s] nest trainrows exact K 32239 theta 0.7702 rows@0.9 2893 rows@0.95 7492 N*M_0.9 2865
+[  433.2s] nest trainrows lo K 32239 theta 0.7702 rows@0.9 3722 rows@0.95 9634 N*M_0.9 3633
+[  579.6s] nest traintext exact K 32239 theta 0.5981 rows@0.9 10597 rows@0.95 29149 N*M_0.9 10253
+[  726.5s] nest traintext lo K 32239 theta 0.5981 rows@0.9 14607 rows@0.95 41388 N*M_0.9 14303
+[  767.2s] flat test_image exact K 32240 theta 0.7601 rows@0.9 1987 rows@0.95 4736 N*M_0.9 1923
+[  809.1s] flat test_image lo K 32240 theta 0.7601 rows@0.9 2447 rows@0.95 5954 N*M_0.9 2430
+[  850.0s] flat test_text exact K 32240 theta 0.6034 rows@0.9 6941 rows@0.95 17385 N*M_0.9 6694
+[  884.0s] flat test_text lo K 32240 theta 0.6034 rows@0.9 9431 rows@0.95 23660 N*M_0.9 9156
+[ 1123.2s] flat trainrows exact K 32240 theta 0.7622 rows@0.9 2042 rows@0.95 5095 N*M_0.9 2046
+[ 1338.4s] flat trainrows lo K 32240 theta 0.7622 rows@0.9 2568 rows@0.95 6516 N*M_0.9 2556
+[ 1508.1s] flat traintext exact K 32240 theta 0.6019 rows@0.9 6356 rows@0.95 17856 N*M_0.9 6068
+[ 1647.3s] flat traintext lo K 32240 theta 0.6019 rows@0.9 8788 rows@0.95 25813 N*M_0.9 8394
+[ 1655.8s] add8 test_image exact K 24274 theta 0.7702 rows@0.9 5962 rows@0.95 13426 N*M_0.9 5756
+[ 1664.1s] add8 test_image lo K 24274 theta 0.7702 rows@0.9 7482 rows@0.95 17724 N*M_0.9 7192
+[ 1672.4s] add8 test_text exact K 24274 theta 0.559 rows@0.9 23881 rows@0.95 54635 N*M_0.9 23469
+[ 1679.4s] add8 test_text lo K 24274 theta 0.559 rows@0.9 31277 rows@0.95 76394 N*M_0.9 30517
+[ 1728.0s] add8 trainrows exact K 24274 theta 0.7731 rows@0.9 6016 rows@0.95 14128 N*M_0.9 5788
+[ 1775.9s] add8 trainrows lo K 24274 theta 0.7731 rows@0.9 7458 rows@0.95 17696 N*M_0.9 7113
+[ 1816.8s] add8 traintext exact K 24274 theta 0.5573 rows@0.9 23305 rows@0.95 55957 N*M_0.9 22648
+[ 1855.6s] add8 traintext lo K 24274 theta 0.5573 rows@0.9 31400 rows@0.95 76354 N*M_0.9 30425

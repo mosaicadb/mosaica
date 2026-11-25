@@ -1,0 +1,65 @@
+dataset,kind,pc,seed,variant,train,K,psi,stop,model,recall,centres,rows,clusters,below_half,below_r,carried_rows,carried_clusters,carried_recall,evals
+laion,image,2000,2,exact,cv5,500,2.5,static one-price,normal k16,0.9,500,8132.5365,3.7904999999999998,0.03,0.227,,,,
+laion,image,2000,2,exact,cv5,500,2.5,static one-price,normal k16,0.95,500,14213.430666666665,6.717333333333333,0.006,0.283,,,,
+laion,image,2000,2,exact,cv5,500,2.5,static one-price,normal k4,0.99,500,44116.323,21.91,0.0,0.073,,,,
+laion,image,2000,2,exact,cv5,500,2.5,fixed count,,0.9,500,10840.37646938775,4.979591836734691,0.038,0.223,10840.376469387751,4.979591836734691,0.9,
+laion,image,2000,2,exact,cv5,500,2.5,fixed count,,0.95,500,21021.36633333333,9.666666666666666,0.011,0.238,21021.36633333333,9.666666666666666,0.95,
+laion,image,2000,2,exact,cv5,500,2.5,fixed count,,0.99,500,69770.6465,32.5,0.002,0.061,69770.6465,32.5,0.99,
+laion,image,2000,2,exact,cv5,500,2.5,LP oracle,,0.9,500,5595.138999999882,2.5689999999999253,0.03,,,,,
+laion,image,2000,2,exact,cv5,500,2.5,each query >= r,,0.9,500,11440.977,5.296,0.0,,,,,
+laion,image,2000,2,exact,cv5,500,2.5,LP oracle,,0.95,500,7974.5969999991485,3.666499999999619,0.009,,,,,
+laion,image,2000,2,exact,cv5,500,2.5,each query >= r,,0.95,500,23128.245,10.85,0.0,,,,,
+laion,image,2000,2,exact,cv5,500,2.5,LP oracle,,0.99,500,14042.909999994266,6.495999999997429,0.001,,,,,
+laion,image,2000,2,exact,cv5,500,2.5,each query >= r,,0.99,500,23128.245,10.85,0.0,,,,,
+laion,image,2000,2,exact,cv5,500,2.5,all-ten oracle,,1.0,500,23128.245,10.85,,,,,,
+laion,image,2000,2,exact,cv5,500,2.5,built_psi,,0.9,500,11534.20616666667,5.227333333333335,0.024,0.203,,,,
+laion,image,2000,2,exact,cv5,500,2.5,built_psi,,0.95,500,25105.435624999955,11.42587499999998,0.007,0.26,,,,
+laion,image,2000,2,exact,cv5,500,2.5,built_psi,,0.99,500,109092.55185714285,50.756142857142855,0.001,0.061,,,,
+laion,image,2000,2,exact,cv5,500,2.5,normal M^ (expected unread),,0.9,500,16259.682424581017,7.262804469273748,0.026,0.23,,,,
+laion,image,2000,2,exact,cv5,500,2.5,normal M^ (expected unread),,0.95,500,32343.696404255246,14.62882978723401,0.009,0.238,,,,
+laion,image,2000,2,exact,cv5,500,2.5,normal M^ (expected unread),,0.99,500,113302.0058749999,52.543374999999955,0.001,0.062,,,,
+laion,image,2000,2,exact,cv5,500,2.5,patience,,0.9,500,9631.944156133834,4.433204460966545,0.021,0.199,,,,
+laion,image,2000,2,exact,cv5,500,2.5,patience,,0.95,500,16613.37833333333,7.682166666666665,0.01,0.261,,,,
+laion,image,2000,2,exact,cv5,500,2.5,patience,,0.99,500,54055.29855555568,25.16011111111117,0.0,0.074,,,,
+laion,image,2000,2,exact,cv5,500,2.5,one-feature (zeta of next),,0.9,500,10266.063476780184,4.677482972136222,0.027,0.213,,,,
+laion,image,2000,2,exact,cv5,500,2.5,one-feature (zeta of next),,0.95,500,19037.683647058795,8.695647058823516,0.008,0.252,,,,
+laion,image,2000,2,exact,cv5,500,2.5,one-feature (zeta of next),,0.99,500,60975.22645454548,28.299818181818193,0.0,0.069,,,,
+laion,image,2000,2,exact,cv5,500,2.5,predict-then-read (all10),ridge,0.9,500,10607.95333333333,4.938866666666664,0.015,0.243,,,,1.0
+laion,image,2000,2,exact,cv5,500,2.5,predict-then-read (all10),ridge,0.95,500,16214.132,7.574,0.004,0.318,,,,1.0
+laion,image,2000,2,exact,cv5,500,2.5,predict-then-read (all10),ridge,0.99,500,44108.61166666693,20.844333333333456,0.0,0.074,,,,1.0
+laion,image,2000,2,exact,cv5,500,2.5,predict-then-read (all10),gbm,0.9,500,10485.366384615381,4.855076923076922,0.017,0.247,,,,1.0
+laion,image,2000,2,exact,cv5,500,2.5,predict-then-read (all10),gbm,0.95,500,16933.184764705868,7.86823529411764,0.004,0.309,,,,1.0
+laion,image,2000,2,exact,cv5,500,2.5,predict-then-read (all10),gbm,0.99,500,45576.65,21.407,0.0,0.078,,,,1.0
+laion,image,2000,2,exact,cv5,500,2.5,predict-then-read (lp0.9),ridge,0.9,500,8605.583125000005,3.985833333333335,0.03,0.229,,,,1.0
+laion,image,2000,2,exact,cv5,500,2.5,predict-then-read (lp0.9),gbm,0.9,500,8723.543428571435,4.029095238095241,0.031,0.229,,,,1.0
+laion,image,2000,2,exact,cv5,500,2.5,predict-then-read (lp0.95),ridge,0.95,500,15158.563399999994,7.076099999999998,0.007,0.269,,,,1.0
+laion,image,2000,2,exact,cv5,500,2.5,predict-then-read (lp0.95),gbm,0.95,500,15527.381624999993,7.235666666666663,0.007,0.274,,,,1.0
+laion,image,2000,2,exact,cv5,500,2.5,predict-then-read (lp0.99),ridge,0.99,500,45250.491,21.276,0.0,0.076,,,,1.0
+laion,image,2000,2,exact,cv5,500,2.5,predict-then-read (lp0.99),gbm,0.99,500,42793.42875000014,20.068250000000067,0.0,0.073,,,,1.0
+laion,image,2000,2,exact,cv5,500,2.5,"learned one-price (pairs, pre-read)",poisson-linear,0.9,500,8489.464,3.931,0.03,0.237,,,,400.0
+laion,image,2000,2,exact,cv5,500,2.5,"learned one-price (pairs, pre-read)",poisson-linear,0.95,500,15303.874,7.109,0.006,0.282,,,,400.0
+laion,image,2000,2,exact,cv5,500,2.5,"learned one-price (pairs, pre-read)",poisson-linear,0.99,500,49644.791,23.11,0.0,0.072,,,,400.0
+laion,image,2000,2,exact,cv5,500,2.5,"learned one-price (pairs, pre-read)",gbm,0.9,500,8228.42,4.06,0.027,0.235,,,,400.0
+laion,image,2000,2,exact,cv5,500,2.5,"learned one-price (pairs, pre-read)",gbm,0.95,500,14641.452,7.131,0.006,0.29,,,,400.0
+laion,image,2000,2,exact,cv5,500,2.5,"learned one-price (pairs, pre-read)",gbm,0.99,500,43659.541,22.209,0.0,0.074,,,,400.0
+laion,image,2000,2,exact,cv5,500,2.5,sequential marginal gain (full),poisson-linear,0.9,500,8150.216291411037,3.779567484662574,0.013,0.168,,,,3.779567484662574
+laion,image,2000,2,exact,cv5,500,2.5,sequential marginal gain (full),poisson-linear,0.95,500,14111.409283582083,6.557179104477608,0.004,0.246,,,,6.557179104477608
+laion,image,2000,2,exact,cv5,500,2.5,sequential marginal gain (full),poisson-linear,0.99,500,44576.032000000065,20.75100000000003,0.0,0.072,,,,20.75100000000003
+laion,image,2000,2,exact,cv5,500,2.5,sequential marginal gain (full),gbm,0.9,500,8667.475030927835,4.055783505154639,0.014,0.17,,,,4.055783505154639
+laion,image,2000,2,exact,cv5,500,2.5,sequential marginal gain (full),gbm,0.95,500,14165.970756097562,6.642130081300814,0.006,0.252,,,,6.642130081300814
+laion,image,2000,2,exact,cv5,500,2.5,sequential marginal gain (full),gbm,0.99,500,44305.46122222224,20.94300000000001,0.0,0.074,,,,20.94300000000001
+laion,image,2000,2,exact,cv5,500,2.5,sequential learned remaining (full),poisson-linear,0.9,500,9778.126750611249,4.504599022004891,0.01,0.207,,,,4.504599022004891
+laion,image,2000,2,exact,cv5,500,2.5,sequential learned remaining (full),poisson-linear,0.95,500,15991.943218045113,7.371872180451128,0.003,0.311,,,,7.371872180451128
+laion,image,2000,2,exact,cv5,500,2.5,sequential learned remaining (full),poisson-linear,0.99,500,45029.85933333337,20.906333333333354,0.0,0.077,,,,20.906333333333354
+laion,image,2000,2,exact,cv5,500,2.5,sequential learned remaining (full),gbm,0.9,500,10589.1112899263,4.926218673218678,0.025,0.233,,,,4.926218673218678
+laion,image,2000,2,exact,cv5,500,2.5,sequential learned remaining (full),gbm,0.95,500,17074.907514018676,7.947280373831769,0.003,0.269,,,,7.947280373831769
+laion,image,2000,2,exact,cv5,500,2.5,sequential learned remaining (full),gbm,0.99,500,44818.584,21.017,0.0,0.078,,,,21.017
+laion,image,2000,2,exact,cv5,500,2.5,sequential marginal gain (cheap),poisson-linear,0.9,500,8279.721755485889,3.8197711598746062,0.014,0.168,,,,3.8197711598746062
+laion,image,2000,2,exact,cv5,500,2.5,sequential marginal gain (cheap),poisson-linear,0.95,500,14324.024122137402,6.653916030534351,0.004,0.245,,,,6.653916030534351
+laion,image,2000,2,exact,cv5,500,2.5,sequential marginal gain (cheap),poisson-linear,0.99,500,47338.184692307506,22.049307692307604,0.0,0.071,,,,22.049307692307604
+laion,image,2000,2,exact,cv5,500,2.5,sequential marginal gain (cheap),gbm,0.9,500,8718.575698162735,4.071952755905514,0.016,0.172,,,,4.071952755905514
+laion,image,2000,2,exact,cv5,500,2.5,sequential marginal gain (cheap),gbm,0.95,500,14140.396544715433,6.620195121951213,0.005,0.249,,,,6.620195121951213
+laion,image,2000,2,exact,cv5,500,2.5,sequential marginal gain (cheap),gbm,0.99,500,44898.04976923073,21.222846153846135,0.0,0.067,,,,21.222846153846135
+laion,image,2000,2,exact,cv5,500,2.5,sequential learned remaining (cheap),gbm,0.9,500,9873.303174242426,4.564356060606061,0.016,0.211,,,,4.564356060606061
+laion,image,2000,2,exact,cv5,500,2.5,sequential learned remaining (cheap),gbm,0.95,500,16307.41167586205,7.562517241379302,0.003,0.312,,,,7.562517241379302
+laion,image,2000,2,exact,cv5,500,2.5,sequential learned remaining (cheap),gbm,0.99,500,41467.63700000009,19.464333333333375,0.0,0.079,,,,19.464333333333375
