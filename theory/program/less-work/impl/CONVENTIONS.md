@@ -12,12 +12,17 @@ interleaved in one session are.** Follow `../gates/harness/TIMING.md`.
 - **Timing and counting** run under `taskset -c 3`, one thread (BLAS, Rayon, OpenMP at 1), and hold the global timing
   lock for their whole duration: `flock /home/user/liminal-data/TIME.lock <command>`. Only one timing run on the
   machine at a time.
-- **Builds** (cargo, fit.py, index encodes, prep, any CPU-heavy job) run on cores 0–2 only and hold the build lock
-  **shared**: `flock -s /home/user/liminal-data/BUILD.lock taskset -c 0-2 <command>`. Timing and counting (`lw.py time`, `exact`
-  and `counts`) take BUILD.lock **exclusive** after TIME.lock, so it waits for running builds and holds new ones off:
-  the machine is quiet while anything is timed. (Added after the first self-test: with builds running, the 5%
-  calibration gate discarded 6 of 7 passes and single passes swung by up to 60%.) Do not hold BUILD.lock for idle
-  waits; take it per command. `lw.py build` already takes it.
+- **Heavy jobs run one at a time.** Every CPU-heavy command (cargo build/test/run, maturin, fit.py, `liminal
+  --rebuild`, prep, any numpy replay longer than a minute) goes through `/home/user/liminal-data/heavy <command>`,
+  which takes BUILD.lock **exclusive**, pins to cores 0–2 and caps its thread pools at 3 (CARGO_BUILD_JOBS,
+  RUST_TEST_THREADS, RAYON, BLAS, OpenMP). Timing and counting (`lw.py time`, `exact`, `counts`) take BUILD.lock too,
+  after TIME.lock, so the machine is quiet while anything is timed. History: shared build locks let four agents'
+  compiles and test runs stack up to load 19 on 4 cores (every job at a sixth of its speed), and with builds running
+  the 5% calibration gate discarded 6 of 7 timing passes. Take the lock per command, never for idle waits or
+  `sleep`; keep each held command as short as you can (build, then release; do not chain unrelated work under one
+  hold). `lw.py build` already takes it. Light commands (git, grep, small python, editing) need nothing.
+- **Disk** is tight (~17 GB of the allowance free on 25 Nov evening). Before building a new index, check `df -h /` and
+  remove your own indexes you no longer need; never another agent's. Keep `Xs.npy` in an index you may re-encode.
 - The library measures its own cost constants (`compute-constants.txt`) at an index's first open, and they steer path
   choice. Make that first open happen on a quiet machine (`lw.py counts` does),
   never while builds run.

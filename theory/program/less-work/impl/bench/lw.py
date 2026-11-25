@@ -31,7 +31,7 @@ OUTD = f"{DATA}/bench"
 COUNTS_DIR = f"{OUTD}/counts"
 TIMINGS = f"{OUTD}/timings"
 TIME_LOCK = f"{DATA}/TIME.lock"
-BUILD_LOCK = f"{DATA}/BUILD.lock"  # builds hold it shared (flock -s); time and exact take it exclusive, so they run on a quiet machine
+BUILD_LOCK = f"{DATA}/BUILD.lock"  # builds hold it exclusive one at a time (impl CONVENTIONS: /home/user/liminal-data/heavy); time, exact and counts take it too, so they run on a quiet machine
 CLI = f"{REPO}/target/release/liminal"
 FIT = f"{REPO}/crates/liminal/tools/fit.py"
 WORKER = os.path.join(HERE, "worker.py")
@@ -74,7 +74,7 @@ def build(a):
     nt = str(a.threads)
     env = dict(os.environ, OPENBLAS_NUM_THREADS=nt, OMP_NUM_THREADS=nt, MKL_NUM_THREADS=nt, RAYON_NUM_THREADS=nt)
     corpus = os.path.join(PREP, a.data, "corpus.npy")
-    args = ["flock", "-s", BUILD_LOCK, "taskset", "-c", a.cores, sys.executable, "-I", a.fit, corpus, out, "--metric", "angular", "--basis", "dual",
+    args = ["flock", BUILD_LOCK, "taskset", "-c", a.cores, sys.executable, "-I", a.fit, corpus, out, "--metric", "angular", "--basis", "dual",
             "--per-cluster", str(a.pc), "--groups", str(a.groups), "--seed", str(1000 + a.seed)]
     # LAION's out-of-distribution text queries shape the dual basis through a training sample, as the gates did
     qs = os.path.join(PREP, a.data, "qtrain_text.npy")
@@ -92,7 +92,7 @@ def build(a):
     t0 = time.time()
     log("encode:", a.cli, "--v2 --index", out, "--rebuild")
     with open(os.path.join(out, "rebuild.log"), "w") as fh:
-        r = subprocess.run(["flock", "-s", BUILD_LOCK, "taskset", "-c", a.cores, a.cli, "--v2", "--index", out, "--rebuild"], env=env, stdout=fh,
+        r = subprocess.run(["flock", BUILD_LOCK, "taskset", "-c", a.cores, a.cli, "--v2", "--index", out, "--rebuild"], env=env, stdout=fh,
                            stderr=subprocess.STDOUT)
     if r.returncode:
         sys.exit(f"rebuild failed: {out}/rebuild.log")
