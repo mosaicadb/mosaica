@@ -35,7 +35,9 @@ LEMP (the same problem: all items with q·x ≥ θ, exactly).
 
 **Concurrent:** arXiv:2611.07579 (5 November 2026), per-query probabilistic guarantees from exact
 error quantiles of randomly rotated 1-bit codes; its guarantee model closely matches the randomised
-levels (abstract only read).
+levels. Read in part on 21 November 2026 (item 11 below): it has exact, (τ, δ)-recall, expected-recall
+and per-neighbour modes for k-NN, a bitmap-filter corollary, and range queries in the whole-answer
+form, run on the Big-ANN'21 SSNPP range benchmark.
 
 ## Claim by claim (condensed)
 
@@ -91,10 +93,25 @@ levels (abstract only read).
    contiguous. Cite SPANN beside the hierarchy of fixed leaves with routing over centres
    (`hierarchy/layered.md`, approximate-order branch), and SPFresh beside any write path: here a
    misassigned insert costs reads and never correctness, so rebalancing can be lazy.
+11. **Threshold (range) queries — guarantees partly published, approximate methods heuristic.**
+   Added 21 November 2026; details and how each source was read in
+   `theory/program/library/range-search.md`. PQR-Search [18] states range queries with a whole-answer
+   budget δ/n (δ/N in our symbols; its §3.2) and runs them on SSNPP at 1M and 10M (§6.6); its per-neighbour guarantee
+   (Corollary 3) and expected-recall mode (Theorem 4) are stated for k-NN, and their form for
+   threshold sets is one line from them (chapter 3, Proposition 3.18.1). PUFFINN [63] gives the
+   per-neighbour form by LSH, and LSH range reporting [59] is output-sensitive. Approximate range
+   search on graph indices [56] and IVF range search are heuristic; conformal methods [58] bound the false-negative rate over a query distribution;
+   Szilvasy et al. [57] argue range metrics for small radii. Arya and Mount [60] let points within ε
+   of the boundary go either way, the tolerance d with a two-sided band. Not found: count-based
+   unions for threshold sets, attainment of the union over N, a tolerance on the precision side
+   only, cluster choice by a spread at the true threshold, inner-product range guarantees with
+   per-viewer masking. Benchmarks: SSN++ [61] (L2, ground truth at 10M to 1B), Manohar et al.'s
+   unit-norm sets [56] (cosine exactly, ground truth recomputed), OpenSearch's radial workload [62].
 
 **Anything doing most of this together?** No. Nearest: Panorama (deterministic, k-NN inside
 approximate indexes, no filter, no threshold queries, no quantised nested code), Extended RaBitQ
-(randomised, approximate), arXiv:2611.07579 (probabilistic per-query recall, 1-bit, no filter).
+(randomised, approximate), arXiv:2611.07579 (probabilistic per-query recall, 1-bit prefix codes with a 2-bit final stage; a
+bitmap filter (its Corollary 2) and range queries in whole-answer form, so the earlier "no filter" here was wrong).
 
 ## Draft related-work section
 
@@ -121,7 +138,7 @@ Verification status noted where weaker than "primary source read".
 15. H. Li, S. Deng, X. Yan, X. Zhi, J. Cheng. SAQ: Pushing the Limits of Vector Quantization through Code Adjustment and Dimension Segmentation. arXiv:2509.12086. https://arxiv.org/abs/2509.12086 (abstract only)
 16. M. Yang et al. Effective and General Distance Computation for Approximate Nearest Neighbor Search. arXiv:2404.16322 (ICDE 2025 per search results). https://arxiv.org/abs/2404.16322
 17. Deng et al. Efficient Data-aware Distance Comparison Operations for High-Dimensional Approximate Nearest Neighbor Search (DADE). arXiv:2411.17229. https://arxiv.org/abs/2411.17229 (venue and authors not confirmed)
-18. W.-K. Loh, S. Lee. Per-Query Recall Guarantees for Approximate Nearest Neighbor Search in Dynamic Vector Databases. arXiv:2611.07579, November 2026. https://arxiv.org/abs/2611.07579 (abstract only)
+18. W.-K. Loh, S. Lee. Per-Query Recall Guarantees for Approximate Nearest Neighbor Search in Dynamic Vector Databases. arXiv:2611.07579, November 2026 (extended version of an ICDE 2027 submission). https://arxiv.org/abs/2611.07579 (§1, §2.2, §3.2 around Theorem 4, §6.6 and Appendix C.3 read in text extracted from the PDF on 21 November 2026; proofs not read)
 19. D. C. Anastasiu, G. Karypis. L2AP: Fast Cosine Similarity Search with Prefix L-2 Norm Bounds. ICDE 2014, 784–795. doi:10.1109/ICDE.2014.6816700 (abstract only)
 20. N. Alon, B. Klartag. Optimal Compression of Approximate Inner Products and Dimension Reduction. FOCS 2017. https://arxiv.org/abs/1610.00239 (explicit formula seen only in secondary slides)
 21. P. Indyk, T. Wagner. Near-Optimal (Euclidean) Metric Compression. SODA 2017. https://arxiv.org/abs/1609.06295
@@ -159,6 +176,14 @@ Verification status noted where weaker than "primary source read".
 53. P. Sun, D. Simcha, D. Dopson, R. Guo, S. Kumar. SOAR: Improved Indexing for Approximate Nearest Neighbor Search. NeurIPS 2023. https://arxiv.org/abs/2404.00774 (abstract; Table 2 figures in `research/design-studies/surge2/literature.txt` item 4)
 54. Q. Chen, B. Zhao, H. Wang, M. Li, C. Liu, Z. Li, M. Yang, J. Wang. SPANN: Highly-efficient Billion-scale Approximate Nearest Neighbor Search. NeurIPS 2021. https://arxiv.org/abs/2111.08566 (abstract; the copy-selection rule and the graph over centres from the paper as recalled)
 55. Y. Xu, H. Liang, J. Li, S. Xu, Q. Chen, Q. Zhang, C. Li, Z. Yang, F. Yang, Y. Yang, P. Cheng, M. Yang. SPFresh: Incremental In-Place Update for Billion-Scale Vector Search. SOSP 2023, 545–561. https://arxiv.org/abs/2410.14452 (abstract and bibliographic record)
+56. M. Dobson Manohar, T. Kim, G. E. Blelloch. Range Retrieval with Graph-Based Indices. arXiv:2502.13245, v3 September 2025. https://arxiv.org/abs/2502.13245 (HTML v3 read in full by a reader agent; code ParlayANN, branch rangetest2)
+57. G. Szilvasy, P.-E. Mazaré, M. Douze. Vector Search with Small Radiuses. arXiv:2403.10746, 2024. https://arxiv.org/abs/2403.10746 (search summary and abstract)
+58. S. Horchidan, F. Zeiher, H. Boström, P. Carbone. ConANN: Conformal Approximate Nearest Neighbor Search. PVLDB 19. https://www.vldb.org/pvldb/vol19/p29-horchidan.pdf (search summary; results as reported by [18])
+59. T. D. Ahle, M. Aumüller, R. Pagh. Parameter-free Locality Sensitive Hashing for Spherical Range Reporting. SODA 2017. https://arxiv.org/abs/1605.02673 (abstract)
+60. S. Arya, D. M. Mount. Approximate Range Searching. Computational Geometry 17(3–4), 2000 (SoCG 1995). https://cse.hkust.edu.hk/faculty/arya/pub/range.pdf (search summary)
+61. H. V. Simhadri et al. Results of the NeurIPS'21 Challenge on Billion-Scale Approximate Nearest Neighbor Search. PMLR 176, 2022. https://arxiv.org/abs/2205.03763 (search summary; the SSN++ dataset and metric read in the big-ann-benchmarks code by a reader agent)
+62. OpenSearch. Radial search (k-NN plugin, from 2.14) and the vectorsearch benchmark workload. https://opensearch.org/blog/vector-radial-search/ (read by a reader agent)
+63. M. Aumüller, T. Christiani, R. Pagh, M. Vesterli. PUFFINN: Parameterless and Universally Fast FInding of Nearest Neighbors. ESA 2019 (from memory; described through [18], Appendix C.3)
 
 Also relevant (abstract only): P. Ciaccia, M. Patella, PAC Nearest Neighbor Queries, ICDE 2000;
 K. Echihabi et al., ProS, VLDB Journal 2022 (https://arxiv.org/abs/2212.13310); W. Equitz, T. Cover,

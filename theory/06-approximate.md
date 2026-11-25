@@ -24,9 +24,9 @@ clusters by expected neighbours per row, the linear rules μ_c + ψσ_c are its 
 under the shift that turns an in-distribution query into an OOD one. It ends with the order and the stop as built, the
 planned process they replaced, and how the read grows with N and with cluster size. Part II (§6.12–6.18) asks how
 wide a level's statistical interval should be, and finds that a true neighbour's error is not a typical row's. Part III
-(§6.19–6.24) asks what a tree of centres buys; §6.25 to §6.27 treat threshold queries, visible sets and what
-was rejected. The track's statements that a referee refuted or that were withdrawn are in chapter 8, §8.9; where one
-leaves a corrected statement, that statement is given here.
+(§6.19–6.24) asks what a tree of centres buys; §6.25 to §6.28 treat approximate threshold queries and what the k-NN
+results give them, visible sets and what was rejected. The track's statements that a referee refuted or that were
+withdrawn are in chapter 8, §8.9; where one leaves a corrected statement, that statement is given here.
 
 **Map of results.**
 
@@ -57,17 +57,20 @@ leaves a corrected statement, that statement is given here.
 | §6.23 | What do sub-clusters buy? | measurements |
 | §6.24 | What do the groups cost? | measurements |
 | §6.25 | Approximate threshold queries | Theorems 6.2.2 to 6.2.4, 6.4.2 and 6.21.2 at a given t |
-| §6.26 | Visible sets | |
-| §6.27 | What was rejected | |
+| §6.26 | What do the k-NN results give the approximate threshold query? | readings of Theorems 6.21.2, 6.20.2 and 6.20.3 and of A2.2 at a fixed threshold; models; a comparison with chapter 3's Proposition 3.18.1 |
+| §6.27 | Visible sets | |
+| §6.28 | What was rejected | |
 
 The symbols the chapter adds are listed at its end. The chapter was reordered and renumbered on 24 November 2026, and
-took in the law of the read from chapter 4; the concordance at its end maps the old numbers to the new.
+took in the law of the read from chapter 4; §6.26 was inserted on 25 November 2026. The concordance at its end maps the
+old numbers to the new.
 
 *Status of the sources.* Most results in this chapter have not been refereed. The proofs outside §6.9, §6.13 to
-§6.18 and §6.20 come from four notes written by single authors, and no referee report covers them, so a proved
-result there is at most [proved, unrefereed]. Sections 6.9, 6.13 to 6.18 and 6.20 come from the approximate
-track of the theory program (`program/approximate/CLAIMS.md`), which has two referee reports:
-`program/approximate/referee/referee-1.md` on A1 to A3 and `referee-2.md` on A4 (§6.18 has a third, `referee-3.md`).
+§6.18, §6.20 and §6.26 come from four notes written by single authors, and no referee report covers them, so a proved
+result there is at most [proved, unrefereed]. Section 6.26 is the PI's, added after the first pass, and no referee has
+read it. Sections 6.9, 6.13 to 6.18 and 6.20 come from the approximate track of the theory program
+(`program/approximate/CLAIMS.md`), which has two referee reports: `program/approximate/referee/referee-1.md` on A1 to
+A3 and `referee-2.md` on A4 (§6.18 has a third, `referee-3.md`).
 The track revised A1 to A3 after the first report and nobody re-read the revision; nothing was revised after the
 second, and its verdicts are applied here. Each tag in those sections therefore says which text a referee read. The
 references of the four notes were collected by an agent or written from memory and were not each checked against the
@@ -469,7 +472,7 @@ rows read are flat in c over about 2.5 to 4 (`HANDOVER.md`). Bruch, Krishnan and
 
 *Measured* [measured]. The plain key with stored directions beat every calibrated alternative, σ_c earns its cost, the
 multiplier matters little, and pooling the correction over every directly read cluster fixes region sets. Visible sets
-(random-25, region-25 and so on) are those of the suite, described in §6.26.
+(random-25, region-25 and so on) are those of the suite, described in §6.27.
 
 - **The ablation** (`results/ablation/`, three datasets, five visible sets, k = 10): the key μ_c + ψσ_c with stored
   directions beat a calibrated process (exceedance tables per spread tier, a price, hand-overs) almost everywhere and
@@ -1644,7 +1647,85 @@ nothing fitted.
   to recall 0.9 / 0.95 / 0.99 as a share of the exact query's is 0.25 / 0.32 / 0.54 on glove at answers of 1 in
   10,000, 0.38 / 0.51 / 0.78 on LAION and 0.20 / 0.30 / 0.51 on yahoo at 1%.
 
-### 6.26 Visible sets
+### 6.26 What the k-NN results give the approximate threshold query
+
+Added on 21 November 2026 by the PI, from a discussion with the owner after the first pass. Nothing here is measured on
+a threshold query; each statement is a model, or a result of this chapter read at a fixed threshold, and says which.
+
+**As built.** On the visit-order session's latest branch (research/sampled-width at `5dd425a9b`, `adaptive.rs`, module
+comment and `threshold`; the file is under `rust/src/v2/` in that branch's layout and `crates/liminal/src/v2/` in this
+one, and the branch's code was not merged), the approximate threshold query applies ψ to the choice of clusters only: it
+reads the clusters whose μ_c + ψσ_c reaches t, and reads each "exactly as the exact query reads it", at certified widths
+at every level. It uses no pooled shift δ_q or scale ρ_q. The k-NN path, by contrast, takes rule (6.7) at the
+deterministic levels and reads the randomised levels at a factor min(1, ψ·(median over groups of 1/c)) on the whole
+upper half-width, about ψ spreads of each row's error (chapter 3 §3.18).
+
+**The level widths carry over** [model]. Rule (6.7) and the width W of §6.13 are statements about one row at a fixed
+threshold: a row with s ≥ t is kept exactly when e ≤ Y + (s − t) (§6.14). They therefore apply with t in place of t̂,
+and Lemma 6.16.1 holds unchanged under filters. Two things are better than for k-NN. The height ζ_c(t) is right from the
+first cluster read, where in k-NN the first cluster, read before k rows are held, was 80% of yahoo's rows past the
+levels at ψ = 5 (chapter 8, §8.9, item 8.9.9). And there is no running threshold to be noisy. Two things limit the gain.
+
+- A statistical width only excludes rows. A match is still taken in by its certified lower bound, so the width removes
+  work on non-matches only. Under a score tail of constant hazard χ near t, a band of width b below t holds about
+  |S(t)|·(e^(χb) − 1) rows and the band of width b above holds |S(t)|·(1 − e^(−χb)). Where χb is small, at the fine
+  levels, the two bands hold about as many rows each, and narrowing the lower side alone saves at most about half;
+  where χb is large, at the coarse levels, the lower band dominates and the gain can approach k-NN's. (b is local to
+  this paragraph.) For k-NN the band above holds at most k rows, which is why the whole of its gain fell on
+  non-matches.
+- The sampled width's fixed cost per cluster, about 2,000 of 5,852 µs a query on LAION at ψ = 6 (§6.18), grows with
+  the clusters read, and a large answer reads many. The build-time ratio and the width W read no sample and suit a
+  threshold query better.
+
+**The dial** [proved, unrefereed, as a reading of Theorem 6.21.2]. Theorem 6.21.2's (S1) and (S2) hold for threshold
+queries, as its statement says, so one price across clusters and levels, equal risk per row declined, is the optimum,
+where for k-NN it is a model (§6.18). The fitted offset ψ_lev = max(0, ψ − 1.5) does not carry over [model]: it was
+fitted to the height of the threshold in the neighbours' home clusters (median 2.8 to 3.6 spreads), and a threshold's
+heights move with the answer's size. The owner's decision of 21 November 2026 (`program/STATE.md`, option (b)) ties
+the randomised levels' width to ψ at finite ψ, as k-NN does, and leaves it to the caller only at ψ = ∞.
+
+**The floors.** Theorem 6.20.2 is the threshold case: its targets are the leaves above a fixed T, and the static rule
+"read the leaves whose parent's value exceeds θ_r" attains it [proved, unrefereed]. Theorem 6.20.3's floor for the k
+best lies 1.05 to 3.1 times above B_leaf(0.9), because τ_k does not concentrate [computed], and is not attained, because
+no algorithm knows τ_k [proved, unrefereed]. In model T a threshold query therefore gains nothing from adapting to the
+scores it sees, as §6.25 says, and in every cell of Theorem 6.20.3's table it reads fewer leaves than the floor for the
+k best at the same expected answer size [computed].
+
+**The stop on expected misses** does not become usable. The expected answer size Λ(t) is known before reading, but the
+stop still needs the within-cluster tail, and §6.9's A2.2 applies unchanged: a stop fed by the pooled sample that is
+valid for every shape needs about a tenth as many pooled rows as rows left unread for one expected miss [proved,
+unrefereed, for a one-shot decision; the sequential form a sketch, as in §6.9].
+
+**Filters** [model]. With no pooled shift the plan cannot correct a visible set that sits off its clusters' centres:
+under in-cluster bottom sets it reads clusters whose visible rows cannot reach t, which costs reads, and under top sets
+it skips clusters whose visible rows can, which costs recall. Per-cluster visible centres (§6.8, open) make each
+cluster's shift exact once a session, which suits a plan made before reading.
+
+**Against the per-match guarantee of chapter 3.** Proposition 3.18.1 gives every query an expected recall of at least
+1 − ε_item over ω, for every corpus and every query chosen independently of ω, and rests only on the rotation (Theorem
+3.11.1) [proved, unrefereed]. The approximate query's recall is an average over queries and rests on the data's
+statistics, and no query is protected: by Proposition 6.3.4 two corpora with the same statistics can put every match in
+either of two clusters [proved, unrefereed]. The k-NN replays measured the spread: 18% of queries fell below a predicted
+recall of 0.9 (§6.7), and PQR-Search reports that indexes tuned to an average recall of 0.99 left 5.0 to 19.2% of
+in-distribution queries and 51.4 to 99.6% of out-of-distribution queries below 0.99 at k = 100 [cited] (§3.20). The
+misses differ in kind: under Proposition 3.18.1 a match is lost only if its error exceeds the constant plus its margin
+above t, so the misses lie near t and are nearly uncorrelated across rows with unrelated residuals (§3.6) [proved,
+unrefereed; the correlation measured], while a skipped cluster loses all its matches at once, at any margin [model]. So
+do the costs: the per-match constant reads every cluster and every deterministic level that the exact query reads, and
+saves 1 to 16% of bytes alone and 1.5 to 27% with d = 0.005 by §3.18's model [model], while the approximate query skips
+clusters and reached recall 0.9 in 0.20 to 0.38 of the exact query's time (§6.25) [measured]. The two compose: the k-NN
+reader's width at the randomised levels is approximately Proposition 3.18.1's width at constant ψ (§3.18), and the
+parts that make the approximate query's promise statistical are the cluster choice and the widths at the deterministic
+levels.
+
+**Prior work** (`program/library/range-search.md`). Approximate range search on graph indices is heuristic (Manohar, Kim
+and Blelloch, arXiv:2502.13245: beam, doubling and greedy searches and an early stop for empty answers, against FAISS's
+IVF range search; 67 to 99% of their queries have empty answers, by their Table 2) [cited]. Conformal methods bound the
+false-negative rate on average over a query distribution (ConANN, PVLDB 2025) [cited, unchecked]. PQR-Search states
+per-query guarantees over a random transformation for range queries in the whole-answer form only (§3.20) [cited]. No
+published range method that the search found orders clusters by a spread at the true threshold, as §6.25's order does.
+
+### 6.27 Visible sets
 
 How a filter picks the visible rows decides which of the chapter's tools still work. The suite's sets are named by
 kind and visible share: random-25 and random-1 are uniformly random, region-25 and region-1 are made of regions of the
@@ -1672,7 +1753,7 @@ table's drift under thinning (δ of 0.4 to 1.3 in the counts on yahoo and LAION)
 correlated sets does not [proved for the common part by Proposition 6.10.6; measured for the drift]
 (`hierarchy/policy.md` §11.3).
 
-### 6.27 What was rejected
+### 6.28 What was rejected
 
 - **O0, the radius order**, because it is not invariant under Theorem 6.6.1's shift and lost up to half its recall on
   OOD queries (text prompts) (§6.7).
@@ -1882,7 +1963,7 @@ in §6.1. Source spellings are in brackets.
 | κ | in Proposition 6.6.2 the ratio with qᵀWq = κ²·qᵀBq; κ₄ a fourth cumulant; κ_q a query's calibration factor (§6.10); in §6.24 the rows of a basis per n² |
 | g(S), c(S) | the expected answers found by a set of actions S, and its cost; in Model 6.12.2 a bare g is a gap counted in spreads |
 | B, B̄ | a budget in rows (or in clusters) and its mean over queries; in Proposition 6.6.2 only, B is the covariance over clusters of the centres and W a shape matrix; chapter 0's B (bits) does not appear here |
-| δ (Theorem 6.5.1, Proposition 6.10.4, §6.26) | a bound on the log-ratio of an estimated value to the true one; chapter 0's failure probability δ does not appear here |
+| δ (Theorem 6.5.1, Proposition 6.10.4, §6.27) | a bound on the log-ratio of an estimated value to the true one; chapter 0's failure probability δ does not appear here |
 | D | the total weight of the two difference sets (proof of Theorem 6.5.1); D_i the weights of a deterministic level, as in chapter 1 (Model 6.12.1); D the depth of a tree (Proposition 6.19.1); D_c the net value of a direct read (Lemma 6.10.1) |
 | Q_i | the query profile of coordinate i, as in chapters 1 and 2 (Model 6.12.1; the source writes π_i) |
 | L, T, U, A_j, K_j, v_j, ε, ε_j, θ_j (Proposition 6.19.1 and §6.20 only) | in model T: the number of target leaves, the target threshold, a leaf's key, a level-j node's key, the nodes at level j, the cumulative variances, the miss probability per level, the level-j noise and the level-j cut; chapter 0's L, T, U_j and ε do not apply there. The track writes Y_j for A_j, f_j for ϑ_j, v for v_D and M for K_D. Chapter 0's A_j, the stored error scale, is used in §6.17 |
@@ -1919,7 +2000,11 @@ include the referee reports, notebooks and log under `program/`. Editor's querie
 16 keep their numbers. The chapter took in old §4.7 of chapter 4 with its two Editor's queries (now 29 and 30) and three
 items of its "Open" (now 17 to 19). The track's refuted and withdrawn statements moved to the chapter of what was ruled
 out, as §8.9 there, and each of items 8.9.1 to 8.9.4 and 8.9.9 to 8.9.13 leaves its corrected statement here.
-Propositions 5.16 and 5.17 are now Models, and ψ_o and ψ0 are written ψ_ord and ψ_lev.
+Propositions 5.16 and 5.17 are now Models, and ψ_o and ψ0 are written ψ_ord and ψ_lev. On 25 November 2026 old
+§5.11a, added on 21 November 2026 on the branch `research/theory-program` and not carried in the renumbering of 24
+November, was inserted as §6.26, and the two sections after it were renumbered: visible sets from §6.26 to §6.27 and
+what was rejected from §6.27 to §6.28. The New column gives the numbers after that, and the last two rows map the
+numbers of 24 November.
 
 The Content column gives the old titles.
 
@@ -1990,11 +2075,14 @@ The Content column gives the old titles.
 | §5.10.4 | §6.23 | Sub-clusters |
 | §5.10.5 | §6.24 | The groups |
 | §5.11 | §6.25 | Approximate threshold queries |
-| §5.12 | §6.26 | Visible sets |
-| §5.13 | §6.27 | What was rejected |
+| §5.11a | §6.26 | What the k-NN results give the approximate threshold query (added 21 November 2026; inserted 25 November 2026) |
+| §5.12 | §6.27 | Visible sets |
+| §5.13 | §6.28 | What was rejected |
 | (5.1) to (5.5) | (6.1) to (6.5) | unchanged in place |
 | (5.6) | (6.6) | the derived spread of a level |
 | (5.8) | (6.7) | the measured width rule |
 | (5.7) | (6.8) | the beam's count B_j |
 | (5.9) | (6.9) | the leaf floor for the k best |
 | Figures 5.1 to 5.3 | Figures 6.1 to 6.3 | unchanged in order |
+| §6.26 (24 November 2026) | §6.27 | Visible sets; renumbered 25 November 2026 |
+| §6.27 (24 November 2026) | §6.28 | What was rejected; renumbered 25 November 2026 |

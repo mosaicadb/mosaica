@@ -611,7 +611,7 @@ but not subtracted.
   fixed 1M clustering the exact path's range cut has an exponent of 0.97 in k/N, against 0.93 with clusters that track N
   (§4.4), and the approximate share Φ(K) depends on K and hardly on N.
 - **Visible sets.** Both find that a random visible set behaves as a smaller corpus with the same partition (§4.5;
-  chapter 6, §6.11 and §6.26).
+  chapter 6, §6.11 and §6.27).
 
 *Status and sources.* `vexact-visitorder: research/visit-order/hierarchy/layered.md` (`layered.md` below): §0, §1 and
 §2 for the law (it writes γ and η for u and v, and S for n̄). The law's measurements and the model at 100M and 1B

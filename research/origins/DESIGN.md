@@ -229,6 +229,17 @@ systems stop after a fixed number of candidates or clusters and bound no item's 
 same structures to decide each item by a certified interval, so a poor cluster assignment costs
 reads and never correctness.
 
+**Threshold (range) queries.** Range search in vector indexes is mostly approximate and heuristic:
+beam, doubling and greedy searches over graph indices with an early stop for empty answers [56], IVF
+range search in FAISS, and metrics for small radii [57]; the NeurIPS'21 challenge scored one dataset
+by range search [61]. Conformal methods bound the false-negative rate over a query distribution
+[58]. Concurrent work [18] gives per-query guarantees over a random rotation, states range queries
+in the whole-answer form with a budget of δ/N, and gives a per-neighbour form for k-NN, which for
+threshold sets is our per-match guarantee (notes, chapter 3, Proposition 3.18.1). Arya and Mount's
+approximate range searching [60] lets points near the boundary go either way; our tolerance does so
+on one side only. We have not found count-based unions for threshold sets, the attainment of the
+union over N, or a tolerance confined to precision.
+
 **Filtering and access control.** Filtered approximate search [44–49] trades recall against
 selectivity; all treat filtering first and scanning exactly as the correct baseline. Espiritu and
 Cash [52] show that post-filtering over a shared index leaks hidden rows through timing and relevance

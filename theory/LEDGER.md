@@ -327,12 +327,20 @@ chapter cites them; paths are those of the chapter.
 | 3.be | With one codeword the union over N is not attained (π₂ of order δ) (the track's Claim E) | [proved, unrefereed] | 3.17 | `CLAIMS.md` C2; `referee-lower-bounds.md` §6 |
 | 3.bf | The excess Pr[F_2 \| F_1] − p̄ of a small random code depends on d and δ, not on M/N alone | [model] | 3.17 | `ref_sim_c.py` part D |
 | 3.bg | 3.17.6 does not cover the factor N·L over levels, other rules, several blocks or the built code (G3); k-NN not at all | [sketch: gap named] | 3.17 | `CLAIMS.md` C2; `referee-lower-bounds.md` §6 |
-| 3.bw | G1: no lower bound outside 𝓛; a trimmed Urysohn inequality is missing | [sketch: gap named] | 3.18 | `CLAIMS.md` C1; `referee-lower-bounds.md` §7 |
-| 3.bx | The least mean half-width in the full model is R8's, ζ·tan θ_ν·√(1 + ξ² − v²)/(1 + ξ²) | [conjecture] | 3.18 | `CLAIMS.md` C1 |
-| 3.by | G2: the first-order constant for δ fixed as d → ∞ | [sketch: gap named] | 3.18 | `CLAIMS.md` C1 |
-| 3.bz | G3: no bound on Pr[χ > χ₀ \| F_1] at 10⁻¹¹ for the built scalar code | [sketch: gap named] | 3.18 | `CLAIMS.md` C2; `referee-lower-bounds.md` §6 |
-| 3.am | PQR-Search | [cited] | 3.19 | `research/design-studies/surge2/literature.txt` |
-| 3.an | ADSampling; RaBitQ | [cited, unchecked] | 3.19 | `research/design-studies/surge2/literature.txt` |
+| 3.18.1 | The per-match guarantee: each match is excluded with probability at most ε_item over ω, so every query's expected recall is at least 1 − ε_item; the constant depends on no other item and not on N; Markov's tail on the misses | [proved, unrefereed] | 3.18 | `research/design-studies/surge/bounds2.txt` "Expected errors", written out by the PI |
+| 3.cf | Consequences of 3.18.1: precision keeps a separate budget; masking per viewer commutes; the answer is not unique, so 3.5.1 does not apply; only the expectation is promised (near-duplicates fail together) | [proved, unrefereed] | 3.18 | the PI, from 3.7.1, §3.7 "Filters", §3.5 and §3.6 |
+| 3.cg | Per-match constants for ε_item = 10⁻⁹ to 10⁻² at d_j = 95, 287 and 767 and the normal tail, L = 4 (3.47 at 10⁻³ and d_j = 767, against the whole-answer 8.69 at four levels); a level coding all four blocks should be taken near d_j = 767 | [computed] | 3.18 | the PI and the auditor (`scipy.stats.beta`) |
+| 3.ch | At a deterministic level (bytes a fixed function of the item), a rule deciding from the item's bytes, the query and summaries unchanged by replacing it, not from ω, that excludes a row whose pre-image reaches t is wrong for every ω on some corpus | [proved, unrefereed] | 3.18 | the PI, from Theorem 2.6.1; restricted after the audit |
+| 3.ci | Once d ≥ c_in·sd_ℓ every estimate in the undecided window lies below t | [proved, unrefereed] | 3.18 | the PI, algebra on §3.7's window |
+| 3.cj | Exact reads per match against d on the flat code and the local stream at five shares; the local stream has none from d = 0.002, the flat code none at 0.01; its reads left at 0.005 are all non-matches; code bytes fall 0–13% at d = 0.01; T3's smaller exclusion constant left 20% fewer undecided after the flat code's 1-bit level at 0.01% | [measured] | 3.18 | `research/threshold-sets/REPORT.md`; `research/threshold-sets/logs/flat.log`; `research/design-studies/surge/bounds2.txt` |
+| 3.ck | d = 0.01 saves 0.2–16% of the local stream's bytes; bytes spent before the first randomised level are 91–29% of its code bytes (arithmetic on measured counts) | [measured] | 3.18 | the PI, from `research/threshold-sets/REPORT.md` |
+| 3.cl | ε_item = 10⁻³ cuts each randomised level's window by 30% and exact reads by 30%; alone an estimated 1.3–16% of bytes saved, with d = 0.005 1.5–27% | [model] | 3.18 | the PI, the window model on `research/threshold-sets/REPORT.md` |
+| 3.bw | G1: no lower bound outside 𝓛; a trimmed Urysohn inequality is missing | [sketch: gap named] | 3.19 | `CLAIMS.md` C1; `referee-lower-bounds.md` §7 |
+| 3.bx | The least mean half-width in the full model is R8's, ζ·tan θ_ν·√(1 + ξ² − v²)/(1 + ξ²) | [conjecture] | 3.19 | `CLAIMS.md` C1 |
+| 3.by | G2: the first-order constant for δ fixed as d → ∞ | [sketch: gap named] | 3.19 | `CLAIMS.md` C1 |
+| 3.bz | G3: no bound on Pr[χ > χ₀ \| F_1] at 10⁻¹¹ for the built scalar code | [sketch: gap named] | 3.19 | `CLAIMS.md` C2; `referee-lower-bounds.md` §6 |
+| 3.am | PQR-Search; from 21 November its (τ, δ)-recall, expected-recall and per-neighbour modes (Theorems 3 and 4, Corollary 3), its range remark (its δ/n, the exclude side only) and its SSNPP range experiment (§6.6) | [cited] | 3.20 | `research/design-studies/surge2/literature.txt`; `program/library/range-search.md` |
+| 3.an | ADSampling; RaBitQ | [cited, unchecked] | 3.20 | `research/design-studies/surge2/literature.txt` |
 | 4.a | Baseline share read at 1M by threshold and d | [measured] | 4.1 | `research/origins/FINDINGS.md` §1 |
 | 4.1.1 | Entropy bound: N·h₂(p) − h₂(ε) − εN bits (= 2.7.1) | [proved, unrefereed] | 4.1 | `research/reading-less/REPORT.md` §1 |
 | 4.b | The baseline is 1,200–1,900× above the bound (baseline unnamed; Editor's query 16) | [measured] | 4.1 | `research/reading-less/REPORT.md` §1 |
@@ -521,10 +529,19 @@ chapter cites them; paths are those of the chapter.
 | 6.t | Groups do not prune; savings around setup [model]; κ 0.7–1.1 | [measured] | 6.24 | `hierarchy/theory.md` §2.4; `groups-setup.md`; `hierarchy/layered.md` §0, §8.7 |
 | 6.v | Approximate threshold queries: three simplifications | [proved, unrefereed] | 6.25 | `hierarchy/theory.md` §6.1 |
 | 6.w | Threshold orders, sub-clusters, the library's threshold query timings; the share fix checked in simulation only | [measured] | 6.25 | `hierarchy/theory.md` §6.2; `hierarchy/policy.md` §11.3; `PLAN.md` |
-| 6.x | Random visible sets thin each cluster with the same table | [model] | 6.26 | `hierarchy/policy.md` §4.1 |
-| 6.y | Random visible set as a subsample; correlated sets read 35–48% | [measured] | 6.26 | `hierarchy/layered.md` §0; `hierarchy/theory.md` §7.1 |
-| 6.z | Shares cancel common miscalibration (by 6.10.6); drift measured | [proved, unrefereed] | 6.26 | `hierarchy/policy.md` §11.3 |
-| 6.cs | A SOAR second assignment read 12–15% fewer items at the same recall and was no faster (glove 863 against 922 queries a second) | [measured] | 6.27 | `research/early-benchmarks/ann-benchmarks/REPORT.md` "What the numbers say" item (c) |
+| 6.dg | Rule (6.7) and the width W apply at a fixed threshold, the height right from the first cluster read; Lemma 6.16.1 unchanged | [model] | 6.26 | the PI |
+| 6.dh | A statistical width removes work on non-matches only; under a constant-hazard tail the bands of width b hold about \|S(t)\|(e^(χb) − 1) rows below t and \|S(t)\|(1 − e^(−χb)) above, so at the fine levels the gain is at most about half | [model] | 6.26 | the PI |
+| 6.di | The sampled width's fixed cost per cluster grows with the clusters read; the build-time ratio or W suit threshold queries | [model] | 6.26 | the PI, from §6.18 |
+| 6.dj | One price across clusters and levels is the optimum for threshold queries ((S1) and (S2) of 6.21.2 hold); k-NN's fitted offset 1.5 does not carry over [model] | [proved, unrefereed] | 6.26 | the PI, a reading of Theorem 6.21.2 |
+| 6.dk | Theorem 6.20.2 is the threshold case and the static rule attains it; 6.20.3's floor is not attained (no algorithm knows τ_k) and lies above B_leaf because τ_k does not concentrate; in every cell of 6.20.3's table a threshold query reads fewer leaves than that floor [computed] | [proved, unrefereed] | 6.26 | the PI, from 6.20.2 and 6.20.3 |
+| 6.dl | The stop on expected misses stays unusable for threshold queries: by A2.2 a stop valid for every shape needs about a tenth as many pooled rows as unread rows per expected miss (one-shot decision; the sequential form a sketch) | [proved, unrefereed] | 6.26 | the PI, from §6.9 |
+| 6.dm | With no pooled shift, in-cluster bottom sets cost the threshold query reads and top sets recall; per-cluster visible centres fix both | [model] | 6.26 | the PI |
+| 6.dn | Indexes tuned to an average recall of 0.99 left 5.0–19.2% of in-distribution and 51.4–99.6% of out-of-distribution queries below 0.99 at k = 100 | [cited] | 6.26 | PQR-Search (arXiv:2611.07579) §1, §2.1 |
+| 6.do | Approximate range search on graph indices is heuristic, 67–99% of its benchmark queries empty (Manohar, Kim and Blelloch); conformal control is over the query distribution (ConANN, [cited, unchecked]); no range method found orders clusters by a spread at the true threshold | [cited] | 6.26 | `program/library/range-search.md` |
+| 6.x | Random visible sets thin each cluster with the same table | [model] | 6.27 | `hierarchy/policy.md` §4.1 |
+| 6.y | Random visible set as a subsample; correlated sets read 35–48% | [measured] | 6.27 | `hierarchy/layered.md` §0; `hierarchy/theory.md` §7.1 |
+| 6.z | Shares cancel common miscalibration (by 6.10.6); drift measured | [proved, unrefereed] | 6.27 | `hierarchy/policy.md` §11.3 |
+| 6.cs | A SOAR second assignment read 12–15% fewer items at the same recall and was no faster (glove 863 against 922 queries a second) | [measured] | 6.28 | `research/early-benchmarks/ann-benchmarks/REPORT.md` "What the numbers say" item (c) |
 | 6.aa | A sub-centre as a 20-byte coded row would not rank sub-centres | [conjecture] | Open | `hierarchy/theory.md` §5.2 |
 | 6.df | N^v is the best exponent of a centre-keyed hierarchy on these data (Editor's query 29) | [measured] | Open | `layered.md` §0, §2 |
 | 8.a | Block norms cut the text half-width by 10% or more only with J ≥ 8, and from J = 4 cost more bytes than they save; the mixed basis cuts text 21–33% and costs items 6–19%; 0 violations | [measured] | 8.1 | `stage0-block-norms/REPORT.md` "Verdict", "The numbers that decide it" |
@@ -624,27 +641,27 @@ chapter cites them; paths are those of the chapter.
 | Tag | Rows |
 |---|---|
 | [proved, refereed] | 88 |
-| [proved, unrefereed] | 130 |
+| [proved, unrefereed] | 137 |
 | [sketch: gap named] | 17 |
 | [conjecture] | 16 |
 | [refuted] | 33 |
-| [measured] | 139 |
-| [computed] | 49 |
-| [model] | 109 |
-| [cited] | 8 |
+| [measured] | 141 |
+| [computed] | 50 |
+| [model] | 114 |
+| [cited] | 10 |
 | [cited, unchecked] | 15 |
-| total | 604 |
+| total | 621 |
 
 | Chapter | Rows |
 |---|---|
 | 1 | 103 |
 | 2 | 59 |
-| 3 | 157 |
+| 3 | 165 |
 | 4 | 38 |
 | 5 | 41 |
-| 6 | 115 |
+| 6 | 124 |
 | 8 | 91 |
-| total | 604 |
+| total | 621 |
 
 Rows are claims as the chapters group them, so a measured row often holds several figures, and a row's secondary tags
 (a [conjecture] inside a [measured] row, for example) are not counted. Six results and one measurement appear in two
@@ -657,7 +674,10 @@ reordered and renumbered on 24 November 2026, each numbered result's row took th
 row kept its letter under the number of the chapter it now sits in. So chapter 5's rows, which were chapter 4's §4.9,
 begin at 5.ag; a row that moved into chapter 6 or 8 and found its letter taken there continues that chapter's sequence
 (6.dd to 6.df, 8.cx to 8.df); the two remarks keep the number of the result they follow (2.1.1R, 2.9.4′); and R9 and R10
-of chapter 3 are 3.17.1 and 3.8.8. Chapter 8's sections 8.7 and most of 8.3 restate rows of chapters 3, 5 and 6 and of
+of chapter 3 are 3.17.1 and 3.8.8. The rows of chapter 3's §3.18 and chapter 6's §6.26, written on 21 November 2026
+on the branch `research/theory-program` as 3.51, 3.ca to 3.cg and 5.dd to 5.dl, entered on 25 November 2026 as 3.18.1,
+3.cf to 3.cl and 6.dg to 6.do, since 3.ca to 3.ce and 6.dd to 6.df were taken; the rows of the sections after them
+took those sections' new numbers (3.19, 3.20, 6.27, 6.28). Chapter 8's sections 8.7 and most of 8.3 restate rows of chapters 3, 5 and 6 and of
 its own §8.9 (3.17.1, 3.17.3, 3.15.1 to 3.15.3, 3.bc, 3.bd, 5.bi to 5.bl, 6.ad to 6.af, 8.cx and 8.cy) and add no row of
 their own beyond those listed. Its §8.9 holds the statements of chapter 6's approximate track that a referee refuted or
 the track withdrew, with the figures stated beside them; their rows moved there from chapter 6, which keeps the rows of
