@@ -2482,7 +2482,7 @@ pub fn saved_dir(dir: &str) -> String {
 fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, fit_dir: &str, dir: Option<&str>, log: &mut dyn FnMut(String)) -> Result<Index2, String> {
     // past KK_MAX clusters only anchors given as all the centres get here (`default_anchors` takes the others)
     if kk_past_max(p, o) {
-        return Err(format!("the anchors given are all {} centres: a K x K support table would take {:.1} GB. Give fewer anchors than clusters (BuildOptions::anchors; liminal --v2 --index DIR --rebuild --anchors A, A below {})", p.meta.k, (p.meta.k * p.meta.k * 8) as f64 / 1e9, p.meta.k));
+        return Err(format!("the anchors given are all {} centres, and past {KK_MAX} clusters that support table (K x K) would take {:.1} GB; give fewer anchors than clusters (--anchors A with A below {}, BuildOptions::anchors), or leave --anchors out for the default anchors", p.meta.k, (p.meta.k * p.meta.k * 8) as f64 / 1e9, p.meta.k));
     }
     let full = Full2::Real { rows: Default::default() };
     let mut lg = |s| log(format!("[build2] {s}"));
@@ -2558,7 +2558,7 @@ pub fn build(dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result
 /// Make the index directory `dir` from the vectors file `vectors` (N x n0 npy, f16, f32 or f64; row i is entity i):
 /// partition the vectors into `dir/partition` (`partition::partition`, in this process, at its defaults with the
 /// options' cluster size and seed), fit them into `dir` (`fit::fit`, with the support table's anchors), encode the fit
-/// and save the index in `dir/encoded` (`rebuild`).
+/// and save the index in `dir/encoded` (`rebuild`, given the same anchors, so it refuses what a rebuild refuses).
 /// `dir` must be missing or empty. Returns the index, with the parameters it was built from; `open` opens it again.
 pub fn create(vectors: &str, dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result<(Params, Index2), String> {
     match std::fs::read_dir(dir).map(|mut rd| rd.next().is_some()) {
@@ -2591,8 +2591,8 @@ pub fn create(vectors: &str, dir: &str, o: &BuildOptions, log: &mut dyn FnMut(St
     };
     crate::fit::fit(dir, &part, &fo, &mut |s| log(format!("[fit] {s}")))?;
     log(format!("[create] fitted in {:.1}s", t.s()));
-    // the fit wrote the anchors
-    rebuild(dir, &BuildOptions { anchors: None, ..o.clone() }, log)
+    // the fit wrote the anchors; those given go to the rebuild too, so a stated choice meets the rebuild's checks
+    rebuild(dir, o, log)
 }
 
 /// The index saved in the index directory `dir` (`dir/encoded`), opened without encoding anything, with the
