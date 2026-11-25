@@ -33,6 +33,10 @@
   "basis": "pca",
   "profile": "h25"
  },
+ "clusters": {
+  "per_cluster": "125",
+  "groups": "by-k8"
+ },
  "CERTS": [
   {
    "ds": [

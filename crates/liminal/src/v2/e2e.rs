@@ -557,21 +557,6 @@ fn fewer_deterministic_levels_and_decisions_answer_exactly() {
     }
 }
 
-/// The default build of synth4k encodes as the reference build does: its code hash (the gates' `--rebuild --hash`
-/// reference; `code_hash` uses std's DefaultHasher, so a Rust release that changes it changes this value, not the
-/// codes) and its store hash (a fixed hash, `Fx`, over the order state too, which is the same bits whatever the
-/// instruction set): the values the library had before the approximate process's calibration was added and taken
-/// out. The default since the levels-clusters decision has two deterministic levels (`DLV`); the fit's own six
-/// (`dlv: None`, the earlier default) give the other reference.
-#[test]
-fn synth4k_reference_hashes() {
-    let ix = &fixture().ix;
-    assert_eq!(format!("{:016x} {:016x}", ix.code_hash(), ix.store_hash()), "165fef0c0d6b5659 45b898e83a7e9b86");
-    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
-    let (_, six) = build(dir, &BuildOptions { dlv: None, ..BuildOptions::default() }, &mut |_| {}).unwrap();
-    assert_eq!(format!("{:016x} {:016x}", six.code_hash(), six.store_hash()), "7ac80b6c54101fa9 899ea7d7e812932c");
-}
-
 /// Which deterministic levels decide, chosen per query (`Plan::ddec`) on one index: threshold answers equal brute force
 /// under every choice, a level the plan leaves out decides nothing, the index's own choice applies without one, and a
 /// level the index does not have is refused (`Plan::check`).
@@ -2288,82 +2273,6 @@ fn create_makes_the_index_the_steps_by_hand_make() {
     std::fs::remove_dir_all(&tmp).unwrap();
 }
 
-/// knn2_fast's answers and work on synth4k under five visible sets (none, random 1%, 5% and 30%, the first quarter of
-/// the rows), 30 queries, k 1, 10 and 50, nprobe 1, 3, 8 and 32, with and without the dial: one line each (entities,
-/// then rows touched, full reads, range in and out, clusters opened, groups, each level's entries and decisions, and
-/// the table counts), in the `spread` order, as the library printed them before the orders other than `spread` and
-/// the approximate process were taken out.
-fn knn2_fast_lines(with_scores: bool) -> Vec<String> {
-    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
-    let (_, ix) = build(dir, &BuildOptions::default(), &mut |_| {}).unwrap();
-    let pq = pseudo_queries(&ix, 200, 10);
-    let n = ix.n();
-    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(9);
-    let unit = |v: Vec<f32>| {
-        let s = v.iter().map(|x| x * x).sum::<f32>().sqrt();
-        v.into_iter().map(|x| x / s).collect::<Vec<f32>>()
-    };
-    let mut qs = Vec::new();
-    for _ in 0..30 {
-        let r = rng.gen_range(0..ix.nrows);
-        let x: Vec<f32> = ix.full_row_f16(r).iter().map(|&h| half::f16::from_bits(h).to_f32()).collect();
-        qs.push(unit(x.iter().map(|v| v + 0.5 * rng.gen_range(-1.0f32..1.0) / (n as f32).sqrt()).collect()));
-    }
-    let mut sets: Vec<Option<RoaringBitmap>> = vec![None];
-    for p in [0.01, 0.05, 0.3] {
-        let mut bm = RoaringBitmap::new();
-        for e in 0..ix.nent as u32 {
-            if rng.gen::<f64>() < p {
-                bm.insert(e);
-            }
-        }
-        sets.push(Some(bm));
-    }
-    let mut bm = RoaringBitmap::new();
-    for r in 0..ix.nrows / 4 {
-        bm.insert(ix.row_ent[r]);
-    }
-    sets.push(Some(bm));
-    let ap = Approx::spread(&ix);
-    let dial = Dial::fit(&ix, &pq, Plan::default(), false, 10, &ap);
-    let mut out = Vec::new();
-    for (si, s) in sets.iter().enumerate() {
-        let vis = s.as_ref().map(|b| Vis2::new(&ix, b));
-        for (qi, q) in qs.iter().enumerate() {
-            for kk in [1, 10, 50] {
-                for np in [1, 3, 8, 32] {
-                    for d in [None, Some(dial.for_eps(dial.eps[0]).to_vec())] {
-                        let o = knn2_fast(&ix, &ap, q, kk, vis.as_ref(), np, d.as_deref(), Plan::default());
-                        let st = &o.st;
-                        let ents: Vec<String> = o.ents.iter().map(|x| if with_scores { format!("{}:{:016x}", x.1, x.0.to_bits()) } else { x.1.to_string() }).collect();
-                        out.push(format!("s{si} q{qi} k{kk} np{np} d{} | {} | t{} f{} ri{} ro{} co{} g{} enter{:?} in{:?} out{:?} c{:?}", d.is_some(), ents.join(","), st.touched, st.full_reads, st.range_in, st.range_out, st.clusters_open, st.groups, st.enter, st.dec_in, st.dec_out, &st.cyc[20..25]));
-                    }
-                }
-            }
-        }
-    }
-    out
-}
-
-/// FNV-1a over the lines, each ended by a newline.
-fn fnv_lines(lines: &[String]) -> u64 {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for l in lines {
-        for &b in l.as_bytes().iter().chain(b"\n") {
-            h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
-        }
-    }
-    h
-}
-
-/// knn2_fast answers and works as the library did before the orders other than `spread` and the approximate process
-/// were taken out (the lines' hash without the scores' bits, which follow the instruction set's f32 sums; with them
-/// the lines were checked byte for byte against that library's on AVX-512).
-#[test]
-fn knn2_fast_is_unchanged() {
-    assert_eq!(format!("{:016x}", fnv_lines(&knn2_fast_lines(false))), "633927c897bfbe7b");
-}
-
 // ---------------- the adaptive approximate queries ----------------
 
 /// Constants for the approximate queries that do not depend on the machine (in the proportions LAION's measured ones
@@ -3307,10 +3216,17 @@ fn approximate_thresholds_read_exactly_the_clusters_whose_key_reaches_t() {
     assert!(probes > 0);
 }
 
-/// The answers do not depend on the measured constants but through k-NN's choice of a sigma and its order's moments
-/// (taken from the clusters read directly while fewer than k items are held): with the index path cheap or dear (and
-/// sigmas cheaper than any read), k-NN reads the same clusters and returns the same items whenever its estimates come
-/// out the same, and a threshold query returns the same rows.
+/// The answers do not depend on the measured constants but through k-NN's choice of a sigma and its order's moments:
+/// with the index path cheap or dear (and sigmas cheaper than any read), k-NN reads the same clusters at the same
+/// lambdas until their lambdas first part, reads the same clusters and returns the same items whenever its estimates
+/// come out the same, and a threshold query returns the same rows.
+///
+/// Since b87f151 (21 November 2026) the moments are pooled over every cluster of the window read directly, not frozen
+/// after the clusters read while fewer than k items are held, so a cluster the cheap index path reads on that path
+/// leaves the two runs' moments apart from then on: no run that takes the index path ends with the dear run's
+/// estimates (0 of 216 on synth4k), and the earlier check that compared only runs with equal estimates and counted
+/// their index-path reads could no longer find one. The index path is now covered by the common prefix: up to and
+/// including the cheap run's first index-path read both runs hold the same moments, so the same lambdas and reads.
 #[test]
 fn the_constants_change_the_answer_only_through_a_sigma_and_the_moments() {
     let f = fixture();
@@ -3326,11 +3242,19 @@ fn the_constants_change_the_answer_only_through_a_sigma_and_the_moments() {
                 for psi in PSIS {
                     let what = format!("query {qi}, set {sname}, k {kk}, psi {psi}");
                     let ((x, xi), (y, yi)) = (a.knn(ix, q, kk, vis.as_ref(), psi, probe_plan()), b.knn(ix, q, kk, vis.as_ref(), psi, probe_plan()));
+                    assert_eq!(yi.index, 0, "{what}: the dear index path taken");
+                    // the same reads while the lambdas agree (one lambda per read)
+                    let p = xi.lam_read.iter().zip(&yi.lam_read).take_while(|(u, v)| u == v).count();
+                    assert_eq!(&xi.read[..p], &yi.read[..p], "{what}: reads apart at equal lambdas");
+                    if xi.index > 0 {
+                        // at least the first read is chosen at ORDER_C by both
+                        assert!(p > 0, "{what}: the first lambdas apart");
+                        index += 1;
+                    }
                     if (xi.delta, xi.rho) != (yi.delta, yi.rho) {
                         continue;
                     }
                     both += (xi.path == "probe") as usize;
-                    index += xi.index;
                     // the same clusters and items; their f32 products may round apart on the two paths
                     assert_eq!((xi.path, &xi.read), (yi.path, &yi.read), "{what}");
                     assert_eq!(x.ents.iter().map(|e| e.1).collect::<Vec<_>>(), y.ents.iter().map(|e| e.1).collect::<Vec<_>>(), "{what}");
@@ -3345,7 +3269,7 @@ fn the_constants_change_the_answer_only_through_a_sigma_and_the_moments() {
             }
         }
     }
-    assert!(both > 0 && index > 0, "{both} probes compared, {index} clusters on the index path");
+    assert!(both > 0 && index > 0, "{both} probes compared whole, {index} runs with index-path reads compared to the lambdas' parting");
 }
 
 /// A group's rotations wait until one of its clusters first reaches a randomised level, and are then done for every
@@ -3420,83 +3344,362 @@ fn cheap_index(m: adaptive::Measured) -> adaptive::Measured {
     adaptive::Measured { cl_us: 0.01, cut_row_us: [1e-4; 4], cut_us: 1e-4, grp_us: 0.01, ..m }
 }
 
-/// The exact paths' answers and work on synth4k (plain and norm-sorted) under nine visible sets, 12 queries, every
-/// plan: knn2 at k 1, 10 and 100 (entities) and threshold2 at six thresholds (rows), each with its counters (rows
-/// touched, full reads, range in and out, clusters open, in, out and without a visible row, groups, exact fallbacks,
-/// each level's entries and decisions, the table counts; not the blocks, which follow the build's timed repack
-/// thresholds), one line each.
-fn exact_lines() -> Vec<String> {
+// ---------------- the score's definition, and checks that hold on any fixture ----------------
+//
+// These replace tests that compared hashes recorded on one copy of the fixture (the code and store hashes, the exact
+// paths' lines, knn2_fast's lines). Such values held only for the arrays they were recorded on, which make_synth.py
+// does not reproduce under every numpy and scipy, and they moved with every deliberate change to what the index
+// stores or how much work it does, so a fix and a regression failed alike. What they protected is checked here as
+// properties: answers against the score's definition computed without the library, every bound the index stores
+// against that score, the counters' accounting, and the work against budgets with headroom.
+
+/// synth4k's vectors by entity, read from the fit's own files (`Xs.npy`, f16 rows in cluster order, and `perm.npy`,
+/// row -> entity), not from an index.
+fn fit_vectors() -> &'static Vec<Vec<u16>> {
+    static V: OnceLock<Vec<Vec<u16>>> = OnceLock::new();
+    V.get_or_init(|| {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+        let (xs, perm) = (crate::util::read_npy(&format!("{dir}/Xs.npy")), crate::util::read_npy(&format!("{dir}/perm.npy")));
+        assert_eq!((xs.descr.as_str(), perm.descr.as_str()), ("<f2", "<i8"), "synth4k's Xs.npy or perm.npy has another type");
+        let n = xs.shape[1];
+        let mut v = vec![Vec::new(); xs.shape[0]];
+        for (r, p) in perm.data.chunks_exact(8).enumerate() {
+            let e = i64::from_le_bytes(p.try_into().unwrap()) as usize;
+            v[e] = xs.data[r * n * 2..(r + 1) * n * 2].chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
+        }
+        assert!(v.iter().all(|x| x.len() == n), "synth4k's perm.npy is not a permutation");
+        v
+    })
+}
+
+/// The score as `util::exact_dot` defines it, computed here without the library: the query rounded to f16 coordinate
+/// by coordinate, then 2^-48 sum_i Q_i X_i over the f16 values times 2^24 (integers), summed exactly and rounded once
+/// to f64.
+fn defined_score(q: &[f32], x: &[u16]) -> f64 {
+    let int = |h: half::f16| {
+        let v = h.to_f64() * 16_777_216.0;
+        assert!(v.is_finite() && v.fract() == 0.0);
+        v as i128
+    };
+    let s: i128 = q.iter().zip(x).map(|(&a, &b)| int(half::f16::from_f32(a)) * int(half::f16::from_bits(b))).sum();
+    s as f64 / 281_474_976_710_656.0
+}
+
+/// Every visible entity's defined score, best first (the lower entity first among equal scores).
+fn defined_truth(q: &[f32], vis: Option<&RoaringBitmap>) -> Vec<(f64, u32)> {
+    let mut t: Vec<(f64, u32)> =
+        fit_vectors().iter().enumerate().map(|(e, x)| (defined_score(q, x), e as u32)).filter(|x| vis.map_or(true, |b| b.contains(x.1))).collect();
+    t.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    t
+}
+
+/// The defined scores of `ents`, best first (k-NN is checked by values, so ties may go either way).
+fn defined_values(q: &[f32], ents: &[(f64, u32)]) -> Vec<f64> {
+    let mut v: Vec<f64> = ents.iter().map(|&(_, e)| defined_score(q, &fit_vectors()[e as usize])).collect();
+    v.sort_by(|a, b| b.total_cmp(a));
+    v
+}
+
+/// Totals of a test's work counters, each held to its recorded value plus a quarter. The values were recorded on
+/// synth4k as make_synth.py writes it with numpy 2.5.3 and scipy 1.18.1, at 7b0d6b2's library. synth4k drawn from two
+/// other seeds (as another numpy might draw it) moved them by -20% to +3%: knn2_fast's full reads by up to -20%, its
+/// rows touched and the threshold query's clusters opened by up to -10%, the rest by at most 3%, so a quarter of
+/// headroom keeps them to the library and not the draw. A total over its budget means the index saves less work than it did, whatever the answers. To record new values after a change meant to cost
+/// more, run the test with LIMINAL_WORK=1, which prints the totals.
+fn check_work(test: &str, got: &std::collections::BTreeMap<String, u64>, recorded: &[(&str, u64)]) {
+    let table: Vec<String> = got.iter().map(|(k, v)| format!("(\"{k}\", {v})")).collect();
+    if std::env::var_os("LIMINAL_WORK").is_some() {
+        eprintln!("{test} work: [{}]", table.join(", "));
+    }
+    assert_eq!(got.keys().map(|k| k.as_str()).collect::<Vec<_>>(), recorded.iter().map(|x| x.0).collect::<Vec<_>>(), "{test}: the work totals' names");
+    let over: Vec<String> = recorded.iter().filter(|&&(k, r)| got[k] > r + r / 4).map(|&(k, r)| format!("{k} {} against {r} recorded", got[k])).collect();
+    assert!(over.is_empty(), "{test}: work over budget (recorded + 25%): {}; totals now [{}]", over.join(", "), table.join(", "));
+}
+
+/// The exact paths' grid on an index of synth4k: 8 queries near stored rows and 4 in random directions; no visible
+/// set, random 1%, 5%, 30% and 90% of the entities, the first quarter of the rows, every third cluster whole, three
+/// items, and none.
+fn exact_grid(ix: &Index2) -> (Vec<Vec<f32>>, Vec<Option<RoaringBitmap>>) {
+    let n = ix.n();
+    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(1234);
+    let unit = |v: Vec<f32>| {
+        let s = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+        v.into_iter().map(|x| x / s).collect::<Vec<f32>>()
+    };
+    let mut qs = Vec::new();
+    for _ in 0..8 {
+        let r = rng.gen_range(0..ix.nrows);
+        let x: Vec<f32> = ix.full_row_f16(r).iter().map(|&h| half::f16::from_bits(h).to_f32()).collect();
+        qs.push(unit(x.iter().map(|v| v + 0.5 * rng.gen_range(-1.0f32..1.0) / (n as f32).sqrt()).collect()));
+    }
+    for _ in 0..4 {
+        qs.push(unit((0..n).map(|_| rng.gen::<f32>() - 0.5).collect()));
+    }
+    let mut sets: Vec<Option<RoaringBitmap>> = vec![None];
+    for p in [0.01, 0.05, 0.3, 0.9] {
+        sets.push(Some((0..ix.nent as u32).filter(|_| rng.gen::<f64>() < p).collect()));
+    }
+    sets.push(Some((0..ix.nrows / 4).map(|r| ix.row_ent[r]).collect()));
+    sets.push(Some((0..ix.k()).filter(|c| c % 3 == 1).flat_map(|c| ix.cl[c].r0..ix.cl[c].r1).map(|r| ix.row_ent[r]).collect()));
+    sets.push(Some([5u32, 77, 2000].into_iter().collect()));
+    sets.push(Some(RoaringBitmap::new()));
+    (qs, sets)
+}
+
+/// The library's exact score is the defined one: on synth4k, plain and norm-sorted, every row holds its entity's
+/// vector from the fit's files, and `exact_value2` equals `defined_score` to the bit for the fixture's queries and the
+/// exact paths' grid. The brute-force answers the other tests compare against (`truth`) rest on this.
+#[test]
+fn the_exact_score_is_the_defined_score() {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
-    let mut out = Vec::new();
+    let xs = fit_vectors();
     for nusort in [false, true] {
         let (_, ix) = build(dir, &BuildOptions { nusort, ..BuildOptions::default() }, &mut |_| {}).unwrap();
-        let n = ix.n();
-        let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(1234);
-        let unit = |v: Vec<f32>| {
-            let s = v.iter().map(|x| x * x).sum::<f32>().sqrt();
-            v.into_iter().map(|x| x / s).collect::<Vec<f32>>()
-        };
-        let mut qs = Vec::new();
-        for _ in 0..8 {
-            let r = rng.gen_range(0..ix.nrows);
-            let x: Vec<f32> = ix.full_row_f16(r).iter().map(|&h| half::f16::from_bits(h).to_f32()).collect();
-            qs.push(unit(x.iter().map(|v| v + 0.5 * rng.gen_range(-1.0f32..1.0) / (n as f32).sqrt()).collect()));
+        assert_eq!((ix.nrows, ix.nent), (xs.len(), xs.len()));
+        for r in 0..ix.nrows {
+            assert_eq!(ix.full_row_f16(r), &xs[ix.row_ent[r] as usize][..], "nusort {nusort}: row {r}'s vector is not its entity's");
         }
-        for _ in 0..4 {
-            qs.push(unit((0..n).map(|_| rng.gen::<f32>() - 0.5).collect()));
+        let (qs, _) = exact_grid(&ix);
+        for (qi, q) in fixture().queries.iter().chain(&qs).enumerate() {
+            let pr = prep2(&ix, q);
+            for r in 0..ix.nrows {
+                let (got, want) = (exact_value2(&ix, &pr, r), defined_score(q, &xs[ix.row_ent[r] as usize]));
+                assert_eq!(got.to_bits(), want.to_bits(), "nusort {nusort}, query {qi}, row {r}: exact_value2 {got}, defined {want}");
+            }
         }
-        let mut sets: Vec<Option<RoaringBitmap>> = vec![None];
-        for p in [0.01, 0.05, 0.3, 0.9] {
-            sets.push(Some((0..ix.nent as u32).filter(|_| rng.gen::<f64>() < p).collect()));
-        }
-        sets.push(Some((0..ix.nrows / 4).map(|r| ix.row_ent[r]).collect()));
-        sets.push(Some((0..ix.k()).filter(|c| c % 3 == 1).flat_map(|c| ix.cl[c].r0..ix.cl[c].r1).map(|r| ix.row_ent[r]).collect()));
-        sets.push(Some([5u32, 77, 2000].into_iter().collect()));
-        sets.push(Some(RoaringBitmap::new()));
-        let plans = [Plan::default(), Plan { mode: PlanMode::Index, ..Plan::default() }, Plan { mode: PlanMode::Flat, ..Plan::default() }, Plan { mode: PlanMode::Scan, ..Plan::default() }, Plan { r_rows: 0, r_kappa: 0.0, r_seed: 0, ..Plan::default() }];
-        let stl = |st: &crate::kernel::Stats| format!("t{} f{} ri{} ro{} co{} ci{} cout{} cnv{} g{} ef{} enter{:?} in{:?} out{:?} c{:?}",
-            st.touched, st.full_reads, st.range_in, st.range_out, st.clusters_open, st.clusters_in, st.clusters_out, st.clusters_novis,
-            st.groups, st.exact_fallbacks, st.enter, st.dec_in, st.dec_out, &st.cyc[20..24]);
-        for (si, s) in sets.iter().enumerate() {
-            let vis = s.as_ref().map(|b| Vis2::new(&ix, b));
-            for (qi, q) in qs.iter().enumerate() {
-                for kk in [1, 10, 100] {
-                    for (pi, pl) in plans.iter().enumerate() {
-                        let o = knn2(&ix, q, kk, vis.as_ref(), *pl);
-                        let ents: Vec<String> = o.ents.iter().map(|x| x.1.to_string()).collect();
-                        out.push(format!("{nusort} knn2 s{si} q{qi} k{kk} p{pi} | {} | {}", ents.join(","), stl(&o.st)));
-                    }
+    }
+}
+
+/// Every bound the index stores holds the defined scores, on synth4k plain and norm-sorted, for the fixture's queries,
+/// the exact paths' grid and 16 stored vectors as queries: each row's key interval (the sorted range's, or the norm
+/// sort's), each row's interval at every level (`Refiner`, the intervals exact k-NN selects by), the intervals
+/// returned with the rows a threshold query takes in, and verify mode finds no level's bound violated at thresholds
+/// across the answer sizes. This checks what the store holds (keys, codes, scalars, escapes, the clamp excess, the
+/// support table) by what it is for, where the store hash checked its bits.
+#[test]
+fn every_bound_the_index_stores_holds_the_defined_scores() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let xs = fit_vectors();
+    for nusort in [false, true] {
+        let (_, ix) = build(dir, &BuildOptions { nusort, ..BuildOptions::default() }, &mut |_| {}).unwrap();
+        let nl = ix.meta.nl();
+        let (mut qs, _) = exact_grid(&ix);
+        qs.extend(fixture().queries.iter().cloned());
+        qs.extend((0..16).map(|i| ix.full_row_f16(i * 251).iter().map(|&h| half::f16::from_bits(h).to_f32()).collect()));
+        let every: Vec<(u32, usize)> = (0..ix.nrows as u32).flat_map(|r| (0..nl).map(move |l| (r, l))).collect();
+        for (qi, q) in qs.iter().enumerate() {
+            let what = format!("nusort {nusort}, query {qi}");
+            let pr = prep2(&ix, q);
+            let s: Vec<f64> = (0..ix.nrows).map(|r| defined_score(q, &xs[ix.row_ent[r] as usize])).collect();
+            for (ci, c) in ix.cl.iter().enumerate() {
+                let qm = pr.qm(&ix, ci);
+                for r in c.r0..c.r1 {
+                    let (lb, ub) = if nusort {
+                        let nc = NuCut::new(&ix, ci, &pr, get_gq2(&ix, &pr, c.g, &mut crate::kernel::Stats::new(nl)), qm);
+                        nc.bounds(nc.nu_of(ix.nukey[r]))
+                    } else {
+                        key_interval2(&ix, &cut_params2(&ix, ci, &pr, qm), r)
+                    };
+                    assert!(lb <= s[r] && s[r] <= ub, "{what}: row {r}'s key interval [{lb}, {ub}] misses {}", s[r]);
                 }
-                let pr0 = prep2(&ix, q);
-                let mut sc: Vec<f64> = (0..ix.nrows).filter(|&r| vis.as_ref().is_none_or(|v| v.has(r))).map(|r| exact_value2(&ix, &pr0, r)).collect();
-                sc.sort_by(|a, b| b.total_cmp(a));
-                let mut ths: Vec<f64> = [0usize, 9, 99, 999].iter().filter_map(|&i| sc.get(i).copied()).collect();
-                ths.extend([-2.0, 2.0]);
-                for th in ths {
-                    for (pi, pl) in plans.iter().enumerate() {
-                        let pr = prep2(&ix, q);
-                        let o = threshold2(&ix, &pr, th, &Opts2 { vis: vis.as_ref(), verify: false, want_iv: false, plan: *pl });
-                        let mut rows = o.rows.clone();
-                        rows.sort_unstable();
-                        out.push(format!("{nusort} thr s{si} q{qi} t{:016x} p{pi} | {:?} | {} idx{} flc{} fli{} sc{}", th.to_bits(), rows, stl(&o.st), o.idx_clusters, o.flat_clusters, o.flat_items, o.scanned));
+            }
+            let iv = Refiner::new(&ix, &pr).refine(&every, &mut crate::kernel::Stats::new(nl));
+            for (&(r, l), &(lb, ub)) in every.iter().zip(&iv) {
+                let v = s[r as usize];
+                assert!(lb - 1e-12 <= v && v <= ub + 1e-12, "{what}: row {r}'s interval at level {l} [{lb}, {ub}] misses {v}");
+            }
+            let mut sorted = s.clone();
+            sorted.sort_by(|a, b| b.total_cmp(a));
+            let ths: Vec<f64> = [0, 9, 99, 999, 2000, 3999].iter().map(|&i| sorted[i]).collect();
+            for th in ths {
+                for (pname, plan) in [("index path", Plan { mode: PlanMode::Index, ..Plan::default() }), ("index path, float", Plan { mode: PlanMode::Index, int_det: false, gtab: false, repack: false, ..Plan::default() })] {
+                    let o = threshold2(&ix, &pr, th, &Opts2 { vis: None, verify: true, want_iv: true, plan });
+                    assert_eq!((o.st.viol_det, o.st.viol_rand, o.st.cert_viol), (0, 0, 0), "{what}, plan {pname}, t {th}: bounds violated");
+                    assert!(o.st.checked > 0 || o.st.enter[0] == 0, "{what}, plan {pname}, t {th}: verify checked nothing");
+                    for &(r, lb, ub, lv) in &o.iv {
+                        let v = s[r as usize];
+                        assert!(lb as f64 <= v && v <= ub as f64, "{what}, plan {pname}, t {th}: row {r} taken in at level {lv} with [{lb}, {ub}], score {v}");
                     }
                 }
             }
         }
     }
-    out
 }
 
-/// The exact paths answer and work, counters included, as the library did before the approximate queries were
-/// rebuilt (commit 99854a4; the lines' hash).
+/// The exact paths answer as defined and account for their work, on synth4k plain and norm-sorted under the grid's 12
+/// queries and nine visible sets and five plans (the default, the index path, full vectors, a scan, and the index path
+/// for every visible set): k-NN at k 1, 10 and 100 returns min(k, visible) distinct visible items whose defined
+/// scores are the k best; a threshold query at six thresholds returns each visible row whose defined score reaches it,
+/// once. A threshold query's counters account for every row: unless it scans (reading every visible row in full,
+/// opening no cluster), each cluster is skipped, taken whole or opened; every row touched runs through the levels or
+/// is read in full; every row entering a level is decided there or enters the next, and the rows past the last level
+/// are read in full; rows decided in are answers and rows decided out are not. The work totals are held to budgets
+/// (`check_work`).
 #[test]
-fn the_exact_paths_are_unchanged() {
-    let lines = exact_lines();
-    if let Ok(p) = std::env::var("VEXACT_EXACT_LINES") {
-        std::fs::write(p, lines.join("\n") + "\n").unwrap();
+fn the_exact_paths_answer_as_defined_and_account_for_their_work() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let plans = [
+        ("default", Plan::default()),
+        ("index path", Plan { mode: PlanMode::Index, ..Plan::default() }),
+        ("full vectors", Plan { mode: PlanMode::Flat, ..Plan::default() }),
+        ("scan", Plan { mode: PlanMode::Scan, ..Plan::default() }),
+        ("rows 0", Plan { r_rows: 0, r_kappa: 0.0, r_seed: 0, ..Plan::default() }),
+    ];
+    let mut work = std::collections::BTreeMap::new();
+    for nusort in [false, true] {
+        let (_, ix) = build(dir, &BuildOptions { nusort, ..BuildOptions::default() }, &mut |_| {}).unwrap();
+        let nl = ix.meta.nl();
+        let (qs, sets) = exact_grid(&ix);
+        let tag = |x: &str, y: &str| format!("{}{x} {y}", if nusort { "nusort " } else { "" });
+        for (si, s) in sets.iter().enumerate() {
+            let vis = s.as_ref().map(|b| Vis2::new(&ix, b));
+            let nvis = vis.as_ref().map_or(ix.nrows, |v| v.rows.len()) as u64;
+            for (qi, q) in qs.iter().enumerate() {
+                let t = defined_truth(q, s.as_ref());
+                for kk in [1, 10, 100] {
+                    for (pname, plan) in plans {
+                        let what = format!("nusort {nusort}, set {si}, query {qi}, k {kk}, plan {pname}");
+                        let o = knn2(&ix, q, kk, vis.as_ref(), plan);
+                        let ents: RoaringBitmap = o.ents.iter().map(|x| x.1).collect();
+                        assert_eq!((o.ents.len(), ents.len() as usize), (kk.min(t.len()), kk.min(t.len())), "{what}: not min(k, visible) distinct items");
+                        assert!(s.as_ref().map_or(true, |b| ents.is_subset(b)), "{what}: an invisible item");
+                        assert_eq!(defined_values(q, &o.ents), t[..kk.min(t.len())].iter().map(|x| x.0).collect::<Vec<_>>(), "{what}: not the k best");
+                        assert!(o.st.exact_fallbacks <= o.st.full_reads, "{what}: {:?}", o.st);
+                        *work.entry(tag("knn", "touched")).or_insert(0) += o.st.touched;
+                        *work.entry(tag("knn", "full reads")).or_insert(0) += o.st.full_reads;
+                    }
+                }
+                let pr = prep2(&ix, q);
+                let mut ths: Vec<f64> = [0usize, 9, 99, 999].iter().filter_map(|&i| t.get(i).map(|x| x.0)).collect();
+                ths.extend([-2.0, 2.0]);
+                for th in ths {
+                    let want: RoaringBitmap = t.iter().filter(|x| x.0 >= th).map(|x| x.1).collect();
+                    for (pname, plan) in plans {
+                        let what = format!("nusort {nusort}, set {si}, query {qi}, t {th}, plan {pname}");
+                        let o = threshold2(&ix, &pr, th, &Opts2 { vis: vis.as_ref(), verify: false, want_iv: false, plan });
+                        let got = to_bitmap2(&ix, &o.rows);
+                        assert_eq!(got, want, "{what}: not the rows whose defined score reaches t");
+                        assert_eq!(o.rows.len() as u64, got.len(), "{what}: a row returned twice");
+                        let st = &o.st;
+                        let (din, dout): (u64, u64) = (st.dec_in.iter().sum(), st.dec_out.iter().sum());
+                        let opened = st.clusters_in + st.clusters_out + st.clusters_open;
+                        if o.scanned {
+                            assert_eq!((opened, st.touched, st.full_reads), (0, 0, nvis), "{what}: a scan's work {st:?}");
+                        } else {
+                            assert_eq!(opened, ix.k() as u64, "{what}: clusters skipped, taken whole and opened");
+                            assert_eq!(st.touched, st.enter[0] + o.flat_items, "{what}: rows touched against rows into the levels and read in full ({st:?}, flat {})", o.flat_items);
+                            assert_eq!(st.full_reads, st.enter[nl] + o.flat_items, "{what}: rows read in full against rows past the levels and read in full ({st:?}, flat {})", o.flat_items);
+                            for l in 0..nl {
+                                assert_eq!(st.enter[l + 1] + st.dec_in[l] + st.dec_out[l], st.enter[l], "{what}: level {l} loses rows ({st:?})");
+                            }
+                        }
+                        assert!(st.touched <= nvis && st.full_reads <= nvis && st.exact_fallbacks <= st.full_reads, "{what}: {st:?}");
+                        assert!(din <= got.len() && dout <= nvis - got.len(), "{what}: decided in {din}, out {dout}, answer {}, visible {nvis}", got.len());
+                        if s.is_none() {
+                            assert!(st.range_in <= got.len() && st.range_out <= nvis - got.len(), "{what}: range in {}, out {}, answer {}", st.range_in, st.range_out, got.len());
+                        }
+                        *work.entry(tag("threshold", "touched")).or_insert(0) += st.touched;
+                        *work.entry(tag("threshold", "full reads")).or_insert(0) += st.full_reads;
+                        *work.entry(tag("threshold", "clusters opened")).or_insert(0) += st.clusters_open;
+                    }
+                }
+            }
+        }
     }
-    assert_eq!(format!("{:016x}", fnv_lines(&lines)), "8ce77501d8d48630");
+    check_work("the exact paths", &work, EXACT_WORK);
 }
+
+const EXACT_WORK: &[(&str, u64)] = &[
+    ("knn full reads", 1082966),
+    ("knn touched", 1422219),
+    ("nusort knn full reads", 1097086),
+    ("nusort knn touched", 1459491),
+    ("nusort threshold clusters opened", 17046),
+    ("nusort threshold full reads", 1371781),
+    ("nusort threshold touched", 1285362),
+    ("threshold clusters opened", 20481),
+    ("threshold full reads", 1345663),
+    ("threshold touched", 1233704),
+];
+
+/// knn2_fast reads the first `nprobe` clusters of its order and is exact among their visible rows up to the f32
+/// products (k-NN by the score of the stored vectors in f32), so on synth4k under the grid's visible sets (none, random
+/// 1%, 5% and 30%, the first quarter of the rows), 30 queries near stored rows and k 1, 10 and 50, at nprobe 1, 3, 8
+/// and 32 (every cluster), with and without a dial: it returns at most k distinct visible items, each with its f32
+/// score within the f32 error of its defined score; without a dial, more clusters probed hold at least as many items
+/// and a k-th best at least as high (to the f32 error), and every cluster probed gives min(k, visible) items none below
+/// the defined k-th best by more than the f32 error. The work totals are held to budgets (`check_work`).
+#[test]
+fn approximate_knn_is_exact_among_the_clusters_it_probes() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let (_, ix) = build(dir, &BuildOptions::default(), &mut |_| {}).unwrap();
+    let pq = pseudo_queries(&ix, 200, 10);
+    let n = ix.n();
+    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(9);
+    let unit = |v: Vec<f32>| {
+        let s = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+        v.into_iter().map(|x| x / s).collect::<Vec<f32>>()
+    };
+    let qs: Vec<Vec<f32>> = (0..30)
+        .map(|_| {
+            let r = rng.gen_range(0..ix.nrows);
+            let x: Vec<f32> = ix.full_row_f16(r).iter().map(|&h| half::f16::from_bits(h).to_f32()).collect();
+            unit(x.iter().map(|v| v + 0.5 * rng.gen_range(-1.0f32..1.0) / (n as f32).sqrt()).collect())
+        })
+        .collect();
+    let mut sets: Vec<Option<RoaringBitmap>> = vec![None];
+    for p in [0.01, 0.05, 0.3] {
+        sets.push(Some((0..ix.nent as u32).filter(|_| rng.gen::<f64>() < p).collect()));
+    }
+    sets.push(Some((0..ix.nrows / 4).map(|r| ix.row_ent[r]).collect()));
+    let ap = Approx::spread(&ix);
+    let dial = Dial::fit(&ix, &pq, Plan::default(), false, 10, &ap);
+    let mut work = std::collections::BTreeMap::new();
+    for (si, s) in sets.iter().enumerate() {
+        let vis = s.as_ref().map(|b| Vis2::new(&ix, b));
+        for (qi, q) in qs.iter().enumerate() {
+            let t = defined_truth(q, s.as_ref());
+            let e = 2.0 * full_err2(&ix, &prep2(&ix, q));
+            for kk in [1, 10, 50] {
+                let (mut held, mut kth) = (0, f64::NEG_INFINITY);
+                for np in [1, 3, 8, 32] {
+                    for d in [None, Some(dial.for_eps(dial.eps[0]).to_vec())] {
+                        let what = format!("set {si}, query {qi}, k {kk}, nprobe {np}, dial {}", d.is_some());
+                        let o = knn2_fast(&ix, &ap, q, kk, vis.as_ref(), np, d.as_deref(), Plan::default());
+                        let ents: RoaringBitmap = o.ents.iter().map(|x| x.1).collect();
+                        assert!(o.ents.len() <= kk && ents.len() as usize == o.ents.len(), "{what}: more than k items, or one twice");
+                        assert!(s.as_ref().map_or(true, |b| ents.is_subset(b)), "{what}: an invisible item");
+                        for &(v, x) in &o.ents {
+                            let want = defined_score(q, &fit_vectors()[x as usize]);
+                            assert!((v - want).abs() <= e, "{what}: item {x} scored {v}, defined {want}");
+                        }
+                        if d.is_none() {
+                            let vals = defined_values(q, &o.ents);
+                            assert!(vals.len() >= held, "{what}: fewer items with more clusters probed");
+                            if vals.len() == kk {
+                                assert!(vals[kk - 1] >= kth - e, "{what}: the k-th best fell from {kth} to {}", vals[kk - 1]);
+                                kth = vals[kk - 1];
+                            }
+                            held = vals.len();
+                            if np >= ix.k() {
+                                assert_eq!(vals.len(), kk.min(t.len()), "{what}: every cluster probed");
+                                assert!(vals.last().map_or(true, |&v| v >= t[vals.len() - 1].0 - e), "{what}: an item below the k-th best");
+                            }
+                        }
+                        // not the clusters opened on the index path: they follow how many clusters hold more visible
+                        // rows than direct scoring pays for, which another draw of synth4k doubles
+                        *work.entry("touched".to_string()).or_insert(0) += o.st.touched;
+                        *work.entry("full reads".to_string()).or_insert(0) += o.st.full_reads;
+                    }
+                }
+            }
+        }
+    }
+    check_work("approximate k-NN", &work, FAST_WORK);
+}
+
+const FAST_WORK: &[(&str, u64)] = &[("full reads", 1285732), ("touched", 1428948)];
+
 /// Study (ignored; run by hand on a built index): rows to recall 0.9, 0.95, 0.98, 0.99 and 0.995 for cluster orders,
 /// each read whole and the same number of clusters for every query, a query reading nothing more once it holds its
 /// true ten. The orders: mu + z(1, v) sigma (the probe's window key); mu + z(1, v) rad s (its stream key, s =

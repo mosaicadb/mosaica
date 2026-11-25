@@ -22,10 +22,39 @@ python3 -I testdata/make_synth.py   # once: the test fixture's arrays (not commi
 cargo test --release      # includes the end-to-end test on testdata/synth4k
 ```
 
-Three tests compare against hashes or counts recorded on the machine that wrote them (`synth4k_reference_hashes`,
-`the_exact_paths_are_unchanged`, `the_constants_change_the_answer_only_through_a_sigma_and_the_moments`). With the
-fixture regenerated on an AVX2 machine (24 November 2026) they fail, identically before and after the workspace split;
-the cause has not been diagnosed.
+The end-to-end tests check properties that hold on any draw of the fixture, not values recorded on one. The arrays
+are not committed, and another numpy or scipy can make `make_synth.py` write different ones:
+
+- `the_exact_score_is_the_defined_score`: the library's exact score equals the score as `util::exact_dot` defines it,
+  computed in the test from the fit's own files (`Xs.npy`, `perm.npy`) with the `half` crate. The brute-force answers
+  the other tests compare against rest on this.
+- `every_bound_the_index_stores_holds_the_defined_scores`: every row's key interval and its interval at every level hold
+  its defined score, as do the intervals returned with the rows a threshold query takes in, and verify mode finds no
+  bound violated.
+- `the_exact_paths_answer_as_defined_and_account_for_their_work`: answers equal the definition's, and the counters
+  account for every row (each cluster skipped, taken whole or opened; each row touched runs through the levels or is
+  read in full; each row entering a level is decided there or enters the next).
+- `approximate_knn_is_exact_among_the_clusters_it_probes`: knn2_fast is exact up to f32 over every cluster and never
+  worse with more clusters probed.
+
+The last two also hold the work totals (rows touched, rows read in full, clusters opened) to recorded values plus 25%.
+Other draws of synth4k moved the totals by -20% to +3%. `LIMINAL_WORK=1` prints the totals, for recording new budgets
+after a change that is meant to cost more.
+
+These replaced three tests that compared hashes recorded on one copy of the fixture (`synth4k_reference_hashes`,
+`knn2_fast_is_unchanged`, `the_exact_paths_are_unchanged`). The arrays regenerate identically with numpy 2.5.3 and
+scipy 1.18.1, on AVX2 and AVX-512 alike. Even so, the hashes failed on a fresh checkout from 21 November 2026, because
+three deliberate changes moved them and the machine that ran the tests had other arrays, which hid the moves:
+
+- 30510af (store format 11) moved the store hashes.
+- a99c883 (DA widened) moved 22 of the exact paths' 8,520 counter lines and no answer.
+- b87f151 (k-NN's pooled moments) made `the_constants_change_the_answer_only_through_a_sigma_and_the_moments`
+  unsatisfiable. It now compares the two runs' reads up to where their lambdas part.
+
+What the property tests do not catch: a bound narrowed within the slack the data never reaches. On synth4k, the
+deterministic levels' half-width cut by 10% passes every test; cut by half, it fails 12. A key bound narrowed by 2e-3
+is caught only by the test that plants rows at the key's edge (`keys_clamped_past_da_are_allowed_for`). The hashes
+did fail on such changes, but they failed the same way on deliberate fixes.
 
 ## Making an index
 
