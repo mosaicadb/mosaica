@@ -12,8 +12,15 @@ interleaved in one session are.** Follow `../gates/harness/TIMING.md`.
 - **Timing and counting** run under `taskset -c 3`, one thread (BLAS, Rayon, OpenMP at 1), and hold the global timing
   lock for their whole duration: `flock /home/user/liminal-data/TIME.lock <command>`. Only one timing run on the
   machine at a time.
-- **Builds** (cargo, fit.py, index encodes, prep) run on cores 0–2 only: `taskset -c 0-2 ...`. A long CPU-heavy job
-  started while someone holds TIME.lock must stay off core 3. Prefer `taskset -c 0,1` for heavy builds.
+- **Builds** (cargo, fit.py, index encodes, prep, any CPU-heavy job) run on cores 0–2 only and hold the build lock
+  **shared**: `flock -s /home/user/liminal-data/BUILD.lock taskset -c 0-2 <command>`. Timing and counting (`lw.py time`, `exact`
+  and `counts`) take BUILD.lock **exclusive** after TIME.lock, so it waits for running builds and holds new ones off:
+  the machine is quiet while anything is timed. (Added after the first self-test: with builds running, the 5%
+  calibration gate discarded 6 of 7 passes and single passes swung by up to 60%.) Do not hold BUILD.lock for idle
+  waits; take it per command. `lw.py build` already takes it.
+- The library measures its own cost constants (`compute-constants.txt`) at an index's first open, and they steer path
+  choice. Make that first open happen on a quiet machine (`lw.py counts` does),
+  never while builds run.
 - Memory: keep any single process under ~8 GB; others share the machine.
 
 ## Data and indexes

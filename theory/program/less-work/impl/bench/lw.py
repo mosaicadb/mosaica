@@ -31,6 +31,7 @@ OUTD = f"{DATA}/bench"
 COUNTS_DIR = f"{OUTD}/counts"
 TIMINGS = f"{OUTD}/timings"
 TIME_LOCK = f"{DATA}/TIME.lock"
+BUILD_LOCK = f"{DATA}/BUILD.lock"  # builds hold it shared (flock -s); time and exact take it exclusive, so they run on a quiet machine
 CLI = f"{REPO}/target/release/liminal"
 FIT = f"{REPO}/crates/liminal/tools/fit.py"
 WORKER = os.path.join(HERE, "worker.py")
@@ -52,8 +53,11 @@ def pin_and_lock():
     if os.environ.get("LW_PINNED") == "1":
         return
     env = dict(os.environ, LW_PINNED="1", **ONE_THREAD)
-    log(f"taking {TIME_LOCK} (waits while another timing or counting run holds it), then core 3")
-    os.execvpe("flock", ["flock", TIME_LOCK, "taskset", "-c", "3", sys.executable] + sys.argv, env)
+    quiet = len(sys.argv) > 1 and sys.argv[1] in ("time", "exact", "counts")  # counts: an index's first open times its cost constants
+    log(f"taking {TIME_LOCK} (waits while another timing or counting run holds it)"
+        + (f", then {BUILD_LOCK} exclusive (waits for running builds; holds new ones off)" if quiet else "") + ", then core 3")
+    pre = ["flock", TIME_LOCK] + (["flock", "-x", BUILD_LOCK] if quiet else [])
+    os.execvpe("flock", pre + ["taskset", "-c", "3", sys.executable] + sys.argv, env)
 
 
 # ---------------------------------------------------------------- build
@@ -70,7 +74,7 @@ def build(a):
     nt = str(a.threads)
     env = dict(os.environ, OPENBLAS_NUM_THREADS=nt, OMP_NUM_THREADS=nt, MKL_NUM_THREADS=nt, RAYON_NUM_THREADS=nt)
     corpus = os.path.join(PREP, a.data, "corpus.npy")
-    args = ["taskset", "-c", a.cores, sys.executable, "-I", a.fit, corpus, out, "--metric", "angular", "--basis", "dual",
+    args = ["flock", "-s", BUILD_LOCK, "taskset", "-c", a.cores, sys.executable, "-I", a.fit, corpus, out, "--metric", "angular", "--basis", "dual",
             "--per-cluster", str(a.pc), "--groups", str(a.groups), "--seed", str(1000 + a.seed)]
     # LAION's out-of-distribution text queries shape the dual basis through a training sample, as the gates did
     qs = os.path.join(PREP, a.data, "qtrain_text.npy")
@@ -88,7 +92,7 @@ def build(a):
     t0 = time.time()
     log("encode:", a.cli, "--v2 --index", out, "--rebuild")
     with open(os.path.join(out, "rebuild.log"), "w") as fh:
-        r = subprocess.run(["taskset", "-c", a.cores, a.cli, "--v2", "--index", out, "--rebuild"], env=env, stdout=fh,
+        r = subprocess.run(["flock", "-s", BUILD_LOCK, "taskset", "-c", a.cores, a.cli, "--v2", "--index", out, "--rebuild"], env=env, stdout=fh,
                            stderr=subprocess.STDOUT)
     if r.returncode:
         sys.exit(f"rebuild failed: {out}/rebuild.log")
