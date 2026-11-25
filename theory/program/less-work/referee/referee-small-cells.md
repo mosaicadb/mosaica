@@ -66,8 +66,9 @@ noise of variance ρ_e times the row-weighted variance of the offsets over *all*
 variance in the query's best parent is 3.6 to 4.1 times that mean, so the noise ratio where the read happens was a
 quarter of the nominal one. With the noise scaled to each parent's own offsets the share of the log gain kept is
 0.82, 0.72, 0.55, 0.38, 0.23 at ρ_e = 0.25 to 4 (31 rows) against the predicted 0.80, 0.67, 0.50, 0.33, 0.20: within
-0.02 to 0.055, with or without memory in the keys. On LAION image queries, where that ratio is 1.75 to 1.9, the law
-holds within 0.05 with the gate's own scaling and within 0.035 per parent (F2) [measured, `r2_noise.py`].
+0.02 to 0.055, with or without memory in the keys. On LAION the ratio is 1.8 to 1.9 for image
+queries and 2.3 to 2.5 for text queries, and the excess with the gate's scaling is within 0.05 and up to 0.11; per
+parent the law holds within 0.045 on both (F2) [measured, `r2_noise.py`].
 
 **3. Memory (§2.4 against S3).** Lemma 2.5 is arithmetic and correct, and its prediction for the bar came true.
 The agreement of the measured shift with the predicted range is partly a coincidence of units: the gate
@@ -134,7 +135,7 @@ Verdicts, one line each (details in §1):
 | Proposition 1.2 (when a cell pays) | correct; its use in §2.6 item 4 takes s for a parent read whole |
 | Proposition 1.3 (the best flat size) | correct |
 | Proposition 2.1 (the address floor) | correct; one hypothesis used and not stated (the description may not depend on the answer row) |
-| Proposition 2.2 (a noisy key is a level) | correct in model T; on the floor in simulation; holds on data within 0.035 (LAION image) and 0.055 (yahoo) when applied as stated |
+| Proposition 2.2 (a noisy key is a level) | correct in model T; on the floor in simulation; holds on data within 0.035 to 0.055 on three query sets when applied as stated |
 | "the share of the log gain kept is λ" | a [computed] reading, within 0.02 at the proposal's parameters, between 0.08 below λ and 0.01 above elsewhere; not a theorem |
 | Corollary 2.3 (bits for a described offset) | correct with repair: λ ≤ 1 − D(B)/Σγᵢ; the display mixes two meanings of ρ_e; its numbers use the repaired form; contradicted on data by a factor 5 to 10 in bits |
 | Identity 2.4 (the ledger) | correct; its use to predict rows fails (F1) |
@@ -441,27 +442,30 @@ shrunk one up to ρ_e = 1, which in model T it never does (§1, the simulation).
 ρ_e·Var_cells(μ_cell − μ_c), and the gate took the variance over all cells of the corpus, per query. The offsets
 are not of one variance:
 
-| | yahoo 31 | yahoo 125 | LAION image 31 | LAION image 125 |
-|---|---|---|---|---|
-| offsets' variance in the query's best parent over the corpus-wide mean | 3.56 | 4.14 | 1.75 | 1.88 |
-| the same in the answers' parents (mean; median) | 3.76; 3.08 | 4.41; 3.40 | 2.04; 1.64 | 2.22; 1.71 |
-| an answer's cell offset, in corpus-wide sd / in its parent's sd | 4.39 / 2.35 | 3.59 / 1.75 | 2.70 / 1.97 | 2.27 / 1.58 |
+| | yahoo 31 | yahoo 125 | LAION image 31 | LAION image 125 | LAION text 31 | LAION text 125 |
+|---|---|---|---|---|---|---|
+| offsets' variance in the query's best parent over the corpus-wide mean | 3.56 | 4.14 | 1.75 | 1.88 | 2.25 | 2.54 |
+| the same in the answers' parents (mean; median) | 3.76; 3.08 | 4.41; 3.40 | 2.04; 1.64 | 2.22; 1.71 | 2.63; 2.16 | 2.98; 2.34 |
+| an answer's cell offset, in corpus-wide sd / in its parent's sd | 4.39 / 2.35 | 3.59 / 1.75 | 2.70 / 1.97 | 2.27 / 1.58 | 3.04 / 1.95 | 2.51 / 1.49 |
 
 So on yahoo a nominal ρ_e = 1 was a ratio of about 0.27 in the parents the query reads. Share of the log gain
 kept, shrunk key, recall 0.9:
 
-| ρ_e | predicted 1/(1 + ρ_e) | yahoo 31: corpus-wide noise / per-parent noise | yahoo 125 | LAION image 31 | LAION image 125 |
-|---|---|---|---|---|---|
-| 0.25 | 0.80 | 0.87 / 0.82 | 0.90 / 0.83 | 0.81 / 0.80 | 0.78 / 0.77 |
-| 0.5 | 0.67 | 0.80 / 0.72 | 0.78 / 0.69 | 0.67 / 0.64 | 0.67 / 0.63 |
-| 1 | 0.50 | 0.65 / 0.55 | 0.63 / 0.52 | 0.51 / 0.49 | 0.49 / 0.47 |
-| 2 | 0.33 | 0.45 / 0.38 | 0.47 / 0.37 | 0.36 / 0.32 | 0.37 / 0.33 |
-| 4 | 0.20 | 0.29 / 0.23 | 0.28 / 0.22 | 0.22 / 0.19 | 0.25 / 0.23 |
+| ρ_e | predicted 1/(1 + ρ_e) | yahoo 31: corpus-wide noise / per-parent noise | yahoo 125 | LAION image 31 | LAION image 125 | LAION text 31 | LAION text 125 |
+|---|---|---|---|---|---|---|---|
+| 0.25 | 0.80 | 0.87 / 0.82 | 0.90 / 0.83 | 0.81 / 0.80 | 0.78 / 0.77 | 0.86 / 0.81 | 0.83 / 0.77 |
+| 0.5 | 0.67 | 0.80 / 0.72 | 0.78 / 0.69 | 0.67 / 0.64 | 0.67 / 0.63 | 0.75 / 0.69 | 0.73 / 0.66 |
+| 1 | 0.50 | 0.65 / 0.55 | 0.63 / 0.52 | 0.51 / 0.49 | 0.49 / 0.47 | 0.61 / 0.55 | 0.58 / 0.52 |
+| 2 | 0.33 | 0.45 / 0.38 | 0.47 / 0.37 | 0.36 / 0.32 | 0.37 / 0.33 | 0.43 / 0.37 | 0.38 / 0.30 |
+| 4 | 0.20 | 0.29 / 0.23 | 0.28 / 0.22 | 0.22 / 0.19 | 0.25 / 0.23 | 0.25 / 0.21 | 0.26 / 0.20 |
 
-With the noise scaled to each parent's own offsets the law holds within 0.055 on yahoo and 0.035 on LAION image
-queries, and on LAION, where the variance ratio is under 2, it holds within 0.05 even with corpus-wide noise. With
-leave-out keys as base and as reference the figures move by at most 0.02, so memory plays no part. With per-parent
-noise the unshrunk key is within 0.03 of the shrunk one at ρ_e ≤ 0.5 and worse beyond, as the model says.
+With the noise scaled to each parent's own offsets the law holds within 0.055 on yahoo, 0.035 on LAION image
+queries and 0.045 on LAION text queries. With corpus-wide noise the excess over the law follows the variance ratio
+of the first table: 0.07 to 0.16 on yahoo (ratio 3.6 to 4.1), 0.03 to 0.11 on LAION text queries (2.3 to 2.5) and
+within 0.05 either way on LAION image queries (1.8 to 1.9). The gate's own S4 (a) on LAION, added while this report
+was written, agrees: the law to ±0.02 on image queries and up to 0.12 above it on text queries. With leave-out keys
+as base and as reference the figures move by at most 0.02, so memory plays no part. With per-parent noise the
+unshrunk key is within 0.04 of the shrunk one at ρ_e ≤ 0.5 and worse beyond, as the model says.
 
 **Judgement: the proposition is neither wrong nor loose; the test mis-applied it,** and the test file's wording
 allowed that. The practical content is the opposite of a failure: a code with a fixed absolute error does better
@@ -470,29 +474,29 @@ than its corpus-wide ρ_e says, because the offsets are 2 to 4 times larger in v
 ### F3. Memory, and whether leaving the answers out over-corrects
 
 *The lemma against the measured shift* (`r2_noise.py`) [measured]. The test file predicts the shift of an answer
-cell's standardised key as ζ/(b·√ϑ_F), with ζ = 3 to 4: 0.2 to 0.3 at 31 rows and 0.05 to 0.1 at 125. The gate
+cell's standardised key as ζ/(b·√ϑ_F), with ζ = 3 to 4: 0.2 to 0.3 at 31 rows and 0.05 to 0.1 at 125. On yahoo the gate
 measures 0.31 and 0.13 (means; medians 0.22 and 0.10) and reads them as "at the top of the predicted range".
 
-| | yahoo 31 | yahoo 125 | LAION image 31 | LAION image 125 |
-|---|---|---|---|---|
-| answers in an answer-holding cell | 1.55 | 1.76 | 1.68 | 1.98 |
-| ζ: an answer's height over its cell's other rows, in their sd (median) | 2.76 | 3.00 | 2.31 | 2.45 |
-| shift of the mean in corpus-wide sd of the offsets (mean; median) | 0.31; 0.22 | 0.13; 0.10 | 0.17; 0.11 | 0.08; 0.05 |
-| shift of the mean in the sd of the offsets inside the answer's parent | 0.20; 0.14 | 0.08; 0.06 | 0.14; 0.09 | 0.06; 0.05 |
-| boost of μ + 3σ, in the sd of the offsets inside the answer's parent | 0.98 | 0.48 | 0.56 | 0.29 |
+| | yahoo 31 | yahoo 125 | LAION image 31 | LAION image 125 | LAION text 31 | LAION text 125 |
+|---|---|---|---|---|---|---|
+| answers in an answer-holding cell | 1.55 | 1.76 | 1.68 | 1.98 | 1.34 | 1.50 |
+| ζ: an answer's height over its cell's other rows, in their sd (median) | 2.76 | 3.00 | 2.31 | 2.45 | 2.89 | 3.05 |
+| shift of the mean in corpus-wide sd of the offsets (mean; median) | 0.31; 0.22 | 0.13; 0.10 | 0.17; 0.11 | 0.08; 0.05 | 0.24; 0.16 | 0.10; 0.08 |
+| shift of the mean in the sd of the offsets inside the answer's parent | 0.20; 0.14 | 0.08; 0.06 | 0.14; 0.09 | 0.06; 0.05 | 0.18; 0.12 | 0.07; 0.05 |
+| boost of μ + 3σ, in the sd of the offsets inside the answer's parent | 0.98 | 0.48 | 0.56 | 0.29 | 0.88 | 0.43 |
 
 The formula's unit is the spread of the keys the answer's cell competes with first, those of its own parent. In
-that unit the measured shift is at the bottom of the predicted range at 31 rows and inside it at 125. The gate's
+that unit the measured shift is at or below the bottom of the predicted range at 31 rows and inside it at 125. The gate's
 figures are in a unit half as large on yahoo (F2's ratio of 3.8, square-rooted). Two errors in the prediction's
-inputs go the other way: ζ is under 3, and an answer-holding cell holds 1.6 to 2 of the query's ten, which the
-lemma's single answer does not have. The exact key μ + 3σ of an answer's 31-row cell is lifted by a whole standard
-deviation of its parent's keys on yahoo and half of one on LAION image queries; the lemma's 0.76 σ_w at ζ = 4 is
+inputs go the other way: ζ is 2.3 to 3.05, not 3 to 4, and an answer-holding cell holds 1.3 to 2 of the query's ten,
+which the lemma's single answer does not have. The exact key μ + 3σ of an answer's 31-row cell is lifted by a whole standard
+deviation of its parent's keys on yahoo, 0.9 on LAION text queries and 0.6 on LAION image queries; the lemma's 0.76 σ_w at ζ = 4 is
 0.87 in that unit. **The lemma is right; its numerical prediction was right for mixed reasons.**
 
 *In rows, against a Gaussian model with memory.* Proposition A (§3) makes the sample mean of b leaves a level of
 share ϑ_f + (1 − ϑ_f)/b. With yahoo's measured shares the floor's ratio of leave-out to exact rows is 1.16, 1.04
 and 1.01 at 31, 125 and 500 rows; the gate measures 1.33, 1.09 and 1.03 [computed, `r4_model.py`, E]. So normal
-tails give half of the measured memory of the mean, in logarithm. The rest is F1's and F3's departures: answers
+tails give half of the measured memory of the mean, in logarithm. The rest is what the tables of this section and of F1 show: answers
 further out than normal, and several to a cell.
 
 *Does leave-out over-correct?* Three cases.
@@ -826,9 +830,11 @@ between free and shared cells are not touched.
   0.76. The explanation offered does not: a product quantiser after a random rotation, whose error is as much
   shared across cells, keeps 0.60 at a larger distortion (0.44). What the scalar arm does is drop every coordinate
   outside the pooled offsets' 32 principal ones, and by F1 the directions that matter are the ones private to the
-  query's parents.
-- G6. *"Data keep more than Proposition 2.2 says."* An artefact of the noise's scaling on yahoo (F2); LAION was not
-  in when the sentence was written.
+  query's parents. The gate's S4 (b) on LAION image queries, added at 10:22, is the starkest case: that code leaves
+  a distortion ratio of 0.11 over all cells, that is, it explains 89% of the offsets' score variance, and keeps
+  0.49 to 0.56 of the log gain; the gate now writes that the error "falls on the cells that matter".
+- G6. *"Data keep more than Proposition 2.2 says."* An artefact of the noise's scaling (F2). The gate's later
+  S4 (a) on LAION holds the law to ±0.02 on image queries and reads the 0.12 on text queries the same way.
 - G7. *"Composed keys read 2 to 4.7 times the rows of exact cells."* Against exact means, which carry memory that
   a composed key cannot have. The gate gives the like-for-like ratios in brackets (1.8 to 3.1 against leave-out
   means, three seeds, both corpora) and the summary quotes the larger. The verdict is the same.
@@ -854,15 +860,19 @@ alone: the purest display of S3's memory in the gate's files.
 
 ## 7. The state of the gate when this report was closed
 
-Read again at 10:05 UTC on 25 November. Status "in progress". Since the first reading (08:29) the gate has added
+Read again at 10:05, 10:35 and 10:45 UTC on 25 November; at the last the status was "complete for this round". Since the first reading (08:29) the gate has added
 LAION seeds 1 and 2 for the nested cells (S3) and for `add` at G_lim, which confirm seed 0 to 0.05 on S3's ratios and
 to 8% on the composed ratios, and glove, seed 0, flat and nested cells with leave-out keys: S3 fails there too
 (leave-out over exact μ at 31 rows 1.34 flat and 1.37 nested; 2.8 and 3.4 with the spread), and flat 31-row cells
 read 2.3, 2.0 and 1.4 times fewer rows than 2,000-row clusters at recall 0.9, 0.95 and 0.99, where exact keys said
-6.1, 6.4 and 5.3. Still queued: measurements 4 and 5 and S4 on LAION seed 0. When they come, the gate's measurement 4
-on LAION is to be set beside F3 and F5 here (256-bit code at 31 rows, no spread: 5,511 to 5,522 rows for image
-queries and 24,462 to 24,478 for text queries by my fit), and its S4 (a) on LAION beside F2. No verdict of this report
-waits on them. The verdict table and the summary of `RESULTS.md` were otherwise as quoted in §6.
+6.1, 6.4 and 5.3. At 10:22 it added S4 on LAION seed 0:
+the noise law to ±0.02 on image queries and up to 0.12 above on text queries, which is F2's finding by another
+hand, and a scalar code on 32 pooled principal coordinates that keeps half the log gain at a distortion ratio of
+0.11 (§6, G5). Measurement 5 on LAION is in. **Measurement 4 on LAION was not done** (stopped
+after more than two hours), so F3 and F5 here are the only figures for coded sub-centres on LAION (256-bit code at 31
+rows, no spread: 5,511 to 5,522 rows for image queries and 24,462 to 24,478 for text queries), on one seed and by the
+referee's fit of the gate's recipe. They should be repeated with the gate's own script before anyone plans with
+them. The verdict table and the summary of `RESULTS.md` were otherwise as quoted in §6.
 
 ## 8. What the track should stop believing, and what it may keep
 
