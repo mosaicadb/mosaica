@@ -1,0 +1,145 @@
+## inat: 100 queries; pairs holding a true neighbour 291, all 2000; midpoint scalar k per group, p10 / median / p90 by level: 0.95 / 0.96 / 0.98, 0.94 / 0.95 / 0.97
+  level 0, true-neighbour pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.94 / 1.02 / 1.11   0.014   0.79 / 0.95 / 1.11
+    W2   0.83 / 0.93 / 1.08   0.021   0.72 / 0.86 / 1.03
+    W2D  0.72 / 0.89 / 1.08   0.048   0.64 / 0.81 / 1.01
+    bound 1 (W1 split) over actual 1.76 / 2.15 / 2.68, below actual in 0.000
+    bound 2 (W2 split) over actual 1.91 / 2.41 / 2.98, below actual in 0.000
+    gamma p10 / median / p90 0.64 / 0.86 / 1.19; midpoint over D.u 0.77 / 0.91 / 1.00
+  level 0, all pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.90 / 1.01 / 1.17   0.075   0.87 / 1.01 / 1.21
+    W2   0.74 / 0.89 / 1.06   0.026   0.74 / 0.88 / 1.08
+    W2D  0.62 / 0.83 / 1.06   0.035   0.63 / 0.82 / 1.06
+    bound 1 (W1 split) over actual 1.91 / 2.36 / 3.12, below actual in 0.000
+    bound 2 (W2 split) over actual 2.16 / 2.72 / 3.56, below actual in 0.000
+    gamma p10 / median / p90 0.68 / 0.91 / 1.25; midpoint over D.u 0.89 / 0.98 / 1.03
+  level 1, true-neighbour pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.92 / 1.02 / 1.13   0.034   0.81 / 0.95 / 1.11
+    W2   0.80 / 0.94 / 1.05   0.021   0.71 / 0.87 / 1.03
+    W2D  0.73 / 0.90 / 1.06   0.041   0.65 / 0.83 / 1.02
+    bound 1 (W1 split) over actual 1.89 / 2.32 / 2.91, below actual in 0.000
+    bound 2 (W2 split) over actual 2.08 / 2.58 / 3.22, below actual in 0.000
+    gamma p10 / median / p90 0.65 / 0.89 / 1.23; midpoint over D.u 0.74 / 0.91 / 0.98
+  level 1, all pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.90 / 1.02 / 1.19   0.090   0.88 / 1.02 / 1.22
+    W2   0.74 / 0.90 / 1.05   0.029   0.74 / 0.89 / 1.08
+    W2D  0.64 / 0.85 / 1.05   0.035   0.65 / 0.85 / 1.06
+    bound 1 (W1 split) over actual 2.02 / 2.53 / 3.37, below actual in 0.000
+    bound 2 (W2 split) over actual 2.29 / 2.90 / 3.83, below actual in 0.000
+    gamma p10 / median / p90 0.69 / 0.93 / 1.33; midpoint over D.u 0.87 / 0.97 / 1.01
+## inat-g: 100 queries; pairs holding a true neighbour 291, all 2000; midpoint scalar k per group, p10 / median / p90 by level: 0.97 / 0.97 / 0.97, 0.97 / 0.97 / 0.97
+  level 0, true-neighbour pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   1.00 / 1.06 / 1.16   0.038   0.80 / 1.01 / 1.16
+    W2   0.83 / 0.98 / 1.13   0.038   0.73 / 0.90 / 1.05
+    W2D  0.68 / 0.91 / 1.15   0.076   0.64 / 0.84 / 1.04
+    bound 1 (W1 split) over actual 1.52 / 1.89 / 2.27, below actual in 0.000
+    bound 2 (W2 split) over actual 1.60 / 2.08 / 2.50, below actual in 0.000
+    gamma p10 / median / p90 0.49 / 0.72 / 0.99; midpoint over D.u 0.74 / 0.91 / 1.05
+  level 0, all pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.98 / 1.08 / 1.22   0.121   0.94 / 1.10 / 1.28
+    W2   0.74 / 0.92 / 1.09   0.029   0.75 / 0.92 / 1.09
+    W2D  0.59 / 0.84 / 1.08   0.036   0.60 / 0.83 / 1.06
+    bound 1 (W1 split) over actual 1.69 / 2.06 / 2.70, below actual in 0.000
+    bound 2 (W2 split) over actual 1.86 / 2.34 / 3.08, below actual in 0.000
+    gamma p10 / median / p90 0.50 / 0.76 / 1.06; midpoint over D.u 0.87 / 0.99 / 1.07
+  level 1, true-neighbour pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.99 / 1.07 / 1.18   0.062   0.83 / 1.01 / 1.16
+    W2   0.81 / 0.97 / 1.12   0.038   0.74 / 0.89 / 1.05
+    W2D  0.67 / 0.91 / 1.12   0.069   0.63 / 0.83 / 1.05
+    bound 1 (W1 split) over actual 1.60 / 2.04 / 2.41, below actual in 0.000
+    bound 2 (W2 split) over actual 1.70 / 2.24 / 2.71, below actual in 0.000
+    gamma p10 / median / p90 0.50 / 0.75 / 1.05; midpoint over D.u 0.75 / 0.91 / 1.05
+  level 1, all pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.97 / 1.09 / 1.23   0.145   0.94 / 1.09 / 1.27
+    W2   0.72 / 0.92 / 1.08   0.031   0.73 / 0.90 / 1.09
+    W2D  0.56 / 0.84 / 1.07   0.035   0.59 / 0.82 / 1.05
+    bound 1 (W1 split) over actual 1.79 / 2.22 / 2.94, below actual in 0.000
+    bound 2 (W2 split) over actual 2.00 / 2.52 / 3.43, below actual in 0.000
+    gamma p10 / median / p90 0.53 / 0.78 / 1.10; midpoint over D.u 0.86 / 0.98 / 1.06
+## yahoo: 100 queries; pairs holding a true neighbour 339, all 2000; midpoint scalar k per group, p10 / median / p90 by level: 0.97 / 0.98 / 0.98, 0.97 / 0.98 / 0.98
+  level 0, true-neighbour pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.96 / 1.01 / 1.06   0.000   0.90 / 0.99 / 1.05
+    W2   0.95 / 1.00 / 1.07   0.003   0.89 / 0.98 / 1.04
+    W2D  0.93 / 0.99 / 1.07   0.009   0.88 / 0.97 / 1.05
+    bound 1 (W1 split) over actual 1.76 / 1.89 / 2.08, below actual in 0.000
+    bound 2 (W2 split) over actual 1.77 / 1.96 / 2.19, below actual in 0.000
+    gamma p10 / median / p90 0.86 / 0.96 / 1.08; midpoint over D.u 0.89 / 0.96 / 1.00
+  level 0, all pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.95 / 1.01 / 1.07   0.001   0.95 / 1.01 / 1.08
+    W2   0.92 / 0.99 / 1.05   0.001   0.92 / 0.99 / 1.06
+    W2D  0.90 / 0.98 / 1.05   0.002   0.90 / 0.98 / 1.05
+    bound 1 (W1 split) over actual 1.79 / 1.94 / 2.17, below actual in 0.000
+    bound 2 (W2 split) over actual 1.84 / 2.04 / 2.29, below actual in 0.000
+    gamma p10 / median / p90 0.86 / 0.96 / 1.08; midpoint over D.u 0.95 / 0.99 / 1.00
+  level 1, true-neighbour pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.97 / 1.01 / 1.05   0.000   0.91 / 0.98 / 1.04
+    W2   0.95 / 1.00 / 1.05   0.000   0.90 / 0.97 / 1.03
+    W2D  0.94 / 0.99 / 1.06   0.000   0.90 / 0.97 / 1.04
+    bound 1 (W1 split) over actual 1.79 / 1.92 / 2.15, below actual in 0.000
+    bound 2 (W2 split) over actual 1.80 / 1.99 / 2.22, below actual in 0.000
+    gamma p10 / median / p90 0.87 / 0.97 / 1.10; midpoint over D.u 0.89 / 0.96 / 0.99
+  level 1, all pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.96 / 1.01 / 1.06   0.001   0.95 / 1.01 / 1.07
+    W2   0.94 / 0.99 / 1.04   0.000   0.93 / 0.99 / 1.05
+    W2D  0.92 / 0.98 / 1.04   0.000   0.92 / 0.99 / 1.05
+    bound 1 (W1 split) over actual 1.81 / 1.97 / 2.24, below actual in 0.000
+    bound 2 (W2 split) over actual 1.87 / 2.06 / 2.35, below actual in 0.000
+    gamma p10 / median / p90 0.87 / 0.97 / 1.09; midpoint over D.u 0.95 / 0.99 / 1.00
+## laion: 100 queries; pairs holding a true neighbour 368, all 2000; midpoint scalar k per group, p10 / median / p90 by level: 0.89 / 0.92 / 0.94, 0.88 / 0.91 / 0.94
+  level 0, true-neighbour pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.97 / 1.03 / 1.10   0.014   1.02 / 1.10 / 1.20
+    W2   0.96 / 1.02 / 1.11   0.019   1.01 / 1.09 / 1.20
+    W2D  0.96 / 1.02 / 1.12   0.033   1.01 / 1.09 / 1.22
+    bound 1 (W1 split) over actual 1.98 / 2.23 / 2.61, below actual in 0.000
+    bound 2 (W2 split) over actual 1.97 / 2.26 / 2.68, below actual in 0.000
+    gamma p10 / median / p90 0.74 / 0.94 / 1.28; midpoint over D.u 0.96 / 0.99 / 1.00
+  level 0, all pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.95 / 1.02 / 1.09   0.007   1.02 / 1.09 / 1.18
+    W2   0.93 / 1.00 / 1.08   0.004   0.99 / 1.07 / 1.16
+    W2D  0.92 / 1.00 / 1.08   0.007   0.99 / 1.07 / 1.16
+    bound 1 (W1 split) over actual 2.04 / 2.33 / 2.79, below actual in 0.000
+    bound 2 (W2 split) over actual 2.08 / 2.41 / 2.90, below actual in 0.000
+    gamma p10 / median / p90 0.71 / 0.96 / 1.31; midpoint over D.u 0.97 / 0.99 / 1.00
+  level 1, true-neighbour pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.97 / 1.02 / 1.09   0.008   1.03 / 1.10 / 1.19
+    W2   0.96 / 1.01 / 1.09   0.008   1.03 / 1.10 / 1.19
+    W2D  0.96 / 1.01 / 1.10   0.014   1.03 / 1.10 / 1.20
+    bound 1 (W1 split) over actual 1.99 / 2.26 / 2.74, below actual in 0.000
+    bound 2 (W2 split) over actual 1.99 / 2.31 / 2.80, below actual in 0.000
+    gamma p10 / median / p90 0.75 / 0.95 / 1.31; midpoint over D.u 0.97 / 0.99 / 1.00
+  level 1, all pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.96 / 1.01 / 1.08   0.009   1.03 / 1.10 / 1.18
+    W2   0.94 / 1.00 / 1.07   0.003   1.01 / 1.08 / 1.16
+    W2D  0.93 / 1.00 / 1.07   0.004   1.01 / 1.08 / 1.17
+    bound 1 (W1 split) over actual 2.04 / 2.34 / 2.89, below actual in 0.000
+    bound 2 (W2 split) over actual 2.09 / 2.42 / 3.03, below actual in 0.000
+    gamma p10 / median / p90 0.72 / 0.97 / 1.34; midpoint over D.u 0.98 / 0.99 / 1.00
+## laion-g: 100 queries; pairs holding a true neighbour 367, all 2000; midpoint scalar k per group, p10 / median / p90 by level: 0.91 / 0.93 / 0.94, 0.91 / 0.92 / 0.93
+  level 0, true-neighbour pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.98 / 1.05 / 1.14   0.041   1.03 / 1.12 / 1.21
+    W2   0.95 / 1.05 / 1.15   0.057   1.00 / 1.11 / 1.22
+    W2D  0.95 / 1.06 / 1.19   0.098   1.00 / 1.13 / 1.26
+    bound 1 (W1 split) over actual 2.01 / 2.28 / 2.64, below actual in 0.000
+    bound 2 (W2 split) over actual 2.01 / 2.31 / 2.72, below actual in 0.000
+    gamma p10 / median / p90 0.65 / 0.91 / 1.16; midpoint over D.u 0.95 / 0.99 / 1.01
+  level 0, all pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.96 / 1.04 / 1.13   0.022   1.02 / 1.10 / 1.21
+    W2   0.91 / 1.01 / 1.11   0.018   0.97 / 1.07 / 1.19
+    W2D  0.90 / 1.00 / 1.12   0.029   0.95 / 1.07 / 1.20
+    bound 1 (W1 split) over actual 2.09 / 2.38 / 2.84, below actual in 0.000
+    bound 2 (W2 split) over actual 2.13 / 2.46 / 2.97, below actual in 0.000
+    gamma p10 / median / p90 0.61 / 0.90 / 1.18; midpoint over D.u 0.97 / 0.99 / 1.01
+  level 1, true-neighbour pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.98 / 1.05 / 1.13   0.030   1.04 / 1.13 / 1.23
+    W2   0.95 / 1.04 / 1.14   0.044   1.02 / 1.11 / 1.23
+    W2D  0.95 / 1.04 / 1.17   0.063   1.02 / 1.12 / 1.26
+    bound 1 (W1 split) over actual 2.04 / 2.30 / 2.71, below actual in 0.000
+    bound 2 (W2 split) over actual 2.03 / 2.35 / 2.82, below actual in 0.000
+    gamma p10 / median / p90 0.67 / 0.92 / 1.20; midpoint over D.u 0.96 / 0.99 / 1.01
+  level 1, all pairs: actual over predicted (p10 / median / p90); share of actual > 1.2 tau; midpoint error over k tau
+    W1   0.96 / 1.03 / 1.11   0.018   1.03 / 1.11 / 1.21
+    W2   0.92 / 1.00 / 1.10   0.015   0.98 / 1.08 / 1.19
+    W2D  0.91 / 1.00 / 1.10   0.020   0.97 / 1.08 / 1.20
+    bound 1 (W1 split) over actual 2.09 / 2.40 / 2.92, below actual in 0.000
+    bound 2 (W2 split) over actual 2.13 / 2.49 / 3.06, below actual in 0.000
+    gamma p10 / median / p90 0.63 / 0.92 / 1.24; midpoint over D.u 0.97 / 0.99 / 1.01

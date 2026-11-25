@@ -1,0 +1,22 @@
+
+running 1 test
+test v2::e2e::study_sampled_width ... /home/joe/code/vexact-data/sampled/idx/glove-100-angular-7ac09e9: 100 queries, k 10; per query: rows sampled, clusters on the index path, of which capped, rows touched, recall
+none       psi 4    sampled     0.0 index   0.00 capped   0.00 touched    82713 recall 0.9070
+none       psi 5    sampled     0.0 index   0.00 capped   0.00 touched   397369 recall 0.9860
+none       psi 6    sampled     0.0 index   0.00 capped   0.00 touched   758194 recall 0.9970
+random-1   psi 4    sampled     0.0 index   0.00 capped   0.00 touched     6118 recall 0.9920
+random-1   psi 5    sampled     0.0 index   0.00 capped   0.00 touched     9919 recall 0.9980
+random-1   psi 6    sampled     0.0 index   0.00 capped   0.00 touched    11342 recall 0.9990
+random-25  psi 4    sampled     0.0 index   0.00 capped   0.00 touched    41057 recall 0.9670
+random-25  psi 5    sampled     0.0 index   0.00 capped   0.00 touched   144096 recall 0.9960
+random-25  psi 6    sampled     0.0 index   0.00 capped   0.00 touched   227262 recall 1.0000
+region-1   psi 4    sampled     0.0 index   0.00 capped   0.00 touched     9291 recall 0.9940
+region-1   psi 5    sampled     0.0 index   0.00 capped   0.00 touched    11441 recall 0.9990
+region-1   psi 6    sampled     0.0 index   0.00 capped   0.00 touched    11810 recall 1.0000
+region-25  psi 4    sampled     0.0 index   0.00 capped   0.00 touched    52906 recall 0.9570
+region-25  psi 5    sampled     0.0 index   0.00 capped   0.00 touched   175664 recall 0.9970
+region-25  psi 6    sampled     0.0 index   0.00 capped   0.00 touched   249803 recall 1.0000
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 118 filtered out; finished in 1.74s
+

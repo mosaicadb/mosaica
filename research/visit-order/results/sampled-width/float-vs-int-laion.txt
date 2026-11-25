@@ -1,0 +1,7 @@
+# study_sampled_width on LAION (7ac09e9's index copy of the phase run), unfiltered: the integer and the float deterministic levels
+none integer psi 4 sampled 530.6 index 9.29 capped 8.29 touched 20057 past the deterministic levels 5951 stored vectors 2234 recall 0.8300
+none integer psi 5 sampled 1657.0 index 26.89 capped 25.89 touched 57830 past the deterministic levels 15304 stored vectors 4018 recall 0.9490
+none integer psi 6 sampled 4663.7 index 73.87 capped 72.87 touched 153786 past the deterministic levels 43905 stored vectors 8667 recall 0.9790
+none float   psi 4 sampled 530.6 index 9.29 capped 8.29 touched 20057 past the deterministic levels 5948 stored vectors 2234 recall 0.8300
+none float   psi 5 sampled 1657.0 index 26.89 capped 25.89 touched 57830 past the deterministic levels 15293 stored vectors 4018 recall 0.9490
+none float   psi 6 sampled 4663.7 index 73.87 capped 72.87 touched 153786 past the deterministic levels 43875 stored vectors 8667 recall 0.9790

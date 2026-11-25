@@ -1,0 +1,202 @@
+Sample when needed: replays (rows only, nothing timed) of ways to get the sampled width's accuracy with fewer samples
+=======================================================================================================================
+
+Recommendation
+--------------
+(Added later, below: the theory session's query-dependent rule W beats (A) per cluster on rows and on the spread of
+psi across indexes. Read "The query-dependent rule W" before acting on this recommendation.)
+
+Take (A) per cluster: store at build, per cluster and deterministic level, the ratio of the actual error spread to the
+derived width, measured with corpus rows as queries, and read the levels at derived x ratio with no sample. At 0.9 of the
+true k kept, it reads fewer rows past the deterministic levels than both the derived width and the sampled width on all
+five indexes (iNat 144 against 253 and 163; LAION 428 against 518 and 741). At 0.95 the sampled width reads fewer on
+iNaturalist (228 against 343; 760 against 1,168 at 1 group) and more elsewhere. Its estimated variable cost is 9 to 60
+times below the sampled width's, because the sample dominates the sampled width's cost. (B) and (C) are worse than both pure rules: mixing two widths that are calibrated
+differently costs rows at any one psi. The data-row ratio errs wide on LAION's out-of-distribution text queries (1.18
+times the real-query ratio). That moves the psi needed, not the rows read.
+
+What the sample buys is calibration rather than fewer rows. The sampled width reaches 0.9 kept at psi 1.6 to 1.8 on
+every index, while the derived width needs 4.3 (LAION) to 12.1 (iNaturalist at 1 group). With (A) per cluster that
+range narrows to 3.9 to 5.7 (corpus-row training) or 4.5 to 5.9 (real-query training). What remains is iNaturalist
+needing about 1.2 times yahoo's psi. Joe's decision is whether that residual matters. If one psi must mean the same
+recall everywhere, the sample (or a stored per-cluster regression term, not tried here) is what closes it; the
+decomposition below says the rest of iNaturalist's gap is query-dependent off-diagonal error.
+
+Which of (i)-(v) carry iNaturalist's gap (decomp.txt)
+-----------------------------------------------------
+Over the clusters holding a true neighbour (296 (query, cluster) pairs, iNaturalist at 12 groups / 1 group, level 0;
+level 1 alike), actual spread over predicted, p10 / median / p90:
+
+                                       iNat 12 groups        iNat 1 group         yahoo               LAION 64 groups
+  derived, interval-midpoint error     1.06 / 1.29 / 1.83    1.58 / 2.04 / 3.06   0.95 / 1.03 / 1.16  0.83 / 0.94 / 1.07
+  derived, coding error D.u            1.12 / 1.44 / 2.31    1.58 / 2.24 / 3.86   0.97 / 1.07 / 1.27  0.84 / 0.95 / 1.09
+  (i) group diagonal                   0.92 / 1.15 / 1.70    1.14 / 1.52 / 3.01   0.98 / 1.06 / 1.18  0.94 / 1.08 / 1.28
+  (ii) cluster diagonal                1.02 / 1.15 / 1.73    1.16 / 1.47 / 2.62   0.99 / 1.05 / 1.16  0.98 / 1.06 / 1.20
+  (iii) + mean error                   1.01 / 1.15 / 1.73    1.16 / 1.47 / 2.62   0.99 / 1.05 / 1.16  0.98 / 1.06 / 1.20
+  (iv) top 4 / 16 eigen-directions     1.10 / 1.06 (median)  1.17 / 1.07          1.05 / 1.05         1.04 / 1.04
+  (v) the 16 order directions          0.97 / 1.04 / 1.13    1.00 / 1.06 / 1.14   0.99 / 1.04 / 1.09  1.00 / 1.06 / 1.13
+
+- The largest part at 12 groups is one the brief's list does not name. Comparing the derived rho h (1.44) with the
+  group's measured diagonal along this query (1.15) shows that rho's build-time model is off. That model holds the
+  query's weights spread as the profile, uses the design's residual variances, and adds the half-width's rounding of
+  |u|; together these leave a factor of 1.25. The study does not separate the three. At 1 group the same step is
+  2.24 to 1.52.
+- The cluster's own diagonal against the group's leaves the median as it is and lifts the low tail (p10 0.92 to 1.02
+  at 12 groups). The mean error contributes nothing anywhere.
+- The off-diagonal part carries the rest and the whole tail: at 12 groups, 1.15 to 1.06 at 16 eigen-directions, with
+  p90 1.73 to 1.11. At 1 group it is the largest part: 1.47 to 1.07, p90 2.62 to 1.13. The 16 directions sigma_c(q)
+  already projects on do as well as the top 16 eigen-directions (1.04 and 1.06 against 1.06 and 1.07).
+- The interval midpoints the reader uses carry 0.91 of the coding error D.u (median; the intervals' intersections pull
+  them in). That is why the midpoint ratios (1.29, 2.04, the figures to reproduce) sit below the D.u ones.
+- (iv)'s rest of D on diag(C) scaled to the remaining trace stays about 5% short at r = 16 everywhere (1.05 to 1.07),
+  so a few percent is spread over many directions.
+
+The replay (table.txt; per dataset replay-*.txt)
+------------------------------------------------
+Test: the 100 benchmark queries, their first 20 clusters in the k-NN order, every level (the suite's rand-dump for iNat,
+yahoo and LAION; this study's dumps for iNat at 1 group and LAION at 8). Training (for A and C): 400 corpus rows as
+queries, each left out of its own cluster, drawn outside the benchmark queries' 100 nearest; and 400 held-out real
+queries (the source's test set less the benchmark 100 for iNat and yahoo; LAION's learn sample of text queries). As
+before, t is the final k-th best and every dumped cluster is read on the index path, so shares are pessimistic; compare
+rules with each other. One psi moves every level: the deterministic levels' width and the randomised levels' psi / c.
+
+At 0.9 of the true k kept: psi, then per query rows past the deterministic levels / stored vectors / rows sampled, and the
+estimated variable cost in us (costs.txt):
+
+  rule                  iNat 12 groups           iNat 1 group             yahoo                   LAION 64                 LAION 8
+  derived               7.83   253/12/0     58   12.05 1144/13/0    251   4.85  81/10/0     8   4.31  518/16/0    34   4.89  890/19/0    58
+  sampled 128           1.74   163/9/2560  938   1.74  550/10/2560 1022   1.60 195/9/2560 479   1.71  741/11/2560 588   1.81 1208/11/2559 618
+  sampled 64            1.84   182/9/1280  492   1.79  601/10/1280  583   1.66 218/9/1280 251   1.94 1302/11/1275 353   2.02 1734/12/1279 382
+  A corpus, index       6.00   224/11/0     51   5.84  772/11/0     170   4.77  80/10/0     8   3.88  484/15/0    32   3.84  793/16/0    52
+  A corpus, group       5.98   212/11/0     49   5.84  772/11/0     170   4.76  77/10/0     8   3.87  453/15/0    30   3.95  845/17/0    55
+  A corpus, cluster     5.60   144/11/0     34   5.72  494/12/0     110   4.77  77/10/0     8   3.87  428/15/0    28   3.96  849/17/0    55
+  A real, cluster       5.83   181/11/0     42   5.91  602/12/0     133   4.81  78/10/0     8   4.52  391/16/0    26   4.84  826/19/0    54
+  B K=1                 5.82   537/11/128  164   9.40 1713/13/128   420   4.41 307/10/128  53   4.21  954/15/128  89   4.69 1588/19/128 130
+  B K=4                 2.47   227/10/512  232   2.89 1008/10/512   401   3.20 358/10/512 126   3.62 1506/14/512 205   4.07 2885/17/512 294
+  B K=8                 1.88   168/9/1024  399   1.88  574/10/1024  487   1.88 189/9/1024 202   2.85 1350/13/1024 303   2.90 2207/14/1024 358
+  B held (oracle)       1.74   151/9/1661  619   1.74  507/10/1718  716   1.60 175/9/1747 331   1.71  641/11/1955 454   1.81 1077/11/2057 503
+  C corpus flags        2.40   236/10/2267 850   1.74  550/10/2560 1022   4.84 128/10/73   26   3.64 1768/14/1116 349   2.63 2292/13/2150 601
+  certified             1.22 14455/9/0    3139   1.35 17549/9/0    3810   1.53 21152/9/0 2010   1.41 43087/10/0 2758   1.49 43909/11/0 2811
+
+At 0.95 (table.txt) the order is the same. The derived width misses 0.95 on iNat at 1 group (0.94 at psi 13), and
+(A) per cluster reaches it at psi 6.8 with 1,168 rows against the sampled width's 760 rows plus 2,560 sampled (at 12
+groups 343 against 228). iNaturalist at 0.95 is the one place where the sample reads fewer rows past the deterministic
+levels than (A); counting the sample, it still costs more.
+
+(A): the stored ratio
+- Per cluster is worth it where the clusters differ: on iNaturalist the cluster ratios span p10-p90 1.08-1.55 (12
+  groups) and 1.52-2.51 (1 group), and per cluster reads 144 rows at 0.9 against per index's 224 (494 against 772). On
+  yahoo the spread is 0.98-1.07 and per cluster gains nothing; on LAION a little (428 against 484). Per group sits
+  between per index and per cluster, and gains nothing at 1 group (one group).
+- The ratio predicts a test pair's ratio to a median |log| of 0.11 (iNat, per cluster; 0.145 per index), 0.04 (yahoo)
+  and 0.05-0.06 (LAION from real queries) against 0.17-0.21 (LAION from corpus rows).
+- Corpus rows against real queries, per cluster (corpus over real, p10 / median / p90): iNat 0.93 / 1.00 / 1.07, iNat 1
+  group 0.91 / 1.00 / 1.12, yahoo 0.98 / 1.01 / 1.03, LAION 1.10 / 1.18 / 1.30, LAION 8 groups 1.11 / 1.22 / 1.41.
+  In distribution the two trainings agree. On LAION's text queries the corpus rows err wide, as expected (a cluster's
+  own neighbourhood is the aligned end). The effect is a lower psi for the same recall (3.9 against 4.5-4.8), at
+  about the same rows (428 against 391 at 0.9 on LAION; 849 against 826 on LAION 8).
+- The shift variant (mean and spread of z apart) matches the ratio variant everywhere: the mean error is negligible,
+  as (iii) says.
+
+(B): sampling the first K index-path clusters is worse than either pure rule at every K below 8 on every index. The
+sampled clusters are read at a width calibrated for low psi and the rest at the derived width calibrated for high psi,
+so at any one psi one part is too wide or too narrow. K = 8 of 20 is close to sampling every cluster. "Held" (sample
+until the k true neighbours have been read, an oracle under the replay's final t) saves 20-35% of the samples at the
+sampled width's rows, so it shows how little the first clusters' samples alone would give.
+
+(C): the flag (corpus-row ratio outside 1 +- 0.1 at either level) flags 220 of 250 clusters on iNat, 250 of 250 at 1
+group, 11 of 339 on yahoo, 233 of 497 on LAION and 433 of 497 on LAION 8. Where it flags most clusters it is the
+sampled width; where it flags some, it mixes calibrations as (B) does and reads more rows than either pure rule
+(LAION: 1,768 rows and 1,116 sampled against the derived width's 518 and none). On yahoo it barely samples and matches
+the derived width.
+
+(Z), not asked for: the sampled width's formula with no sample (tau from the derived width or derived x (A)'s ratio,
+m = 0, zeta and f from the order's mu_c and sigma_c). It calibrates psi on yahoo and LAION as the sample does (0.9 at
+psi 1.5-1.9). It reads more rows than the derived width at matched share everywhere: it adds zeta tau to every row of
+a far cluster, where the sample's mean term m offsets it. On iNaturalist it inherits the derived width's
+miscalibration. Not a candidate as it stands.
+
+Costs: from ../rand-sample/phases-split.txt (costs.txt): a row past the deterministic levels 0.064 us (LAION) and 0.095
+(yahoo); a stored vector 0.06 and 0.04; a cluster's 128-row sample 27 and 23 us, net of the rotations and tables the
+run needs anyway. iNaturalist is not profiled: LAION's figures scaled by bytes (0.217, 0.24, 45; 45 is low, see
+costs.txt), so read its costs as rough and its counts as the result. The estimate leaves out the work every rule shares
+over the same 20 clusters. It is variable cost, not query time, and in a real run psi also moves the stop, which the
+replay does not model.
+
+The query-dependent rule W (theory session, unrefereed), replayed beside (A)
+========================================================================
+W beats (A) on both counts, rows and the spread of psi across indexes. W1 and W2 read fewer rows past the
+deterministic levels than (A) per cluster, from either training, on every index at both shares, with yahoo a tie.
+With W1, psi at 0.9 kept spans 4.37 to 4.74 over the five indexes, against 3.87 to 5.72 for (A) trained on corpus
+rows, 4.52 to 5.91 for (A) trained on real queries, and 4.31 to 12.05 for the derived width. W2, which needs only the a_j
+the reader already holds, comes close behind W1. Cutting W2 to diagonals (W2d) gives the gain back on iNaturalist,
+and loses it entirely at 1 group.
+
+At 0.9 kept: psi, then per query rows past the deterministic levels / stored vectors / rows sampled, and the estimated
+variable cost in us (w-rule-table.txt; 0.95 there too):
+
+  rule                  iNat 12 groups        iNat 1 group           yahoo               LAION 64             LAION 8
+  derived               7.83  253/12   58     12.05 1144/13  251     4.85  81/10   8     4.31 518/16   34     4.89  890/19   58
+  sampled 128           1.74  163/9  938      1.74  550/10 1022      1.60 195/9  479     1.71 741/11  588     1.81 1208/11  618
+  A corpus, cluster     5.60  144/11   34     5.72  494/12  110      4.77  77/10   8     3.87 428/15   28     3.96  849/17   55
+  A real, cluster       5.83  181/11   42     5.91  602/12  133      4.81  78/10   8     4.52 391/16   26     4.84  826/19   54
+  W1                    4.46  125/10   30     4.42  428/11   95      4.37  75/10   8     4.47 363/16   24     4.74  670/19   44
+  W2                    4.23  134/10   32     4.12  473/11  105      4.34  75/10   8     4.47 373/16   25     4.75  724/19   47
+  W2d                   4.30  200/10   46     4.12  816/11  180      4.35  76/10   8     4.51 381/16   25     4.80  734/19   48
+  W1 k                  4.65  125/11   30     4.55  418/11   93      4.45  74/10   7     4.84 347/17   23     5.01  557/20   37
+  W2 k                  4.39  129/10   31     4.24  463/11  103      4.42  74/10   7     4.86 363/17   24     5.15  706/20   46
+
+At 0.95 the gap widens on iNaturalist. W1 reads 211 rows against 343 for (A) corpus and 228 for the sampled width;
+at 1 group 638 against 1,168 and 760. With no sample it beats the sampled width on rows there too. W1's psi at 0.95
+spans 4.94 to 5.31; (A) corpus spans 4.40 to 6.79.
+
+The theory session's predictions:
+- "W1 pair ratios within 0.95 / 1.05 / 1.15 everywhere": nearly. Over the pairs holding a true neighbour (actual D.u
+  spread over W1's tau, p10 / median / p90, level 0): iNat 0.94 / 1.02 / 1.11, iNat 1 group 1.00 / 1.06 / 1.16
+  (level 1 0.99 / 1.07 / 1.18), yahoo 0.96 / 1.01 / 1.06, LAION 0.97 / 1.03 / 1.10, LAION 8 0.98 / 1.05 / 1.14. Only
+  iNat at 1 group goes past it, by a little.
+- "W2 a little wider": on iNaturalist W2 is wider than W1 (median 0.93 at 12 groups and 0.98 at 1 group, p10 down to
+  0.83), because dropping the cross terms over-predicts there. On yahoo and LAION it is the same as W1. W2d is wider
+  still (iNat median 0.89, p10 0.72).
+- "psi at 0.9 kept between 4.5 and 5.3 on all five": refuted narrowly. W1 is at 4.37 to 4.74, three indexes just
+  below 4.5. With the midpoint scalar (W1 k) it is 4.45 to 5.01.
+- "rows within about 10% of (A) per cluster, any gain on iNat at 1 group and at 0.95": refuted in W's favour. At 0.9
+  W1 reads 13% fewer rows than (A) corpus on iNat, 13% fewer at 1 group, 15% fewer on LAION and 21% fewer on LAION 8;
+  yahoo is level. At 0.95 it reads 38% and 45% fewer on iNat at 12 and 1 groups. The gain is largest exactly where
+  predicted, but larger than predicted.
+
+Pair-level detail (w-rule-pairs.txt; all 20 clusters' pairs as well as those holding a true neighbour):
+- The share of pairs whose actual exceeds tau by more than 20% (true-neighbour pairs, level 0, W1 / W2 / W2d): iNat
+  0.014 / 0.021 / 0.048, iNat 1 group 0.038 / 0.038 / 0.076, yahoo 0 / 0.003 / 0.009, LAION 0.014 / 0.019 / 0.033,
+  LAION 8 0.041 / 0.057 / 0.098. Over all pairs, W1's share rises on iNat (0.075, 0.121 at 1 group): far clusters,
+  where the width matters least.
+- The bound sqrt(a'Ma) + sqrt(lambda |D_rest|^2) is never below the actual, in either split (W1's orthogonal split,
+  where it is a theorem, and W2's split with D_rest = D - B~a). It is loose: median 1.9 to 2.5 times the actual (p90
+  2.1 to 3.4), looser on iNaturalist.
+- gamma (S over G outside the span) has median 0.72 to 0.97, p10 down to 0.49 at iNat 1 group. Outside the 16
+  directions the cluster's errors are smaller than the group diagonal says.
+- The midpoint scalar k, measured on corpus rows, is 0.95 to 0.97 on iNaturalist and yahoo and 0.91 to 0.93 on LAION.
+  On LAION's test queries the midpoints carry 0.99 of D.u, not 0.91. The corpus-row scalar is the
+  out-of-distribution miss again, so W k is about 10% too narrow there (midpoint error over k tau, median 1.10).
+  On iNaturalist the midpoints carry 0.91 in the clusters holding true neighbours but 0.98 over all 20. The scalar
+  moves psi by 0.1 to 0.4 and the rows by a few percent.
+
+What W stores, per cluster and level: M and N (16 x 16 each, symmetric), gamma, and U; per group and level, G (n). The
+query adds T = D'GD per group and level and two 16 x 16 quadratic forms per cluster (W2), or the Q'D projection, n x 16
+per cluster (W1). This study counts rows, not that work. W2 reads within 10% of W1's rows everywhere (7% on
+iNat, 10% at 1 group, level on yahoo and LAION 64), and it is the form the reader can afford.
+
+Files: w-rule-table.txt, w-rule-pairs.txt, w-rule-replay-<ds>.txt and .json, w-k-<ds>.json (the midpoint scalars);
+w_rule.sh, w_pairs.py; replay.py --w/--wk; table.py --rules. crates/liminal/src/v2/e2e.rs: study_w_rule, with the error replay
+shared with study_width_decomp (LevelErrors, orthonormal).
+
+Files
+-----
+summary.txt, table.txt (both shares, all rules shown), replay-<ds>.txt and .json (every rule, kept by psi, (A)'s ratio
+statistics, (C)'s flags), decomp.txt, costs.txt.
+replay.py (the replay), decomp.py (the decomposition's ratios), table.py, train_preps.py (the training query sets),
+dumps.sh (every dump this study made).
+crates/liminal/src/v2/e2e.rs: study_width_decomp (the coding errors replayed from the fit's rows, and their models), and
+study_layered_dump writes the derived rho again (derived_rho, 1fc22a5's formula).
+Data (not committed): /home/joe/code/vexact-data/sampled/dump (6.5 GB: training dumps, the two new test dumps, the
+decomposition tables) and /home/joe/code/vexact-data/sampled/prep (the training queries).

@@ -1,0 +1,10 @@
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] opened /home/joe/code/vexact-data/sampled/idx/inaturalist-resnet-2048-cosine-0a4a009/encoded in 2.026s: 499000 rows, 250 clusters; when built: code hash 7bbff7bb902f8483, store hash d29aa13e994dca88
+[repack] occupancy thresholds by level [0.13, 0.14, 0.07, 0.11, 0.15, 0.17, 0.22, 0.27] (timed in 0.0s)
+[open] 2.477s in all: fit read 0.366s, key 0.033s, index opened 2.027s, repack timed 0.050s; anon 300 MB
+[approx] measured constants dir_us=0.6704382649057671 row_us_1=0.16146617196353266 row_us_4=0.19493581097790666 row_us_16=0.20561035283570914 row_us_64=0.18876492798100838 cl_us=8.358106246565592 cut_row_us_1=0.021568978775288742 cut_row_us_4=0.06193486664376701 cut_row_us_16=0.10274822714809628 cut_row_us_64=0.21210670732807232 cut_us=1.61715625 grp_us=661.976 sig_us=2.49871875: read from /home/joe/code/vexact-data/sampled/idx/inaturalist-resnet-2048-cosine-0a4a009/compute-constants.txt, in 0.0s; the exact planner's rule from them: r_rows=67 r_kappa=0.000
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] opened /home/joe/code/vexact-data/sampled/idx/inaturalist-resnet-2048-cosine-0a4a009/encoded in 1.958s: 499000 rows, 250 clusters; when built: code hash 7bbff7bb902f8483, store hash d29aa13e994dca88
+[repack] occupancy thresholds by level [0.13, 0.13, 0.07, 0.1, 0.15, 0.17, 0.22, 0.27] (timed in 0.0s)
+[open] 2.371s in all: fit read 0.331s, key 0.032s, index opened 1.959s, repack timed 0.049s; anon 608 MB
+[approx] measured constants dir_us=0.6704382649057671 row_us_1=0.16146617196353266 row_us_4=0.19493581097790666 row_us_16=0.20561035283570914 row_us_64=0.18876492798100838 cl_us=8.358106246565592 cut_row_us_1=0.021568978775288742 cut_row_us_4=0.06193486664376701 cut_row_us_16=0.10274822714809628 cut_row_us_64=0.21210670732807232 cut_us=1.61715625 grp_us=661.976 sig_us=2.49871875: read from /home/joe/code/vexact-data/sampled/idx/inaturalist-resnet-2048-cosine-0a4a009/compute-constants.txt, in 0.0s; the exact planner's rule from them: r_rows=67 r_kappa=0.000

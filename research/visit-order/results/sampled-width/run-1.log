@@ -1,0 +1,12 @@
+== inaturalist-resnet-2048-cosine 13:27:46
+[approx] measured constants dir_us=0.5641838299083588 row_us_1=0.13399702224781182 row_us_4=0.15940870614751615 row_us_16=0.16375974818185848 row_us_64=0.1552204116360718 cl_us=7.337256572294523 cut_r
+[approx] measured constants dir_us=0.6222776321133292 row_us_1=0.1359095032818425 row_us_4=0.15891233081074974 row_us_16=0.1635555014883459 row_us_64=0.15036537702640268 cl_us=7.588029671768165 cut_ro
+-- ab 1fc22a5 13:32:31
+   exit 0 13:34:54
+-- ab 7ac09e9 13:34:54
+   exit 0 13:37:24
+-- study 13:37:24
+   exit 0 13:37:28
+4.4G	/home/joe/code/vexact-data/sampled/idx/inaturalist-resnet-2048-cosine-1fc22a5
+2.3G	/home/joe/code/vexact-data/sampled/idx/inaturalist-resnet-2048-cosine-7ac09e9
+== done inaturalist-resnet-2048-cosine 13:37:28

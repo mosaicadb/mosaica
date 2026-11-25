@@ -1,0 +1,10 @@
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] opened /home/joe/code/vexact-data/sampled/idx/bioclip2-768-7ac09e9/encoded in 0.426s: 999950 rows, 500 clusters; when built: code hash a8fb46f0643ae38f, store hash df8c808e2a03b41b
+[repack] occupancy thresholds by level [0.13, 0.13, 0.06, 0.11, 0.14, 0.18] (timed in 0.0s)
+[open] 0.738s in all: fit read 0.249s, key 0.024s, index opened 0.428s, repack timed 0.038s; anon 231 MB
+[approx] measured constants dir_us=0.5412373214813434 row_us_1=0.07525348337367822 row_us_4=0.08225331916668141 row_us_16=0.08690444733379947 row_us_64=0.05431293232896424 cl_us=6.057508211682727 cut_row_us_1=0.014936308388918388 cut_row_us_4=0.04427519023495084 cut_row_us_16=0.06634822650230641 cut_row_us_64=0.094334671289468 cut_us=1.35578125 grp_us=81.696 sig_us=1.164625: read from /home/joe/code/vexact-data/sampled/idx/bioclip2-768-7ac09e9/compute-constants.txt, in 0.0s; the exact planner's rule from them: r_rows=114 r_kappa=0.000
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] opened /home/joe/code/vexact-data/sampled/idx/bioclip2-768-7ac09e9/encoded in 0.413s: 999950 rows, 500 clusters; when built: code hash a8fb46f0643ae38f, store hash df8c808e2a03b41b
+[repack] occupancy thresholds by level [0.13, 0.13, 0.06, 0.11, 0.14, 0.18] (timed in 0.0s)
+[open] 0.714s in all: fit read 0.239s, key 0.024s, index opened 0.413s, repack timed 0.038s; anon 463 MB
+[approx] measured constants dir_us=0.5412373214813434 row_us_1=0.07525348337367822 row_us_4=0.08225331916668141 row_us_16=0.08690444733379947 row_us_64=0.05431293232896424 cl_us=6.057508211682727 cut_row_us_1=0.014936308388918388 cut_row_us_4=0.04427519023495084 cut_row_us_16=0.06634822650230641 cut_row_us_64=0.094334671289468 cut_us=1.35578125 grp_us=81.696 sig_us=1.164625: read from /home/joe/code/vexact-data/sampled/idx/bioclip2-768-7ac09e9/compute-constants.txt, in 0.0s; the exact planner's rule from them: r_rows=114 r_kappa=0.000
