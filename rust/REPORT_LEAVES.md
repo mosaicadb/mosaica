@@ -1079,3 +1079,116 @@ tries each. The approximate queries stayed on this branch's wheel. `wheels.txt` 
 On one index I could time both wheels' threshold queries. The base ran at 105 / 54 / 158 / 110 ms
 (share 0.0001 text / image, 0.01 text / image). The branch's runs on other builds of the same size were 104 to 111 /
 54 to 58 / 157 to 168 / 109 to 117 ms.
+
+## Study C: the cluster-size rule on datasets it was not fitted to
+
+The rule from study B is S = max(1,500, sqrt(N)) rows per cluster. Study C tests it on GloVe-100 at small sizes.
+Text2Image was meant to test it at large sizes, but it stopped at the metric check. Results and scripts are in
+`results/leaves/studyC/` (`tables.md` is the full output of `scripts/analyseC.py`).
+
+### Text2Image: stopped at the metric check
+
+Text2Image ranks by inner product, and its base vectors are not normalised. The library cannot index that. Its
+only metric is angular: `tools/fit.py` accepts `--metric angular` and nothing else, and it normalises every row
+(`Rows.__getitem__`). The index is built from the unit vectors it writes (`Xs.npy`). A Text2Image index would therefore answer cosine
+queries while the ground truth ranks by inner product. As the brief
+asked, I stopped there rather than normalise the data and call it Text2Image.
+
+I measured how far apart the two rankings are. I read the first 100,000 base rows and the first 100 public queries
+with range requests (80 MB in all, not kept). The queries have unit norm. The base rows' norms run from 0.84 to 0.99
+(1st and 99th percentiles; median 0.977). Against the true inner-product top 10, the cosine top 10 has a mean
+overlap of 0.90, and one query shares none of its ten. An index answering cosine would therefore cap at about
+recall 0.9 against Text2Image's truth, whatever its own recall.
+
+Nothing was downloaded beyond those two reads, so the LAION 9.65M population stayed on disk and nothing was deleted.
+Two ways to test the rule at 10M to 20M rows remain, and the choice is yours:
+- **A normalised Text2Image cut, labelled as a cosine dataset.** VIBE's yandex-200-cosine does this, but only at
+  1M.
+- **Inner product added to the library.** This needs a norm term in the fit, the keys and the bounds, which is real
+  work.
+
+### GloVe-100 angular
+
+**Design.** The population is ANN-Benchmarks' train set: 1,183,514 words, 100 dimensions, normalised and stored as
+f16 (`scripts/prep_glove.py`). The 0.1M and 0.3M sizes are nested random cuts of it. Each size uses the first 1,000
+test queries for every query type, so exact and threshold queries use 1,000 queries here, not a 200-query subset.
+The ground truth is f64 over the stored f16 vectors; its top 10 agrees with ANN-Benchmarks' at 0.9988. The fits
+have no query sample, because GloVe's queries come from the same distribution as its rows.
+- **Psi grid.** GloVe's recall climbs between psi 3 and 5 (0.68 to 0.99 at 1.18M), so the grid is finer there: 2
+  to 6 in 12 points.
+- **Seeds and sizes.** Everything else is as in study B: 3 repetitions, constants re-timed at every open, 3 k-means
+  seeds per S, paired across S. The closest pair at each size got 5 seeds. I added 300 and 200 rows at 0.1M,
+  because 500, the smallest S in the brief, was the best there.
+- **Crashes.** I kept study B's workaround: approximate queries with this branch's wheel, then exact and threshold
+  queries in separate processes with the base wheel, with retries. Approximate stages crashed 0 times in 72 runs.
+  Exact stages crashed 10 times in 82 runs, and threshold stages 12 times in 86. Every arm completed.
+- **Resolution.** The standard error of a ratio is 1 to 4% at 0.1M, 2 to 9% at 0.3M and 2 to 13% at 1.18M, largest
+  at recall 0.99. At about 2 sigma, that resolves differences of 2 to 8%, 4 to 18% and 4 to 26%.
+
+For GloVe, today's rule gives 2,000 at every size and the new rule gives 1,500, since every size is below 2.25M.
+The tables give each S's time as a ratio to the best S at that size. Exact and threshold times are ratios to the
+fastest S. Absolute times are in `tables.md`.
+
+| N | S | seeds | approx: recall 0.9 / 0.95 / 0.99 | exact / threshold 0.0001 / threshold 0.01 |
+|---|---|---|---|---|
+| 0.1M | **200** | 3 | 1.01 / 1.00 / 1.00 | 1.72 / 2.00 / 1.70 |
+| 0.1M | **300** (sqrt N = 316) | 5 | 1.00 / 1.01 / 1.05 | 1.44 / 1.66 / 1.46 |
+| 0.1M | 500 | 5 | 1.07 / 1.09 / 1.17 | 1.22 / 1.37 / 1.25 |
+| 0.1M | 700 | 3 | 1.17 / 1.19 / 1.22 | 1.13 / 1.23 / 1.15 |
+| 0.1M | 1,000 | 3 | 1.22 / 1.27 / 1.33 | 1.06 / 1.15 / 1.10 |
+| 0.1M | 1,500 (the rule) | 3 | 1.31 / 1.33 / 1.52 | 1.02 / 1.07 / 1.05 |
+| 0.1M | 2,000 (today's rule) | 3 | 1.33 / 1.41 / 1.67 | 1.00 / 1.04 / 1.03 |
+| 0.1M | 3,000 | 3 | 1.65 / 1.81 / 1.91 | 1.01 / 1.00 / 1.00 |
+| 0.3M | **500** (sqrt N = 548) | 5 | 1.00 / 1.02 / 1.02 | 1.36 / 1.42 / 1.27 |
+| 0.3M | **700** | 5 | 1.00 / 1.00 / 1.00 | 1.20 / 1.26 / 1.16 |
+| 0.3M | **1,000** | 3 | 1.02 / 1.04 / 1.03 | 1.10 / 1.16 / 1.09 |
+| 0.3M | 1,500 (the rule) | 3 | 1.09 / 1.09 / 1.13 | 1.04 / 1.06 / 1.03 |
+| 0.3M | 2,000 (today's rule) | 3 | 1.18 / 1.17 / 1.20 | 1.01 / 1.02 / 1.01 |
+| 0.3M | 3,000 | 3 | 1.33 / 1.31 / 1.46 | 1.00 / 1.00 / 1.00 |
+| 1.18M | 500 | 3 | 1.15 / 1.16 / 1.15 | 1.47 / 1.46 / 1.31 |
+| 1.18M | **700** | 3 | 1.03 / 1.03 / 1.03 | 1.30 / 1.30 / 1.20 |
+| 1.18M | **1,000** (sqrt N = 1,088) | 5 | 1.00 / 1.00 / 1.00 | 1.18 / 1.18 / 1.12 |
+| 1.18M | **1,500** (the rule) | 5 | 1.00 / 1.00 / 1.03 | 1.08 / 1.08 / 1.06 |
+| 1.18M | 2,000 (today's rule) | 3 | 1.05 / 1.06 / 1.13 | 1.04 / 1.04 / 1.03 |
+| 1.18M | 3,000 | 3 | 1.19 / 1.16 / 1.26 | 1.00 / 1.00 / 1.00 |
+
+Bold marks the plateau: the sizes within about 5% of the best on the approximate queries. Against today's rule:
+
+| N | the rule / today's rule (1,500 / 2,000), approx at recall 0.9 / 0.95 / 0.99 | exact / threshold 0.0001 / threshold 0.01 |
+|---|---|---|
+| 0.1M | 0.98 / 0.94 / 0.91 | 1.02 / 1.03 / 1.03 |
+| 0.3M | 0.93 / 0.93 / 0.94 | 1.03 / 1.04 / 1.02 |
+| 1.18M | 0.95 / 0.94 / 0.90 | 1.03 / 1.04 / 1.03 |
+
+### What study C says about the rule
+
+**The square root holds on GloVe.** GloVe's plateau sits around sqrt(N) at every size:
+- **0.1M:** 200 to 300, with sqrt(N) at 316.
+- **0.3M:** 500 to 1,000, with sqrt(N) at 548.
+- **1.18M:** 700 to 1,500, with sqrt(N) at 1,088.
+
+With LAION's 1,000 to 1,500 at 0.96M, 2,000 to 2,356 at 4.82M and 2,356 to 3,000 at 9.65M, that is two datasets,
+six sizes and 100 to 512 dimensions on which the time-optimal S for approximate k-NN tracks sqrt(N). At 1.18M the
+rule's 1,500 is on the plateau. Everywhere on GloVe the rule beats today's 2,000 on approximate queries, by 2 to
+10%, for 2 to 4% on exact and threshold queries.
+
+**The floor of 1,500 does not hold for approximate queries.** Below about 1M rows, the best S keeps falling with
+sqrt(N). At 0.3M the rule's 1,500 is 9 to 13% off the best, just off the plateau. At 0.1M it is 31 to 52% off.
+
+**The floor is a choice between query types, not an optimum.** Exact and threshold queries want few large clusters
+at every size. At 0.1M, the approximate optimum (300) makes them 1.44 to 1.66 times slower than 3,000, while the
+rule's 1,500 costs them 2 to 7%. In absolute terms at 0.1M, 300 instead of 1,500 saves 0.03 ms per approximate query
+at recall 0.9 and 0.14 ms at 0.99, and adds 0.55 to 0.72 ms per exact or threshold query. The question is which
+query type the default should favour below 1M rows:
+
+| floor | approx, off the best (GloVe 0.1M / 0.3M; LAION 0.96M) | exact and threshold, off the fastest (same sizes) |
+|---|---|---|
+| none: S = sqrt(N) | on the plateau everywhere | 1.44 to 1.66 / 1.27 to 1.42; LAION 1.12 to 1.20 at 1,000 |
+| 1,000 | 1.22 to 1.33 / 1.02 to 1.04 (on the plateau); text 0.99 1.28, else 1.00 to 1.03 | 1.06 to 1.15 / 1.09 to 1.16; 1.12 to 1.20 |
+| 1,500 (the rule as it stands) | 1.31 to 1.52 / 1.09 to 1.13; 1.01 to 1.14 | 1.02 to 1.07 / 1.03 to 1.06; 1.06 to 1.12 |
+
+If I had to change one thing, I would lower the floor to 1,000: S = max(1,000, sqrt(N)). That keeps GloVe at 0.3M
+on its plateau. It is level with 1,500 at LAION 0.96M at recall 0.9 to 0.95, ahead on image queries at 0.99 and
+behind on text queries at 0.99. It costs exact and threshold queries 6 to 20% where the rule as it stands costs
+them 2 to 12%. Below about 0.3M, no floor serves both query types. Nothing in study C contradicts the sqrt(N) part
+above 1M; the test above 9.65M is still owed, now on a cosine dataset.
