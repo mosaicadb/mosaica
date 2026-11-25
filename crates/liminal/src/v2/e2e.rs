@@ -2401,7 +2401,8 @@ fn create_makes_the_index_the_steps_by_hand_make() {
 /// Constants for the approximate queries that do not depend on the machine (in the proportions LAION's measured ones
 /// have), for tests that compare runs.
 fn fixed_costs() -> adaptive::Measured {
-    adaptive::Measured { dir_us: 1.2, row_us: [0.047, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.014, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.3, rot_us: 0.0, kcl_us: 15.0, kcut_row_us: [0.014, 0.03, 0.05, 0.08], rcl_us: 10.0, rrow_us: 1.0 }
+    adaptive::Measured { dir_us: 1.2, row_us: [0.047, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.014, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.3, rot_us: 0.0, kcl_us: 15.0, kcut_row_us: [0.014, 0.03, 0.05, 0.08], rcl_us: 10.0, rrow_us: 1.0,
+                          prow_us: [0.047, 0.06, 0.08, 0.1], pkcl_us: 15.0, pkcut_row_us: [0.014, 0.03, 0.05, 0.08], share: 1.0 }
 }
 
 /// The approximate queries on `ix` with the constants timed on it, with `fixed_costs`, and with constants under which
@@ -3147,7 +3148,7 @@ fn the_approximate_queries_run_on_a_norm_sorted_index() {
 fn measured_constants_are_cached_and_read_again() {
     let f = fixture();
     let m = adaptive::measure(&f.ix).unwrap();
-    assert!(m.to_kv().lines().count() == 21 && adaptive::Measured::from_kv(&m.to_kv()).unwrap() == m);
+    assert!(m.to_kv().lines().count() == adaptive::NCONST && adaptive::Measured::from_kv(&m.to_kv()).unwrap() == m);
     assert!(m.check().is_ok(), "{m:?}");
     let d = tmp_dir("measured");
     let path = d.join(adaptive::COMPUTE_CACHE);
@@ -3189,7 +3190,8 @@ fn measured_constants_are_cached_and_read_again() {
     let (_, other) = build(dir, &BuildOptions { nusort: true, ..BuildOptions::default() }, &mut |_| {}).unwrap();
     assert_ne!(adaptive::compute_key(&other), key, "a norm-sorted build of the same fit");
     // the rule: direct exactly where dir + row v <= cut + cl + cut_row v, at visible share 1
-    let r = adaptive::Measured { dir_us: 1.0, row_us: [0.1, 0.2, 0.3, 0.4], cl_us: 6.5, cut_row_us: [0.04, 0.05, 0.06, 0.07], cut_us: 0.5, grp_us: 0.0, sig_us: 0.0, rot_us: 0.0, kcl_us: 6.5, kcut_row_us: [0.04, 0.05, 0.06, 0.07], rcl_us: 0.0, rrow_us: 0.0 };
+    let r = adaptive::Measured { dir_us: 1.0, row_us: [0.1, 0.2, 0.3, 0.4], cl_us: 6.5, cut_row_us: [0.04, 0.05, 0.06, 0.07], cut_us: 0.5, grp_us: 0.0, sig_us: 0.0, rot_us: 0.0, kcl_us: 6.5, kcut_row_us: [0.04, 0.05, 0.06, 0.07], rcl_us: 0.0, rrow_us: 0.0,
+                                 prow_us: [0.1, 0.2, 0.3, 0.4], pkcl_us: 6.5, pkcut_row_us: [0.04, 0.05, 0.06, 0.07], share: 1.0 };
     assert_eq!(r.rule(), Some((100, 0.0)));
     assert_eq!(adaptive::Measured { cut_row_us: [0.2; 4], ..r }.rule(), None);
 }
@@ -3560,6 +3562,57 @@ fn rotations_when_first_read_change_nothing() {
         }
     }
     assert!(skipped > 0 && reached > 0, "{skipped} queries set up groups and reached no randomised level, {reached} reached one");
+}
+
+/// The runtime switch `opts::MEASURE_PRICED` (`Adaptive::knn_with`; the tests run in parallel, so the switch is given,
+/// not set process-wide): with today's index path dear and the switched set's cheap (`Measured::priced`), the reader
+/// with the switch off never takes the index path, and with it on reads the first `Z_DIRECT` window clusters directly
+/// (today's prices read them directly: the order's and the stop's moments) and every later one on the index path; at
+/// psi infinite both are the exact query. With the switched set equal to today's the switch changes nothing (today's
+/// cheap index path: no direct read is added). With the switch off `knn_with` is `knn` as it was (the switch unset in
+/// the tests).
+#[test]
+fn the_priced_switch_keeps_the_first_direct_reads_and_prices_the_rest() {
+    let f = fixture();
+    let ix = &f.ix;
+    let cheap = cheap_index(fixed_costs());
+    // today's set dear, the switched set cheap (its group shared by many)
+    let m = adaptive::Measured { cl_us: 1e6, kcl_us: 1e6, grp_us: 1e6, pkcl_us: cheap.kcl_us, pkcut_row_us: cheap.kcut_row_us, share: 1e9, ..fixed_costs() };
+    let ad = adaptive::Adaptive::new(ix, m).unwrap();
+    // both sets cheap and equal
+    let same = adaptive::Measured { pkcl_us: cheap.kcl_us, pkcut_row_us: cheap.kcut_row_us, ..cheap };
+    assert_eq!(same.priced(), same);
+    let ads = adaptive::Adaptive::new(ix, same).unwrap();
+    assert_eq!(crate::v2::opts::get() & crate::v2::opts::MEASURE_PRICED, 0);
+    let mut longer = 0;
+    for (qi, q) in f.queries.iter().enumerate() {
+        for (sname, bm) in &f.sets {
+            let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+            for kk in [1, 10, 100] {
+                for psi in PSIS {
+                    let what = format!("query {qi}, set {sname}, k {kk}, psi {psi}");
+                    let (x, xi) = ad.knn_with(ix, q, kk, vis.as_ref(), psi, probe_plan(), false);
+                    let (y, yi) = ad.knn(ix, q, kk, vis.as_ref(), psi, probe_plan());
+                    assert_eq!((x.ents, xi.path, &xi.read, xi.index), (y.ents, yi.path, &yi.read, yi.index), "{what}: off is knn");
+                    assert_eq!(xi.index, 0, "{what}: the dear index path taken");
+                    let ((u, ui), (w, wi)) = (ads.knn_with(ix, q, kk, vis.as_ref(), psi, probe_plan(), false), ads.knn_with(ix, q, kk, vis.as_ref(), psi, probe_plan(), true));
+                    assert_eq!((u.ents, ui.path, &ui.read, ui.index, ui.direct), (w.ents, wi.path, &wi.read, wi.index, wi.direct), "{what}: equal sets apart");
+                    let (z, zi) = ad.knn_with(ix, q, kk, vis.as_ref(), psi, probe_plan(), true);
+                    if psi == f64::INFINITY {
+                        assert_eq!(z.ents, knn2(ix, q, kk, vis.as_ref(), probe_plan()).ents, "{what}: {}", zi.path);
+                        continue;
+                    }
+                    if zi.path != "probe" {
+                        continue;
+                    }
+                    assert_eq!(zi.direct, zi.read.len().min(adaptive::Z_DIRECT), "{what}: {zi:?}");
+                    assert_eq!(zi.index + zi.direct, zi.read.len(), "{what}");
+                    longer += (zi.read.len() > adaptive::Z_DIRECT) as usize;
+                }
+            }
+        }
+    }
+    assert!(longer > 10, "only {longer} runs read past the first direct clusters");
 }
 
 /// `m` with the index path and its groups cheap.

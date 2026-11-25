@@ -1,0 +1,22 @@
+[build2] fit loaded; anon 48 MB
+[build2] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[build2] query budget: N = 2097152 (2^21; 1183514 items), L = 2, eps = 1e-9, one side per event: ln(1/delta) = 35.9725
+[build2] randomised constants 39.5s (sub-Gaussian c = 8.482): [([15, 15, 47], 6.846, ConvexOrder), ([15, 15, 47, 47], 7.23, Certificate), ([15, 47], 6.545, ConvexOrder)]
+[build2] plans 41.2s; residual-stage distortion / tree [[1.11, 1.676, 3.358, 8.495], [1.197, 2.032, 4.817, 14.279], [1.483, 3.073, 8.217, 26.487]]; largest inverse defect 1.02e-12; rates g0 [[5.0, 4.0, 1.0, 0.0], [5.0, 4.0, 3.0, 2.0]]
+[build2] calibration sample 994165 items from 592 clusters
+[build2] calibrated 102.8s; anon 301 MB
+[build2] encoded 157.1s, with it the support table of 592 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 8.8 thread-seconds); anon 316 MB
+[build2] W2 forms: 3.3 thread-seconds of sums during the encoding, then 0.4s
+[build2] assembled 158.4s; anon 320 MB; x2 bound 4.958e-4; escapes: det norms 3886, |y| 4241, kappa 12364, tan 13023; code hash 837faa42c8c20d87
+[build2] saved to /home/user/liminal-data/idx/item3-glove_pc2000_s0/encoded; store hash 6e6db7d661338656
+[repack] occupancy thresholds by level [0.31, 0.28, 0.22, 0.21] (timed in 0.1s)
+[approx] measured constants dir_us=0.41 row_us_1=0.02398202973434389 row_us_4=0.032651958634078486 row_us_16=0.02542905090949311 row_us_64=0.014482772294454757 cl_us=6.11220866922168 cut_row_us_1=0.014395624487494029 cut_row_us_4=0.03745332890499498 cut_row_us_16=0.09328797659239764 cut_row_us_64=0.23199060646880415 cut_us=2.2230312499999996 grp_us=4.702 sig_us=0.38715625 rot_us=1.8139999999999998 kcl_us=4.94857933287949 kcut_row_us_1=0.006930537448433235 kcut_row_us_4=0.0171368579864194 kcut_row_us_16=0.04089802731307209 kcut_row_us_64=0.08954468071287439 rcl_us=9.46092483150374 rrow_us=0.4713701593456139 prow_us_1=0.024507784740097002 prow_us_4=0.05534128245920124 prow_us_16=0.07340879592499659 prow_us_64=0.09387962676211126 pkcl_us=11.174826012610582 pkcut_row_us_1=0.009086721832153626 pkcut_row_us_4=0.01893447500829049 pkcut_row_us_16=0.05315394069872382 pkcut_row_us_64=0.09346951602466191 share=1.8131416837782341: timed: no cache at /home/user/liminal-data/idx/item3-glove_pc2000_s0/compute-constants.txt; saved in /home/user/liminal-data/idx/item3-glove_pc2000_s0/compute-constants.txt, in 1.6s; the exact planner's rule from them: r_rows=827 r_kappa=0.000
+psi 3.5 off recall 0.8312 visited 10.0 direct 0.0 index 10.0 groups 6.9 batched 0.0 touched 23496 vectors 1625
+psi 3.5 on  recall 0.8286 visited 9.7 direct 0.2 index 9.5 groups 6.6 batched 0.0 touched 22987 vectors 1770
+psi 4 off recall 0.9351 visited 33.2 direct 0.1 index 33.1 groups 20.3 batched 0.0 touched 73835 vectors 1916
+psi 4 on  recall 0.9328 visited 31.9 direct 0.9 index 30.9 groups 18.9 batched 0.0 touched 71113 vectors 2638
+psi 4.5 off recall 0.9777 visited 91.9 direct 0.3 index 91.6 groups 49.9 batched 0.0 touched 196408 vectors 2391
+psi 4.5 on  recall 0.9772 visited 90.3 direct 3.4 index 86.9 groups 47.0 batched 0.0 touched 193289 vectors 5038
+psi 5 off recall 0.9906 visited 187.1 direct 0.5 index 186.5 groups 90.9 batched 0.0 touched 389748 vectors 3044
+psi 5 on  recall 0.9906 visited 186.7 direct 7.9 index 178.8 groups 86.4 batched 0.0 touched 389080 vectors 9083
+exact k-NN identical with the switch on and off (200 queries): True

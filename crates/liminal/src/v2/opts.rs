@@ -12,7 +12,7 @@
 //!
 //! | bit | constant         | item | meaning when set                                                         |
 //! |-----|------------------|------|--------------------------------------------------------------------------|
-//! | 0   | [`MEASURE_PRICED`] | 3  | path choice priced in place (`measure_once` with the width, shared group set-up) |
+//! | 0   | [`MEASURE_PRICED`] | 3  | approximate k-NN's path choice by `adaptive::Measured::priced` (reads timed as a query meets them, a group's set-up over its sharing), today's first `adaptive::Z_DIRECT` direct reads kept |
 //! | 1   | [`ONE_PRICE_STOP`] | 4  | the one-price stop                                                       |
 //! | 2   | [`CHEAP_OPEN`]     | 5  | the cheaper cluster open                                                 |
 //! | 3   | [`ROUTING_LEVEL`]  | 6  | a stored routing level over the centres                                  |
