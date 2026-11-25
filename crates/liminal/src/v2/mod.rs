@@ -43,8 +43,9 @@ pub struct BuildOptions {
     /// layout (`certify`; create only; 0: not certified, the build then uses the larger closed-form bounds).
     pub cert_time: f64,
     /// The support table's anchors (`fit::write_anchors`). None: `create` writes the default ones (`Anchors::default`)
-    /// and `rebuild` keeps the fit's anchors.npy as it is; given, `rebuild` builds with them and writes them into the
-    /// fit as it installs the index (never before, so a failed rebuild leaves the fit's anchors as they were).
+    /// and `rebuild` keeps the fit's anchors.npy as it is, except that a fit with none and more than `KK_MAX` clusters
+    /// takes the default ones; given (or taken so), `rebuild` builds with them and writes them into the fit as it
+    /// installs the index (never before, so a failed rebuild leaves the fit's anchors as they were).
     pub anchors: Option<Anchors>,
     /// The query profile, in place of the directory's profile.npy.
     pub profile: Option<String>,
@@ -188,6 +189,12 @@ impl Default for Anchors {
         Anchors { image: f.image, text: None, text_count: f.text_count }
     }
 }
+impl Anchors {
+    /// These anchors for the fit in `dir`, not written (`fit::make_anchors`: None when they are the centres).
+    fn make(&self, dir: &str, seed: u64) -> Result<Option<Vec<f64>>, String> {
+        crate::fit::make_anchors(dir, self.image, self.text.as_deref(), self.text_count, seed)
+    }
+}
 
 /// How a saved index is opened. Nothing here changes what is stored, so none of it is in the key.
 #[derive(Clone, Debug)]
@@ -230,7 +237,8 @@ pub const QUANTUM: usize = 16;
 /// Calibration: items per group (BuildOptions::cal_items' default), and the most clusters of a group they are spread over.
 pub const CAL_ITEMS: usize = 8192;
 pub const CAL_CLUSTERS: usize = 256;
-/// The most clusters a build takes without the fit's anchors.npy (it would then build a K x K support table).
+/// The most clusters a build gives one support-table anchor each (a K x K table). A fit with no anchors.npy and more
+/// clusters is built with the default anchors (`Anchors::default`).
 pub const KK_MAX: usize = 4096;
 
 // ---------------- the deterministic code ----------------
@@ -2472,10 +2480,10 @@ pub fn saved_dir(dir: &str) -> String {
 /// The fit's rows come from its Xs.npy (tools/fit.py), else from its partition through the fit's row order (`fit_dir`,
 /// fit::fit); an error when the partition does not hold them.
 fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, fit_dir: &str, dir: Option<&str>, log: &mut dyn FnMut(String)) -> Result<Index2, String> {
-    // without anchors.npy the table is K x K (K^2 x 8 bytes, and nc x K f32 per cluster in flight): refused past
-    // KK_MAX clusters, where a fixed set of anchors (fit::write_anchors) keeps it K x A
+    // anchors that are the centres make the table K x K (K^2 x 8 bytes, and nc x K f32 per cluster in flight): past
+    // KK_MAX clusters only anchors given as all the centres get here (`default_anchors` takes the others)
     if !o.nusort && p.anchors.is_empty() && p.meta.k > KK_MAX {
-        return Err(format!("the fit has {} clusters and no anchors.npy: a K x K support table would take {:.1} GB. Give it anchors (BuildOptions::anchors; liminal --v2 --index DIR --rebuild --anchors A [--text-anchors PROMPTS.npy])", p.meta.k, (p.meta.k * p.meta.k * 8) as f64 / 1e9));
+        return Err(format!("the anchors given are all {} centres: a K x K support table would take {:.1} GB. Give fewer anchors than clusters (BuildOptions::anchors; liminal --v2 --index DIR --rebuild --anchors A, A below {})", p.meta.k, (p.meta.k * p.meta.k * 8) as f64 / 1e9, p.meta.k));
     }
     let full = Full2::Real { rows: Default::default() };
     let mut lg = |s| log(format!("[build2] {s}"));
@@ -2530,7 +2538,8 @@ fn set_repack(ix: &mut Index2, log: &mut dyn FnMut(String)) {
 
 /// The fitted directory `dir` built into a queryable index in memory (codes, repack thresholds and, without the norm
 /// sort, the support table), with the parameters it was built from. Nothing is saved, and nothing is written into the
-/// fit: the anchors are the fit's (`o.anchors` given is an error; `rebuild` writes them).
+/// fit: the anchors are the fit's, or the default ones for a fit with none and more than `KK_MAX` clusters
+/// (`default_anchors`; `o.anchors` given is an error; `rebuild` writes them).
 pub fn build(dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result<(Params, Index2), String> {
     if o.anchors.is_some() {
         return Err("a build in memory writes nothing into the fit, so it takes the fit's anchors; give anchors to a rebuild (v2::rebuild), which writes them".into());
@@ -2539,6 +2548,7 @@ pub fn build(dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result
         crate::util::fix_mmap_threshold(1 << 20);
     }
     let (mut p, prof) = prepare(dir, o)?;
+    default_anchors(dir, &mut p, o, log)?;
     p.load_perm()?;
     let design_c = design_constants(&p, o, log);
     let mut ix = encode(&p, &prof, design_c.as_deref(), o, dir, None, log)?;
@@ -2658,7 +2668,8 @@ fn open_once(dir: &str, edir: &str, oo: &OpenOptions, log: &mut dyn FnMut(String
 
 /// Re-encode the fit in the index directory `dir` with `o` and save the index in `dir/encoded`, replacing the one
 /// saved there; returns it, with the parameters it was built from. `o.anchors`, when given, are made first
-/// (`fit::make_anchors`) and the index is built with them, but they are written into the fit (`fit::put_anchors`, each
+/// (`fit::make_anchors`) and the index is built with them, as it is with the default ones when the fit has no
+/// anchors.npy and more than `KK_MAX` clusters (`default_anchors`); either are written into the fit (`fit::put_anchors`, each
 /// file through a new one renamed over it, so a `cp -al` copy's other directory keeps its own) only as the index is
 /// installed, under both locks: a rebuild that fails, or one still running, leaves the fit's anchors and its saved
 /// index as they were, and openable. The options that make the fit (cluster size, groups, basis, ...) are `create`'s
@@ -2667,11 +2678,21 @@ fn open_once(dir: &str, edir: &str, oo: &OpenOptions, log: &mut dyn FnMut(String
 /// directory of its own beside the index and swaps it into place once complete and synced (`store::install`). An
 /// error when the fit's vectors cannot be read.
 pub fn rebuild(dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result<(Params, Index2), String> {
-    let anchors = match &o.anchors {
-        Some(a) => Some(crate::fit::make_anchors(dir, a.image, a.text.as_deref(), a.text_count, o.seed)?),
-        None => None,
-    };
+    let anchors = o.anchors.as_ref().map(|a| a.make(dir, o.seed)).transpose()?;
     rebuild_with(dir, &saved_dir(dir), o, anchors, log)
+}
+
+/// For a fit in `dir` with no anchors.npy (`p.anchors` empty) and more than `KK_MAX` clusters, built with the support
+/// table: the default anchors (`Anchors::default`), set into `p` and returned for a rebuild to write into the fit.
+/// None, and `p` as it was, otherwise.
+fn default_anchors(dir: &str, p: &mut Params, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result<Option<Option<Vec<f64>>>, String> {
+    if o.nusort || !p.anchors.is_empty() || p.meta.k <= KK_MAX {
+        return Ok(None);
+    }
+    let a = Anchors::default().make(dir, o.seed)?;
+    p.anchors = a.clone().unwrap_or_default();
+    log(format!("[build2] the fit has {} clusters and no anchors.npy: building with the default anchors, {} of them", p.meta.k, p.anchors.len() / p.meta.n));
+    Ok(Some(a))
 }
 
 /// `rebuild` of the fit in `dir` into `edir` (the tests keep a fit read-only and save beside it); `o.anchors` is not
@@ -2681,7 +2702,8 @@ pub(crate) fn rebuild_in(dir: &str, edir: &str, o: &BuildOptions, log: &mut dyn 
     rebuild_with(dir, edir, o, None, log)
 }
 
-/// `rebuild_in`, built with `anchors` (from `fit::make_anchors`) when given, which are written into the fit at install.
+/// `rebuild_in`, built with `anchors` (from `fit::make_anchors`) when given, else as `default_anchors` decides; the
+/// anchors it builds with are written into the fit at install.
 fn rebuild_with(dir: &str, edir: &str, o: &BuildOptions, anchors: Option<Option<Vec<f64>>>, log: &mut dyn FnMut(String)) -> Result<(Params, Index2), String> {
     if o.tune_malloc {
         crate::util::fix_mmap_threshold(1 << 20);
@@ -2697,6 +2719,10 @@ fn rebuild_with(dir: &str, edir: &str, o: &BuildOptions, anchors: Option<Option<
     // the fit is read under the lock: a rebuild waited for may have written new anchors into it
     let (lock, _) = store::Lock::take(&parent, &mut |s| log(format!("[build2] {s}")));
     let (mut p, prof) = prepare_with(dir, o, anchors.as_ref())?;
+    let anchors = match anchors {
+        None => default_anchors(dir, &mut p, o, log)?,
+        given => given,
+    };
     // perm.npy's identity before its rows are read, as the vectors file's
     let perm_id = store::XsId::of(&p.perm_path).map_err(|e| format!("{e}; a rebuild reads the fit's perm.npy"))?;
     p.load_perm()?;
