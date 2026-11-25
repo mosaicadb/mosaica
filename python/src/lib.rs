@@ -8,7 +8,7 @@ use liminal::index::Params;
 use std::sync::atomic::Ordering::Relaxed;
 use liminal::v2::adaptive::{measured_constants, Adaptive, AdaptiveInfo, PSI};
 use liminal::v2::q::{disk_constants, knn2, knn2_fast, prep2, query_ok, threshold2, threshold_ok, to_bitmap2, Approx, KnnOut2, Opts2, Plan, PlanMode, Vis2};
-use liminal::v2::{disk, open, rebuild, saved_options, BuildOptions, Full2, Index2, OpenOptions};
+use liminal::v2::{disk, open, saved_options, BuildOptions, Full2, Index2, OpenOptions};
 
 #[pyclass(module = "pyliminal")]
 struct Index {
@@ -81,15 +81,18 @@ impl Index {
     /// `dontcache_min` (bytes; None: never) reads extents from that size up to `direct_min` with RWF_DONTCACHE.
     /// `priced` overrides whether the planner prices the reads. Without `full_file` an opened index reads its vectors
     /// through the saved index's own mapping (normal advice, not priced).
+    /// `rebuild`: when False, an index that is missing, saved with other options or stale (another fit or another build of
+    /// the library) is an error instead of being re-encoded in place (the benchmark harness opens shared indexes so).
     /// `rule`: the exact planner's rule in rows in memory, "fixed" (`Plan::default`'s R0 and kappa) or "measured"
     /// (from this machine's measured constants, `adaptive::Measured::rule` at the index's typical cluster size).
     #[new]
     #[pyo3(signature = (dir, core=None, plan="auto", dlv=None, ddec=None, full_file=None, advice="random",
-                        read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, rule="fixed"))]
+                        read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, rule="fixed",
+                        rebuild=true))]
     #[allow(clippy::too_many_arguments)]
     fn new(py: Python<'_>, dir: String, core: Option<usize>, plan: &str, dlv: Option<Vec<usize>>, ddec: Option<u32>,
            full_file: Option<String>, advice: &str, read: &str, willneed: bool, direct_min: Option<usize>, dontcache_min: Option<usize>,
-           priced: Option<bool>, rule: &str) -> PyResult<Index> {
+           priced: Option<bool>, rule: &str, rebuild: bool) -> PyResult<Index> {
         if rule != "fixed" && rule != "measured" {
             return Err(PyValueError::new_err(format!("rule is fixed or measured, not {rule:?}")));
         }
@@ -114,7 +117,9 @@ impl Index {
             let same = saved_options(&dir).is_ok_and(|s| s.encoding_json() == o.encoding_json());
             let (p, mut ix) = match same.then(|| open(&dir, &OpenOptions::default(), &mut log)) {
                 Some(Ok(x)) => x,
-                _ => rebuild(&dir, &o, &mut log).map_err(PyValueError::new_err)?,
+                Some(Err(e)) if !rebuild => return Err(PyValueError::new_err(format!("rebuild=False and the index cannot be opened as saved: {e}"))),
+                None if !rebuild => return Err(PyValueError::new_err(format!("rebuild=False and no index with these options is saved in {dir}"))),
+                _ => liminal::v2::rebuild(&dir, &o, &mut log).map_err(PyValueError::new_err)?,
             };
             let mut plan = Plan { mode, ddec, ..Plan::default() };
             plan.check(&ix).map_err(PyValueError::new_err)?;
@@ -231,6 +236,11 @@ impl Index {
         d.set_item("touched", st.touched)?;
         d.set_item("full_reads", st.full_reads)?;
         d.set_item("clusters_open", st.clusters_open)?;
+        // rows entering each level (the last entry: full vectors) and blocks processed per level (`Stats::enter`,
+        // `Stats::blocks`), and the groups the reader set up (`Stats::groups`)
+        d.set_item("enter", st.enter.clone())?;
+        d.set_item("blocks", st.blocks.clone())?;
+        d.set_item("st_groups", st.groups)?;
         d.set_item("ms", ms)?;
         Ok(d)
     }
@@ -457,6 +467,13 @@ fn set_opts(mask: u64) {
     liminal::v2::opts::set(mask)
 }
 
+/// The library's source fingerprint (`v2::store::LIB_FINGERPRINT`): a saved index opens only under the build that
+/// saved it.
+#[pyfunction]
+fn lib_fingerprint() -> &'static str {
+    liminal::v2::store::LIB_FINGERPRINT
+}
+
 /// The process-global runtime switch mask (`liminal::v2::opts`).
 #[pyfunction]
 fn get_opts() -> u64 {
@@ -468,5 +485,6 @@ fn pyliminal(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Index>()?;
     m.add_function(wrap_pyfunction!(set_opts, m)?)?;
     m.add_function(wrap_pyfunction!(get_opts, m)?)?;
+    m.add_function(wrap_pyfunction!(lib_fingerprint, m)?)?;
     Ok(())
 }
