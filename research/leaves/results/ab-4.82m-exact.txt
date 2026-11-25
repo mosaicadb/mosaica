@@ -1,0 +1,16 @@
+laion-p10-5m pc4000 fit_s 287.993482288
+[01:35:55] vx-pc4000: 4 items differ from the streaming truth in exact k-NN; 0 beyond the rounding allowance (scale_diffs.csv)
+[01:35:55] vx-pc4000 on laion-p10-5m: holds 6.75 GiB after the queries
+[01:35:55] vx-pc4000 on laion-p10-5m: done; peak RSS 11.69 GiB
+[01:38:25] vx-pc4000-leaves: 4 items differ from the streaming truth in exact k-NN; 0 beyond the rounding allowance (scale_diffs.csv)
+[01:38:25] vx-pc4000-leaves on laion-p10-5m: holds 7.43 GiB after the queries
+[01:38:25] vx-pc4000-leaves on laion-p10-5m: done; peak RSS 12.15 GiB
+vx-pc4000 round 1 text: ms 109.03 seed 0.49 sweep 107.71 sel 0.73 touched 4825967 full 6743 past_l0 4612205 open 1206.0 (1206 clusters, 1206 units)
+vx-pc4000 round 1 image: ms 35.15 seed 0.46 sweep 34.39 sel 0.18 touched 3482865 full 577 past_l0 931694 open 1169.8 (1206 clusters, 1206 units)
+vx-pc4000-leaves round 1 text: ms 109.16 seed 0.49 sweep 107.87 sel 0.72 touched 4825967 full 6743 past_l0 4612205 open 1206.0 (1206 clusters, 2468 units)
+vx-pc4000-leaves round 1 image: ms 36.83 seed 0.47 sweep 36.06 sel 0.19 touched 3482535 full 577 past_l0 931694 open 1169.8 (1206 clusters, 2468 units)
+vx-pc4000 round 2 text: ms 109.48 seed 0.50 sweep 108.07 sel 0.74 touched 4825967 full 6743 past_l0 4612205 open 1206.0 (1206 clusters, 1206 units)
+vx-pc4000 round 2 image: ms 34.50 seed 0.47 sweep 33.71 sel 0.18 touched 3482865 full 577 past_l0 931694 open 1169.8 (1206 clusters, 1206 units)
+vx-pc4000-leaves round 2 text: ms 109.51 seed 0.49 sweep 108.22 sel 0.76 touched 4825967 full 6743 past_l0 4612205 open 1206.0 (1206 clusters, 2468 units)
+vx-pc4000-leaves round 2 image: ms 37.42 seed 0.48 sweep 36.76 sel 0.20 touched 3482535 full 577 past_l0 931694 open 1169.8 (1206 clusters, 2468 units)
+[ab5m] done;   36G free

@@ -1,0 +1,12 @@
+approx text 0.9: 0.957 1.043 1.020 gm 1.006
+approx text 0.95: 0.982 1.019 1.012 gm 1.004
+approx text 0.99: 0.932 0.972 0.999 gm 0.967
+approx image 0.9: 1.022 1.047 1.032 gm 1.034
+approx image 0.95: 1.002 1.058 1.044 gm 1.034
+approx image 0.99: 0.980 1.043 1.008 gm 1.010
+exact {"k":10} text: 0.964 0.984 0.996 gm 0.981
+exact {"k":10} image: 1.004 1.055 1.007 gm 1.022
+threshold {"share":0.0001} text: 0.949 0.994 0.977 gm 0.973
+threshold {"share":0.0001} image: 0.989 1.005 0.986 gm 0.993
+threshold {"share":0.01} text: 0.949 0.974 0.975 gm 0.966
+threshold {"share":0.01} image: 0.957 0.982 0.975 gm 0.971

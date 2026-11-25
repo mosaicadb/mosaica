@@ -1,0 +1,34 @@
+
+## laion-p10-500k
+
+Approximate k-NN, k = 10: ms at mean recall 0.9 / 0.95 / 0.99, interpolated (fastest grid point in brackets); ratio to vx-pc2000.
+
+| filter | queries | vx-pc2000 | vx-pc16000-leaves |
+|---|---|---|---|
+| none | text | 0.258 / 0.466 / 1.65 | 0.406 (1.57) / 0.871 (1.87) / 2.67 (1.62) |
+| none | image | 0.141 / 0.192 / 0.545 | 0.181 (1.28) / 0.279 (1.45) / 0.525 (0.96) |
+
+Recall at each psi (mean), text/image or all:
+
+- none text vx-pc2000: 1.5:0.504/0.104, 1.75:0.511/0.103, 2:0.521/0.107, 2.5:0.580/0.114, 3:0.709/0.128, 3.5:0.807/0.168, 4:0.881/0.223, 4.5:0.928/0.321, 5:0.965/0.601, 5.5:0.983/1.27, 6:0.996/2.07, 7:1.000/4.81, 8:1.000/8.09, 9:1.000/11.7
+- none text vx-pc16000-leaves: 1.5:0.429/0.104, 1.75:0.432/0.106, 2:0.442/0.108, 2.5:0.511/0.114, 3:0.602/0.127, 3.5:0.720/0.163, 4:0.824/0.222, 4.5:0.887/0.345, 5:0.936/0.638, 5.5:0.966/1.24, 6:0.988/2.32, 7:0.998/4.67, 8:1.000/7.75, 9:1.000/11.1
+- none image vx-pc2000: 1.5:0.590/0.0842, 1.75:0.591/0.0858, 2:0.593/0.0891, 2.5:0.640/0.0983, 3:0.745/0.108, 3.5:0.839/0.12, 4:0.911/0.146, 4.5:0.947/0.185, 5:0.961/0.221, 5.5:0.977/0.314, 6:0.982/0.379, 7:0.994/0.653, 8:0.997/1.13, 9:1.000/1.81
+- none image vx-pc16000-leaves: 1.5:0.590/0.0829, 1.75:0.590/0.0869, 2:0.600/0.0894, 2.5:0.617/0.0927, 3:0.675/0.101, 3.5:0.751/0.114, 4:0.823/0.134, 4.5:0.877/0.161, 5:0.917/0.198, 5.5:0.938/0.256, 6:0.972/0.326, 7:0.990/0.525, 8:0.995/0.955, 9:0.999/1.65
+
+Exact k-NN (k 10) and threshold, median ms; ratio to vx-pc2000.
+
+| type | param | filter | queries | vx-pc2000 | vx-pc16000-leaves |
+|---|---|---|---|---|---|
+| exact | {"k":10} | none | text | 12.3 | 14.1 (1.15) |
+| exact | {"k":10} | none | image | 5.03 | 6.55 (1.30) |
+| threshold | {"share":0.0001} | none | text | 11.8 | 11.4 (0.97) |
+| threshold | {"share":0.01} | none | text | 17.6 | 16.9 (0.96) |
+| threshold | {"share":0.0001} | none | image | 5.63 | 5.86 (1.04) |
+| threshold | {"share":0.01} | none | image | 12.1 | 11.4 (0.94) |
+
+Builds:
+
+| arm | status | build_s | index_gib | peak_rss_gib | detail |
+|---|---|---|---|---|---|
+| vx-pc2000 | ok | 12.3 | 1.065 | 1.56 | {"fit_from": "/home/joe/code/liminal-leaves-env/data/fit-pc2000/laion-p10-500k", "encode_s": 12.3, "clusters": 241, "units": 241, "rss_after_build_gib": 1.01, "anon_after_build_gib": 0.4, "held_after_build_gib": 1.0, "held_after_queries_gib": 1.0} |
+| vx-pc16000-leaves | ok | 14.4 | 1.059 | 3.03 | {"fit_from": "/home/joe/code/liminal-leaves-env/data/fit-pc16000/laion-p10-500k", "encode_s": 14.4, "clusters": 30, "units": 242, "rss_after_build_gib": 1.18, "anon_after_build_gib": 0.58, "held_after_build_gib": 1.17, "held_after_queries_gib": 1.18} |
