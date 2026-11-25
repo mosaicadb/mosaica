@@ -26,6 +26,12 @@ LW=/home/user/liminal/theory/program/less-work/impl/bench/lw.py
 D=/home/user/liminal-data
 DATA=${DATA:-laion5m}
 B10="python3 -I $H/b10.py"
+# the library build used (PLAN.md A): a snapshot of the branch head built outside the repository, its CLI and fit.py,
+# and its pyliminal in a venv of this check's own (the system pyliminal stays the main build of the baseline indexes)
+SRC=${SRC:-$(cat $D/work/laion10m/SRC)}
+CLI=${CLI:-$SRC/target/release/liminal}
+FIT=${FIT:-$SRC/crates/liminal/tools/fit.py}
+PY=${PY:-$D/venv/laion5m/bin/python}
 
 need() {  # need GB WHAT
     local free
@@ -43,10 +49,10 @@ case "$stage" in
     if [ "$DATA" = laion10m ]; then need 13 prep; $D/heavy python3 -I $H/prep10m.py --fractions 1.0 --names laion10m
     else need 8 prep; $D/heavy python3 -I $H/prep10m.py --fractions 0.5 --names laion5m; fi ;;
   fpcheck)
-    $B10 fpcheck --data "$DATA" ;;
+    $B10 fpcheck --data "$DATA" --cli "$CLI" --fit "$FIT" --python "$PY" ;;
   fit)
     need $((GB_X + 2)) "fit $1"
-    $B10 fit --groups "$1" --data "$DATA" --name "$(name "$1")" --check-from "$D/prep/$DATA/corpus.npy" ${2:-} ;;
+    $B10 fit --groups "$1" --data "$DATA" --name "$(name "$1")" --fit "$FIT" --check-from "$D/prep/$DATA/corpus.npy" ${2:-} ;;
   reorder)
     python3 -I $H/reorder.py "$D/idx/$(name "$1")" "$D/idx/$(name "$2")" "$D/idx/${DATA}_g${1}o${2}_s0" ;;
   xs)
@@ -58,30 +64,30 @@ case "$stage" in
   encode)
     if [ -n "${2:-}" ]; then
       need $((GB_CODES + 2)) "encode $1 sharing the vectors of $2"
-      $B10 encode "$(name "$1")" --share-with "$(name "$2")"
+      $B10 encode "$(name "$1")" --cli "$CLI" --share-with "$(name "$2")"
     else
       need $((GB_IX + 2)) "encode $1"
-      $B10 encode "$(name "$1")"
+      $B10 encode "$(name "$1")" --cli "$CLI"
     fi
     # the codes into the page cache before the first open times the cost constants (not the stored vectors)
     cat $D/idx/$(name "$1")/encoded/{code,scal}*.bin > /dev/null ;;
   sum)
     $B10 sum "$(name "$1")" ;;
   counts)
-    python3 $LW counts "$(name "$1")" ;;
+    python3 $LW counts "$(name "$1")@$PY" ;;
   drop)
     ix=$D/idx/$(name "$1")
     rm -rf "$ix/encoded" "$ix/encoded.lock" "$ix/encoded.install.lock" "$ix/compute-constants.txt" "$ix/build.json" "$ix/vectors.b2"
     echo "[run10m] dropped the index of $ix (fit files kept)" ;;
   selftest)
-    python3 $LW time "$(name "$1")" "$(name "$1")" --out "${DATA}_selftest_g$1" --passes 5 --tol 0.2 --max-redo 6
+    python3 $LW time "$(name "$1")@$PY" "$(name "$1")@$PY" --out "${DATA}_selftest_g$1" --passes 5 --tol 0.2 --max-redo 6
     python3 -I $H/resident.py "$(name "$1")" ;;
   time)
-    arms=(); for g in "$@"; do arms+=("$(name "$g")"); done
+    arms=(); for g in "$@"; do arms+=("$(name "$g")@$PY"); done
     out="${DATA}_groups_$(IFS=-; echo "$*")"
     if [ "${WARM:-0}" = 1 ]; then python3 -I $H/time10m.py time "${arms[@]}" --out "$out" --passes 5
     else python3 $LW time "${arms[@]}" --out "$out" --passes 5 --tol 0.2 --max-redo 6; fi
-    python3 -I $H/resident.py "${arms[@]}" ;;
+    python3 -I $H/resident.py "${arms[@]%@*}" ;;
   status)
     $B10 status; df -h "$D" ;;
   *) echo "unknown stage $stage"; exit 2 ;;

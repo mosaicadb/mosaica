@@ -28,6 +28,7 @@
 import argparse
 import json
 import os
+import resource
 import shutil
 import subprocess
 import sys
@@ -45,6 +46,7 @@ HEAVY = f"{DATA}/heavy"
 FIT = f"{REPO}/crates/liminal/tools/fit.py"
 CLI = f"{REPO}/target/release/liminal"
 CHUNK = 262_144
+LAST = {}
 
 
 def log(*a):
@@ -73,6 +75,8 @@ def heavy(args, logf=None):
     r = subprocess.run([HEAVY] + args, stdout=fh or None, stderr=subprocess.STDOUT if fh else None)
     if fh:
         fh.close()
+    # peak resident set of the largest finished descendant so far (KB; includes mapped file pages)
+    LAST["maxrss_gb"] = round(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1e6, 2)
     return r.returncode
 
 
@@ -155,7 +159,7 @@ def cmd_fit(a):
     fit_s = time.time() - t0
     m = json.load(open(os.path.join(d, "meta.json")))
     info = dict(data=a.data, pc="by-n", groups=str(a.groups), seed=a.seed, fit_seed=1000 + a.seed, K=m["K"], G=m["G"], N=m["N"],
-                n=m["n"], query_sample=qs, fit=a.fit, fit_s=round(fit_s, 1),
+                n=m["n"], query_sample=qs, fit=a.fit, fit_s=round(fit_s, 1), fit_maxrss_gb=LAST.get("maxrss_gb"),
                 git=subprocess.run(["git", "-C", REPO, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip())
     if a.check_from:  # the regeneration this plan relies on, checked on 100,000 rows of this fit before Xs.npy goes
         xs = np.load(os.path.join(d, "Xs.npy"), mmap_mode="r")
@@ -259,6 +263,7 @@ def cmd_encode(a):
         sys.exit(f"rebuild failed: {d}/rebuild.log" + (f"; the shared vectors were removed from {shared}: restore each "
                                                          f"with b10.py vectors NAME --from {d}" if shared else ""))
     enc_s = time.time() - t0
+    enc_rss = LAST.get("maxrss_gb")
     xs = os.path.join(d, "Xs.npy")
     xb = os.path.getsize(xs)
     if shared:
@@ -276,7 +281,7 @@ def cmd_encode(a):
     for f in sorted(os.listdir(os.path.join(d, "encoded"))):
         files[f] = os.path.getsize(os.path.join(d, "encoded", f))
     lib = json.load(open(os.path.join(d, "encoded", "index.json"))).get("lib")
-    info = dict(fi, lib=lib, cli=a.cli, encode_s=round(enc_s, 1), index_bytes=sum(files.values()), files=files,
+    info = dict(fi, lib=lib, cli=a.cli, encode_s=round(enc_s, 1), encode_maxrss_gb=enc_rss, index_bytes=sum(files.values()), files=files,
                 xs_bytes_removed=0 if a.keep_xs else xb, note="times: this machine, build on cores 0-2 with 3 threads (heavy); "
                 "encode with --no-approx (the CLI's 1,000 dial pseudo-queries are not part of the saved index)")
     json.dump(info, open(os.path.join(d, "build.json"), "w"), indent=1)
