@@ -54,6 +54,13 @@ glove|yahoo|laion, hence `b10.py`).
 | truth_q_text/image.npz, truth_qtrain_text.npz (first 2,000), truth_qtrain_image.npz | exact top 100: ids int32, scores f32 | 4 MB |
 | query_ids.npz, meta.json | source rows of every query; kinds, train, provenance | – |
 
+**Nested 4.82M** (`--nested 0.5:laion5m`, run with the 9.65M prep): the same pass keeps a second top 100 over the
+rows of `laion-p10-5m` (prep_scale's rule at f = 0.5) and writes `prep/laion5m/` with the same queries, its own truth
+(ids in its own numbering) and `rows.npy` (its 4,823,354 rows of laion10m's corpus.npy, ascending), but no corpus:
+`prep10m.py --slice laion5m` checks the disk (4.94 GB) and `--slice laion5m --write` copies the rows out, no
+download. Test (`--test --nested x`: 1% inside 2% of part 0): rows equal the 1% rule's, slice = big[rows], nested
+truth exact [checked].
+
 The query selections are the size suite's with larger counts, so the leaves study's 100 text and 100 image queries
 are a subset of these 1,000 + 1,000.
 
@@ -220,8 +227,8 @@ measured].
   slots have ~0 major faults and the A/A' ratios are within 0.98–1.02. If text slots at 0.95/0.99 fault: time text
   with `--nq 500` or `300` (the working set scales with the queries; resolution drops to ~7–10%), or time image at
   9.65M and text at 4.82M.
-- **Fallback, 4.82M** (`laion-p10-5m`, the leaves study's middle size): `DATA=laion5m`, `prep10m.py --fractions 0.5
-  --names laion5m`; N 4,823,354, 2,196 rows a cluster, K 2,196, G by-n 37; corpus 4.94 GB, index ~6.4 GB (4.94 + 1.5).
+- **Fallback, 4.82M** (`laion-p10-5m`, the leaves study's middle size): `DATA=laion5m`; truth made with the 9.65M
+  prep, corpus by `prep10m.py --slice laion5m --write` (the corpus of laion10m must still be on disk); N 4,823,354, 2,196 rows a cluster, K 2,196, G by-n 37; corpus 4.94 GB, index ~6.4 GB (4.94 + 1.5).
   Arms with the same rows a group as 10M's 74 / 38 / 20: **37 / 19 / 10**. Two native arms 12.9 GB mapped, three
   sharing vectors 9.4 GB: resident together. Disk: 17.8 GB peak for two native arms, 14.4 GB peak / 9.4 GB at rest
   for three shared.

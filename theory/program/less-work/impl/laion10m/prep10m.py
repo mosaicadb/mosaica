@@ -116,15 +116,30 @@ def main():
     ap.add_argument("--names", default="laion10m", help="prep directory name per fraction")
     ap.add_argument("--out", default=f"{DATA}/prep")
     ap.add_argument("--dl", default=DL)
+    ap.add_argument("--nested", default="", help="FRACTION:NAME[,...]: sizes nested in the first whose truth is computed in "
+                                                 "the same pass without writing a corpus; NAME/rows.npy lists their rows of "
+                                                 "the first size's corpus.npy (slice it with --slice NAME)")
+    ap.add_argument("--slice", default="", help="NAME: write NAME/corpus.npy as the rows NAME/rows.npy of its parent's "
+                                                "corpus.npy (checks the disk; writes only with --write)")
+    ap.add_argument("--write", action="store_true")
     ap.add_argument("--test", default="", help="light test into this root: part 0 only, 2%% of its rows, image queries "
                                                "from part 0's rows outside that 2%%, 50 queries a kind, no download")
     a = ap.parse_args()
+    if a.slice:
+        return slice_corpus(os.path.join(a.out, a.slice), a.write)
     fr = [float(x) for x in a.fractions.split(",")]
     names = a.names.split(",")
     parts, image_part, nq, learn, ttrain, out = PARTS, IMAGE_PART, NQ, dict(LEARN), dict(TRUTH_TRAIN), a.out
     if a.test:
         fr, names, parts, image_part, nq, out = [0.02], ["laion-test"], 1, 0, 50, a.test
         learn, ttrain = dict(text=500, image=100), dict(text=100, image=100)
+        a.nested = a.nested and "0.01:laion-test-half"
+    write = [True] * len(fr)
+    for x in filter(None, a.nested.split(",")):
+        f, nm = x.split(":")
+        fr.append(float(f))
+        names.append(nm)
+        write.append(False)
     assert len(fr) == len(names) and fr == sorted(fr, reverse=True), (fr, names)
     dirs = [os.path.join(out, nm) for nm in names]
     if all(os.path.exists(os.path.join(d, "meta.json")) for d in dirs):
@@ -141,7 +156,7 @@ def main():
         counts.append(shape[0])
     take = [[int(round(f * c)) for c in counts] for f in fr]
     N = [sum(t) for t in take]
-    need = sum(n * D * 2 for n in N) + (0 if a.test else 1.1e9)
+    need = sum(n * D * 2 for n, w in zip(N, write) if w) + (0 if a.test else 1.1e9)
     os.makedirs(out, exist_ok=True)
     free = shutil.disk_usage(out).free
     log(f"population: {parts} parts, {sum(counts)} rows; sizes {dict(zip(names, N))}; disk needed {need / 1e9:.1f} GB, "
@@ -176,10 +191,11 @@ def main():
     Q32 = np.concatenate([Q[k][:m] for k, m in tq]).astype(np.float32)
     log("queries:", {k: v.shape for k, v in Q.items()}, "truth for", Q32.shape[0])
 
-    outs, tops, offs = [], [], []
-    for d, n in zip(dirs, N):
+    outs, tops, offs, rowids = [], [], [], [[] for _ in fr]
+    for d, n, w in zip(dirs, N, write):
         os.makedirs(d, exist_ok=True)
-        outs.append(np.lib.format.open_memmap(os.path.join(d, "corpus.npy.part"), mode="w+", dtype=np.float16, shape=(n, D)))
+        outs.append(np.lib.format.open_memmap(os.path.join(d, "corpus.npy.part"), mode="w+", dtype=np.float16, shape=(n, D))
+                    if w else None)
         tops.append(Top(len(Q32)))
         offs.append(0)
     for i in range(parts):
@@ -197,11 +213,16 @@ def main():
             X /= np.maximum(np.linalg.norm(X, axis=1, keepdims=True), 1e-12)
             X16 = X.astype(np.float16)                      # corpus.npy (prep_scale's values)
             sims = Q32 @ T(X16).astype(np.float32).T        # on the values the index stores
+            keep0 = rank[r] < take[0][i]
+            pos0 = offs[0] + np.cumsum(keep0) - 1      # a row's place in the first size's corpus
             for s in range(len(fr)):
                 keep = rank[r] < take[s][i]
                 m = int(keep.sum())
                 if m:
-                    outs[s][offs[s]:offs[s] + m] = X16[keep]
+                    if outs[s] is not None:
+                        outs[s][offs[s]:offs[s] + m] = X16[keep]
+                    else:
+                        rowids[s].append(pos0[keep])
                     tops[s].add(sims[:, keep], offs[s] + np.arange(m))
                     offs[s] += m
         del A
@@ -211,9 +232,12 @@ def main():
 
     for s, (d, nm) in enumerate(zip(dirs, names)):
         assert offs[s] == N[s]
-        outs[s].flush()
-        outs[s] = None
-        os.replace(os.path.join(d, "corpus.npy.part"), os.path.join(d, "corpus.npy"))
+        if outs[s] is not None:
+            outs[s].flush()
+            outs[s] = None
+            os.replace(os.path.join(d, "corpus.npy.part"), os.path.join(d, "corpus.npy"))
+        else:
+            np.save(os.path.join(d, "rows.npy"), np.concatenate(rowids[s]).astype(np.int64))
         I, S = tops[s].final()
         o = 0
         for k, m in tq:
@@ -234,10 +258,37 @@ def main():
                   "renormalised f16 rows (the values the encoded index stores); ties by id",
             source="LAION-400M img_emb / text_emb (bench/datasets.py LAION_URL)",
             prep=f"theory/program/less-work/impl/laion10m/prep10m.py, {time.strftime('%Y-%m-%d')}")
+        if not write[s]:
+            meta["corpus"] = (f"not written: rows.npy lists this size's rows of {names[0]}/corpus.npy (ascending; row j of "
+                              f"this corpus is row rows[j] there); write it with prep10m.py --slice {nm} --write")
+            meta["slice_of"] = names[0]
         with open(os.path.join(d, "meta.json"), "w") as f:
             json.dump(meta, f, indent=1)
         log(f"{nm}: N {N[s]} prepared in {d}")
     log(f"done in {time.time() - t0:.0f} s")
+
+
+def slice_corpus(d, write):
+    """NAME/corpus.npy = rows NAME/rows.npy of the parent's corpus.npy (f16 rows copied as they are)."""
+    meta = json.load(open(os.path.join(d, "meta.json")))
+    src = os.path.join(os.path.dirname(d), meta["slice_of"], "corpus.npy")
+    rows = np.load(os.path.join(d, "rows.npy"))
+    need = len(rows) * D * 2
+    free = shutil.disk_usage(d).free
+    log(f"{d}/corpus.npy: {len(rows)} rows of {src}, {need / 1e9:.2f} GB; free {free / 1e9:.1f} GB"
+        + ("" if write else " (not written: --write)"))
+    if not write:
+        return
+    if free < need + 2e9:
+        sys.exit("not enough free disk")
+    X = np.load(src, mmap_mode="r")
+    out = np.lib.format.open_memmap(os.path.join(d, "corpus.npy.part"), mode="w+", dtype=np.float16, shape=(len(rows), D))
+    for i in range(0, len(rows), 262_144):
+        out[i:i + 262_144] = X[rows[i:i + 262_144]]
+    out.flush()
+    del out
+    os.replace(os.path.join(d, "corpus.npy.part"), os.path.join(d, "corpus.npy"))
+    log("written")
 
 
 if __name__ == "__main__":
