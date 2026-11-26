@@ -7,8 +7,8 @@ LOG=/home/user/liminal-data/work/item4/run_$2.log
 (
   set -e
   cd "$HERE"
-  OPENBLAS_NUM_THREADS=3 OMP_NUM_THREADS=3 flock -s /home/user/liminal-data/BUILD.lock taskset -c 0-2 $PY export.py $1 $2 2>&1 | grep -v '^\[open\]\|^\[repack\]\|^\[approx\]'
-  OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 flock -s /home/user/liminal-data/BUILD.lock taskset -c 0-2 $PY replay.py $1 $2
-  OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 flock -s /home/user/liminal-data/BUILD.lock taskset -c 0-2 $PY tau_cheap.py $1 $2
+  /home/user/liminal-data/heavy $PY export.py $1 $2 2>&1 | grep -v '^\[open\]\|^\[repack\]\|^\[approx\]'
+  /home/user/liminal-data/heavy $PY replay.py $1 $2
+  /home/user/liminal-data/heavy $PY tau_cheap.py $1 $2
 ) > $LOG 2>&1
 echo "exit $?" >> $LOG

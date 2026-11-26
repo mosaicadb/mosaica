@@ -118,7 +118,10 @@ def cmd_warm(c):
 
 
 EXPLAIN = ["visited", "direct", "index", "groups", "spreads", "touched", "full_reads", "past_det", "clusters_open",
-           "st_groups", "gated", "rand", "batched", "rekeys"]
+           "st_groups", "gated", "rand", "batched", "rekeys",
+           # the one-price stop (item 4; NaN on builds without it): clusters in the cut, Newton steps, cycles of the
+           # tau-hat solve and of the whole query
+           "cut", "tau_steps", "tau_cyc", "query_cyc"]
 
 
 def cmd_counts(c):
