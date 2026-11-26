@@ -1,0 +1,34 @@
+# Item 6: notebook (what was run, dead ends)
+
+## 26 Nov, step A setup
+
+- Worktree branch started at `main` (3bb3974); fast-forwarded to the orchestrator's branch (e735d44, item 5 merged)
+  before any change.
+- Instrumentation (library, read-only for every result): `Stats::cyc2` slots `Q_STREAM` (cycles of the k-NN stream's
+  heap over the clusters: its build and each re-key's heapify; inside `P_ORDER`), `Q_NSTREAM` (keys heaped) and
+  `Q_NCENTRES` (centres scored), set in `Adaptive::knn_by`. `profile_approx` returns them at 36..38. No reader change.
+- Why these two lines: in today's k-NN reader the work that grows with K is (a) `Approx::centre_scores`, the int8
+  gemv over all K centres (`P_PLAN`), and (b) the stream: a `BinaryHeap` built over every live cluster's key
+  mu + lam rad s, rebuilt (heapified) at each re-key. The spreads (`P_SPREAD`) are computed only for the clusters that
+  enter the 8-wide window (about visited + 8), so they grow with the clusters read, not with K: a routing level does
+  not remove them. The rest of `P_ORDER` (window, stop, heap pops at log K each) is per visited cluster.
+- Own venv `/home/user/liminal-data/venv/item6`, own CLI (`target/release/liminal` in this worktree), indexes
+  `item6-*`, logs under `/home/user/liminal-data/work/item6/`.
+
+## 26 Nov, step A runs
+
+- Build: CLI `cargo build --release` and wheel `maturin build --release` via `heavy`; fingerprint 405bf83ec1b005ba.
+  The build queue (other agents' timings and the 10M fit) held it ~20 min.
+- Indexes (`lw.py build`, seed 0): `item6-laion_pc1000_s0` (K 999, fit 681 s, encode 1,061 s), `item6-glove_pcby-n_s0`
+  (K 1,089, G 237), `item6-laion_pc2000_s0` (K 500; deleted after profiling to keep under 4 GB),
+  `item6-laion_pc500_s0` (K 1,999, fit 257 s, encode 216 s). Disk was 22 GB free (the 5M index being built).
+- Dead end: `lw.py counts` refuses arms of two datasets in one call; ran LAION and glove separately.
+- `lw.py counts` per index (first open on the quiet machine), then `scripts/run_prof.sh INDEX DATA KIND 1000 3`
+  (psis bracketing 0.9/0.95/0.99 from the counts cache, `scripts/brackets.py`); summary `scripts/sumprof.py` →
+  `out/stepA_profile.md`; raw `out/*.json` (copies of `/home/user/liminal-data/work/item6/prof/`).
+- Observed: the centre-score time per query depends on what the previous (same) query read: ~50 µs for 999 centres
+  at low psi, 105–125 µs at text 0.99 (eviction). So the gemv is memory-bound on this VM; timings of a level will
+  depend on the workload's cache state. The heap is rebuilt at each re-key: LAION 1,000 text re-keys 0.5–1.6 a
+  query, glove 0.7–3.0, LAION 2,000 none (no direct reads there, so no moments to re-key on).
+- 4.82M extrapolation: this VM's slowdown against the scale-size suite's machine at 0.965M, 2,000 rows, median
+  times interpolated to the recall: image 2.90 / 2.84, text 3.33 / 3.02 (0.9 / 0.95).

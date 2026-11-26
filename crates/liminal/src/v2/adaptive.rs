@@ -1240,6 +1240,7 @@ impl Adaptive {
         let tc = tick();
         let qm = self.centres.centre_scores(ix, &pr.q32);
         st.cyc[P_PLAN] += tick() - tc;
+        st.cyc2[Q_NCENTRES] += k as u64;
         let ts = tick();
         let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
         let mut p = vec![0f32; self.st.r];
@@ -1254,7 +1255,10 @@ impl Adaptive {
         // clusters with their sigmas; the order key mu + lambda sigma, the stop key mu + (delta + psi rho) sigma
         let s = self.stream_scale(&pr.q32, &mut p);
         let stream_key = |ci: usize, lam: f64| Key(qm[ci] + lam * self.st.rad[ci] * s, Reverse(ci));
+        let th = tick();
         let mut stream: BinaryHeap<Key> = live.iter().map(|&ci| stream_key(ci, lam)).collect();
+        st.cyc2[Q_STREAM] += tick() - th;
+        st.cyc2[Q_NSTREAM] += live.len() as u64;
         let mut window: Vec<(usize, f64)> = Vec::with_capacity(LOOKAHEAD);
         let stop_key = |w: &[(usize, f64)], delta: f64, rho: f64| w.iter().map(|&(ci, sg)| qm[ci] + (delta + psi * rho) * sg).fold(f64::NEG_INFINITY, f64::max);
         st.cyc[P_ORDER] += tick() - ts;
@@ -1284,7 +1288,10 @@ impl Adaptive {
                     if zn >= 2.0 * zn_stream && lam != lam_stream {
                         // the stream re-keyed at the new lambda (a heapify of the clusters left in it)
                         (lam_stream, zn_stream) = (lam, zn);
+                        let th = tick();
+                        rd.st.cyc2[Q_NSTREAM] += stream.len() as u64;
                         stream = stream.into_vec().into_iter().map(|Key(_, Reverse(c))| stream_key(c, lam)).collect();
+                        rd.st.cyc2[Q_STREAM] += tick() - th;
                         info.rekeys += 1;
                     }
                 }
