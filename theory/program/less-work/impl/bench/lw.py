@@ -79,7 +79,7 @@ def build(a):
             "--per-cluster", str(a.pc), "--groups", str(a.groups), "--seed", str(1000 + a.seed)]
     # LAION's out-of-distribution text queries shape the dual basis through a training sample, as the gates did
     qs = os.path.join(PREP, a.data, "qtrain_text.npy")
-    use_qs = a.data == "laion" and not a.no_query_sample
+    use_qs = a.data.startswith("laion") and not a.no_query_sample
     if use_qs:
         args += ["--query-sample", qs]
     args += a.fit_args
@@ -128,6 +128,16 @@ class Arm:
         self.python = sys.executable
         if "@" in spec:
             spec, self.python = spec.split("@", 1)
+        # a grid of its own for this arm's psi (counts and `time --psis auto`): `#a:b:step` or `#x,y,z`; the one-price
+        # stop's psi is its dial gamma, on another scale than today's psi (item 4)
+        self.grid = None
+        if "#" in spec:
+            spec, g = spec.split("#", 1)
+            if ":" in g:
+                lo, hi, st = (float(x) for x in g.split(":"))
+                self.grid = [round(lo + i * st, 6) for i in range(int(round((hi - lo) / st)) + 1)]
+            else:
+                self.grid = [float(x) for x in g.split(",")]
         self.mask = 0
         if "+" in spec:
             spec, m = spec.split("+", 1)
@@ -142,7 +152,8 @@ class Arm:
         self.data = json.load(open(b))["data"] if os.path.exists(b) else None
 
     def desc(self):
-        return dict(label=self.label, path=self.path, mask=self.mask, python=self.python, data=self.data)
+        return dict(label=self.label, path=self.path, mask=self.mask, python=self.python, data=self.data,
+                    **({"grid": self.grid} if self.grid else {}))
 
 
 class Worker:
@@ -194,7 +205,7 @@ def setup(arms):
         a.w = WORKERS[a.python]
         a.fp = a.w.hello["fingerprint"]
         a.info = a.w("open", path=a.path)
-        log(f"arm {a.label}: {a.path} mask {a.mask} fingerprint {a.fp} (open {a.info['open_s']:.1f}s)")
+        log(f"arm {a.label}: {a.path} mask {a.mask} fingerprint {a.fp} (open {a.info['open_s']:.1f}s)" + (f" grid {a.grid}" if a.grid else ""))
     return data.pop()
 
 
@@ -205,13 +216,16 @@ def kinds_of(data):
 # ---------------------------------------------------------------- counts
 def counts_of(a, kind, nq=1000, force=False):
     os.makedirs(COUNTS_DIR, exist_ok=True)
-    path = os.path.join(COUNTS_DIR, f"{a.index}__m{a.mask}__{a.fp}__{kind}.json")
+    import hashlib
+    gtag = "" if not a.grid else "__g" + hashlib.sha1(repr(a.grid).encode()).hexdigest()[:8]
+    path = os.path.join(COUNTS_DIR, f"{a.index}__m{a.mask}__{a.fp}__{kind}{gtag}.json")
     if os.path.exists(path) and not force:
         c = json.load(open(path))
         if c.get("nq") == nq:
             return c
     t = time.time()
-    r = a.w("counts", path=a.path, mask=a.mask, data=a.data, kind=kind, nq=nq, grid=GRID, up=UP, down=DOWN)
+    r = a.w("counts", path=a.path, mask=a.mask, data=a.data, kind=kind, nq=nq, grid=a.grid or GRID, up=[] if a.grid else UP,
+            down=[] if a.grid else DOWN)
     c = dict(index=a.path, mask=a.mask, fingerprint=a.fp, python=a.python, kind=kind, nq=r["nq"], rows=r["rows"],
              measured_costs=a.info["measured_costs"], K=a.info["clusters"], N=a.info["n"], s=round(time.time() - t, 1))
     json.dump(c, open(path, "w"), indent=1)
@@ -360,7 +374,11 @@ def run_passes(arms, slots, passes, tol, max_redo, warm):
                 a = by[lb]
                 a.w("warm", path=a.path, mask=a.mask, data=a.data, **warm(group))
             for key, kw in items:
+                kw = dict(kw)
+                only = kw.pop("_arms", None)
                 for lb in order:
+                    if only is not None and lb not in only:
+                        continue
                     a = by[lb]
                     res[(lb,) + key] = np.array(a.w("slot", path=a.path, mask=a.mask, data=a.data, **kw)["ns"], np.int64)
                 probes.append(cal.probe())
@@ -388,9 +406,11 @@ def cmd_time(a):
     data = setup(arms)
     kinds = a.kinds.split(",") if a.kinds else kinds_of(data)
     cnt = {(arm.label, k): counts_of(arm, k) for arm in arms for k in kinds}
-    psis = {}
+    psis, own = {}, {}
     for k in kinds:
         if a.psis == "auto":
+            # each arm timed at its own bracketing grid points (an arm with a grid of its own is on another scale)
+            own[k] = {arm.label: bracket(cnt[(arm.label, k)]["rows"], TARGETS) for arm in arms}
             s = set()
             for arm in arms:
                 s |= bracket(cnt[(arm.label, k)]["rows"], TARGETS)
@@ -401,7 +421,9 @@ def cmd_time(a):
         psis[k] = sorted(s)
         log(f"{k}: timing psi {psis[k]}")
     page_in([arm.path for arm in arms])
-    slots = [(k, [((k, p), dict(kind=k, mode="approx", psi=p, nq=a.nq)) for p in psis[k]]) for k in kinds]
+    slots = [(k, [((k, p), dict(kind=k, mode="approx", psi=p, nq=a.nq,
+                                **({"_arms": [lb for lb, s in own[k].items() if p in s]} if k in own else {})))
+                  for p in psis[k]]) for k in kinds]
     store, kept, disc, ref = run_passes(arms, slots, a.passes, a.tol, a.max_redo,
                                         lambda k: dict(kind=k, mode="approx", psi=4.5, n=200))
     rec = dict(name=a.out, cmd="time", argv=sys.argv, arms=[arm.desc() | dict(fingerprint=arm.fp) for arm in arms], data=data,
@@ -548,7 +570,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build")
-    b.add_argument("--data", required=True, choices=["glove", "yahoo", "laion"])
+    b.add_argument("--data", required=True, choices=["glove", "yahoo", "laion", "laion3m", "laion5m"],
+                   help="a directory under prep/ (laion3m / laion5m: impl/item2-groups/prep_laion_parts.py)")
     b.add_argument("--pc", default="by-n", help="fit.py --per-cluster (by-n or rows)")
     b.add_argument("--groups", default="by-n", help="fit.py --groups (by-n, by-k8 or G)")
     b.add_argument("--seed", type=int, default=0, help="build seed S (fit.py --seed 1000+S, as the gates)")

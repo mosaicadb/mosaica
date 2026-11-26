@@ -10,7 +10,13 @@ are**.
 
 ## Arms
 
-An arm is `[LABEL=]INDEX[+MASK][@PYTHON]`:
+An arm is `[LABEL=]INDEX[+MASK][#GRID][@PYTHON]`:
+
+- `GRID` (optional; added for item 4): this arm's own grid of the psi argument, `#a:b:step` or `#x,y,z`, used by
+  `counts` (no extension up or down: the grid must cover the targets) and by `time --psis auto`, which then times each
+  arm only at its own bracketing points. Under `ONE_PRICE_STOP` the psi argument is the one-price dial gamma
+  (`v2::oneprice`), on another scale than today's psi, e.g. `IDX+ONE_PRICE_STOP#1.5:6:0.25`. Without `#` nothing
+  changes (the counts cache name gets a grid tag only for an arm with a grid of its own).
 
 - `INDEX`: a directory, or a name under `/home/user/liminal-data/idx/`.
 - `MASK`: the runtime switch mask (`pyliminal.set_opts`; `crates/liminal/src/v2/opts.rs`), an integer (`+4`, `+0x6`) or

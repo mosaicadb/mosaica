@@ -15,7 +15,8 @@
 #   drop-corpus           after the last fit (re-prep reproduces it exactly)                       - 9.9 GB
 #   encode G [REF]        encode, Xs dropped; with REF: share REF's vectors.bin (PLAN.md 3.3)     + 6.4 (shared: + 1.5)
 #   sum G                 b2sum of G's vectors.bin, recorded in its index directory
-#   counts G              lw.py counts, text and image (the first open times the cost constants: quiet machine)
+#   counts G [--force]    lw.py counts, text and image (the first open times the cost constants: quiet machine)
+#   constants G REF       give arm G the cost constants REF measured (same partition: only noise differs; constants.py)
 #   drop G                delete G's encoded index (fit files kept; a shared vectors.bin loses one name)
 #   selftest G            lw.py time G against itself (A/A'), then the residency of its files: ratios to trust?
 #   time G1 G2 [G3]       lw.py time, interleaved (WARM=1: time10m.py's warm slots and fault counts instead)
@@ -73,8 +74,14 @@ case "$stage" in
     cat $D/idx/$(name "$1")/encoded/{code,scal}*.bin > /dev/null ;;
   sum)
     $B10 sum "$(name "$1")" ;;
+  constants)  # G REF: G gets REF's measured cost constants (constants.py); G is opened once first so its key exists
+    ix=$D/idx/$(name "$1")
+    [ -f "$ix/compute-constants.txt" ] || flock $D/TIME.lock flock -x $D/BUILD.lock taskset -c 3 env OPENBLAS_NUM_THREADS=1 RAYON_NUM_THREADS=1 \
+        "$PY" -I -c "import pyliminal; pyliminal.Index('$ix', core=None, rebuild=False)"
+    python3 -I $H/constants.py share "$(name "$2")" "$(name "$1")"
+    python3 -I $H/constants.py show "$(name "$2")" "$(name "$1")" ;;
   counts)
-    python3 $LW counts "$(name "$1")@$PY" ;;
+    python3 $LW counts "$(name "$1")@$PY" ${2:-} ;;
   drop)
     ix=$D/idx/$(name "$1")
     rm -rf "$ix/encoded" "$ix/encoded.lock" "$ix/encoded.install.lock" "$ix/compute-constants.txt" "$ix/build.json" "$ix/vectors.b2"

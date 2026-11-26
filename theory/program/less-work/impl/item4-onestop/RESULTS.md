@@ -87,3 +87,74 @@ Checked on every test query, library μ and σ, κ ∈ {1, 4, 16}, all six index
 One build seed; idealised reader (no level pruning inside a cluster, risk 5); no filters or k ≠ 10 (risk 4); text's
 dial was set with text queries only. The library's own fixed count is the idealised reader's in μ + ψσ order, not the
 library's streaming stop.
+
+## Library build (26 November)
+
+**What was built** (`crates/liminal/src/v2/oneprice.rs`, `Adaptive::knn_oneprice`, behind `opts::ONE_PRICE_STOP`;
+approximate k-NN without a visible set only, filtered queries keep today's stop; k ≠ 10 runs the same rule, untested):
+per query, before any row is read, the 16 clusters of largest μ + 4·rad·s (rad·s: the stream's cheap spread) get
+their σ and give τ̂ (Newton, κ k rows above it, κ = 16); every other cluster with μ + γ·1.15·ρ·rad·s ≥ τ̂ (ρ: σ / rad·s
+over the 16, per query) gets its σ; every cluster so priced with ζ = (τ̂ − μ)/σ ≤ γ is read, in increasing ζ, with no
+stop. The dial γ is the query's psi argument. The index path's level widths follow the dial, at today's ψ for the same
+recall (ψ = 2γ − 1.3). The σ bounds √(low)|q| ≤ σ ≤ √(top)|q| the handover suggested decide nothing (σ/σ_hi has a median of 0.19
+to 0.55; 85 to 100% of clusters stay ambiguous), so a cheap stand-in screens instead (NOTEBOOK, `design_screen.py`:
+1.0 to 1.1 times the full rule's rows offline).
+
+**Time over today's reader** [measured, library, one build seed, default cluster size; `lw.py time`, 5 passes kept,
+interleaved, core 3, calibration tolerance 20%, today's reader swept over ψ and the stop over γ on one opened index;
+interpolated to mean recall@10 over 1,000 test queries; per-pass range in brackets]:
+
+| query set | 0.9 | 0.95 | 0.99 | rows read over today's (0.9 / 0.95 / 0.99) |
+|---|---|---|---|---|
+| glove (1,089 clusters) | 0.95 [0.92–0.97] | 0.89 [0.85–0.92] | 0.66 [0.61–0.67] | 0.85 / 0.79 / 0.59 |
+| yahoo (677) | 0.89 [0.77–0.97] | 0.87 [0.69–1.09] | 0.85 [0.77–0.95] | 0.86 / 0.77 / 0.74 |
+| LAION image (999) | 1.03 [0.89–1.14] | 0.94 [0.91–0.98] | 0.69 [0.64–0.77] | 0.79 / 0.74 / 0.50 |
+| LAION text (999) | 0.94 [0.84–1.03] | 0.85 [0.83–0.88] | 0.59 [0.58–0.59] | 0.69 / 0.63 / 0.45 |
+
+Clusters opened fall like rows (0.71 to 0.86 at 0.9, 0.65 to 0.79 at 0.95, 0.47 to 0.75 at 0.99). The machine was
+noisy (calibration probes spread up to 100% within a pass; 1 to 5 passes discarded per run): the yahoo ranges are wide.
+The rows saved at 0.9 and 0.95 are about the replay's (0.7 to 0.85), but only part of them shows in time: the plan
+(σ's, τ̂, screen) costs, and at 0.9 the clusters dropped are the cheap last ones. At 0.99 the gain is larger than in
+the replay because today's streaming stop reads far more than the idealised fixed count there.
+
+**σ computed per query** (today's reader / one-price stop, at 0.9 / 0.95 / 0.99): glove 38 / 77 / 291 against 89 /
+170 / 412; yahoo 15 / 25 / 74 against 19 / 34 / 200; LAION image 15 / 23 / 117 against 18 / 27 / 132; text 35 / 72 /
+361 against 60 / 137 / 480. Today's reader prices about the clusters it reads plus its window of 8; the stop prices
+the 16 for τ̂ plus what its screen admits, 1.2 to 2.7 times as many.
+
+**τ̂ solve** [measured, cycle counters, 300 test queries at the calibrated dial; `tau_share.py`]: 0.6 / 0.4 / 0.1%
+of the query (glove), 1.3 / 1.0 / 0.3% (yahoo), 1.1 / 1.1 / 0.4% (LAION image), 0.6 / 0.3 / 0.1% (text), at 0.9 /
+0.95 / 0.99: **under 2% everywhere** (about 4 to 5 Newton steps over 16 clusters). The whole plan (centre scores, σ's,
+τ̂, screen, sort) is 6 to 9% of the query on glove, 13 to 18% on yahoo and 12 to 22% on LAION. The centre scores are in
+that share, and today's reader pays them too.
+
+**Calibration** (`Index.calibrate_one_price`: the reader's own rule, idealised count over κ ∈ {1, 4, 16}, then γ raised
+until the reader itself delivers the target on the training queries; κ = 16 chosen everywhere). Delivered on test
+[measured]:
+
+| query set (training queries) | target 0.9 | 0.95 | 0.99 |
+|---|---|---|---|
+| glove (qtrain_item) | 0.907 | 0.950 | 0.991 |
+| yahoo (1,000 corpus rows) | 0.899 | 0.949 | 0.990 |
+| LAION image (1,000 corpus rows) | 0.890 | 0.940 | 0.988 |
+| LAION text (qtrain_text) | 0.902 | 0.952 | 0.990 |
+| LAION text, corpus-row default | 0.796 | 0.893 | 0.978 |
+
+With training queries of the served kind, delivered is −0.001 to +0.007 off the target. LAION image falls 0.010 short because its
+training queries are corpus rows (easier than held-out images). Text calibrated on corpus rows misses by 0.10 at
+0.9, which is risk 3: the default is stored with a warning, and text needs its own sample.
+
+**Checks.** `cargo test --release` on the final source: 140 passed, 0 failed (17 ignored). The stop's 7 tests are among them (τ̂ against the 36-step bisection to 1e-4 on 400 random sets; the read set is exactly
+the cut in ζ order; a larger γ reads a superset; γ above every ζ with certified widths answers exactly; the
+calibration delivers on its own queries). Exact modes (`lw.py exact`, glove, the stop's bit on against off): knn10,
+thr10 and thr100 identical on 200/200 queries, time 1.005 / 0.988 / 0.991.
+
+**Without coupling the width to the dial** (first build, ψ_w fixed at 4.5; `_w45` files): LAION image cannot pass
+recall 0.976 and text 0.989, whatever γ. At 0.9 / 0.95 it timed 1.02 / 0.99 (image), 0.91 / 0.74 (text), 1.01 / 0.89
+(glove), 0.88 / 0.83 (yahoo).
+
+**Recommendation.** Adopt the stop for unfiltered approximate k-NN, with the calibration API, and keep today's stop
+behind it until two things are done. (1) Price fewer σ: the screen prices 1.2 to 2.7 times today's σ's, and the plan
+is up to a fifth of an image query. A better cheap spread (the replay found the stand-in off by 6 to 17% within a
+query) would let the stop keep the rows it saves at 0.9, where image breaks even. (2) Time it on ≥ 3 build seeds on a
+quiet machine. The gain is clear at 0.99 (0.59 to 0.85) and at 0.95 (0.85 to 0.94), and absent at 0.9 on LAION image.
