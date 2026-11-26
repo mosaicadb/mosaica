@@ -165,3 +165,33 @@ not part of the library. `src/main.rs`:
   tol > 0 within S(t)..S(t − tol), taken-in intervals hold, exact k-NN (k 1, 10, 100) ids = switch-off; rows entering
   each level (index path, tol 0): e.g. plain off [273664, 162514, 132992, 33545] vs on [273664, 162513, 132991,
   33541] (≤ 0.012%). Compacted index with the bit: exact, no group tables built.
+
+## Runs (real data)
+
+- **Indexes** (`/home/user/liminal-data/idx/item5-*`): LAION fits by `fit.py` with lw.py's arguments (pc 1000 and
+  2000, seed 1000, `--query-sample qtrain_text.npy`; 507 s and 469 s on cores 0–1 under load); glove pc 2000 and yahoo
+  pc 2000 fits copied (read only) from item 3's and item 4's fit directories. Encoded by this build's CLI
+  (`liminal --v2 --index D --rebuild`), fingerprint 4f8b6411658cb03b; `build.json` written by hand
+  (`/home/user/liminal-data/work/item5/buildjson.py`). The fits' `Xs.npy` deleted afterwards (disk).
+- Merge note: the coordinator asked for the BUILD.lock convention (fde8b8f, then 65233b5). A full merge of the branch
+  would have brought item 3's library change (adaptive.rs, opts.rs) into this worktree and changed the library
+  fingerprint, staling the four encoded indexes; so both convention commits were **cherry-picked** instead (they
+  touch only CONVENTIONS.md and lw.py). Item 3's and this item's edits to `opts.rs` (the table of bits) will need a
+  trivial merge.
+- **cheapcheck** (acceptance 3–5): LAION 1,000 AVX-512 with 30 queries a set (10 verified), every other run 20 (8);
+  the AVX2 CLI (`RUSTFLAGS=-C target-cpu=x86-64-v3`, own target dir) opens the AVX-512-encoded indexes (same
+  fingerprint and plans). All clean (RESULTS). The first runs used the shared lock, the rest `heavy`.
+- **openprof** (acceptance 7), under TIME.lock + BUILD.lock on core 3, one thread: result in RESULTS. Finding: the
+  level-1 threshold remake (`Q_LVCONST`) costs 1,100–2,500 cycles an opening; most of it is `int_thresholds`' f64
+  division by η over every slot of the span when the survivors stay in place (occupancy above 0.3), ~2 cycles a slot.
+  The tables line today is small because the approximate reader is lean (2 deterministic tables an opening).
+- **Index open** (acceptance 8), CLI on core 3, one thread, 3 opens each (warm page cache after the first): constants
+  LAION 1,000 0.59–0.66 s (first 1.09 s) of a 1.04–1.13 s open; LAION 2,000 0.58–0.64 of 0.79–0.86; glove 0.25–0.27
+  of 0.47–0.58; yahoo 0.37–0.49 of 0.51–0.63. At build (3 threads): 0.46–1.24 s.
+- **lw.py time** (acceptance 6): the machine was noisy even with both locks held (probe spreads 25–80% within a pass;
+  most passes discarded at the 5% calibration tolerance): LAION 1,000 and 2,000 kept 2 passes of 9 tries, glove 3.
+  Reruns with `--max-redo 25` queued (`times2.sh`).
+- Tests (acceptance 9, through `heavy`): AVX-512 135 passed / 17 ignored (+ 4 CLI); AVX2 136 passed / 17 ignored
+  (+ 4 CLI).
+
+- **Timing reruns** (`times2.sh`, `--max-redo 25`): LAION 1,000 kept 5 of 24 tries, LAION 2,000 5 of 29. Exact-mode identity: LAION 1,000 all identical; glove exact k-NN 199/200 ordered lists, the one a reordering of the same ids (+inf scores of rows certified without their vectors; `scripts/knndiff.py`); glove exact timing: every pass discarded.

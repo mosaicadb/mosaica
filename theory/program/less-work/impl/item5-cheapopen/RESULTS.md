@@ -12,12 +12,12 @@ the cluster, verify mode clean on LAION 1,000 and 2,000, glove, yahoo and the th
 AVX2, exact answers identical, rows per level within 0.05%, the library's tests). The opening's table and
 integer-step lines fall by 62–71% on LAION (not the ≥ 85% bar), and the per-level threshold remake the change needs
 (Theorem C3: thresholds per deterministic level) costs about what the saving buys: **approximate k-NN time at recall
-is within noise of today's (TIMING-SUMMARY below)**. The handover's 900–1,400 u saving assumed a reader that builds a
+is within noise of today's on LAION (mean of 12 cells 0.990, none resolved) and 3–7% slower on glove**. The handover's 900–1,400 u saving assumed a reader that builds a
 cluster's randomised-level tables; today's approximate reader is lean (deterministic levels only, `RandLevels::Never` /
 gated), so an opening builds two small tables (≈ 100 u) and the integer step (≈ 200 u), not 690–1,170 u of tables.
 **Recommendation: keep the switch off by default**; keep the code (it is sound, tested, and is what item 6's smaller
 clusters need, where openings dominate); revisit after (i) item 6, (ii) a cheaper level-1 threshold remake (cache
-1/η from level 0: about 2 cycles a slot of f64 division), (iii) the exact modes' timing below.
+1/η from level 0: about 2 cycles a slot of f64 division), (iii) a reader that builds randomised-level tables per cluster (the exact modes do; their time was unresolved here, 0.97–1.04).
 
 ## What was built
 
@@ -44,13 +44,13 @@ See `NOTEBOOK.md` ("Item 5, step 2") for the design in full. In short:
 |---|---|---|
 | 1 | kernel bound, unit test `v2::kern::tests::cheap_open_kernel_bound` (8 weight regimes incl. w_q = α·w_m(1 ± 10⁻³), w_q × 10⁻⁴ / 10⁻¹² with α ≈ ±1, \|α\| ≤ 30; all 16 codes of every unit) | **pass**: worst \|error\|/bound 0.485 per-part (C5), 0.493 integer step (C3 + C4 (b)) over 76,800 part values; the control (b̂ from the stored 16-bit centre tables, no \|α\|·err_m) breaks 18,346 times, worst 51× — the test fails if the repair is undone |
 | 2 | tables independent of the cluster | **pass**: group tables, offsets, bounds and σ^g bit-identical for two different centre tables (every trial); Σ largest entries ≤ 256·IHMAX |
-| 3 | verify mode, switch on: viol_det, viol_rand, cert_viol, imp_fail | **pass, all 0**: LAION 1,000 (AVX-512 and AVX2), LAION 2,000, glove 2,000 (AVX-512 and AVX2), yahoo 2,000 (AVX-512; AVX2 see below); items, texts and the three constructed sets (centre direction, corpus row, centre with the deterministic coordinates projected out); thresholds at 10 to 10,000 rows, as planned and forced index path, tol 0 and 10⁻³, with and without intervals; 6.1·10⁹ intervals and 2.0·10⁹ decisions checked in all (table below); synth4k plain, norm-sorted, 3 and 6 det levels (unit test) |
+| 3 | verify mode, switch on: viol_det, viol_rand, cert_viol, imp_fail | **pass, all 0**: LAION 1,000 (AVX-512 and AVX2), LAION 2,000, glove 2,000 (AVX-512 and AVX2), yahoo 2,000 (AVX-512 and AVX2); items, texts and the three constructed sets (centre direction, corpus row, centre with the deterministic coordinates projected out); thresholds at 10 to 10,000 rows, as planned and forced index path, tol 0 and 10⁻³, with and without intervals; 7.6·10⁹ intervals and 2.5·10⁹ decisions checked in all (table below); synth4k plain, norm-sorted, 3 and 6 det levels (unit test) |
 | 4 | exact answers | **pass**: tol 0 row sets identical to switch-off and to the exact set on every query, size and plan; tol > 0 within S(t)..S(t − tol); taken-in intervals hold; exact k-NN id sets (k 10, 100) identical |
 | 5 | rows per level within 0.5% (exact) | **pass**: ≤ 0.05% on every real set (largest +0.045% LAION constructed, +0.234% glove constructed at its third level); synth ≤ 0.02% |
-| 6 | approximate time at recall, ≥ 5 interleaved passes | see TIMING below |
+| 6 | approximate time at recall, ≥ 5 interleaved passes | **no gain**: LAION 1,000/2,000 text/image 0.94–1.02 (5 passes; nothing resolved from 1), glove 1.03–1.07 (3 passes); counts identical; table below |
 | 7 | the opening's lines in place: table and integer-step lines fall ≥ 85% | **fail**: 62–71% on LAION (glove 38%, where nearly every opening is its group's first); and the threshold remake adds back what is saved (table below) |
 | 8 | index-open time | +0.25 s (glove 1.18M rows) to +0.65 s (LAION 1M), one thread: 1.2–1.4 ns per stored code unit; the open itself is 0.45–0.5 s without them, so opens take 1.7–2.4× as long; 3 threads at build: 0.5–1.2 s |
-| 9 | `cargo test --release` | **pass** on AVX-512 (135 passed, 17 ignored; + 4 CLI); AVX2: see below |
+| 9 | `cargo test --release` | **pass** on AVX-512 (135 passed, 17 ignored; + 4 CLI); AVX2 (`-C target-cpu=x86-64-v3`) 136 passed, 17 ignored (+ 4 CLI) |
 
 Memory: one f32 per (row, level, part): **LAION 54 B a row** (54 MB at 1M rows), **glove 28.7 B** (34 MB), yahoo 56 B
 (38 MB). Not in the index files; held in memory beside the index.
@@ -109,7 +109,32 @@ Why the line is so much smaller than the handover's 900–1,400 u: today's appro
 
 ### Time at recall (acceptance 6; `impl/bench/lw.py time`, arms off/on on one opened index, the item-5 build)
 
-TIMING-SUMMARY
+Time on over off at matched recall (psi interpolated; the counts of both arms are identical at every psi, to the row),
+robust mean of per-query medians over the kept passes, 1,000 queries a slot, [range of per-pass ratios]. The machine
+was noisy even with TIME.lock and BUILD.lock held (calibration moving 5–38% between passes): most passes were
+discarded; LAION was rerun with `--max-redo 25` to keep 5 (`item5-time2-*`); glove kept 3 of 9.
+
+| index, queries | passes | recall 0.9 | 0.95 | 0.99 | opened / query at 0.95 | candidates at 0.95 |
+|---|---|---|---|---|---|---|
+| LAION 1,000, text | 5 | 0.941 [0.895, 0.996] | 1.002 [0.975, 1.032] | 0.990 [0.976, 1.028] | 63.7 | 66,365 |
+| LAION 1,000, image | 5 | 0.990 [0.902, 1.044] | 0.972 [0.935, 1.008] | 0.979 [0.945, 1.010] | 15.5 | 17,877 |
+| LAION 2,000, text | 5 | 1.018 [0.973, 1.064] | 0.986 [0.952, 1.018] | 0.971 [0.938, 1.009] | 52.4 | 104,794 |
+| LAION 2,000, image | 5 | 0.993 [0.907, 1.024] | 1.019 [0.997, 1.075] | 1.015 [0.908, 1.060] | 13.2 | 29,079 |
+| glove 2,000, item | 3 | 1.052 [1.036, 1.075] | 1.032 [1.014, 1.042] | 1.069 [1.009, 1.104] | 47.3 | 104,312 |
+
+(The first LAION runs, 2 passes each, gave 0.92–1.05; `item5-time-*`.) LAION: no ratio resolved from 1 (mean of the 12
+cells 0.990); every per-pass range but one contains 1. Glove: slower by 3–7%, every pass above 1 — glove sets up 0.6
+groups per opening (237 groups), so the group's tables are built for almost every cluster and the cheap opening adds
+the per-level remake and the key pass's extra bytes without saving tables (the handover's caveat: item 2 first). The
+profiled cycles agree (opening table: −1.7% to +1.3% of a LAION opening, +5% glove; profiled query 0.992–1.013 LAION,
+1.043 glove). The handover's bar "≤ 0.95 at recall 0.9 and 0.95 on LAION text and image at 1,000 rows" is **not met**.
+
+Exact modes (`lw.py exact`, 200 queries a kind, on vs off): **identical** answers for exact k-NN (k 10), thresholds at
+the rank-10 and rank-100 scores (tol 0) and approximate k-NN at ψ 4.5 on LAION 1,000 (text and image: 200/200 each)
+and glove (thresholds and approximate 200/200; exact k-NN 199/200 as ordered lists — query 5 returns the same 10 ids
+in another order, the order `select_knn` leaves among rows certified without their stored vector (+∞ scores, referee
+§8 test 4); `scripts/knndiff.py`). Time (LAION 1,000, 4 passes kept): 0.97–1.04, unresolved (glove: every pass
+discarded).
 
 ## Files
 
