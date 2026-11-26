@@ -79,7 +79,7 @@ def build(a):
             "--per-cluster", str(a.pc), "--groups", str(a.groups), "--seed", str(1000 + a.seed)]
     # LAION's out-of-distribution text queries shape the dual basis through a training sample, as the gates did
     qs = os.path.join(PREP, a.data, "qtrain_text.npy")
-    use_qs = a.data == "laion" and not a.no_query_sample
+    use_qs = a.data.startswith("laion") and not a.no_query_sample
     if use_qs:
         args += ["--query-sample", qs]
     args += a.fit_args
@@ -548,7 +548,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build")
-    b.add_argument("--data", required=True, choices=["glove", "yahoo", "laion"])
+    b.add_argument("--data", required=True, choices=["glove", "yahoo", "laion", "laion3m", "laion5m"],
+                   help="a directory under prep/ (laion3m / laion5m: impl/item2-groups/prep_laion_parts.py)")
     b.add_argument("--pc", default="by-n", help="fit.py --per-cluster (by-n or rows)")
     b.add_argument("--groups", default="by-n", help="fit.py --groups (by-n, by-k8 or G)")
     b.add_argument("--seed", type=int, default=0, help="build seed S (fit.py --seed 1000+S, as the gates)")
