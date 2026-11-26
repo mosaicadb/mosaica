@@ -1,0 +1,160 @@
+22:31:25 taking /home/user/liminal-data/TIME.lock (waits while another timing or counting run holds it), then /home/user/liminal-data/BUILD.lock exclusive (waits for running builds; holds new ones off), then core 3
+23:42:41 worker {'python': '/home/user/liminal-data/venv/item3/bin/python', 'pyliminal': '/home/user/liminal-data/venv/item3/lib/python3.13/site-packages/pyliminal/__init__.py', 'has_opts': True, 'fingerprint': 'd50450276fb91474', 'pid': 13423}
+23:42:42 arm today: /home/user/liminal-data/idx/item3-glove_pcby-n_s0 mask 0 fingerprint d50450276fb91474 (open 1.7s)
+23:42:42 arm priced: /home/user/liminal-data/idx/item3-glove_pcby-n_s0 mask 1 fingerprint d50450276fb91474 (open 0.0s)
+23:42:42 arm share: /home/user/liminal-data/idx/item3-glove_pcby-n_s0 mask 256 fingerprint d50450276fb91474 (open 0.0s)
+23:44:39 today item psi 2: recall 0.4237 visited 1.1 direct 0.0 index 1.0 groups 1.0 cand 1505 touched 1523 full 723
+23:44:39 today item psi 2.5: recall 0.5186 visited 1.7 direct 0.1 index 1.7 groups 1.4 cand 2440 touched 2479 full 823
+23:44:39 today item psi 3: recall 0.6956 visited 4.5 direct 0.2 index 4.2 groups 2.9 cand 6199 touched 6328 full 1012
+23:44:39 today item psi 3.5: recall 0.8397 visited 14.1 direct 1.1 index 13.0 groups 7.2 cand 18177 touched 18745 full 1580
+23:44:39 today item psi 4: recall 0.9365 visited 47.7 direct 5.3 index 42.5 groups 19.4 cand 56464 touched 59028 full 3765
+23:44:39 today item psi 4.5: recall 0.9784 visited 139.7 direct 18.2 index 121.5 groups 45.5 cand 154243 touched 162623 full 9863
+23:44:39 today item psi 5: recall 0.9915 visited 301.2 direct 39.9 index 261.3 groups 82.3 cand 321679 touched 339425 full 19633
+23:44:39 today item psi 5.5: recall 0.9960 visited 486.7 direct 63.1 index 423.7 groups 118.2 cand 511921 touched 539456 full 29963
+23:44:39 today item psi 6: recall 0.9976 visited 656.5 direct 82.4 index 574.1 groups 148.4 cand 685896 touched 721653 full 38916
+23:44:39 today item psi 7: recall 0.9985 visited 884.6 direct 107.1 index 777.6 groups 187.5 cand 916522 touched 962938 full 51873
+23:44:39 today item psi 8: recall 0.9987 visited 998.1 direct 119.0 index 879.1 groups 206.9 cand 1024857 touched 1076374 full 60984
+23:46:45 priced item psi 2: recall 0.4237 visited 1.1 direct 0.0 index 1.0 groups 1.0 cand 1501 touched 1522 full 724
+23:46:45 priced item psi 2.5: recall 0.5181 visited 1.7 direct 0.1 index 1.6 groups 1.4 cand 2434 touched 2477 full 825
+23:46:45 priced item psi 3: recall 0.6951 visited 4.5 direct 0.3 index 4.2 groups 2.9 cand 6163 touched 6315 full 1032
+23:46:45 priced item psi 3.5: recall 0.8395 visited 14.0 direct 1.5 index 12.5 groups 7.2 cand 17912 touched 18673 full 1768
+23:46:45 priced item psi 4: recall 0.9372 visited 48.3 direct 7.9 index 40.3 groups 19.4 cand 55659 touched 59655 full 5189
+23:46:45 priced item psi 4.5: recall 0.9785 visited 141.3 direct 29.3 index 112.0 groups 45.4 cand 150149 touched 164470 full 15789
+23:46:45 priced item psi 5: recall 0.9913 visited 302.9 direct 67.0 index 235.9 groups 81.3 cand 308957 touched 341150 full 34049
+23:46:45 priced item psi 5.5: recall 0.9960 visited 489.1 direct 108.7 index 380.4 groups 116.2 cand 490046 touched 541935 full 54267
+23:46:45 priced item psi 6: recall 0.9976 visited 658.2 direct 144.3 index 513.9 groups 145.4 cand 654598 touched 723497 full 71978
+23:46:45 priced item psi 7: recall 0.9985 visited 885.1 direct 191.0 index 694.1 groups 182.9 cand 871969 touched 963393 full 96704
+23:46:45 priced item psi 8: recall 0.9987 visited 998.7 direct 213.6 index 785.1 groups 201.8 cand 974847 touched 1077073 full 111331
+23:48:44 share item psi 2: recall 0.4237 visited 1.1 direct 0.0 index 1.0 groups 1.0 cand 1505 touched 1523 full 723
+23:48:44 share item psi 2.5: recall 0.5186 visited 1.7 direct 0.1 index 1.7 groups 1.4 cand 2440 touched 2479 full 823
+23:48:44 share item psi 3: recall 0.6956 visited 4.5 direct 0.2 index 4.2 groups 2.9 cand 6204 touched 6331 full 1009
+23:48:44 share item psi 3.5: recall 0.8402 visited 14.1 direct 0.9 index 13.2 groups 7.4 cand 18310 touched 18752 full 1454
+23:48:44 share item psi 4: recall 0.9366 visited 47.7 direct 3.7 index 44.0 groups 20.5 cand 57369 touched 58965 full 2800
+23:48:44 share item psi 4.5: recall 0.9784 visited 139.9 direct 12.6 index 127.2 groups 48.5 cand 157723 touched 162821 full 6594
+23:48:44 share item psi 5: recall 0.9914 visited 301.6 direct 28.2 index 273.4 groups 87.3 cand 328951 touched 339841 full 12798
+23:48:44 share item psi 5.5: recall 0.9960 visited 487.6 direct 45.2 index 442.4 groups 124.6 cand 523327 touched 540392 full 19530
+23:48:44 share item psi 6: recall 0.9977 visited 657.4 direct 58.9 index 598.5 groups 155.7 cand 700525 touched 722571 full 25259
+23:48:44 share item psi 7: recall 0.9985 visited 885.1 direct 75.9 index 809.2 groups 195.3 cand 935213 touched 963419 full 33771
+23:48:44 share item psi 8: recall 0.9987 visited 998.4 direct 84.0 index 914.3 groups 214.7 cand 1045359 touched 1076482 full 40795
+23:48:44 item: timing psi [3.5, 4.0, 4.5, 5.0]
+23:48:44 read 0.45 GB of item3-glove_pcby-n_s0 into the page cache in 0s
+23:49:17 pass 1 (try 1): 31s, calibration moved 35.6% (22.1% from the reference); probes within the pass spread 2.9%: DISCARDED
+23:49:48 pass 1 (try 2): 30s, calibration moved 1.1% (23.7% from the reference); probes within the pass spread 41.0%
+23:50:19 pass 2 (try 3): 30s, calibration moved 15.3% (1.8% from the reference); probes within the pass spread 30.6%
+23:50:50 pass 3 (try 4): 31s, calibration moved 38.4% (24.4% from the reference); probes within the pass spread 24.6%: DISCARDED
+23:51:21 pass 3 (try 5): 31s, calibration moved 4.7% (22.8% from the reference); probes within the pass spread 23.9%
+23:51:53 pass 4 (try 6): 31s, calibration moved 17.2% (3.2% from the reference); probes within the pass spread 16.7%
+23:52:24 pass 5 (try 7): 31s, calibration moved 12.1% (13.2% from the reference); probes within the pass spread 24.1%
+23:52:24 saved /home/user/liminal-data/bench/timings/item3_item3-glove_pcby-n_s0.json
+# item3_item3-glove_pcby-n_s0: glove, 5 passes kept, 2 discarded (calibration tolerance 20%), 1000 queries a slot. Times: this machine, one thread, core 3.
+
+| kind | recall | arm | psi | visited | direct | index | groups | candidates | touched | full | ms (robust) | time / today [per-pass range] | touched / base | visited / base |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| item | 0.9 | today | 3.80 | 30.1 | 2.9 | 27.1 | 13.4 | 36826 | 38302 | 2713 | 0.7206 | 1.000 [1.000, 1.000] | 1.000 | 1.000 |
+| item | 0.9 | priced | 3.80 | 30.1 | 4.2 | 25.9 | 13.3 | 36146 | 38334 | 3444 | 0.7107 | 0.986 [0.924, 0.992] | 1.001 | 1.001 |
+| item | 0.9 | share | 3.80 | 30.0 | 2.1 | 27.8 | 13.9 | 37185 | 38167 | 2183 | 0.6955 | 0.965 [0.887, 1.044] | 0.996 | 0.996 |
+| item | 0.95 | today | 4.15 | 67.5 | 7.9 | 59.6 | 25.6 | 78053 | 81821 | 5135 | 1.3546 | 1.000 [1.000, 1.000] | 1.000 | 1.000 |
+| item | 0.95 | priced | 4.15 | 67.3 | 11.9 | 55.3 | 25.3 | 75702 | 81686 | 7326 | 1.3704 | 1.012 [0.938, 1.098] | 0.998 | 0.998 |
+| item | 0.95 | share | 4.15 | 67.3 | 5.4 | 61.9 | 27.0 | 79338 | 81659 | 3685 | 1.3363 | 0.987 [0.919, 1.067] | 0.998 | 0.998 |
+| item | 0.99 | today | 4.94 | 275.8 | 36.4 | 239.4 | 76.9 | 295714 | 311999 | 18145 | 4.8748 | 1.000 [1.000, 1.000] | 1.000 | 1.000 |
+| item | 0.99 | priced | 4.95 | 280.3 | 61.6 | 218.7 | 76.6 | 287124 | 316785 | 31493 | 5.0701 | 1.040 [0.955, 1.061] | 1.015 | 1.016 |
+| item | 0.99 | share | 4.94 | 277.6 | 25.9 | 251.8 | 82.0 | 303915 | 313950 | 11916 | 4.6957 | 0.963 [0.933, 1.004] | 1.006 | 1.006 |
+23:52:24 taking /home/user/liminal-data/TIME.lock (waits while another timing or counting run holds it), then /home/user/liminal-data/BUILD.lock exclusive (waits for running builds; holds new ones off), then core 3
+00:26:09 worker {'python': '/home/user/liminal-data/venv/item3/bin/python', 'pyliminal': '/home/user/liminal-data/venv/item3/lib/python3.13/site-packages/pyliminal/__init__.py', 'has_opts': True, 'fingerprint': 'd50450276fb91474', 'pid': 24489}
+00:26:10 arm today: /home/user/liminal-data/idx/item3-glove_pcby-n_s0 mask 0 fingerprint d50450276fb91474 (open 0.5s)
+00:26:10 arm priced: /home/user/liminal-data/idx/item3-glove_pcby-n_s0 mask 1 fingerprint d50450276fb91474 (open 0.0s)
+00:26:10 arm share: /home/user/liminal-data/idx/item3-glove_pcby-n_s0 mask 256 fingerprint d50450276fb91474 (open 0.0s)
+00:26:21 identity priced vs today, item knn10: 200/200 queries identical
+00:26:21 identity share vs today, item knn10: 200/200 queries identical
+00:26:31 identity priced vs today, item thr10: 200/200 queries identical
+00:26:31 identity share vs today, item thr10: 200/200 queries identical
+00:26:43 identity priced vs today, item thr100: 200/200 queries identical
+00:26:43 identity share vs today, item thr100: 200/200 queries identical
+00:26:43 read 0.45 GB of item3-glove_pcby-n_s0 into the page cache in 0s
+00:27:24 pass 1 (try 1): 38s, calibration moved 27.2% (28.4% from the reference); probes within the pass spread 6.2%: DISCARDED
+00:28:02 pass 1 (try 2): 37s, calibration moved 33.2% (5.7% from the reference); probes within the pass spread 7.5%: DISCARDED
+00:28:41 pass 1 (try 3): 38s, calibration moved 8.9% (0.8% from the reference); probes within the pass spread 1.7%
+00:29:20 pass 2 (try 4): 38s, calibration moved 26.9% (26.9% from the reference); probes within the pass spread 36.4%: DISCARDED
+00:29:58 pass 2 (try 5): 38s, calibration moved 34.9% (1.7% from the reference); probes within the pass spread 27.7%: DISCARDED
+00:30:38 pass 2 (try 6): 39s, calibration moved 24.2% (2.7% from the reference); probes within the pass spread 10.9%: DISCARDED
+00:31:16 pass 2 (try 7): 37s, calibration moved 2.2% (3.8% from the reference); probes within the pass spread 10.1%
+00:31:54 pass 3 (try 8): 37s, calibration moved 8.6% (6.1% from the reference); probes within the pass spread 7.9%
+00:32:31 pass 4 (try 9): 37s, calibration moved 10.2% (3.5% from the reference); probes within the pass spread 5.9%
+00:33:08 pass 5 (try 10): 36s, calibration moved 12.3% (23.9% from the reference); probes within the pass spread 7.8%
+00:33:08 saved /home/user/liminal-data/bench/timings/item3_exact_item3-glove_pcby-n_s0.json
+# item3_exact_item3-glove_pcby-n_s0: exact modes, glove, 5 passes kept, 200 queries a slot
+
+Identity with today: priced|item|knn10 200/200, share|item|knn10 200/200, priced|item|thr10 200/200, share|item|thr10 200/200, priced|item|thr100 200/200, share|item|thr100 200/200
+
+| kind | mode | arm | ms (robust) | time / today [per-pass range] |
+|---|---|---|---|---|
+| item | knn10 | today | 18.1865 | 1.000 [1.000, 1.000] |
+| item | knn10 | priced | 19.1411 | 1.052 [0.948, 1.133] |
+| item | knn10 | share | 19.2103 | 1.056 [0.919, 1.146] |
+| item | thr10 | today | 16.2477 | 1.000 [1.000, 1.000] |
+| item | thr10 | priced | 16.5494 | 1.019 [0.986, 1.063] |
+| item | thr10 | share | 16.8100 | 1.035 [0.952, 1.114] |
+| item | thr100 | today | 20.3276 | 1.000 [1.000, 1.000] |
+| item | thr100 | priced | 19.8132 | 0.975 [0.845, 1.055] |
+| item | thr100 | share | 19.9522 | 0.982 [0.881, 1.080] |
+00:33:08 taking /home/user/liminal-data/TIME.lock (waits while another timing or counting run holds it), then /home/user/liminal-data/BUILD.lock exclusive (waits for running builds; holds new ones off), then core 3
+00:51:12 worker {'python': '/home/user/liminal-data/venv/item3/bin/python', 'pyliminal': '/home/user/liminal-data/venv/item3/lib/python3.13/site-packages/pyliminal/__init__.py', 'has_opts': True, 'fingerprint': 'd50450276fb91474', 'pid': 29654}
+00:51:17 arm today: /home/user/liminal-data/idx/item3-glove_pcby-n_g24_s0 mask 0 fingerprint d50450276fb91474 (open 5.1s)
+00:51:17 arm priced: /home/user/liminal-data/idx/item3-glove_pcby-n_g24_s0 mask 1 fingerprint d50450276fb91474 (open 0.0s)
+00:51:17 arm share: /home/user/liminal-data/idx/item3-glove_pcby-n_g24_s0 mask 256 fingerprint d50450276fb91474 (open 0.0s)
+00:52:56 today item psi 2: recall 0.4235 visited 1.1 direct 0.0 index 1.1 groups 1.0 cand 1516 touched 1528 full 727
+00:52:56 today item psi 2.5: recall 0.5199 visited 1.7 direct 0.0 index 1.7 groups 1.2 cand 2477 touched 2496 full 813
+00:52:56 today item psi 3: recall 0.6955 visited 4.5 direct 0.1 index 4.5 groups 1.8 cand 6371 touched 6405 full 930
+00:52:56 today item psi 3.5: recall 0.8420 visited 14.5 direct 0.2 index 14.2 groups 3.4 cand 19118 touched 19218 full 1127
+00:52:56 today item psi 4: recall 0.9351 visited 47.2 direct 0.9 index 46.3 groups 6.6 cand 58180 touched 58498 full 1534
+00:52:56 today item psi 4.5: recall 0.9783 visited 139.2 direct 2.7 index 136.5 groups 10.8 cand 161315 touched 162163 full 2341
+00:52:56 today item psi 5: recall 0.9906 visited 301.8 direct 6.4 index 295.4 groups 14.4 cand 338337 touched 340129 full 3665
+00:52:56 today item psi 5.5: recall 0.9958 visited 489.4 direct 10.9 index 478.5 groups 17.3 cand 539554 touched 542457 full 5287
+00:52:56 today item psi 6: recall 0.9976 visited 657.5 direct 14.7 index 642.8 groups 19.5 cand 718618 touched 722456 full 6931
+00:52:56 today item psi 7: recall 0.9985 visited 885.7 direct 19.3 index 866.3 groups 22.1 cand 958806 touched 963779 full 10402
+00:52:56 today item psi 8: recall 0.9987 visited 998.9 direct 21.6 index 977.4 groups 23.3 cand 1071074 touched 1076588 full 15206
+00:54:49 priced item psi 2: recall 0.4228 visited 1.1 direct 0.0 index 1.0 groups 1.0 cand 1503 touched 1525 full 728
+00:54:49 priced item psi 2.5: recall 0.5193 visited 1.7 direct 0.1 index 1.6 groups 1.2 cand 2440 touched 2492 full 836
+00:54:49 priced item psi 3: recall 0.6941 visited 4.5 direct 0.3 index 4.1 groups 1.8 cand 6139 touched 6326 full 1069
+00:54:49 priced item psi 3.5: recall 0.8412 visited 14.1 direct 1.7 index 12.4 groups 3.2 cand 17843 touched 18788 full 1953
+00:54:49 priced item psi 4: recall 0.9377 visited 48.2 direct 9.2 index 39.0 groups 6.4 cand 54780 touched 59595 full 5996
+00:54:49 priced item psi 4.5: recall 0.9789 visited 141.8 direct 33.7 index 108.1 groups 10.5 cand 147828 touched 165050 full 18654
+00:54:49 priced item psi 5: recall 0.9913 visited 304.2 direct 77.8 index 226.4 groups 14.2 cand 303302 touched 342604 full 41069
+00:54:49 priced item psi 5.5: recall 0.9959 visited 488.8 direct 126.9 index 362.0 groups 17.0 cand 477861 touched 541755 full 66117
+00:54:49 priced item psi 6: recall 0.9976 visited 658.7 direct 170.4 index 488.3 groups 19.3 cand 637975 touched 724051 full 88930
+00:54:49 priced item psi 7: recall 0.9985 visited 884.4 direct 228.0 index 656.4 groups 22.0 cand 846751 touched 962624 full 120788
+00:54:49 priced item psi 8: recall 0.9987 visited 998.8 direct 255.9 index 742.9 groups 23.3 cand 947013 touched 1077178 full 138817
+00:56:26 share item psi 2: recall 0.4235 visited 1.1 direct 0.0 index 1.1 groups 1.0 cand 1516 touched 1528 full 727
+00:56:26 share item psi 2.5: recall 0.5198 visited 1.7 direct 0.0 index 1.7 groups 1.2 cand 2477 touched 2495 full 813
+00:56:26 share item psi 3: recall 0.6955 visited 4.5 direct 0.1 index 4.5 groups 1.8 cand 6372 touched 6405 full 929
+00:56:26 share item psi 3.5: recall 0.8424 visited 14.5 direct 0.2 index 14.3 groups 3.4 cand 19149 touched 19242 full 1122
+00:56:26 share item psi 4: recall 0.9350 visited 47.1 direct 0.7 index 46.4 groups 6.6 cand 58160 touched 58422 full 1478
+00:56:26 share item psi 4.5: recall 0.9783 visited 139.4 direct 2.3 index 137.0 groups 10.8 cand 161678 touched 162364 full 2181
+00:56:26 share item psi 5: recall 0.9908 visited 302.5 direct 5.8 index 296.6 groups 14.4 cand 339292 touched 340830 full 3412
+00:56:26 share item psi 5.5: recall 0.9958 visited 490.6 direct 10.1 index 480.5 groups 17.3 cand 541174 touched 543734 full 4946
+00:56:26 share item psi 6: recall 0.9976 visited 658.9 direct 13.8 index 645.1 groups 19.6 cand 720569 touched 723990 full 6517
+00:56:26 share item psi 7: recall 0.9984 visited 885.6 direct 18.2 index 867.4 groups 22.2 cand 959236 touched 963690 full 9887
+00:56:26 share item psi 8: recall 0.9987 visited 1000.0 direct 20.3 index 979.7 groups 23.4 cand 1072672 touched 1077630 full 14660
+00:56:26 item: timing psi [3.5, 4.0, 4.5, 5.0]
+00:56:26 read 0.45 GB of item3-glove_pcby-n_g24_s0 into the page cache in 0s
+00:56:55 pass 1 (try 1): 26s, calibration moved 22.8% (23.8% from the reference); probes within the pass spread 6.6%: DISCARDED
+00:57:21 pass 1 (try 2): 26s, calibration moved 16.4% (11.3% from the reference); probes within the pass spread 57.0%
+00:57:48 pass 2 (try 3): 26s, calibration moved 13.8% (0.9% from the reference); probes within the pass spread 13.1%
+00:58:14 pass 3 (try 4): 26s, calibration moved 10.5% (1.3% from the reference); probes within the pass spread 8.1%
+00:58:40 pass 4 (try 5): 26s, calibration moved 4.6% (9.4% from the reference); probes within the pass spread 5.5%
+00:59:06 pass 5 (try 6): 25s, calibration moved 11.1% (7.9% from the reference); probes within the pass spread 38.5%
+00:59:06 saved /home/user/liminal-data/bench/timings/item3_item3-glove_pcby-n_g24_s0.json
+# item3_item3-glove_pcby-n_g24_s0: glove, 5 passes kept, 1 discarded (calibration tolerance 20%), 1000 queries a slot. Times: this machine, one thread, core 3.
+
+| kind | recall | arm | psi | visited | direct | index | groups | candidates | touched | full | ms (robust) | time / today [per-pass range] | touched / base | visited / base |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| item | 0.9 | today | 3.80 | 30.2 | 0.5 | 29.7 | 5.1 | 38243 | 38448 | 1366 | 0.6021 | 1.000 [1.000, 1.000] | 1.000 | 1.000 |
+| item | 0.9 | priced | 3.80 | 29.8 | 4.8 | 24.9 | 4.9 | 35343 | 37963 | 3869 | 0.6414 | 1.065 [0.993, 1.139] | 0.987 | 0.987 |
+| item | 0.9 | share | 3.80 | 30.2 | 0.5 | 29.7 | 5.2 | 38217 | 38395 | 1332 | 0.6086 | 1.011 [0.859, 1.110] | 0.999 | 0.998 |
+| item | 0.95 | today | 4.17 | 68.5 | 1.3 | 67.3 | 7.8 | 82705 | 83152 | 1775 | 1.1602 | 1.000 [1.000, 1.000] | 1.000 | 1.000 |
+| item | 0.95 | priced | 4.14 | 66.5 | 13.5 | 52.9 | 7.4 | 73677 | 80777 | 8414 | 1.2247 | 1.056 [1.005, 1.121] | 0.971 | 0.971 |
+| item | 0.95 | share | 4.17 | 68.6 | 1.1 | 67.5 | 7.9 | 82879 | 83245 | 1691 | 1.1556 | 0.996 [0.949, 1.046] | 1.001 | 1.001 |
+| item | 0.99 | today | 4.97 | 290.6 | 6.1 | 284.5 | 14.2 | 326331 | 328058 | 3585 | 4.0836 | 1.000 [1.000, 1.000] | 1.000 | 1.000 |
+| item | 0.99 | priced | 4.95 | 280.8 | 71.3 | 209.5 | 13.7 | 281289 | 317351 | 37808 | 4.2976 | 1.052 [0.969, 1.121] | 0.967 | 0.966 |
+| item | 0.99 | share | 4.97 | 287.8 | 5.5 | 282.3 | 14.2 | 323572 | 325032 | 3316 | 3.9754 | 0.973 [0.927, 1.011] | 0.991 | 0.990 |
+00:59:06 taking /home/user/liminal-data/TIME.lock (waits while another timing or counting run holds it), then /home/user/liminal-data/BUILD.lock exclusive (waits for running builds; holds new ones off), then core 3

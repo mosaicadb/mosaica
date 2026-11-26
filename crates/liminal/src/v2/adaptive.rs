@@ -198,6 +198,12 @@ impl Measured {
         Measured { row_us: self.prow_us, kcl_us: self.pkcl_us, kcut_row_us: self.pkcut_row_us, grp_us: self.grp_us / self.share.max(1.0), ..*self }
     }
 
+    /// The constants approximate k-NN prices with under `opts::MEASURE_SHARE` (item 3's sharing alone): today's, with a
+    /// new group's setup divided by its expected sharing (`grp_us / share`).
+    pub fn shared(&self) -> Measured {
+        Measured { grp_us: self.grp_us / self.share.max(1.0), ..*self }
+    }
+
     /// The constants as `name=value` lines.
     pub fn to_kv(&self) -> String {
         NAMES.iter().zip(self.values()).map(|(k, v)| format!("{k}={v}\n")).collect()
@@ -988,11 +994,23 @@ fn dial_of(inv_c: &[f64], ndl: usize, psi: f64) -> Vec<f32> {
     (0..ndl).map(|_| 1.0).chain(inv_c.iter().map(|&r| if psi.is_finite() { (psi * r).min(1.0) as f32 } else { 1.0 })).collect()
 }
 
+/// Which constants approximate k-NN prices its paths with: today's (`Adaptive::m`), item 3's (`opts::MEASURE_PRICED`,
+/// `Measured::priced`), or item 3's sharing alone (`opts::MEASURE_SHARE`, `Measured::shared`). The last two keep
+/// today's first `Z_DIRECT` direct reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pricing {
+    Today,
+    Priced,
+    Shared,
+}
+
 /// The approximate queries' state for one index.
 pub struct Adaptive {
     pub m: Measured,
     /// `m.priced()`: k-NN's constants under `opts::MEASURE_PRICED`
     pub mp: Measured,
+    /// `m.shared()`: k-NN's constants under `opts::MEASURE_SHARE`
+    pub ms: Measured,
     /// the int8 centres
     centres: Approx,
     st: std::sync::Arc<super::order::OrderState>,
@@ -1067,7 +1085,7 @@ impl Adaptive {
         let low = (0..ix.k()).map(|c| st.lam[c * r..(c + 1) * r].iter().fold(rest[c], |a, &l| a.min(l as f64)) * (1.0 - 1e-9)).collect();
         let sizes: Vec<usize> = ix.cl.iter().map(|c| c.r1 - c.r0).collect();
         let pooled = super::order::Pooled::new(&st, &sizes, ix.n());
-        Ok(Adaptive { m, mp: m.priced(), centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c: inv_c_of(ix), ndl: ix.meta.ndl() })
+        Ok(Adaptive { m, mp: m.priced(), ms: m.shared(), centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c: inv_c_of(ix), ndl: ix.meta.ndl() })
     }
 
     /// Each level's factor on its half-width for a query at psi (`Prep2::dial`): 1 at a deterministic level (k-NN sets
@@ -1165,17 +1183,26 @@ impl Adaptive {
     /// the first `Z_DIRECT` window clusters today's prices read directly are still read directly, so that the order and
     /// the stop have their moments (delta, rho) from the rows they had before.
     pub fn knn(&self, ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, psi: f64, plan: Plan) -> (KnnOut2, AdaptiveInfo) {
-        self.knn_with(ix, q, kk, vis, psi, plan, opts::on(opts::MEASURE_PRICED))
+        let o = opts::get();
+        let mode = if o & opts::MEASURE_SHARE != 0 { Pricing::Shared } else if o & opts::MEASURE_PRICED != 0 { Pricing::Priced } else { Pricing::Today };
+        self.knn_by(ix, q, kk, vis, psi, plan, mode)
     }
 
     /// `knn` with the switch `opts::MEASURE_PRICED` given (`priced`).
     #[allow(clippy::too_many_arguments)]
     pub fn knn_with(&self, ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, psi: f64, plan: Plan, priced: bool) -> (KnnOut2, AdaptiveInfo) {
+        self.knn_by(ix, q, kk, vis, psi, plan, if priced { Pricing::Priced } else { Pricing::Today })
+    }
+
+    /// `knn` priced by `mode`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn knn_by(&self, ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, psi: f64, plan: Plan, mode: Pricing) -> (KnnOut2, AdaptiveInfo) {
         assert!(kk > 0, "approximate k-NN needs k of at least 1");
         assert!(psi >= 0.0, "psi is at least 0 (infinity is the exact query), not {psi}");
         let tm = Timer::new();
         let t0 = tick();
-        let (k, nl, m) = (ix.k(), ix.meta.nl(), if priced { &self.mp } else { &self.m });
+        let priced = mode != Pricing::Today;
+        let (k, nl, m) = (ix.k(), ix.meta.nl(), match mode { Pricing::Today => &self.m, Pricing::Priced => &self.mp, Pricing::Shared => &self.ms });
         // under the switch, the window clusters read directly so far (their rows' moments taken), against Z_DIRECT
         let mut zdirect = 0usize;
         let rows_of = |ci: usize| ix.cl[ci].r1 - ix.cl[ci].r0;
@@ -1609,5 +1636,6 @@ mod tests {
         assert!((p.direct(500, 2000) - (1.2 + 0.08 * 500.0)).abs() < 1e-9 && (p.kindex(100, 500, 2000) - (0.5 + 6.0 + 0.016 * 100.0)).abs() < 1e-9);
         assert!((p.grp_us - 56.0 / 2.5).abs() < 1e-12 && p.cl_us == m.cl_us && p.cut_row_us == m.cut_row_us && p.rot_us == m.rot_us && p.index(100, 500, 2000) == m.index(100, 500, 2000));
         assert_eq!(Measured { share: 1.0, ..m }.priced().grp_us, 56.0);
+        assert_eq!(m.shared(), Measured { grp_us: 56.0 / 2.5, ..m });
     }
 }

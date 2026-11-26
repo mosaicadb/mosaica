@@ -1,0 +1,107 @@
+01:19:22 taking /home/user/liminal-data/TIME.lock (waits while another timing or counting run holds it), then /home/user/liminal-data/BUILD.lock exclusive (waits for running builds; holds new ones off), then core 3
+01:37:02 worker {'python': '/home/user/liminal-data/venv/item3/bin/python', 'pyliminal': '/home/user/liminal-data/venv/item3/lib/python3.13/site-packages/pyliminal/__init__.py', 'has_opts': True, 'fingerprint': 'd50450276fb91474', 'pid': 1416}
+01:37:14 arm today: /home/user/liminal-data/idx/item3-laion_pcby-n_s0 mask 0 fingerprint d50450276fb91474 (open 12.2s)
+01:37:14 arm priced: /home/user/liminal-data/idx/item3-laion_pcby-n_s0 mask 1 fingerprint d50450276fb91474 (open 0.0s)
+01:37:14 arm share: /home/user/liminal-data/idx/item3-laion_pcby-n_s0 mask 256 fingerprint d50450276fb91474 (open 0.0s)
+01:37:59 today image psi 2: recall 0.5788 visited 1.1 direct 0.1 index 1.0 groups 1.0 cand 1185 touched 1218 full 554
+01:37:59 today image psi 2.5: recall 0.6546 visited 1.4 direct 0.1 index 1.4 groups 1.1 cand 1592 touched 1626 full 625
+01:37:59 today image psi 3: recall 0.7678 visited 2.4 direct 0.1 index 2.4 groups 1.2 cand 2742 touched 2784 full 716
+01:37:59 today image psi 3.5: recall 0.8564 visited 4.7 direct 0.1 index 4.6 groups 1.5 cand 5308 touched 5360 full 820
+01:37:59 today image psi 4: recall 0.9116 visited 8.5 direct 0.1 index 8.3 groups 1.9 cand 9658 touched 9724 full 944
+01:37:59 today image psi 4.5: recall 0.9476 visited 14.8 direct 0.2 index 14.7 groups 2.2 cand 16915 touched 17000 full 1107
+01:37:59 today image psi 5: recall 0.9673 visited 23.8 direct 0.2 index 23.5 groups 2.7 cand 27080 touched 27185 full 1315
+01:37:59 today image psi 5.5: recall 0.9777 visited 36.8 direct 0.3 index 36.5 groups 3.1 cand 41959 touched 42091 full 1596
+01:37:59 today image psi 6: recall 0.9861 visited 55.7 direct 0.4 index 55.4 groups 3.7 cand 63344 touched 63500 full 1967
+01:37:59 today image psi 7: recall 0.9903 visited 116.7 direct 0.6 index 116.1 groups 4.6 cand 129944 touched 130154 full 3176
+01:37:59 today image psi 8: recall 0.9925 visited 220.5 direct 0.9 index 219.6 groups 5.5 cand 237526 touched 237777 full 5370
+01:37:59 today image psi 10: recall 0.9938 visited 559.1 direct 2.9 index 556.3 groups 7.1 cand 535884 touched 536247 full 15535
+01:39:20 today text psi 2: recall 0.4444 visited 1.2 direct 0.1 index 1.2 groups 1.0 cand 1293 touched 1332 full 944
+01:39:20 today text psi 2.5: recall 0.5302 visited 2.0 direct 0.1 index 1.9 groups 1.2 cand 2096 touched 2150 full 1062
+01:39:20 today text psi 3: recall 0.6476 visited 3.8 direct 0.2 index 3.6 groups 1.5 cand 3947 touched 4022 full 1254
+01:39:20 today text psi 3.5: recall 0.7542 visited 7.9 direct 0.3 index 7.6 groups 2.0 cand 8089 touched 8201 full 1585
+01:39:20 today text psi 4: recall 0.8448 visited 14.9 direct 0.5 index 14.4 groups 2.7 cand 15309 touched 15458 full 2154
+01:39:20 today text psi 4.5: recall 0.8990 visited 26.0 direct 0.8 index 25.3 groups 3.5 cand 26791 touched 27001 full 3185
+01:39:20 today text psi 5: recall 0.9362 visited 45.4 direct 1.1 index 44.3 groups 4.4 cand 46707 touched 46983 full 5015
+01:39:20 today text psi 5.5: recall 0.9580 visited 75.2 direct 1.6 index 73.6 groups 5.3 cand 76971 touched 77321 full 8071
+01:39:20 today text psi 6: recall 0.9731 visited 120.9 direct 2.2 index 118.7 groups 6.0 cand 123066 touched 123493 full 13281
+01:39:20 today text psi 7: recall 0.9888 visited 279.2 direct 3.7 index 275.5 groups 7.1 cand 281216 touched 281774 full 34199
+01:39:20 today text psi 8: recall 0.9931 visited 502.0 direct 5.4 index 496.6 groups 7.7 cand 502563 touched 503215 full 74727
+01:40:04 priced image psi 2: recall 0.5788 visited 1.1 direct 0.1 index 1.0 groups 1.0 cand 1185 touched 1218 full 553
+01:40:04 priced image psi 2.5: recall 0.6546 visited 1.4 direct 0.1 index 1.4 groups 1.1 cand 1592 touched 1626 full 624
+01:40:04 priced image psi 3: recall 0.7678 visited 2.4 direct 0.1 index 2.4 groups 1.2 cand 2741 touched 2784 full 712
+01:40:04 priced image psi 3.5: recall 0.8567 visited 4.7 direct 0.1 index 4.6 groups 1.5 cand 5323 touched 5377 full 817
+01:40:04 priced image psi 4: recall 0.9121 visited 8.5 direct 0.1 index 8.4 groups 1.9 cand 9690 touched 9757 full 941
+01:40:04 priced image psi 4.5: recall 0.9483 visited 14.9 direct 0.2 index 14.7 groups 2.3 cand 16987 touched 17075 full 1102
+01:40:04 priced image psi 5: recall 0.9673 visited 23.9 direct 0.2 index 23.7 groups 2.7 cand 27234 touched 27342 full 1308
+01:40:04 priced image psi 5.5: recall 0.9779 visited 37.4 direct 0.3 index 37.1 groups 3.2 cand 42631 touched 42766 full 1587
+01:40:04 priced image psi 6: recall 0.9861 visited 56.5 direct 0.4 index 56.1 groups 3.7 cand 64124 touched 64283 full 1963
+01:40:04 priced image psi 7: recall 0.9903 visited 118.8 direct 0.7 index 118.1 groups 4.6 cand 132166 touched 132381 full 3176
+01:40:04 priced image psi 8: recall 0.9925 visited 225.3 direct 1.2 index 224.0 groups 5.6 cand 241983 touched 242272 full 5407
+01:40:04 priced image psi 10: recall 0.9938 visited 573.3 direct 5.0 index 568.3 groups 7.1 cand 545080 touched 545763 full 15789
+01:41:27 priced text psi 2: recall 0.4444 visited 1.2 direct 0.1 index 1.2 groups 1.0 cand 1291 touched 1330 full 939
+01:41:27 priced text psi 2.5: recall 0.5299 visited 2.0 direct 0.1 index 1.9 groups 1.2 cand 2084 touched 2138 full 1058
+01:41:27 priced text psi 3: recall 0.6469 visited 3.8 direct 0.2 index 3.6 groups 1.5 cand 3895 touched 3972 full 1248
+01:41:27 priced text psi 3.5: recall 0.7535 visited 7.7 direct 0.3 index 7.3 groups 2.0 cand 7873 touched 7988 full 1580
+01:41:27 priced text psi 4: recall 0.8440 visited 14.5 direct 0.5 index 13.9 groups 2.7 cand 14878 touched 15032 full 2153
+01:41:27 priced text psi 4.5: recall 0.8989 visited 25.4 direct 0.8 index 24.6 groups 3.5 cand 26209 touched 26417 full 3175
+01:41:27 priced text psi 5: recall 0.9351 visited 44.7 direct 1.2 index 43.5 groups 4.4 cand 45982 touched 46254 full 5006
+01:41:27 priced text psi 5.5: recall 0.9591 visited 74.1 direct 1.8 index 72.3 groups 5.3 cand 75808 touched 76145 full 8032
+01:41:27 priced text psi 6: recall 0.9733 visited 120.7 direct 2.5 index 118.2 groups 6.1 cand 122923 touched 123337 full 13217
+01:41:27 priced text psi 7: recall 0.9893 visited 283.6 direct 4.8 index 278.9 groups 7.2 cand 285699 touched 286334 full 34272
+01:41:27 priced text psi 8: recall 0.9939 visited 529.9 direct 8.1 index 521.8 groups 7.7 cand 529486 touched 530445 full 76386
+01:42:11 share image psi 2: recall 0.5788 visited 1.1 direct 0.1 index 1.0 groups 1.0 cand 1185 touched 1218 full 554
+01:42:11 share image psi 2.5: recall 0.6546 visited 1.4 direct 0.1 index 1.4 groups 1.1 cand 1592 touched 1626 full 625
+01:42:11 share image psi 3: recall 0.7678 visited 2.4 direct 0.1 index 2.4 groups 1.2 cand 2742 touched 2784 full 716
+01:42:11 share image psi 3.5: recall 0.8564 visited 4.7 direct 0.1 index 4.6 groups 1.5 cand 5308 touched 5360 full 820
+01:42:11 share image psi 4: recall 0.9116 visited 8.5 direct 0.1 index 8.3 groups 1.9 cand 9659 touched 9724 full 944
+01:42:11 share image psi 4.5: recall 0.9476 visited 14.8 direct 0.2 index 14.7 groups 2.2 cand 16916 touched 17000 full 1106
+01:42:11 share image psi 5: recall 0.9673 visited 23.8 direct 0.2 index 23.5 groups 2.7 cand 27084 touched 27188 full 1313
+01:42:11 share image psi 5.5: recall 0.9777 visited 36.8 direct 0.3 index 36.5 groups 3.1 cand 42010 touched 42140 full 1594
+01:42:11 share image psi 6: recall 0.9861 visited 55.8 direct 0.3 index 55.4 groups 3.7 cand 63364 touched 63515 full 1962
+01:42:11 share image psi 7: recall 0.9903 visited 117.0 direct 0.5 index 116.4 groups 4.6 cand 130252 touched 130446 full 3163
+01:42:11 share image psi 8: recall 0.9925 visited 221.3 direct 0.8 index 220.4 groups 5.6 cand 238303 touched 238530 full 5355
+01:42:11 share image psi 10: recall 0.9938 visited 560.6 direct 2.8 index 557.8 groups 7.1 cand 537381 touched 537710 full 15500
+01:43:29 share text psi 2: recall 0.4444 visited 1.2 direct 0.1 index 1.2 groups 1.0 cand 1293 touched 1332 full 944
+01:43:29 share text psi 2.5: recall 0.5302 visited 2.0 direct 0.1 index 1.9 groups 1.2 cand 2096 touched 2150 full 1062
+01:43:29 share text psi 3: recall 0.6476 visited 3.8 direct 0.2 index 3.6 groups 1.5 cand 3949 touched 4023 full 1253
+01:43:29 share text psi 3.5: recall 0.7543 visited 7.9 direct 0.3 index 7.6 groups 2.0 cand 8093 touched 8203 full 1584
+01:43:29 share text psi 4: recall 0.8448 visited 14.9 direct 0.5 index 14.4 groups 2.7 cand 15336 touched 15481 full 2151
+01:43:29 share text psi 4.5: recall 0.8992 visited 26.3 direct 0.7 index 25.6 groups 3.5 cand 27107 touched 27302 full 3179
+01:43:29 share text psi 5: recall 0.9364 visited 45.9 direct 1.1 index 44.8 groups 4.4 cand 47205 touched 47448 full 4998
+01:43:29 share text psi 5.5: recall 0.9582 visited 76.4 direct 1.5 index 74.8 groups 5.3 cand 78108 touched 78401 full 8057
+01:43:29 share text psi 6: recall 0.9728 visited 122.8 direct 2.0 index 120.7 groups 6.1 cand 124915 touched 125249 full 13231
+01:43:29 share text psi 7: recall 0.9887 visited 281.1 direct 3.4 index 277.7 groups 7.2 cand 283088 touched 283504 full 33936
+01:43:29 share text psi 8: recall 0.9931 visited 503.9 direct 5.0 index 498.8 groups 7.7 cand 504581 touched 505068 full 74390
+01:43:29 image: timing psi [3.5, 4.0, 4.5, 5.0, 6.0, 7.0]
+01:43:29 text: timing psi [4.5, 5.0, 5.5, 7.0, 8.0]
+01:43:30 read 1.36 GB of item3-laion_pcby-n_s0 into the page cache in 1s
+01:45:33 pass 1 (try 1): 120s, calibration moved 27.8% (28.0% from the reference); probes within the pass spread 41.1%: DISCARDED
+01:47:33 pass 1 (try 2): 119s, calibration moved 23.5% (9.0% from the reference); probes within the pass spread 59.2%: DISCARDED
+01:49:30 pass 1 (try 3): 117s, calibration moved 7.7% (2.2% from the reference); probes within the pass spread 26.2%
+01:51:28 pass 2 (try 4): 117s, calibration moved 2.7% (2.2% from the reference); probes within the pass spread 41.1%
+01:53:25 pass 3 (try 5): 116s, calibration moved 0.8% (1.3% from the reference); probes within the pass spread 42.9%
+01:55:22 pass 4 (try 6): 117s, calibration moved 17.2% (16.0% from the reference); probes within the pass spread 30.6%
+01:57:19 pass 5 (try 7): 116s, calibration moved 0.6% (18.1% from the reference); probes within the pass spread 42.3%
+01:57:19 saved /home/user/liminal-data/bench/timings/item3_item3-laion_pcby-n_s0.json
+# item3_item3-laion_pcby-n_s0: laion, 5 passes kept, 2 discarded (calibration tolerance 20%), 1000 queries a slot. Times: this machine, one thread, core 3.
+
+| kind | recall | arm | psi | visited | direct | index | groups | candidates | touched | full | ms (robust) | time / today [per-pass range] | touched / base | visited / base |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| image | 0.9 | today | 3.89 | 7.5 | 0.1 | 7.4 | 1.8 | 8517 | 8580 | 917 | 0.3673 | 1.000 [1.000, 1.000] | 1.000 | 1.000 |
+| image | 0.9 | priced | 3.89 | 7.5 | 0.1 | 7.3 | 1.8 | 8502 | 8566 | 913 | 0.3623 | 0.986 [0.937, 1.018] | 0.998 | 0.999 |
+| image | 0.9 | share | 3.89 | 7.5 | 0.1 | 7.4 | 1.8 | 8517 | 8580 | 916 | 0.3698 | 1.007 [0.961, 1.067] | 1.000 | 1.000 |
+| image | 0.95 | today | 4.56 | 15.7 | 0.2 | 15.5 | 2.3 | 17913 | 18001 | 1131 | 0.5231 | 1.000 [1.000, 1.000] | 1.000 | 1.000 |
+| image | 0.95 | priced | 4.54 | 15.5 | 0.2 | 15.3 | 2.3 | 17720 | 17810 | 1119 | 0.5198 | 0.994 [0.952, 1.051] | 0.989 | 0.990 |
+| image | 0.95 | share | 4.56 | 15.7 | 0.2 | 15.5 | 2.3 | 17915 | 18001 | 1129 | 0.5155 | 0.985 [0.909, 1.007] | 1.000 | 1.000 |
+| image | 0.99 | today | 6.92 | 110.7 | 0.6 | 110.1 | 4.5 | 123443 | 123650 | 3069 | 2.0857 | 1.000 [1.000, 1.000] | 1.000 | 1.000 |
+| image | 0.99 | priced | 6.92 | 112.7 | 0.7 | 112.0 | 4.6 | 125511 | 125724 | 3068 | 2.1020 | 1.008 [0.949, 1.103] | 1.017 | 1.018 |
+| image | 0.99 | share | 6.92 | 110.9 | 0.5 | 110.4 | 4.5 | 123718 | 123910 | 3057 | 2.1615 | 1.036 [0.942, 1.139] | 1.002 | 1.002 |
+| text | 0.9 | today | 4.51 | 26.4 | 0.8 | 25.6 | 3.5 | 27195 | 27406 | 3224 | 0.9960 | 1.000 [1.000, 1.000] | 1.000 | 1.000 |
+| text | 0.9 | priced | 4.51 | 25.9 | 0.8 | 25.0 | 3.5 | 26661 | 26871 | 3219 | 1.0021 | 1.006 [0.935, 1.098] | 0.980 | 0.979 |
+| text | 0.9 | share | 4.51 | 26.7 | 0.7 | 25.9 | 3.5 | 27433 | 27628 | 3210 | 0.9946 | 0.999 [0.903, 1.162] | 1.008 | 1.009 |
+| text | 0.95 | today | 5.31 | 62.5 | 1.4 | 61.1 | 4.9 | 64079 | 64402 | 6778 | 2.0964 | 1.000 [1.000, 1.000] | 1.000 | 1.000 |
+| text | 0.95 | priced | 5.30 | 61.2 | 1.6 | 59.6 | 4.9 | 62717 | 63031 | 6714 | 2.0797 | 0.992 [0.950, 1.088] | 0.979 | 0.979 |
+| text | 0.95 | share | 5.31 | 63.1 | 1.3 | 61.7 | 5.0 | 64629 | 64906 | 6732 | 2.1073 | 1.005 [0.970, 1.085] | 1.008 | 1.009 |
+| text | 0.99 | today | 7.27 | 328.9 | 4.1 | 324.7 | 7.3 | 330679 | 331272 | 42535 | 11.2235 | 1.000 [1.000, 1.000] | 1.000 | 1.000 |
+| text | 0.99 | priced | 7.14 | 311.9 | 5.2 | 306.8 | 7.3 | 313822 | 314500 | 38718 | 10.1483 | 0.904 [0.862, 0.934] | 0.949 | 0.949 |
+| text | 0.99 | share | 7.28 | 334.0 | 3.8 | 330.2 | 7.3 | 335802 | 336246 | 42793 | 11.1296 | 0.992 [0.959, 1.026] | 1.015 | 1.016 |

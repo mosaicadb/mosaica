@@ -145,3 +145,15 @@ in the cache file, so only `grp_us / share` and the kept direct reads differ): d
   `out/sanity_glove_pc1000_v1forced.*` (the first, unconditional `Z_DIRECT` version, on its own constants).
 - Indexes: `/home/user/liminal-data/idx/item3-glove_pc1000_s0`, `item3-glove_pc2000_s0`, `item3-laion_pc1000_s0`
   (each with its `compute-constants.txt`; the fit's `Xs.npy` still there).
+
+## 26 November: timing (see RESULTS.md)
+
+- Merged the shared branch (harness, conventions); added `MEASURE_SHARE` (bit 8, sharing alone with today's timed
+  constants) so the ablation is a switch arm on one index, not an edited cache. `cargo test --release`: 133 passed,
+  0 failed, 17 ignored; CLI 4 passed. Rebuilt CLI and venv pyliminal (fingerprint d50450276fb91474).
+- Indexes rebuilt with this CLI via `lw.py build`: item3-glove_pcby-n_s0, item3-glove_pcby-n_g24_s0,
+  item3-laion_pcby-n_s0 (glove 2,000 rows built and then deleted unused, after the coordinator's policy change;
+  the old item3-* indexes deleted). First opens (both constant sets) by `lw.py counts` on the quiet machine.
+- `time_all.sh` ran glove default (time + exact) and G = 24 (time); its G = 24 `exact` was stopped in the queue (the
+  exact paths do not read the mask, glove's exact run suffices) and LAION was timed alone (`out/time_laion.log`).
+- Queue waits for TIME.lock / BUILD.lock were 20 to 70 min per run.
