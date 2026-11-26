@@ -52,10 +52,11 @@ t0 = time.time()
 corpus = ix.calibrate_one_price_corpus(n=1000, seed=0, recalls=TARGETS, save=False)
 log("corpus-row calibration", corpus["targets"], f"{time.time() - t0:.0f}s")
 for kind, d in qs.items():
-    Qt, Tt, _ = d["train"]
+    Qt, Tt, selfid = d["train"]
     Qe, Te, _ = d["test"]
     t0 = time.time()
-    cal = ix.calibrate_one_price(pad(Qt), recalls=TARGETS, truth=Tt.astype(np.int64), source=d["train_src"], save=False)
+    cal = ix.calibrate_one_price(pad(Qt), recalls=TARGETS, truth=Tt.astype(np.int64), source=d["train_src"], save=False,
+                                 exclude=None if selfid is None else selfid.astype(np.int64))
     log(kind, "calibration on", d["train_src"], cal["targets"], f"{time.time() - t0:.0f}s")
     res["kinds"][kind] = dict(train_src=d["train_src"], cal=cal["targets"], test=deliver(pad(Qe), Te, cal),
                               corpus_cal=corpus["targets"], test_corpus_cal=deliver(pad(Qe), Te, corpus))

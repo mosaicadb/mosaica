@@ -5898,7 +5898,7 @@ fn the_one_price_stop_reads_its_cut() {
         }
     }
     // every cluster read with certified widths: the exact answer
-    ad.op = oneprice::OnePrice { width_psi: f64::INFINITY, ..Default::default() };
+    ad.op = oneprice::OnePrice { width_psi: f64::INFINITY, width_slope: 0.0, ..Default::default() };
     for (qi, q) in f.queries.iter().enumerate() {
         let (o, i) = ad.knn_oneprice(ix, q, 10, 1e9, Plan::default(), false);
         assert_eq!(i.read.len(), ix.k(), "query {qi}");
@@ -5942,7 +5942,7 @@ fn the_one_price_calibration_delivers() {
         v.into_iter().map(|x| x / s).collect()
     }).collect();
     let targets = [0.8, 0.9, 0.99];
-    let cal = ad.calibrate(ix, &qs, None, 10, &targets, "test", false).unwrap();
+    let cal = ad.calibrate(ix, &qs, None, 10, &targets, "test", false, true, None).unwrap();
     assert_eq!(cal.targets.len(), 3);
     for &(r, g, kap, _) in &cal.targets {
         ad.op = oneprice::OnePrice { kappa: kap, ..Default::default() };
@@ -5953,8 +5953,13 @@ fn the_one_price_calibration_delivers() {
             rec += o.ents.iter().filter(|e| t[..10].iter().any(|x| x.1 == e.1)).count() as f64 / 10.0;
         }
         rec /= qs.len() as f64;
-        assert!(rec >= r - 0.02, "target {r}: gamma {g} kappa {kap} delivers {rec}");
+        assert!(rec >= r - 1e-9, "target {r}: gamma {g} kappa {kap} delivers {rec} after the refinement");
     }
-    let c2 = ad.calibrate_corpus(ix, 50, 3, 10, &targets).unwrap();
+    let c2 = ad.calibrate_corpus(ix, 50, 3, 10, &targets, true).unwrap();
     assert!(c2.warning.is_some() && c2.queries == 50);
+    // corpus rows as queries, each excluded from its own answers: the refinement reaches every target well inside its
+    // search (a query that counted itself would cap recall at 0.9 and send gamma to the end of the search)
+    for (&(_, g, _, _), &(_, g0, _, _)) in c2.targets.iter().zip(&ad.calibrate_corpus(ix, 50, 3, 10, &targets, false).unwrap().targets) {
+        assert!(g < g0 + 3.0, "refined gamma {g} from {g0}");
+    }
 }

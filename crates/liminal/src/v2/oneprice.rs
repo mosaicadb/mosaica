@@ -128,24 +128,35 @@ pub fn tau_bisect(mu: &[f64], sg: &[f64], n: &[f64], target: f64, it: usize) -> 
 /// The one-price stop's settings. `kappa`: the expected rows above tau-hat in units of k (the handover's {1, 4, 16};
 /// 16 by default, the value training chose almost everywhere in the replay); `m`: the clusters the sum runs over and
 /// that are priced first, those of largest mu + 4 rad s (16); `f`: the screen's margin on the cheap spread
-/// (rad s scaled per query, see the reader) when deciding which further clusters get their sigma (1.15); `width_psi`:
-/// the psi of the index path's level widths and randomised-level dial (`KnnReader::with_width`, `Adaptive::dial`),
-/// today's default `adaptive::PSI`; the dial gamma itself is the query's psi argument.
+/// (rad s scaled per query, see the reader) when deciding which further clusters get their sigma (1.15). The psi of the
+/// index path's level widths and randomised-level dial (`KnnReader::with_width`, `Adaptive::dial`), `width(gamma)`:
+/// `width_slope` gamma + `width_offset` (at least 0) when `width_slope` > 0, else `width_psi`. The default, 2 gamma - 1.3,
+/// is today's reader's psi at the same recall (fitted on its psi and the one-price gamma at recall 0.9 / 0.95 / 0.99 on
+/// glove, yahoo and LAION image and text, one build seed), so the two read inside a cluster alike and differ in which
+/// clusters they read; a fixed width of today's default 4.5 caps LAION image at recall 0.976 and text at 0.989. The dial
+/// gamma itself is the query's psi argument.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct OnePrice {
     pub kappa: f64,
     pub m: usize,
     pub f: f64,
     pub width_psi: f64,
+    pub width_slope: f64,
+    pub width_offset: f64,
 }
 
 impl Default for OnePrice {
     fn default() -> OnePrice {
-        OnePrice { kappa: 16.0, m: 16, f: 1.15, width_psi: super::adaptive::PSI }
+        OnePrice { kappa: 16.0, m: 16, f: 1.15, width_psi: super::adaptive::PSI, width_slope: 2.0, width_offset: -1.3 }
     }
 }
 
 impl OnePrice {
+    /// The level widths' psi at dial gamma.
+    pub fn width(&self, gamma: f64) -> f64 {
+        if self.width_slope > 0.0 { (self.width_slope * gamma + self.width_offset).max(0.0) } else { self.width_psi }
+    }
+
     pub fn check(&self) -> Result<(), String> {
         if !(self.kappa > 0.0 && self.kappa.is_finite()) {
             return Err(format!("kappa is a positive number, not {}", self.kappa));
@@ -158,6 +169,9 @@ impl OnePrice {
         }
         if self.width_psi.is_nan() || self.width_psi < 0.0 {
             return Err(format!("width_psi is at least 0 (infinity: certified widths), not {}", self.width_psi));
+        }
+        if !(self.width_slope >= 0.0 && self.width_slope.is_finite() && self.width_offset.is_finite()) {
+            return Err(format!("width_slope is a finite number of at least 0 and width_offset a finite number, not {} and {}", self.width_slope, self.width_offset));
         }
         Ok(())
     }
@@ -205,6 +219,8 @@ pub struct Calibration {
     pub queries: usize,
     pub warning: Option<String>,
     pub op: Option<OnePrice>,
+    /// whether each gamma was raised until the reader itself delivered its target on the training queries
+    pub refined: bool,
 }
 
 /// The kappas a calibration chooses among.
@@ -217,8 +233,8 @@ impl Calibration {
     /// As JSON (the index directory's `CAL_FILE`).
     pub fn to_json(&self) -> String {
         let t: Vec<serde_json::Value> = self.targets.iter().map(|&(r, g, k, rows)| serde_json::json!({"recall": r, "gamma": g, "kappa": k, "rows": rows})).collect();
-        let op = self.op.map(|o| serde_json::json!({"m": o.m, "f": o.f, "width_psi": o.width_psi}));
-        serde_json::to_string_pretty(&serde_json::json!({"targets": t, "source": self.source, "queries": self.queries, "warning": self.warning, "rule": op})).unwrap()
+        let op = self.op.map(|o| serde_json::json!({"m": o.m, "f": o.f, "width_psi": o.width_psi, "width_slope": o.width_slope, "width_offset": o.width_offset}));
+        serde_json::to_string_pretty(&serde_json::json!({"targets": t, "source": self.source, "queries": self.queries, "warning": self.warning, "rule": op, "refined": self.refined})).unwrap()
     }
 
     pub fn from_json(s: &str) -> Result<Calibration, String> {
@@ -233,9 +249,11 @@ impl Calibration {
             m: o["m"].as_u64().unwrap_or(16) as usize,
             f: o["f"].as_f64().unwrap_or(1.15),
             width_psi: o["width_psi"].as_f64().unwrap_or(super::adaptive::PSI),
+            width_slope: o["width_slope"].as_f64().unwrap_or(0.0),
+            width_offset: o["width_offset"].as_f64().unwrap_or(0.0),
         });
         Ok(Calibration { targets, source: v["source"].as_str().unwrap_or("").into(), queries: v["queries"].as_u64().unwrap_or(0) as usize,
-                         warning: v["warning"].as_str().map(|s| s.to_string()), op })
+                         warning: v["warning"].as_str().map(|s| s.to_string()), op, refined: v["refined"].as_bool().unwrap_or(false) })
     }
 
     /// The gamma and kappa for a target recall: the stored target's, or the next higher one's when it is not stored.
@@ -313,7 +331,7 @@ mod tests {
         assert_eq!(gamma_for(&qs, 10, 0.9), Some((2.0, 150.0)));
         assert_eq!(gamma_for(&qs, 10, 1.0), Some((3.0, 250.0)));
         assert_eq!(gamma_for(&qs[..1], 10, 1.01), None);
-        let c = Calibration { targets: vec![(0.9, 2.0, 16.0, 1.0), (0.95, 2.5, 4.0, 2.0)], source: "x".into(), queries: 2, warning: None, op: Some(OnePrice::default()) };
+        let c = Calibration { targets: vec![(0.9, 2.0, 16.0, 1.0), (0.95, 2.5, 4.0, 2.0)], source: "x".into(), queries: 2, warning: None, op: Some(OnePrice::default()), refined: false };
         let d = Calibration::from_json(&c.to_json()).unwrap();
         assert_eq!(d.targets, c.targets);
         assert_eq!(d.dial(0.93), Some((2.5, 4.0)));

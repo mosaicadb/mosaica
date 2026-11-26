@@ -83,3 +83,76 @@ recorded above ran before it (they held no lock).
 `build_idx.sh` glove 2000, yahoo 2000, glove by-n, yahoo by-n (chain 1); `run_one.sh` on each; `chain2.sh`: LAION 2000
 and by-n built and run. `replay.py` was re-run on glove/yahoo 2000 after adding the restricted-τ̂ arms and the new
 diagnostics; `tables.py` last.
+
+## 2026-11-25 (evening): the library build
+
+### Merge and policy
+- Merged `claude/youthful-babbage-fposcj` (ede2c9e: harness `impl/bench/lw.py`, item 3's MEASURE_PRICED, BUILD.lock),
+  later 65233b5 (heavy jobs one at a time through `/home/user/liminal-data/heavy`). A first build chain under
+  `flock -s` was stopped when the policy changed and rerun through `heavy`. The 2,000-row item4 indexes were deleted
+  (disk); the three default-size ones were re-encoded by this build (`build_lib.sh`; fits unchanged).
+
+### Why the σ bounds do not decide the cut (design check before writing the reader)
+- The handover asked to classify clusters as surely in or out of the cut from √(low_c)|q| ≤ σ_c ≤ √(top_c)|q| and
+  compute σ only for the ambiguous ones. Offline on the default-size indexes (script
+  `bounds.py`, numbers here): σ/σ_hi has median 0.19 (text) to 0.55 (glove), σ/σ_lo 1.1 to 2.2. With them, 845 to
+  996 clusters of about 1,000 are ambiguous for the cut at γ ≈ 3 and the whole index is inside the bound-based 6σ window
+  (the exact window holds 140 to 913). The bounds decide nothing.
+- σ costs `sig_us` = 0.45 (glove), 0.95 (yahoo), 1.49 µs (LAION) on this machine: σ for all K would be 0.5 to 1.5 ms,
+  more than a whole query at 0.95 (today's reader: about 0.5 ms on LAION image). So σ must be computed for about as
+  many clusters as are read.
+- A cheap stand-in for σ exists in the reader already: the stream's rad_c·s, s = √(qᵀCq / tr C), C the pooled
+  within-cluster covariance. Offline (C from 200,000 rows): log(σ / rad s) has within-query sd 0.06 (glove), 0.12
+  (text), 0.17 (yahoo, image), plus a per-query offset (mean −0.13 to +0.10).
+- `design_screen.py` (offline, library μ and σ, κ = 16; output `/home/user/liminal-data/work/item4/design_screen.txt`):
+  τ̂ over the M clusters of largest μ + 4 rad s (exact σ for them), rad s rescaled per query by ρ = the geometric
+  mean of σ / (rad s) over those M, and every other cluster with μ + γ f ρ rad s ≥ τ̂ priced; read the priced
+  clusters with ζ ≤ γ. Rows over the full rule's at equal recall, and σ computed a query:
+  M = 16, f = 1.15: glove 1.01 / 1.04 / 0.97 (87 / 169 / 384 σ at 0.9 / 0.95 / 0.99), yahoo 1.02 / 1.02 / 0.99
+  (18 / 33 / 194), image 0.95 / 0.93 / 0.87 (17 / 22 / 63), text 1.11 / 1.11 / 1.09 (57 / 127 / 410).
+  f = 1.0 is cheaper but costs text 1.3 times the rows; f = 1.3 costs about twice the σ for 3% on text. Chosen:
+  M = 16, f = 1.15 (`OnePrice::default`), settable per index (`Index.set_one_price`).
+
+### The reader (`v2::oneprice`, `Adaptive::knn_oneprice`)
+- `knn` reads the mask once; ONE_PRICE_STOP and no visible set and a finite psi → `knn_oneprice` with γ = psi; else
+  today's `knn_with` unchanged (mask 0 is the same code path as before; `the_one_price_stop_is_switched`).
+- Plan before any read: centre scores (already computed), rad s for all K (K multiplies), the top M by μ + 4 rad s
+  priced, τ̂ by Newton (`oneprice::tau_newton`, start the k-th best μ + 4σ among them, bracketed, to a step < 1e-10)
+  over those M, ρ, the screen over all K (a comparison each), σ for the screened, the cut ζ ≤ γ sorted by ζ. Then every
+  cluster of the cut is read, direct or index path by today's measured prices (MEASURE_PRICED's when that bit is
+  also on), levels at `width_psi` (4.5), no stop. If the cut holds fewer than k rows, clusters by μ + 4 rad s are
+  added until it does.
+- Normal tail in Rust: Numerical Recipes' erfc fit (fractional error < 1.2e-7), whose log needs no exp for z ≥ 0.
+- A Newton bug found by the test from an adverse start: on a flat tail the step was unbounded (to 1e56); steps toward
+  an open side are now capped by the growing bracket step.
+- Calibration (`Adaptive::calibrate`, `calibrate_corpus`; pyliminal `calibrate_one_price`, `calibrate_one_price_corpus`,
+  `one_price_dial`): per training query and κ ∈ {1, 4, 16}, every cluster's least γ at which the reader's rule reads it
+  (max of its ζ and, if not among the M, its screen threshold (τ̂ − μ)/(f ρ rad s)), σ for all K (a calibration can
+  afford it); per target, the least γ whose idealised mean recall reaches it and the κ with the fewest rows there;
+  stored as `oneprice-calibration.json` in the index directory (one calibration per index: the kind of queries it
+  will serve). The corpus-row default stores a warning for out-of-distribution queries.
+- Harness: `lw.py` arms take an optional own grid (`#a:b:step`), used by counts and by `time --psis auto` (each arm
+  timed at its own bracketing points); the worker reports `cut`, `tau_steps`, `tau_cyc`, `query_cyc`.
+
+### First library run: level width fixed at ψ 4.5 (outputs kept with the suffix `_w45`)
+- `chain_lib.sh` (counts, calibration, `lw.py time`, 5 passes kept, tolerance 20%): time over today's reader at
+  0.9 / 0.95 / 0.99: glove 1.01 / 0.89 / 0.59; yahoo 0.88 / 0.83 / 0.67 (4 passes kept, 7 discarded); LAION image
+  1.02 / 0.99 / –, text 0.91 / 0.74 / –. LAION does not reach 0.99: with the widths fixed at ψ 4.5 the image recall
+  stops at 0.976 and text at 0.989 whatever γ (rows read go on rising). Today's reader widens its levels with ψ (its
+  ψ is 6.9 to 7.8 at 0.99). Part of the 0.99 gains on glove and yahoo above is the narrower width (yahoo: 1,338
+  stored vectors read against today's 4,601), not the stop.
+- Calibrated on training queries, the fixed-width reader delivered glove 0.906 / 0.949 / 0.990, yahoo 0.897 / 0.947
+  / 0.988, LAION image 0.883 / 0.931 / 0.968, text 0.898 / 0.944 / 0.981: the idealised calibration ignores what the
+  levels lose inside a cluster. The corpus-row default on LAION text delivered 0.783 / 0.876 / 0.965 (risk 3).
+- τ̂ solve (`tau_share.py`, cycle counters, 300 queries): glove 0.6 / 0.4 / 0.2% of the query (whole plan incl. σ
+  and screen 8 / 8 / 5%); yahoo in `out/tau_share_item4-yahoo-pcby-n-s0_w45.json`.
+- A tail script waited for `^exit` in a log that carries per-index `exit 0` lines and ran early (installed the
+  `explain_profile` wheel, from unchanged library source, mid-run; harmless, same fingerprint).
+
+### Second build (`chain_w.sh`)
+- `OnePrice::width(γ)` = 2γ − 1.3 by default: today's ψ at the same recall against the one-price γ on the four query
+  sets is close to that line (image 3.9 / 4.6 / 6.9 at γ 2.6 / 3.1 / ~4.2; text 4.5 / 5.3 / 7.05 at 2.97 / 3.38 / ~4.3;
+  yahoo 4.8 / 5.7 / 7.8 at 2.86 / 3.39 / 4.68; glove 3.8 / 4.2 / 4.95 at 2.9 / 3.1 / 3.6, glove the furthest off).
+  So both arms read inside a cluster alike and differ in which clusters they read.
+- Calibration refinement (`calibrate(..., refine)`, default on in pyliminal): after the idealised γ, raise it at its κ
+  until the reader itself delivers the target on the training queries (steps of 0.125, then 5 bisection steps).

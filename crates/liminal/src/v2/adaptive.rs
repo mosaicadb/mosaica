@@ -1475,14 +1475,20 @@ impl Adaptive {
     /// starts). Should its rows be fewer than k, the clusters of largest mu + 4 rad s are added until they are not, so k
     /// items are returned whenever k are visible. Each cluster is read directly or on the index path as today's reader
     /// chooses (the measured constants; `priced`: `opts::MEASURE_PRICED`'s), the index path's level widths and
-    /// randomised levels at `op.width_psi`. `gamma` is the query's dial (the psi argument of `knn`), any finite number;
+    /// randomised levels at `op.width(gamma)`. `gamma` is the query's dial (the psi argument of `knn`), any finite number;
     /// larger reads more. Tested at k = 10 only (the calibration and the replay); other k run the same rule.
     pub fn knn_oneprice(&self, ix: &Index2, q: &[f32], kk: usize, gamma: f64, plan: Plan, priced: bool) -> (KnnOut2, AdaptiveInfo) {
+        self.knn_oneprice_op(ix, q, kk, gamma, plan, priced, &self.op)
+    }
+
+    /// `knn_oneprice` with the settings `op` (the calibration's refinement runs each kappa without changing `self.op`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn knn_oneprice_op(&self, ix: &Index2, q: &[f32], kk: usize, gamma: f64, plan: Plan, priced: bool, op: &super::oneprice::OnePrice) -> (KnnOut2, AdaptiveInfo) {
         assert!(kk > 0, "approximate k-NN needs k of at least 1");
         assert!(gamma.is_finite(), "the one-price dial gamma is a finite number, not {gamma}");
         let tm = Timer::new();
         let t0 = tick();
-        let (k, nl, m, op) = (ix.k(), ix.meta.nl(), if priced { &self.mp } else { &self.m }, self.op);
+        let (k, nl, m, op) = (ix.k(), ix.meta.nl(), if priced { &self.mp } else { &self.m }, *op);
         let rows_of = |ci: usize| ix.cl[ci].r1 - ix.cl[ci].r0;
         let mut info = AdaptiveInfo::default();
         let out = |ents: Vec<(f64, u32)>, mut st: Stats| {
@@ -1503,7 +1509,8 @@ impl Adaptive {
             return (out(scan_knn(ix, &pr.q16, &pr.q32, pr.qn, kk, None), st), info);
         }
         let mut pr = pr.unit();
-        pr.dial = self.dial(op.width_psi);
+        let wpsi = op.width(gamma);
+        pr.dial = self.dial(wpsi);
         let tc = tick();
         let qm = self.centres.centre_scores(ix, &pr.q32);
         st.cyc[P_PLAN] += tick() - tc;
@@ -1548,7 +1555,7 @@ impl Adaptive {
         let mut anchored = !ix.nukey.is_empty();
         let new_group = |g: usize| pr.gq[g].get().is_none();
         let mut lost = vec![0f64; ix.groups.len()];
-        let mut rd = KnnReader::new(ix, &pr, None, kk, plan, st).with_width(op.width_psi).gated(m);
+        let mut rd = KnnReader::new(ix, &pr, None, kk, plan, st).with_width(wpsi).gated(m);
         for &(_, ci, coef) in &cut {
             let tch = tick();
             let kth = rd.kth();
@@ -1620,8 +1627,16 @@ impl Adaptive {
     /// priced (a calibration may spend what a query may not); per target recall the least gamma whose idealised mean
     /// recall (true neighbours in the clusters read) reaches it, and the kappa reading the fewest rows there.
     /// `self.op.kappa` is not used. `source` names the queries; corpus rows are flagged with a warning.
-    pub fn calibrate(&self, ix: &Index2, qs: &[Vec<f32>], truth: Option<&[Vec<u32>]>, kk: usize, targets: &[f64], source: &str, corpus_rows: bool)
-                     -> Result<super::oneprice::Calibration, String> {
+    ///
+    /// The idealised recall ignores what the levels lose inside a cluster (`OnePrice::width`), so with `refine` each
+    /// target's gamma is then raised, at its kappa, until the reader itself (`knn_oneprice_op`, today's prices) delivers
+    /// the target on the training queries: steps of 0.125 from the idealised gamma (at most 24), then 5 bisection steps
+    /// in the last one. The stored rows stay the idealised ones at the idealised gamma. `exclude`: per query an entity
+    /// not to count among the reader's answers (a corpus row used as a query is its own nearest; its truth leaves it
+    /// out, and so does the refinement, from k + 1 answers).
+    #[allow(clippy::too_many_arguments)]
+    pub fn calibrate(&self, ix: &Index2, qs: &[Vec<f32>], truth: Option<&[Vec<u32>]>, kk: usize, targets: &[f64], source: &str, corpus_rows: bool,
+                     refine: bool, exclude: Option<&[u32]>) -> Result<super::oneprice::Calibration, String> {
         use super::oneprice::{gamma_for, CalQuery, Calibration, KAPPAS};
         if qs.is_empty() {
             return Err("a calibration needs training queries".into());
@@ -1629,6 +1644,7 @@ impl Adaptive {
         let k = ix.k();
         let cl_of_row = |r: usize| ix.cl.partition_point(|c| c.r1 <= r);
         let mut per: Vec<Vec<CalQuery>> = vec![Vec::new(); KAPPAS.len()];
+        let mut all_ids: Vec<Vec<u32>> = Vec::with_capacity(qs.len());
         let mut p = vec![0f32; self.st.r];
         for (i, q) in qs.iter().enumerate() {
             if q.len() != ix.n() {
@@ -1638,6 +1654,7 @@ impl Adaptive {
                 Some(t) => t[i].iter().take(kk).cloned().collect(),
                 None => knn2(ix, q, kk, None, Plan::default()).ents.iter().map(|x| x.1).collect(),
             };
+            all_ids.push(ids.clone());
             let mut found = vec![0f64; k];
             for &e in &ids {
                 found[cl_of_row(ix.row_of_ent(e))] += 1.0;
@@ -1680,24 +1697,62 @@ impl Adaptive {
             let best = KAPPAS.iter().enumerate().filter_map(|(j, &kap)| gamma_for(&per[j], kk, r).map(|(g, rows)| (rows, kap, g)))
                 .min_by(|a, b| a.0.total_cmp(&b.0));
             match best {
-                Some((rows, kap, g)) => cal.targets.push((r, g, kap, rows)),
+                Some((rows, kap, g)) => {
+                    let g = if refine { self.refine_gamma(ix, qs, &all_ids, exclude, kk, r, g, kap) } else { g };
+                    cal.targets.push((r, g, kap, rows))
+                }
                 None => return Err(format!("no gamma reaches mean recall {r} on these queries")),
             }
         }
+        cal.refined = refine;
         Ok(cal)
+    }
+
+    /// The least gamma (to 1/256) from `g0` up at which the reader, at kappa `kap`, delivers mean recall `target` on
+    /// the queries `qs` with true ids `ids` (`calibrate`'s refinement); `g0` + 3 when none up to it does.
+    #[allow(clippy::too_many_arguments)]
+    fn refine_gamma(&self, ix: &Index2, qs: &[Vec<f32>], ids: &[Vec<u32>], exclude: Option<&[u32]>, kk: usize, target: f64, g0: f64, kap: f64) -> f64 {
+        let op = super::oneprice::OnePrice { kappa: kap, ..self.op };
+        let recall = |g: f64| {
+            let mut found = 0usize;
+            for (i, (q, t)) in qs.iter().zip(ids).enumerate() {
+                let me = exclude.map(|x| x[i]);
+                let (o, _) = self.knn_oneprice_op(ix, q, kk + me.is_some() as usize, g, Plan::default(), false, &op);
+                found += o.ents.iter().filter(|e| Some(e.1) != me).take(kk).filter(|e| t.contains(&e.1)).count();
+            }
+            found as f64 / (qs.len() * kk) as f64
+        };
+        let need = target - 1e-12;
+        if recall(g0) >= need {
+            return g0;
+        }
+        let mut lo = g0;
+        for _ in 0..24 {
+            let hi = lo + 0.125;
+            if recall(hi) >= need {
+                let (mut a, mut b) = (lo, hi);
+                for _ in 0..5 {
+                    let m = 0.5 * (a + b);
+                    if recall(m) >= need { b = m } else { a = m }
+                }
+                return b;
+            }
+            lo = hi;
+        }
+        g0 + 3.0
     }
 
     /// `calibrate` on `n` corpus rows drawn with `seed` (their stored vectors as queries, each excluded from its own
     /// answers): the default when no real queries are at hand, flagged with a warning (right for in-distribution
     /// queries; out-of-distribution ones, such as text against an image corpus, deliver less than the target).
-    pub fn calibrate_corpus(&self, ix: &Index2, n: usize, seed: u64, kk: usize, targets: &[f64]) -> Result<super::oneprice::Calibration, String> {
+    pub fn calibrate_corpus(&self, ix: &Index2, n: usize, seed: u64, kk: usize, targets: &[f64], refine: bool) -> Result<super::oneprice::Calibration, String> {
         use rand::SeedableRng;
         let n = n.min(ix.nrows);
         let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed);
         let mut rows = rand::seq::index::sample(&mut rng, ix.nrows, n).into_vec();
         rows.sort_unstable();
         let mut x = vec![0f64; ix.n()];
-        let (mut qs, mut truth) = (Vec::with_capacity(n), Vec::with_capacity(n));
+        let (mut qs, mut truth, mut me_all) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
         for &r in &rows {
             ix.full_row_f64(r, &mut x);
             let q: Vec<f32> = x.iter().map(|&v| v as f32).collect();
@@ -1705,8 +1760,9 @@ impl Adaptive {
             let t: Vec<u32> = knn2(ix, &q, kk + 1, None, Plan::default()).ents.iter().map(|e| e.1).filter(|&e| e != me).take(kk).collect();
             qs.push(q);
             truth.push(t);
+            me_all.push(me);
         }
-        self.calibrate(ix, &qs, Some(&truth), kk, targets, &format!("{n} corpus rows (seed {seed}), each excluded from its own answers"), true)
+        self.calibrate(ix, &qs, Some(&truth), kk, targets, &format!("{n} corpus rows (seed {seed}), each excluded from its own answers"), true, refine, Some(&me_all))
     }
 
     /// The approximate threshold query at t with knob `psi` (at least 0; `PSI` by default), as the module's comment

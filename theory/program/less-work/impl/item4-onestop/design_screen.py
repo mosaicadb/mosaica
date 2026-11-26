@@ -1,7 +1,7 @@
 # Design check for the library build (offline, idealised reader, library mu and sigma): the one-price cut when exact
 # sigma is computed only for a screened set of clusters, the rest judged by a cheap proxy (the stream's spread
 # rad_c sqrt(q'Cq / tr C), C the pooled within-cluster covariance, as adaptive.rs's stream uses; here C is estimated from
-# 200,000 corpus rows, `proxy_<kind>.npy` written by the scratch script described in NOTEBOOK.md).
+# 200,000 corpus rows, `proxy_<kind>.npy` written by proxy.py).
 #   rule "full":   tau-hat over every cluster with exact sigma; read zeta_c <= gamma (the replay's rule).
 #   rule "screen": tau-hat over the M clusters of largest mu + 4 proxy (exact sigma for them); the proxy scaled per query by
 #                  the geometric mean of sigma / proxy over those M; then every cluster with mu + gamma f rho proxy >= tau-hat
