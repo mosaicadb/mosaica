@@ -32,3 +32,24 @@
   query, glove 0.7–3.0, LAION 2,000 none (no direct reads there, so no moments to re-key on).
 - 4.82M extrapolation: this VM's slowdown against the scale-size suite's machine at 0.965M, 2,000 rows, median
   times interpolated to the recall: image 2.90 / 2.84, text 3.33 / 3.02 (0.9 / 0.95).
+
+## 26 Nov, after the orchestrator's GO (scoped, gated)
+
+- Merged claude/youthful-babbage-fposcj (items 2-5; item 4's one-price stop behind ONE_PRICE_STOP) into this branch.
+- Step 1: `adaptive::TopStream` replaces the k-NN stream's heap (default, no switch needed for answers: same order);
+  the old heap kept as `HeapStream` behind `opts::HEAP_STREAM` (bit 9) only so the two can be timed interleaved on one
+  index. Test `top_stream_is_the_heaps_order` (300 random sets, ties, -0.0/0.0, re-keys at random points). One-price
+  plan counters: `Q_STREAM` there = the selection of the m over all K plus the screen's comparisons (sigma calls
+  excluded), `Q_SIGMA` = its sigmas. Build fingerprint dca43d0493fc4a19. `cargo test --release`: 144 + 4 passed, 17
+  ignored (the CLI tests first failed for want of `make_synth.py`'s synth4k in this worktree: ran it).
+- 4.82M copy `item6-laion5m_g37_s0`: fit files copied from `laion5m_g37_s0` (76 MB), Xs.npy regenerated from the
+  original's own vectors.bin (`b10.py xs ... --from <original>`, 25 s), encoded with this build (`b10.py encode`, 417 s,
+  6.46 GB, peak +11.4 GB with Xs), then vectors.bin compared with `cmp` (identical) and replaced by a hard link to the
+  original's (the original untouched; now 2 names). At rest 1.5 GB of my own.
+- The 1M indexes re-encoded from their own fits (`scripts/reencode.sh`: Xs regenerated from the index's vectors, no
+  refit; same partition).
+- Design check before any level code (`scripts/bound_replay.py`, `out/bound_*.json`): a SOUND bound on the members'
+  centre scores (Cauchy-Schwarz, or a shared 16/32/64-direction basis plus a residual) expands 126-130 of 137 groups
+  at 4.82M (centres scored 2,300 of 2,196: more than without a level). Only a heuristic group key cuts centres
+  (psi_g 3: 3.3-4.3x on image, 2.1x on text; psi_g 4: 1.9-2.4x / 1.35x), and it leaves needed clusters unexpanded in
+  2-50% of queries. So a level that never skips a cluster the order or the stop would reach saves nothing here.

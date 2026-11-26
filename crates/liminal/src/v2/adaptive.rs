@@ -986,8 +986,8 @@ impl Ord for Key {
 
 /// The k-NN stream: clusters given out in decreasing `Key` order (the lower cluster first among equal values), the
 /// order a max-heap of their keys pops them in, without heaping all K keys. The keys not yet given out sit in flat
-/// arrays; when the sorted buffer runs out, one pass over them keeps the next `m` (a min-heap of m, most keys
-/// rejected by one comparison against its least), which are sorted into the buffer, and m doubles. Every key in the
+/// arrays; when the sorted buffer runs out, the next `m` are selected from them (a threshold from a sample that
+/// about 2 m keys reach, then the best m of those), sorted into the buffer, and m doubles (back to `M0` at a re-key). Every key in the
 /// arrays is below every key in the buffer, so the order given out is exactly the heap's. A re-key (`rekey`) moves the
 /// buffer back and recomputes every remaining key. `cyc` holds the cycles of the build, refills and re-keys (`tick`).
 pub(crate) struct TopStream {
@@ -1021,7 +1021,10 @@ impl HeapStream {
         self.cyc += tick() - t;
     }
     pub(crate) fn pop(&mut self) -> Option<usize> {
-        self.h.pop().map(|Key(_, Reverse(c))| c)
+        let t = tick();
+        let c = self.h.pop().map(|Key(_, Reverse(c))| c);
+        self.cyc += tick() - t;
+        c
     }
 }
 
@@ -1072,6 +1075,7 @@ impl TopStream {
         self.id.extend(self.buf.drain(..).map(|Key(_, Reverse(c))| c));
         self.key.clear();
         self.key.extend(self.id.iter().map(|&c| f(c)));
+        self.m = Self::M0;
         self.cyc += tick() - t;
     }
 
@@ -1089,29 +1093,29 @@ impl TopStream {
             return;
         }
         let t = tick();
-        let m = self.m.min(n);
-        if m == n {
+        let m = self.m;
+        if n <= 2 * m {
             self.buf.extend(self.key.iter().zip(&self.id).map(|(&v, &c)| Key(v, Reverse(c))));
             self.key.clear();
             self.id.clear();
         } else {
-            // the best m seen so far, least on top, with their positions
-            let mut h: BinaryHeap<Reverse<(Key, usize)>> = BinaryHeap::with_capacity(m + 1);
-            for i in 0..n {
-                let v = self.key[i];
-                if h.len() == m {
-                    let least = &h.peek().unwrap().0 .0;
-                    // a key below the least kept (IEEE <, which implies total_cmp's Less) is out at once
-                    if v < least.0 || Key(v, Reverse(self.id[i])) < *least {
-                        continue;
-                    }
-                    *h.peek_mut().unwrap() = Reverse((Key(v, Reverse(self.id[i])), i));
-                } else {
-                    h.push(Reverse((Key(v, Reverse(self.id[i])), i)));
-                }
+            // a threshold from a sample (every s-th key, at least 16 m of them) that about 2 m keys reach; the keys
+            // below it (IEEE <, which implies total_cmp's Less) are below every candidate, so the best m of the
+            // candidates are the best m of all, provided there are at least m candidates (else all are)
+            let s = (n / (16 * m)).max(1);
+            let mut sample: Vec<f64> = self.key.iter().step_by(s).copied().collect();
+            let ss = sample.len();
+            let j = (2 * m * ss).div_ceil(n).clamp(1, ss);
+            let th = *sample.select_nth_unstable_by(j - 1, |a, b| b.total_cmp(a)).1;
+            let mut cand: Vec<(Key, usize)> = (0..n).filter(|&i| !(self.key[i] < th)).map(|i| (Key(self.key[i], Reverse(self.id[i])), i)).collect();
+            if cand.len() < m {
+                cand = (0..n).map(|i| (Key(self.key[i], Reverse(self.id[i])), i)).collect();
             }
+            // the best m first
+            cand.select_nth_unstable_by(m - 1, |a, b| b.0.cmp(&a.0));
+            cand.truncate(m);
             let mut pos: Vec<usize> = Vec::with_capacity(m);
-            for Reverse((k, i)) in h.into_vec() {
+            for (k, i) in cand {
                 self.buf.push(k);
                 pos.push(i);
             }
