@@ -130,6 +130,11 @@ class Arm:
             spec, self.python = spec.split("@", 1)
         # a grid of its own for this arm's psi (counts and `time --psis auto`): `#a:b:step` or `#x,y,z`; the one-price
         # stop's psi is its dial gamma, on another scale than today's psi (item 4)
+        # one-price settings of its own (Index.set_one_price): `%kappa=16,m=8,f=1.0` (item 4)
+        self.op = None
+        if "%" in spec:
+            spec, o = spec.split("%", 1)
+            self.op = {k: (int(v) if k == "m" else float(v)) for k, v in (x.split("=") for x in o.split(","))}
         self.grid = None
         if "#" in spec:
             spec, g = spec.split("#", 1)
@@ -146,14 +151,14 @@ class Arm:
         if not os.path.isdir(self.path):
             sys.exit(f"no index {self.path}")
         self.index = os.path.basename(os.path.normpath(self.path))
-        self.label = label or (self.index + (f"+{self.mask}" if self.mask else "") +
+        self.label = label or (self.index + (f"+{self.mask}" if self.mask else "") + ("%" + ",".join(f"{k}={v:g}" for k, v in self.op.items()) if self.op else "") +
                                ("" if self.python == sys.executable else "@" + self.python.split("/venv/")[-1].split("/")[0]))
         b = os.path.join(self.path, "build.json")
         self.data = json.load(open(b))["data"] if os.path.exists(b) else None
 
     def desc(self):
         return dict(label=self.label, path=self.path, mask=self.mask, python=self.python, data=self.data,
-                    **({"grid": self.grid} if self.grid else {}))
+                    **({"grid": self.grid} if self.grid else {}), **({"op": self.op} if self.op else {}))
 
 
 class Worker:
@@ -217,14 +222,15 @@ def kinds_of(data):
 def counts_of(a, kind, nq=1000, force=False):
     os.makedirs(COUNTS_DIR, exist_ok=True)
     import hashlib
-    gtag = "" if not a.grid else "__g" + hashlib.sha1(repr(a.grid).encode()).hexdigest()[:8]
+    gtag = ("" if not a.grid else "__g" + hashlib.sha1(repr(a.grid).encode()).hexdigest()[:8]) + \
+           ("" if not a.op else "__o" + hashlib.sha1(repr(sorted(a.op.items())).encode()).hexdigest()[:8])
     path = os.path.join(COUNTS_DIR, f"{a.index}__m{a.mask}__{a.fp}__{kind}{gtag}.json")
     if os.path.exists(path) and not force:
         c = json.load(open(path))
         if c.get("nq") == nq:
             return c
     t = time.time()
-    r = a.w("counts", path=a.path, mask=a.mask, data=a.data, kind=kind, nq=nq, grid=a.grid or GRID, up=[] if a.grid else UP,
+    r = a.w("counts", path=a.path, mask=a.mask, op=a.op, data=a.data, kind=kind, nq=nq, grid=a.grid or GRID, up=[] if a.grid else UP,
             down=[] if a.grid else DOWN)
     c = dict(index=a.path, mask=a.mask, fingerprint=a.fp, python=a.python, kind=kind, nq=r["nq"], rows=r["rows"],
              measured_costs=a.info["measured_costs"], K=a.info["clusters"], N=a.info["n"], s=round(time.time() - t, 1))
@@ -372,7 +378,7 @@ def run_passes(arms, slots, passes, tol, max_redo, warm):
         for group, items in slots:
             for lb in order:
                 a = by[lb]
-                a.w("warm", path=a.path, mask=a.mask, data=a.data, **warm(group))
+                a.w("warm", path=a.path, mask=a.mask, op=a.op, data=a.data, **warm(group))
             for key, kw in items:
                 kw = dict(kw)
                 only = kw.pop("_arms", None)
@@ -380,7 +386,7 @@ def run_passes(arms, slots, passes, tol, max_redo, warm):
                     if only is not None and lb not in only:
                         continue
                     a = by[lb]
-                    res[(lb,) + key] = np.array(a.w("slot", path=a.path, mask=a.mask, data=a.data, **kw)["ns"], np.int64)
+                    res[(lb,) + key] = np.array(a.w("slot", path=a.path, mask=a.mask, op=a.op, data=a.data, **kw)["ns"], np.int64)
                 probes.append(cal.probe())
         c1 = cal.run()
         mv, drift = moved(c0, c1), moved(ref, c1)
@@ -526,7 +532,7 @@ def cmd_exact(a):
                                                ([float(x) for x in a.approx_psi.split(",")] if a.approx_psi else [])]
     for kind in kinds:
         for m, kw in checks:
-            ans = [arm.w("answers", path=arm.path, mask=arm.mask, data=data, kind=kind, nq=a.nq, **kw)["ids"] for arm in arms]
+            ans = [arm.w("answers", path=arm.path, mask=arm.mask, op=arm.op, data=data, kind=kind, nq=a.nq, **kw)["ids"] for arm in arms]
             for arm, x in zip(arms[1:], ans[1:]):
                 same = sum(u == v for u, v in zip(ans[0], x))
                 ident[f"{arm.label}|{kind}|{m}"] = dict(same=same, of=len(x))

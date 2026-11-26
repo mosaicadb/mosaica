@@ -184,6 +184,28 @@ pub struct CalQuery {
     pub gamma_c: Vec<f64>,
     pub rows: Vec<f64>,
     pub found: Vec<f64>,
+    /// the least gamma at which the cluster gets its sigma (minus infinity: priced first), and what reading it costs
+    /// (microseconds, the measured constants); empty in the tests of `gamma_for`
+    pub gamma_s: Vec<f64>,
+    pub cost: Vec<f64>,
+}
+
+/// What the queries pay at dial gamma (mean a query): sigmas computed, and microseconds, `sig_us` each sigma plus the
+/// clusters read (`CalQuery::cost`).
+pub fn cost_at(qs: &[CalQuery], gamma: f64, sig_us: f64) -> (f64, f64) {
+    let nq = qs.len().max(1) as f64;
+    let (mut sig, mut us) = (0f64, 0f64);
+    for q in qs {
+        for i in 0..q.gamma_s.len() {
+            if q.gamma_s[i] <= gamma {
+                sig += 1.0;
+            }
+            if q.gamma_c[i] <= gamma {
+                us += q.cost[i];
+            }
+        }
+    }
+    (sig / nq, (us + sig * sig_us) / nq)
 }
 
 /// The least gamma at which the mean recall over the queries reaches `target`, and the mean rows a query reads there:
@@ -209,12 +231,14 @@ pub fn gamma_for(qs: &[CalQuery], k: usize, target: f64) -> Option<(f64, f64)> {
     None
 }
 
-/// A calibration: per target recall, the gamma and kappa chosen (kappa from `KAPPAS` with the fewest rows at the
-/// target), the rows a training query reads there (idealised: whole clusters), what the queries were, and a warning
-/// when they were corpus rows (out-of-distribution queries need their own sample: handover item 4, risk 3).
+/// A calibration: per target recall, the gamma and kappa chosen, the rows a training query reads there (idealised:
+/// whole clusters), and (`rules`, one a target) the rule's m and f chosen with them, the sigmas a query computes and its
+/// modelled cost; what the queries were, and a warning when they were corpus rows (out-of-distribution queries need
+/// their own sample: handover item 4, risk 3).
 #[derive(Clone, Debug, Default)]
 pub struct Calibration {
     pub targets: Vec<(f64, f64, f64, f64)>, // (recall, gamma, kappa, rows)
+    pub rules: Vec<(usize, f64, f64, f64)>, // (m, f, sigmas, cost in us)
     pub source: String,
     pub queries: usize,
     pub warning: Option<String>,
@@ -225,6 +249,10 @@ pub struct Calibration {
 
 /// The kappas a calibration chooses among.
 pub const KAPPAS: [f64; 3] = [1.0, 4.0, 16.0];
+/// The rule's m and f a calibration chooses among (with kappa, at the least modelled cost: rows read and sigmas
+/// computed, by the index's measured constants).
+pub const MS: [usize; 2] = [8, 16];
+pub const FS: [f64; 3] = [1.0, 1.15, 1.3];
 
 /// The calibration file in an index directory.
 pub const CAL_FILE: &str = "oneprice-calibration.json";
@@ -232,7 +260,10 @@ pub const CAL_FILE: &str = "oneprice-calibration.json";
 impl Calibration {
     /// As JSON (the index directory's `CAL_FILE`).
     pub fn to_json(&self) -> String {
-        let t: Vec<serde_json::Value> = self.targets.iter().map(|&(r, g, k, rows)| serde_json::json!({"recall": r, "gamma": g, "kappa": k, "rows": rows})).collect();
+        let t: Vec<serde_json::Value> = self.targets.iter().enumerate().map(|(i, &(r, g, k, rows))| {
+            let (m, f, sig, us) = self.rules.get(i).copied().unwrap_or((16, 1.15, f64::NAN, f64::NAN));
+            serde_json::json!({"recall": r, "gamma": g, "kappa": k, "rows": rows, "m": m, "f": f, "sigmas": sig, "cost_us": us})
+        }).collect();
         let op = self.op.map(|o| serde_json::json!({"m": o.m, "f": o.f, "width_psi": o.width_psi, "width_slope": o.width_slope, "width_offset": o.width_offset}));
         serde_json::to_string_pretty(&serde_json::json!({"targets": t, "source": self.source, "queries": self.queries, "warning": self.warning, "rule": op, "refined": self.refined})).unwrap()
     }
@@ -240,9 +271,11 @@ impl Calibration {
     pub fn from_json(s: &str) -> Result<Calibration, String> {
         let v: serde_json::Value = serde_json::from_str(s).map_err(|e| e.to_string())?;
         let num = |x: &serde_json::Value, k: &str| x[k].as_f64().ok_or_else(|| format!("the calibration has no number {k}"));
-        let mut targets = Vec::new();
+        let (mut targets, mut rules) = (Vec::new(), Vec::new());
         for x in v["targets"].as_array().ok_or("the calibration has no targets")? {
             targets.push((num(x, "recall")?, num(x, "gamma")?, num(x, "kappa")?, num(x, "rows")?));
+            rules.push((x["m"].as_u64().unwrap_or(16) as usize, x["f"].as_f64().unwrap_or(1.15), x["sigmas"].as_f64().unwrap_or(f64::NAN),
+                        x["cost_us"].as_f64().unwrap_or(f64::NAN)));
         }
         let op = v["rule"].as_object().map(|o| OnePrice {
             kappa: 16.0,
@@ -252,15 +285,23 @@ impl Calibration {
             width_slope: o["width_slope"].as_f64().unwrap_or(0.0),
             width_offset: o["width_offset"].as_f64().unwrap_or(0.0),
         });
-        Ok(Calibration { targets, source: v["source"].as_str().unwrap_or("").into(), queries: v["queries"].as_u64().unwrap_or(0) as usize,
+        Ok(Calibration { targets, rules, source: v["source"].as_str().unwrap_or("").into(), queries: v["queries"].as_u64().unwrap_or(0) as usize,
                          warning: v["warning"].as_str().map(|s| s.to_string()), op, refined: v["refined"].as_bool().unwrap_or(false) })
     }
 
     /// The gamma and kappa for a target recall: the stored target's, or the next higher one's when it is not stored.
     pub fn dial(&self, recall: f64) -> Option<(f64, f64)> {
-        let mut t = self.targets.clone();
-        t.sort_by(|a, b| a.0.total_cmp(&b.0));
-        t.iter().find(|x| x.0 >= recall - 1e-12).map(|x| (x.1, x.2))
+        self.dial_rule(recall).map(|x| (x.0, x.1))
+    }
+
+    /// `dial` with the rule's m and f: (gamma, kappa, m, f).
+    pub fn dial_rule(&self, recall: f64) -> Option<(f64, f64, usize, f64)> {
+        let mut t: Vec<(usize, (f64, f64, f64, f64))> = self.targets.iter().copied().enumerate().collect();
+        t.sort_by(|a, b| a.1 .0.total_cmp(&b.1 .0));
+        t.iter().find(|x| x.1 .0 >= recall - 1e-12).map(|&(i, x)| {
+            let (m, f, _, _) = self.rules.get(i).copied().unwrap_or((16, 1.15, 0.0, 0.0));
+            (x.1, x.2, m, f)
+        })
     }
 }
 
@@ -324,17 +365,23 @@ mod tests {
 
     #[test]
     fn gamma_for_takes_the_least_gamma_reaching_the_target() {
-        let q = |g: &[f64], f: &[f64]| CalQuery { gamma_c: g.to_vec(), rows: vec![100.0; g.len()], found: f.to_vec() };
+        let q = |g: &[f64], f: &[f64]| CalQuery { gamma_c: g.to_vec(), rows: vec![100.0; g.len()], found: f.to_vec(), gamma_s: vec![f64::NEG_INFINITY; g.len()],
+                                                   cost: vec![2.0; g.len()] };
         let qs = [q(&[1.0, 2.0, 3.0], &[6.0, 3.0, 1.0]), q(&[1.5, 2.5], &[9.0, 1.0])];
         // recall after 1.0: 6/20; 1.5: 15/20; 2.0: 18/20; 2.5: 19/20; 3.0: 20/20
         assert_eq!(gamma_for(&qs, 10, 0.75), Some((1.5, 100.0)));
         assert_eq!(gamma_for(&qs, 10, 0.9), Some((2.0, 150.0)));
         assert_eq!(gamma_for(&qs, 10, 1.0), Some((3.0, 250.0)));
         assert_eq!(gamma_for(&qs[..1], 10, 1.01), None);
-        let c = Calibration { targets: vec![(0.9, 2.0, 16.0, 1.0), (0.95, 2.5, 4.0, 2.0)], source: "x".into(), queries: 2, warning: None, op: Some(OnePrice::default()), refined: false };
+        // every cluster priced first: 5 sigmas over 2 queries; read at gamma 2: 3 clusters at 2 us
+        assert_eq!(cost_at(&qs, 2.0, 1.0), (2.5, (6.0 + 5.0) / 2.0));
+        let c = Calibration { targets: vec![(0.9, 2.0, 16.0, 1.0), (0.95, 2.5, 4.0, 2.0)], rules: vec![(16, 1.15, 10.0, 100.0), (8, 1.0, 12.0, 120.0)],
+                              source: "x".into(), queries: 2, warning: None, op: Some(OnePrice::default()), refined: false };
         let d = Calibration::from_json(&c.to_json()).unwrap();
         assert_eq!(d.targets, c.targets);
         assert_eq!(d.dial(0.93), Some((2.5, 4.0)));
+        assert_eq!(d.dial_rule(0.93), Some((2.5, 4.0, 8, 1.0)));
+        assert_eq!(d.rules, c.rules);
         assert_eq!(d.dial(0.99), None);
     }
 }

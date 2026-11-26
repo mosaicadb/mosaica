@@ -10,7 +10,10 @@ are**.
 
 ## Arms
 
-An arm is `[LABEL=]INDEX[+MASK][#GRID][@PYTHON]`:
+An arm is `[LABEL=]INDEX[+MASK][#GRID][%OP][@PYTHON]`:
+
+- `OP` (optional; item 4): one-price settings for `Index.set_one_price`, `%kappa=16,m=8,f=1.0`, applied before each of
+  the arm's calls (arms without restore the index's settings at open). They tag the counts cache name.
 
 - `GRID` (optional; added for item 4): this arm's own grid of the psi argument, `#a:b:step` or `#x,y,z`, used by
   `counts` (no extension up or down: the grid must cover the targets) and by `time --psis auto`, which then times each

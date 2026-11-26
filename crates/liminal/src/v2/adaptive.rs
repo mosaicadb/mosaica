@@ -1648,30 +1648,42 @@ impl Adaptive {
 
     /// The one-price stop's calibration (handover item 4, risk 3): for training queries `qs` (each of the index's
     /// dimension) with their true k nearest entity ids `truth` (at least k each; `None`: found here by the exact
-    /// query, `knn2`), and each kappa of `oneprice::KAPPAS`, the least gamma at which the reader's own rule
-    /// (`oneprice_plan` and the screen of `knn_oneprice`, at this `op`'s m and f) reads each cluster, every cluster
-    /// priced (a calibration may spend what a query may not); per target recall the least gamma whose idealised mean
-    /// recall (true neighbours in the clusters read) reaches it, and the kappa reading the fewest rows there.
-    /// `self.op.kappa` is not used. `source` names the queries; corpus rows are flagged with a warning.
+    /// query, `knn2`), and each rule of kappa in `oneprice::KAPPAS`, m in `MS` and f in `FS` (this `op`'s widths), the
+    /// least gamma at which the reader's own rule (`oneprice_plan` and the screen of `knn_oneprice`) reads each cluster
+    /// and the least at which it computes its sigma, every cluster's sigma known (a calibration may spend what a query
+    /// may not); per target recall, for each rule the least gamma whose idealised mean recall (true neighbours in the
+    /// clusters read) reaches it; of the rules within 3% of the fewest rows there, the one computing the fewest sigmas.
+    /// Each rule's modelled cost (the clusters read at the measured cost of their rows, direct or index path, plus the
+    /// sigmas at the measured `sig_us`) is reported, not used: it undercounts rows (the reader's stored-vector reads and
+    /// levels), and chose a rule 13% slower on LAION text. `self.op.kappa`, `m` and `f` are not used. `source` names the queries; corpus rows are
+    /// flagged with a warning.
     ///
     /// The idealised recall ignores what the levels lose inside a cluster (`OnePrice::width`), so with `refine` each
-    /// target's gamma is then raised, at its kappa, until the reader itself (`knn_oneprice_op`, today's prices) delivers
+    /// target's gamma is then raised, at its rule, until the reader itself (`knn_oneprice_op`, today's prices) delivers
     /// the target on the training queries: steps of 0.125 from the idealised gamma (at most 24), then 5 bisection steps
-    /// in the last one. The stored rows stay the idealised ones at the idealised gamma. `exclude`: per query an entity
-    /// not to count among the reader's answers (a corpus row used as a query is its own nearest; its truth leaves it
-    /// out, and so does the refinement, from k + 1 answers).
+    /// in the last one. The stored rows, sigmas and cost stay the idealised ones at the idealised gamma. `exclude`: per
+    /// query an entity not to count among the reader's answers (a corpus row used as a query is its own nearest; its
+    /// truth leaves it out, and so does the refinement, from k + 1 answers).
     #[allow(clippy::too_many_arguments)]
     pub fn calibrate(&self, ix: &Index2, qs: &[Vec<f32>], truth: Option<&[Vec<u32>]>, kk: usize, targets: &[f64], source: &str, corpus_rows: bool,
                      refine: bool, exclude: Option<&[u32]>) -> Result<super::oneprice::Calibration, String> {
-        use super::oneprice::{gamma_for, CalQuery, Calibration, KAPPAS};
+        use super::oneprice::{cost_at, gamma_for, CalQuery, Calibration, OnePrice, FS, KAPPAS, MS};
         if qs.is_empty() {
             return Err("a calibration needs training queries".into());
         }
+        // gammas above this are never stored (no target needs them; it bounds the calibration's memory)
+        const GCAP: f64 = 12.0;
+        const ROWS_SLACK: f64 = 0.03;
         let k = ix.k();
         let cl_of_row = |r: usize| ix.cl.partition_point(|c| c.r1 <= r);
-        let mut per: Vec<Vec<CalQuery>> = vec![Vec::new(); KAPPAS.len()];
+        let rules: Vec<OnePrice> = KAPPAS.iter().flat_map(|&kappa| MS.iter().flat_map(move |&m| FS.iter().map(move |&f| (kappa, m, f))))
+            .map(|(kappa, m, f)| OnePrice { kappa, m, f, ..self.op }).collect();
+        let mut per: Vec<Vec<CalQuery>> = vec![Vec::new(); rules.len()];
         let mut all_ids: Vec<Vec<u32>> = Vec::with_capacity(qs.len());
         let mut p = vec![0f32; self.st.r];
+        // a cluster read at its measured cost, the cheaper of the direct read and the index path over all its rows (the
+        // reader's index path leaves fewer: an upper price, the same for every rule)
+        let cost: Vec<f64> = (0..k).map(|c| { let n = ix.cl[c].r1 - ix.cl[c].r0; self.m.direct(n, n).min(self.m.kindex(n, n, n)) }).collect();
         for (i, q) in qs.iter().enumerate() {
             if q.len() != ix.n() {
                 return Err(format!("training query {i} has {} values, the index {}", q.len(), ix.n()));
@@ -1689,10 +1701,18 @@ impl Adaptive {
             let qm = self.centres.centre_scores(ix, &pr.q32);
             let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
             let sig: Vec<f64> = (0..k).map(|c| self.sigma(ix, c, &pr.q32, qq, &mut p)).collect();
-            for (j, &kap) in KAPPAS.iter().enumerate() {
-                let (pri, tau, _, rho, s, _) = self.oneprice_plan(ix, &pr, &qm, kk, kap, &self.op, &mut p);
-                let mut is_pri = vec![false; k];
-                pri.iter().for_each(|x| is_pri[x.0] = true);
+            let mut plans: Vec<((f64, usize), (Vec<bool>, f64, f64, f64))> = Vec::new();
+            for (j, op) in rules.iter().enumerate() {
+                // the plan depends on kappa and m only; f only moves the screen
+                let key = (op.kappa, op.m);
+                if !plans.iter().any(|x| x.0 == key) {
+                    let (pri, tau, _, rho, s, _) = self.oneprice_plan(ix, &pr, &qm, kk, op.kappa, op, &mut p);
+                    let mut is_pri = vec![false; k];
+                    pri.iter().for_each(|x| is_pri[x.0] = true);
+                    plans.push((key, (is_pri, tau, rho, s)));
+                }
+                let (is_pri, tau, rho, s) = &plans.iter().find(|x| x.0 == key).unwrap().1;
+                let (tau, rho, s) = (*tau, *rho, *s);
                 let mut cq = CalQuery::default();
                 for c in 0..k {
                     let rows = (ix.cl[c].r1 - ix.cl[c].r0) as f64;
@@ -1702,14 +1722,16 @@ impl Adaptive {
                     let z = if sig[c] > 0.0 { (tau - qm[c]) / sig[c] } else if qm[c] >= tau { f64::NEG_INFINITY } else { f64::INFINITY };
                     // not priced first: priced by the screen once gamma f rho rad s >= tau - mu
                     let zs = if is_pri[c] { f64::NEG_INFINITY } else {
-                        let d = self.op.f * rho * s * self.st.rad[c];
+                        let d = op.f * rho * s * self.st.rad[c];
                         if d > 0.0 { (tau - qm[c]) / d } else if qm[c] >= tau { f64::NEG_INFINITY } else { f64::INFINITY }
                     };
                     let g = z.max(zs);
-                    if g.is_finite() || g == f64::NEG_INFINITY {
-                        cq.gamma_c.push(g);
+                    if zs <= GCAP {
+                        cq.gamma_c.push(if g <= GCAP { g } else { f64::INFINITY });
                         cq.rows.push(rows);
                         cq.found.push(found[c]);
+                        cq.gamma_s.push(zs);
+                        cq.cost.push(cost[c]);
                     }
                 }
                 per[j].push(cq);
@@ -1720,12 +1742,21 @@ impl Adaptive {
             cal.warning = Some("calibrated on corpus rows: right for queries drawn like the corpus, not for out-of-distribution queries (e.g. text against images), which deliver less than the target; calibrate on a sample of real queries".into());
         }
         for &r in targets {
-            let best = KAPPAS.iter().enumerate().filter_map(|(j, &kap)| gamma_for(&per[j], kk, r).map(|(g, rows)| (rows, kap, g)))
-                .min_by(|a, b| a.0.total_cmp(&b.0));
+            // the rule reading the fewest rows, unless one within ROWS_SLACK of its rows computes fewer sigmas (timed on
+            // LAION 1M: a rule chosen on the modelled cost alone read 28% more rows on text for half the sigmas, and
+            // was 13% slower; on images the rule with half the sigmas at 2% more rows was 8% faster at recall 0.9)
+            let cands: Vec<(f64, f64, f64, f64, OnePrice)> = rules.iter().enumerate().filter_map(|(j, op)| gamma_for(&per[j], kk, r).map(|(g, rows)| {
+                let (sig, us) = cost_at(&per[j], g, self.m.sig_us);
+                (us, rows, sig, g, *op)
+            })).collect();
+            let least = cands.iter().map(|c| c.1).fold(f64::INFINITY, f64::min);
+            let best = cands.into_iter().filter(|c| c.1 <= least * (1.0 + ROWS_SLACK))
+                .min_by(|a, b| a.2.total_cmp(&b.2).then(a.1.total_cmp(&b.1)));
             match best {
-                Some((rows, kap, g)) => {
-                    let g = if refine { self.refine_gamma(ix, qs, &all_ids, exclude, kk, r, g, kap) } else { g };
-                    cal.targets.push((r, g, kap, rows))
+                Some((us, rows, sig, g, op)) => {
+                    let g = if refine { self.refine_gamma(ix, qs, &all_ids, exclude, kk, r, g, &op) } else { g };
+                    cal.targets.push((r, g, op.kappa, rows));
+                    cal.rules.push((op.m, op.f, sig, us));
                 }
                 None => return Err(format!("no gamma reaches mean recall {r} on these queries")),
             }
@@ -1734,11 +1765,11 @@ impl Adaptive {
         Ok(cal)
     }
 
-    /// The least gamma (to 1/256) from `g0` up at which the reader, at kappa `kap`, delivers mean recall `target` on
-    /// the queries `qs` with true ids `ids` (`calibrate`'s refinement); `g0` + 3 when none up to it does.
+    /// The least gamma (to 1/256) from `g0` up at which the reader, with the settings `op`, delivers mean recall `target`
+    /// on the queries `qs` with true ids `ids` (`calibrate`'s refinement); `g0` + 3 when none up to it does.
     #[allow(clippy::too_many_arguments)]
-    fn refine_gamma(&self, ix: &Index2, qs: &[Vec<f32>], ids: &[Vec<u32>], exclude: Option<&[u32]>, kk: usize, target: f64, g0: f64, kap: f64) -> f64 {
-        let op = super::oneprice::OnePrice { kappa: kap, ..self.op };
+    fn refine_gamma(&self, ix: &Index2, qs: &[Vec<f32>], ids: &[Vec<u32>], exclude: Option<&[u32]>, kk: usize, target: f64, g0: f64, op: &super::oneprice::OnePrice) -> f64 {
+        let op = *op;
         let recall = |g: f64| {
             let mut found = 0usize;
             for (i, (q, t)) in qs.iter().zip(ids).enumerate() {

@@ -23,7 +23,7 @@ for kind, v in cal["kinds"].items():
     rows = []
     for t in v["test"]:
         pyliminal.set_opts(2)
-        ix.set_one_price(kappa=t["kappa"])
+        ix.set_one_price(kappa=t["kappa"], m=t.get("m", 16), f=t.get("f", 1.15))
         for q in Qp[:20]:
             ix.knn_approx(q, 10, t["gamma"])                      # warm
         tau, plan, tot, sig, share = 0.0, 0.0, 0.0, 0.0, []
@@ -33,7 +33,7 @@ for kind, v in cal["kinds"].items():
             tau += d["tau_cyc"]; plan += c[P_PLAN] + c[P_ORDER]; tot += c[P_QUERY]; sig += d["spreads"]
             share.append(d["tau_cyc"] / max(c[P_QUERY], 1))
         pyliminal.set_opts(0)
-        ix.set_one_price(kappa=16.0)
+        ix.set_one_price(kappa=16.0, m=16, f=1.15)
         r = dict(target=t["target"], gamma=t["gamma"], kappa=t["kappa"], tau_share=tau / tot, tau_share_median=float(np.median(share)),
                  plan_share=plan / tot, sigmas=sig / len(Qp), query_us=tot / len(Qp) / d["hz"] * 1e6)
         rows.append(r)

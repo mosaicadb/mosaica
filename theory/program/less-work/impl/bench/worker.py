@@ -21,8 +21,19 @@ os.dup2(2, 1)
 import pyliminal  # noqa: E402
 
 IX = {}      # path -> Index
+OP0 = {}     # path -> the index's one-price settings at open (restored for an arm without its own)
 Q = {}       # (data, kind, dim) -> (Q padded, truth ids, truth scores)
 HAS_OPTS = hasattr(pyliminal, "set_opts")
+
+
+def set_op(c):
+    """The arm's one-price settings (`op`: a dict for Index.set_one_price), else the index's own at open."""
+    ix = IX.get(c.get("path"))
+    if ix is None or not hasattr(ix, "set_one_price"):
+        if c.get("op"):
+            raise RuntimeError("this pyliminal has no set_one_price; an arm with one-price settings needs it")
+        return
+    ix.set_one_price(**(c.get("op") or OP0[c["path"]]))
 
 
 def set_mask(m):
@@ -58,6 +69,8 @@ def cmd_open(c):
         t = time.time()
         try:
             IX[p] = pyliminal.Index(p, core=None, rebuild=False)
+            if hasattr(IX[p], "one_price"):
+                OP0[p] = {k: v for k, v in IX[p].one_price.items()}
         except TypeError:  # a build older than Index(rebuild=...): refuse, it would re-encode a stale shared index
             if not c.get("allow_rebuild"):
                 raise RuntimeError("this pyliminal has no Index(rebuild=False); rebuild it from a checkout at or after the harness commit")
@@ -92,6 +105,7 @@ def cmd_slot(c):
     """Time `mode` on the first nq queries of a kind, one call each (perf_counter_ns); returns ns per query."""
     ix = ix_of(c["path"])
     set_mask(c["mask"])
+    set_op(c)
     qs, _, sc = queries(c["data"], c["kind"], ix.dim)
     nq = min(c.get("nq", len(qs)), len(qs))
     ts = thresholds(c, sc, nq)
@@ -109,6 +123,7 @@ def cmd_slot(c):
 def cmd_warm(c):
     ix = ix_of(c["path"])
     set_mask(c["mask"])
+    set_op(c)
     qs, _, sc = queries(c["data"], c["kind"], ix.dim)
     n = min(c.get("n", 200), len(qs))
     ts = thresholds(c, sc, n)
@@ -129,6 +144,7 @@ def cmd_counts(c):
     `hi` and downward until it is at most `lo` (where the grid allows)."""
     ix = ix_of(c["path"])
     set_mask(c["mask"])
+    set_op(c)
     qs, tids, _ = queries(c["data"], c["kind"], ix.dim)
     nq = min(c.get("nq", len(qs)), len(qs))
     lo, hi = c.get("lo", 0.88), c.get("hi", 0.993)
@@ -176,6 +192,7 @@ def cmd_answers(c):
     """The answers of `mode` on the first nq queries, as lists of ids."""
     ix = ix_of(c["path"])
     set_mask(c["mask"])
+    set_op(c)
     qs, _, sc = queries(c["data"], c["kind"], ix.dim)
     nq = min(c.get("nq", len(qs)), len(qs))
     ts = thresholds(c, sc, nq)

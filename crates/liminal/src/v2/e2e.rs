@@ -6044,8 +6044,9 @@ fn the_one_price_calibration_delivers() {
     let targets = [0.8, 0.9, 0.99];
     let cal = ad.calibrate(ix, &qs, None, 10, &targets, "test", false, true, None).unwrap();
     assert_eq!(cal.targets.len(), 3);
-    for &(r, g, kap, _) in &cal.targets {
-        ad.op = oneprice::OnePrice { kappa: kap, ..Default::default() };
+    assert_eq!(cal.rules.len(), 3);
+    for (&(r, g, kap, _), &(m, f, _, _)) in cal.targets.iter().zip(&cal.rules) {
+        ad.op = oneprice::OnePrice { kappa: kap, m, f, ..Default::default() };
         let mut rec = 0.0;
         for q in &qs {
             let (o, _) = ad.knn_oneprice(ix, q, 10, g, Plan::default(), false);

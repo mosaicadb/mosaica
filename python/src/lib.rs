@@ -396,16 +396,16 @@ impl Index {
         self.cal_out(py, &cal, save)
     }
 
-    /// The stored one-price calibration's (gamma, kappa) for a target recall (that target's, or the next higher one
-    /// stored), or None.
-    fn one_price_dial(&self, recall: f64) -> PyResult<Option<(f64, f64)>> {
+    /// The stored one-price calibration's (gamma, kappa, m, f) for a target recall (that target's, or the next higher
+    /// one stored), or None. Set kappa, m and f with `set_one_price` and pass gamma as psi.
+    fn one_price_dial(&self, recall: f64) -> PyResult<Option<(f64, f64, usize, f64)>> {
         let path = std::path::Path::new(&self.dir).join(liminal::v2::oneprice::CAL_FILE);
         let s = std::fs::read_to_string(&path).map_err(|e| PyValueError::new_err(format!("{}: {e}", path.display())))?;
         let cal = liminal::v2::oneprice::Calibration::from_json(&s).map_err(PyValueError::new_err)?;
         if let Some(w) = &cal.warning {
             eprintln!("[oneprice] warning: {w}");
         }
-        Ok(cal.dial(recall))
+        Ok(cal.dial_rule(recall))
     }
 
     /// The approximate queries' measured constants (`adaptive::Measured`, microseconds), with the exact planner's rule
@@ -607,6 +607,8 @@ impl Index {
         let d = pyo3::types::PyDict::new(py);
         let t: Vec<(f64, f64, f64, f64)> = cal.targets.clone();
         d.set_item("targets", t)?;
+        // per target the rule chosen with its gamma and kappa: (m, f, sigmas a query, modelled cost in us)
+        d.set_item("rules", cal.rules.clone())?;
         d.set_item("source", cal.source.clone())?;
         d.set_item("queries", cal.queries)?;
         d.set_item("warning", cal.warning.clone())?;

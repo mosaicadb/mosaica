@@ -168,3 +168,30 @@ diagnostics; `tables.py` last.
 - Timing outputs: `/home/user/liminal-data/bench/timings/item4w_item4-*-pcby-n-s0*` (this build), `item4_item4-*`
   (fixed width), `item4w_exact_glove` and `item4_exact_glove`. Logs: `/home/user/liminal-data/work/item4/libw_*.log`,
   `lib_*_w45.log`. Calibration and τ̂-share JSON: `out/calib_*.json`, `out/tau_share_*.json` (`_w45`: first build).
+
+## 2026-11-26: follow-ups (fewer σ, seeds, 4.82M)
+
+Merged `claude/youthful-babbage-fposcj` at 1eee1f0 (items 2, 3, 5; the one-price branch in `Adaptive::knn` runs before
+item 3's pricing modes).
+
+### Fewer σ: offline
+- Better cheap spreads (`proxy2.py`), from the index's own order state, against the library's σ (log error, sd within
+  a query; LAION image / text / yahoo / glove): today's stream spread rad·s 0.18 / 0.12 / 0.17 / 0.06; on the pooled
+  covariance's 16 directions with each cluster's diagonal there 0.16 / 0.11 / 0.16 / 0.05, with its full 16 × 16 block
+  0.11 / 0.11 / 0.14 / 0.04. σ from a cluster's first j directions only (`sigma_partial.py`; j n bytes): j = 4 gives
+  0.12 / 0.06 (image / text), j = 8 0.07 / 0.04, at a quarter and half of σ's cost. None is close enough to make the
+  screen's margin unnecessary.
+- `design_screen2.py` (output `work/item4/design_screen2_laion.txt`): fewer clusters priced first (E) with τ̂ from
+  ρ-scaled stand-ins over M: image σ 16 → 7 at 0.9 for the same rows (E 4, f 1.0), but text then reads 1.28 times the
+  rows; with f 1.15 text needs about as many σ as before. The two kinds want different rules.
+- Where an image query's time goes (`phases.py`, cycle counters, 300 queries, second round): today 420 µs with order +
+  spread 12%; the stop 392 µs with its plan (order) 17%. The plan's 16 σ cost about what the 2.3 fewer clusters save.
+
+### Fewer σ: in the library
+- The calibration now chooses the rule as well as γ: κ ∈ {1, 4, 16} × m ∈ {8, 16} × f ∈ {1.0, 1.15, 1.3}, each with
+  its least γ reaching the target (idealised), then the rule computing the fewest σ among those within 3% of the
+  fewest rows. A first version chose by a modelled cost (clusters at their measured read cost + σ at `sig_us`); it
+  picked f 1.0 for text, and the timing (`item4lean_item4-laion-pcby-n-s0`) showed that rule 13% slower there (28% more
+  rows for half the σ): the model undercounts what a row costs (levels and stored vectors), so it only reports now.
+- Harness: arms take one-price settings (`%kappa=16,m=8,f=1.0`), the worker applies them before each call.
+- LAION 1M, seed 0, three arms (`lean_item4-laion-pcby-n-s0.log`): see RESULTS "Follow-ups".

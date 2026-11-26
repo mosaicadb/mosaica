@@ -28,8 +28,8 @@ def pad(Q):
 def deliver(Q, T, cal):
     """Each target's (gamma, kappa) on the queries Q: mean recall@10 and mean counts."""
     out = []
-    for r, g, kap, rows in cal["targets"]:
-        ix.set_one_price(kappa=kap)
+    for (r, g, kap, rows), (m, f, sig, us) in zip(cal["targets"], cal["rules"]):
+        ix.set_one_price(kappa=kap, m=m, f=f)
         rec, acc = 0.0, {}
         for q, t in zip(Q, T):
             ids = ix.knn_approx(q, 10, g)
@@ -39,14 +39,15 @@ def deliver(Q, T, cal):
                 acc[k] = acc.get(k, 0.0) + float(d[k])
             acc["tau_share"] = acc.get("tau_share", 0.0) + float(d["tau_cyc"]) / max(float(d["query_cyc"]), 1.0)
         n = len(Q)
-        out.append(dict(target=r, gamma=g, kappa=kap, train_rows=rows, delivered=rec / n, **{k: v / n for k, v in acc.items()}))
-        log(f"  target {r}: gamma {g:.3f} kappa {kap:g} -> recall {rec / n:.4f}, visited {acc['visited'] / n:.1f}, "
+        out.append(dict(target=r, gamma=g, kappa=kap, m=m, f=f, train_rows=rows, train_sigmas=sig, train_cost_us=us, delivered=rec / n, **{k: v / n for k, v in acc.items()}))
+        log(f"  target {r}: gamma {g:.3f} kappa {kap:g} m {m} f {f:g} -> recall {rec / n:.4f}, visited {acc['visited'] / n:.1f}, "
             f"sigmas {acc['spreads'] / n:.1f}, rows {acc['touched'] / n:.0f}")
-    ix.set_one_price(kappa=16.0)
+    ix.set_one_price(**OP0)
     return out
 
 
-res = dict(index=iname, one_price=dict(ix.one_price), kinds={})
+OP0 = dict(ix.one_price)
+res = dict(index=iname, one_price=OP0, kinds={})
 qs = query_sets(name)
 t0 = time.time()
 corpus = ix.calibrate_one_price_corpus(n=1000, seed=0, recalls=TARGETS, save=False)
@@ -57,8 +58,8 @@ for kind, d in qs.items():
     t0 = time.time()
     cal = ix.calibrate_one_price(pad(Qt), recalls=TARGETS, truth=Tt.astype(np.int64), source=d["train_src"], save=False,
                                  exclude=None if selfid is None else selfid.astype(np.int64))
-    log(kind, "calibration on", d["train_src"], cal["targets"], f"{time.time() - t0:.0f}s")
-    res["kinds"][kind] = dict(train_src=d["train_src"], cal=cal["targets"], test=deliver(pad(Qe), Te, cal),
+    log(kind, "calibration on", d["train_src"], cal["targets"], cal["rules"], f"{time.time() - t0:.0f}s")
+    res["kinds"][kind] = dict(train_src=d["train_src"], cal=cal["targets"], rules=cal["rules"], test=deliver(pad(Qe), Te, cal),
                               corpus_cal=corpus["targets"], test_corpus_cal=deliver(pad(Qe), Te, corpus))
 pyliminal.set_opts(0)
 os.makedirs(f"{HERE}/out", exist_ok=True)
