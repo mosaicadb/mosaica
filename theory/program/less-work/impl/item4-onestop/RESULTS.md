@@ -158,3 +158,96 @@ behind it until two things are done. (1) Price fewer σ: the screen prices 1.2 t
 is up to a fifth of an image query. A better cheap spread (the replay found the stand-in off by 6 to 17% within a
 query) would let the stop keep the rows it saves at 0.9, where image breaks even. (2) Time it on ≥ 3 build seeds on a
 quiet machine. The gain is clear at 0.99 (0.59 to 0.85) and at 0.95 (0.85 to 0.94), and absent at 0.9 on LAION image.
+
+## Follow-ups (26 November, afternoon): fewer σ, three seeds, LAION 4.82M
+
+Build: the merged tree (1eee1f0: items 2, 3 and 5), this worktree's CLI and pyliminal through `heavy`; `cargo test --release`
+143 passed, 0 failed on the final source. Every time
+below is [measured, library]: `lw.py time`, 5 passes kept, interleaved on one opened index, core 3, calibration
+tolerance 20% (0 to 5 passes discarded a run; the machine is shared with the item 6 agent). Each is interpolated to
+mean recall@10 over 1,000 test queries, with today's reader swept over ψ and the stop over γ.
+
+### Fewer σ
+
+Offline, no cheap stand-in for σ is good enough to drop the screen's margin (NOTEBOOK: pooled directions, a cluster's
+first j directions). So instead of one rule for all, the rule is now part of the dial: the calibration chooses m (the
+clusters priced first, 8 or 16) and f (the screen's margin, 1.0 / 1.15 / 1.3) as well as κ and γ, per target. It takes
+the rule with the fewest σ among those within 3% of the fewest rows. Two fixed rules were timed against today's
+reader (`op16`: m 16, f 1.15, the 25 Nov default; `op8`: m 8, f 1.0, the lean screen):
+
+| LAION 1M, 3 seeds | σ a query, today → op16 → op8 (0.9 / 0.95 / 0.99) | time / today, op16 | op8 |
+|---|---|---|---|
+| image | 14 → 17 → 9 / 22 → 25 → 16 / 105 → 134 → 82 | 0.99 / 0.96 / 0.78 | **0.92 / 0.94 / 0.72** |
+| text | 36 → 61 → 36 / 69 → 139 → 84 / 310 → 488 → 328 | **0.89 / 0.93 / 0.75** | 0.99 / 1.06 / 0.80 |
+
+The lean screen fixes LAION image at 0.9 (0.99 → 0.92): it prices fewer σ than today's reader for the same rows.
+On text it reads 1.2 to 1.3 times op16's rows and loses. The calibration picks accordingly. On LAION 1M seed 0 it
+chose m 8 for image at every target and m 16 (f 1.15 or 1.3) for text. On 4.82M it chose m 8 / f 1.0 for image at
+0.9 / 0.95 and m 16 / f 1.15 for text. One choice is wrong: text at 0.95 on 1M took f 1.3, with 284 σ a query,
+because it read the fewest rows. A cost-based choice (rows at about 0.03 µs a row, as op8 against op16 timed on
+text, plus σ at `sig_us`) would avoid that. It is not built.
+
+### Three build seeds, default size [measured; `out/seeds_table.md`, timings `item4seed_*`]
+
+Time over today's reader, per seed 0 / 1 / 2, and the mean; rows and clusters over today's at the same recall (means):
+
+| query set | recall | op16 (per seed; mean) | op8 (per seed; mean) | rows / today (op16, op8) | clusters / today |
+|---|---|---|---|---|---|
+| glove | 0.9 | 0.92 / 0.98 / 0.94; **0.95** | 0.94 / 0.98 / 0.94; 0.96 | 0.84, 0.92 | 0.86, 0.95 |
+| glove | 0.95 | 0.86 / 0.89 / 0.88; **0.88** | 0.87 / 0.88 / 0.90; 0.88 | 0.78, 0.83 | 0.79, 0.85 |
+| glove | 0.99 | 0.65 / 0.74 / 0.69; **0.69** | 0.67 / 0.76 / 0.70; 0.71 | 0.63, 0.66 | 0.62, 0.66 |
+| yahoo | 0.9 | 0.91 / 0.92 / 0.95; **0.93** | 0.95 / 0.91 / 0.94; 0.94 | 0.83, 0.86 | 0.83, 0.86 |
+| yahoo | 0.95 | 0.87 / 0.90 / 0.89; 0.89 | 0.85 / 0.91 / 0.89; **0.88** | 0.78, 0.81 | 0.79, 0.81 |
+| yahoo | 0.99 | 0.89 / 0.89 / 0.98; 0.92 | 0.88 / 0.86 / 0.95; **0.89** | 0.79, 0.77 | 0.80, 0.77 |
+| LAION image | 0.9 | 0.96 / 1.03 / 0.98; 0.99 | 0.91 / 0.96 / 0.91; **0.92** | 0.79, 0.80 | 0.82, 0.81 |
+| LAION image | 0.95 | 0.92 / 1.06 / 0.90; 0.96 | 0.88 / 1.04 / 0.90; **0.94** | 0.73, 0.74 | 0.76, 0.75 |
+| LAION image | 0.99 | 0.70 / 0.88 / 0.76; 0.78 | 0.64 / 0.79 / 0.73; **0.72** | 0.56, 0.52 | 0.60, 0.54 |
+| LAION text | 0.9 | 0.92 / 0.89 / 0.86; **0.89** | 1.03 / 0.99 / 0.95; 0.99 | 0.67, 0.85 | 0.68, 0.87 |
+| LAION text | 0.95 | 0.86 / 0.93 / 0.99; **0.93** | 0.97 / 1.04 / 1.19; 1.06 | 0.66, 0.85 | 0.68, 0.88 |
+| LAION text | 0.99 | 0.61 / 0.82 / 0.83; **0.75** | 0.66 / 0.85 / 0.89; 0.80 | 0.54, 0.62 | 0.56, 0.64 |
+
+With the better of the two rules per query set (the calibration's choice), the stop takes **0.89 to 0.95** of
+today's time at 0.9, **0.88 to 0.94** at 0.95 and **0.69 to 0.89** at 0.99, on every seed except LAION image seed 1
+at 0.95 (1.04). Seed-to-seed spread is 2 to 18%, as the leaves study found for anything that changes the partition.
+σ computed, today → better rule: glove 38 → 35 / 77 → 71 / 278 → 220; yahoo 15 → 11 / 25 → 21 / 70 → 108; image 14
+→ 9 / 22 → 16 / 105 → 82; text 36 → 61 / 69 → 139 / 310 → 488.
+
+**τ̂ solve** (cycle counters, seed 0, at the calibrated rule): 0.08 to 0.8% of a query on LAION 1M, 0.15 to 1.0%
+glove and yahoo; the whole plan (centre scores included) 4 to 21%. **Calibration** (seed 0, the chosen rules)
+delivers glove 0.906 / 0.953 / 0.991, yahoo 0.899 / 0.948 / 0.989, LAION text 0.902 / 0.950 / 0.990 and image 0.888 /
+0.939 / 0.988. Image is about 0.01 short because its training queries are corpus rows; at 4.82M, with held-out image
+queries, it is 0.900 / 0.944 / 0.989.
+
+### LAION 4.82M (K 2,196, G 37; `item4-laion5m_g37_s0`, one seed) [measured]
+
+The index is a copy of `laion5m_g37_s0`'s fit (that index was not touched), re-encoded by this build: Xs.npy from the
+corpus, then dropped. The index is 6.46 GB and is kept. The dial was calibrated on `qtrain_image` / `qtrain_text`
+(1,000 each).
+
+| kind | recall | today ψ | op16: time / today (rows, clusters / today) | op8 |
+|---|---|---|---|---|
+| image | 0.9 | 4.20 | 0.90 (0.64, 0.68) | **0.86** (0.63, 0.64) |
+| image | 0.95 | 4.86 | 0.91 (0.62, 0.66) | **0.89** (0.60, 0.62) |
+| image | 0.99 | 6.54 | 0.74 (0.49, 0.53) | **0.64** (0.43, 0.45) |
+| text | 0.9 | 4.84 | **1.00** (0.69, 0.73) | 1.12 (0.92, 0.99) |
+| text | 0.95 | 5.69 | **0.90** (0.60, 0.64) | 1.08 (0.78, 0.84) |
+| text | 0.99 | 7.14 | **0.76** (0.46, 0.49) | 0.92 (0.59, 0.63) |
+
+Calibrated on the training queries, the stop delivers image 0.900 / 0.944 / 0.989 and text 0.900 / 0.949 / 0.993.
+The corpus-row default gives text 0.781 / 0.876 / 0.973 (risk 3, again). τ̂ is 0.05 to 0.3% of a query. At 4.82M the
+stop reads 0.43 to 0.73 of today's rows, more saving than at 1M, but time gains less at 0.9 on text (1.00). It reads
+more stored vectors than today there (8,106 against 6,397): γ is higher at 4.82M (3.37 against 2.97 for text at 0.9),
+and the level width tied to it (2γ − 1.3 = 5.4) is wider than today's ψ (4.84). The width line was fitted at 1M and
+does not carry to 4.82M. Tying the width to today's ψ at the same recall, rather than to γ, is the next fix.
+
+### Should ONE_PRICE_STOP become the default for unfiltered approximate k-NN?
+
+**Yes, with the calibrated rule, two conditions and one known gap.**
+- **Measured gains.** On 1M sets over three seeds it takes 0.89 to 0.95 of today's time at 0.9, 0.88 to 0.94 at
+  0.95 and 0.69 to 0.89 at 0.99. At 4.82M it takes 0.86 / 0.89 / 0.64 on image and 1.00 / 0.90 / 0.76 on text.
+- **Condition 1: a calibration of the served query kind is stored.** Corpus rows set the dial right for in-distribution
+  queries (within about 0.01) but text then delivers 0.78 for a target of 0.9.
+- **Condition 2: filtered queries keep today's stop.** They are untested.
+- **Known gap: the level-width line does not scale.** It was fitted at 1M and makes text at 4.82M merely break even at
+  0.9. Fit it per index, or tie it to today's ψ at the same recall, before relying on large indexes.
+- **Smaller fix, not blocking:** a cost-based rule choice would avoid the one bad pick seen (text 0.95 on 1M, f 1.3).

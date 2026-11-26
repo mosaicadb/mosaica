@@ -195,3 +195,16 @@ item 3's pricing modes).
   rows for half the σ): the model undercounts what a row costs (levels and stored vectors), so it only reports now.
 - Harness: arms take one-price settings (`%kappa=16,m=8,f=1.0`), the worker applies them before each call.
 - LAION 1M, seed 0, three arms (`lean_item4-laion-pcby-n-s0.log`): see RESULTS "Follow-ups".
+- LAION 1M seed 0, three arms (`lean_*.log`, timing `item4lean_item4-laion-pcby-n-s0`): image 0.9 op16 1.11, op8 1.02;
+  text 0.9 op16 0.85, op8 0.97 (one seed, noisy; the three-seed runs below supersede it).
+
+### Three seeds (`seeds.sh`, `chain_f.sh`) and 4.82M (`run5m.sh`)
+- One data set at a time; per seed: build (seed 0 re-encoded from its kept fit), `Xs.npy` dropped, `lw.py counts`
+  (three arms: today, op16, op8), on seed 0 `calib.py` and `tau_share.py`, `lw.py time`, the index deleted. 9 runs,
+  all complete (5 passes kept; 0 to 5 discarded). Table: `out/seeds_table.md` (`seeds_table.py`).
+- 4.82M: fit files copied from `laion5m_g37_s0` (not modified), Xs.npy from the corpus (b10.py xs, 4.9 GB, then
+  dropped by b10.py encode), encode 272 s. Kept: `/home/user/liminal-data/idx/item4-laion5m_g37_s0` (6.46 GB). The
+  peak during the encode was about 11.4 GB of mine (Xs + index), above the 6 GB guideline, for about 10 minutes.
+- Observed: the calibration's rows-first choice took f 1.3 for LAION text at 0.95 (284 σ); at 4.82M the γ-tied width
+  is wider than today's ψ at the same recall (text 0.9: 5.4 against 4.84), more stored vectors read, and the time
+  gain shrinks to 1.00 there.
