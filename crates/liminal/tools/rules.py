@@ -11,7 +11,7 @@ def per_cluster(N):
 
 KAPPA = 0.5  # items per group in units of n0^2 for by-n and by-n-v1 (fit::GROUP_KAPPA)
 MIN_ITEMS = 50_000  # by-n: at least about this many items a group (fit::GROUP_MIN_ITEMS)
-MAX_GROUPS = 0  # by-n: at most this many groups (fit::GROUP_MAX; 0: no cap)
+MAX_GROUPS = 0  # by-n: at most this many groups (fit::GROUP_MAX; 0: no cap, pending the 10M measurement)
 
 
 def _round(x):

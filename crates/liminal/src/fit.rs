@@ -36,7 +36,8 @@ pub const GROUP_KAPPA: f64 = 0.5;
 /// (theory/program/less-work/impl/item2-groups/RESULTS.md).
 pub const GROUP_MIN_ITEMS: usize = 50_000;
 
-/// `Groups::ByN`: at most this many groups (0: no cap).
+/// `Groups::ByN`: at most this many groups (0: no cap). Unset until the cost of many groups at large N is measured
+/// (LAION 10M: the rule gives 76 groups; theory/program/less-work/impl/item2-groups/RESULTS.md section 5).
 pub const GROUP_MAX: usize = 0;
 
 /// How the fit divides its clusters into groups (each with a basis of its own).
