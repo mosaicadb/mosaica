@@ -70,12 +70,15 @@ pub const Q_NGLUT: usize = 2;
 pub const Q_LVCONST: usize = 3;
 // `Stats::cyc2` from 4: approximate k-NN's routing work that grows with the clusters (item 6; cycles with PROF on, the
 // counts always)
-/// cycles of the k-NN stream's heap over the clusters (its build, and each re-key's heapify), inside P_ORDER
+/// cycles of the k-NN stream over the clusters (its keys, its refills and each re-key: `adaptive::TopStream`), inside
+/// P_ORDER
 pub const Q_STREAM: usize = 4;
-/// keys heaped by the stream (its build and every re-key)
+/// keys computed by the stream (its build and every re-key)
 pub const Q_NSTREAM: usize = 5;
 /// centres scored (the clusters' int8 centres, and under a routing level its group centres too)
 pub const Q_NCENTRES: usize = 6;
+/// the one-price stop's sigmas (its m priced clusters and those its screen takes in), inside P_ORDER
+pub const Q_SIGMA: usize = 7;
 pub static PROF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// In verify mode, record (true - estimate) / half-width of the checked intervals of items in the answer (true score
 /// at least the threshold) in Stats::errs.

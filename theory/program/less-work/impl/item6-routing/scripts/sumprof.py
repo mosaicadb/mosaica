@@ -49,7 +49,9 @@ def main():
         d = json.load(open(fn))
         rows = d["rows"]
         name = os.path.basename(d["index"])
-        size = 2000 if "pc2000" in name else 500 if "pc500" in name else 250 if "pc250" in name else 1000
+        # the gate's column: by K (LAION 4.82M's K 2,196 takes the 500-row column, K 1,999 at 1M)
+        size = 2000 if "pc2000" in name else 500 if ("pc500" in name or "laion5m" in name) else 250 if "pc250" in name else 1000
+        name += f" m{d.get('mask', 0)}"
         for tg in TARGETS:
             g = lambda f: at(rows, tg, f)  # noqa: E731
             psi = at(rows, tg, lambda r: r["psi"])
@@ -70,7 +72,7 @@ def main():
             s_p, s_u = (pl + stm) / qu, (pl + stm) / un
             L.append(f"| {name} | {d['K']} | {d['kind']} | {tg} | {psi:.2f} | {un:.0f} / {qu:.0f} | {pl:.1f} | {stm:.1f} | "
                      f"{sp:.1f} | {orr:.1f} | {nc:.0f} | {nh:.0f} | {ns:.1f} | {vi:.1f} | {rk:.2f} | {100 * s_p:.1f}% | {100 * s_u:.1f}% |")
-            ds = "glove" if d["data"] == "glove" else d["data"]
+            ds = "laion" if d["data"].startswith("laion") else d["data"]
             e = lv.get((ds, d["kind"], tg, size))
             if e:
                 r, rm = e

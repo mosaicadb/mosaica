@@ -984,6 +984,150 @@ impl Ord for Key {
     }
 }
 
+/// The k-NN stream: clusters given out in decreasing `Key` order (the lower cluster first among equal values), the
+/// order a max-heap of their keys pops them in, without heaping all K keys. The keys not yet given out sit in flat
+/// arrays; when the sorted buffer runs out, one pass over them keeps the next `m` (a min-heap of m, most keys
+/// rejected by one comparison against its least), which are sorted into the buffer, and m doubles. Every key in the
+/// arrays is below every key in the buffer, so the order given out is exactly the heap's. A re-key (`rekey`) moves the
+/// buffer back and recomputes every remaining key. `cyc` holds the cycles of the build, refills and re-keys (`tick`).
+pub(crate) struct TopStream {
+    key: Vec<f64>,
+    id: Vec<usize>,
+    /// ascending: the next cluster is the last
+    buf: Vec<Key>,
+    m: usize,
+    pub cyc: u64,
+}
+
+/// The stream as it was: a max-heap of every key, heapified again at each re-key (`opts::HEAP_STREAM`, a timing arm
+/// only; the same order as `TopStream`).
+pub(crate) struct HeapStream {
+    h: BinaryHeap<Key>,
+    pub cyc: u64,
+}
+
+impl HeapStream {
+    pub(crate) fn new(ids: &[usize], f: impl Fn(usize) -> f64) -> HeapStream {
+        let t = tick();
+        let h = ids.iter().map(|&c| Key(f(c), Reverse(c))).collect();
+        HeapStream { h, cyc: tick() - t }
+    }
+    pub(crate) fn len(&self) -> usize {
+        self.h.len()
+    }
+    pub(crate) fn rekey(&mut self, f: impl Fn(usize) -> f64) {
+        let t = tick();
+        self.h = std::mem::take(&mut self.h).into_vec().into_iter().map(|Key(_, Reverse(c))| Key(f(c), Reverse(c))).collect();
+        self.cyc += tick() - t;
+    }
+    pub(crate) fn pop(&mut self) -> Option<usize> {
+        self.h.pop().map(|Key(_, Reverse(c))| c)
+    }
+}
+
+/// Either stream (`opts::HEAP_STREAM` picks the heap).
+pub(crate) enum Stream {
+    Top(TopStream),
+    Heap(HeapStream),
+}
+
+impl Stream {
+    pub(crate) fn new(heap: bool, ids: &[usize], f: impl Fn(usize) -> f64) -> Stream {
+        if heap { Stream::Heap(HeapStream::new(ids, f)) } else { Stream::Top(TopStream::new(ids, f)) }
+    }
+    pub(crate) fn len(&self) -> usize {
+        match self { Stream::Top(s) => s.len(), Stream::Heap(s) => s.len() }
+    }
+    pub(crate) fn rekey(&mut self, f: impl Fn(usize) -> f64) {
+        match self { Stream::Top(s) => s.rekey(f), Stream::Heap(s) => s.rekey(f) }
+    }
+    #[inline]
+    pub(crate) fn pop(&mut self) -> Option<usize> {
+        match self { Stream::Top(s) => s.pop(), Stream::Heap(s) => s.pop() }
+    }
+    pub(crate) fn cyc(&self) -> u64 {
+        match self { Stream::Top(s) => s.cyc, Stream::Heap(s) => s.cyc }
+    }
+}
+
+impl TopStream {
+    /// The first refill's size: enough for a query that reads a few clusters (the window of `LOOKAHEAD` and a few
+    /// more) in one pass.
+    const M0: usize = 4 * LOOKAHEAD;
+
+    pub(crate) fn new(ids: &[usize], f: impl Fn(usize) -> f64) -> TopStream {
+        let t = tick();
+        let key = ids.iter().map(|&c| f(c)).collect();
+        TopStream { key, id: ids.to_vec(), buf: Vec::new(), m: Self::M0, cyc: tick() - t }
+    }
+
+    /// The clusters not yet given out.
+    pub(crate) fn len(&self) -> usize {
+        self.id.len() + self.buf.len()
+    }
+
+    /// Every remaining cluster's key recomputed by `f`.
+    pub(crate) fn rekey(&mut self, f: impl Fn(usize) -> f64) {
+        let t = tick();
+        self.id.extend(self.buf.drain(..).map(|Key(_, Reverse(c))| c));
+        self.key.clear();
+        self.key.extend(self.id.iter().map(|&c| f(c)));
+        self.cyc += tick() - t;
+    }
+
+    /// The next cluster, None when none is left.
+    pub(crate) fn pop(&mut self) -> Option<usize> {
+        if self.buf.is_empty() {
+            self.refill();
+        }
+        self.buf.pop().map(|Key(_, Reverse(c))| c)
+    }
+
+    fn refill(&mut self) {
+        let n = self.id.len();
+        if n == 0 {
+            return;
+        }
+        let t = tick();
+        let m = self.m.min(n);
+        if m == n {
+            self.buf.extend(self.key.iter().zip(&self.id).map(|(&v, &c)| Key(v, Reverse(c))));
+            self.key.clear();
+            self.id.clear();
+        } else {
+            // the best m seen so far, least on top, with their positions
+            let mut h: BinaryHeap<Reverse<(Key, usize)>> = BinaryHeap::with_capacity(m + 1);
+            for i in 0..n {
+                let v = self.key[i];
+                if h.len() == m {
+                    let least = &h.peek().unwrap().0 .0;
+                    // a key below the least kept (IEEE <, which implies total_cmp's Less) is out at once
+                    if v < least.0 || Key(v, Reverse(self.id[i])) < *least {
+                        continue;
+                    }
+                    *h.peek_mut().unwrap() = Reverse((Key(v, Reverse(self.id[i])), i));
+                } else {
+                    h.push(Reverse((Key(v, Reverse(self.id[i])), i)));
+                }
+            }
+            let mut pos: Vec<usize> = Vec::with_capacity(m);
+            for Reverse((k, i)) in h.into_vec() {
+                self.buf.push(k);
+                pos.push(i);
+            }
+            // removed from the highest position down, so that no element moved by a swap_remove is still to go
+            pos.sort_unstable_by(|a, b| b.cmp(a));
+            for i in pos {
+                self.key.swap_remove(i);
+                self.id.swap_remove(i);
+            }
+        }
+        self.buf.sort_unstable();
+        self.m *= 2;
+        self.cyc += tick() - t;
+    }
+}
+
 /// Per randomised level, the spread of a row's error as a share of its certified half-width: the median over the groups
 /// of 1 / c (its half-width is c times the spread, c the certified constant `GroupPlan2::csgl`).
 fn inv_c_of(ix: &Index2) -> Vec<f64> {
@@ -1270,10 +1414,8 @@ impl Adaptive {
         // the stream by mu + lambda rad s, s the pooled covariance's share along the query, and the window of priced
         // clusters with their sigmas; the order key mu + lambda sigma, the stop key mu + (delta + psi rho) sigma
         let s = self.stream_scale(&pr.q32, &mut p);
-        let stream_key = |ci: usize, lam: f64| Key(qm[ci] + lam * self.st.rad[ci] * s, Reverse(ci));
-        let th = tick();
-        let mut stream: BinaryHeap<Key> = live.iter().map(|&ci| stream_key(ci, lam)).collect();
-        st.cyc2[Q_STREAM] += tick() - th;
+        let stream_key = |ci: usize, lam: f64| qm[ci] + lam * self.st.rad[ci] * s;
+        let mut stream = Stream::new(opts::get() & opts::HEAP_STREAM != 0, &live, |ci| stream_key(ci, lam));
         st.cyc2[Q_NSTREAM] += live.len() as u64;
         let mut window: Vec<(usize, f64)> = Vec::with_capacity(LOOKAHEAD);
         let stop_key = |w: &[(usize, f64)], delta: f64, rho: f64| w.iter().map(|&(ci, sg)| qm[ci] + (delta + psi * rho) * sg).fold(f64::NEG_INFINITY, f64::max);
@@ -1302,12 +1444,10 @@ impl Adaptive {
                     rho = (zss / zn - delta * delta).max(0.0).sqrt();
                     lam = delta + ORDER_C * rho;
                     if zn >= 2.0 * zn_stream && lam != lam_stream {
-                        // the stream re-keyed at the new lambda (a heapify of the clusters left in it)
+                        // the stream re-keyed at the new lambda (every cluster left in it)
                         (lam_stream, zn_stream) = (lam, zn);
-                        let th = tick();
                         rd.st.cyc2[Q_NSTREAM] += stream.len() as u64;
-                        stream = stream.into_vec().into_iter().map(|Key(_, Reverse(c))| stream_key(c, lam)).collect();
-                        rd.st.cyc2[Q_STREAM] += tick() - th;
+                        stream.rekey(|c| stream_key(c, lam));
                         info.rekeys += 1;
                     }
                 }
@@ -1317,7 +1457,7 @@ impl Adaptive {
                 break;
             }
             while window.len() < LOOKAHEAD {
-                let Some(Key(_, Reverse(ci))) = stream.pop() else { break };
+                let Some(ci) = stream.pop() else { break };
                 // a cluster of at most r visible rows (a sigma would cost about as much as reading it) takes no sigma, no
                 // window slot and no pricing: it goes straight into the direct batch, in stream order, unless its stop
                 // key with the stream's spread is below the k-th best
@@ -1440,6 +1580,7 @@ impl Adaptive {
         rd.st.cyc[C_INDEX] += info.index as u64;
         rd.st.cyc[C_GROUPS] += info.groups as u64;
         rd.st.cyc[C_VISITED] += info.read.len() as u64;
+        rd.st.cyc2[Q_STREAM] += stream.cyc();
         info.path = "probe";
         info.cost = info.direct_cost + info.index_cost + info.sigma_cost;
         let (ents, st) = rd.finish();
@@ -1456,11 +1597,19 @@ impl Adaptive {
     #[allow(clippy::type_complexity)]
     pub(crate) fn oneprice_plan(&self, ix: &Index2, pr: &Prep2, qm: &[f64], kk: usize, kappa: f64, op: &super::oneprice::OnePrice, p: &mut [f32])
                      -> (Vec<(usize, f64, [f32; order::R_MAX])>, f64, usize, f64, f64, u64) {
+        self.oneprice_plan_cyc(ix, pr, qm, kk, kappa, op, p, &mut [0; 2])
+    }
+
+    /// `oneprice_plan`, adding to `cyc` the cycles (`tick`) of the selection over every cluster and of the sigmas.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn oneprice_plan_cyc(&self, ix: &Index2, pr: &Prep2, qm: &[f64], kk: usize, kappa: f64, op: &super::oneprice::OnePrice, p: &mut [f32],
+                     cyc: &mut [u64; 2]) -> (Vec<(usize, f64, [f32; order::R_MAX])>, f64, usize, f64, f64, u64) {
         let k = ix.k();
         let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
         let s = self.stream_scale(&pr.q32, p);
         let rad = &self.st.rad;
         let key4 = |c: usize| qm[c] + 4.0 * rad[c] * s;
+        let ts = tick();
         let mut idx: Vec<usize> = (0..k).filter(|&c| ix.cl[c].r1 > ix.cl[c].r0).collect();
         let mm = op.m.min(idx.len());
         if mm < idx.len() {
@@ -1468,6 +1617,8 @@ impl Adaptive {
         }
         idx.truncate(mm);
         idx.sort_unstable();
+        cyc[0] += tick() - ts;
+        let ts = tick();
         let mut pri = Vec::with_capacity(mm);
         let mut lr = (0f64, 0usize);
         for &c in &idx {
@@ -1478,6 +1629,7 @@ impl Adaptive {
             pri.push((c, sg, self.st.coefs(c, &p[..self.st.r])));
         }
         let rho = if lr.1 > 0 { (lr.0 / lr.1 as f64).exp() } else { 1.0 };
+        cyc[1] += tick() - ts;
         let tt = tick();
         // the sum over the priced clusters of positive sigma (a cluster of zero spread holds rows all at mu: a step,
         // not a normal tail; it is read when mu >= tau, as zeta = -inf or +inf says)
@@ -1549,19 +1701,29 @@ impl Adaptive {
         st.cyc[P_PLAN] += tick() - tc;
         let ts = tick();
         let mut p = vec![0f32; self.st.r];
-        let (mut pri, tau, steps, rho, s, tau_cyc) = self.oneprice_plan(ix, &pr, &qm, kk, op.kappa, &op, &mut p);
+        // the K-bound work (the selection, the screen's comparisons) and the sigmas, timed apart (`Q_STREAM`, `Q_SIGMA`)
+        let mut pc = [0u64; 2];
+        let (mut pri, tau, steps, rho, s, tau_cyc) = self.oneprice_plan_cyc(ix, &pr, &qm, kk, op.kappa, &op, &mut p, &mut pc);
         let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
         // the screen: every cluster not priced whose cheap spread, scaled and with the margin, could put it in the cut
+        let tsc = tick();
+        let mut sgc = 0;
         let mut is_pri = vec![false; k];
         pri.iter().for_each(|x| is_pri[x.0] = true);
         let gf = gamma * op.f * rho * s;
         for c in 0..k {
             if !is_pri[c] && rows_of(c) > 0 && qm[c] + gf * self.st.rad[c] >= tau {
+                let t1 = tick();
                 let sg = self.sigma(ix, c, &pr.q32, qq, &mut p);
                 pri.push((c, sg, self.st.coefs(c, &p[..self.st.r])));
                 is_pri[c] = true;
+                sgc += tick() - t1;
             }
         }
+        st.cyc2[Q_STREAM] += pc[0] + (tick() - tsc - sgc);
+        st.cyc2[Q_SIGMA] += pc[1] + sgc;
+        st.cyc2[Q_NCENTRES] += k as u64;
+        st.cyc2[Q_NSTREAM] += 2 * k as u64;
         info.spreads = pri.len();
         info.sigma_cost = pri.len() as f64 * m.sig_us;
         // the cut, in increasing zeta (the lower cluster first among equal values)
@@ -1937,6 +2099,37 @@ impl Adaptive {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The stream gives the clusters out in exactly a max-heap's order of their keys (the lower cluster first among
+    /// equal keys), with re-keys at any point, many ties, -0.0 against 0.0, and sizes around its refill sizes.
+    #[test]
+    fn top_stream_is_the_heaps_order() {
+        use rand::{Rng, SeedableRng};
+        let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(11);
+        for trial in 0..300 {
+            let k = [1, 2, 7, 31, 32, 33, 64, 65, 200, 999, 2000][trial % 11];
+            let ids: Vec<usize> = (0..k).filter(|_| rng.gen_range(0..10) > 0).collect();
+            // keys from a few values only when trial is odd (ties), else continuous
+            let mut tab: Vec<f64> = (0..k).map(|_| if trial % 2 == 1 { [-0.0, 0.0, 1.0, -2.5][rng.gen_range(0..4)] } else { rng.gen_range(-1.0..1.0) }).collect();
+            let mut heap: BinaryHeap<Key> = ids.iter().map(|&c| Key(tab[c], Reverse(c))).collect();
+            let mut st = TopStream::new(&ids, |c| tab[c]);
+            loop {
+                if rng.gen_range(0..40) == 0 {
+                    for x in tab.iter_mut() {
+                        *x = if trial % 2 == 1 { [-0.0, 0.0, 1.0][rng.gen_range(0..3)] } else { rng.gen_range(-1.0..1.0) };
+                    }
+                    heap = heap.into_vec().into_iter().map(|Key(_, Reverse(c))| Key(tab[c], Reverse(c))).collect();
+                    st.rekey(|c| tab[c]);
+                }
+                assert_eq!(st.len(), heap.len());
+                let want = heap.pop().map(|Key(_, Reverse(c))| c);
+                assert_eq!(st.pop(), want, "trial {trial}, k {k}");
+                if want.is_none() {
+                    break;
+                }
+            }
+        }
+    }
 
     /// The fit recovers weights from exact samples, sets a weight that would be negative to 0, and one the samples do
     /// not determine (a column always 0) too.
