@@ -1,14 +1,31 @@
 # Item 6: a stored routing level over the cluster centres — results
 
-**Status: DRAFT, step A only (the gate before building the level).** 26 November 2026.
+26 November 2026. **Verdict: no routing level, sound or heuristic** (the orchestrator's decision on the gate below).
+What was built: the k-NN stream by partial selection (`adaptive::TopStream`, step 1, the default), which gives
+exactly the old heap's order, and routing counters (`Q_STREAM`, `Q_NSTREAM`, `Q_NCENTRES`, `Q_SIGMA`). The
+cluster-size re-measure is **open**: item 4's one-price stop may move the size optimum, so it waits for item 4.
 
-## Step A. What share of an approximate k-NN query a routing level could remove
+In short [measured unless marked]:
+
+- **Routing's share** (centre scores plus the stream or selection over all K, over the unprofiled query) at recall
+  0.95: LAION 1M at 1,000 rows 10% (image) / 3% (text); at 500 rows 16% / 7%; glove 2%. **At 4.82M (K 2,196):
+  12.5% / 5.1% with today's stop, 15.3% / 4.5% with the one-price stop** (§B).
+- **A sound level scores more centres than no level** (§C). A bound on a group's members' centre scores that never
+  skips a cluster the order or the stop would reach expands 126–130 of 137 groups at 4.82M: 2,300 centres scored
+  against 2,196. Group offsets (radius 0.44) are large against the spread of centre scores over clusters (sd 0.08
+  image, 0.02 text).
+- **A heuristic level** (a group key that may skip) buys at most 6–8% of an image query at 0.95 at 4.82M and under
+  0.5% of a text query, while leaving a needed cluster unexpanded in 2–3% of queries (ψ_g = 4). With the
+  flat-vs-nested gate's cut, which skips more, 9–11% / 3% (§D). Text is under 5% in every version.
+- **Step 1** (§E): STEP1_SUMMARY
+
+## A. Step A at 1M: what share of an approximate k-NN query a routing level could remove
 
 **Question** (`../../HANDOVER-implementation.md` §6; item 5 gave no gain, so the level must pay on the measured cost of
 routing): what share of approximate k-NN time at recall 0.9 / 0.95 / 0.99 goes to scoring the centres and ordering the
 clusters, and what is the most a stored level could save given the flat-vs-nested gate's measured cut in centres scored?
 
-**Method** [measured]. The item-6 build (library fingerprint 405bf83ec1b005ba: the branch at e735d44 plus three
+**Method** [measured]. The first item-6 build (library fingerprint 405bf83ec1b005ba: the branch at e735d44 plus three
 counters, no reader change) adds to `Stats::cyc2`: `Q_STREAM`, the cycles of the k-NN stream's heap over all clusters
 (its build and every re-key's heapify, part of `P_ORDER`), `Q_NSTREAM` (keys heaped) and `Q_NCENTRES` (centres
 scored). Indexes `item6-*` built by `lw.py build` with this build's CLI (seed 0, fit seed 1000, today's group rule),
@@ -117,21 +134,111 @@ scale-size suite's own 9.65M profile (K 4,095, ~2,000 rows) measured the centre 
   projection) halves to quarters the bytes; a VNNI kernel helps only if the gemv is compute-bound, which the
   eviction effect above argues against on this VM.
 
-## Proposal (step A's verdict)
+### A5. Step A's first proposal (superseded)
 
-- **At 1M the level is a small lever and does not move the optimum.** At 1,000 rows its gate-measured best is 5–8% of
-  an image query at 0.9–0.95 and 1–2% of a text query (glove and 0.99: nothing), i.e. at the edge of what 5
-  interleaved passes resolve (≈ 5%). At 500 rows it would recover 9–13% (image) and 2–7% (text), not enough to make
-  500 rows beat 1,000 (1.04–1.07 on image, a tie on text within seed noise). The handover's expectation without item
-  5 holds: the optimum stays at about 1,000 rows.
-- **Its value is at large N**: at the rule's K ≈ 2,200 (LAION 4.82M) the routing cost is 11–28% of an image query
-  and 3–13% of a text query at 0.9–0.95, and the level's best is 8–23% (image) and 2–10% (text).
-- **Recommendation: build it, scoped to the large-K case, behind `opts::ROUTING_LEVEL`**, judged on the 1M 500-row
-  index (K 1,999, the 4.82M K at a quarter of the disk) and the 1M 1,000-row index, LAION text and image, with
-  glove and yahoo as the "no harm" checks; the cluster-size re-measure at 1M then mostly confirms 1,000 rows. If the
-  orchestrator prefers not to spend the build: **stop, and take the heap part alone** (§A4: a partial selection in
-  place of the K-key heap, identical order, 20–35% of the routing cost on LAION and more than half on glove, no index
-  change), which is a smaller, safer change than the level.
-- Caveat for the build: the gate's r comes from an idealised reader opening a fixed number of groups; the library's
-  stream reader must expand groups lazily (a group's key an upper estimate of its members' stream keys) to keep its
-  order and stop, and its r may be lower than the gate's.
+Step A proposed building the level scoped to large K, judged at K ≈ 2,000 (1M at 500 rows). The orchestrator asked
+first for the real share at 4.82M under both stops, and for a level whose unexpanded groups are bounded, so that no
+cluster the stop would read is silently skipped. §B–§D answer that; the level was dropped.
+
+## B. The gate: the routing share measured at LAION 4.82M
+
+`item6-laion5m_g37_s0`: a copy of `laion5m_g37_s0` (K 2,196, G 37, the 4.82M rule's partition). Its fit files were
+copied, Xs.npy regenerated exactly from the original's stored vectors (`laion10m/b10.py xs`), the copy encoded with
+the item-6 build (fingerprint dca43d0493fc4a19), its vectors.bin found byte-identical (`cmp`) and replaced by a hard
+link to the original's. The original was not modified; the copy was deleted after the measurement. Cost constants
+timed at the copy's own first open (`lw.py counts`). Same protocol as §A (`prof6.py`: 1,000 test queries a kind, 3
+passes, core 3, both locks). Today's stop swept over ψ; the one-price stop (`ONE_PRICE_STOP`, default settings: m 16,
+κ 16, f 1.15, level width coupled to γ) over γ from 1.5 to 7 by 0.25. "K-bound" = the centre scores plus, under
+today's stop, the stream (`TopStream`'s first version: build, refills, re-keys), under the one-price stop the
+selection of its 16 over all K and the screen's comparisons; σ's are counted apart. Outputs
+`out/stepA_profile_5m.md`, `out/item6-laion5m_g37_s0__m*.json`.
+
+| stop | kind | recall | dial | query µs (unprofiled mean) | centre scores µs | stream, or selection + screen µs | σ µs | σ's | visited | **K-bound share** |
+|---|---|---|---|---|---|---|---|---|---|---|
+| today's | image | 0.9 / 0.95 / 0.99 | ψ 4.20 / 4.86 / 6.52 | 820 / 1,174 / 3,550 | 114 / 119 / 149 | 22 / 28 / 74 | 41 / 68 / 248 | 17 / 27 / 96 | 9.6 / 20.1 / 88.1 | **16.5 / 12.5 / 6.3%** |
+| | text | | ψ 4.86 / 5.70 / 7.16 | 2,501 / 5,417 / 23,149 | 131 / 167 / 293 | 57 / 107 / 281 | 111 / 252 / 1,132 | 42 / 96 / 414 | 34.9 / 89.3 / 411 | **7.5 / 5.1 / 2.5%** |
+| one-price | image | | γ 2.99 / 3.40 / 4.18 | 735 / 1,057 / 2,438 | 115 / 119 / 127 | 39 / 42 / 50 | 43 / 72 / 251 | 19 / 31 / 112 | 6.5 / 13.3 / 47.2 | **20.9 / 15.3 / 7.2%** |
+| | text | | γ 3.37 / 3.74 / 4.47 | 2,361 / 4,725 / 16,748 | 121 / 155 / 279 | 47 / 58 / 98 | 204 / 495 / 1,715 | 94 / 226 / 763 | 25.8 / 57.0 / 203 | **7.1 / 4.5 / 2.3%** |
+
+- The centre scores cost 114–167 µs for 2,196 centres (52–76 ns a centre), up to 293 µs when a text query's reads
+  evict them. §A3's model (11–20% image, 3–6% text at 0.95) was right for image and high for text (its text query
+  times were too low).
+- Under the one-price stop the K-bound share is larger on image (its queries are faster) and about the same on text.
+  Its σ's (the 16 for τ̂ plus what the screen admits, 1.4–3.8 times the clusters read) are another 7–10% of a query;
+  they are for clusters the screen admits, which a level would not remove.
+- The stream's own cost at 4.82M text (57–281 µs with 0.8–2.8 re-keys a query) is what led to §E's refill rework.
+
+## C. Why a sound level scores more centres (bound replay)
+
+`scripts/bound_replay.py` [measured, offline, on the index's own int8 centres; `out/bound_*.json`]. The level as
+planned: spherical k-means of the K centres into K/16 groups (12 iterations), group centre g_j = the mean of its
+members. Unit test queries. As the clusters a query needs, the top V + 8 by centre score (V = clusters visited at the
+recall, 8 the window): a stand-in for the stream's order and the stop. A group must be expanded when its key is at
+least the least needed score θ; a bound never misses (asserted). Centres scored = groups + members of expanded groups;
+r = K / centres scored; "miss" = share of queries with a needed cluster left in an unexpanded group.
+
+| centres (K, groups) | kind, recall (V) | Cauchy-Schwarz q·g_j + \|q\|·R_j | shared 32-direction basis + residual | heuristic ψ_g = 4 | ψ_g = 3 | ψ_g = 2 |
+|---|---|---|---|---|---|---|
+| 4.82M (2,196, 137) | image 0.9 (9.7) | 2,302 scored, r 0.95 | 2,307, r 0.95 | r 2.28, miss 2.6% | r 4.07, 22% | r 8.1, 80% |
+| | image 0.95 (20.3) | 2,308, r 0.95 | 2,311, r 0.95 | r 1.95, 2.4% | r 3.30, 22% | r 6.6, 83% |
+| | text 0.9 (35.3) | 2,326, r 0.94 | 2,326, r 0.94 | r 1.34, 6.5% | r 2.15, 49% | r 4.8, 99% |
+| | text 0.95 (90.6) | 2,326, r 0.94 | 2,326, r 0.94 | r 1.09, 2.6% | r 1.43, 36% | r 2.6, 95% |
+| 1M at 500 rows (1,999, 125) | image 0.95 (19.0) | 2,107, r 0.95 | 2,114, r 0.95 | r 1.94, 3.5% | r 3.12, 23% | r 6.0, 75% |
+| | text 0.95 (79.4) | 2,117, r 0.94 | 2,117, r 0.94 | r 1.11, 2.8% | r 1.49, 34% | r 2.8, 96% |
+
+The basis bound with 16 or 64 directions gives the same as with 32 (within 0.1%). The heuristic key is
+q·g_j + ψ_g·s_j(q), s_j(q) an estimate of the spread of the members' scores from the same basis.
+
+Why: a bound on a group's best member is its centre's score plus what the members' offsets can add along q, and the
+offsets are large. Their largest norm R_j is 0.44 on average, while the centre scores of all clusters for one query
+spread with a standard deviation of only 0.08 (image) or 0.024 (text). A bound that holds for any offset direction
+(Cauchy-Schwarz), or for the offsets' leading 16–64 shared directions plus the norm of the rest, lifts nearly every
+group above θ: 126–130 of 137 groups are expanded at 4.82M, and the level's own group scores push the total above K.
+Offsets in 512 dimensions do not concentrate in a few shared directions, so no shared basis helps. The flat-vs-nested
+gate's reader opened a fixed number of groups by a heuristic key and paid in rows (+2–3% at 0.95), i.e. §D's kind of
+level, not a bounded one.
+
+## D. What a heuristic level would buy and miss [model on measured shares and replayed counts]
+
+Best case at 4.82M, recall 0.95: share × (1 − 1/r). The level's own costs and the price of its misses are not
+charged.
+
+| level | image, today's stop | image, one-price stop | text, today's | text, one-price |
+|---|---|---|---|---|
+| sound (any bound in §C) | ≤ 0 (r 0.95) | ≤ 0 | ≤ 0 (r 0.94) | ≤ 0 |
+| heuristic ψ_g = 4 (misses in 2–3% of queries) | 6.1% | 7.5% | 0.4% | 0.4% |
+| heuristic ψ_g = 3 (misses in 22–36%) | 8.7% | 10.7% | 1.5% | 1.4% |
+| the flat-vs-nested gate's cut (r 3.6 image, 2.6 text; +2–3% rows) | 9.1% | 11.0% | 3.1% | 2.7% |
+
+- The misses have to be paid back with a larger dial (more clusters read for the same recall), which the table leaves
+  out. The flat-vs-nested gate counted that price at +2.9% rows (image) and +2.3% (text) at 0.95: most of the text
+  entries and about a third of the image entries.
+- Under the one-price stop a skipping level also breaks the stop's τ̂ and screen, which see every cluster today: a
+  cluster in an unexpanded group would be left out of the cut without its ζ being known.
+- So text gains under 5% in every version. Image clears 5% only with a key that skips clusters, which breaks the
+  design requirement. **Decision (orchestrator): no level, sound or heuristic.**
+
+## E. Step 1: the k-NN stream by partial selection
+
+STEP1_SECTION
+
+## Open
+
+- **The cluster-size re-measure** (handover §6's last step) is not done. Without a level, the handover's bill and
+  §A2 put the approximate optimum at about 1,000 rows at 1M. Item 4's one-price stop changes the reads and has K-bound
+  work of its own, so the orchestrator will decide on a re-measure once item 4 lands.
+- The centre scores (52–76 ns a centre at 4.82M, memory-bound on this VM) are most of routing's cost. A smaller
+  stored centre code read first would cut them without a level (§A4). Not tried.
+- Under the one-price stop, its σ's (7–10% of a 4.82M query at 0.95) are the larger routing-like cost; item 4's own
+  recommendation (a better cheap spread, fewer σ's) is the lever there.
+
+## Files
+
+- Code: `crates/liminal/src/v2/adaptive.rs` (`TopStream`, `HeapStream`, `Stream`; `knn_by`; the counters in
+  `knn_oneprice_op` and `oneprice_plan_cyc`; test `top_stream_is_the_heaps_order`), `q.rs` (`Q_STREAM`, `Q_NSTREAM`,
+  `Q_NCENTRES`, `Q_SIGMA`), `opts.rs` (`HEAP_STREAM`, bit 9, a timing arm only). `../bench/lw.py` knows the bit names
+  `MEASURE_SHARE` and `HEAP_STREAM`.
+- Scripts: `scripts/prof6.py`, `run_prof.sh`, `brackets.py`, `sumprof.py` (profiles), `bound_replay.py` (§C),
+  `reencode.sh` (a 1M index re-encoded from its own fit), `time_stream.sh` (§E).
+- Outputs: `out/stepA_profile.md`, `out/stepA_profile_5m.md`, `out/*.json`; timings
+  `/home/user/liminal-data/bench/timings/item6-stream-*`; logs `/home/user/liminal-data/work/item6/`.

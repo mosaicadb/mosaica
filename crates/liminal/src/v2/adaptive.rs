@@ -984,21 +984,6 @@ impl Ord for Key {
     }
 }
 
-/// The k-NN stream: clusters given out in decreasing `Key` order (the lower cluster first among equal values), the
-/// order a max-heap of their keys pops them in, without heaping all K keys. The keys not yet given out sit in flat
-/// arrays; when the sorted buffer runs out, the next `m` are selected from them (a threshold from a sample that
-/// about 2 m keys reach, then the best m of those), sorted into the buffer, and m doubles (back to `M0` at a re-key). Every key in the
-/// arrays is below every key in the buffer, so the order given out is exactly the heap's. A re-key (`rekey`) moves the
-/// buffer back and recomputes every remaining key. `cyc` holds the cycles of the build, refills and re-keys (`tick`).
-pub(crate) struct TopStream {
-    key: Vec<f64>,
-    id: Vec<usize>,
-    /// ascending: the next cluster is the last
-    buf: Vec<Key>,
-    m: usize,
-    pub cyc: u64,
-}
-
 /// The stream as it was: a max-heap of every key, heapified again at each re-key (`opts::HEAP_STREAM`, a timing arm
 /// only; the same order as `TopStream`).
 pub(crate) struct HeapStream {
@@ -1053,82 +1038,105 @@ impl Stream {
     }
 }
 
-impl TopStream {
-    /// The first refill's size: enough for a query that reads a few clusters (the window of `LOOKAHEAD` and a few
-    /// more) in one pass.
-    const M0: usize = 4 * LOOKAHEAD;
+/// The k-NN stream: clusters given out in decreasing `Key` order (the lower cluster first among equal values), the
+/// order a max-heap of their keys pops them in, without comparing all K keys. The keys are spread by value into
+/// about K / 2 buckets of equal width, the top bucket first (one counting sort, no comparison); a bucket is sorted when
+/// the stream reaches it. The bucket of a key is a monotone function of its value (a subtraction, a product by a
+/// positive scale and a floor, each monotone in floating point), and equal values share a bucket, so the order given
+/// out is exactly the heap's. With a key that is not finite the stream falls back to sorting every key. A re-key
+/// (`rekey`) recomputes the keys of every cluster not yet given out and spreads them again. `cyc` holds the cycles of
+/// the build, the bucket sorts and the re-keys (`tick`).
+pub(crate) struct TopStream {
+    /// the clusters not yet spread out of: (key, cluster) in bucket order from `start[b]` on
+    ent: Vec<(f64, usize)>,
+    /// bucket starts into `ent` (one more than the buckets)
+    start: Vec<u32>,
+    /// the next bucket
+    b: usize,
+    /// the bucket being given out, ascending: the next cluster is the last
+    buf: Vec<Key>,
+    pub cyc: u64,
+}
 
+impl TopStream {
     pub(crate) fn new(ids: &[usize], f: impl Fn(usize) -> f64) -> TopStream {
         let t = tick();
-        let key = ids.iter().map(|&c| f(c)).collect();
-        TopStream { key, id: ids.to_vec(), buf: Vec::new(), m: Self::M0, cyc: tick() - t }
+        let mut s = TopStream { ent: Vec::new(), start: Vec::new(), b: 0, buf: Vec::new(), cyc: 0 };
+        let kv: Vec<(f64, usize)> = ids.iter().map(|&c| (f(c), c)).collect();
+        s.spread(kv);
+        s.cyc = tick() - t;
+        s
+    }
+
+    /// `kv` spread into buckets, top first.
+    fn spread(&mut self, kv: Vec<(f64, usize)>) {
+        let n = kv.len();
+        self.b = 0;
+        self.buf.clear();
+        let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+        let mut finite = true;
+        for &(v, _) in &kv {
+            lo = lo.min(v);
+            hi = hi.max(v);
+            finite &= v.is_finite();
+        }
+        let nb = (n / 2).max(1);
+        if !finite || n < 2 || !(hi > lo) || !((hi - lo) * (nb as f64)).is_finite() {
+            // one bucket: sorted when first reached
+            self.ent = kv;
+            self.start = vec![0, n as u32];
+            return;
+        }
+        let scale = (nb as f64) / (hi - lo);
+        let bucket = |v: f64| (((hi - v) * scale) as usize).min(nb - 1);
+        let bks: Vec<u32> = kv.iter().map(|&(v, _)| bucket(v) as u32).collect();
+        let mut cnt = vec![0u32; nb + 1];
+        for &bk in &bks {
+            cnt[bk as usize + 1] += 1;
+        }
+        for i in 0..nb {
+            cnt[i + 1] += cnt[i];
+        }
+        let mut pos = cnt.clone();
+        let mut ent = vec![(0f64, 0usize); n];
+        for (&e, &bk) in kv.iter().zip(&bks) {
+            ent[pos[bk as usize] as usize] = e;
+            pos[bk as usize] += 1;
+        }
+        self.ent = ent;
+        self.start = cnt;
     }
 
     /// The clusters not yet given out.
     pub(crate) fn len(&self) -> usize {
-        self.id.len() + self.buf.len()
+        self.buf.len() + self.ent.len() - self.start[self.b] as usize
     }
 
     /// Every remaining cluster's key recomputed by `f`.
     pub(crate) fn rekey(&mut self, f: impl Fn(usize) -> f64) {
         let t = tick();
-        self.id.extend(self.buf.drain(..).map(|Key(_, Reverse(c))| c));
-        self.key.clear();
-        self.key.extend(self.id.iter().map(|&c| f(c)));
-        self.m = Self::M0;
+        let from = self.start[self.b] as usize;
+        let kv: Vec<(f64, usize)> = self.buf.iter().map(|&Key(_, Reverse(c))| c).chain(self.ent[from..].iter().map(|&(_, c)| c)).map(|c| (f(c), c)).collect();
+        self.spread(kv);
         self.cyc += tick() - t;
     }
 
     /// The next cluster, None when none is left.
     pub(crate) fn pop(&mut self) -> Option<usize> {
-        if self.buf.is_empty() {
-            self.refill();
+        while self.buf.is_empty() {
+            if self.b + 1 >= self.start.len() {
+                return None;
+            }
+            let (a, z) = (self.start[self.b] as usize, self.start[self.b + 1] as usize);
+            self.b += 1;
+            if z > a {
+                let t = tick();
+                self.buf.extend(self.ent[a..z].iter().map(|&(v, c)| Key(v, Reverse(c))));
+                self.buf.sort_unstable();
+                self.cyc += tick() - t;
+            }
         }
         self.buf.pop().map(|Key(_, Reverse(c))| c)
-    }
-
-    fn refill(&mut self) {
-        let n = self.id.len();
-        if n == 0 {
-            return;
-        }
-        let t = tick();
-        let m = self.m;
-        if n <= 2 * m {
-            self.buf.extend(self.key.iter().zip(&self.id).map(|(&v, &c)| Key(v, Reverse(c))));
-            self.key.clear();
-            self.id.clear();
-        } else {
-            // a threshold from a sample (every s-th key, at least 16 m of them) that about 2 m keys reach; the keys
-            // below it (IEEE <, which implies total_cmp's Less) are below every candidate, so the best m of the
-            // candidates are the best m of all, provided there are at least m candidates (else all are)
-            let s = (n / (16 * m)).max(1);
-            let mut sample: Vec<f64> = self.key.iter().step_by(s).copied().collect();
-            let ss = sample.len();
-            let j = (2 * m * ss).div_ceil(n).clamp(1, ss);
-            let th = *sample.select_nth_unstable_by(j - 1, |a, b| b.total_cmp(a)).1;
-            let mut cand: Vec<(Key, usize)> = (0..n).filter(|&i| !(self.key[i] < th)).map(|i| (Key(self.key[i], Reverse(self.id[i])), i)).collect();
-            if cand.len() < m {
-                cand = (0..n).map(|i| (Key(self.key[i], Reverse(self.id[i])), i)).collect();
-            }
-            // the best m first
-            cand.select_nth_unstable_by(m - 1, |a, b| b.0.cmp(&a.0));
-            cand.truncate(m);
-            let mut pos: Vec<usize> = Vec::with_capacity(m);
-            for (k, i) in cand {
-                self.buf.push(k);
-                pos.push(i);
-            }
-            // removed from the highest position down, so that no element moved by a swap_remove is still to go
-            pos.sort_unstable_by(|a, b| b.cmp(a));
-            for i in pos {
-                self.key.swap_remove(i);
-                self.id.swap_remove(i);
-            }
-        }
-        self.buf.sort_unstable();
-        self.m *= 2;
-        self.cyc += tick() - t;
     }
 }
 
@@ -2103,6 +2111,40 @@ impl Adaptive {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Timing only (`cargo test --release -p liminal-index --lib stream_bench -- --ignored --nocapture`): the heap
+    /// against the partial selection on random keys, K clusters, `pops` taken, `rekeys` re-keys spread over them.
+    #[test]
+    #[ignore]
+    fn stream_bench() {
+        use rand::{Rng, SeedableRng};
+        let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(5);
+        for &(k, pops, rekeys) in &[(1000, 25, 0), (1000, 75, 1), (1000, 360, 2), (2196, 30, 0), (2196, 100, 1), (2196, 420, 3)] {
+            let ids: Vec<usize> = (0..k).collect();
+            let reps = 400;
+            let tabs: Vec<Vec<f64>> = (0..reps).map(|_| (0..k).map(|_| rng.gen_range(-1.0..1.0)).collect()).collect();
+            let run = |heap: bool| {
+                let t = Instant::now();
+                let mut sink = 0usize;
+                for tab in &tabs {
+                    let mut st = Stream::new(heap, &ids, |c| tab[c]);
+                    for p in 0..pops {
+                        if rekeys > 0 && p > 0 && p % (pops / (rekeys + 1)).max(1) == 0 && p / (pops / (rekeys + 1)).max(1) <= rekeys {
+                            st.rekey(|c| tab[c] * 0.9 + 0.01 * (c % 7) as f64);
+                        }
+                        sink += st.pop().unwrap_or(0);
+                    }
+                }
+                (t.elapsed().as_nanos() as f64 / reps as f64 / 1e3, sink)
+            };
+            let (h, a) = run(true);
+            let (s, b) = run(false);
+            let (h2, _) = run(true);
+            let (s2, _) = run(false);
+            assert_eq!(a, b);
+            println!("K {k} pops {pops} rekeys {rekeys}: heap {:.1} us, selection {:.1} us ({:.2})", h.min(h2), s.min(s2), s.min(s2) / h.min(h2));
+        }
+    }
 
     /// The stream gives the clusters out in exactly a max-heap's order of their keys (the lower cluster first among
     /// equal keys), with re-keys at any point, many ties, -0.0 against 0.0, and sizes around its refill sizes.

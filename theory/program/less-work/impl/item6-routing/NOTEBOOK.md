@@ -53,3 +53,21 @@
   at 4.82M (centres scored 2,300 of 2,196: more than without a level). Only a heuristic group key cuts centres
   (psi_g 3: 3.3-4.3x on image, 2.1x on text; psi_g 4: 1.9-2.4x / 1.35x), and it leaves needed clusters unexpanded in
   2-50% of queries. So a level that never skips a cluster the order or the stop would reach saves nothing here.
+
+## 26 Nov, step 1 iterations (the stream)
+
+- Gate result sent to the orchestrator (no level; finish step 1). My 4.82M copy deleted after its profiles.
+- Stream v1 (min-heap of the best m, m doubling, never reset): 4.82M text showed 57-281 µs of stream with re-keys.
+- Stream v2 (sample threshold + select of the next m, m reset at re-keys; build 40232a4976942cd5): identical answers
+  (lw.py exact: knn10, thr10, thr100, approx at psi 3.5 / 4.5 / 6, 200/200 on LAION 1,000 and 500 rows, glove), but
+  the counters showed it SLOWER than the heap: LAION 1,000 image 9.0 → 11.0 µs (0.9), 37 → 54 µs (0.99). Its timing
+  runs (3-5 passes, noisy machine: 1-8 passes discarded) gave 0.94-1.03, nothing resolved. Kept as `out/v2sel_*`.
+  Cause (micro-benchmark `stream_bench`, ignored test): with s = n / (16 m) the "sample" was the whole array at
+  n = 1,000, so each refill was a full select; after a re-key m restarted, giving many refills.
+- Stream v3 (final): keys spread by value into n/2 equal-width buckets (one counting sort, no comparisons), a bucket
+  sorted when reached; exact because the bucket is a monotone function of the value and equal values share a bucket;
+  non-finite keys fall back to one sorted bucket. Micro-benchmark (random keys, 400 reps): 0.49-0.83 of the heap's
+  time at K 1,000 / 2,196 with 25-420 pops and 0-3 re-keys. The order test passes.
+- Every source change makes all indexes stale (fingerprint): each iteration meant rebuilding CLI and wheel and
+  re-encoding the three 1M indexes from their fits (`reencode.sh`, ~25 min with the lock queue).
+- A background chain hit the 2-hour task limit during profiles (restarted with 500 queries, 2 passes).
