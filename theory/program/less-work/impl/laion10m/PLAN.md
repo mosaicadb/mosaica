@@ -52,6 +52,42 @@ scores sorted; a full scan for 2 text + 2 image queries gives the same top 10 [c
 100–360 s each, far below the 100 MB/s seen earlier) were most of the time under the lock; next time download the
 parts first, outside the lock (+9 GB for a moment, or one part ahead). Free disk after: 23 GB (others' files moved too).
 
+**Build used** (26 Nov): branch head 5c0951b exported to `/home/user/liminal-data/work/laion10m/src-5c0951b` and built
+there through `heavy` (CLI `target/release/liminal`, its fit.py, and a pyliminal wheel in `venv/laion5m`), library
+fingerprint **afee90436cb425d4**. The system pyliminal (6ffe78, the baseline indexes') and the main checkout's CLI
+were left alone; both predated HEAD's `v2/adaptive.rs` changes.
+
+**Stage V (glove 1M, `stagev.sh`) [measured]**: `l10v-glove_g64o16_s0` (g64's fit re-ordered to g16's cluster order)
+encoded to a vectors.bin byte-identical to g16's (BLAKE2), now one inode with two names. Counts: recall, clusters
+visited and groups set up equal native g64 within 0.3% at every psi; direct reads and stored vectors differed (1.5 vs
+1.8 direct, 1,888 vs 2,016 stored at 0.9) only because each index had timed its own cost constants (`cl_us` 5.27 vs
+3.58 us). With native g64's constants given to the re-ordered index (`constants.py`), its counts match within 0.6%
+(direct 1.8 / 4.6 / 22.3 vs 1.8 / 4.6 / 22.1; stored 2,018 / 3,358 / 10,393 vs 2,016 / 3,354 / 10,336 at 0.9 / 0.95 /
+0.99). Timing: inconclusive, 1 of 7 passes kept (calibration moved 24 to 37% with both locks held and only this
+worker running: host noise); that one pass gave re-ordered / native 1.036 / 1.048 / 1.013. Repeat when the host is
+quieter before relying on shared arms for times.
+
+**Cost constants shared between arms.** The constants (`compute-constants.txt`) are keyed to the index (shape, group
+count, plan hash, vectors file: `adaptive.rs` compute_key) and timed on it at first open, but they are per-unit machine
+costs; between two indexes of the same vectors they differed by 47% (`cl_us`), which would steer each group arm's
+direct / index split at random. So every 4.82M arm gets the 37 arm's constants under its own key (`run5m.sh constants G
+by-n`, `constants.py`; own timing kept in `compute-constants.own.txt`), and counts taken before are redone with
+`--force`.
+
+**G = 37 arm (`laion5m_g37_s0`) [measured]**: fit 453 s of compute (K = 2,196, clusters of 1 to 7,689 rows, G = 37,
+groups of 30k to 300k rows), Xs.npy = corpus-derived on 100k rows; encode 254.5 s, anonymous memory at most 366 MB
+(rebuild.log), peak RSS 8.1 GB (fit) and 7.0 GB (encode) including mapped file pages; index 6.46 GB (vectors 4.94,
+codes 1.34, rest 0.18). The wall times (1,669 s, 827 s) are mostly waits for BUILD.lock. Constants at its first open:
+cl_us 6.31, grp_us 36.1, dir_us 1.11, rot_us 8.98. Counts (1,000 queries; recall 0.9 / 0.95 / 0.99):
+
+| kind | psi | clusters opened | direct | groups set up | candidates | stored vectors |
+|---|---|---|---|---|---|---|
+| image | 4.20 / 4.86 / 6.52 | 9.7 / 20.3 / 91.3 | 0.0 / 0.1 / 0.6 | 2.6 / 3.8 / 8.9 | 26k / 54k / 234k | 1.8k / 2.1k / 3.6k |
+| text | 4.87 / 5.72 / 7.22 | 35.3 / 90.6 / 432 | 1.2 / 3.0 / 13.1 | 7.0 / 12.3 / 25.1 | 82k / 204k / 947k | 6.5k / 13.8k / 66.7k |
+
+The whole index was resident after the counts (resident.py). Disk after: 23 GB free; this check holds 11.5 GB
+(prep 4.99, index 6.53) plus 1.4 GB of glove stage V indexes.
+
 **Coordinator's alternative, kept open**: deterministic counts (groups set up, clusters opened) could still be taken
 at 9.65M later, one arm at a time, since counts are not I/O-sensitive; not planned now.
 
