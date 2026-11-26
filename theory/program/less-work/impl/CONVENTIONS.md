@@ -20,7 +20,9 @@ interleaved in one session are.** Follow `../gates/harness/TIMING.md`.
   compiles and test runs stack up to load 19 on 4 cores (every job at a sixth of its speed), and with builds running
   the 5% calibration gate discarded 6 of 7 timing passes. Take the lock per command, never for idle waits or
   `sleep`; keep each held command as short as you can (build, then release; do not chain unrelated work under one
-  hold). `lw.py build` already takes it. Light commands (git, grep, small python, editing) need nothing.
+  hold). `lw.py build` already takes it. A heavy job first waits for TIME.lock to be free, so a timing run that is
+  waiting for BUILD.lock goes before new builds (plain flock has no such priority; a timing run once waited 17 min
+  while new builds kept slipping in). Light commands (git, grep, small python, editing) need nothing.
 - **Disk** is tight (~17 GB of the allowance free on 25 Nov evening). Before building a new index, check `df -h /` and
   remove your own indexes you no longer need; never another agent's. Keep `Xs.npy` in an index you may re-encode.
 - The library measures its own cost constants (`compute-constants.txt`) at an index's first open, and they steer path

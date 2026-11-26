@@ -74,6 +74,7 @@ def build(a):
     nt = str(a.threads)
     env = dict(os.environ, OPENBLAS_NUM_THREADS=nt, OMP_NUM_THREADS=nt, MKL_NUM_THREADS=nt, RAYON_NUM_THREADS=nt)
     corpus = os.path.join(PREP, a.data, "corpus.npy")
+    subprocess.run(["flock", TIME_LOCK, "true"])  # a timing run waiting for BUILD.lock goes first (see heavy)
     args = ["flock", BUILD_LOCK, "taskset", "-c", a.cores, sys.executable, "-I", a.fit, corpus, out, "--metric", "angular", "--basis", "dual",
             "--per-cluster", str(a.pc), "--groups", str(a.groups), "--seed", str(1000 + a.seed)]
     # LAION's out-of-distribution text queries shape the dual basis through a training sample, as the gates did
@@ -92,6 +93,7 @@ def build(a):
     t0 = time.time()
     log("encode:", a.cli, "--v2 --index", out, "--rebuild")
     with open(os.path.join(out, "rebuild.log"), "w") as fh:
+        subprocess.run(["flock", TIME_LOCK, "true"])
         r = subprocess.run(["flock", BUILD_LOCK, "taskset", "-c", a.cores, a.cli, "--v2", "--index", out, "--rebuild"], env=env, stdout=fh,
                            stderr=subprocess.STDOUT)
     if r.returncode:
