@@ -156,3 +156,15 @@ diagnostics; `tables.py` last.
   So both arms read inside a cluster alike and differ in which clusters they read.
 - Calibration refinement (`calibrate(..., refine)`, default on in pyliminal): after the idealised γ, raise it at its κ
   until the reader itself delivers the target on the training queries (steps of 0.125, then 5 bisection steps).
+
+### Third build and the measurements reported (`chain_w3.sh`)
+- The second chain stopped twice: the re-encode needs the fit's `Xs.npy`, which had been deleted after the first
+  encode (refitted with the same seed, `chain_w2.sh`); then the refinement on corpus-row training queries ran to the
+  end of its search because each row found itself (recall capped at 0.9). Fixed with `exclude` (one entity a query not
+  counted; `calibrate_corpus` passes the rows themselves) and a test.
+- Final build: stop tests (7) passed, CLI, wheel, the three indexes re-encoded, then per index `lw.py counts` (today's ψ grid,
+  the stop's γ grid 1.5:6:0.25), `calib.py`, `lw.py time` (5 passes kept; 1 / 5 / 5 discarded on glove / yahoo /
+  LAION; probes spread up to 100%+ within a pass while other agents' jobs ran), `tau_share.py`, `lw.py exact` on glove.
+- Timing outputs: `/home/user/liminal-data/bench/timings/item4w_item4-*-pcby-n-s0*` (this build), `item4_item4-*`
+  (fixed width), `item4w_exact_glove` and `item4_exact_glove`. Logs: `/home/user/liminal-data/work/item4/libw_*.log`,
+  `lib_*_w45.log`. Calibration and τ̂-share JSON: `out/calib_*.json`, `out/tau_share_*.json` (`_w45`: first build).
