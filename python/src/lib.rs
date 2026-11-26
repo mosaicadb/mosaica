@@ -266,7 +266,8 @@ impl Index {
             let c1 = unsafe { core::arch::x86_64::_rdtsc() };
             liminal::v2::q::PROF.store(false, Relaxed);
             st.cyc[liminal::v2::q::P_QUERY] = c1 - c0;
-            (st.cyc.to_vec(), (c1 - c0) as f64 / tm.elapsed().as_secs_f64())
+            // then the cheap opening's lines (`Stats::cyc2`, `v2::q::Q_*`) at 32..40
+            (st.cyc.iter().chain(&st.cyc2).copied().collect(), (c1 - c0) as f64 / tm.elapsed().as_secs_f64())
         })))
     }
 

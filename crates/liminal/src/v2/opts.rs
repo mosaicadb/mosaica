@@ -14,7 +14,7 @@
 //! |-----|------------------|------|--------------------------------------------------------------------------|
 //! | 0   | [`MEASURE_PRICED`] | 3  | approximate k-NN's path choice by `adaptive::Measured::priced` (reads timed as a query meets them, a group's set-up over its sharing), today's first `adaptive::Z_DIRECT` direct reads kept |
 //! | 1   | [`ONE_PRICE_STOP`] | 4  | the one-price stop                                                       |
-//! | 2   | [`CHEAP_OPEN`]     | 5  | the cheaper cluster open                                                 |
+//! | 2   | [`CHEAP_OPEN`]     | 5  | the cheaper cluster open: group tables plus a per-row constant (`v2::cheap`) |
 //! | 3   | [`ROUTING_LEVEL`]  | 6  | a stored routing level over the centres                                  |
 //! | 8   | [`MEASURE_SHARE`]  | 3  | item 3's sharing alone: as `MEASURE_PRICED` but with today's timed constants (`adaptive::Measured::shared`); overrides bit 0 |
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -34,10 +34,31 @@ pub const ROUTING_LEVEL: u64 = 1 << 3;
 /// with today's timed constants. Bit 8, clear of the next items' bits.
 pub const MEASURE_SHARE: u64 = 1 << 8;
 
-/// The current mask (one relaxed load: call once per query, then test bits on the copy).
+/// The current mask (one relaxed load: call once per query, then test bits on the copy). In the library's own tests a
+/// thread may set its own mask (`with_local`), which then takes the place of the global one on that thread: tests run
+/// side by side, and a global mask set by one would change the others' queries.
 #[inline(always)]
 pub fn get() -> u64 {
+    #[cfg(test)]
+    if let Some(m) = LOCAL.with(|c| c.get()) {
+        return m;
+    }
     OPTS.load(Relaxed)
+}
+
+#[cfg(test)]
+thread_local! {
+    static LOCAL: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+/// Tests only: `f` run with this thread's mask set to `mask` (queries read the mask where they start, `q::prep2`, on
+/// the caller's thread, so a query begun inside `f` keeps it on every thread it uses).
+#[cfg(test)]
+pub fn with_local<R>(mask: u64, f: impl FnOnce() -> R) -> R {
+    let was = LOCAL.with(|c| c.replace(Some(mask)));
+    let r = f();
+    LOCAL.with(|c| c.set(was));
+    r
 }
 
 /// Replaces the mask.

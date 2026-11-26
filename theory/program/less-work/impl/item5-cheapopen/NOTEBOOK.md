@@ -83,3 +83,115 @@ not part of the library. `src/main.rs`:
   (≤ σ/2 a row) carried in the margins like the table's grid, which no referee has checked. The referee's sound form at
   level 0 is `t32`.
 - Index-open time to compute the constants (handover item 5, "Not covered").
+
+---
+
+# Item 5, step 2: the §7 prototype (behind `opts::CHEAP_OPEN`) — notebook
+
+25 November 2026, second agent. Worktree branch `worktree-agent-a50388fcacbf52641`, fast-forwarded to
+`claude/youthful-babbage-fposcj` (f39adeb: the harness, the opts mask, the byte test) before starting.
+
+## Design as built (read with `../../referee/referee-cheap-open.md` §4 and §7)
+
+- **Constants at open** (`crates/liminal/src/v2/cheap.rs`, `Index2::cheap`): computed by `v2::open` (store.rs) and by
+  `build2`, never stored (no format change). Per cluster: unit tables of the centre's weights `Cl2::wm` through the
+  codebooks `ExpTab::e` (entries as f64 sums of exact f32×f32 products), then each row's sum by one table look-up per
+  stored code unit (`add_rows`). **Never from `Index2::ctab`** (the mandatory repair).
+  - Deterministic levels: one f32 per (row, det level), **ϖ̂_ℓ(x) = fl32(m·r − η·Σ_{ℓ'≤ℓ} S^m_ℓ'(x))**, m·r and η the
+    reader's own f32 values from the key (`item_scale`; `mn·a − mn²`, the init loop's f32 operations). This is
+    Proposition C4 **realisation (b)** (ε_b = 0, ε_ϖ in the thresholds), the one the referee's binary-level check
+    (Table R2) exercised with the library's own routines. The reader takes ϖ̂_ℓ exactly where it took m·r: the integer
+    thresholds are the library's `int_thresholds` unchanged (ϖ̂_ℓ in the `mr` slot), the margins are `rtab_det` on
+    (B^g, δ^g, σ^g) unchanged (H3 with ε_b = 0), and the float deterministic estimate is est = q·m + α·ϖ̂_ℓ + η·ŝ^q
+    (Lemma C1 (a)), its float term 16u(|q·m + α·ϖ̂| + |η·ŝ^q|) fed the operands actually combined (M5). Thresholds per
+    level (M3): at each deterministic level after the first the reader loads ϖ̂_ℓ for the live slots and makes the
+    integer thresholds again (out thresholds; the in ones stay lazy as today). ε_ϖ per cluster = the largest over the
+    det levels of (2⁻²³·max|ϖ̂_ℓ| + 2⁻⁴⁰·max(|m·r| + η·ΣA_P))·(1 + 10⁻⁶) — C4 (b) with a factor 2 and 4 of room. The
+    reader adds |α|·ε_ϖ to c_in and takes it off c_out, unscaled by the dial (C3's K^ϖ), and adds it (rounded up) to
+    the fixed term of the float intervals (the float det path and the randomised levels' h0).
+  - Why (b) and not the per-part form (a) at the deterministic levels: LAION and glove's deterministic levels are one
+    part each, so (a) and (b) store the same count (4 B per row and det level); (b) needs no new threshold kernel and no
+    per-row f64 sum in the threshold routine (the byte test's costliest arm, t32, was the (a) form read cold), and its
+    integer path is the one Table R2 checked bit for bit.
+  - Randomised levels: one f32 per (row, level, part), b̂_P(x) = fl32(S^m_P(x)) (C4), and per (cluster, level, part)
+    A_P = Σ_u max_v Σ_f |w_f E_f(v)| (≥ the largest over the rows). Reader: each part value becomes fl32(P^g − α·b̂_P)
+    by one `fnmadd`; its bound err′_P = err^g_P + 2⁻²³·P^g_max + 3·2⁻²⁴·|α|·A_P (C5): the P^g_max term is folded into
+    the group's table (`kern::group_lut`, P^g_max = |off| + step·Σ_u θ^max_u from the built table), the |α| term added
+    per cluster in `run_cluster`. Nothing else in `rand_half` changes: c₀ = q·m + α·ϖ̂_{n_d−1} + η·ŝ^q is what the
+    code computes with ϖ̂ in the m·r slot (C6's c₀^q).
+  - Hand-over to the randomised levels on the integer path: today's formula, fl32(B^g + σ^g·Θ^g) with the allowance
+    δ^g + (|B^g| + σ^g·THETA_MAX)·2⁻²³: the centre's part is not added there (it is in ϖ̂), so M6 does not arise.
+  - Layout (the byte test's recommendation): separate contiguous arrays, `wd[l]` one f32 per row in row order (padded
+    by 64), `br[lr]` per cluster, part-major (`boff[lr][ci] + p·rows + i`). Read in place (slot k = row a0 + k) by
+    plain loads, else gathered (`_mm512_mask_i32gather_ps`; its AVX2 emulation, and `_mm512_fnmadd_ps`'s, added to
+    `simd.rs`). The level-0 constant is read in the key pass (`run_cluster`'s init loop), in place of computing m·r.
+- **Reader** (`q.rs`): the mask is read once per query into `Prep2::opts` (`prep2`; `unit` copies it).
+  `open_cluster` sets `CQ2::cheap` when the bit is set, the plan uses combined tables (`Plan::gtab`, the default) and
+  the index has constants. `enable_int` then takes the group's step σ^g (`kern::group_sigma`: `det_ext` at α = 0, the
+  cluster's `ctab` read times 0; cached in `GQ2::sig_g`), and the levels read the group's quantised tables
+  `GQ2::clut[l][slot]`: **slot 0 on σ^g (integer deterministic levels), slot 1 on per-part steps** (the float path and
+  the randomised levels). Two slots per level, so the cache, shared by every cluster and every mode of a query, can
+  never hand a level a table of the other step (defect 6). `kern::group_lut` = `combine_lut` at α = 0 with the opening
+  cluster's `ctab` as the ignored argument (Proposition C2; test 2 checks bit identity for two different centre
+  tables). Still per cluster: the centre products (α, dwa, nd), the margins, the level width. The prefetch of the next
+  level's centre tables is skipped when cheap.
+- **Fallbacks**: `Index2::compact` (the library's only mutation: this library has no inserts or deletes) gives an index
+  without constants (`Index2::cheap` None), whose clusters open as before with the bit set (tested on synth4k).
+  Clusters on per-cluster tables (`Plan::gtab` false; `Refiner` and `probe`, which use `cluster_q2`) are untouched.
+- **Counters**: `Stats::cyc2` (new, 8 entries): `Q_INTSTEP` (cycles of `enable_int`), `Q_GLUT`/`Q_NGLUT` (group tables
+  built: cycles, count), `Q_LVCONST` (the per-level ϖ̂ loads and threshold remake). `profile_approx` (python) returns
+  `cyc ++ cyc2` (40 entries). With the bit, `P_TABLES` holds the group tables' builds (= `Q_GLUT`); the clusters'
+  own table line is `P_TABLES − Q_GLUT` = ~0.
+- Tests only: `opts::with_local` — a thread-local mask that `opts::get` prefers, so one test's switch cannot reach
+  the tests running beside it (`prep2` reads it on the caller's thread).
+- CLI (not the library): `--opts MASK` (process-wide, for any run) and mode `cheapcheck`
+  (`crates/liminal-cli/src/cheapcheck.rs`: verify and exact identity on a real index; items, texts, and the referee's
+  three constructed sets: a centre's direction, a corpus row, a centre with its group's deterministic coordinates
+  projected out by least squares on the int8 basis rows).
+
+## Tests (synth4k; `cargo test --release`)
+
+- `v2::kern::tests::cheap_open_kernel_bound` (acceptance 1, 2): 600 trials × 64 rows × 2 parts in 8 regimes (uniform
+  at 3 scales, heavy-tailed, sparse, w_q = α·w_m(1 ± 10⁻³), w_q × 10⁻⁴ and × 10⁻¹² with α ≈ ±1, |α| ≤ 30), rows
+  with every unit at each of the 16 codes and random rows. Worst |error|/bound: **per-part 0.485, integer step 0.493**
+  (76,800 part values). Group tables and σ^g bit-identical for two different centre tables; Σ largest entries ≤
+  256·IHMAX. **Control** (b̂ from the stored 16-bit centre tables, no |α|·err_m): broken 18,346 times, worst 51× the
+  bound — the test fails if the repair is undone.
+- `v2::cheap::tests::the_constants_are_the_centre_sums_at_the_rows_codes`: every row, level, part of synth4k against
+  a nibble-by-nibble f64 sum; ϖ̂ within ε_ϖ of m·r − η·S^m; a compaction has no constants.
+- `v2::e2e::the_cheap_opening_is_sound_and_exact` (acceptance 3–5 on synth): plain, norm-sorted, 3 and 6 det levels;
+  20 queries × 6 thresholds × {index int, index float on combined tables, default} × tol {0, 1e-3} × intervals
+  {off, on}: verify clean (viol_det, viol_rand, cert_viol, imp_fail = 0), tol 0 sets = brute force = switch-off,
+  tol > 0 within S(t)..S(t − tol), taken-in intervals hold, exact k-NN (k 1, 10, 100) ids = switch-off; rows entering
+  each level (index path, tol 0): e.g. plain off [273664, 162514, 132992, 33545] vs on [273664, 162513, 132991,
+  33541] (≤ 0.012%). Compacted index with the bit: exact, no group tables built.
+
+## Runs (real data)
+
+- **Indexes** (`/home/user/liminal-data/idx/item5-*`): LAION fits by `fit.py` with lw.py's arguments (pc 1000 and
+  2000, seed 1000, `--query-sample qtrain_text.npy`; 507 s and 469 s on cores 0–1 under load); glove pc 2000 and yahoo
+  pc 2000 fits copied (read only) from item 3's and item 4's fit directories. Encoded by this build's CLI
+  (`liminal --v2 --index D --rebuild`), fingerprint 4f8b6411658cb03b; `build.json` written by hand
+  (`/home/user/liminal-data/work/item5/buildjson.py`). The fits' `Xs.npy` deleted afterwards (disk).
+- Merge note: the coordinator asked for the BUILD.lock convention (fde8b8f, then 65233b5). A full merge of the branch
+  would have brought item 3's library change (adaptive.rs, opts.rs) into this worktree and changed the library
+  fingerprint, staling the four encoded indexes; so both convention commits were **cherry-picked** instead (they
+  touch only CONVENTIONS.md and lw.py). Item 3's and this item's edits to `opts.rs` (the table of bits) will need a
+  trivial merge.
+- **cheapcheck** (acceptance 3–5): LAION 1,000 AVX-512 with 30 queries a set (10 verified), every other run 20 (8);
+  the AVX2 CLI (`RUSTFLAGS=-C target-cpu=x86-64-v3`, own target dir) opens the AVX-512-encoded indexes (same
+  fingerprint and plans). All clean (RESULTS). The first runs used the shared lock, the rest `heavy`.
+- **openprof** (acceptance 7), under TIME.lock + BUILD.lock on core 3, one thread: result in RESULTS. Finding: the
+  level-1 threshold remake (`Q_LVCONST`) costs 1,100–2,500 cycles an opening; most of it is `int_thresholds`' f64
+  division by η over every slot of the span when the survivors stay in place (occupancy above 0.3), ~2 cycles a slot.
+  The tables line today is small because the approximate reader is lean (2 deterministic tables an opening).
+- **Index open** (acceptance 8), CLI on core 3, one thread, 3 opens each (warm page cache after the first): constants
+  LAION 1,000 0.59–0.66 s (first 1.09 s) of a 1.04–1.13 s open; LAION 2,000 0.58–0.64 of 0.79–0.86; glove 0.25–0.27
+  of 0.47–0.58; yahoo 0.37–0.49 of 0.51–0.63. At build (3 threads): 0.46–1.24 s.
+- **lw.py time** (acceptance 6): the machine was noisy even with both locks held (probe spreads 25–80% within a pass;
+  most passes discarded at the 5% calibration tolerance): LAION 1,000 and 2,000 kept 2 passes of 9 tries, glove 3.
+  Reruns with `--max-redo 25` queued (`times2.sh`).
+- Tests (acceptance 9, through `heavy`): AVX-512 135 passed / 17 ignored (+ 4 CLI); AVX2 136 passed / 17 ignored
+  (+ 4 CLI).
+
+- **Timing reruns** (`times2.sh`, `--max-redo 25`): LAION 1,000 kept 5 of 24 tries, LAION 2,000 5 of 29. Exact-mode identity: LAION 1,000 all identical; glove exact k-NN 199/200 ordered lists, the one a reordering of the same ids (+inf scores of rows certified without their vectors; `scripts/knndiff.py`); glove exact timing: every pass discarded.

@@ -5847,3 +5847,103 @@ fn study_gate_force() {
         }
     });
 }
+
+/// The cheap opening (`opts::CHEAP_OPEN`, `v2::cheap`; referee-cheap-open §8, tests 3 to 5 on synth4k), plain, norm
+/// sorted, and with 3 and 6 deterministic levels: with the switch on, threshold queries at answer sizes from 1 to all
+/// rows (tol 0 and 1e-3, with and without the taken-in rows' intervals) and exact k-NN, on the integer path, on the
+/// float path on combined tables, and as planned: verify mode finds no interval violated and no decision the f64
+/// certificate does not imply; tol 0 answers are the brute-force sets, as with the switch off; tol > 0 answers lie
+/// between S(t) and S(t - tol); k-NN returns the switch-off ids; the group's tables were what the levels read
+/// (`Q_NGLUT`), and the rows entering each level stay within 0.5% of the switch-off counts. A compaction has no
+/// constants, so its clusters open as before with the switch on and answer exactly.
+#[test]
+fn the_cheap_opening_is_sound_and_exact() {
+    use super::opts::{with_local, CHEAP_OPEN};
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let variants = [
+        ("plain", BuildOptions::default()),
+        ("norm sorted", BuildOptions { nusort: true, ..BuildOptions::default() }),
+        ("3 deterministic levels", BuildOptions { dlv: Some(vec![4, 16, 28]), ..BuildOptions::default() }),
+        ("6 deterministic levels", BuildOptions { dlv: Some(vec![4, 8, 12, 16, 24, 32]), ..BuildOptions::default() }),
+    ];
+    let plans = [
+        ("index path", Plan { mode: PlanMode::Index, ..Plan::default() }),
+        ("index path, float on combined tables", Plan { mode: PlanMode::Index, int_det: false, ..Plan::default() }),
+        ("default", Plan::default()),
+    ];
+    for (vname, o) in &variants {
+        let (_, ix) = build(dir, o, &mut |_| {}).unwrap();
+        let nl = ix.meta.nl();
+        let (mut qs, _) = exact_grid(&ix);
+        qs.extend(fixture().queries.iter().cloned());
+        qs.extend((0..4).map(|i| ix.full_row_f16(i * 997).iter().map(|&h| half::f16::from_bits(h).to_f32()).collect()));
+        let (mut enter_off, mut enter_on) = (vec![0u64; nl + 1], vec![0u64; nl + 1]);
+        let mut glut = 0u64;
+        for (qi, q) in qs.iter().enumerate() {
+            let t = truth(&ix, q, None);
+            for th in thresholds(&t) {
+                for (pname, plan) in plans {
+                    for tol in [0.0, 1e-3] {
+                        for want_iv in [false, true] {
+                            let what = format!("{vname}, query {qi}, t {th}, plan {pname}, tol {tol}, intervals {want_iv}");
+                            let plan = Plan { tol, ..plan };
+                            let off = threshold2(&ix, &prep2(&ix, q), th, &Opts2 { vis: None, verify: false, want_iv, plan });
+                            let (on, v) = with_local(CHEAP_OPEN, || {
+                                let pr = prep2(&ix, q);
+                                (threshold2(&ix, &pr, th, &Opts2 { vis: None, verify: false, want_iv, plan }), threshold2(&ix, &pr, th, &Opts2 { vis: None, verify: true, want_iv, plan }))
+                            });
+                            assert_eq!((v.st.viol_det, v.st.viol_rand, v.st.cert_viol, v.st.imp_fail), (0, 0, 0, 0), "{what}: verify");
+                            assert_eq!(to_bitmap2(&ix, &v.rows), to_bitmap2(&ix, &on.rows), "{what}: verify changed the answer");
+                            let got = to_bitmap2(&ix, &on.rows);
+                            if tol == 0.0 {
+                                assert_eq!(got, answer(&t, th), "{what}: not the exact set");
+                                assert_eq!(got, to_bitmap2(&ix, &off.rows), "{what}: not the switch-off set");
+                            } else {
+                                assert!(answer(&t, th).is_subset(&got) && got.is_subset(&answer(&t, th - tol)), "{what}: outside S(t) .. S(t - tol)");
+                            }
+                            for &(r, lb, ub, _) in &on.iv {
+                                let s = exact_value2(&ix, &prep2(&ix, q), r as usize);
+                                assert!(lb as f64 <= s && s <= ub as f64, "{what}: row {r}'s interval [{lb}, {ub}] misses {s}");
+                            }
+                            if tol == 0.0 && !want_iv && pname == "index path" {
+                                for l in 0..=nl {
+                                    enter_off[l] += off.st.enter[l];
+                                    enter_on[l] += on.st.enter[l];
+                                }
+                                glut += on.st.cyc2[Q_NGLUT];
+                                assert_eq!(off.st.cyc2[Q_NGLUT], 0, "{what}: the group's tables built with the switch off");
+                            }
+                        }
+                    }
+                }
+            }
+            for k in [1, 10, 100] {
+                for (pname, plan) in plans {
+                    let off = knn2(&ix, q, k, None, plan);
+                    let on = with_local(CHEAP_OPEN, || knn2(&ix, q, k, None, plan));
+                    let ids = |r: &KnnOut2| r.ents.iter().map(|x| x.1).collect::<std::collections::BTreeSet<u32>>();
+                    assert_eq!(ids(&on), ids(&off), "{vname}, query {qi}, k {k}, plan {pname}: k-NN ids");
+                    assert_eq!(sub_values(&ix, &on.ents, q), top_values(&t, k), "{vname}, query {qi}, k {k}, plan {pname}: k-NN");
+                }
+            }
+        }
+        assert!(glut > 0, "{vname}: the switch did not reach the reader");
+        for l in 0..nl {
+            let (a, b) = (enter_off[l] as f64, enter_on[l] as f64);
+            assert!((b - a).abs() <= 0.005 * a.max(1.0) + 2.0, "{vname}: rows entering level {l}: {b} with the switch, {a} without");
+        }
+        eprintln!("{vname}: rows entering each level, switch off {enter_off:?}, on {enter_on:?}; group tables built {glut}");
+        // a compaction has no constants: its clusters open as before, and answer exactly
+        let rows: Vec<u32> = (0..ix.nrows as u32).filter(|r| r % 3 != 1).collect();
+        let sub = ix.compact(&rows, true);
+        assert!(sub.cheap.is_none());
+        for q in qs.iter().take(4) {
+            let t = truth(&sub, q, None);
+            for th in thresholds(&t) {
+                let r = with_local(CHEAP_OPEN, || threshold2(&sub, &prep2(&sub, q), th, &Opts2 { vis: None, verify: true, want_iv: false, plan: plans[0].1 }));
+                assert_eq!(to_bitmap2(&sub, &r.rows), answer(&t, th), "{vname}: compacted");
+                assert_eq!((r.st.cyc2[Q_NGLUT], r.st.viol_det, r.st.viol_rand), (0, 0, 0), "{vname}: compacted");
+            }
+        }
+    }
+}

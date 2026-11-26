@@ -1,4 +1,5 @@
 mod ann;
+mod cheapcheck;
 mod run2;
 mod scale;
 
@@ -42,6 +43,9 @@ fn main() {
         let c = run2::setup2("run2");
         if run2::has_mode("verify") {
             run2::verify2(&c, get("--vitem", 200), get("--vtext", 369), get("--vcheck", 25));
+        }
+        if run2::has_mode("cheapcheck") {
+            cheapcheck::run(&c);
         }
         if run2::has_mode("levels") {
             run2::levels2(&c, get("--reps", 5));

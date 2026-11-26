@@ -1180,6 +1180,40 @@ pub unsafe fn combine_lut(gt: &GTab, ct: &CTab, lp: &LevelPlan, alpha: f32, step
     out.ext = ext;
 }
 
+/// The cheap opening's tables of a (query, group, level) (`v2::cheap`): `combine_lut` at alpha = 0, which reads no
+/// value of the centre's table `ct` it is given (the products with it are by 0: Proposition C2), so any cluster's of
+/// the group serves. A randomised part's value is then corrected per row by one fused operation, fl32(P^g - alpha b^_P)
+/// (Proposition C5), whose rounding, 2^-23 P^g_max with P^g_max = |off| + step sum_u theta_max_u, is added to that
+/// part's bound here; the cluster's share, 3 2^-24 |alpha| A_P, is added by the reader.
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn group_lut(gt: &GTab, ct: &CTab, lp: &LevelPlan, step: Option<f32>, out: &mut LevelLut) {
+    combine_lut(gt, ct, lp, 0.0, step, out);
+    for pl in out.parts.iter_mut().filter(|p| p.j.is_some()) {
+        let mut tsum = 0f64;
+        for gu in pl.g0..pl.g0 + pl.groups {
+            for k in 0..4 {
+                let b = gu * 64 + k * 16;
+                tsum += (0..16).map(|e| (out.hi[b + e] as u32) << 8 | out.lo[b + e] as u32).max().unwrap() as f64;
+            }
+        }
+        let pmax = (pl.off as f64).abs() + pl.scale as f64 * tsum;
+        let e = (pl.err as f64 + 2.0 * U32 * pmax) * (1.0 + 1e-6);
+        let ef = e as f32;
+        pl.err = if (ef as f64) < e { f32::from_bits(ef.to_bits() + 1) } else { ef };
+    }
+}
+
+/// The group's integer step sigma^g at alpha = 0 (`CQ2::enable_int`'s rule on the group's tables alone) from the
+/// deterministic levels' f32 group tables; `cts` any cluster's centre tables of the group (read times 0).
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn group_sigma(gts: &[&GTab], cts: &[CTab], levels: &[LevelPlan]) -> f32 {
+    let units = det_units(levels);
+    let (mut lo, mut hi) = ([0f32; DET_UNITS_MAX + 8], [0f32; DET_UNITS_MAX + 8]);
+    let (s, m) = det_ext(gts, cts, levels, 0.0, &mut lo, &mut hi);
+    let budget = (256 * IHMAX - 3 * units as i64) as f64;
+    ((s * (1.0 + 1.0 / 512.0) / budget).max(m * (1.0 + 1.0 / 512.0) / 65533.0) as f32).max(1e-30)
+}
+
 /// combine_lut on the integer deterministic levels' common `step`, with every unit's extremes given in unit order
 /// (`det_ext`, which finds them as combine_lut does): its second pass alone, the same tables.
 #[target_feature(enable = "avx2,fma")]
@@ -1903,6 +1937,157 @@ mod tests {
                 base += lp.units;
             }
         }
+    }
+
+    /// The cheap opening's kernel bound (referee-cheap-open §8, tests 1 and 2), against an f64 reference, for random
+    /// weights in several regimes (uniform at three scales, heavy-tailed, sparse), a query along alpha times the centre
+    /// (w_q = alpha w_m (1 +- 1e-3)), a query scaled by 1e-4 and by 1e-12 with alpha of order 1 (the constructed query:
+    /// the group's tables vanish while alpha stays), and |alpha| up to 30 of both signs; rows with every unit at each of
+    /// the 16 codes, and random rows:
+    ///
+    /// - per-part steps (the randomised levels' form, Proposition C5): v = fl32(P^g - alpha b^_P), the reader's f32
+    ///   operations, is within err'_P = err^g_P (with its 2^-23 P^g_max, `group_lut`) + 3 2^-24 |alpha| A_P of the
+    ///   part's ideal sum;
+    /// - the integer step (the deterministic levels' form, Theorem C3 with Proposition C4 (b)): with eta and m.r a
+    ///   row's, eta (sigma^g Theta^g + B^g) + alpha varpi^ is within eta delta^g + |alpha| eps_varpi of eta S + alpha m.r,
+    ///   varpi^ = fl32(m.r - eta S^m) and eps_varpi as `cheap` computes it;
+    /// - the group's tables do not depend on the centre's table they are given (two different ones, bit for bit), and
+    ///   on sigma^g the sum of the units' largest entries is at most 256 IHMAX;
+    /// - the control: b^ read off the stored 16-bit centre tables, with the bound as RESULTS §4.3 listed it (no
+    ///   |alpha| err_m), is broken, on the constructed query above all.
+    #[test]
+    fn cheap_open_kernel_bound() {
+        let mut x = 0x5DEECE66Du64;
+        let mut rnd = || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let mut et = ExpTab::default();
+        let n = 64;
+        let mk = |j: Option<usize>, nb: u8, et: &mut ExpTab, r: &mut dyn FnMut() -> f64| {
+            let fields: Vec<Field> = (0..n).map(|c| Field { widx: c as u16, nb, unit: 0, off: 0, kind: FK::Rand { d: 0 }, eid: 0 }).collect();
+            let vals: Vec<[f32; 16]> = (0..n).map(|_| core::array::from_fn(|k| if k < 1 << nb { (r() * 4.0 - 2.0) as f32 } else { 0.0 })).collect();
+            Part::pack(j, fields, vals, et)
+        };
+        // a deterministic-like part (2-bit fields) and a randomised one (1-bit fields): 32 + 16 units
+        let parts = vec![mk(None, 2, &mut et, &mut rnd), mk(Some(1), 1, &mut et, &mut rnd)];
+        let units = parts.iter().map(|p| p.units()).sum();
+        let lp = LevelPlan { parts, units, srows: 0 };
+        let u24 = 1.0 / 16777216.0f64;
+        let u40 = 1.0 / 1099511627776.0f64;
+        let (mut worst_pp, mut worst_int, mut checked) = (0f64, 0f64, 0u64);
+        let (mut ctrl_bad, mut ctrl_worst) = (0u64, 0f64);
+        for trial in 0..600 {
+            let regime = trial % 8;
+            let wm: Vec<f32> = (0..n).map(|_| (rnd() * 2.0 - 1.0) as f32).collect();
+            let mut alpha = ((rnd() * 2.0 - 1.0) * 3.0) as f32;
+            let wq: Vec<f32> = match regime {
+                0 | 1 | 2 => (0..n).map(|_| (rnd() * 2.0 - 1.0) as f32 * 10f32.powi(regime as i32 - 1)).collect(),
+                // heavy-tailed: a ratio of uniforms
+                3 => (0..n).map(|_| ((rnd() - 0.5) / (rnd() + 1e-3)) as f32).collect(),
+                // sparse: most weights 0
+                4 => (0..n).map(|_| if rnd() < 0.1 { (rnd() * 2.0 - 1.0) as f32 } else { 0.0 }).collect(),
+                // along alpha times the centre
+                5 => (0..n).map(|c| alpha * wm[c] * (1.0 + if rnd() < 0.5 { 1e-3 } else { -1e-3 })).collect(),
+                // the constructed query: the group's tables vanish, alpha of order 1
+                6 => {
+                    alpha = if rnd() < 0.5 { 1.0 } else { -0.7 };
+                    (0..n).map(|_| (rnd() * 2.0 - 1.0) as f32 * if trial % 16 < 8 { 1e-4 } else { 1e-12 }).collect()
+                }
+                // |alpha| up to 30, both signs
+                _ => {
+                    alpha = ((rnd() * 2.0 - 1.0) * 30.0) as f32;
+                    (0..n).map(|_| (rnd() * 2.0 - 1.0) as f32).collect()
+                }
+            };
+            let gt = unsafe { group_tab(&wq, &lp, &et) };
+            let ct = centre_tab(&wm, &lp, &et);
+            let ct2 = centre_tab(&wm.iter().map(|&v| -2.5 * v + 0.1).collect::<Vec<f32>>(), &lp, &et);
+            let sg = unsafe { group_sigma(&[&gt], std::slice::from_ref(&ct), std::slice::from_ref(&lp)) };
+            assert_eq!(sg.to_bits(), unsafe { group_sigma(&[&gt], std::slice::from_ref(&ct2), std::slice::from_ref(&lp)) }.to_bits(), "trial {trial}: sigma^g depends on the centre");
+            let mut luts = Vec::new();
+            for step in [None, Some(sg)] {
+                let (mut a, mut b) = (LevelLut::default(), LevelLut::default());
+                unsafe {
+                    group_lut(&gt, &ct, &lp, step, &mut a);
+                    group_lut(&gt, &ct2, &lp, step, &mut b);
+                }
+                assert!(a.hi == b.hi && a.lo == b.lo && a.qsum.to_bits() == b.qsum.to_bits(), "trial {trial} step {step:?}: the group's tables depend on the centre's");
+                for (pa, pb) in a.parts.iter().zip(&b.parts) {
+                    assert!(pa.off.to_bits() == pb.off.to_bits() && pa.scale.to_bits() == pb.scale.to_bits() && pa.err.to_bits() == pb.err.to_bits(), "trial {trial} step {step:?}");
+                }
+                if step.is_some() {
+                    let big: u64 = (0..units).map(|u| (0..16).map(|e| (a.hi[(u / 4) * 64 + (u % 4) * 16 + e] as u64) << 8 | a.lo[(u / 4) * 64 + (u % 4) * 16 + e] as u64).max().unwrap()).sum();
+                    assert!(big <= (256 * IHMAX) as u64 && a.qsum <= (256 * IHMAX) as f64, "trial {trial}: largest entries sum to {big}, qsum {}", a.qsum);
+                }
+                luts.push(a);
+            }
+            // the centre's unit tables in f64 (`cheap::unit_tabs`) and A_P per part
+            let ctabs: Vec<(Vec<[f64; 16]>, f64)> = lp.parts.iter().map(|p| super::super::cheap::unit_tabs(&wm, p, &et)).collect();
+            let qtabs: Vec<(Vec<[f64; 16]>, f64)> = lp.parts.iter().map(|p| super::super::cheap::unit_tabs(&wq, p, &et)).collect();
+            let nrow = 16 + 48;
+            for row in 0..nrow {
+                let codes: Vec<usize> = (0..units).map(|_| if row < 16 { row } else { (rnd() * 16.0) as usize & 15 }).collect();
+                let (eta, mr) = (0.5 + 1.5 * rnd(), (rnd() * 2.0 - 1.0) * 0.8);
+                let (eta32, mr32) = (eta as f32, mr as f32);
+                let (eta, mr) = (eta32 as f64, mr32 as f64);
+                let (mut u0, mut sq_all, mut sm_all, mut a_all) = (0usize, 0f64, 0f64, 0f64);
+                let (mut theta, mut bsum, mut dsum) = (0u64, 0f64, 0f64);
+                for (p, part) in lp.parts.iter().enumerate() {
+                    let nu = part.units();
+                    let sq: f64 = (0..nu).map(|k| qtabs[p].0[k][codes[u0 + k]]).sum();
+                    let sm: f64 = (0..nu).map(|k| ctabs[p].0[k][codes[u0 + k]]).sum();
+                    let ideal = sq - alpha as f64 * sm;
+                    // per-part steps: the reader's fmadd, then fnmadd with b^
+                    let pl = &luts[0].parts[p];
+                    let ssum: u32 = (0..nu).map(|k| {
+                        let gl = (pl.g0 + k / 4) * 64 + (k % 4) * 16 + codes[u0 + k];
+                        (luts[0].hi[gl] as u32) << 8 | luts[0].lo[gl] as u32
+                    }).sum();
+                    let pg = (ssum as f32).mul_add(pl.scale, pl.off);
+                    let bh = sm as f32;
+                    let v = (-alpha).mul_add(bh, pg);
+                    let errp = pl.err as f64 + 3.0 * u24 * (alpha as f64).abs() * ctabs[p].1 * (1.0 + 1e-12);
+                    let r = (v as f64 - ideal).abs() / errp;
+                    worst_pp = worst_pp.max(r);
+                    assert!(r <= 1.0, "trial {trial} regime {regime} row {row} part {p}: |{v} - {ideal}| > err' {errp}");
+                    // the control: b^ from the stored centre table, bound without |alpha| err_m
+                    let bct: f64 = (0..nu).map(|k| ct.step[p] as f64 * ct.th[u0 + k][codes[u0 + k]] as f64).sum::<f64>() + ct.off[p];
+                    let vc = (-alpha).mul_add(bct as f32, pg);
+                    let rc = (vc as f64 - ideal).abs() / errp;
+                    ctrl_worst = ctrl_worst.max(rc);
+                    ctrl_bad += (rc > 1.0) as u64;
+                    // integer step, the whole level
+                    let pi = &luts[1].parts[p];
+                    theta += (0..nu).map(|k| {
+                        let gl = (pi.g0 + k / 4) * 64 + (k % 4) * 16 + codes[u0 + k];
+                        (luts[1].hi[gl] as u64) << 8 | luts[1].lo[gl] as u64
+                    }).sum::<u64>();
+                    bsum += pi.off as f64;
+                    dsum += pi.err as f64;
+                    sq_all += sq;
+                    sm_all += sm;
+                    a_all += ctabs[p].1;
+                    u0 += nu;
+                    checked += 1;
+                }
+                let dg = dsum * (1.0 + 1e-6);
+                let varpi = (mr - eta * sm_all) as f32;
+                let ewv = (2.0 * u24 * (varpi as f64).abs() + u40 * (mr.abs() + eta * a_all)) * (1.0 + 1e-6);
+                let got = eta * (sg as f64 * theta as f64 + bsum) + alpha as f64 * varpi as f64;
+                let want = eta * sq_all + alpha as f64 * (mr - eta * sm_all);
+                let bound = eta * dg + (alpha as f64).abs() * ewv;
+                let r = (got - want).abs() / bound;
+                worst_int = worst_int.max(r);
+                assert!(r <= 1.0, "trial {trial} regime {regime} row {row}: integer step |{got} - {want}| > {bound}");
+            }
+        }
+        assert!(checked > 50_000);
+        // the repaired bound holds, and the unrepaired one does not
+        assert!(ctrl_bad > 0 && ctrl_worst > 10.0, "the control (b^ from the stored centre tables, no |alpha| err_m) was never broken: worst {ctrl_worst}");
+        eprintln!("cheap_open_kernel_bound: {checked} part values; worst |error| / bound: per-part {worst_pp:.3}, integer {worst_int:.3}; control broken {ctrl_bad} times, worst {ctrl_worst:.1}");
     }
 
     #[test]
