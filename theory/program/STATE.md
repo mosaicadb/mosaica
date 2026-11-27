@@ -25,6 +25,7 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
 | 8 | Eight things tried and ruled out | carried from the tracks |
 | 3, §3.19 | After the pass: the per-match guarantee (Proposition 3.19.1), its constants, why no data-statistical width enters the whole-answer guarantee, how exact reads and bytes scale with d, and the two together | 3.19.1 [proved, unrefereed]; the savings [measured] for d, [model] for the combination |
 | 6, §6.26 | After the pass: what the k-NN results give the approximate threshold query, and how it compares with Proposition 3.19.1 | [model], with readings of Theorems 6.21.2, 6.20.2 and 6.20.3 [proved, unrefereed] |
+| 5, §5.2 | After the pass (27 November 2026): the index with no rotated level (ε = 0) and the hand-over at 16 and 24 B, measured end to end at 1M (`research/eps0-deterministic/`, `research/handover/`) | [measured]; no referee |
 | 7, §7.4; `theory/related-work.md` item 11; `research/origins/DESIGN.md` §8 | After the pass: range-query prior art and benchmarks (`library/range-search.md`) | [cited], [cited, unchecked] |
 
 ## Owed
@@ -70,6 +71,8 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
   answer shares), in place of the PI's estimate from the window model (δ = 10⁻³ alone saves 1 to 16% of bytes, with
   d = 0.005 1.5 to 27%). Then where the randomised levels should start for a range of δ: at a constant of about 4 the
   model of chapter 5, §5.2 puts it at 8 B or less, against 32 to 40 B at 8.
+- The hand-over in time, on a quiet machine, and below 16 B: in bytes 16 B beats the build's 32 B by 1–6%; on a shared
+  VM the time did not resolve (chapter 5 §5.2, Measured).
 - The 24-scale encoder. Low priority: about one point of the last level's width, an encode loop four times longer,
   and the stored κ grid under a wider range of scales unchecked.
 - Less work: the implementation list is `less-work/HANDOVER-implementation.md` (group rule, path-choice pricing, the

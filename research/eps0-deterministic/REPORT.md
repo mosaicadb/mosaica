@@ -128,7 +128,8 @@ deterministic level of the same code bytes, while reading 29.5 B per entrant aga
 2. **The hand-over at 32 B is not too early, and may be too late.** Chapter 5 §5.2's model (built curves, c = 8) puts
    the first randomised level 3% on the losing side of a deterministic level at the same bits. Measured at 1M, it
    decides 1.25–2× as many entrants at 56 B. That points the other way, so a hand-over at 24 B or earlier deserves the
-   test that `theory/07-open-problems.md` lists as owed. This study does not run it.
+   test that `theory/07-open-problems.md` lists as owed. `research/handover/` has since run it at 16 and 24 B: 16 B
+   reads 1–6% fewer bytes than 32 B, and no time difference resolved.
 3. **What ε buys in guarantees** is unchanged by this study. With ε = 0 every answer is exact for every seed, including
    against a party that reads the seed (chapter 3 §3.5). The price measured here is up to 2.3× in time at large
    answers.
