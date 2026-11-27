@@ -619,12 +619,29 @@ def recall_qps(cells, root):
     if not any(key[4] for key in pts):
         return
     dss = sorted({key[0] for key in pts}, key=ds_key)
-    filters = sorted({key[1] for key in pts}, key=lambda f: FILTER_ORDER.get(f, 99))
-    fig, axes = plt.subplots(len(dss), len(filters), figsize=(4.3 * len(filters), 3.5 * len(dss) + 1.6),
-                             squeeze=False)
+    # one row of panels per dataset; a dataset with more filters than fit in a row wraps them, each kind of visible
+    # set from the widest share to the narrowest, a kind starting on a row of its own
+    ncol = 5
+    rows = []
+    for ds in dss:
+        fs = sorted({key[1] for key in pts if key[0] == ds}, key=lambda f: FILTER_ORDER.get(f, 99))
+        if len(fs) <= ncol:
+            rows.append((ds, fs))
+            continue
+        kinds = defaultdict(list)
+        for f in fs:
+            kinds["random" if f == "none" else S.FILTERS.get(f, {}).get("kind", "")].append(f)
+        for kind in sorted(kinds, key=lambda k: (k != "random", k)):
+            run = sorted(kinds[kind], key=lambda f: -(100.0 if f == "none" else S.FILTERS.get(f, {}).get("share", 0)))
+            rows += [(ds, run[i:i + ncol]) for i in range(0, len(run), ncol)]
+    ncols = max(len(fs) for _, fs in rows)
+    fig, axes = plt.subplots(len(rows), ncols, figsize=(4.3 * ncols, 3.5 * len(rows) + 1.6), squeeze=False)
+    for i, (_, fs) in enumerate(rows):
+        for j in range(len(fs), ncols):
+            axes[i, j].axis("off")
     handles = {}
-    for i, ds in enumerate(dss):
-        for j, f in enumerate(filters):
+    for i, (ds, fs) in enumerate(rows):
+        for j, f in enumerate(fs):
             ax = axes[i, j]
             keys = sorted((key for key in pts if key[0] == ds and key[1] == f),
                           key=lambda key: (not key[4], SYSTEM_ORDER.index(key[2]) if key[2] in SYSTEM_ORDER else 99,
@@ -655,20 +672,26 @@ def recall_qps(cells, root):
             ax.set_xlim(max(0.0, rmin - 0.03), 1.008)
             ax.grid(True, color=P.GRID, lw=0.8)
             ax.tick_params(length=0)
-            vis = "all items visible" if f == "none" else (f"{_vis_share(f):g}% visible at random" if _vis_share(f)
-                                                            else f)
+            fd = S.FILTERS.get(f, {})
+            vis = ("all items visible" if f == "none" else f"{_vis_share(f):g}% visible at random" if _vis_share(f)
+                   else f"{100.0 * fd['share']:g}% visible, region set" if fd.get("kind") == "region" else f)
             d = DATASETS.get(ds, {})
             size = f" ({d['N'] / 1e6:.2g}M)" if d.get("N") else ""
-            ax.set_title(f"{ds}{size}\n{vis}", loc="left", fontsize=9.5, color=P.INK)
+            ax.set_title(vis if len(dss) == 1 else f"{ds}{size}\n{vis}", loc="left", fontsize=9.5, color=P.INK)
             ax.set_xlabel("recall@10")
-            ax.set_ylabel("queries per second")
+            if j == 0:
+                ax.set_ylabel("queries per second")
     fig.legend(list(handles.values()), list(handles.keys()), loc="lower center", ncol=min(6, len(handles)),
                fontsize=8.5, frameon=False)
     nleg = (len(handles) - 1) // 6 + 1
     h = fig.get_size_inches()[1]
     fig.subplots_adjust(top=1 - 1.45 / h, bottom=(0.55 + 0.25 * nleg) / h + 0.6 / h, hspace=0.7, wspace=0.3,
                         left=0.07, right=0.98)
-    fig.text(0.07, 1 - 0.25 / h, "Recall against queries per second, k-NN at k = 10, 1 thread", ha="left", va="top",
+    on = ""
+    if len(dss) == 1:
+        d = DATASETS.get(dss[0], {})
+        on = f", {dss[0]}" + (f" ({d['N'] / 1e6:.2g}M)" if d.get("N") else "")
+    fig.text(0.07, 1 - 0.25 / h, f"Recall against queries per second, k-NN at k = 10, 1 thread{on}", ha="left", va="top",
              fontsize=12.5, color=P.INK, fontweight="bold")
     import textwrap
     sub = ("Up and to the right is better. Approximate methods (dashed) through the Pareto frontier of their settings; "
