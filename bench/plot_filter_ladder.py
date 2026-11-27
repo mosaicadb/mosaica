@@ -119,16 +119,16 @@ def series(points, exact):
 TICKS = [0.1, 0.5, 1, 5, 10, 25, 50, 100]
 
 
-def figure(name, title, panel_series):
+def figure(name, title, panel_series, ylog=True):
     """panel_series(kind, fkind) -> series list; one row per query kind, one column per filter kind."""
     fig, axes = P.figure(plt, len(KINDS), len(FKINDS), panel_w=4.6, panel_h=3.6)
     for i, (kind, ktitle) in enumerate(KINDS):
         for j, (fkind, ftitle) in enumerate(FKINDS):
             P.draw(axes[i][j], panel_series(kind, fkind), "items visible (%)", f"{ktitle}, {ftitle}", TICKS,
-                   [f"{t:g}%" for t in TICKS])
+                   [f"{t:g}%" for t in TICKS], ylog=ylog)
     P.finish(fig, plt, str(root / name), title,
              f"{DS}, 999,950 vectors of 768 dimensions, 1 thread. Median over each kind's queries (50 image, 100 text) "
-             f"of each query's median of {SUITE['reps']} repetitions.\nSolid lines are exact; dashed lines are approximate "
+             f"of each query's median of {SUITE['reps']} repetitions" + ("" if ylog else ", on a linear time axis") + ".\nSolid lines are exact; dashed lines are approximate "
              "methods at their fastest setting whose mean recall@10 reaches the target (hollow: none did; the label "
              "gives the recall reached).\nThe 100% point is the unfiltered run.")
 
@@ -169,18 +169,31 @@ def table_approx(bests, systems, target):
 def main():
     cells = load()
     P.setup(plt)
+    for ylog in (True, False):
+        figures(cells, ylog)
+    tables(cells)
+
+
+def figures(cells, ylog):
+    """exact, threshold and approximate figures; the linear-axis set is named *_linear.png."""
+    tag = "" if ylog else "_linear"
     k10, t1 = '{"k":10}', '{"share":0.01}'
-    figure("exact.png", "Exact k-NN (k = 10) against the share of items visible",
-           lambda kind, fk: series(exact_points(cells, "exact", k10, kind, fk), True))
-    figure("threshold.png", "Threshold queries (answer: 1% of the visible items) against the share of items visible",
-           lambda kind, fk: series(exact_points(cells, "threshold", t1, kind, fk), True))
+    figure(f"exact{tag}.png", "Exact k-NN (k = 10) against the share of items visible",
+           lambda kind, fk: series(exact_points(cells, "exact", k10, kind, fk), True), ylog)
+    figure(f"threshold{tag}.png", "Threshold queries (answer: 1% of the visible items) against the share of items visible",
+           lambda kind, fk: series(exact_points(cells, "threshold", t1, kind, fk), True), ylog)
     bests = {t: {k: approx_best(cells, k, t) for k, _ in KINDS} for t in (0.95, 0.9)}
-    for t, name in ((0.95, "approx.png"), (0.9, "approx_r090.png")):
-        figure(name, f"Approximate k-NN (k = 10) at recall {t:g} against the share of items visible "
-                     "(LIMINAL exact for reference)",
+    for t, name in ((0.95, "approx"), (0.9, "approx_r090")):
+        figure(f"{name}{tag}.png", f"Approximate k-NN (k = 10) at recall {t:g} against the share of items visible "
+                                   "(LIMINAL exact for reference)",
                lambda kind, fk, t=t: series({k: v for k, v in exact_points(cells, "exact", k10, kind, fk).items()
                                              if k[0] == "liminal"}, True) + series(approx_points(bests[t][kind], fk),
-                                                                                   False))
+                                                                                   False), ylog)
+
+
+def tables(cells):
+    k10, t1 = '{"k":10}', '{"share":0.01}'
+    bests = {t: {k: approx_best(cells, k, t) for k, _ in KINDS} for t in (0.95, 0.9)}
     ex_sys = sorted({(s, st_) for (t, _, _, s, st_, _) in cells if t == "exact"}, key=sys_key)
     th_sys = sorted({(s, st_) for (t, _, _, s, st_, _) in cells if t == "threshold"}, key=sys_key)
     ap_sys = [s for s, _ in sorted({(s, "") for (t, _, _, s, _, _) in cells if t == "approx"}, key=sys_key)]
@@ -195,7 +208,7 @@ def main():
         md += ["", f"## Approximate k-NN, k = 10, recall {t:g}", ""] + table_approx(
             {k: bests[t][k] for k, _ in KINDS}, ap_sys, t)
     (root / "LADDER.md").write_text("\n".join(md) + "\n")
-    print(f"wrote {root}/exact.png threshold.png approx.png approx_r090.png LADDER.md")
+    print(f"wrote {root}/exact, threshold, approx, approx_r090 (.png and _linear.png) and LADDER.md")
 
 
 if __name__ == "__main__":

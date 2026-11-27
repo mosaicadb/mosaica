@@ -42,9 +42,10 @@ def cheapest(points, target):
     return ms, r, False
 
 
-def draw(ax, series, xlabel, title, xticks=None, xticklabels=None):
+def draw(ax, series, xlabel, title, xticks=None, xticklabels=None, ylog=True):
     """series: [dict(name, colour, exact, pts=[(x, ms, recall or None, reached)])]. Lines, markers, recall labels on
-    hollow points, and names at the line ends, nudged apart in log space."""
+    hollow points, and names at the line ends, nudged apart in the y axis's space (log, or linear from 0 with
+    ylog=False)."""
     ends = []
     for s in series:
         pts = sorted(s["pts"])
@@ -62,24 +63,31 @@ def draw(ax, series, xlabel, title, xticks=None, xticklabels=None):
         r_end, ok_end = pts[-1][2], pts[-1][3]
         ends.append([ys[-1], xs[-1], s["name"] + ("" if ok_end else f" (recall {r_end:.2f})")])
     ends.sort()
-    ly = [np.log10(e[0]) for e in ends]
     allys = [p[1] for s in series for p in s["pts"] if p[1] > 0]
-    span = np.log10(max(allys)) - np.log10(min(allys)) + 0.5 if allys else 1.0
-    gap = max(0.05, 0.055 * span)  # the names' spacing: a fixed share of the panel's height
+    if ylog:
+        ly = [np.log10(e[0]) for e in ends]
+        span = np.log10(max(allys)) - np.log10(min(allys)) + 0.5 if allys else 1.0
+    else:
+        ly = [e[0] for e in ends]
+        span = max(allys) * 1.08 if allys else 1.0
+    gap = (max(0.05, 0.055 * span) if ylog else 0.055 * span)  # the names' spacing: a fixed share of the panel's height
     for i in range(1, len(ly)):
         ly[i] = max(ly[i], ly[i - 1] + gap)
     for (y, x, label), l in zip(ends, ly):
-        ax.annotate(label, (x, y), xytext=(1.03, 10 ** l), textcoords=("axes fraction", "data"), fontsize=8.5,
+        ax.annotate(label, (x, y), xytext=(1.03, 10 ** l if ylog else l), textcoords=("axes fraction", "data"), fontsize=8.5,
                     color=INK, va="center", annotation_clip=False,
                     arrowprops=dict(arrowstyle="-", color=LEADER, lw=0.8, shrinkA=2, shrinkB=4))
     ax.set_xscale("log")
-    ax.set_yscale("log")
+    if ylog:
+        ax.set_yscale("log")
     if xticks is not None:
         ax.set_xticks(xticks)
         ax.set_xticklabels(xticklabels)
     ax.minorticks_off()
     ys = [p[1] for s in series for p in s["pts"] if p[1] > 0]
-    if ys:
+    if ys and not ylog:
+        ax.set_ylim(0, max(ys) * 1.08)
+    elif ys:
         # decade ticks over the data, with half a decade's margin (matplotlib's own choice can leave none)
         lo, hi = np.log10(min(ys)), np.log10(max(ys))
         ax.set_ylim(10 ** (lo - 0.25), 10 ** (hi + 0.25))
