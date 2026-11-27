@@ -117,9 +117,9 @@ research/native-prototype/REPORT_CONSOLIDATION.md records what was checked; thes
 
 ## Costs the planner gets wrong (the planner chooses; answers do not change)
 
-In memory the planner no longer times anything (research/native-prototype/REPORT_BUILD.md, "The planner without timing"): unfiltered
-queries take the support table and the index path; under a visible set a rule in rows (64 + 0.186 x cluster rows)
-picks scan, direct scoring or the index path. `Plan::calibrate`, `--calib` and `--plan-default` are gone. Still open,
+In memory the planner prices its paths as on disk, from the index's measured constants or fixed ones
+(`adaptive::FIXED`), with a sample of the open clusters cut first to price the query's own share of candidates.
+`Plan::calibrate`, `--calib` and `--plan-default` are gone. Still open,
 from research/design-review/REVIEW_2026-11-15_merges.md, on the priced (vectors on disk) path:
 - **The index path's survivor reads are never priced on file** (no disk term in `index_us`), while the full-vector
   path's are, so the index path looks cheaper than it is at large answers under a cap.
