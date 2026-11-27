@@ -170,15 +170,16 @@ flowchart TD
 *The exact threshold query with the vectors in memory. Each arrow carries only the items still undecided; an item
 leaves as soon as it is decided, to the result if it matches.*
 
-**Planner.** In memory the planner times nothing; a rule in rows chooses (`Plan`, `crates/liminal/src/v2/q.rs:2677`).
-A cluster of S rows holding v visible rows (all S without a visible set) is scored directly from its vectors when
-v ≤ R0 + κ·S, with R0 = 64 and κ = 0.186, and the whole query scans the visible rows when they number at most that sum
-over the clusters holding one. That test comes first, before the anchor search. Without a visible set it means a
-cluster of at most 78 rows is scored directly and every other open cluster takes the index path: about 4 clusters a
-query in the default 1M build. The rule was fitted on 1M BioCLIP-2 at 1,000, 4,000 and 16,129 rows a cluster
-(`research/native-prototype/REPORT_BUILD.md`, "The planner without timing"). With the vectors on file and their reads
-priced, a cost model in microseconds decides instead, from fixed compute costs and disk constants timed once per machine
-and device.
+**Planner.** The planner prices each path in microseconds and takes the cheapest (`plan2_priced`,
+`crates/liminal/src/v2/q.rs`): a scan of the visible rows, or per cluster the support table's verdict, its visible rows
+scored directly, or its cut followed by the index path or by its candidates' stored vectors. Before anything is read it
+scans when the scan costs no more than the anchor search (exact k-NN: its seed) with every cluster holding a visible row
+at the cheaper of its rows and its cut. Otherwise a sample of one open cluster in eight is cut first: the share of their
+visible rows the cut leaves stands in for the rest, so a query whose cut leaves most rows (out of distribution, or a
+visible set far from it) is priced as such and an in-distribution one is not. In memory the prices are constants timed
+on the index and cached with it (`adaptive::Measured`, the approximate queries' cost model, given as `Plan::cost`), or
+fixed ones measured on 1M BioCLIP-2 (`adaptive::FIXED`) when none are given; with the vectors on file and their reads
+priced, fixed compute costs and disk constants timed once per machine and device.
 
 **Cut and sorted range.** The query is rounded to f16 and its nearest anchor p̂ found, giving β = q·p̂ and the norm ρ of
 the rest of q. For every cluster holding a visible item, β times the stored extremes, plus or minus ρ times the largest

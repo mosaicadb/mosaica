@@ -3577,12 +3577,12 @@ fn setup_live_groups(ix: &Index2, pr: &Prep2, live: &[usize]) {
 
 /// The planner under `Auto`, pricing each path by `p`. The whole query scans the visible rows when that costs no more
 /// than the rest: before the anchor search, when it and every cluster holding a visible row at its `Prices::floor`
-/// would; after the support table, when the clusters it leaves open would; and after a sample of one open cluster in `SAMPLE` is cut, when every open cluster at its cheapest path at
-/// the sample's share d of visible rows left as candidates would. Each open cluster is then scored directly from its
-/// visible rows when those cost no more than its cut and the cheaper of its candidates' stored vectors and the index
-/// path at share d; the rest are cut, and each runs on the index path where that saves on its candidates' stored
-/// vectors, a group's setup only if its clusters' savings pay for it. A last check prices what was chosen against the
-/// scan.
+/// would; after the support table, when the clusters it leaves open would; and after a sample of one open cluster in
+/// `SAMPLE` is cut, when every open cluster at its cheapest path at the sample's share d of visible rows left as
+/// candidates would. Each open cluster is then scored directly from its visible rows when those cost no more than its
+/// cut and the cheaper of its candidates' stored vectors and the index path at share d; the rest are cut, and each
+/// runs on the index path where that saves on its candidates' stored vectors, a group's setup only if its clusters'
+/// savings pay for it. A last check prices what was chosen against the scan.
 fn plan2_priced(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, p: &dyn Prices) -> Planned {
     let k = ix.k();
     let nvis_cl = |ci: usize| p.nv(ci);
