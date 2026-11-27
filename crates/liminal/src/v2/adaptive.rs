@@ -1675,7 +1675,8 @@ impl Adaptive {
     /// least gamma at which the reader's own rule (`oneprice_plan` and the screen of `knn_oneprice`) reads each cluster
     /// and the least at which it computes its sigma, every cluster's sigma known (a calibration may spend what a query
     /// may not); per target recall, for each rule the least gamma whose idealised mean recall (true neighbours in the
-    /// clusters read) reaches it, and the rule of least modelled cost there: each cluster read at the index path's fixed
+    /// clusters read) reaches it, and one rule for all targets, of least modelled cost summed over them (each target's
+    /// cost relative to the least there): each cluster read at the index path's fixed
     /// cost plus its rows at a per-row cost halfway between the direct read's and the index path's, plus the sigmas at the
     /// measured `sig_us`. (Choosing the fewest sigmas within 3% of the fewest rows, the previous rule, took f 1.3 and 284
     /// sigmas a query for LAION text at 0.95.) With `fit_width`, the level width is fitted to the index: today's reader's
@@ -1771,18 +1772,29 @@ impl Adaptive {
         let mut cal = Calibration { source: source.into(), queries: qs.len(), op: Some(self.op), ..Default::default() };
         let mut targets: Vec<f64> = targets.to_vec();
         targets.sort_by(f64::total_cmp);
-        // per target the rule of least modelled cost (clusters read, rows, sigmas) at its idealised gamma
-        let mut chosen = Vec::with_capacity(targets.len());
-        for &r in &targets {
-            let best = rules.iter().enumerate().filter_map(|(j, op)| gamma_for(&per[j], kk, r).map(|(g, rows)| {
+        // one rule for every target (so that gamma rises with the recall it gives and is one dial): the rule of least
+        // modelled cost (clusters read, rows, sigmas) at each target's idealised gamma, summed over the targets each
+        // relative to the least cost any rule has there. (Rules chosen target by target mixed kappas on glove, 1 / 4 /
+        // 16, whose gammas then fell as the target rose.)
+        let mut at: Vec<Vec<Option<(f64, f64, f64, f64)>>> = Vec::with_capacity(rules.len());
+        for j in 0..rules.len() {
+            at.push(targets.iter().map(|&r| gamma_for(&per[j], kk, r).map(|(g, rows)| {
                 let (sig, us) = cost_at(&per[j], g, self.m.sig_us);
-                (us, rows, sig, g, *op)
-            })).min_by(|a, b| a.0.total_cmp(&b.0));
-            match best {
-                Some(b) => chosen.push((r, b)),
-                None => return Err(format!("no gamma reaches mean recall {r} on these queries")),
-            }
+                (us, rows, sig, g)
+            })).collect());
         }
+        let least: Vec<f64> = (0..targets.len()).map(|t| at.iter().filter_map(|a| a[t].map(|x| x.0)).fold(f64::INFINITY, f64::min)).collect();
+        if let Some(t) = least.iter().position(|x| !x.is_finite()) {
+            return Err(format!("no gamma reaches mean recall {} on these queries", targets[t]));
+        }
+        let score = |j: usize| at[j].iter().zip(&least).map(|(x, l)| x.unwrap().0 / l.max(1e-12)).sum::<f64>();
+        let j = (0..rules.len()).filter(|&j| at[j].iter().all(|x| x.is_some()))
+            .min_by(|&a, &b| score(a).total_cmp(&score(b)))
+            .ok_or("no single rule reaches every target on these queries")?;
+        let chosen: Vec<(f64, (f64, f64, f64, f64, OnePrice))> = targets.iter().zip(&at[j]).map(|(&r, x)| {
+            let (us, rows, sig, g) = x.unwrap();
+            (r, (us, rows, sig, g, rules[j]))
+        }).collect();
         // the level width: today's psi at each target on these queries, and the line through (idealised gamma, that psi),
         // so that the stop reads inside a cluster as today's reader does at the same recall, whatever the index's size
         let mut width = self.op;

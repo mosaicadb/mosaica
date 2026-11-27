@@ -18,7 +18,7 @@ $B10 xs $I5 --from /home/user/liminal-data/prep/laion5m/corpus.npy || { echo "xs
 $B10 encode $I5 --cli $REPO/target/release/liminal || { echo "encode failed"; exit 1; }
 cat $D5/encoded/{code,scal}*.bin > /dev/null
 echo "encoded $I5"
-LINE=1 $HERE/run_w3.sh laion5m $I5; tail -n 1 $W/w3_$I5.log
+LINE=${LINE:-0} $HERE/run_w3.sh laion5m $I5; tail -n 1 $W/w3_$I5.log
 for d in laion glove yahoo; do
   I=item4-$d-pcby-n-s0
   SEED=0 $HERE/build_idx.sh $d by-n || { echo "build $I failed"; exit 1; }
@@ -34,3 +34,4 @@ done
 cd $REPO && /home/user/liminal-data/heavy cargo test --release -p liminal-index > $W/cargo_test_w3.log 2>&1
 echo "cargo test $?"
 echo "all done"
+rm -rf /home/user/liminal-data/idx/item4-laion5m_g37_s0; echo "deleted item4-laion5m_g37_s0"

@@ -251,3 +251,71 @@ does not carry to 4.82M. Tying the width to today's ψ at the same recall, rathe
 - **Known gap: the level-width line does not scale.** It was fitted at 1M and makes text at 4.82M merely break even at
   0.9. Fit it per index, or tie it to today's ψ at the same recall, before relying on large indexes.
 - **Smaller fix, not blocking:** a cost-based rule choice would avoid the one bad pick seen (text 0.95 on 1M, f 1.3).
+
+## The stop runs by a stored calibration (27 November)
+
+**Design (the owner's decision).** Approximate k-NN without a visible set runs the one-price stop only where the
+index holds a calibration made from at least `MIN_QUERIES` = 500 example queries. Otherwise today's stop answers,
+and the query's info says why: `fallback` is "no calibration", "too few queries", "visible set" or "switched off".
+- **What a calibration stores** (`Index.calibrate_one_price(queries, truth, name=...)`): per target recall, γ (refined
+  until the reader delivers the target on the example queries) and the query count. It also stores one rule (κ, m, f)
+  for all targets, chosen by modelled cost summed over the targets, so γ is one dial rising with recall. And it stores
+  the level width fitted to the index: today's reader's ψ at each target on the same queries, with a line in γ through
+  them. "default" is loaded at every open; an index serving two kinds of queries keeps one each (`use_one_price(name)`).
+- **What was removed:** the corpus-row default, and the per-target rule (glove chose κ 1 / 4 / 16, and its γ then fell
+  as the target rose).
+- **The runtime switch is kept, inverted.** It is now `opts::ONE_PRICE_OFF` (the same bit as `ONE_PRICE_STOP`), and it
+  forces today's stop. Only the harness needs it, to time both readers interleaved on one opened index.
+- **Tests:** `the_one_price_stop_runs_by_its_calibration` covers no calibration, too few queries, a visible set, the
+  switch, and a stored calibration (read back from JSON) being used at its settings.
+  `the_one_price_calibration_delivers` covers one rule and γ rising with the target.
+
+**How many example queries** [measured; `mincount.py`; LAION 4.82M; calibrations from N of the 2,000 training queries
+of each kind, carried to the 1,000 test queries]. The table gives delivered minus target, mean (worst draw), at 0.9 /
+0.95 / 0.99:
+
+| N (draws) | text | image |
+|---|---|---|
+| 50 (5) | −0.013 (−0.030) / −0.013 (−0.024) / −0.003 (−0.014) | −0.020 (−0.050) / −0.018 (−0.033) / −0.010 (−0.017) |
+| 100 (5) | −0.000 (−0.027) / −0.000 (−0.014) / +0.001 (+0.001) | −0.000 (−0.012) / +0.000 (−0.007) / −0.000 (−0.008) |
+| 200 (5) | −0.002 (−0.015) / +0.002 (−0.004) / −0.000 (−0.003) | −0.003 (−0.016) / −0.003 (−0.011) / −0.001 (−0.006) |
+| 500 (3) | +0.001 (−0.005) / +0.003 (−0.003) / +0.002 (+0.001) | −0.003 (−0.005) / −0.005 (−0.009) / −0.001 (−0.002) |
+| 1,000 (2) | +0.002 / −0.001 / +0.002 | −0.005 / −0.007 / +0.001 |
+
+From 500 queries, the worst draw misses by less than 0.01 on both kinds. At 200 it misses by up to 0.016, at 100 by
+up to 0.027. Image keeps a bias of about −0.005 even at 1,000, from the training images being a different sample from
+the test images. Hence `MIN_QUERIES = 500`.
+
+**Re-check: today's reader against the stop at its stored calibration** [measured, library; one build seed; `lw.py
+time`, 5 passes kept, interleaved; example queries: 1,000 of the served kind, except LAION 1M image and yahoo, which
+use 1,000 corpus rows]:
+
+| query set | rule κ / m / f; width fitted (today's ψ at 0.9 / 0.95 / 0.99) | time / today, 0.9 / 0.95 / 0.99 [per-pass range] | rows / today | delivered on test |
+|---|---|---|---|---|
+| LAION 4.82M image | 16 / 8 / 1.0; 1.95γ − 1.71 (4.09 / 4.83 / 6.39) | 0.87 [0.84–0.88] / 0.78 [0.66–0.91] / 0.60 [0.52–0.71] | 0.69 / 0.65 / 0.50 | 0.897 / 0.945 / 0.988 |
+| LAION 4.82M text | 16 / 16 / 1.15; 1.68γ − 0.73 (4.83 / 5.62 / 6.95) | 0.92 [0.76–1.06] / 0.86 [0.71–0.99] / 0.60 [0.52–0.73] | 0.72 / 0.62 / 0.47 | 0.900 / 0.948 / 0.993 |
+| LAION 1M image | 16 / 8 / 1.0; 2.23γ − 1.93 (3.78 / 4.48 / 6.23) | 0.93 [0.86–1.03] / 0.95 [0.82–1.06] / 0.64 [0.58–0.65] | 0.81 / 0.72 / 0.44 | 0.887 / 0.939 / 0.988 |
+| LAION 1M text | 16 / 16 / 1.15; 2.78γ − 3.80 (4.50 / 5.33 / 7.38) | 0.97 [0.80–1.18] / 0.87 [0.86–0.94] / 0.65 [0.61–0.70] | 0.71 / 0.63 / 0.44 | 0.902 / 0.952 / 0.990 |
+| glove | 1 / 16 / 1.0; 1.34γ − 1.47 (3.80 / 4.12 / 4.81) | 0.90 [0.82–0.96] / 0.82 [0.76–0.88] / 0.61 [0.59–0.65] | 0.83 / 0.78 / 0.60 | 0.906 / 0.952 / 0.990 |
+| yahoo | 16 / 16 / 1.0; 1.71γ − 0.23 (4.72 / 5.67 / 7.59) | 0.94 [0.87–1.09] / 0.93 [0.79–1.01] / 0.84 [0.78–0.90] | 0.84 / 0.80 / 0.74 | 0.899 / 0.948 / 0.989 |
+
+**Reading the table:**
+- **Times.** The stop is faster than today's reader at every target, and the 1M wins hold: they match the three-seed
+  means of 26 Nov within the per-pass noise.
+- **Width.** The width fitted per index replaces the 1M line, and at 4.82M the text gap is closed. A first round
+  (`*_r1` files: per-target rules, three arms) timed fitted against the 26 Nov 1M line (2γ − 1.3), each with its own
+  calibration. Text: fitted 0.97 / 0.78 / 0.55 against 1.03 / 0.90 / 0.69. Image: 0.93 / 0.83 / 0.65 against
+  0.89 / 0.87 / 0.62, the same within noise. At 4.82M the fitted text width at 0.9 is 4.9, where the 1M line gave 5.4.
+- **Cost-based rule.** It no longer takes f 1.3 for text at 0.95: 141 σ a query on LAION 1M, against 284 on 26 Nov.
+- **σ computed a query** at 0.9 / 0.95 / 0.99: LAION 4.82M image 10 / 18 / 61, text 93 / 225 / 925; LAION 1M image
+  9 / 13 / 56, text 61 / 141 / 477; glove 37 / 75 / 230; yahoo 16 / 21 / 86.
+- **τ̂ solve:** 0.05 to 1.4% of a query. The whole plan (centre scores included) is 4.6 to 22%.
+- **Fallbacks:** none at any calibrated target (every query ran the stop).
+- **Checks.** Exact modes on glove are identical (knn10, thr10, thr100: 200/200). Their time was 1.07 / 1.05 / 0.96 in a
+  noisy session (4 of 9 passes discarded). The exact query's code path is the same in both arms, and the 26 Nov run gave
+  1.03 / 1.00 / 0.99. `cargo test --release`: 143 passed, 0 failed.
+
+**Recommendation.** Turn the one-price stop on through stored calibrations, as built, with the switch kept only as
+`ONE_PRICE_OFF` for timing. With a calibration from ≥ 500 example queries of the served kind it took 0.87 to 0.97 of
+today's time at 0.9, 0.78 to 0.95 at 0.95 and 0.60 to 0.84 at 0.99 on every set re-checked, delivering its targets
+within −0.005 to +0.006 (−0.013 where the example queries were corpus rows, LAION 1M image). Without one, nothing changes.

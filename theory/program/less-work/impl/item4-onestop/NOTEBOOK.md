@@ -229,3 +229,12 @@ item 3's pricing modes).
 - The container restarted mid-way; the half-run chain (`chain_w3b.sh`, still waiting for the build lock) was stopped for
   the steer and rerun with three arms a kind: today, the stop with the fitted width (`fit`), and with the default
   (`dflt`), both at the rule the calibration chose for 0.95.
+- The owner's decision (later the same day) replaced the default-width question: the stop runs only by a stored
+  calibration from ≥ `MIN_QUERIES` example queries, else today's stop (flag `fallback`). `mincount.py` on LAION 4.82M
+  (with the 26 Nov build, before this change) set the minimum at 500. The corpus-row calibration was removed;
+  `opts::ONE_PRICE_STOP` became `ONE_PRICE_OFF` (same bit), for the harness only; `lw.py` arms select a stored
+  calibration with `%cal=NAME`, and the worker counts fallbacks.
+- Round 1 (`*_r1` files) ran with rules chosen target by target, and on 4.82M also a calibration with the 1M width
+  line. Glove then mixed κ 1 / 4 / 16 across targets (γ 3.92 / 3.73 / 3.63, falling), so a γ sweep crossed rules; the
+  calibration now keeps one rule for all targets (least summed relative cost), and round 2 re-ran all four sets
+  (`chain_w3b.sh`; 4.82M re-encoded from Xs.npy made again from the corpus, then deleted at the end).

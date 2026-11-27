@@ -6087,6 +6087,10 @@ fn the_one_price_calibration_delivers() {
     let wop = cal.op.unwrap();
     assert_eq!(cal.targets.len(), 3);
     assert_eq!(cal.rules.len(), 3);
+    // one rule for all targets, so gamma is one dial rising with the target
+    assert!(cal.targets.windows(2).all(|w| w[0].2 == w[1].2), "one kappa: {:?}", cal.targets);
+    assert!(cal.rules.windows(2).all(|w| (w[0].0, w[0].1) == (w[1].0, w[1].1)), "one m and f: {:?}", cal.rules);
+    assert!(cal.targets.windows(2).all(|w| w[0].1 <= w[1].1), "gamma rises with the target: {:?}", cal.targets);
     for (&(r, g, kap, _), &(m, f, _, _)) in cal.targets.iter().zip(&cal.rules) {
         ad.op = oneprice::OnePrice { kappa: kap, m, f, ..wop };
         let mut rec = 0.0;
