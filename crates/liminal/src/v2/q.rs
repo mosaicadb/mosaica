@@ -3854,6 +3854,7 @@ pub fn open_cluster(ix: &Index2, ci: usize, gq: &GQ2, pr: &Prep2, qm: f64, pl: P
 
 /// Cluster ci (centre score `qm`) on the index path at t, its candidates `cands` (offsets in the cluster, ascending):
 /// rows decided in go to `acc`, rows left to their stored vectors to `pend`.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn run_index(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, ci: usize, qm: f64, cands: &[u32], acc: &mut ThrOut2, sv: &mut State, pend: &mut Vec<u32>) {
     let pl = o.plan;
     acc.idx_clusters += 1;
