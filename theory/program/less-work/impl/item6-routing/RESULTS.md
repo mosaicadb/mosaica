@@ -3,7 +3,7 @@
 26–27 November 2026. **Verdict: no routing level, sound or heuristic** (the orchestrator's decision on the gate below).
 What was built: the k-NN stream by bucketed selection (`adaptive::TopStream`, step 1, the default), which gives
 exactly the old heap's order, and routing counters (`Q_STREAM`, `Q_NSTREAM`, `Q_NCENTRES`, `Q_SIGMA`). The
-cluster-size re-measure is **open**: item 4's one-price stop may move the size optimum, so it waits for item 4.
+cluster-size re-measure is **open**: item 4's one-price stop may move the size optimum; deferred by the owner after item 4 landed.
 
 In short [measured unless marked]:
 
@@ -302,7 +302,8 @@ of the heap's time at K 1,000 and 2,196, with 25 to 420 clusters taken and 0 to 
 
 - **The cluster-size re-measure** (handover §6's last step) is not done. Without a level, the handover's bill and
   §A2 put the approximate optimum at about 1,000 rows at 1M. Item 4's one-price stop changes the reads and has K-bound
-  work of its own, so the orchestrator will decide on a re-measure once item 4 lands.
+  work of its own, so the orchestrator will decide on a re-measure once item 4 lands. Item 4 landed (2026-11-27);
+  the owner chose to leave the re-measure for now. The cluster-size rule stays max(1,000, √N).
 - The centre scores (52–76 ns a centre at 4.82M, memory-bound on this VM) are most of routing's cost. A smaller
   stored centre code read first would cut them without a level (§A4). Not tried.
 - Under the one-price stop, its σ's (7–10% of a 4.82M query at 0.95) are the larger routing-like cost; item 4's own
