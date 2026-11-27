@@ -81,11 +81,12 @@ impl Index {
     /// `dontcache_min` (bytes; None: never) reads extents from that size up to `direct_min` with RWF_DONTCACHE.
     /// `priced` overrides whether the planner prices the reads. Without `full_file` an opened index reads its vectors
     /// through the saved index's own mapping (normal advice, not priced).
-    /// `rule`: the exact planner's prices in memory, "fixed" (`adaptive::FIXED`) or "measured" (this machine's measured
-    /// constants, as the approximate queries price with: `Plan::cost`).
+    /// `rule`: the exact planner's prices in memory, "measured" (the default: the constants timed above, as the
+    /// approximate queries price with, `Plan::cost`; the fixed ones where none could be timed) or "fixed"
+    /// (`adaptive::FIXED`).
     #[new]
     #[pyo3(signature = (dir, core=None, plan="auto", dlv=None, ddec=None, full_file=None, advice="random",
-                        read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, rule="fixed"))]
+                        read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, rule="measured"))]
     #[allow(clippy::too_many_arguments)]
     fn new(py: Python<'_>, dir: String, core: Option<usize>, plan: &str, dlv: Option<Vec<usize>>, ddec: Option<u32>,
            full_file: Option<String>, advice: &str, read: &str, willneed: bool, direct_min: Option<usize>, dontcache_min: Option<usize>,
@@ -139,8 +140,10 @@ impl Index {
             }
             let adaptive = pool.install(|| measured_constants(&ix, &dir, &mut log)).and_then(|m| Adaptive::new(&ix, m));
             if rule == "measured" {
-                let ad = adaptive.as_ref().map_err(|e| PyValueError::new_err(format!("the measured rule: {e}")))?;
-                plan.cost = Some(ad.m);
+                match adaptive.as_ref() {
+                    Ok(ad) => plan.cost = Some(ad.m),
+                    Err(e) => log(format!("[plan] the exact planner prices with the fixed constants: no measured ones ({e})")),
+                }
             }
             Ok(Index { _p: p, ix, plan, approx, vis: None, pool, adaptive })
         })
