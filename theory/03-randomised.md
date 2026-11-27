@@ -531,7 +531,10 @@ deterministic certificate computed on seed-rotated codes depends on ω and canno
 *Measured* [measured]. Leakage bounds are close to tight (`research/guarantees-per-bit/exp_b.py`). Predicting one item's
 error from B_z leaked sign bits of its error vector reaches 3.0 / 5.6 / 8.4 / 10.3 / 11.0 sd at B_z = 16 / 64 / 256 /
 1,024 / 4,096 for n_j = 128 (deterministic ceiling 11.3), and 3.1 / 6.0 / 10.0 / 13.6 / 15.2 for n_j = 256
-(ceiling 16.0). A constant of 8 therefore falls to about 130 leaked bits, and 10 to 250–900.
+(ceiling 16.0). A constant of 8 therefore falls to about 130 leaked bits, and 10 to 250–900. What the randomised
+levels buy over the deterministic certificate, the only one that holds against a party that reads the seed: at 1M an
+index with no randomised level (ε = 0, deterministic levels to 256 B) takes 1.1–1.2 times as long at 0.01% answers
+and 2.0–2.3 times at 10–75% (chapter 5 §5.2, Measured; `research/eps0-deterministic/REPORT.md`).
 
 ### 3.6 Exact k-NN: a union over k items
 

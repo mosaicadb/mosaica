@@ -1,0 +1,18 @@
+==== run at 1795783194: ["~/tgt-det/release/liminal", "--v2", "--index", "c1m_h24", "--rebuild", "--dlv", "16,24"]
+[build2] fit loaded; anon 19 MB
+[build2] WARNING: the partition ~/idx/c1m/partition holds what was fitted, but its manifest.json is another file than at the fit (modified (1795777240, 747137388) -> (1795777240, 747137388), ctime (1795777240, 747137388) -> (1795783193, 787216774), device 65024 -> 65024, inode 738661 -> 738661: a copy, a move or a chmod); building from it
+[build2] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[build2] query budget: N = 1048576 (2^20; 999000 items), L = 4, eps = 1e-9, one side per event: ln(1/delta) = 35.9725
+[build2] randomised constants 11.1s (sub-Gaussian c = 8.482): [([95, 127], 7.679, ConvexOrder), ([95, 127, 255], 7.963, Certificate), ([95, 127, 255, 287], 7.963, Certificate)]
+[build2] plans 11.7s; residual-stage distortion / tree [[1.11, 1.676, 3.358, 8.495], [1.197, 2.032, 4.817, 14.279], [1.483, 3.073, 8.217, 26.487]]; largest inverse defect 1.03e-12; rates g0 [[2.0, 0.5, 0.0, 0.0], [2.0, 2.0, 0.5, 0.0], [4.0, 3.0, 1.0, 0.125], [5.0, 4.0, 3.0, 0.25]]
+[build2] calibration sample 24769 items from 500 clusters
+[build2] calibrated 138.5s; anon 63 MB
+[build2] encoded 179.2s, with it the support table of 999 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 21.5 thread-seconds); anon 83 MB
+[build2] W2 forms: 6.5 thread-seconds of sums during the encoding, then 0.7s
+[build2] assembled 181.8s; anon 100 MB; x2 bound 4.872e-4; escapes: det norms 0, |y| 4024, kappa 12528, tan 25045; code hash 54296bc61c4ca8bf
+[build2] saved to c1m_h24/encoded; store hash c7d22117ac9bd183
+[repack] occupancy thresholds by level [0.27, 0.25, 0.22, 0.23, 0.3, 0.34] (timed in 0.0s)
+[approx] spread order, f = 0.4; 1000 pseudo-queries for the dial in 67.2s
+[plan] r_rows=64 r_kappa=0.186 r_seed=6000 io_us=5.7 io_gbps=3.3 
+[fit] {"basis":"dual","cond_max":5.9453822326661765,"profile":"qi","ridge":0.1,"sigma_q":"corpus items"}
+built v2 (index format 3, c1m_h24/encoded) 999000 rows, 999 clusters in 183.8s; stored bytes/item cumulative by level: [18.5, 27.0, 65.5, 108.0, 175.0, 273.2]

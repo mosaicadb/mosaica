@@ -303,9 +303,11 @@ scalar. Its laws come from one model of the data, tested on one 50k dump.
 - **A native test of the 56-byte level.** One index and one binary differing only in the first randomised level (as
   built, one wider block at the same 24 B, two blocks, the `--design-exact` layout), with exact entrant counts and time
   by phase. The cap on any change there is 31.5 B per item of N at item 50% [measured]. Chapter 5 §5.6 and Open.
-- **The hand-over and the deterministic staircase on data.** The dump has no record below 56 B, so the hand-over from
-  deterministic to randomised levels, the law's deterministic steps and a query's absolute bytes are untested. Chapter 5
-  §5.2 and Open.
+- **The hand-over and the deterministic staircase on data.** Measured end to end at 1M on 27 November 2026: without
+  randomised levels (ε = 0) a query takes 1.1–2.3 times as long, and a hand-over at 16 B reads 1–6% fewer bytes than
+  the build's 32 B with no time difference resolved [measured]. Owed: hand-overs below 16 B, the time on a quiet
+  machine, and, since the dump has no record below 56 B, the law's deterministic steps and a query's absolute bytes.
+  Chapter 5 §5.2 and Open.
 - **The rate–margin law under a visible set**, and with the zero-bit normalisation of its frontier table: both
   untested (chapter 5's query 2). Chapter 5 §5.3 and Open.
 - **The two wrong inputs at 1M.** On the 50k dump the rate–margin law's model is wrong in two inputs: its Gaussian
@@ -575,7 +577,7 @@ that its chapter marks settled or answered says so, with the date.
 3. Builds, constants and stored sizes differ across the sources of this chapter.
 4. "4 to 6%" against the referee's own table, 5.9% at 1 B and 3.6% at 1.5 B.
 5. The source puts the first randomised level 11% on the winning side and the referee 3% on the losing side; §5.2
-   follows the referee.
+   follows the referee. The measurements of 27 November 2026 count decisions, not widths, and lean to the source.
 6. The second factor in "131.7 × 1.68 × 1.24" is 1.28 for η alone; the source does not say which it meant.
 
 ### Chapter 6
@@ -684,6 +686,7 @@ This section records what the first pass of the program left in progress, owed o
 | The lowering of `_mm512_reduce_add_ps` in the AVX-512 build (chapter 1, query 28), by disassembly of `dot_f16_x4` or the toolchain's `stdarch` source | to settle hypothesis (R) of the full-vector bound |
 | The first randomised level: one wider block at the same 24 B, two blocks, and the `--design-exact` layout with phases recorded | to measure the cost of a scalar read rather than infer it (chapter 5) |
 | A fit with the text training prompts at a share of 0.2, against the shipped mixed fit (floors B4d) | the share of text prompts the single fit should use |
+| The hand-over from deterministic to randomised levels in time, on a quiet machine, and below 16 B | the bytes favour 16 B over the build's 32 B (chapter 5 §5.2, Measured); the time on a shared VM did not resolve. The owner kept 32 B on 27 November 2026; a todo, not scheduled |
 | The 24-scale encoder | low priority: about one point of the last level's width, at an encode loop four times longer (chapter 8 §8.2) |
 | The exclusion constant and d together on the local stream (`research/threshold-sets/lb_run.py`), then the start of the randomised levels for a range of ε_item | to replace §3.19's window model with counts |
 | The threshold benchmarks of `program/library/range-search.md`: Manohar et al.'s unit-norm sets (OpenAI-arXiv, MSTuring, DEEP at 1M) for ψ, and SSN++ at 10M against PQR-Search's §6.6 for the per-match and whole-answer modes | comparisons with published range results |

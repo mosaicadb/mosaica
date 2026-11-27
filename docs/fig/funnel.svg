@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 392" role="img" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" aria-label="Share of 999,000 BioCLIP-2 rows still undecided at each step of a threshold query with a 1% answer. For image queries, 21.4% survive the cluster stage, 11.3% enter the 32-byte level, 0.49% reach 256 bytes and 0.23% need their full vector; a query reads 14.1 bytes per row on average and takes 4.0 ms against 88 ms for a plain scan. For text-prompt queries, 95.6% survive the cluster stage, 74.7% enter the 32-byte level, 2.0% reach 256 bytes and 0.78% need their full vector; 80.4 bytes per row, 23 ms against 87 ms.">
+  <rect width="1000" height="392" fill="#ffffff"/>
+
+  <text x="30" y="30" font-size="16" font-weight="600" fill="#1f2328">How many rows each step still has to look at</text>
+  <text x="30" y="50" font-size="12.5" fill="#57606a">Share of all 999,000 rows still undecided when they reach each step. BioCLIP-2, 768 dims, default build, threshold set for a 1% answer.</text>
+
+  <g font-size="13" font-weight="600" fill="#1f2328">
+    <text x="245" y="84">Image queries (in-distribution)</text>
+    <text x="625" y="84">Text prompts against images (OOD)</text>
+  </g>
+
+  <!-- level bands, as in the interval figure -->
+  <rect x="20" y="122" width="970" height="52" fill="#f6f8fa"/>
+  <rect x="20" y="174" width="970" height="104" fill="#eef1f4"/>
+  <g font-size="11.5" fill="#57606a">
+    <text x="30" y="158">bounds that</text>
+    <text x="30" y="171">always hold</text>
+    <text x="30" y="190">bounds that hold</text>
+    <text x="30" y="204">with prob. 1 − ε</text>
+  </g>
+
+  <!-- row labels -->
+  <g font-size="12.5" fill="#1f2328" text-anchor="end">
+    <text x="232" y="112">all rows</text>
+    <text x="232" y="138">after clusters: enter 16 B</text>
+    <text x="232" y="164">32 B</text>
+    <text x="232" y="190">56 B</text>
+    <text x="232" y="216">96 B</text>
+    <text x="232" y="242">160 B</text>
+    <text x="232" y="268">256 B</text>
+    <text x="232" y="294">need the full vector</text>
+  </g>
+
+  <!-- column 1: image queries -->
+  <g fill="#d4a72c">
+    <rect x="245" y="100" width="330" height="16"/>
+    <rect x="245" y="126" width="70.62" height="16"/>
+    <rect x="245" y="152" width="37.29" height="16"/>
+    <rect x="245" y="178" width="22.11" height="16"/>
+    <rect x="245" y="204" width="11.55" height="16"/>
+    <rect x="245" y="230" width="3.93" height="16"/>
+    <rect x="245" y="256" width="1.62" height="16"/>
+    <rect x="245" y="282" width="1" height="16"/>
+  </g>
+  <g font-size="12" fill="#1f2328">
+    <text x="581" y="112">100%</text>
+    <text x="322" y="138">21.4%</text>
+    <text x="288" y="164">11.3%</text>
+    <text x="273" y="190">6.7%</text>
+    <text x="263" y="216">3.5%</text>
+    <text x="255" y="242">1.19%</text>
+    <text x="253" y="268">0.49%</text>
+    <text x="252" y="294">0.23%</text>
+  </g>
+
+  <!-- column 2: text prompts -->
+  <g fill="#d4a72c">
+    <rect x="625" y="100" width="330" height="16"/>
+    <rect x="625" y="126" width="315.48" height="16"/>
+    <rect x="625" y="152" width="246.51" height="16"/>
+    <rect x="625" y="178" width="196.02" height="16"/>
+    <rect x="625" y="204" width="113.19" height="16"/>
+    <rect x="625" y="230" width="23.43" height="16"/>
+    <rect x="625" y="256" width="6.6" height="16"/>
+    <rect x="625" y="282" width="2.57" height="16"/>
+  </g>
+  <g font-size="12" fill="#1f2328">
+    <text x="961" y="112">100%</text>
+    <text x="947" y="138">95.6%</text>
+    <text x="878" y="164">74.7%</text>
+    <text x="827" y="190">59.4%</text>
+    <text x="744" y="216">34.3%</text>
+    <text x="654" y="242">7.1%</text>
+    <text x="638" y="268">2.0%</text>
+    <text x="634" y="294">0.78%</text>
+  </g>
+
+  <!-- totals -->
+  <line x1="20" y1="310" x2="990" y2="310" stroke="#d0d7de"/>
+  <g font-size="12.5" fill="#1f2328">
+    <text x="232" y="332" text-anchor="end">bytes read per row</text>
+    <text x="245" y="332">14.1 B, 0.9% of a full scan</text>
+    <text x="625" y="332">80.4 B, 5.2% of a full scan</text>
+    <text x="232" y="354" text-anchor="end">time, one thread</text>
+    <text x="245" y="354">4.0 ms (plain f16 scan: 88 ms)</text>
+    <text x="625" y="354">23 ms (plain f16 scan: 87 ms)</text>
+  </g>
+  <text x="30" y="380" font-size="11.5" fill="#57606a">Median of 20 queries, each the median of 3 runs, on one pinned core of a Ryzen 9 5900X; the plain scan scores every row's f16 vector, timed on the same build.</text>
+</svg>

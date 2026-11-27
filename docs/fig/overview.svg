@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 570" role="img" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" aria-label="Each item is stored as a stream of bytes read from the left: a key, two levels of codes with guaranteed bounds, four levels with bounds that hold with probability 1 minus epsilon, then the full vector. A threshold query decides whole clusters first, then reads a few more bytes of each undecided item at a time, and reads the full vector only for the few still undecided. Matches from every stage go to the result.">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f2328"/>
+    </marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#0969da"/>
+    </marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8c959f"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="570" fill="#ffffff"/>
+
+  <!-- Panel A: what each item stores -->
+  <text x="30" y="36" font-size="16" font-weight="600" fill="#1f2328">What each item stores</text>
+
+  <line x1="80" y1="62" x2="962" y2="62" stroke="#1f2328" stroke-width="1.2" marker-end="url(#a)"/>
+  <text x="80" y="55" font-size="12" fill="#57606a">read from the left, only as far as each item needs</text>
+
+  <g font-size="12" fill="#1f2328" text-anchor="middle">
+    <rect x="30" y="76" width="50" height="38" fill="#ffffff" stroke="#1f2328"/>
+    <text x="55" y="99">key</text>
+
+    <g stroke="#1f2328" fill="#eef1f4">
+      <rect x="80" y="76" width="168" height="38"/>
+      <rect x="248" y="76" width="168" height="38"/>
+    </g>
+    <text x="164" y="99">16 B</text>
+    <text x="332" y="99">32 B</text>
+
+    <g stroke="#1f2328" fill="#d8dee4">
+      <rect x="416" y="76" width="64" height="38"/>
+      <rect x="480" y="76" width="64" height="38"/>
+      <rect x="544" y="76" width="64" height="38"/>
+      <rect x="608" y="76" width="64" height="38"/>
+    </g>
+    <text x="448" y="99">56 B</text>
+    <text x="512" y="99">96 B</text>
+    <text x="576" y="99">160 B</text>
+    <text x="640" y="99">256 B</text>
+
+    <path d="M676 120 L686 70 M686 120 L696 70" stroke="#57606a" stroke-width="1.2" fill="none"/>
+
+    <rect x="700" y="76" width="262" height="38" fill="#ffffff" stroke="#1f2328"/>
+    <text x="831" y="99">full f16 vector, 1,536 B at 768 dims</text>
+  </g>
+
+  <g stroke="#57606a" fill="none" stroke-width="1">
+    <path d="M82 122 v6 h332 v-6"/>
+    <path d="M418 122 v6 h252 v-6"/>
+    <path d="M702 122 v6 h258 v-6"/>
+  </g>
+  <g font-size="12.5" fill="#1f2328" text-anchor="middle">
+    <text x="248" y="146">bounds that always hold</text>
+    <text x="544" y="146">bounds that hold with probability 1 − ε</text>
+    <text x="831" y="146">exact score</text>
+    <text x="55" y="146" fill="#57606a">order in</text>
+    <text x="55" y="161" fill="#57606a">cluster</text>
+  </g>
+  <text x="30" y="186" font-size="12" fill="#57606a">Byte figures are cumulative: each level refines the one before. Items are grouped into clusters of about max(1,000, √N) and sorted by key within each.</text>
+
+  <line x1="30" y1="206" x2="970" y2="206" stroke="#d0d7de"/>
+
+  <!-- Panel B: how a threshold query runs -->
+  <text x="30" y="234" font-size="16" font-weight="600" fill="#1f2328">How a threshold query runs: every item with q · x ≥ t that the viewer may see</text>
+
+  <!-- input -->
+  <rect x="30" y="270" width="120" height="110" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <g font-size="13" fill="#1f2328" text-anchor="middle">
+    <text x="90" y="302">query q</text>
+    <text x="90" y="324">threshold t</text>
+    <text x="90" y="346">viewer's</text>
+    <text x="90" y="364">visible set</text>
+  </g>
+
+  <!-- stages -->
+  <g fill="#ffffff" stroke="#1f2328">
+    <rect x="220" y="270" width="200" height="110" rx="6"/>
+    <rect x="490" y="270" width="200" height="110" rx="6"/>
+    <rect x="760" y="270" width="200" height="110" rx="6"/>
+  </g>
+  <g font-size="14" font-weight="600" fill="#1f2328">
+    <text x="234" y="294">1  Clusters</text>
+    <text x="504" y="294">2  Byte levels</text>
+    <text x="774" y="294">3  Full vector</text>
+  </g>
+  <g font-size="12.5" fill="#1f2328">
+    <text x="234" y="318">a cluster wholly above t is in,</text>
+    <text x="234" y="336">one wholly below is skipped</text>
+    <text x="234" y="354">unread; in the rest the key</text>
+    <text x="234" y="372">leaves one undecided range</text>
+
+    <text x="504" y="318">read the next bytes of each</text>
+    <text x="504" y="336">undecided item; it leaves as</text>
+    <text x="504" y="354">soon as its bound lies wholly</text>
+    <text x="504" y="372">above or below t</text>
+
+    <text x="774" y="318">score the few items still</text>
+    <text x="774" y="336">undecided after 256 B</text>
+    <text x="774" y="354">exactly</text>
+  </g>
+
+  <!-- arrows between stages -->
+  <g stroke="#1f2328" stroke-width="1.4" marker-end="url(#a)">
+    <line x1="150" y1="325" x2="218" y2="325"/>
+    <line x1="420" y1="325" x2="488" y2="325"/>
+    <line x1="690" y1="325" x2="758" y2="325"/>
+  </g>
+  <g font-size="11.5" fill="#57606a" text-anchor="middle">
+    <text x="185" y="306">visible</text>
+    <text x="185" y="319">rows</text>
+    <text x="455" y="306">undecided</text>
+    <text x="455" y="319">items</text>
+    <text x="725" y="306">the few</text>
+    <text x="725" y="319">left</text>
+  </g>
+
+  <!-- loop on the byte levels -->
+  <path d="M640 270 C640 250, 540 250, 540 268" fill="none" stroke="#1f2328" stroke-width="1.2" marker-end="url(#a)"/>
+  <text x="648" y="260" font-size="11.5" fill="#57606a">next level</text>
+
+  <!-- in arrows to the result -->
+  <g stroke="#0969da" stroke-width="1.6" marker-end="url(#ab)">
+    <line x1="280" y1="380" x2="280" y2="468"/>
+    <line x1="550" y1="380" x2="550" y2="468"/>
+    <line x1="820" y1="380" x2="820" y2="468"/>
+  </g>
+  <g font-size="12" fill="#0969da" font-weight="600">
+    <text x="288" y="428">in</text>
+    <text x="558" y="428">in</text>
+    <text x="828" y="428">in</text>
+  </g>
+
+  <!-- out arrows, dropped -->
+  <g stroke="#8c959f" stroke-width="1.4" marker-end="url(#ag)">
+    <line x1="360" y1="380" x2="360" y2="420"/>
+    <line x1="630" y1="380" x2="630" y2="420"/>
+    <line x1="900" y1="380" x2="900" y2="420"/>
+  </g>
+  <g font-size="12" fill="#57606a" text-anchor="middle">
+    <text x="360" y="438">out</text>
+    <text x="630" y="438">out</text>
+    <text x="900" y="438">out</text>
+  </g>
+
+  <!-- result -->
+  <rect x="220" y="470" width="740" height="36" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+  <text x="590" y="493" font-size="13" fill="#1f2328" text-anchor="middle">result: the matching items' ids, as a bitmap</text>
+
+  <text x="30" y="546" font-size="12" fill="#57606a">Each arrow carries only the items not yet decided. Every decision uses only that item's stored data, q and t.</text>
+</svg>

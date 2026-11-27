@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 563" role="img" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" aria-label="The exact threshold query: a planner that scans a small visible set, then the cluster cut, the sorted range, the deterministic levels at 16 and 32 bytes, the randomised levels at 56 to 256 bytes and the full vectors. Each stage sends rows it decides in to the result and drops those it decides out; 21% of rows reach the levels, 6.7% the randomised levels and 0.23% their full vectors for image queries at a 1% answer.">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f2328"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0969da"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8c959f"/></marker>
+  </defs>
+  <rect width="1000" height="563" fill="#ffffff"/>
+  <text x="30" y="44" font-size="21" font-weight="600" fill="#1f2328">Exact threshold query</text>
+  <text x="30" y="72" font-size="13.5" fill="#57606a">Every visible row with q · x ≥ t, exact with probability 1 − ε over the index's random rotations.</text>
+  <rect x="30" y="170" width="100" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="80" y="229.0" font-size="13" fill="#1f2328" text-anchor="middle">query q</text>
+  <text x="80" y="249.0" font-size="13" fill="#1f2328" text-anchor="middle">threshold t</text>
+  <text x="80" y="269.0" font-size="13" fill="#1f2328" text-anchor="middle">visible set</text>
+  <rect x="160.0" y="170" width="110.0" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="170.0" y="194" font-size="13.5" font-weight="600" fill="#1f2328">Planner</text>
+  <text x="170.0" y="218" font-size="12" fill="#1f2328">few visible rows:</text>
+  <text x="170.0" y="235" font-size="12" fill="#1f2328">score them all</text>
+  <text x="170.0" y="252" font-size="12" fill="#1f2328">from their vectors</text>
+  <line x1="215.0" y1="320" x2="215.0" y2="398" stroke="#0969da" stroke-width="1.6" marker-end="url(#ab)"/>
+  <text x="221.0" y="360" font-size="11.5" font-weight="600" fill="#0969da" text-anchor="start">scan</text>
+  <rect x="300.0" y="170" width="110.0" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="310.0" y="194" font-size="13.5" font-weight="600" fill="#1f2328">Clusters</text>
+  <text x="310.0" y="218" font-size="12" fill="#1f2328">support table:</text>
+  <text x="310.0" y="235" font-size="12" fill="#1f2328">whole clusters</text>
+  <text x="310.0" y="252" font-size="12" fill="#1f2328">taken in or</text>
+  <text x="310.0" y="269" font-size="12" fill="#1f2328">skipped, unread</text>
+  <line x1="337.0" y1="320" x2="337.0" y2="398" stroke="#0969da" stroke-width="1.6" marker-end="url(#ab)"/>
+  <text x="331.0" y="360" font-size="11.5" font-weight="600" fill="#0969da" text-anchor="end">in</text>
+  <line x1="377.0" y1="320" x2="377.0" y2="356" stroke="#8c959f" stroke-width="1.4" marker-end="url(#ag)"/>
+  <text x="377.0" y="372" font-size="11.5" fill="#57606a" text-anchor="middle">out</text>
+  <rect x="440.0" y="170" width="110.0" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="450.0" y="194" font-size="13.5" font-weight="600" fill="#1f2328">Sorted range</text>
+  <text x="450.0" y="218" font-size="12" fill="#1f2328">the key decides</text>
+  <text x="450.0" y="235" font-size="12" fill="#1f2328">both ends; one</text>
+  <text x="450.0" y="252" font-size="12" fill="#1f2328">range is left in</text>
+  <text x="450.0" y="269" font-size="12" fill="#1f2328">each cluster</text>
+  <line x1="477.0" y1="320" x2="477.0" y2="398" stroke="#0969da" stroke-width="1.6" marker-end="url(#ab)"/>
+  <text x="471.0" y="360" font-size="11.5" font-weight="600" fill="#0969da" text-anchor="end">in</text>
+  <line x1="517.0" y1="320" x2="517.0" y2="356" stroke="#8c959f" stroke-width="1.4" marker-end="url(#ag)"/>
+  <text x="517.0" y="372" font-size="11.5" fill="#57606a" text-anchor="middle">out</text>
+  <rect x="580.0" y="170" width="110.0" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="590.0" y="194" font-size="13.5" font-weight="600" fill="#1f2328">16 and 32 B</text>
+  <text x="590.0" y="218" font-size="12" fill="#1f2328">bounds that</text>
+  <text x="590.0" y="235" font-size="12" fill="#1f2328">always hold, in</text>
+  <text x="590.0" y="252" font-size="12" fill="#1f2328">integers, 32 rows</text>
+  <text x="590.0" y="269" font-size="12" fill="#1f2328">at a time</text>
+  <line x1="617.0" y1="320" x2="617.0" y2="398" stroke="#0969da" stroke-width="1.6" marker-end="url(#ab)"/>
+  <text x="611.0" y="360" font-size="11.5" font-weight="600" fill="#0969da" text-anchor="end">in</text>
+  <line x1="657.0" y1="320" x2="657.0" y2="356" stroke="#8c959f" stroke-width="1.4" marker-end="url(#ag)"/>
+  <text x="657.0" y="372" font-size="11.5" fill="#57606a" text-anchor="middle">out</text>
+  <rect x="720.0" y="170" width="110.0" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="730.0" y="194" font-size="13.5" font-weight="600" fill="#1f2328">56 to 256 B</text>
+  <text x="730.0" y="218" font-size="12" fill="#1f2328">bounds that hold</text>
+  <text x="730.0" y="235" font-size="12" fill="#1f2328">with probability</text>
+  <text x="730.0" y="252" font-size="12" fill="#1f2328">1 − ε, a level</text>
+  <text x="730.0" y="269" font-size="12" fill="#1f2328">at a time</text>
+  <line x1="757.0" y1="320" x2="757.0" y2="398" stroke="#0969da" stroke-width="1.6" marker-end="url(#ab)"/>
+  <text x="751.0" y="360" font-size="11.5" font-weight="600" fill="#0969da" text-anchor="end">in</text>
+  <line x1="797.0" y1="320" x2="797.0" y2="356" stroke="#8c959f" stroke-width="1.4" marker-end="url(#ag)"/>
+  <text x="797.0" y="372" font-size="11.5" fill="#57606a" text-anchor="middle">out</text>
+  <rect x="860.0" y="170" width="110.0" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="870.0" y="194" font-size="13.5" font-weight="600" fill="#1f2328">Full vector</text>
+  <text x="870.0" y="218" font-size="12" fill="#1f2328">exact score of</text>
+  <text x="870.0" y="235" font-size="12" fill="#1f2328">the few rows</text>
+  <text x="870.0" y="252" font-size="12" fill="#1f2328">still undecided</text>
+  <line x1="897.0" y1="320" x2="897.0" y2="398" stroke="#0969da" stroke-width="1.6" marker-end="url(#ab)"/>
+  <text x="891.0" y="360" font-size="11.5" font-weight="600" fill="#0969da" text-anchor="end">in</text>
+  <line x1="937.0" y1="320" x2="937.0" y2="356" stroke="#8c959f" stroke-width="1.4" marker-end="url(#ag)"/>
+  <text x="937.0" y="372" font-size="11.5" fill="#57606a" text-anchor="middle">out</text>
+  <line x1="130.0" y1="245.0" x2="158.0" y2="245.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#a)"/>
+  <line x1="270.0" y1="245.0" x2="298.0" y2="245.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#a)"/>
+  <text x="310.0" y="308" font-size="12" font-weight="600" fill="#57606a">100% of rows</text>
+  <line x1="410.0" y1="245.0" x2="438.0" y2="245.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#a)"/>
+  <line x1="550.0" y1="245.0" x2="578.0" y2="245.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#a)"/>
+  <text x="590.0" y="308" font-size="12" font-weight="600" fill="#57606a">21% reach it</text>
+  <line x1="690.0" y1="245.0" x2="718.0" y2="245.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#a)"/>
+  <text x="730.0" y="308" font-size="12" font-weight="600" fill="#57606a">6.7% reach it</text>
+  <line x1="830.0" y1="245.0" x2="858.0" y2="245.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#a)"/>
+  <text x="870.0" y="308" font-size="12" font-weight="600" fill="#57606a">0.23% reach it</text>
+  <path d="M802.5 170 C802.5 140, 753.0 140, 753.0 168" fill="none" stroke="#1f2328" stroke-width="1.2" marker-end="url(#a)"/>
+  <text x="777.8" y="144" font-size="11.5" fill="#57606a" text-anchor="middle">next level</text>
+  <rect x="160" y="400" width="810" height="38" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+  <text x="565.0" y="424" font-size="13.5" fill="#1f2328" text-anchor="middle">result: the matching rows' entity ids, as a Roaring bitmap</text>
+  <text x="30" y="517" font-size="12" fill="#57606a">Grey figures: share of rows that reach each stage undecided, image queries on 1M BioCLIP-2 at a 1% answer. Each arrow carries only</text>
+  <text x="30" y="535" font-size="12" fill="#57606a">undecided rows, and every decision uses only that row's stored data, q and t.</text>
+</svg>
