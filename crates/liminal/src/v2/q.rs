@@ -4791,8 +4791,9 @@ impl<'a> KnnReader<'a> {
                 }
             }
         }
-        // the visible rows of [d0, d1) from the sorted list, not by testing every row (into the reader's storage)
-        let mut cands = std::mem::take(&mut self.cands);
+        // the visible rows of [d0, d1) from the sorted list, not by testing every row (into the reader's storage; into a
+        // list allocated afresh under the timing arm `opts::CAND_ALLOC`)
+        let mut cands = if pr.opts & super::opts::CAND_ALLOC != 0 { Vec::new() } else { std::mem::take(&mut self.cands) };
         cands.clear();
         match vis {
             None => cands.extend((0..(d1 - d0) as u32).map(|i| i + (d0 - c.r0) as u32)),
