@@ -71,7 +71,7 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
   answer shares), in place of the PI's estimate from the window model (δ = 10⁻³ alone saves 1 to 16% of bytes, with
   d = 0.005 1.5 to 27%). Then where the randomised levels should start for a range of δ: at a constant of about 4 the
   model of chapter 5, §5.2 puts it at 8 B or less, against 32 to 40 B at 8.
-- The hand-over in time, on a quiet machine, and below 16 B: in bytes 16 B beats the build's 32 B by 1–6%; on a shared
+- The hand-over in time, on a quiet machine, and below 16 B (a todo, not scheduled: the owner kept 32 B, below): in bytes 16 B beats the build's 32 B by 1–6%; on a shared
   VM the time did not resolve (chapter 5 §5.2, Measured).
 - The 24-scale encoder. Low priority: about one point of the last level's width, an encode loop four times longer,
   and the stored κ grid under a wider range of scales unchecked.
@@ -121,6 +121,13 @@ measurements the chapters cite, is `LOG-2026-11-21.md`. Statuses use the tags of
   constant is independent of N (3.47 at δ = 10⁻³, n = 768, four levels, chapter 3 §3.19) and depends on one row only,
   so a result masked per viewer stays correct. With δ above the whole-answer rate, Theorem 3.5.1 (adaptive clients)
   gives only n_q·δ·|S(t)|; with d > 0 the answer is in addition not unique.
+
+## Decision taken by the owner (27 November 2026)
+
+- The index keeps both kinds of level as built: deterministic levels through 32 B, then randomised levels from 56 B.
+  No rotated level (ε = 0) costs up to 2.3 times the time at 1M; a hand-over at 16 B saves 1–6% of bytes with no time
+  gain resolved (chapter 5 §5.2, Measured). The hand-over in time and below 16 B, listed above, is a todo, not
+  scheduled. The study switches (`--dlv` past 32 B, `norand`) stay in the code, off by default.
 
 ## Rules for agents on this machine
 

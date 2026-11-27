@@ -686,7 +686,7 @@ This section records what the first pass of the program left in progress, owed o
 | The lowering of `_mm512_reduce_add_ps` in the AVX-512 build (chapter 1, query 28), by disassembly of `dot_f16_x4` or the toolchain's `stdarch` source | to settle hypothesis (R) of the full-vector bound |
 | The first randomised level: one wider block at the same 24 B, two blocks, and the `--design-exact` layout with phases recorded | to measure the cost of a scalar read rather than infer it (chapter 5) |
 | A fit with the text training prompts at a share of 0.2, against the shipped mixed fit (floors B4d) | the share of text prompts the single fit should use |
-| The hand-over from deterministic to randomised levels in time, on a quiet machine, and below 16 B | the bytes favour 16 B over the build's 32 B (chapter 5 §5.2, Measured); the time on a shared VM did not resolve |
+| The hand-over from deterministic to randomised levels in time, on a quiet machine, and below 16 B | the bytes favour 16 B over the build's 32 B (chapter 5 §5.2, Measured); the time on a shared VM did not resolve. The owner kept 32 B on 27 November 2026; a todo, not scheduled |
 | The 24-scale encoder | low priority: about one point of the last level's width, at an encode loop four times longer (chapter 8 §8.2) |
 | The exclusion constant and d together on the local stream (`research/threshold-sets/lb_run.py`), then the start of the randomised levels for a range of ε_item | to replace §3.19's window model with counts |
 | The threshold benchmarks of `program/library/range-search.md`: Manohar et al.'s unit-norm sets (OpenAI-arXiv, MSTuring, DEEP at 1M) for ψ, and SSN++ at 10M against PQR-Search's §6.6 for the per-match and whole-answer modes | comparisons with published range results |
