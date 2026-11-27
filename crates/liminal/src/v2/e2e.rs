@@ -6103,3 +6103,62 @@ fn the_one_price_calibration_delivers() {
         assert!(rec >= r - 1e-9, "target {r}: gamma {g} kappa {kap} delivers {rec} after the refinement");
     }
 }
+
+/// Item 7's timing arms (`opts::CUT_AGAIN`, `CAND_ALLOC`: the reader before its patches) change no answer: approximate
+/// k-NN at today's stop and at the one-price stop, the approximate threshold query, and the exact k-NN and threshold
+/// queries return the same as without them (with the cheap opening too), with and without a visible set, under
+/// constants that send clusters to the index path; and the index path is taken.
+#[test]
+fn item7_timing_arms_keep_the_answers() {
+    let f = fixture();
+    let ix = &f.ix;
+    let arms = [opts::CUT_AGAIN, opts::CAND_ALLOC, opts::CUT_AGAIN | opts::CAND_ALLOC];
+    let op = oneprice::OnePrice::default();
+    let mut index_reads = 0;
+    for (aname, ad) in adaptives(ix) {
+        for (sname, bm) in &f.sets[..3] {
+            let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+            for (qi, q) in f.queries.iter().enumerate() {
+                let t = truth(ix, q, bm.as_ref());
+                let ths: Vec<f64> = thresholds(&t).into_iter().take(4).collect();
+                let run = |mask: u64| opts::with_local(mask, || {
+                    let mut out: Vec<String> = Vec::new();
+                    let mut idx = 0;
+                    for psi in [1.0, 2.0, adaptive::PSI] {
+                        let (a, i) = ad.knn_with(ix, q, 10, vis.as_ref(), psi, Plan::default(), false);
+                        idx += i.index;
+                        out.push(format!("{:?} {:?}", a.ents, i.read));
+                        if vis.is_none() {
+                            let (a, i) = ad.knn_oneprice_op(ix, q, 10, psi, Plan::default(), false, &op);
+                            idx += i.index;
+                            out.push(format!("{:?} {:?}", a.ents, i.read));
+                        }
+                        for (_, plan) in thr_plans() {
+                            for &th in &ths {
+                                let (a, i) = ad.threshold(ix, q, th, vis.as_ref(), psi, plan);
+                                idx += i.index;
+                                out.push(format!("{:?}", a.rows));
+                            }
+                        }
+                    }
+                    out.push(format!("{:?}", knn2(ix, q, 10, vis.as_ref(), probe_plan()).ents));
+                    for &th in &ths {
+                        out.push(format!("{:?}", threshold2(ix, &prep2(ix, q), th, &Opts2 { vis: vis.as_ref(), verify: true, want_iv: false, plan: probe_plan() }).rows));
+                    }
+                    (out, idx)
+                });
+                for base in [0, opts::CHEAP_OPEN] {
+                    let (want, idx) = run(base);
+                    index_reads += idx;
+                    for arm in arms {
+                        let (got, _) = run(base | arm);
+                        for (k, (a, b)) in got.iter().zip(&want).enumerate() {
+                            assert_eq!(a, b, "{aname}, set {sname}, query {qi}, mask {:#x}: answer {k} differs", base | arm);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(index_reads > 0, "no cluster took the index path");
+}

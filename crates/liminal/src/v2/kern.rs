@@ -1298,7 +1298,9 @@ unsafe fn part_ext(gt: &GTab, ct: &CTab, u0: usize, nu: usize, am: __m256, los: 
 }
 
 /// combine_lut's second pass over part p (units u0..u0 + nu, groups from g0, its units' extremes in los/his[0..nu]
-/// and the largest range `rmax`, read without a common `step`): the part's tables, offset, step and error bound.
+/// and the largest range `rmax`, read without a common `step`): the part's tables, offset, step and error bound. The
+/// error terms' x / sc are x (1 / sc) (item 7): within 2^-52 relative of the quotient, which qsum's 1e-6 margin and
+/// ey's 4 U32 factor absorb, so both stay upper bounds; the tables use the f32 1 / sc as before.
 #[inline(always)]
 #[allow(clippy::too_many_arguments)]
 unsafe fn part_quant(gt: &GTab, ct: &CTab, p: usize, j: Option<usize>, u0: usize, g0: usize, nu: usize, alpha: f32, step: Option<f32>, rmax: f32, los: &[f32], his: &[f32], out: &mut LevelLut) {
@@ -1316,7 +1318,7 @@ unsafe fn part_quant(gt: &GTab, ct: &CTab, p: usize, j: Option<usize>, u0: usize
     // each unit's terms of the error bound (and of qsum), four units at a time (a part has a multiple of 4 units,
     // `Part::pack`) with the f64 operations of `combine_lut_unitwise`'s scalar form, summed in unit order
     let (mut eyt, mut qst) = ([0f64; 4], [0f64; 4]);
-    let (vasm, vsc, c4, c3, q6, one) = (_mm256_set1_pd(asm), _mm256_set1_pd(sc as f64), _mm256_set1_pd(4.0 * U32), _mm256_set1_pd(3.0 * U32 * 65536.0), _mm256_set1_pd(1.0 + 1e-6), _mm256_set1_pd(1.0));
+    let (vasm, vinv, c4, c3, q6, one) = (_mm256_set1_pd(asm), _mm256_set1_pd(1.0 / sc as f64), _mm256_set1_pd(4.0 * U32), _mm256_set1_pd(3.0 * U32 * 65536.0), _mm256_set1_pd(1.0 + 1e-6), _mm256_set1_pd(1.0));
     let absf = _mm_castsi128_ps(_mm_set1_epi32(0x7fff_ffff));
     for k in 0..nu {
         let u = u0 + k;
@@ -1335,10 +1337,10 @@ unsafe fn part_quant(gt: &GTab, ct: &CTab, p: usize, j: Option<usize>, u0: usize
             let gm = _mm_max_ps(_mm_and_ps(_mm_loadu_ps(gt.tmin.as_ptr().add(u)), absf), _mm_and_ps(_mm_loadu_ps(gt.tmax.as_ptr().add(u)), absf));
             let cm = _mm256_cvtepi32_pd(_mm_cvtepu16_epi32(_mm_loadl_epi64(ct.tmax.as_ptr().add(u) as *const _)));
             let lm = _mm_max_ps(_mm_and_ps(l4, absf), _mm_and_ps(h4, absf));
-            let mag = _mm256_div_pd(_mm256_add_pd(_mm256_add_pd(_mm256_cvtps_pd(gm), _mm256_mul_pd(vasm, cm)), _mm256_cvtps_pd(lm)), vsc);
+            let mag = _mm256_mul_pd(_mm256_add_pd(_mm256_add_pd(_mm256_cvtps_pd(gm), _mm256_mul_pd(vasm, cm)), _mm256_cvtps_pd(lm)), vinv);
             _mm256_storeu_pd(eyt.as_mut_ptr(), _mm256_add_pd(_mm256_mul_pd(c4, mag), c3));
             if step.is_some() {
-                let q = _mm256_add_pd(_mm256_ceil_pd(_mm256_mul_pd(_mm256_div_pd(_mm256_cvtps_pd(_mm_sub_ps(h4, l4)), vsc), q6)), one);
+                let q = _mm256_add_pd(_mm256_ceil_pd(_mm256_mul_pd(_mm256_mul_pd(_mm256_cvtps_pd(_mm_sub_ps(h4, l4)), vinv), q6)), one);
                 _mm256_storeu_pd(qst.as_mut_ptr(), q);
             }
         }
@@ -1396,14 +1398,15 @@ pub unsafe fn combine_lut_unitwise(gt: &GTab, ct: &CTab, lp: &LevelPlan, alpha: 
         let a = _mm256_set1_ps(inv);
         let (mut off, mut ey) = (0f64, 0f64);
         let asm = (alpha as f64 * sm as f64).abs();
+        let inv64 = 1.0 / sc as f64;
         for (k, u) in (u0..u0 + nu).enumerate() {
             let (v0, v1, lo, hi) = vs[k];
             off += lo as f64;
             if step.is_some() {
-                out.qsum += ((hi - lo) as f64 / sc as f64 * (1.0 + 1e-6)).ceil() + 1.0;
+                out.qsum += ((hi - lo) as f64 * inv64 * (1.0 + 1e-6)).ceil() + 1.0;
             }
             // f32 error of v (the product alpha sigma_m theta^m and the fused subtraction) and of (v - mu) / sc, in steps
-            let mag = (gt.tmin[u].abs().max(gt.tmax[u].abs()) as f64 + asm * ct.tmax[u] as f64 + (lo.abs().max(hi.abs())) as f64) / sc as f64;
+            let mag = (gt.tmin[u].abs().max(gt.tmax[u].abs()) as f64 + asm * ct.tmax[u] as f64 + (lo.abs().max(hi.abs())) as f64) * inv64;
             ey += 4.0 * U32 * mag + 3.0 * U32 * 65536.0;
             let mu = _mm256_set1_ps(lo);
             let y0 = _mm256_mul_ps(_mm256_sub_ps(v0, mu), a);

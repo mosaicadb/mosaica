@@ -1216,8 +1216,9 @@ impl<'a> Charges<'a> {
         Charges { m, ix, pr, vis, gset: vec![false; ix.groups.len()] }
     }
 
-    /// The path for cluster ci, `nv` of its rows visible, at threshold t, its cost, and whether it sets up a group.
-    fn choose(&mut self, ci: usize, nv: usize, t: f64) -> (KnnPath, f64, bool) {
+    /// The path for cluster ci, `nv` of its rows visible, at threshold t, its cost, whether it sets up a group, and on
+    /// the index path the centre score and sorted range found here (none on a norm-sorted index), which the read takes.
+    fn choose(&mut self, ci: usize, nv: usize, t: f64) -> (KnnPath, f64, bool, Option<Cut2>) {
         let (m, ix, pr) = (self.m, self.ix, self.pr);
         let rows = ix.cl[ci].r1 - ix.cl[ci].r0;
         let g = ix.cl[ci].g;
@@ -1225,16 +1226,17 @@ impl<'a> Charges<'a> {
         let grp = if gnew { m.grp_us + m.rot_us } else { 0.0 };
         let dir = m.direct(nv, rows);
         if dir <= m.cut_us + m.cl_us + grp {
-            return (KnnPath::Direct, dir, false);
+            return (KnnPath::Direct, dir, false, None);
         }
         // the rows the sorted range leaves (every one on a norm-sorted index, whose ranges need the group set up)
-        let c = if ix.nukey.is_empty() { cut_rows(ix, pr, self.vis, ci, pr.qm(ix, ci), t) } else { nv };
+        let cut = ix.nukey.is_empty().then(|| Cut2::new(ix, pr, ci, t));
+        let c = cut.map_or(nv, |x| range_rows(self.vis, x.range));
         let idx = m.index(c, nv, rows) + if c > 0 { grp } else { 0.0 };
         if idx < dir {
             self.gset[g] |= c > 0;
-            (KnnPath::Index, idx, gnew && c > 0)
+            (KnnPath::Index, idx, gnew && c > 0, cut)
         } else {
-            (KnnPath::Direct, dir, false)
+            (KnnPath::Direct, dir, false, None)
         }
     }
 }
@@ -2146,12 +2148,12 @@ impl Adaptive {
         // each read's path and cost (as k-NN prices it, at the rows the sorted range at t leaves)
         let tch = tick();
         let mut ch = Charges::new(m, ix, &pr, vis);
-        let mut paths: Vec<(usize, KnnPath, bool)> = Vec::new();
+        let mut paths: Vec<(usize, KnnPath, bool, Option<Cut2>)> = Vec::new();
         let mut cp = 0.0;
         for &ci in &sure {
-            let (path, cost, gnew) = ch.choose(ci, nv_of(ci), t);
+            let (path, cost, gnew, cut) = ch.choose(ci, nv_of(ci), t);
             cp += cost;
-            paths.push((ci, path, gnew));
+            paths.push((ci, path, gnew, cut));
         }
         st.cyc[P_CHOICE] += tick() - tch;
         // the undecided clusters' sigmas, the largest bound first
@@ -2166,9 +2168,9 @@ impl Adaptive {
             info.spreads += 1;
             if qm[ci] + psi * s >= t {
                 take.push(ci);
-                let (path, cost, gnew) = ch.choose(ci, nv_of(ci), t);
+                let (path, cost, gnew, cut) = ch.choose(ci, nv_of(ci), t);
                 cp += cost;
-                paths.push((ci, path, gnew));
+                paths.push((ci, path, gnew, cut));
             }
         }
         st.cyc[P_SPREAD] += sig;
@@ -2185,11 +2187,15 @@ impl Adaptive {
         }
         let mut use_idx = vec![false; k];
         let flat = matches!(plan.mode, PlanMode::Flat);
-        for &(ci, path, gnew) in &paths {
+        for &(ci, path, gnew, cut) in &paths {
             if path == KnnPath::Index {
                 info.index += 1;
                 info.groups += gnew as usize;
-                let pc = cut_pre(ix, &pr, t, vis, ci, nusort);
+                // the sorted range the path choice found at t (found again under the timing arm `opts::CUT_AGAIN`)
+                let pc = match cut.filter(|_| pr.opts & opts::CUT_AGAIN == 0) {
+                    Some(x) => open_pre(vis, x.qm, x.range),
+                    None => cut_pre(ix, &pr, t, vis, ci, nusort),
+                };
                 use_idx[ci] = !flat && matches!(pc, Pre::Open { ncand, .. } if ncand > 0);
                 pre[ci] = pc;
             } else {
