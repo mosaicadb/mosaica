@@ -1896,6 +1896,58 @@ mod tests {
         }
     }
 
+    /// Timing only (`cargo test --release -p liminal-index --lib combine_lut_speed -- --ignored --nocapture`, pinned):
+    /// combine_lut's cycles a unit with the error terms multiplied by 1 / step (item 7) and divided by it (`div`), on a
+    /// step per part and on a common step, alternating the two in rounds; the medians over rounds.
+    #[test]
+    #[ignore]
+    fn combine_lut_speed() {
+        let mut x = 0x2545F4914F6CDD1Du64;
+        let mut rnd = || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let mut et = ExpTab::default();
+        let n: usize = std::env::var("N").map(|v| v.parse().unwrap()).unwrap_or(256);
+        let mk = |j: Option<usize>, nb: u8, et: &mut ExpTab, r: &mut dyn FnMut() -> f64| {
+            let fields: Vec<Field> = (0..n).map(|c| Field { widx: c as u16, nb, unit: 0, off: 0, kind: FK::Rand { d: 0 }, eid: 0 }).collect();
+            let vals: Vec<[f32; 16]> = (0..n).map(|_| core::array::from_fn(|k| if k < 1 << nb { (r() * 4.0 - 2.0) as f32 } else { 0.0 })).collect();
+            Part::pack(j, fields, vals, et)
+        };
+        let parts = vec![mk(None, 2, &mut et, &mut rnd), mk(Some(1), 1, &mut et, &mut rnd)];
+        let units = parts.iter().map(|p| p.units()).sum::<usize>();
+        let lp = LevelPlan { parts, units, srows: 0 };
+        let wq: Vec<f32> = (0..n).map(|_| (rnd() * 2.0 - 1.0) as f32).collect();
+        let wm: Vec<f32> = (0..n).map(|_| (rnd() * 2.0 - 1.0) as f32).collect();
+        let gt = unsafe { group_tab(&wq, &lp, &et) };
+        let ct = centre_tab(&wm, &lp, &et);
+        let (mut lo, mut hi) = (vec![0f32; units + 8], vec![0f32; units + 8]);
+        let (_, rmax) = unsafe { det_ext(&[&gt], std::slice::from_ref(&ct), std::slice::from_ref(&lp), 0.7, &mut lo, &mut hi) };
+        let reps = 20_000;
+        let mut lut = LevelLut::default();
+        for step in [None, Some((rmax / 60000.0) as f32)] {
+            let mut cyc = [Vec::new(), Vec::new()];
+            for round in 0..21 {
+                for k in 0..2 {
+                    let div = (k + round) % 2 == 1;
+                    let c0 = unsafe { core::arch::x86_64::_rdtsc() };
+                    for _ in 0..reps {
+                        unsafe { combine_lut(&gt, &ct, &lp, 0.7, step, div, &mut lut) };
+                        std::hint::black_box(&lut);
+                    }
+                    cyc[div as usize].push((unsafe { core::arch::x86_64::_rdtsc() } - c0) as f64 / (reps * units) as f64);
+                }
+            }
+            for c in cyc.iter_mut() {
+                c.sort_by(|a, b| a.total_cmp(b));
+            }
+            println!("combine_lut, {units} units, step {step:?}: 1 / step {:.2} cycles a unit, divided {:.2} (medians of 21 rounds; ratio {:.3})",
+                     cyc[0][10], cyc[1][10], cyc[0][10] / cyc[1][10]);
+        }
+    }
+
     /// The deterministic levels' unit extremes and their ranges' sum and largest (`det_ext`, eight units at a time,
     /// level after level) against each unit's own (`unit_v`), and the tables on a common step from those extremes
     /// (`combine_lut_ext`) against `combine_lut`'s: the same bits, over two levels of two parts each and random
