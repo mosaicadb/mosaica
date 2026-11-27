@@ -42,10 +42,10 @@ def cheapest(points, target):
     return ms, r, False
 
 
-def draw(ax, series, xlabel, title, xticks=None, xticklabels=None, ylog=True):
+def draw(ax, series, xlabel, title, xticks=None, xticklabels=None, ylog=True, xrev=False):
     """series: [dict(name, colour, exact, pts=[(x, ms, recall or None, reached)])]. Lines, markers, recall labels on
     hollow points, and names at the line ends, nudged apart in the y axis's space (log, or linear from 0 with
-    ylog=False)."""
+    ylog=False). xrev: x falls from left to right, and the names go at the smallest x."""
     ends = []
     for s in series:
         pts = sorted(s["pts"])
@@ -57,11 +57,12 @@ def draw(ax, series, xlabel, title, xticks=None, xticklabels=None, ylog=True):
                 lw=2.8 if main else 1.8, zorder=4 if s["name"].startswith("LIMINAL") else 3)
         for x, y, r, ok in pts:
             ax.plot([x], [y], "o", ms=5.5, mec=s["colour"], mfc=s["colour"] if ok else "white", mew=1.6, zorder=5)
-            if not ok and (x, y) != (xs[-1], ys[-1]):
+            if not ok and (x, y) != ((xs[0], ys[0]) if xrev else (xs[-1], ys[-1])):
                 ax.annotate(f"recall {r:.2f}", (x, y), xytext=(6, -12), textcoords="offset points", fontsize=8,
                             color=MUTED)
-        r_end, ok_end = pts[-1][2], pts[-1][3]
-        ends.append([ys[-1], xs[-1], s["name"] + ("" if ok_end else f" (recall {r_end:.2f})")])
+        e = 0 if xrev else -1
+        r_end, ok_end = pts[e][2], pts[e][3]
+        ends.append([ys[e], xs[e], s["name"] + ("" if ok_end else f" (recall {r_end:.2f})")])
     ends.sort()
     allys = [p[1] for s in series for p in s["pts"] if p[1] > 0]
     if ylog:
@@ -78,6 +79,8 @@ def draw(ax, series, xlabel, title, xticks=None, xticklabels=None, ylog=True):
                     color=INK, va="center", annotation_clip=False,
                     arrowprops=dict(arrowstyle="-", color=LEADER, lw=0.8, shrinkA=2, shrinkB=4))
     ax.set_xscale("log")
+    if xrev:
+        ax.invert_xaxis()
     if ylog:
         ax.set_yscale("log")
     if xticks is not None:

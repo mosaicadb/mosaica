@@ -125,12 +125,12 @@ def figure(name, title, panel_series, ylog=True):
     for i, (kind, ktitle) in enumerate(KINDS):
         for j, (fkind, ftitle) in enumerate(FKINDS):
             P.draw(axes[i][j], panel_series(kind, fkind), "items visible (%)", f"{ktitle}, {ftitle}", TICKS,
-                   [f"{t:g}%" for t in TICKS], ylog=ylog)
+                   [f"{t:g}%" for t in TICKS], ylog=ylog, xrev=True)
     P.finish(fig, plt, str(root / name), title,
              f"{DS}, 999,950 vectors of 768 dimensions, 1 thread. Median over each kind's queries (50 image, 100 text) "
              f"of each query's median of {SUITE['reps']} repetitions" + ("" if ylog else ", on a linear time axis") + ".\nSolid lines are exact; dashed lines are approximate "
              "methods at their fastest setting whose mean recall@10 reaches the target (hollow: none did; the label "
-             "gives the recall reached).\nThe 100% point is the unfiltered run.")
+             "gives the recall reached).\nThe 100% point, at the left, is the unfiltered run; the filter narrows to the right.")
 
 
 def table_exact(cells, qt, param, systems):
