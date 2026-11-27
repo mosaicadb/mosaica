@@ -1,7 +1,7 @@
 # Item 6: a stored routing level over the cluster centres — results
 
-26 November 2026. **Verdict: no routing level, sound or heuristic** (the orchestrator's decision on the gate below).
-What was built: the k-NN stream by partial selection (`adaptive::TopStream`, step 1, the default), which gives
+26–27 November 2026. **Verdict: no routing level, sound or heuristic** (the orchestrator's decision on the gate below).
+What was built: the k-NN stream by bucketed selection (`adaptive::TopStream`, step 1, the default), which gives
 exactly the old heap's order, and routing counters (`Q_STREAM`, `Q_NSTREAM`, `Q_NCENTRES`, `Q_SIGMA`). The
 cluster-size re-measure is **open**: item 4's one-price stop may move the size optimum, so it waits for item 4.
 
