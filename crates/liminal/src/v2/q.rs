@@ -136,6 +136,8 @@ pub struct Prep2 {
     anc: OnceLock<Anc>,
     /// q.m of the clusters asked for on first use (`qms`), NaN for the rest.
     qm: OnceLock<Vec<f64>>,
+    /// q.p of the anchors the anchor search ranked, in f32 (`anc_among`), NaN for the rest.
+    anc32: OnceLock<Vec<f32>>,
     pub gq: Vec<OnceLock<GQ2>>,
     /// held while groups are rotated on first read (get_rot), so that each is rotated once
     rotating: std::sync::Mutex<()>,
@@ -189,7 +191,7 @@ impl Prep2 {
         let q64 = q32.iter().map(|&x| x as f64).collect();
         let gq = (0..self.gq.len()).map(|_| OnceLock::new()).collect();
         let (q16, qhi, qlo, dial) = (self.q16.clone(), self.qhi.clone(), self.qlo.clone(), self.dial.clone());
-        Some(Prep2 { q16, q32, q64, qn: self.qn * s, qhi, qlo, anc: OnceLock::new(), qm: OnceLock::new(), gq, rotating: Default::default(), dial, sh: self.sh + k, unit_of: OnceLock::new() })
+        Some(Prep2 { q16, q32, q64, qn: self.qn * s, qhi, qlo, anc: OnceLock::new(), qm: OnceLock::new(), anc32: OnceLock::new(), gq, rotating: Default::default(), dial, sh: self.sh + k, unit_of: OnceLock::new() })
     }
     /// The exact scores and intervals of `out`, found for this query, in the caller's units.
     pub fn back(&self, out: &mut ThrOut2) {
@@ -204,9 +206,9 @@ impl Prep2 {
     }
     /// The nearest anchor; on the first call with `among` (clusters, when anchor a is cluster a's centre: anc_centres), the
     /// nearest of those clusters' anchors. Any anchor gives sound bounds, and a query over a few clusters needs the
-    /// one nearest to them. The search ranks the anchors cheaply (by q.m / |m| from `qms` when the anchors are the
-    /// centres' directions, else in f32) and takes q.p in f64 of each within the ranking's error of the best, so the
-    /// anchor is the one with the largest f64 q.p (the first of equals).
+    /// one nearest to them. The search ranks the anchors by q.p in f32 (kept: `anc_scores`) and takes q.p in f64 of
+    /// each within the ranking's error of the best, so the anchor is the one with the largest f64 q.p (the first of
+    /// equals).
     pub fn anc_among(&self, ix: &Index2, among: Option<&[usize]>) -> Anc {
         *self.anc.get_or_init(|| {
             let n = ix.n();
@@ -219,19 +221,17 @@ impl Prep2 {
                     &all
                 }
             };
-            let score: Vec<f64> = if centres {
-                self.qms(ix, Some(cand));
-                cand.iter().map(|&a| self.qm(ix, a) / ix.cl[a].mn).collect()
-            } else {
-                cand.iter().map(|&a| unsafe { dot32(&self.q32, &ix.anchors32[a * n..(a + 1) * n]) }).collect()
-            };
-            // the ranking's error bound on each score: f64 rounding of q.m and of the division, or the f32 product of
-            // the rounded anchor (64 u for the sum, 2^-24 for the rounding, relative to |q| |p| = |q|)
-            let err = if centres { 1e-12 * self.qn + 1e-300 } else { 70.0 * U * self.qn + 1e-300 };
-            let top = score.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+            let mut s32 = vec![f32::NAN; ix.nanch];
+            for &a in cand {
+                s32[a] = unsafe { dot32(&self.q32, &ix.anchors32[a * n..(a + 1) * n]) } as f32;
+            }
+            // the ranking's error bound on each score: the f32 product of the rounded anchor (64 u for the sum, 2^-24
+            // for the rounding, relative to |q| |p| = |q|), and its rounding to f32
+            let err = 71.0 * U * self.qn + 1e-300;
+            let top = cand.iter().map(|&a| s32[a] as f64).fold(f64::NEG_INFINITY, f64::max);
             let (mut best, mut ba) = (f64::NEG_INFINITY, 0);
-            for (i, &a) in cand.iter().enumerate() {
-                if score[i] >= top - 2.0 * err {
+            for &a in cand {
+                if s32[a] as f64 >= top - 2.0 * err {
                     let b = unsafe { dot64v(&self.q64, &ix.anchors[a * n..(a + 1) * n]) };
                     if b > best {
                         best = b;
@@ -239,8 +239,14 @@ impl Prep2 {
                     }
                 }
             }
+            let _ = self.anc32.set(s32);
             anc_of(self.qn, n, ba, best)
         })
+    }
+
+    /// q.p in f32 of the anchors the anchor search ranked (NaN for the rest), once it has run.
+    pub fn anc_scores(&self) -> Option<&[f32]> {
+        self.anc32.get().map(|v| v.as_slice())
     }
 
     /// q.m of every cluster of `among` (every cluster when None), computed on the first call (in parallel; NaN for the
@@ -323,7 +329,7 @@ pub fn prep2(ix: &Index2, q: &[f32]) -> Prep2 {
     let (q16, q32, qn) = query_f16(q);
     let q64: Vec<f64> = q32.iter().map(|&x| x as f64).collect();
     let (qhi, qlo) = halves(q16.iter().map(|&h| f16_fixed(h)));
-    Prep2 { q16, q32, q64, qn, qhi, qlo, anc: OnceLock::new(), qm: OnceLock::new(), gq: (0..ix.groups.len()).map(|_| OnceLock::new()).collect(), rotating: Default::default(), dial: vec![1.0; ix.meta.nl()], sh: 0, unit_of: OnceLock::new() }
+    Prep2 { q16, q32, q64, qn, qhi, qlo, anc: OnceLock::new(), qm: OnceLock::new(), anc32: OnceLock::new(), gq: (0..ix.groups.len()).map(|_| OnceLock::new()).collect(), rotating: Default::default(), dial: vec![1.0; ix.meta.nl()], sh: 0, unit_of: OnceLock::new() }
 }
 
 /// V_q^T q exactly: int8 basis x (q * 2^24 split into 13-bit halves), i32 sums (VNNI), then one rounding to f64.
@@ -4386,14 +4392,16 @@ pub fn seed2(ix: &Index2, pr: &Prep2, kk: usize, vis: Option<&Vis2>, st: &mut St
 pub const SEED_ROWS: usize = 1024;
 
 /// A first k-th best score from stored vectors: the visible rows of the clusters of largest q.m / |m| (the anchor
-/// search's ranking, among the 64 largest), whole clusters until `SEED_ROWS` or 4 k rows are read, scored in f32; the
+/// search's ranking in f32, among the 64 largest), whole clusters until `SEED_ROWS` or 4 k rows are read, scored in f32; the
 /// k-th best of those less twice the f32 products' error bound (`full_err2`), so that k visible items score at least
 /// it. Minus infinity when fewer than k are read.
 pub fn seed_rows(ix: &Index2, pr: &Prep2, kk: usize, vis: Option<&Vis2>, st: &mut Stats) -> f64 {
     let nv = |ci: usize| vis.map_or(ix.cl[ci].r1 - ix.cl[ci].r0, |v| v.cl_cnt[ci] as usize);
     let live: Vec<usize> = (0..ix.k()).filter(|&ci| nv(ci) > 0).collect();
     pr.anc_among(ix, Some(&live));
-    let mut by: Vec<(f64, usize)> = live.iter().map(|&ci| (pr.qm(ix, ci) / ix.cl[ci].mn, ci)).collect();
+    // q.m / |m|: the anchor search's f32 products where the anchors are the centres' directions
+    let s32 = pr.anc_scores().filter(|_| ix.anc_centres && ix.nanch == ix.k());
+    let mut by: Vec<(f64, usize)> = live.iter().map(|&ci| (s32.map_or_else(|| pr.qm(ix, ci) / ix.cl[ci].mn, |s| s[ci] as f64), ci)).collect();
     let top = by.len().min(64);
     if top < by.len() {
         by.select_nth_unstable_by(top - 1, |a, b| b.0.total_cmp(&a.0));

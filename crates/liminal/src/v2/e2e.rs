@@ -3044,10 +3044,10 @@ fn approximate_thresholds_are_subsets_and_exact_on_hand_overs() {
     }
 }
 
-/// On a visible set the exact threshold query scans first (`Plan::threshold_scans_first`), the approximate one is the
-/// exact one from the start: path "sparse", the exact query's rows, nothing priced or read, the scan's cost; on the
-/// others (the unfiltered index here, every set under a plan that never scans first) it never takes that path. Under
-/// every psi, and under the default, index and scan plans.
+/// Where the exact threshold query scans first (`Plan::threshold_scans_first`), the approximate one is the exact one
+/// from the start: path "sparse", the exact query's rows, nothing priced or read, the scan's cost; elsewhere (every set
+/// under a plan that never scans first) it never takes that path. Under every psi, and under the default, index and
+/// scan plans.
 #[test]
 fn approximate_thresholds_on_sets_the_exact_query_scans_first_are_exact() {
     let f = fixture();
@@ -3085,7 +3085,7 @@ fn approximate_thresholds_on_sets_the_exact_query_scans_first_are_exact() {
             }
         }
     }
-    assert!(!Plan::default().threshold_scans_first(ix, None), "the unfiltered index is scanned first");
+    assert!(!priced()[0].1.threshold_scans_first(ix, None), "the unfiltered index is scanned first with the index path cheap");
     assert!(sparse > 0 && other > 0, "{sparse} sparse, {other} other");
 }
 
@@ -5992,5 +5992,50 @@ fn study_plan_paths() {
             writeln!(f, "{filt},{qi},{},{nvis},{lim},{},{},{},{seed_ms:.4},{},{skip},{in_cl},{in_v},{open},{open_v},{open_c},{open_range},{dir_cl},{dir_v},{dir_c},{idx_cl},{idx_c},{groups},{ms_auto:.4},{ms_scan:.4},{ms_index:.4},{ms_flat:.4},{touched_auto},{touched_index}{dseed}{pieces}{wk},{},{},{ms_meas:.4},{t_rows},{ms_rows:.4},{ms_seed_rows:.4}",
                      kinds[qi], scan_first as u8, truth[qi * tw], pr.from_w(t1), live.len(), new_scan_first.0 as u8, new_scan_first.1 as u8).unwrap();
         }
+    }
+}
+
+/// Study (ignored; run by hand on a fit, rebuilt when stale; pin it to one core): the planner's own work before
+/// anything is read, per query, on a benchmark's visible sets (DIAG_FILTERS, `vis_<f>.npy` in DIAG_PREP): exact k-NN's
+/// scan-first test (`Plan::scan_first`) and the threshold query's (`Plan::threshold_scans_first`) under the fixed
+/// prices, against the rule in rows they replaced (its sums over the clusters), each the mean of DIAG_REPS calls, in
+/// microseconds.
+#[test]
+#[ignore]
+fn study_planner_overhead() {
+    let env = |k: &str, d: &str| std::env::var(k).unwrap_or_else(|_| d.to_string());
+    let (dir, prep) = (env("DIAG_DIR", ""), env("DIAG_PREP", ""));
+    let reps: usize = env("DIAG_REPS", "10000").parse().unwrap();
+    let (_, ix) = match open(&dir, &OpenOptions::default(), &mut |_| {}) {
+        Ok(x) => x,
+        Err(_) => rebuild(&dir, &BuildOptions::default(), &mut |_| {}).unwrap(),
+    };
+    let plan = Plan::default();
+    for filt in env("DIAG_FILTERS", "random-1").split(',') {
+        let ids = crate::util::read_npy(&format!("{prep}/vis_{filt}.npy"));
+        let ids: Vec<u32> = if ids.descr == "<i8" { ids.i64s().into_iter().map(|x| x as u32).collect() } else { ids.i32s().into_iter().map(|x| x as u32).collect() };
+        let vis = Vis2::new(&ix, &ids.into_iter().collect::<RoaringBitmap>());
+        let time = |f: &dyn Fn() -> bool| {
+            let t = std::time::Instant::now();
+            let mut n = 0;
+            for _ in 0..reps {
+                n += std::hint::black_box(f()) as usize;
+            }
+            (t.elapsed().as_secs_f64() * 1e6 / reps as f64, n == reps)
+        };
+        let (knn_us, knn_scan) = time(&|| plan.scan_first(&ix, Some(&vis)));
+        let (thr_us, thr_scan) = time(&|| plan.threshold_scans_first(&ix, Some(&vis)));
+        let (old_us, old_scan) = time(&|| {
+            let (mut nv, mut lim) = (0usize, 0usize);
+            for (ci, c) in ix.cl.iter().enumerate() {
+                let v = vis.cl_cnt[ci] as usize;
+                if v > 0 {
+                    nv += v;
+                    lim += 64 + (0.186 * (c.r1 - c.r0) as f64) as usize;
+                }
+            }
+            nv <= lim + 6000
+        });
+        eprintln!("{filt}: k-NN {knn_us:.2} us (scans first {knn_scan}), threshold {thr_us:.2} us (scans first {thr_scan}), the rule in rows {old_us:.2} us (scans first {old_scan})");
     }
 }
