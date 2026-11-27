@@ -19,6 +19,11 @@ FILTERS = {
     "region-1": dict(kind="region", share=0.01, centres=300),
     "region-25": dict(kind="region", share=0.25, centres=300),
 }
+# the filter ladder: both kinds at shares from 90% down to 0.1% (the filter-ladder suite)
+LADDER_SHARES = [90, 80, 70, 60, 50, 40, 30, 25, 20, 10, 5, 1, 0.5, 0.1]
+for _p in LADDER_SHARES:
+    FILTERS.setdefault(f"random-{_p:g}", dict(kind="random", share=_p / 100))
+    FILTERS.setdefault(f"region-{_p:g}", dict(kind="region", share=_p / 100, centres=300))
 
 SYSTEM_PARAMS = {
     # the index through python/, built as bench/adapters/annb/liminal/module.py builds it (fit.py --basis dual, with
@@ -318,10 +323,23 @@ SCALE_SIZE_COUNT = dict(SCALE_SIZE, name="scale-size-count",
 # the same code on part 0 (20k in 50k), image queries from part 1, to test the path end to end
 SCALE_SIZE_TEST = size_suite("scale-size-test", ["laion-p1-20k", "laion-p1-50k"], 1, dict(text=5_000, image=5_000))
 
+# How query time changes with the share of rows visible: BioCLIP-2 alone, every query type under random and region
+# visible sets from 90% down to 0.1% (25% too, which the compare suite has), with the compare suite's systems and grids
+# (approximate k-NN's unfiltered-only systems left out) and liminal at the library's defaults: fitted here from the
+# corpus alone (no query sample, not the compare suite's fits). 3 repetitions, as a comparison run.
+FILTER_LADDER = dict(
+    COMPARE, name="filter-ladder", datasets=["bioclip2-768"], reps=3,
+    filters=["none"] + [f"{k}-{p:g}" for k in ("random", "region") for p in LADDER_SHARES],
+    types=dict(exact=dict(k=[10]), threshold=dict(shares=[1e-2]), approx=dict(k=[10])),
+    systems=dict(COMPARE["systems"], approx={r: v for r, v in COMPARE["systems"]["approx"].items() if r != "unfiltered"}),
+    params=dict(COMPARE["params"], liminal=dict({k: v for k, v in COMPARE["params"]["liminal"].items() if k != "fit_from"},
+                                                query_sample=False)),
+)
+
 SUITES = {"quick": QUICK, "full": FULL, "scale": SCALE, "scale-test": SCALE_TEST, "order": ORDER,
           "order-default": ORDER_DEFAULT, "compare": COMPARE,
           "scale-size": SCALE_SIZE, "scale-size-pc2000": SCALE_SIZE_PC2000,
-          "scale-size-count": SCALE_SIZE_COUNT, "scale-size-test": SCALE_SIZE_TEST}
+          "scale-size-count": SCALE_SIZE_COUNT, "scale-size-test": SCALE_SIZE_TEST, "filter-ladder": FILTER_LADDER}
 
 
 def types_for(suite, dataset):

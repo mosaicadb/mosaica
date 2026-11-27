@@ -21,7 +21,9 @@ ROLE_ORDER = {"ours": 0, "standard": 1, "frontier": 2, "database": 3, "in memory
 # the systems' order in the plots (their colours are plotting.COLOURS)
 SYSTEM_ORDER = ["liminal", "faiss-flat", "faiss-flat-mmap", "faiss-hnsw", "faiss-ivf-disk", "faiss-panorama", "pdx-bond",
                 "acorn", "diskann", "pgvector"]
-FILTER_ORDER = {f: i for i, f in enumerate(["none"] + list(S.FILTERS))}
+# none first, then each kind by rising share
+FILTER_ORDER = {f: i for i, f in enumerate(["none"] + sorted(S.FILTERS, key=lambda f: (S.FILTERS[f]["kind"],
+                                                                                     S.FILTERS[f]["share"])))}
 
 
 def read_csv(p):
