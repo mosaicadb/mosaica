@@ -330,9 +330,11 @@ fn exact_knn_returns_the_k_best_visible_items() {
                     continue;
                 }
                 for (pname, plan) in plans() {
-                    let out = knn2(ix, q, k, vis.as_ref(), plan);
-                    assert!(out.ents.iter().all(|e| bm.as_ref().map_or(true, |b| b.contains(e.1))), "k-NN returned an invisible item, plan {pname}, set {sname}, query {qi}, k {k}");
-                    assert_eq!(sub_values(ix, &out.ents, q), top_values(&t, k), "k-NN, plan {pname}, set {sname}, query {qi}, k {k}");
+                    for rows in [false, true] {
+                        let out = knn2_seeded(ix, q, k, vis.as_ref(), plan, rows);
+                        assert!(out.ents.iter().all(|e| bm.as_ref().map_or(true, |b| b.contains(e.1))), "k-NN returned an invisible item, plan {pname}, set {sname}, query {qi}, k {k}, rows seed {rows}");
+                        assert_eq!(sub_values(ix, &out.ents, q), top_values(&t, k), "k-NN, plan {pname}, set {sname}, query {qi}, k {k}, rows seed {rows}");
+                    }
                 }
             }
         }
@@ -5795,7 +5797,7 @@ fn study_plan_paths() {
     let kinds: Vec<String> = meta["query_kinds"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
     let mut f = std::fs::File::create(&out).unwrap();
     let mut fc = std::fs::File::create(format!("{out}.cl")).unwrap();
-    writeln!(f, "filter,query,kind,nvis,lim,scan_first,t_true,t_seed,seed_ms,live,skip,in_cl,in_v,open,open_v,open_c,open_range,dir_cl,dir_v,dir_c,idx_cl,idx_c,groups,ms_auto,ms_scan,ms_index,ms_flat,touched_auto,touched_index,td256,used256,rows256,open256,openv256,openc256,td1k,used1k,rows1k,open1k,openv1k,openc1k,td4k,used4k,rows4k,open4k,openv4k,openc4k,ms_anchor,ms_seed2,ms_cuts,ms_int8,a_touched,a_full,a_open,a_enter,a_blocks,a_fb,i_touched,i_full,i_open,i_enter,i_blocks,i_fb,idx_span,open_span,f_touched,f_full,f_open,f_enter,f_blocks,f_fb,new_first_fixed,new_first_meas,ms_meas").unwrap();
+    writeln!(f, "filter,query,kind,nvis,lim,scan_first,t_true,t_seed,seed_ms,live,skip,in_cl,in_v,open,open_v,open_c,open_range,dir_cl,dir_v,dir_c,idx_cl,idx_c,groups,ms_auto,ms_scan,ms_index,ms_flat,touched_auto,touched_index,td256,used256,rows256,open256,openv256,openc256,td1k,used1k,rows1k,open1k,openv1k,openc1k,td4k,used4k,rows4k,open4k,openv4k,openc4k,ms_anchor,ms_seed2,ms_cuts,ms_int8,a_touched,a_full,a_open,a_enter,a_blocks,a_fb,i_touched,i_full,i_open,i_enter,i_blocks,i_fb,idx_span,open_span,f_touched,f_full,f_open,f_enter,f_blocks,f_fb,new_first_fixed,new_first_meas,ms_meas,t_rows,ms_rows,ms_seed_rows").unwrap();
     writeln!(fc, "filter,query,kind,ci,rows,v,c,range,direct_today,c_centre64,c_centre8,span").unwrap();
     let apx = Approx::centres(&ix);
     let plan = Plan::default();
@@ -5958,11 +5960,15 @@ fn study_plan_paths() {
             let wk = format!("{wk}{}", work(Plan { mode: PlanMode::Flat, ..plan }));
             let pieces = format!(",{ms_anchor:.4},{ms_seed:.4},{ms_cuts:.4},{ms_int8:.4}");
             let (ms_meas, _) = time(meas);
+            // the seed from the best clusters' rows: its k-th best, the time of exact k-NN with it, and of it alone
+            let t_rows = { let mut s = crate::kernel::Stats::new(nl); pr.from_w(seed_rows(&ix, &pr, kk, vis, &mut s)) };
+            let ms_rows = best(&mut || { let t = std::time::Instant::now(); std::hint::black_box(knn2_seeded(&ix, &q, kk, vis, plan, true)); ms(t) });
+            let ms_seed_rows = best(&mut || { let p = fresh(); p.anc_among(&ix, Some(&live)); let mut s = crate::kernel::Stats::new(nl); let t = std::time::Instant::now(); std::hint::black_box(seed_rows(&ix, &p, kk, vis, &mut s)); ms(t) });
             let (ms_auto, touched_auto) = time(plan);
             let (ms_scan, _) = time(Plan { mode: PlanMode::Scan, ..plan });
             let (ms_index, touched_index) = time(Plan { mode: PlanMode::Index, ..plan });
             let (ms_flat, _) = time(Plan { mode: PlanMode::Flat, ..plan });
-            writeln!(f, "{filt},{qi},{},{nvis},{lim},{},{},{},{seed_ms:.4},{},{skip},{in_cl},{in_v},{open},{open_v},{open_c},{open_range},{dir_cl},{dir_v},{dir_c},{idx_cl},{idx_c},{groups},{ms_auto:.4},{ms_scan:.4},{ms_index:.4},{ms_flat:.4},{touched_auto},{touched_index}{dseed}{pieces}{wk},{},{},{ms_meas:.4}",
+            writeln!(f, "{filt},{qi},{},{nvis},{lim},{},{},{},{seed_ms:.4},{},{skip},{in_cl},{in_v},{open},{open_v},{open_c},{open_range},{dir_cl},{dir_v},{dir_c},{idx_cl},{idx_c},{groups},{ms_auto:.4},{ms_scan:.4},{ms_index:.4},{ms_flat:.4},{touched_auto},{touched_index}{dseed}{pieces}{wk},{},{},{ms_meas:.4},{t_rows},{ms_rows:.4},{ms_seed_rows:.4}",
                      kinds[qi], scan_first as u8, truth[qi * tw], pr.from_w(t1), live.len(), new_scan_first.0 as u8, new_scan_first.1 as u8).unwrap();
         }
     }

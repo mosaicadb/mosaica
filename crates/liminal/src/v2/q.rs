@@ -4333,6 +4333,42 @@ pub fn seed2(ix: &Index2, pr: &Prep2, kk: usize, vis: Option<&Vis2>, st: &mut St
 }
 
 
+/// The rows `seed_rows` scores at least: the visible rows of whole clusters, taken until this many (or 4 k) are read.
+pub const SEED_ROWS: usize = 256;
+
+/// A first k-th best score from stored vectors: the visible rows of the clusters of largest q.m / |m| (the anchor
+/// search's ranking, among the 64 largest), whole clusters until `SEED_ROWS` or 4 k rows are read, scored in f32; the
+/// k-th best of those less twice the f32 products' error bound (`full_err2`), so that k visible items score at least
+/// it. Minus infinity when fewer than k are read.
+pub fn seed_rows(ix: &Index2, pr: &Prep2, kk: usize, vis: Option<&Vis2>, st: &mut Stats) -> f64 {
+    let nv = |ci: usize| vis.map_or(ix.cl[ci].r1 - ix.cl[ci].r0, |v| v.cl_cnt[ci] as usize);
+    let live: Vec<usize> = (0..ix.k()).filter(|&ci| nv(ci) > 0).collect();
+    pr.anc_among(ix, Some(&live));
+    let mut by: Vec<(f64, usize)> = live.iter().map(|&ci| (pr.qm(ix, ci) / ix.cl[ci].mn, ci)).collect();
+    let top = by.len().min(64);
+    if top < by.len() {
+        by.select_nth_unstable_by(top - 1, |a, b| b.0.total_cmp(&a.0));
+        by.truncate(top);
+    }
+    by.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    let want = SEED_ROWS.max(4 * kk);
+    let mut rows: Vec<u32> = Vec::with_capacity(want + 1024);
+    for &(_, ci) in &by {
+        let c = &ix.cl[ci];
+        match vis {
+            None => rows.extend(c.r0 as u32..c.r1 as u32),
+            Some(v) => rows.extend_from_slice(v.rows_in(c.r0, c.r1)),
+        }
+        if rows.len() >= want {
+            break;
+        }
+    }
+    st.touched += rows.len() as u64;
+    let mut best = TopK { kk, h: std::collections::BinaryHeap::with_capacity(kk + 1) };
+    best.score(ix, pr, &rows, st);
+    if best.full() { best.kth() - 2.0 * full_err2(ix, pr) } else { f64::NEG_INFINITY }
+}
+
 /// The k best (score, entity) seen so far, as a min-heap on score.
 struct TopK {
     kk: usize,
@@ -4775,6 +4811,11 @@ impl<'a> KnnReader<'a> {
 /// the seed's k-th score runs as planned and the selection refines the survivors' intervals until the k best are
 /// certain.
 pub fn knn2(ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, plan: Plan) -> KnnOut2 {
+    knn2_seeded(ix, q, kk, vis, plan, false)
+}
+
+/// `knn2` with its seed from the best clusters' rows (`seed_rows`) when `rows`, else from `seed2`.
+pub fn knn2_seeded(ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, plan: Plan, rows: bool) -> KnnOut2 {
     let tm = Timer::new();
     let nl = ix.meta.nl();
     let stored = matches!(ix.full, Full2::Real { .. });
@@ -4790,7 +4831,7 @@ pub fn knn2(ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, plan: Plan) -
     }
     let pr = prep2(ix, q).unit();
     let mut st = Stats::new(nl);
-    let tau1 = seed2(ix, &pr, kk, vis, &mut st);
+    let tau1 = if rows { seed_rows(ix, &pr, kk, vis, &mut st) } else { seed2(ix, &pr, kk, vis, &mut st) };
     let t_seed = tm.ms();
     let o = Opts2 { vis, verify: false, want_iv: true, plan };
     let sw = match plan2(ix, &pr, tau1, &o) {
