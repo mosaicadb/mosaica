@@ -43,7 +43,7 @@ DOWN = [1.5, 1.0, 0.5, 0.0]
 # bit 1 was ONE_PRICE_STOP (item 4) until the stop came to run by an index's stored calibration; it is now ONE_PRICE_OFF
 # (today's stop even where a calibration is active), for timing both readers on one opened index
 BITS = dict(MEASURE_PRICED=1 << 0, ONE_PRICE_OFF=1 << 1, CHEAP_OPEN=1 << 2, ROUTING_LEVEL=1 << 3, MEASURE_SHARE=1 << 8, HEAP_STREAM=1 << 9,
-            CUT_AGAIN=1 << 11)
+            RCP_OFF=1 << 10, CUT_AGAIN=1 << 11)
 ONE_THREAD = dict(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", RAYON_NUM_THREADS="1")
 
 

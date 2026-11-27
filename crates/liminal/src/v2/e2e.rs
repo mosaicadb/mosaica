@@ -6104,15 +6104,15 @@ fn the_one_price_calibration_delivers() {
     }
 }
 
-/// Item 7's timing arms (`opts::CUT_AGAIN`: the reader before its patches) change no answer: approximate k-NN at
-/// today's stop and at the one-price stop, the approximate threshold query, and the exact k-NN and threshold queries
-/// return the same as with the mask clear, with and without a visible set, under constants that send clusters to the
-/// index path; and the index path is taken.
+/// Item 7's timing arms (`opts::CUT_AGAIN`, `RCP_OFF`: the reader before its patches) change no answer: approximate
+/// k-NN at today's stop and at the one-price stop, the approximate threshold query, and the exact k-NN and threshold
+/// queries return the same as without them (with the cheap opening too), with and without a visible set, under
+/// constants that send clusters to the index path; and the index path is taken.
 #[test]
 fn item7_timing_arms_keep_the_answers() {
     let f = fixture();
     let ix = &f.ix;
-    let masks = [opts::CUT_AGAIN];
+    let arms = [opts::CUT_AGAIN, opts::RCP_OFF, opts::CUT_AGAIN | opts::RCP_OFF];
     let op = oneprice::OnePrice::default();
     let mut index_reads = 0;
     for (aname, ad) in adaptives(ix) {
@@ -6147,12 +6147,14 @@ fn item7_timing_arms_keep_the_answers() {
                     }
                     (out, idx)
                 });
-                let (want, idx) = run(0);
-                index_reads += idx;
-                for mask in masks {
-                    let (got, _) = run(mask);
-                    for (k, (a, b)) in got.iter().zip(&want).enumerate() {
-                        assert_eq!(a, b, "{aname}, set {sname}, query {qi}, mask {mask:#x}: answer {k} differs");
+                for base in [0, opts::CHEAP_OPEN] {
+                    let (want, idx) = run(base);
+                    index_reads += idx;
+                    for arm in arms {
+                        let (got, _) = run(base | arm);
+                        for (k, (a, b)) in got.iter().zip(&want).enumerate() {
+                            assert_eq!(a, b, "{aname}, set {sname}, query {qi}, mask {:#x}: answer {k} differs", base | arm);
+                        }
                     }
                 }
             }
