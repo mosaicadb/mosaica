@@ -2864,10 +2864,14 @@ impl Plan {
 
 /// What `plan2_priced` charges for a query's paths, in microseconds on one thread.
 pub(super) trait Prices {
-    /// Cluster ci's visible rows (every row without a visible set) as part of a scan of the visible set.
-    fn scan(&self, ci: usize) -> f64;
-    /// Cluster ci's visible rows scored directly, without a cut.
-    fn direct(&self, ci: usize) -> f64;
+    /// The visible rows of cluster ci (every row without a visible set).
+    fn nv(&self, ci: usize) -> usize;
+    /// One visible row of cluster ci read and scored, by a scan or directly.
+    fn row(&self, ci: usize) -> f64;
+    /// The least and the most `row` can be.
+    fn row_range(&self) -> (f64, f64);
+    /// A cluster scored directly, beyond its rows.
+    fn dir(&self) -> f64;
     /// A cluster's cut and sorted range.
     fn cut(&self) -> f64;
     /// The search for the query's nearest anchor.
@@ -2881,19 +2885,48 @@ pub(super) trait Prices {
     fn full(&self, ci: usize, nc: usize, span: usize) -> f64;
     /// A group's setup for the index path.
     fn group(&self) -> f64;
-    /// The visible rows of cluster ci (every row without a visible set).
-    fn nv(&self, ci: usize) -> usize;
+    /// Cluster ci's visible rows as part of a scan of the visible set.
+    fn scan(&self, ci: usize) -> f64 {
+        self.row(ci) * self.nv(ci) as f64
+    }
+    /// Cluster ci's visible rows scored directly, without a cut.
+    fn direct(&self, ci: usize) -> f64 {
+        self.dir() + self.scan(ci)
+    }
     /// The least a cluster holding a visible row costs unless the support table decides it: the cheaper of its rows
     /// and its cut.
     fn floor(&self, ci: usize) -> f64 {
         self.cut().min(self.direct(ci))
     }
     /// Whether a scan costs no more than `fixed` and every cluster holding a visible row at its `floor`, or no more
-    /// than cutting every such cluster.
+    /// than cutting every such cluster. Bounds on the rows' price (`row_range`) decide first, in one pass over the
+    /// clusters' visible counts; each cluster's own price only where they do not.
     fn scan_first(&self, ix: &Index2, fixed: f64) -> bool {
-        let live: Vec<usize> = (0..ix.k()).filter(|&ci| self.nv(ci) > 0).collect();
-        let scan: f64 = live.iter().map(|&ci| self.scan(ci)).sum();
-        scan <= live.len() as f64 * self.cut() || scan <= fixed + live.iter().map(|&ci| self.floor(ci)).sum::<f64>()
+        let (lo, hi) = self.row_range();
+        let (cut, dir) = (self.cut(), self.dir());
+        let (mut live, mut nvis, mut floor_lo) = (0usize, 0usize, 0f64);
+        for ci in 0..ix.k() {
+            let nv = self.nv(ci);
+            if nv > 0 {
+                live += 1;
+                nvis += nv;
+                floor_lo += cut.min(dir + lo * nv as f64);
+            }
+        }
+        let (most, least, cuts) = (nvis as f64 * hi, nvis as f64 * lo, live as f64 * cut);
+        if most <= cuts || most <= fixed + floor_lo {
+            return true;
+        }
+        if least > cuts.max(fixed + cuts) {
+            return false;
+        }
+        let (mut scan, mut floor) = (0f64, 0f64);
+        for ci in (0..ix.k()).filter(|&ci| self.nv(ci) > 0) {
+            let r = self.scan(ci);
+            scan += r;
+            floor += cut.min(dir + r);
+        }
+        scan <= cuts || scan <= fixed + floor
     }
 }
 
@@ -2923,11 +2956,14 @@ impl Prices for DiskPrices<'_> {
     fn nv(&self, ci: usize) -> usize {
         self.vis.map_or(self.ix.cl[ci].r1 - self.ix.cl[ci].r0, |v| v.cl_cnt[ci] as usize)
     }
-    fn scan(&self, ci: usize) -> f64 {
-        self.nv(ci) as f64 * self.row_us
+    fn row(&self, _ci: usize) -> f64 {
+        self.row_us
     }
-    fn direct(&self, ci: usize) -> f64 {
-        self.scan(ci) + COSTS.dir_us
+    fn row_range(&self) -> (f64, f64) {
+        (self.row_us, self.row_us)
+    }
+    fn dir(&self) -> f64 {
+        COSTS.dir_us
     }
     fn cut(&self) -> f64 {
         COSTS.cut_us
@@ -2968,12 +3004,14 @@ impl Prices for MemPrices<'_> {
     fn nv(&self, ci: usize) -> usize {
         self.vis.map_or(self.rows(ci), |v| v.cl_cnt[ci] as usize)
     }
-    fn scan(&self, ci: usize) -> f64 {
-        let nv = self.nv(ci);
-        super::adaptive::Measured::row_at_share(&self.m.row_us, nv, self.rows(ci)) * nv as f64
+    fn row(&self, ci: usize) -> f64 {
+        super::adaptive::Measured::row_at_share(&self.m.row_us, self.nv(ci), self.rows(ci))
     }
-    fn direct(&self, ci: usize) -> f64 {
-        self.m.direct(self.nv(ci), self.rows(ci))
+    fn row_range(&self) -> (f64, f64) {
+        self.m.row_us.iter().fold((f64::INFINITY, 0f64), |(lo, hi), &r| (lo.min(r), hi.max(r)))
+    }
+    fn dir(&self) -> f64 {
+        self.m.dir_us
     }
     fn cut(&self) -> f64 {
         self.m.cut_us
@@ -2988,7 +3026,7 @@ impl Prices for MemPrices<'_> {
         self.m.index(nc, self.nv(ci), self.rows(ci)) - self.m.cut_us
     }
     fn full(&self, ci: usize, nc: usize, _span: usize) -> f64 {
-        if nc == 0 { 0.0 } else { self.m.dir_us + super::adaptive::Measured::row_at_share(&self.m.row_us, self.nv(ci), self.rows(ci)) * nc as f64 }
+        if nc == 0 { 0.0 } else { self.m.dir_us + self.row(ci) * nc as f64 }
     }
     fn group(&self) -> f64 {
         self.m.grp_us + self.m.rot_us
@@ -3586,11 +3624,11 @@ fn setup_live_groups(ix: &Index2, pr: &Prep2, live: &[usize]) {
 fn plan2_priced(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, p: &dyn Prices) -> Planned {
     let k = ix.k();
     let nvis_cl = |ci: usize| p.nv(ci);
-    let live: Vec<usize> = (0..k).filter(|&ci| nvis_cl(ci) > 0).collect();
-    let scan_cost: f64 = live.iter().map(|&ci| p.scan(ci)).sum();
-    if scan_cost <= live.len() as f64 * p.cut() || scan_cost <= p.anchor() + live.iter().map(|&ci| p.floor(ci)).sum::<f64>() {
+    if p.scan_first(ix, p.anchor()) {
         return Planned::Scan;
     }
+    let live: Vec<usize> = (0..k).filter(|&ci| nvis_cl(ci) > 0).collect();
+    let scan_cost: f64 = live.iter().map(|&ci| p.scan(ci)).sum();
     let tc0 = tick();
     let nusort = !ix.nukey.is_empty();
     if nusort {
