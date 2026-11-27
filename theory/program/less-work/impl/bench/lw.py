@@ -40,7 +40,9 @@ TARGETS = [0.9, 0.95, 0.99]
 GRID = [2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 7.0, 8.0]
 UP = [10.0, 12.0, 16.0, 24.0, 32.0]
 DOWN = [1.5, 1.0, 0.5, 0.0]
-BITS = dict(MEASURE_PRICED=1 << 0, ONE_PRICE_STOP=1 << 1, CHEAP_OPEN=1 << 2, ROUTING_LEVEL=1 << 3)
+# bit 1 was ONE_PRICE_STOP (item 4) until the stop came to run by an index's stored calibration; it is now ONE_PRICE_OFF
+# (today's stop even where a calibration is active), for timing both readers on one opened index
+BITS = dict(MEASURE_PRICED=1 << 0, ONE_PRICE_OFF=1 << 1, CHEAP_OPEN=1 << 2, ROUTING_LEVEL=1 << 3)
 ONE_THREAD = dict(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", RAYON_NUM_THREADS="1")
 
 
@@ -134,7 +136,7 @@ class Arm:
         self.op = None
         if "%" in spec:
             spec, o = spec.split("%", 1)
-            self.op = {k: (int(v) if k == "m" else float(v)) for k, v in (x.split("=") for x in o.split(","))}
+            self.op = {k: (int(v) if k == "m" else v if k == "cal" else float(v)) for k, v in (x.split("=") for x in o.split(","))}
         self.grid = None
         if "#" in spec:
             spec, g = spec.split("#", 1)
@@ -151,7 +153,7 @@ class Arm:
         if not os.path.isdir(self.path):
             sys.exit(f"no index {self.path}")
         self.index = os.path.basename(os.path.normpath(self.path))
-        self.label = label or (self.index + (f"+{self.mask}" if self.mask else "") + ("%" + ",".join(f"{k}={v:g}" for k, v in self.op.items()) if self.op else "") +
+        self.label = label or (self.index + (f"+{self.mask}" if self.mask else "") + ("%" + ",".join(f"{k}={v}" for k, v in self.op.items()) if self.op else "") +
                                ("" if self.python == sys.executable else "@" + self.python.split("/venv/")[-1].split("/")[0]))
         b = os.path.join(self.path, "build.json")
         self.data = json.load(open(b))["data"] if os.path.exists(b) else None

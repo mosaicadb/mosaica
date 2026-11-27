@@ -27,13 +27,18 @@ HAS_OPTS = hasattr(pyliminal, "set_opts")
 
 
 def set_op(c):
-    """The arm's one-price settings (`op`: a dict for Index.set_one_price), else the index's own at open."""
+    """The arm's one-price settings (`op`: a dict for Index.set_one_price over the index's own at open; `cal`: the name of
+    the stored calibration to make active, Index.use_one_price), else the index's own settings at open."""
     ix = IX.get(c.get("path"))
+    op = dict(c.get("op") or {})
+    cal = op.pop("cal", None)
     if ix is None or not hasattr(ix, "set_one_price"):
-        if c.get("op"):
+        if op or cal:
             raise RuntimeError("this pyliminal has no set_one_price; an arm with one-price settings needs it")
         return
-    ix.set_one_price(**(c.get("op") or OP0[c["path"]]))
+    ix.set_one_price(**{**OP0[c["path"]], **op})
+    if cal is not None:
+        ix.use_one_price(cal)
 
 
 def set_mask(m):
@@ -156,7 +161,7 @@ def cmd_counts(c):
         acc = {k: 0.0 for k in EXPLAIN}
         enter = None
         blocks = None
-        rec, ms, paths = 0.0, 0.0, {}
+        rec, ms, paths, fallbacks = 0.0, 0.0, {}, {}
         for i in range(nq):
             r = ix.knn_approx(qs[i], K, psi)
             rec += len(np.intersect1d(r, tids[i, :K])) / K
@@ -170,7 +175,10 @@ def cmd_counts(c):
                 blocks = b if blocks is None else blocks + b
             ms += d["ms"]
             paths[d["path"]] = paths.get(d["path"], 0) + 1
-        row = dict(psi=psi, recall=rec / nq, explain_ms=ms / nq, paths=paths, **{k: v / nq for k, v in acc.items()})
+            fb = d.get("fallback")
+            if fb:
+                fallbacks[fb] = fallbacks.get(fb, 0) + 1
+        row = dict(psi=psi, recall=rec / nq, explain_ms=ms / nq, paths=paths, fallbacks=fallbacks, **{k: v / nq for k, v in acc.items()})
         if enter is not None:
             row["enter"] = (enter / nq).tolist()  # rows entering each level, the last entry the full vectors
             row["blocks"] = (blocks / nq).tolist()

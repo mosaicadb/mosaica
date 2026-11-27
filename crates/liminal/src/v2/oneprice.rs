@@ -1,6 +1,7 @@
-//! The one-price stop's arithmetic (the less-work handover, item 4; `opts::ONE_PRICE_STOP`; the reader is
-//! `adaptive::Adaptive::knn_oneprice`): the normal upper tail, the plug-in threshold tau-hat and the dial's calibration
-//! from training queries.
+//! The one-price stop's arithmetic (the less-work handover, item 4; the reader is `adaptive::Adaptive::knn_oneprice`):
+//! the normal upper tail, the plug-in threshold tau-hat and the dial's calibration from example queries. Approximate
+//! k-NN runs the stop only where the index holds a calibration from at least `MIN_QUERIES` example queries
+//! (`Calibration::usable`); otherwise today's stop answers, and the query's info says why (`AdaptiveInfo::fallback`).
 //!
 //! The rule (Theorem 6.2.4 of `theory/06-approximate.md` at the plug-in threshold): solve
 //! sum_c n_c Phi-bar((t - mu_c) / sigma_c) = kappa k for t over a set of clusters, then read every cluster with
@@ -130,10 +131,12 @@ pub fn tau_bisect(mu: &[f64], sg: &[f64], n: &[f64], target: f64, it: usize) -> 
 /// that are priced first, those of largest mu + 4 rad s (16); `f`: the screen's margin on the cheap spread
 /// (rad s scaled per query, see the reader) when deciding which further clusters get their sigma (1.15). The psi of the
 /// index path's level widths and randomised-level dial (`KnnReader::with_width`, `Adaptive::dial`), `width(gamma)`:
-/// `width_slope` gamma + `width_offset` (at least 0) when `width_slope` > 0, else `width_psi`. The default, 2 gamma - 1.3,
-/// is today's reader's psi at the same recall (fitted on its psi and the one-price gamma at recall 0.9 / 0.95 / 0.99 on
-/// glove, yahoo and LAION image and text, one build seed), so the two read inside a cluster alike and differ in which
-/// clusters they read; a fixed width of today's default 4.5 caps LAION image at recall 0.976 and text at 0.989. The dial
+/// `width_slope` gamma + `width_offset` (at least 0) when `width_slope` > 0, else `width_psi`. The default, 2 gamma - 1.6,
+/// is the line through today's reader's psi against the stop's gamma at the same recall (0.9 / 0.95 / 0.99) over glove,
+/// yahoo and LAION image and text at 1M (3 build seeds) and LAION image and text at 4.82M (84 points, rms 0.37 in psi;
+/// `impl/item4-onestop/width_default.py`), so the two read inside a cluster alike and differ in which clusters they
+/// read. A calibration with example queries fits the line to its index instead (`Adaptive::calibrate`). A fixed width
+/// does not do: 4.5 caps LAION image at recall 0.976. The dial
 /// gamma itself is the query's psi argument.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct OnePrice {
@@ -147,7 +150,7 @@ pub struct OnePrice {
 
 impl Default for OnePrice {
     fn default() -> OnePrice {
-        OnePrice { kappa: 16.0, m: 16, f: 1.15, width_psi: super::adaptive::PSI, width_slope: 2.0, width_offset: -1.3 }
+        OnePrice { kappa: 16.0, m: 16, f: 1.15, width_psi: super::adaptive::PSI, width_slope: 2.0, width_offset: -1.6 }
     }
 }
 
@@ -239,6 +242,8 @@ pub fn gamma_for(qs: &[CalQuery], k: usize, target: f64) -> Option<(f64, f64)> {
 pub struct Calibration {
     pub targets: Vec<(f64, f64, f64, f64)>, // (recall, gamma, kappa, rows)
     pub rules: Vec<(usize, f64, f64, f64)>, // (m, f, sigmas, cost in us)
+    /// per target, today's reader's psi delivering it on the calibration's queries (empty when the width was not fitted)
+    pub psi_today: Vec<f64>,
     pub source: String,
     pub queries: usize,
     pub warning: Option<String>,
@@ -257,12 +262,24 @@ pub const FS: [f64; 3] = [1.0, 1.15, 1.3];
 /// The calibration file in an index directory.
 pub const CAL_FILE: &str = "oneprice-calibration.json";
 
+/// The fewest example queries a calibration may be made from and still turn the stop on (below it the reader keeps
+/// today's stop). Set from how far delivered recall missed its target as the number of example queries fell
+/// (`impl/item4-onestop/RESULTS.md`, "How many example queries").
+pub const MIN_QUERIES: usize = 500;
+
+/// The file of the calibration named `name` in an index directory: `CAL_FILE` for "default", else
+/// `oneprice-calibration-NAME.json` (an index serving two kinds of queries keeps one each and chooses which is active).
+pub fn cal_file(name: &str) -> String {
+    if name == "default" { CAL_FILE.to_string() } else { format!("oneprice-calibration-{name}.json") }
+}
+
 impl Calibration {
     /// As JSON (the index directory's `CAL_FILE`).
     pub fn to_json(&self) -> String {
         let t: Vec<serde_json::Value> = self.targets.iter().enumerate().map(|(i, &(r, g, k, rows))| {
             let (m, f, sig, us) = self.rules.get(i).copied().unwrap_or((16, 1.15, f64::NAN, f64::NAN));
-            serde_json::json!({"recall": r, "gamma": g, "kappa": k, "rows": rows, "m": m, "f": f, "sigmas": sig, "cost_us": us})
+            serde_json::json!({"recall": r, "gamma": g, "kappa": k, "rows": rows, "m": m, "f": f, "sigmas": sig, "cost_us": us,
+                               "psi_today": self.psi_today.get(i)})
         }).collect();
         let op = self.op.map(|o| serde_json::json!({"m": o.m, "f": o.f, "width_psi": o.width_psi, "width_slope": o.width_slope, "width_offset": o.width_offset}));
         serde_json::to_string_pretty(&serde_json::json!({"targets": t, "source": self.source, "queries": self.queries, "warning": self.warning, "rule": op, "refined": self.refined})).unwrap()
@@ -271,11 +288,14 @@ impl Calibration {
     pub fn from_json(s: &str) -> Result<Calibration, String> {
         let v: serde_json::Value = serde_json::from_str(s).map_err(|e| e.to_string())?;
         let num = |x: &serde_json::Value, k: &str| x[k].as_f64().ok_or_else(|| format!("the calibration has no number {k}"));
-        let (mut targets, mut rules) = (Vec::new(), Vec::new());
+        let (mut targets, mut rules, mut psi_today) = (Vec::new(), Vec::new(), Vec::new());
         for x in v["targets"].as_array().ok_or("the calibration has no targets")? {
             targets.push((num(x, "recall")?, num(x, "gamma")?, num(x, "kappa")?, num(x, "rows")?));
             rules.push((x["m"].as_u64().unwrap_or(16) as usize, x["f"].as_f64().unwrap_or(1.15), x["sigmas"].as_f64().unwrap_or(f64::NAN),
                         x["cost_us"].as_f64().unwrap_or(f64::NAN)));
+            if let Some(p) = x["psi_today"].as_f64() {
+                psi_today.push(p);
+            }
         }
         let op = v["rule"].as_object().map(|o| OnePrice {
             kappa: 16.0,
@@ -285,13 +305,38 @@ impl Calibration {
             width_slope: o["width_slope"].as_f64().unwrap_or(0.0),
             width_offset: o["width_offset"].as_f64().unwrap_or(0.0),
         });
-        Ok(Calibration { targets, rules, source: v["source"].as_str().unwrap_or("").into(), queries: v["queries"].as_u64().unwrap_or(0) as usize,
+        Ok(Calibration { targets, rules, psi_today, source: v["source"].as_str().unwrap_or("").into(), queries: v["queries"].as_u64().unwrap_or(0) as usize,
                          warning: v["warning"].as_str().map(|s| s.to_string()), op, refined: v["refined"].as_bool().unwrap_or(false) })
     }
 
     /// The gamma and kappa for a target recall: the stored target's, or the next higher one's when it is not stored.
     pub fn dial(&self, recall: f64) -> Option<(f64, f64)> {
         self.dial_rule(recall).map(|x| (x.0, x.1))
+    }
+
+    /// Whether the stop may run by this calibration: at least `MIN_QUERIES` example queries and a target; else why not.
+    pub fn usable(&self) -> Result<(), &'static str> {
+        if self.targets.is_empty() || self.op.is_none() {
+            Err("empty calibration")
+        } else if self.queries < MIN_QUERIES {
+            Err("too few queries")
+        } else {
+            Ok(())
+        }
+    }
+
+    /// The settings the stop reads with at dial gamma: the width fitted to the index (`op`) and the kappa, m and f of
+    /// the target whose gamma is nearest.
+    pub fn op_for(&self, gamma: f64) -> OnePrice {
+        let base = self.op.unwrap_or_default();
+        let i = (0..self.targets.len()).min_by(|&a, &b| (self.targets[a].1 - gamma).abs().total_cmp(&(self.targets[b].1 - gamma).abs()));
+        match i {
+            Some(i) => {
+                let (m, f, _, _) = self.rules.get(i).copied().unwrap_or((base.m, base.f, 0.0, 0.0));
+                OnePrice { kappa: self.targets[i].2, m, f, ..base }
+            }
+            None => base,
+        }
     }
 
     /// `dial` with the rule's m and f: (gamma, kappa, m, f).
@@ -376,12 +421,13 @@ mod tests {
         // every cluster priced first: 5 sigmas over 2 queries; read at gamma 2: 3 clusters at 2 us
         assert_eq!(cost_at(&qs, 2.0, 1.0), (2.5, (6.0 + 5.0) / 2.0));
         let c = Calibration { targets: vec![(0.9, 2.0, 16.0, 1.0), (0.95, 2.5, 4.0, 2.0)], rules: vec![(16, 1.15, 10.0, 100.0), (8, 1.0, 12.0, 120.0)],
-                              source: "x".into(), queries: 2, warning: None, op: Some(OnePrice::default()), refined: false };
+                              psi_today: vec![4.0, 5.0], source: "x".into(), queries: 2, warning: None, op: Some(OnePrice::default()), refined: false };
         let d = Calibration::from_json(&c.to_json()).unwrap();
         assert_eq!(d.targets, c.targets);
         assert_eq!(d.dial(0.93), Some((2.5, 4.0)));
         assert_eq!(d.dial_rule(0.93), Some((2.5, 4.0, 8, 1.0)));
         assert_eq!(d.rules, c.rules);
+        assert_eq!(d.psi_today, c.psi_today);
         assert_eq!(d.dial(0.99), None);
     }
 }

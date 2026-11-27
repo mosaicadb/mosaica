@@ -51,13 +51,16 @@ fn info_dict<'py>(py: Python<'py>, i: &AdaptiveInfo) -> PyResult<Bound<'py, pyo3
     // k-NN's index-path clusters whose survivors' gate decided, and those read through the randomised levels
     d.set_item("gated", i.gated)?;
     d.set_item("rand", i.rand)?;
-    // the one-price stop (`opts::ONE_PRICE_STOP`): tau-hat, its Newton steps, the clusters in the cut, and the cycles of
+    // the one-price stop (run by a usable stored calibration): tau-hat, its Newton steps, the clusters in the cut, and the cycles of
     // the tau-hat solve and of the whole query (path "oneprice" only)
     d.set_item("tau", i.tau)?;
     d.set_item("tau_steps", i.tau_steps)?;
     d.set_item("cut", i.cut)?;
     d.set_item("tau_cyc", i.tau_cyc)?;
     d.set_item("query_cyc", i.query_cyc)?;
+    // approximate k-NN: why today's stop answered instead of the one-price stop ("" when the stop ran): "no calibration",
+    // "too few queries", "empty calibration", "visible set", "switched off"
+    d.set_item("fallback", i.fallback)?;
     for (key, x) in [("cost", i.cost), ("direct_cost", i.direct_cost), ("index_cost", i.index_cost), ("sigma_cost", i.sigma_cost), ("scan_cost", i.scan_cost), ("delta", i.delta), ("rho", i.rho)] {
         d.set_item(key, x)?;
     }
@@ -151,7 +154,11 @@ impl Index {
             if let Some(cpu) = core {
                 pool.install(|| liminal::util::pin(cpu));
             }
-            let adaptive = pool.install(|| measured_constants(&ix, &dir, &mut log)).and_then(|m| Adaptive::new(&ix, m));
+            let mut adaptive = pool.install(|| measured_constants(&ix, &dir, &mut log)).and_then(|m| Adaptive::new(&ix, m));
+            // the index's stored one-price calibration ("default"), which turns the stop on where it is usable
+            if let Ok(ad) = adaptive.as_mut() {
+                ad.cal = load_cal(&dir, "default").map_err(|e| log(format!("[oneprice] {e}"))).ok().flatten();
+            }
             if rule == "measured" {
                 let ad = adaptive.as_ref().map_err(|e| PyValueError::new_err(format!("the measured rule: {e}")))?;
                 (plan.r_rows, plan.r_kappa) = ad.m.rule().unwrap_or((usize::MAX, 0.0));
@@ -306,9 +313,11 @@ impl Index {
     /// The one-price stop's settings (`v2::oneprice::OnePrice`), as a dict: kappa (expected rows above tau-hat in
     /// units of k; 16), m (clusters priced first, over which tau-hat is solved; 16), f (the screen's margin; 1.15),
     /// width_slope and width_offset (the index path's level widths at psi = width_slope gamma + width_offset; 2 and
-    /// -1.3), width_psi (the fixed width's psi when width_slope is 0; 4.5). Under `set_opts` bit `ONE_PRICE_STOP` (2) approximate k-NN
-    /// without a visible set runs the one-price stop and its psi argument is the dial gamma (read every cluster with
-    /// zeta = (tau - mu) / sigma <= gamma); filtered queries keep today's stop.
+    /// -1.6), width_psi (the fixed width's psi when width_slope is 0; 4.5). These are the base a calibration starts from
+    /// (`calibrate_one_price`); queries run by the active calibration's own settings. Where the index holds a usable
+    /// calibration (`one_price_calibration`), approximate k-NN without a visible set runs the one-price stop and its
+    /// psi argument is the dial gamma (read every cluster with zeta = (tau - mu) / sigma <= gamma; `one_price_dial`
+    /// gives a target's gamma); otherwise today's stop answers (`explain_approx`'s "fallback" says why).
     #[getter]
     fn one_price<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
         let o = self.adaptive()?.op;
@@ -340,20 +349,21 @@ impl Index {
         Ok(())
     }
 
-    /// Calibrates the one-price stop's dial on training queries `queries` (n x dim, the index's dimension): for each
-    /// target recall the least gamma whose mean recall (idealised: true neighbours in the clusters the rule reads)
-    /// reaches it, and the kappa of {1, 4, 16} reading the fewest rows there, by the reader's own rule at the current
-    /// m and f. `truth` (n x >= k entity ids): the true k nearest; None: found by the exact query. Saved to the
-    /// index directory's `oneprice-calibration.json` when `save`. `refine`: raise each gamma until the reader itself
-    /// delivers the target on these queries (the idealised count ignores the levels' losses inside a cluster).
-    /// `exclude`: one entity id per query not to count among the reader's answers (corpus rows used as queries:
-    /// themselves). Returns the calibration as a dict. Use queries of the
-    /// kind that will be served: corpus rows (`calibrate_one_price_corpus`) do not set the dial for
-    /// out-of-distribution queries.
-    #[pyo3(signature = (queries, recalls=vec![0.9, 0.95, 0.99], k=10, truth=None, source="training queries".to_string(), save=true, refine=true, exclude=None))]
+    /// Calibrates the one-price stop on example queries `queries` (n x dim, the index's dimension; queries of the kind
+    /// that will be served): per target recall the rule (kappa, m, f, the least modelled cost) and its gamma, the least
+    /// whose idealised mean recall reaches the target, raised with `refine` until the reader itself delivers it on
+    /// these queries; with `fit_width` the level width fitted to this index (today's reader's psi at each target, a
+    /// line in gamma). `truth` (n x >= k entity ids): the true k nearest; None: found by the exact query. `exclude`: one
+    /// entity id per query not to count among the reader's answers (corpus rows used as queries: themselves).
+    /// The calibration records how many queries made it; it becomes the active one (`name`), and is saved to the
+    /// index directory when `save` ("default" is loaded at every open). It turns the stop on only when made from at
+    /// least `min_queries()` queries; from fewer it is stored but queries keep today's stop. Returns it as a dict.
+    #[pyo3(signature = (queries, recalls=vec![0.9, 0.95, 0.99], k=10, truth=None, source="example queries".to_string(), save=true, refine=true, exclude=None,
+                        fit_width=true, name="default".to_string()))]
     #[allow(clippy::too_many_arguments)]
-    fn calibrate_one_price<'py>(&self, py: Python<'py>, queries: PyReadonlyArray2<'py, f32>, recalls: Vec<f64>, k: usize, truth: Option<PyReadonlyArray2<'py, i64>>,
-                                source: String, save: bool, refine: bool, exclude: Option<PyReadonlyArray1<'py, i64>>) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+    fn calibrate_one_price<'py>(&mut self, py: Python<'py>, queries: PyReadonlyArray2<'py, f32>, recalls: Vec<f64>, k: usize, truth: Option<PyReadonlyArray2<'py, i64>>,
+                                source: String, save: bool, refine: bool, exclude: Option<PyReadonlyArray1<'py, i64>>, fit_width: bool, name: String)
+                                -> PyResult<Bound<'py, pyo3::types::PyDict>> {
         let ad = self.adaptive()?;
         let qa = queries.as_array();
         if qa.ncols() != self.ix.n() {
@@ -379,33 +389,53 @@ impl Index {
                 return Err(PyValueError::new_err("truth needs a row of at least k ids per query"));
             }
         }
-        let cal = py.detach(|| self.pool.install(|| ad.calibrate(&self.ix, &qs, tr.as_deref(), k, &recalls, &source, false, refine, ex.as_deref()))).map_err(PyValueError::new_err)?;
-        self.cal_out(py, &cal, save)
-    }
-
-    /// `calibrate_one_price` on `n` corpus rows drawn with `seed`, each excluded from its own answers: a default for
-    /// in-distribution queries, stored with a warning that out-of-distribution queries need their own sample.
-    #[pyo3(signature = (n=1000, seed=0, recalls=vec![0.9, 0.95, 0.99], k=10, save=true, refine=true))]
-    #[allow(clippy::too_many_arguments)]
-    fn calibrate_one_price_corpus<'py>(&self, py: Python<'py>, n: usize, seed: u64, recalls: Vec<f64>, k: usize, save: bool, refine: bool) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
-        let ad = self.adaptive()?;
-        let cal = py.detach(|| self.pool.install(|| ad.calibrate_corpus(&self.ix, n, seed, k, &recalls, refine))).map_err(PyValueError::new_err)?;
-        if let Some(w) = &cal.warning {
-            eprintln!("[oneprice] warning: {w}");
+        let cal = py.detach(|| self.pool.install(|| ad.calibrate(&self.ix, &qs, tr.as_deref(), k, &recalls, &source, refine, ex.as_deref(), fit_width)))
+            .map_err(PyValueError::new_err)?;
+        if save {
+            let path = std::path::Path::new(&self.dir).join(liminal::v2::oneprice::cal_file(&name));
+            std::fs::write(&path, cal.to_json()).map_err(|e| PyValueError::new_err(format!("{}: {e}", path.display())))?;
         }
-        self.cal_out(py, &cal, save)
+        let d = cal_dict(py, &cal, &name)?;
+        self.adaptive.as_mut().map_err(|e| PyValueError::new_err(e.clone()))?.cal = Some(cal);
+        Ok(d)
     }
 
-    /// The stored one-price calibration's (gamma, kappa, m, f) for a target recall (that target's, or the next higher
-    /// one stored), or None. Set kappa, m and f with `set_one_price` and pass gamma as psi.
+    /// Makes the calibration stored under `name` (`calibrate_one_price(..., name=...)`) the active one, or with None no
+    /// calibration (queries keep today's stop). Returns it as a dict (None for None).
+    #[pyo3(signature = (name=None))]
+    fn use_one_price<'py>(&mut self, py: Python<'py>, name: Option<String>) -> PyResult<Option<Bound<'py, pyo3::types::PyDict>>> {
+        let cal = match &name {
+            None => None,
+            Some(n) => Some(load_cal(&self.dir, n).map_err(PyValueError::new_err)?.ok_or_else(|| PyValueError::new_err(format!("no one-price calibration named {n:?} in {}", self.dir)))?),
+        };
+        let d = match (&cal, &name) {
+            (Some(c), Some(n)) => Some(cal_dict(py, c, n)?),
+            _ => None,
+        };
+        self.adaptive.as_mut().map_err(|e| PyValueError::new_err(e.clone()))?.cal = cal;
+        Ok(d)
+    }
+
+    /// The active one-price calibration as a dict (targets, rules, the width, the queries it was made from, and
+    /// whether it is usable), or None.
+    #[getter]
+    fn one_price_calibration<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, pyo3::types::PyDict>>> {
+        match &self.adaptive()?.cal {
+            Some(c) => Ok(Some(cal_dict(py, c, "")?)),
+            None => Ok(None),
+        }
+    }
+
+    /// The fewest example queries a calibration must be made from to turn the one-price stop on.
+    #[staticmethod]
+    fn min_queries() -> usize {
+        liminal::v2::oneprice::MIN_QUERIES
+    }
+
+    /// The active calibration's (gamma, kappa, m, f) for a target recall (that target's, or the next higher one), or
+    /// None. Pass gamma as psi to `knn_approx`.
     fn one_price_dial(&self, recall: f64) -> PyResult<Option<(f64, f64, usize, f64)>> {
-        let path = std::path::Path::new(&self.dir).join(liminal::v2::oneprice::CAL_FILE);
-        let s = std::fs::read_to_string(&path).map_err(|e| PyValueError::new_err(format!("{}: {e}", path.display())))?;
-        let cal = liminal::v2::oneprice::Calibration::from_json(&s).map_err(PyValueError::new_err)?;
-        if let Some(w) = &cal.warning {
-            eprintln!("[oneprice] warning: {w}");
-        }
-        Ok(cal.dial_rule(recall))
+        Ok(self.adaptive()?.cal.as_ref().and_then(|c| c.dial_rule(recall)))
     }
 
     /// The approximate queries' measured constants (`adaptive::Measured`, microseconds), with the exact planner's rule
@@ -598,24 +628,6 @@ impl Index {
 }
 
 impl Index {
-    /// A calibration as a dict, saved to the index directory first when `save`.
-    fn cal_out<'py>(&self, py: Python<'py>, cal: &liminal::v2::oneprice::Calibration, save: bool) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
-        if save {
-            let path = std::path::Path::new(&self.dir).join(liminal::v2::oneprice::CAL_FILE);
-            std::fs::write(&path, cal.to_json()).map_err(|e| PyValueError::new_err(format!("{}: {e}", path.display())))?;
-        }
-        let d = pyo3::types::PyDict::new(py);
-        let t: Vec<(f64, f64, f64, f64)> = cal.targets.clone();
-        d.set_item("targets", t)?;
-        // per target the rule chosen with its gamma and kappa: (m, f, sigmas a query, modelled cost in us)
-        d.set_item("rules", cal.rules.clone())?;
-        d.set_item("source", cal.source.clone())?;
-        d.set_item("queries", cal.queries)?;
-        d.set_item("warning", cal.warning.clone())?;
-        d.set_item("refined", cal.refined)?;
-        Ok(d)
-    }
-
     /// The approximate queries' state, or why they cannot run.
     fn adaptive(&self) -> PyResult<&Adaptive> {
         self.adaptive.as_ref().map_err(|e| PyValueError::new_err(e.clone()))
@@ -629,6 +641,38 @@ impl Index {
         }
         self.adaptive()
     }
+}
+
+/// The one-price calibration stored under `name` in the index directory `dir`, if there is one.
+fn load_cal(dir: &str, name: &str) -> Result<Option<liminal::v2::oneprice::Calibration>, String> {
+    let path = std::path::Path::new(dir).join(liminal::v2::oneprice::cal_file(name));
+    match std::fs::read_to_string(&path) {
+        Ok(s) => liminal::v2::oneprice::Calibration::from_json(&s).map(Some).map_err(|e| format!("{}: {e}", path.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+/// A one-price calibration as a dict.
+fn cal_dict<'py>(py: Python<'py>, cal: &liminal::v2::oneprice::Calibration, name: &str) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+    let d = pyo3::types::PyDict::new(py);
+    d.set_item("name", name)?;
+    d.set_item("targets", cal.targets.clone())?;
+    // per target the rule chosen with its gamma and kappa: (m, f, sigmas a query, modelled cost in us)
+    d.set_item("rules", cal.rules.clone())?;
+    // the level width fitted (today's psi at each target; the line width_slope gamma + width_offset, or width_psi)
+    d.set_item("psi_today", cal.psi_today.clone())?;
+    if let Some(o) = cal.op {
+        d.set_item("width_slope", o.width_slope)?;
+        d.set_item("width_offset", o.width_offset)?;
+        d.set_item("width_psi", o.width_psi)?;
+    }
+    d.set_item("source", cal.source.clone())?;
+    d.set_item("queries", cal.queries)?;
+    d.set_item("refined", cal.refined)?;
+    d.set_item("usable", cal.usable().is_ok())?;
+    d.set_item("unusable_because", cal.usable().err())?;
+    Ok(d)
 }
 
 fn ids<'py>(py: Python<'py>, ents: &[(f64, u32)], k: usize) -> Bound<'py, PyArray1<i64>> {
