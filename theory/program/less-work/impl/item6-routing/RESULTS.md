@@ -17,7 +17,10 @@ In short [measured unless marked]:
 - **A heuristic level** (a group key that may skip) buys at most 6–8% of an image query at 0.95 at 4.82M and under
   0.5% of a text query, while leaving a needed cluster unexpanded in 2–3% of queries (ψ_g = 4). With the
   flat-vs-nested gate's cut, which skips more, 9–11% / 3% (§D). Text is under 5% in every version.
-- **Step 1** (§E): STEP1_SUMMARY
+- **Step 1** (§E): the bucketed stream is exact: identical order, counts and answers. Its own cycles are
+  0.45–0.89 of the heap's at K ≈ 1,000 and about even at K ≈ 2,000. The time ratios over the heap are
+  0.94–1.16, none resolved: 5 passes kept everywhere, per-pass ranges ±5–15%. It is not a measurable
+  speed-up: the whole stream is 1–5% of a query.
 
 ## A. Step A at 1M: what share of an approximate k-NN query a routing level could remove
 
@@ -220,7 +223,80 @@ charged.
 
 ## E. Step 1: the k-NN stream by partial selection
 
-STEP1_SECTION
+**What** (`adaptive::TopStream`, now the default; `crates/liminal/src/v2/adaptive.rs`). Today's k-NN reader keeps its
+stream of clusters (key μ + λ·rad·s) in a binary heap of all K keys and heapifies it again at every re-key. The new
+stream does no comparisons up front: it spreads the keys by value into about K / 2 equal-width buckets, top first,
+with one counting sort, and sorts a bucket only when the stream reaches it. A key's bucket is a monotone function of
+its value (a subtraction, a product by a positive scale and a floor, each monotone in floating point), and equal
+values share a bucket, so the clusters come out in exactly the heap's order (the lower cluster first among equal
+keys). If a key is not finite, the stream falls back to one sorted bucket. A re-key spreads the clusters not yet
+given out again. The heap stays as `HeapStream` behind `opts::HEAP_STREAM` (bit 9) only so the two can be timed
+interleaved; nothing else reads that bit.
+
+**Exactness** [measured]:
+- Test `top_stream_is_the_heaps_order`: 300 random sets of 1 to 2,000 clusters, half of them drawn from 3–4 values
+  including −0.0 and 0.0, with re-keys at random points. The stream gives out the same sequence as the heap, pop by
+  pop.
+- `lw.py counts`: the two arms are identical at every ψ (recall, clusters visited, direct, index, groups, candidates,
+  rows touched, stored vectors) on LAION 1,000 and 500 rows and on glove.
+- `lw.py exact`, 200 queries a kind: identical 200/200 for every kind and index. That covers approximate k-NN ids at
+  ψ 3.5, 4.5 and 6, exact k-NN (k 10), and the exact threshold's rows at tol 0 (t = the rank-10 and rank-100 score).
+- Exact modes never reach the stream (it lives only in `Adaptive::knn_by`), so their time is unchanged by
+  construction. The harness's exact-mode ratios on these runs (3 passes of 200 queries) were 0.93–1.09 with per-pass
+  ranges of ±3–15%, which is its noise on that workload (as item 3 found), not an effect.
+- `cargo test --release`: 144 passed, 18 ignored (the micro-benchmark is one of them), plus 4 CLI tests. The bindings
+  build.
+
+**The stream's own cycles** (`Q_STREAM`, both arms timed in place; `prof6.py`, 500 queries, 2 passes, interpolated to
+the recall; `scripts/sumstream.py`, `out/step1_stream.md`) [measured]:
+
+| index | kind | recall | query µs (unprofiled, top) | stream µs: heap → top | top / heap | saved, share of the query | keys computed (heap / top) |
+|---|---|---|---|---|---|---|---|
+| item6-laion_pc1000_s0 | image | 0.9 | 362 | 11.4 → 7.9 | 0.69 | 1.0% | 1055 / 1055 |
+| item6-laion_pc1000_s0 | image | 0.95 | 531 | 12.9 → 9.1 | 0.70 | 0.7% | 1079 / 1079 |
+| item6-laion_pc1000_s0 | image | 0.99 | 3022 | 35.7 → 16.2 | 0.45 | 0.6% | 1235 / 1235 |
+| item6-laion_pc1000_s0 | text | 0.9 | 1299 | 22.3 → 16.7 | 0.75 | 0.4% | 1483 / 1483 |
+| item6-laion_pc1000_s0 | text | 0.95 | 2702 | 31.8 → 23.8 | 0.75 | 0.3% | 1797 / 1797 |
+| item6-laion_pc1000_s0 | text | 0.99 | 15235 | 101.3 → 53.2 | 0.53 | 0.3% | 2452 / 2452 |
+| item6-laion_pc500_s0 | image | 0.9 | 1606 | 29.8 → 28.1 | 0.94 | 0.1% | 3155 / 3155 |
+| item6-laion_pc500_s0 | image | 0.95 | 901 | 34.7 → 35.6 | 1.03 | -0.1% | 3537 / 3537 |
+| item6-laion_pc500_s0 | image | 0.99 | 3727 | 73.0 → 57.5 | 0.79 | 0.4% | 4894 / 4894 |
+| item6-laion_pc500_s0 | text | 0.9 | 1274 | 53.2 → 63.6 | 1.20 | -0.8% | 4968 / 4968 |
+| item6-laion_pc500_s0 | text | 0.95 | 2284 | 68.3 → 61.5 | 0.90 | 0.3% | 5853 / 5853 |
+| item6-laion_pc500_s0 | text | 0.99 | 13012 | 165.4 → 114.3 | 0.69 | 0.4% | 7407 / 7407 |
+| item6-glove_pcby-n_s0 | item | 0.9 | 855 | 26.6 → 23.2 | 0.87 | 0.4% | 2147 / 2147 |
+| item6-glove_pcby-n_s0 | item | 0.95 | 1823 | 40.9 → 36.5 | 0.89 | 0.2% | 2859 / 2859 |
+| item6-glove_pcby-n_s0 | item | 0.99 | 6770 | 85.3 → 67.8 | 0.79 | 0.3% | 4402 / 4402 |
+
+**Time to recall, the bucketed stream over the heap** (`lw.py time`, both arms on one opened index, interleaved,
+1,000 queries a slot, calibration tolerance 20%, robust mean; per-pass range in brackets) [measured]:
+
+| index | kind | recall 0.9 | 0.95 | 0.99 | passes |
+|---|---|---|---|---|---|
+| LAION 1M, 1,000 rows (K 999) | image | 0.952 [0.88, 0.99] | 1.048 [0.99, 1.11] | 1.155 [1.00, 1.26] | 5 passes kept, 6 discarded |
+| LAION 1M, 1,000 rows (K 999) | text | 0.990 [0.94, 1.04] | 0.986 [0.89, 1.02] | 1.009 [1.00, 1.05] | 5 passes kept, 6 discarded |
+| the same, image, repeated | image | 0.974 [0.90, 1.12] | 0.941 [0.84, 1.00] | 0.964 [0.89, 1.04] | 5 passes kept, 1 discarded |
+| LAION 1M, 500 rows (K 1,999) | image | 1.034 [0.93, 1.12] | 1.005 [0.91, 1.14] | 1.003 [0.97, 1.04] | 5 passes kept, 2 discarded |
+| LAION 1M, 500 rows (K 1,999) | text | 0.982 [0.86, 1.05] | 0.995 [0.93, 1.05] | 1.002 [0.99, 1.03] | 5 passes kept, 2 discarded |
+| glove, 1,087 rows (K 1,089) | item | 1.004 [0.90, 1.11] | 1.028 [0.90, 1.16] | 0.975 [0.83, 1.09] | 5 passes kept, 3 discarded |
+
+Micro-benchmark (`stream_bench`, an ignored test; random keys, 400 repetitions): the bucketed stream takes 0.49–0.83
+of the heap's time at K 1,000 and 2,196, with 25 to 420 clusters taken and 0 to 3 re-keys.
+
+**Reading.**
+- The bucketed stream is exact. At K ≈ 1,000 (LAION 1,000 rows, glove) it is cheaper in its own cycles: 0.45–0.89 of
+  the heap's, saving 0.2–1.0% of a query. At K ≈ 2,000 (LAION 500 rows) it is about even (0.69–1.20).
+  The profiled runs there were disturbed: one image row has a 0.9-recall query slower than the 0.95 one.
+- The whole stream is 1–5% of a query, so no saving it can make shows in wall time on this machine. The per-pass
+  ranges are ±5–15%, and every time ratio but one has a range that contains 1.
+- The exception is LAION 1,000-row image at 0.99: 1.155 [1.00, 1.26], against counters that show the stream at
+  16 µs, down from 36 µs, in a 2–3 ms query. Repeated alone (5 passes kept): 0.974 / 0.941 / 0.964 at 0.9 / 0.95 / 0.99, so the 1.155 was noise. When the same index was profiled in sequence rather than
+  interleaved, the two arms moved by 0.85–1.04 between runs.
+- **Recommendation**: keep it, or drop it to keep the code simpler. It is exact, and its own cost is no higher than
+  the heap's, but it is not a measurable speed-up. At 4.82M the stream was 2–5% of a query under today's stop (§B),
+  so it would save at most about 1–2% there.
+- Two earlier versions are described in `NOTEBOOK.md`: a min-heap of the next m, then a sampled threshold. Both were
+  exact, and the second was slower than the heap in its counters (`out/v2sel_*`).
 
 ## Open
 

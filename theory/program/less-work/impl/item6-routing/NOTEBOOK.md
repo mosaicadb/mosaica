@@ -71,3 +71,16 @@
 - Every source change makes all indexes stale (fingerprint): each iteration meant rebuilding CLI and wheel and
   re-encoding the three 1M indexes from their fits (`reencode.sh`, ~25 min with the lock queue).
 - A background chain hit the 2-hour task limit during profiles (restarted with 500 queries, 2 passes).
+
+## 27 Nov, step 1 finished (after a container restart)
+
+- Build d4f11ac3414cbd44 (bucketed stream; commit 2e54fe5). `cargo test --release`: 144 passed, 18 ignored, + 4 CLI.
+- `time_stream.sh` (counts, exact, time) on LAION 1,000 and 500 rows finished on 26 Nov; glove re-run on 27 Nov
+  with this build. 5 passes kept everywhere (1-6 discarded, tolerance 20%). The LAION 1,000-row image 0.99 cell
+  (1.155 [1.00, 1.26]) was repeated alone: 0.964 [0.89, 1.04], so noise.
+- Stream counters (`run_prof.sh ... 0|512 500 2`, `sumstream.py` -> `out/step1_stream.md`): 0.45-0.89 of the heap's
+  cycles at K ~ 1,000; 0.69-1.20 at K ~ 2,000. The LAION 500-row image profile run was disturbed (0.9 slower than
+  0.95), treat its row as noise.
+- Deleted the 1M indexes (`item6-laion_pc1000_s0`, `item6-laion_pc500_s0`, `item6-glove_pcby-n_s0`) after the
+  timing, as the orchestrator asked. The 4.82M copy was deleted on 26 Nov. Counts caches and timings stay under
+  `/home/user/liminal-data/bench/`.
