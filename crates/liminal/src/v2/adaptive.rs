@@ -117,7 +117,7 @@ pub const SHARES: [u64; 4] = [1, 4, 16, 64];
 ///   cost per row entering them, the stored vectors of the rows they keep included (`q::RandGate`);
 /// - `sig_us`: one cluster's sigma (its r directions' products with the query);
 /// - `anc_us`: the search for the query's nearest anchor (the support table's and the cuts'), and `seed_us`: exact
-///   k-NN's seed at k = 10 after it (`q::seed2`); with the rest, the exact planner's prices in memory (`q::MemPrices`).
+///   k-NN's seed at k = 10 after it (`q::seed_rows`); with the rest, the exact planner's prices in memory (`q::MemPrices`).
 ///
 /// Every `row_us` is above 0, the others at least 0, all finite (`check`).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -139,10 +139,10 @@ pub struct Measured {
 }
 
 /// The constants the exact planner prices with when none were timed (`q::Plan::cost` None): measured on 1M
-/// BioCLIP-2 (1,000 clusters, 768 dimensions; AVX2, Zen 3), rounded. The planner compares paths of one query, so their
+/// BioCLIP-2 (1,000 clusters, 768 dimensions; one thread of a Ryzen 9 5900X, AVX2), rounded. The planner compares paths of one query, so their
 /// proportions matter more than their scale.
-pub const FIXED: Measured = Measured { dir_us: 0.55, row_us: [0.09, 0.11, 0.1, 0.075], cl_us: 3.8, cut_row_us: [0.0105, 0.033, 0.092, 0.21], cut_us: 1.7, grp_us: 35.0, sig_us: 1.0, rot_us: 26.0,
-                                       kcl_us: 4.2, kcut_row_us: [0.0044, 0.014, 0.033, 0.047], rcl_us: 8.2, rrow_us: 0.14, anc_us: 100.0, seed_us: 300.0 };
+pub const FIXED: Measured = Measured { dir_us: 0.45, row_us: [0.06, 0.066, 0.053, 0.039], cl_us: 2.24, cut_row_us: [0.0117, 0.033, 0.052, 0.128], cut_us: 1.42, grp_us: 29.0, sig_us: 0.84,
+                                       rot_us: 12.9, kcl_us: 2.79, kcut_row_us: [0.0044, 0.0172, 0.0208, 0.0398], rcl_us: 7.3, rrow_us: 0.076, anc_us: 216.0, seed_us: 280.0 };
 
 const NAMES: [&str; 23] = ["dir_us", "row_us_1", "row_us_4", "row_us_16", "row_us_64", "cl_us", "cut_row_us_1", "cut_row_us_4", "cut_row_us_16", "cut_row_us_64", "cut_us", "grp_us", "sig_us",
                            "rot_us", "kcl_us", "kcut_row_us_1", "kcut_row_us_4", "kcut_row_us_16", "kcut_row_us_64", "rcl_us", "rrow_us", "anc_us", "seed_us"];
@@ -534,7 +534,7 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
                 pa.anc_among(ix, Some(&among));
                 let a = us(t);
                 let t = Instant::now();
-                std::hint::black_box(seed2(ix, &pa, 10, vis, &mut Stats::new(nl)));
+                std::hint::black_box(seed_rows(ix, &pa, 10, vis, &mut Stats::new(nl)));
                 anc.push(a);
                 seed.push(a + us(t));
             }

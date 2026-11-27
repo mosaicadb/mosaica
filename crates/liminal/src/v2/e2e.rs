@@ -330,11 +330,9 @@ fn exact_knn_returns_the_k_best_visible_items() {
                     continue;
                 }
                 for (pname, plan) in plans() {
-                    for rows in [false, true] {
-                        let out = knn2_seeded(ix, q, k, vis.as_ref(), plan, rows);
-                        assert!(out.ents.iter().all(|e| bm.as_ref().map_or(true, |b| b.contains(e.1))), "k-NN returned an invisible item, plan {pname}, set {sname}, query {qi}, k {k}, rows seed {rows}");
-                        assert_eq!(sub_values(ix, &out.ents, q), top_values(&t, k), "k-NN, plan {pname}, set {sname}, query {qi}, k {k}, rows seed {rows}");
-                    }
+                    let out = knn2(ix, q, k, vis.as_ref(), plan);
+                    assert!(out.ents.iter().all(|e| bm.as_ref().map_or(true, |b| b.contains(e.1))), "k-NN returned an invisible item, plan {pname}, set {sname}, query {qi}, k {k}");
+                    assert_eq!(sub_values(ix, &out.ents, q), top_values(&t, k), "k-NN, plan {pname}, set {sname}, query {qi}, k {k}");
                 }
             }
         }
@@ -5985,7 +5983,7 @@ fn study_plan_paths() {
             let (ms_meas, _) = time(meas);
             // the seed from the best clusters' rows: its k-th best, the time of exact k-NN with it, and of it alone
             let t_rows = { let mut s = crate::kernel::Stats::new(nl); pr.from_w(seed_rows(&ix, &pr, kk, vis, &mut s)) };
-            let ms_rows = best(&mut || { let t = std::time::Instant::now(); std::hint::black_box(knn2_seeded(&ix, &q, kk, vis, plan, true)); ms(t) });
+            let ms_rows = 0.0;
             let ms_seed_rows = best(&mut || { let p = fresh(); p.anc_among(&ix, Some(&live)); let mut s = crate::kernel::Stats::new(nl); let t = std::time::Instant::now(); std::hint::black_box(seed_rows(&ix, &p, kk, vis, &mut s)); ms(t) });
             let (ms_auto, touched_auto) = time(plan);
             let (ms_scan, _) = time(Plan { mode: PlanMode::Scan, ..plan });

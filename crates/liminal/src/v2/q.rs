@@ -2728,7 +2728,7 @@ pub struct Costs {
     pub anc_us: f64,   // the search for the query's nearest anchor, per query
     pub dir_us: f64,   // a cluster scored directly from its visible rows, per cluster (beyond its rows at scan cost)
     pub cut_us: f64,   // cluster cut and sorted range, per cluster holding a visible item
-    pub seed_us: f64,  // exact k-NN's seed (`seed2`), the anchor search included, per query: 1.18-1.45 ms at k 10 and 100, the lower end
+    pub seed_us: f64,  // exact k-NN's seed from the levels (`seed2`, as with priced reads), the anchor search included, per query: 1.18-1.45 ms at k 10 and 100, the lower end
 }
 pub const COSTS: Costs = Costs { full_us: 0.19, item_us0: 0.0133, item_us1: 0.053, cl_us0: 2.67, cl_us1: 13.3, grp_us: 93.0, scan_us: 0.19, cscan_us: 0.18, anc_us: 430.0, dir_us: 1.08, cut_us: 2.45, seed_us: 1140.0 };
 impl Costs {
@@ -2857,7 +2857,7 @@ impl Plan {
         if ix.own_rows().is_some_and(|r| r.priced()) {
             f(&DiskPrices::new(ix, vis, *self))
         } else {
-            f(&MemPrices { ix, vis, m: self.cost.unwrap_or(super::adaptive::FIXED) })
+            f(&MemPrices::new(ix, vis, self.cost.unwrap_or(super::adaptive::FIXED)))
         }
     }
 }
@@ -2986,17 +2986,28 @@ impl Prices for DiskPrices<'_> {
 }
 
 /// The prices in memory, from measured constants (`adaptive::Measured`): each cluster's rows at its own visible share
-/// (`Measured::row_at_share`), the index path as the threshold query reads it (`Measured::index`), a group's setup
-/// with its rotations (the threshold query's randomised levels read them).
+/// (`Measured::row_at_share`), the index path as the threshold query reads it (`Measured::index`, its rows at the
+/// cluster's visible share), a group's setup with its rotations (the threshold query's randomised levels read them).
 pub(super) struct MemPrices<'a> {
     pub(super) ix: &'a Index2,
     pub(super) vis: Option<&'a Vis2>,
     pub(super) m: super::adaptive::Measured,
+    /// per cluster, a row read directly and a candidate on the index path at its visible share, found on first use
+    at_share: OnceLock<Vec<(f64, f64)>>,
 }
 
-impl MemPrices<'_> {
+impl<'a> MemPrices<'a> {
+    pub(super) fn new(ix: &'a Index2, vis: Option<&'a Vis2>, m: super::adaptive::Measured) -> MemPrices<'a> {
+        MemPrices { ix, vis, m, at_share: OnceLock::new() }
+    }
     fn rows(&self, ci: usize) -> usize {
         self.ix.cl[ci].r1 - self.ix.cl[ci].r0
+    }
+    fn at_share(&self, ci: usize) -> (f64, f64) {
+        self.at_share.get_or_init(|| (0..self.ix.k()).map(|c| {
+            let (nv, rows) = (self.nv(c), self.rows(c));
+            (super::adaptive::Measured::row_at_share(&self.m.row_us, nv, rows), super::adaptive::Measured::row_at_share(&self.m.cut_row_us, nv, rows))
+        }).collect())[ci]
     }
 }
 
@@ -3005,7 +3016,7 @@ impl Prices for MemPrices<'_> {
         self.vis.map_or(self.rows(ci), |v| v.cl_cnt[ci] as usize)
     }
     fn row(&self, ci: usize) -> f64 {
-        super::adaptive::Measured::row_at_share(&self.m.row_us, self.nv(ci), self.rows(ci))
+        self.at_share(ci).0
     }
     fn row_range(&self) -> (f64, f64) {
         self.m.row_us.iter().fold((f64::INFINITY, 0f64), |(lo, hi), &r| (lo.min(r), hi.max(r)))
@@ -3023,7 +3034,7 @@ impl Prices for MemPrices<'_> {
         self.m.seed_us
     }
     fn index(&self, ci: usize, nc: usize, _d: f64) -> f64 {
-        self.m.index(nc, self.nv(ci), self.rows(ci)) - self.m.cut_us
+        if nc == 0 { 0.0 } else { self.m.cl_us + self.at_share(ci).1 * nc as f64 }
     }
     fn full(&self, ci: usize, nc: usize, _span: usize) -> f64 {
         if nc == 0 { 0.0 } else { self.m.dir_us + self.row(ci) * nc as f64 }
@@ -4372,7 +4383,7 @@ pub fn seed2(ix: &Index2, pr: &Prep2, kk: usize, vis: Option<&Vis2>, st: &mut St
 
 
 /// The rows `seed_rows` scores at least: the visible rows of whole clusters, taken until this many (or 4 k) are read.
-pub const SEED_ROWS: usize = 256;
+pub const SEED_ROWS: usize = 1024;
 
 /// A first k-th best score from stored vectors: the visible rows of the clusters of largest q.m / |m| (the anchor
 /// search's ranking, among the 64 largest), whole clusters until `SEED_ROWS` or 4 k rows are read, scored in f32; the
@@ -4847,13 +4858,8 @@ impl<'a> KnnReader<'a> {
 /// Exact k-NN. The planner may send the query to a scan of the visible set (every row without one) before anything
 /// else (`Plan::scan_first`), or after the seed (`plan2` at the seed's k-th score); otherwise the threshold query at
 /// the seed's k-th score runs as planned and the selection refines the survivors' intervals until the k best are
-/// certain.
+/// certain. The seed is `seed_rows` with the stored vectors in memory, else `seed2`.
 pub fn knn2(ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, plan: Plan) -> KnnOut2 {
-    knn2_seeded(ix, q, kk, vis, plan, false)
-}
-
-/// `knn2` with its seed from the best clusters' rows (`seed_rows`) when `rows`, else from `seed2`.
-pub fn knn2_seeded(ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, plan: Plan, rows: bool) -> KnnOut2 {
     let tm = Timer::new();
     let nl = ix.meta.nl();
     let stored = matches!(ix.full, Full2::Real { .. });
@@ -4869,7 +4875,9 @@ pub fn knn2_seeded(ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, plan: 
     }
     let pr = prep2(ix, q).unit();
     let mut st = Stats::new(nl);
-    let tau1 = if rows { seed_rows(ix, &pr, kk, vis, &mut st) } else { seed2(ix, &pr, kk, vis, &mut st) };
+    // the seed from stored vectors in memory; from the levels where there are none, or where their reads are priced
+    let rows_seed = stored && !ix.own_rows().is_some_and(|r| r.priced());
+    let tau1 = if rows_seed { seed_rows(ix, &pr, kk, vis, &mut st) } else { seed2(ix, &pr, kk, vis, &mut st) };
     let t_seed = tm.ms();
     let o = Opts2 { vis, verify: false, want_iv: true, plan };
     let sw = match plan2(ix, &pr, tau1, &o) {
