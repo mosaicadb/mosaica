@@ -6104,7 +6104,7 @@ fn the_one_price_calibration_delivers() {
     }
 }
 
-/// Item 7's timing arms (`opts::CUT_AGAIN`, `RCP_OFF`, `CAND_ALLOC`: the reader before its patches) change no answer: approximate
+/// Item 7's timing arms (`opts::CUT_AGAIN`, `CAND_ALLOC`: the reader before its patches) change no answer: approximate
 /// k-NN at today's stop and at the one-price stop, the approximate threshold query, and the exact k-NN and threshold
 /// queries return the same as without them (with the cheap opening too), with and without a visible set, under
 /// constants that send clusters to the index path; and the index path is taken.
@@ -6112,7 +6112,7 @@ fn the_one_price_calibration_delivers() {
 fn item7_timing_arms_keep_the_answers() {
     let f = fixture();
     let ix = &f.ix;
-    let arms = [opts::CUT_AGAIN, opts::RCP_OFF, opts::CAND_ALLOC, opts::CUT_AGAIN | opts::RCP_OFF | opts::CAND_ALLOC];
+    let arms = [opts::CUT_AGAIN, opts::CAND_ALLOC, opts::CUT_AGAIN | opts::CAND_ALLOC];
     let op = oneprice::OnePrice::default();
     let mut index_reads = 0;
     for (aname, ad) in adaptives(ix) {

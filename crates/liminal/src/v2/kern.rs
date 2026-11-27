@@ -1152,10 +1152,9 @@ unsafe fn reduce8<const MAX: bool>(x: &[__m256; 8]) -> __m256 {
 /// The cluster's level tables from the group's f32 tables and the centre's stored ones, with `step` (the integer
 /// deterministic levels) or a step per part. Writes the same LevelLut as build_lut. Each unit is shifted by mu_u, the
 /// smallest of its computed values, so its entries run from 0. The units' extremes are reduced eight at a time; the
-/// tables equal combine_lut_unitwise's. `div`: the error terms divided by the step, as before item 7's reciprocal (the
-/// timing arm `opts::RCP_OFF`; the same tables, the bounds within 2^-52 relative).
+/// tables equal combine_lut_unitwise's.
 #[target_feature(enable = "avx2,fma")]
-pub unsafe fn combine_lut(gt: &GTab, ct: &CTab, lp: &LevelPlan, alpha: f32, step: Option<f32>, div: bool, out: &mut LevelLut) {
+pub unsafe fn combine_lut(gt: &GTab, ct: &CTab, lp: &LevelPlan, alpha: f32, step: Option<f32>, out: &mut LevelLut) {
     lut_room(lp, out);
     // the units' extremes, eight at a time, a part at a time (on the stack unless a part is long: then in the
     // table's own scratch, kept with its storage)
@@ -1174,11 +1173,7 @@ pub unsafe fn combine_lut(gt: &GTab, ct: &CTab, lp: &LevelPlan, alpha: f32, step
     for (p, part) in lp.parts.iter().enumerate() {
         let nu = part.units();
         let rmax = part_ext(gt, ct, u0, nu, _mm256_set1_ps(alpha * ct.step[p]), los, his);
-        if div {
-            part_quant::<true>(gt, ct, p, part.j, u0, g0, nu, alpha, step, rmax, los, his, out);
-        } else {
-            part_quant::<false>(gt, ct, p, part.j, u0, g0, nu, alpha, step, rmax, los, his, out);
-        }
+        part_quant(gt, ct, p, part.j, u0, g0, nu, alpha, step, rmax, los, his, out);
         g0 += nu / 4;
         u0 += nu;
     }
@@ -1191,8 +1186,8 @@ pub unsafe fn combine_lut(gt: &GTab, ct: &CTab, lp: &LevelPlan, alpha: f32, step
 /// (Proposition C5), whose rounding, 2^-23 P^g_max with P^g_max = |off| + step sum_u theta_max_u, is added to that
 /// part's bound here; the cluster's share, 3 2^-24 |alpha| A_P, is added by the reader.
 #[target_feature(enable = "avx2,fma")]
-pub unsafe fn group_lut(gt: &GTab, ct: &CTab, lp: &LevelPlan, step: Option<f32>, div: bool, out: &mut LevelLut) {
-    combine_lut(gt, ct, lp, 0.0, step, div, out);
+pub unsafe fn group_lut(gt: &GTab, ct: &CTab, lp: &LevelPlan, step: Option<f32>, out: &mut LevelLut) {
+    combine_lut(gt, ct, lp, 0.0, step, out);
     for pl in out.parts.iter_mut().filter(|p| p.j.is_some()) {
         let mut tsum = 0f64;
         for gu in pl.g0..pl.g0 + pl.groups {
@@ -1222,17 +1217,12 @@ pub unsafe fn group_sigma(gts: &[&GTab], cts: &[CTab], levels: &[LevelPlan]) -> 
 /// combine_lut on the integer deterministic levels' common `step`, with every unit's extremes given in unit order
 /// (`det_ext`, which finds them as combine_lut does): its second pass alone, the same tables.
 #[target_feature(enable = "avx2,fma")]
-pub unsafe fn combine_lut_ext(gt: &GTab, ct: &CTab, lp: &LevelPlan, alpha: f32, step: f32, los: &[f32], his: &[f32], div: bool, out: &mut LevelLut) {
+pub unsafe fn combine_lut_ext(gt: &GTab, ct: &CTab, lp: &LevelPlan, alpha: f32, step: f32, los: &[f32], his: &[f32], out: &mut LevelLut) {
     lut_room(lp, out);
     let (mut g0, mut u0) = (0, 0);
     for (p, part) in lp.parts.iter().enumerate() {
         let nu = part.units();
-        let (l, h) = (&los[u0..u0 + nu], &his[u0..u0 + nu]);
-        if div {
-            part_quant::<true>(gt, ct, p, part.j, u0, g0, nu, alpha, Some(step), 0.0, l, h, out);
-        } else {
-            part_quant::<false>(gt, ct, p, part.j, u0, g0, nu, alpha, Some(step), 0.0, l, h, out);
-        }
+        part_quant(gt, ct, p, part.j, u0, g0, nu, alpha, Some(step), 0.0, &los[u0..u0 + nu], &his[u0..u0 + nu], out);
         g0 += nu / 4;
         u0 += nu;
     }
@@ -1309,11 +1299,11 @@ unsafe fn part_ext(gt: &GTab, ct: &CTab, u0: usize, nu: usize, am: __m256, los: 
 
 /// combine_lut's second pass over part p (units u0..u0 + nu, groups from g0, its units' extremes in los/his[0..nu]
 /// and the largest range `rmax`, read without a common `step`): the part's tables, offset, step and error bound. The
-/// error terms' x / sc are x (1 / sc) (`DIV`: divided, as before item 7): within 2^-52 relative of the quotient, which
-/// qsum's 1e-6 margin and ey's 4 U32 factor absorb, so both stay upper bounds; the tables use the f32 1 / sc as before.
+/// error terms' x / sc are x (1 / sc) (item 7): within 2^-52 relative of the quotient, which qsum's 1e-6 margin and
+/// ey's 4 U32 factor absorb, so both stay upper bounds; the tables use the f32 1 / sc as before.
 #[inline(always)]
 #[allow(clippy::too_many_arguments)]
-unsafe fn part_quant<const DIV: bool>(gt: &GTab, ct: &CTab, p: usize, j: Option<usize>, u0: usize, g0: usize, nu: usize, alpha: f32, step: Option<f32>, rmax: f32, los: &[f32], his: &[f32], out: &mut LevelLut) {
+unsafe fn part_quant(gt: &GTab, ct: &CTab, p: usize, j: Option<usize>, u0: usize, g0: usize, nu: usize, alpha: f32, step: Option<f32>, rmax: f32, los: &[f32], his: &[f32], out: &mut LevelLut) {
     debug_assert!(nu % 4 == 0);
     let sm = ct.step[p];
     let am = _mm256_set1_ps(alpha * sm);
@@ -1328,8 +1318,7 @@ unsafe fn part_quant<const DIV: bool>(gt: &GTab, ct: &CTab, p: usize, j: Option<
     // each unit's terms of the error bound (and of qsum), four units at a time (a part has a multiple of 4 units,
     // `Part::pack`) with the f64 operations of `combine_lut_unitwise`'s scalar form, summed in unit order
     let (mut eyt, mut qst) = ([0f64; 4], [0f64; 4]);
-    let (vasm, vsc, c4, c3, q6, one) = (_mm256_set1_pd(asm), _mm256_set1_pd(sc as f64), _mm256_set1_pd(4.0 * U32), _mm256_set1_pd(3.0 * U32 * 65536.0), _mm256_set1_pd(1.0 + 1e-6), _mm256_set1_pd(1.0));
-    let vinv = _mm256_set1_pd(1.0 / sc as f64);
+    let (vasm, vinv, c4, c3, q6, one) = (_mm256_set1_pd(asm), _mm256_set1_pd(1.0 / sc as f64), _mm256_set1_pd(4.0 * U32), _mm256_set1_pd(3.0 * U32 * 65536.0), _mm256_set1_pd(1.0 + 1e-6), _mm256_set1_pd(1.0));
     let absf = _mm_castsi128_ps(_mm_set1_epi32(0x7fff_ffff));
     for k in 0..nu {
         let u = u0 + k;
@@ -1348,13 +1337,10 @@ unsafe fn part_quant<const DIV: bool>(gt: &GTab, ct: &CTab, p: usize, j: Option<
             let gm = _mm_max_ps(_mm_and_ps(_mm_loadu_ps(gt.tmin.as_ptr().add(u)), absf), _mm_and_ps(_mm_loadu_ps(gt.tmax.as_ptr().add(u)), absf));
             let cm = _mm256_cvtepi32_pd(_mm_cvtepu16_epi32(_mm_loadl_epi64(ct.tmax.as_ptr().add(u) as *const _)));
             let lm = _mm_max_ps(_mm_and_ps(l4, absf), _mm_and_ps(h4, absf));
-            let m = _mm256_add_pd(_mm256_add_pd(_mm256_cvtps_pd(gm), _mm256_mul_pd(vasm, cm)), _mm256_cvtps_pd(lm));
-            let mag = if DIV { _mm256_div_pd(m, vsc) } else { _mm256_mul_pd(m, vinv) };
+            let mag = _mm256_mul_pd(_mm256_add_pd(_mm256_add_pd(_mm256_cvtps_pd(gm), _mm256_mul_pd(vasm, cm)), _mm256_cvtps_pd(lm)), vinv);
             _mm256_storeu_pd(eyt.as_mut_ptr(), _mm256_add_pd(_mm256_mul_pd(c4, mag), c3));
             if step.is_some() {
-                let r = _mm256_cvtps_pd(_mm_sub_ps(h4, l4));
-                let r = if DIV { _mm256_div_pd(r, vsc) } else { _mm256_mul_pd(r, vinv) };
-                let q = _mm256_add_pd(_mm256_ceil_pd(_mm256_mul_pd(r, q6)), one);
+                let q = _mm256_add_pd(_mm256_ceil_pd(_mm256_mul_pd(_mm256_mul_pd(_mm256_cvtps_pd(_mm_sub_ps(h4, l4)), vinv), q6)), one);
                 _mm256_storeu_pd(qst.as_mut_ptr(), q);
             }
         }
@@ -1860,19 +1846,12 @@ mod tests {
             let (_, rmax) = unsafe { det_ext(&[&gt], std::slice::from_ref(&ct), std::slice::from_ref(&lp), alpha, &mut lo, &mut hi) };
             for step in [None, Some((rmax / 60000.0 * (1.0 + rnd())) as f32)] {
                 let mut lut = LevelLut::default();
-                unsafe { combine_lut(&gt, &ct, &lp, alpha, step, false, &mut lut) };
+                unsafe { combine_lut(&gt, &ct, &lp, alpha, step, &mut lut) };
                 let mut lr = LevelLut::default();
                 unsafe { combine_lut_unitwise(&gt, &ct, &lp, alpha, step, &mut lr) };
                 assert!(lut.hi == lr.hi && lut.lo == lr.lo && lut.qsum == lr.qsum);
                 for (a, b) in lut.parts.iter().zip(&lr.parts) {
                     assert!(a.off == b.off && a.scale == b.scale && a.err == b.err && a.g0 == b.g0);
-                }
-                // the error terms divided by the step (`opts::RCP_OFF`): the same tables, the bounds within rounding
-                let mut ld = LevelLut::default();
-                unsafe { combine_lut(&gt, &ct, &lp, alpha, step, true, &mut ld) };
-                assert!(lut.hi == ld.hi && lut.lo == ld.lo && (lut.qsum - ld.qsum).abs() <= lp.units as f64);
-                for (a, b) in lut.parts.iter().zip(&ld.parts) {
-                    assert!(a.off == b.off && a.scale == b.scale && a.g0 == b.g0 && (a.err - b.err).abs() <= 1e-6 * b.err);
                 }
                 for _ in 0..20 {
                     let codes: Vec<u8> = (0..units).map(|_| (rnd() * 16.0) as u8 & 15).collect();
@@ -1893,58 +1872,6 @@ mod tests {
                     }
                 }
             }
-        }
-    }
-
-    /// Timing only (`cargo test --release -p liminal-index --lib combine_lut_speed -- --ignored --nocapture`, pinned):
-    /// combine_lut's cycles a unit with the error terms multiplied by 1 / step (item 7) and divided by it (`div`), on a
-    /// step per part and on a common step, alternating the two in rounds; the medians over rounds.
-    #[test]
-    #[ignore]
-    fn combine_lut_speed() {
-        let mut x = 0x2545F4914F6CDD1Du64;
-        let mut rnd = || {
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            (x >> 11) as f64 / (1u64 << 53) as f64
-        };
-        let mut et = ExpTab::default();
-        let n: usize = std::env::var("N").map(|v| v.parse().unwrap()).unwrap_or(256);
-        let mk = |j: Option<usize>, nb: u8, et: &mut ExpTab, r: &mut dyn FnMut() -> f64| {
-            let fields: Vec<Field> = (0..n).map(|c| Field { widx: c as u16, nb, unit: 0, off: 0, kind: FK::Rand { d: 0 }, eid: 0 }).collect();
-            let vals: Vec<[f32; 16]> = (0..n).map(|_| core::array::from_fn(|k| if k < 1 << nb { (r() * 4.0 - 2.0) as f32 } else { 0.0 })).collect();
-            Part::pack(j, fields, vals, et)
-        };
-        let parts = vec![mk(None, 2, &mut et, &mut rnd), mk(Some(1), 1, &mut et, &mut rnd)];
-        let units = parts.iter().map(|p| p.units()).sum::<usize>();
-        let lp = LevelPlan { parts, units, srows: 0 };
-        let wq: Vec<f32> = (0..n).map(|_| (rnd() * 2.0 - 1.0) as f32).collect();
-        let wm: Vec<f32> = (0..n).map(|_| (rnd() * 2.0 - 1.0) as f32).collect();
-        let gt = unsafe { group_tab(&wq, &lp, &et) };
-        let ct = centre_tab(&wm, &lp, &et);
-        let (mut lo, mut hi) = (vec![0f32; units + 8], vec![0f32; units + 8]);
-        let (_, rmax) = unsafe { det_ext(&[&gt], std::slice::from_ref(&ct), std::slice::from_ref(&lp), 0.7, &mut lo, &mut hi) };
-        let reps = 20_000;
-        let mut lut = LevelLut::default();
-        for step in [None, Some((rmax / 60000.0) as f32)] {
-            let mut cyc = [Vec::new(), Vec::new()];
-            for round in 0..21 {
-                for k in 0..2 {
-                    let div = (k + round) % 2 == 1;
-                    let c0 = unsafe { core::arch::x86_64::_rdtsc() };
-                    for _ in 0..reps {
-                        unsafe { combine_lut(&gt, &ct, &lp, 0.7, step, div, &mut lut) };
-                        std::hint::black_box(&lut);
-                    }
-                    cyc[div as usize].push((unsafe { core::arch::x86_64::_rdtsc() } - c0) as f64 / (reps * units) as f64);
-                }
-            }
-            for c in cyc.iter_mut() {
-                c.sort_by(|a, b| a.total_cmp(b));
-            }
-            println!("combine_lut, {units} units, step {step:?}: 1 / step {:.2} cycles a unit, divided {:.2} (medians of 21 rounds; ratio {:.3})",
-                     cyc[0][10], cyc[1][10], cyc[0][10] / cyc[1][10]);
         }
     }
 
@@ -2003,8 +1930,8 @@ mod tests {
             for ((gt, ct), lp) in gts.iter().zip(&cts).zip(&lps) {
                 let (mut a, mut b) = (LevelLut::default(), LevelLut::default());
                 unsafe {
-                    combine_lut(gt, ct, lp, alpha, Some(step), false, &mut a);
-                    combine_lut_ext(gt, ct, lp, alpha, step, &lo[base..], &hi[base..], false, &mut b);
+                    combine_lut(gt, ct, lp, alpha, Some(step), &mut a);
+                    combine_lut_ext(gt, ct, lp, alpha, step, &lo[base..], &hi[base..], &mut b);
                 }
                 assert!(a.hi == b.hi && a.lo == b.lo && a.qsum.to_bits() == b.qsum.to_bits(), "trial {trial}: the tables of the level from {base}");
                 for (pa, pb) in a.parts.iter().zip(&b.parts) {
@@ -2087,8 +2014,8 @@ mod tests {
             for step in [None, Some(sg)] {
                 let (mut a, mut b) = (LevelLut::default(), LevelLut::default());
                 unsafe {
-                    group_lut(&gt, &ct, &lp, step, false, &mut a);
-                    group_lut(&gt, &ct2, &lp, step, false, &mut b);
+                    group_lut(&gt, &ct, &lp, step, &mut a);
+                    group_lut(&gt, &ct2, &lp, step, &mut b);
                 }
                 assert!(a.hi == b.hi && a.lo == b.lo && a.qsum.to_bits() == b.qsum.to_bits(), "trial {trial} step {step:?}: the group's tables depend on the centre's");
                 for (pa, pb) in a.parts.iter().zip(&b.parts) {

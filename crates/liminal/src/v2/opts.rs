@@ -18,7 +18,6 @@
 //! | 3   | [`ROUTING_LEVEL`]  | 6  | a stored routing level over the centres                                  |
 //! | 9   | [`HEAP_STREAM`]    | 6  | approximate k-NN's stream as the max-heap of every key it was before item 6 (`adaptive::HeapStream`), a timing arm only: the same order as the default `adaptive::TopStream` |
 //! | 8   | [`MEASURE_SHARE`]  | 3  | item 3's sharing alone: as `MEASURE_PRICED` but with today's timed constants (`adaptive::Measured::shared`); overrides bit 0 |
-//! | 10  | [`RCP_OFF`]        | 7  | a timing arm only: a cluster's level tables (`kern::combine_lut`) divide their error terms by the step, as before item 7's reciprocal; the same tables and answers |
 //! | 11  | [`CUT_AGAIN`]      | 7  | a timing arm only: an index-path read finds its centre score and sorted range again rather than take the path choice's (approximate k-NN's `q::KnnReader::visit`, the approximate threshold's probe); the same answers |
 //! | 12  | [`CAND_ALLOC`]     | 7  | a timing arm only: approximate k-NN's index-path read allocates its candidate list afresh rather than reuse the reader's (`q::KnnReader::visit`); the same answers |
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -42,8 +41,6 @@ pub const MEASURE_SHARE: u64 = 1 << 8;
 /// Item 6, a timing arm: the k-NN stream as today's heap over every key (same order as the default).
 pub const HEAP_STREAM: u64 = 1 << 9;
 
-/// Item 7 (`05-reciprocal-step`), a timing arm: the level tables' error terms divided by the step (the same answers).
-pub const RCP_OFF: u64 = 1 << 10;
 /// Item 7 (`01-reuse-sorted-range`), a timing arm: each index-path read finds its sorted range again (the same answers).
 pub const CUT_AGAIN: u64 = 1 << 11;
 /// Item 7 (`04-candidate-buffer`), a timing arm: each index-path read allocates its candidate list (the same answers).
@@ -92,7 +89,7 @@ mod tests {
     #[test]
     fn bits_distinct() {
         use super::*;
-        let all = [MEASURE_PRICED, ONE_PRICE_OFF, CHEAP_OPEN, ROUTING_LEVEL, MEASURE_SHARE, HEAP_STREAM, CUT_AGAIN, RCP_OFF, CAND_ALLOC];
+        let all = [MEASURE_PRICED, ONE_PRICE_OFF, CHEAP_OPEN, ROUTING_LEVEL, MEASURE_SHARE, HEAP_STREAM, CUT_AGAIN, CAND_ALLOC];
         assert_eq!(all.iter().fold(0, |a, b| a | b).count_ones() as usize, all.len());
     }
 }

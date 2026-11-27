@@ -2133,8 +2133,6 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         let tt = tick();
         st.cyc[P_LVSETUP] += tt - tl1;
         let step = if intm && l < ndl { Some(cq.int.as_ref().unwrap().sigma) } else { None };
-        // the tables' error terms divided by the step (the timing arm `opts::RCP_OFF`) rather than multiplied by 1 / step
-        let div = pr.opts & super::opts::RCP_OFF != 0;
         let lut: &LevelLut = if cq.cheap {
             // the group's tables, quantised once per (query, group, level) and kind of step (`GQ2::clut`), at
             // alpha = 0: what they read of the centre's table they are given is multiplied by 0 (Proposition C2)
@@ -2142,7 +2140,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 let tg = tick();
                 let gt = gq.gtab[l].get_or_init(|| group_tab(w, lp, &ix.etab));
                 let mut lut = LevelLut::default();
-                group_lut(gt, &ix.ctab[ci][l], lp, step, div, &mut lut);
+                group_lut(gt, &ix.ctab[ci][l], lp, step, &mut lut);
                 st.cyc2[Q_GLUT] += tick() - tg;
                 st.cyc2[Q_NGLUT] += 1;
                 lut
@@ -2160,9 +2158,9 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                         // the integer levels' units' extremes, found when the step was
                         (Some(s), Some(x)) => {
                             let u0: usize = gp.levels[..l].iter().map(|lp| lp.units).sum();
-                            combine_lut_ext(gt, &ix.ctab[ci][l], lp, cq.alr, s, &x.lo[u0..], &x.hi[u0..], div, &mut lut);
+                            combine_lut_ext(gt, &ix.ctab[ci][l], lp, cq.alr, s, &x.lo[u0..], &x.hi[u0..], &mut lut);
                         }
-                        _ => combine_lut(gt, &ix.ctab[ci][l], lp, cq.alr, step, div, &mut lut),
+                        _ => combine_lut(gt, &ix.ctab[ci][l], lp, cq.alr, step, &mut lut),
                     }
                 } else {
                     build_lut(&cq.w, lp, &ix.etab, step, &mut lut);

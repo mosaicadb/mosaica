@@ -225,14 +225,14 @@ fn tables_bench(ix: &liminal::v2::Index2, qpath: &str, hz: f64) {
         let cq_t = t(c0) as f64 / cls.len() as f64;
         let c0 = now();
         for (&ci, &alpha) in cls.iter().zip(&alphas) {
-            unsafe { combine_lut(&gt, &ix.ctab[ci][l], lp, alpha, None, false, &mut lut) };
+            unsafe { combine_lut(&gt, &ix.ctab[ci][l], lp, alpha, None, &mut lut) };
         }
         let cold = t(c0) as f64 / cls.len() as f64 + cq_t;
         let ci = cls[0];
         let alpha = cluster_q2w(ix, ci, gq, &pr, pr.qm(ix, ci), false).alr;
         let c0 = now();
         for _ in 0..reps {
-            unsafe { combine_lut(&gt, &ix.ctab[ci][l], lp, alpha, None, false, &mut lut) };
+            unsafe { combine_lut(&gt, &ix.ctab[ci][l], lp, alpha, None, &mut lut) };
         }
         let hot = t(c0) as f64 / reps as f64;
         let u = lp.units as f64;
