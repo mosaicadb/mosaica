@@ -93,9 +93,9 @@ fn priced() -> Vec<(&'static str, Plan)> {
     let at = |cost| Plan { cost: Some(cost), ..Plan::default() };
     vec![
         ("index path cheap", at(adaptive::Measured { anc_us: 0.0, seed_us: 0.0, ..cheap_index(m) })),
-        ("index path dear", at(adaptive::Measured { cl_us: 1e6, anc_us: 0.0, seed_us: 0.0, cut_us: 1e-4, ..m })),
-        ("cuts dear", at(adaptive::Measured { cut_us: 1e6, ..m })),
-        ("rows at par", at(adaptive::Measured { row_us: [0.1; 4], dir_us: 0.0, cut_us: 1.2, cl_us: 1.0, cut_row_us: [0.01; 4], grp_us: 0.0, rot_us: 0.0, anc_us: 0.0, seed_us: 0.0, ..m })),
+        ("index path dear", at(adaptive::Measured { xcl_us: 1e6, anc_us: 0.0, seed_us: 0.0, xcut_us: 1e-4, ..m })),
+        ("cuts dear", at(adaptive::Measured { xcut_us: 1e6, ..m })),
+        ("rows at par", at(adaptive::Measured { row_us: [0.1; 4], crow_us: 0.1, dir_us: 0.0, xcut_us: 1.2, xcl_us: 1.0, xcut_row_us: [0.01; 4], grp_us: 0.0, rot_us: 0.0, anc_us: 0.0, seed_us: 0.0, ..m })),
     ]
 }
 
@@ -1832,7 +1832,7 @@ fn a_small_compacted_index_scans() {
 fn priced_scan_first_at_its_boundaries() {
     let f = fixture();
     let ix = &f.ix;
-    let m = adaptive::Measured { row_us: [0.125; 4], dir_us: 0.0, cut_us: 0.5, anc_us: 2.0, seed_us: 3.0, ..fixed_costs() };
+    let m = adaptive::Measured { row_us: [0.125; 4], crow_us: 0.125, dir_us: 0.0, xcut_us: 0.5, anc_us: 2.0, seed_us: 3.0, ..fixed_costs() };
     let plan = Plan { cost: Some(m), ..Plan::default() };
     assert!((0..16).all(|ci| ix.cl[ci].r1 - ix.cl[ci].r0 >= 13));
     let set = |extra: usize| -> Vis2 {
@@ -3544,7 +3544,7 @@ fn rotations_when_first_read_change_nothing() {
 
 /// `m` with the index path and its groups cheap.
 fn cheap_index(m: adaptive::Measured) -> adaptive::Measured {
-    adaptive::Measured { cl_us: 0.01, cut_row_us: [1e-4; 4], cut_us: 1e-4, grp_us: 0.01, rot_us: 0.0, kcl_us: 0.01, kcut_row_us: [1e-4; 4], rcl_us: 0.0, rrow_us: 0.0, ..m }
+    adaptive::Measured { cl_us: 0.01, cut_row_us: [1e-4; 4], cut_us: 1e-4, grp_us: 0.01, rot_us: 0.0, kcl_us: 0.01, kcut_row_us: [1e-4; 4], rcl_us: 0.0, rrow_us: 0.0, xcut_us: 1e-4, xcl_us: 0.01, xcut_row_us: [1e-4; 4], ..m }
 }
 
 // ---------------- the score's definition, and checks that hold on any fixture ----------------
@@ -6038,6 +6038,15 @@ fn study_planner_overhead() {
             }
             nv <= lim + 6000
         });
-        eprintln!("{filt}: k-NN {knn_us:.2} us (scans first {knn_scan}), threshold {thr_us:.2} us (scans first {thr_scan}), the rule in rows {old_us:.2} us (scans first {old_scan})");
+        // the scan of the set, three times back to back, per row: the first and the fastest of the others
+        let q: Vec<f32> = ix.full_row_f16(0).iter().map(|&h| crate::util::f16_to_f32(h)).collect();
+        let pr = prep2(&ix, &q);
+        let mut ts = Vec::new();
+        for _ in 0..3 {
+            let t = std::time::Instant::now();
+            std::hint::black_box(scan_knn(&ix, &pr.q16, &pr.q32, pr.qn, 10, Some(&vis)));
+            ts.push(t.elapsed().as_secs_f64() * 1e6 / vis.rows.len() as f64);
+        }
+        eprintln!("{filt}: k-NN {knn_us:.2} us (scans first {knn_scan}), threshold {thr_us:.2} us (scans first {thr_scan}), the rule in rows {old_us:.2} us (scans first {old_scan}); scan per row {:.4} us cold, {:.4} us again", ts[0], ts[1].min(ts[2]));
     }
 }
