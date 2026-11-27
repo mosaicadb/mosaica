@@ -2385,7 +2385,7 @@ fn create_makes_the_index_the_steps_by_hand_make() {
 /// Constants for the approximate queries that do not depend on the machine (in the proportions LAION's measured ones
 /// have), for tests that compare runs.
 fn fixed_costs() -> adaptive::Measured {
-    adaptive::Measured { dir_us: 1.2, row_us: [0.047, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.014, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.3, rot_us: 0.0, kcl_us: 15.0, kcut_row_us: [0.014, 0.03, 0.05, 0.08], rcl_us: 10.0, rrow_us: 1.0, anc_us: 50.0, seed_us: 150.0 }
+    adaptive::Measured { dir_us: 1.2, row_us: [0.047, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.014, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.3, rot_us: 0.0, kcl_us: 15.0, kcut_row_us: [0.014, 0.03, 0.05, 0.08], rcl_us: 10.0, rrow_us: 1.0, anc_us: 50.0, seed_us: 150.0, xcut_us: 0.5, xcl_us: 15.0, xcut_row_us: [0.014, 0.03, 0.05, 0.08], crow_us: 0.04 }
 }
 
 /// The approximate queries on `ix` with the constants timed on it, with `fixed_costs`, and with constants under which
@@ -3131,7 +3131,7 @@ fn the_approximate_queries_run_on_a_norm_sorted_index() {
 fn measured_constants_are_cached_and_read_again() {
     let f = fixture();
     let m = adaptive::measure(&f.ix).unwrap();
-    assert!(m.to_kv().lines().count() == 23 && adaptive::Measured::from_kv(&m.to_kv()).unwrap() == m);
+    assert!(m.to_kv().lines().count() == 30 && adaptive::Measured::from_kv(&m.to_kv()).unwrap() == m);
     assert!(m.check().is_ok(), "{m:?}");
     let d = tmp_dir("measured");
     let path = d.join(adaptive::COMPUTE_CACHE);

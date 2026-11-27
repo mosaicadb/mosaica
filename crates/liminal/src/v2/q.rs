@@ -2992,12 +2992,16 @@ impl Prices for DiskPrices<'_> {
 }
 
 /// The prices in memory, from measured constants (`adaptive::Measured`): each cluster's rows at its own visible share
-/// (`Measured::row_at_share`), the index path as the threshold query reads it (`Measured::index`, its rows at the
-/// cluster's visible share), a group's setup with its rotations (the threshold query's randomised levels read them).
+/// (`Measured::row_at_share`), or from the cache where the visible set fits in it (`crow_us`); the cut and the index
+/// path as the exact query makes them (`xcut_us`, `xcl_us` and `xcut_row_us` at the cluster's visible share); a group's
+/// setup with its rotations (the threshold query's randomised levels read them).
 pub(super) struct MemPrices<'a> {
     pub(super) ix: &'a Index2,
     pub(super) vis: Option<&'a Vis2>,
     pub(super) m: super::adaptive::Measured,
+    /// whether the visible rows' stored vectors fit in half the last-level cache (`cache_bytes`), where a query's reads
+    /// of them find them from the earlier queries on the set: priced at `crow_us`
+    cached: bool,
     /// per cluster holding a visible row, a row read directly and a candidate on the index path at its visible share,
     /// found on first use
     at_share: OnceLock<Vec<(f64, f64)>>,
@@ -3005,7 +3009,8 @@ pub(super) struct MemPrices<'a> {
 
 impl<'a> MemPrices<'a> {
     pub(super) fn new(ix: &'a Index2, vis: Option<&'a Vis2>, m: super::adaptive::Measured) -> MemPrices<'a> {
-        MemPrices { ix, vis, m, at_share: OnceLock::new() }
+        let bytes = vis.map_or(ix.nrows, |v| v.rows.len()) * 2 * ix.n();
+        MemPrices { ix, vis, m, cached: 2 * bytes <= cache_bytes(), at_share: OnceLock::new() }
     }
     fn rows(&self, ci: usize) -> usize {
         self.ix.cl[ci].r1 - self.ix.cl[ci].r0
@@ -3016,7 +3021,8 @@ impl<'a> MemPrices<'a> {
             if nv == 0 {
                 return (0.0, 0.0);
             }
-            (super::adaptive::Measured::row_at_share(&self.m.row_us, nv, rows), super::adaptive::Measured::row_at_share(&self.m.cut_row_us, nv, rows))
+            let row = if self.cached { self.m.crow_us } else { super::adaptive::Measured::row_at_share(&self.m.row_us, nv, rows) };
+            (row, super::adaptive::Measured::row_at_share(&self.m.xcut_row_us, nv, rows))
         }).collect())[ci]
     }
 }
@@ -3029,13 +3035,16 @@ impl Prices for MemPrices<'_> {
         self.at_share(ci).0
     }
     fn row_range(&self) -> (f64, f64) {
+        if self.cached {
+            return (self.m.crow_us, self.m.crow_us);
+        }
         self.m.row_us.iter().fold((f64::INFINITY, 0f64), |(lo, hi), &r| (lo.min(r), hi.max(r)))
     }
     fn dir(&self) -> f64 {
         self.m.dir_us
     }
     fn cut(&self) -> f64 {
-        self.m.cut_us
+        self.m.xcut_us
     }
     fn anchor(&self) -> f64 {
         self.m.anc_us
@@ -3044,7 +3053,7 @@ impl Prices for MemPrices<'_> {
         self.m.seed_us
     }
     fn index(&self, ci: usize, nc: usize, _d: f64) -> f64 {
-        if nc == 0 { 0.0 } else { self.m.cl_us + self.at_share(ci).1 * nc as f64 }
+        if nc == 0 { 0.0 } else { self.m.xcl_us + self.at_share(ci).1 * nc as f64 }
     }
     fn full(&self, ci: usize, nc: usize, _span: usize) -> f64 {
         if nc == 0 { 0.0 } else { self.m.dir_us + self.row(ci) * nc as f64 }
@@ -3052,6 +3061,25 @@ impl Prices for MemPrices<'_> {
     fn group(&self) -> f64 {
         self.m.grp_us + self.m.rot_us
     }
+}
+
+/// The last-level cache's size in bytes on this machine (the largest level sysfs lists for CPU 0), else 8 MiB.
+pub fn cache_bytes() -> usize {
+    static BYTES: OnceLock<usize> = OnceLock::new();
+    *BYTES.get_or_init(|| {
+        let size = |i: usize| -> Option<(u32, usize)> {
+            let d = format!("/sys/devices/system/cpu/cpu0/cache/index{i}");
+            let level = std::fs::read_to_string(format!("{d}/level")).ok()?.trim().parse().ok()?;
+            let s = std::fs::read_to_string(format!("{d}/size")).ok()?;
+            let s = s.trim();
+            let (num, mul) = match s.strip_suffix('K') {
+                Some(x) => (x, 1 << 10),
+                None => s.strip_suffix('M').map_or((s, 1), |x| (x, 1 << 20)),
+            };
+            Some((level, num.parse::<usize>().ok()? * mul))
+        };
+        (0..8).filter_map(size).max().map_or(8 << 20, |x| x.1)
+    })
 }
 
 /// The disk-constant cache's file in an index directory.
@@ -3539,7 +3567,7 @@ pub enum Planned {
 }
 
 /// The visible rows of [d0, d1) as offsets in cluster `ci`, ascending (from the bit set a word at a time).
-fn cands_of(ix: &Index2, ci: usize, d0: usize, d1: usize, vis: Option<&Vis2>) -> Vec<u32> {
+pub(super) fn cands_of(ix: &Index2, ci: usize, d0: usize, d1: usize, vis: Option<&Vis2>) -> Vec<u32> {
     let c = &ix.cl[ci];
     match vis {
         None => ((d0 - c.r0) as u32..(d1 - c.r0) as u32).collect(),
@@ -3824,6 +3852,22 @@ pub fn open_cluster(ix: &Index2, ci: usize, gq: &GQ2, pr: &Prep2, qm: f64, pl: P
     cq
 }
 
+/// Cluster ci (centre score `qm`) on the index path at t, its candidates `cands` (offsets in the cluster, ascending):
+/// rows decided in go to `acc`, rows left to their stored vectors to `pend`.
+pub(super) fn run_index(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, ci: usize, qm: f64, cands: &[u32], acc: &mut ThrOut2, sv: &mut State, pend: &mut Vec<u32>) {
+    let pl = o.plan;
+    acc.idx_clusters += 1;
+    let gq = get_gq2(ix, pr, ix.cl[ci].g, &mut acc.st);
+    let tq = tick();
+    let mut cq = open_cluster(ix, ci, gq, pr, qm, pl, pl.int_det);
+    acc.st.cyc[P_CLSETUP] += tick() - tq;
+    let mut ivv = Vec::new();
+    let mut out = RunOut::new(&mut acc.rows, pend, if o.want_iv { Some(&mut ivv) } else { None });
+    unsafe { run_cluster(ix, ci, pr, gq, &mut cq, cands, t, Mode2::Thr, o.verify, sv, &mut acc.st, &mut out) };
+    sv.recycle(&mut cq);
+    acc.iv.extend(ivv);
+}
+
 /// The threshold query over the clusters as planned.
 pub fn run_planned(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, pre: &[Pre], use_idx: &[bool], cut_cyc: u64) -> ThrOut2 {
     check_threshold(t);
@@ -3942,16 +3986,7 @@ pub fn run_planned(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, pre: &[Pre], use_
                         acc.st.touched += cands.len() as u64;
                         let mut pend = Vec::new();
                         if use_idx[ci] {
-                            acc.idx_clusters += 1;
-                            let gq = get_gq2(ix, pr, c.g, &mut acc.st);
-                            let tq = tick();
-                            let mut cq = open_cluster(ix, ci, gq, pr, qm, pl, pl.int_det);
-                            acc.st.cyc[P_CLSETUP] += tick() - tq;
-                            let mut ivv = Vec::new();
-                            let mut out = RunOut::new(&mut acc.rows, &mut pend, if o.want_iv { Some(&mut ivv) } else { None });
-                            unsafe { run_cluster(ix, ci, pr, gq, &mut cq, &cands, t, Mode2::Thr, o.verify, &mut sv, &mut acc.st, &mut out) };
-                            sv.recycle(&mut cq);
-                            acc.iv.extend(ivv);
+                            run_index(ix, pr, t, o, ci, qm, &cands, &mut acc, &mut sv, &mut pend);
                         } else {
                             acc.flat_clusters += 1;
                             acc.flat_items += cands.len() as u64;

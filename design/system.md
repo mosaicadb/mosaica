@@ -177,8 +177,10 @@ scans when the scan costs no more than the anchor search (exact k-NN: its seed) 
 at the cheaper of its rows and its cut. Otherwise a sample of one open cluster in eight is cut first: the share of their
 visible rows the cut leaves stands in for the rest, so a query whose cut leaves most rows (out of distribution, or a
 visible set far from it) is priced as such and an in-distribution one is not. In memory the prices are constants timed
-on the index and cached with it (`adaptive::Measured`, the approximate queries' cost model, given as `Plan::cost`), or
-fixed ones measured on 1M BioCLIP-2 (`adaptive::FIXED`) when none are given; with the vectors on file and their reads
+on the index and cached with it (`adaptive::Measured`, shared with the approximate queries, given as `Plan::cost`): the
+exact query's cut, its cluster run on the index path as `run_planned` runs it, a scan of a visible set held in the
+cache (priced so when the set fits in half the last-level cache), the anchor search and the seed; or fixed ones
+measured on 1M BioCLIP-2 (`adaptive::FIXED`) when none are given; with the vectors on file and their reads
 priced, fixed compute costs and disk constants timed once per machine and device.
 
 **Cut and sorted range.** The query is rounded to f16 and its nearest anchor p̂ found, giving β = q·p̂ and the norm ρ of
