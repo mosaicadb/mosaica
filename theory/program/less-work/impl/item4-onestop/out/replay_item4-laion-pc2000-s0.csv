@@ -1,0 +1,345 @@
+dataset,index,K,kind,arm,reader,param,recall,rows,clusters,delivered,chosen_on
+laion,item4-laion-pc2000-s0,500,image,diag,mu_err_in_sigmas all,-0.027176845244807554,,-0.0006043529281377605,0.025167257397674597,,
+laion,item4-laion-pc2000-s0,500,image,diag,mu_err_in_sigmas top30,-0.024333164837008297,,-0.0009152218278962715,0.02218731036250976,,
+laion,item4-laion-pc2000-s0,500,image,diag,sigma_ratio all,0.8769117211596241,,0.9394077562234544,0.9771372604027083,,
+laion,item4-laion-pc2000-s0,500,image,diag,sigma_ratio top30,0.872793562869051,,0.9337777741961741,0.970485257066643,,
+laion,item4-laion-pc2000-s0,500,image,exact,fixed,2.5,0.9,10511.615386861316,,,train
+laion,item4-laion-pc2000-s0,500,image,exact,fixed_normal,16,0.9,10341.192332103321,,,train
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice,16,0.9,8000.239,3.755,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_carried,16,0.9,7612.483,3.577,0.8933,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_testkappa,16,0.9,8000.239,3.755,0.9,test
+laion,item4-laion-pc2000-s0,500,image,exact,muonly,4,0.9,9780.386,4.61,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exact,muonly_carried,4,0.9,9495.162,4.469,0.8943,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exact,muonly_testkappa,4,0.9,9780.386,4.61,0.9,test
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top32,16,0.9,7984.63,3.746,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top32_carried,16,0.9,7693.837,3.61,0.8958999999999999,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top32_testkappa,16,0.9,7984.63,3.746,0.9,test
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top64,16,0.9,7964.356,3.739,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top64_carried,16,0.9,7633.359,3.588,0.8939999999999999,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top64_testkappa,16,0.9,7964.356,3.739,0.9,test
+laion,item4-laion-pc2000-s0,500,image,exact,fixed,2.5,0.95,19354.667925925904,,,train
+laion,item4-laion-pc2000-s0,500,image,exact,fixed_normal,16,0.95,19415.074322033885,,,train
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice,16,0.95,13143.016,6.224,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_carried,16,0.95,13371.386,6.33,0.9515,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_testkappa,16,0.95,13143.016,6.224,0.95,test
+laion,item4-laion-pc2000-s0,500,image,exact,muonly,16,0.95,16311.517,7.671,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exact,muonly_carried,16,0.95,15635.963,7.347,0.9451,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exact,muonly_testkappa,16,0.95,16311.517,7.671,0.95,test
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top32,16,0.95,13098.923,6.191,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top32_carried,16,0.95,13124.613,6.203,0.9501,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top32_testkappa,16,0.95,13098.923,6.191,0.95,test
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top64,16,0.95,13119.63,6.211,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top64_carried,16,0.95,13321.424,6.307,0.9515,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top64_testkappa,16,0.95,13119.63,6.211,0.95,test
+laion,item4-laion-pc2000-s0,500,image,exact,fixed,2.5,0.99,64371.549,,,train
+laion,item4-laion-pc2000-s0,500,image,exact,fixed_normal,16,0.99,64186.13616666672,,,train
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice,16,0.99,38415.217,18.674,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_carried,16,0.99,39602.859,19.263,0.9904999999999999,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_testkappa,16,0.99,38415.217,18.674,0.99,test
+laion,item4-laion-pc2000-s0,500,image,exact,muonly,16,0.99,44469.44,21.657,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exact,muonly_carried,16,0.99,49912.199,24.412,0.9916,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exact,muonly_testkappa,16,0.99,44469.44,21.657,0.99,test
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top32,16,0.99,38207.543,18.565,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top32_carried,16,0.99,39165.622,19.042,0.9903000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top32_testkappa,16,0.99,38207.543,18.565,0.99,test
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top64,16,0.99,38531.304,18.726,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top64_carried,16,0.99,39498.62,19.213,0.9904999999999999,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exact,oneprice_top64_testkappa,16,0.99,38531.304,18.726,0.99,test
+laion,item4-laion-pc2000-s0,500,image,lib,fixed,2.5,0.9,11380.037988505741,,,train
+laion,item4-laion-pc2000-s0,500,image,lib,fixed_normal,16,0.9,11526.664606451612,,,train
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice,16,0.9,8637.407,4.101,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_carried,16,0.9,8276.702,3.923,0.8951,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_testkappa,16,0.9,8637.407,4.101,0.9,test
+laion,item4-laion-pc2000-s0,500,image,lib,muonly,16,0.9,10150.102,4.746,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,lib,muonly_carried,16,0.9,9751.971,4.55,0.8946,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,lib,muonly_testkappa,16,0.9,10150.102,4.746,0.9,test
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top32,16,0.9,8525.64,4.037,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top32_carried,16,0.9,8229.897,3.892,0.8960000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top32_testkappa,16,0.9,8525.64,4.037,0.9,test
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top64,16,0.9,8582.417,4.071,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top64_carried,16,0.9,8282.703,3.922,0.8958,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top64_testkappa,16,0.9,8582.417,4.071,0.9,test
+laion,item4-laion-pc2000-s0,500,image,lib,fixed,2.5,0.95,20800.856212121213,,,train
+laion,item4-laion-pc2000-s0,500,image,lib,fixed_normal,16,0.95,21746.313384615372,,,train
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice,16,0.95,14695.81,7.035,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_carried,16,0.95,14753.87,7.063,0.9503,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_testkappa,16,0.95,14695.81,7.035,0.95,test
+laion,item4-laion-pc2000-s0,500,image,lib,muonly,16,0.95,16839.856,8.013,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,lib,muonly_carried,16,0.95,16576.675,7.875,0.9487,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,lib,muonly_testkappa,16,0.95,16839.856,8.013,0.95,test
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top32,16,0.95,14422.634,6.906,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top32_carried,16,0.95,14630.1,6.997,0.9507,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top32_testkappa,16,0.95,14422.634,6.906,0.95,test
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top64,16,0.95,14580.944,6.98,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top64_carried,16,0.95,14791.147,7.077,0.9507999999999999,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top64_testkappa,16,0.95,14580.944,6.98,0.95,test
+laion,item4-laion-pc2000-s0,500,image,lib,fixed,2,0.99,70318.37466666718,,,train
+laion,item4-laion-pc2000-s0,500,image,lib,fixed_normal,16,0.99,77375.90900000026,,,train
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice,16,0.99,43812.012,21.734,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_carried,16,0.99,47675.115,23.721,0.9912000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_testkappa,16,0.99,43812.012,21.734,0.99,test
+laion,item4-laion-pc2000-s0,500,image,lib,muonly,16,0.99,50131.247,24.879,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,lib,muonly_carried,16,0.99,52752.347,26.254,0.9914,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,lib,muonly_testkappa,16,0.99,50131.247,24.879,0.99,test
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top32,16,0.99,43310.948,21.459,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top32_carried,16,0.99,46610.162,23.168,0.9909000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top32_testkappa,16,0.99,43310.948,21.459,0.99,test
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top64,16,0.99,43650.657,21.65,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top64_carried,16,0.99,47498.615,23.623,0.9912000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,lib,oneprice_top64_testkappa,16,0.99,43650.657,21.65,0.99,test
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,fixed,2.5,0.9,10601.909045112796,,,train
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,fixed_normal,16,0.9,10464.860724137929,,,train
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice,16,0.9,7981.112,3.747,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_carried,16,0.9,7739.621,3.628,0.8949999999999999,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_testkappa,16,0.9,7981.112,3.747,0.9,test
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,muonly,4,0.9,9754.75,4.594,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,muonly_carried,4,0.9,9427.534,4.433,0.8948,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,muonly_testkappa,4,0.9,9754.75,4.594,0.9,test
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top32,16,0.9,8020.47,3.755,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top32_carried,16,0.9,7663.52,3.587,0.8938,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top32_testkappa,16,0.9,8020.47,3.755,0.9,test
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top64,16,0.9,8023.002,3.763,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top64_carried,16,0.9,7695.191,3.608,0.8942,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top64_testkappa,16,0.9,8023.002,3.763,0.9,test
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,fixed,2.5,0.95,19369.096068181796,,,train
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,fixed_normal,16,0.95,19450.88213461538,,,train
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice,16,0.95,13186.412,6.244,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_carried,16,0.95,13325.948,6.317,0.95,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_testkappa,16,0.95,13186.412,6.244,0.95,test
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,muonly,16,0.95,16555.503,7.788,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,muonly_carried,16,0.95,15788.26,7.423,0.9461,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,muonly_testkappa,16,0.95,16555.503,7.788,0.95,test
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top32,16,0.95,12993.353,6.138,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top32_carried,16,0.95,13211.905,6.247,0.9513,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top32_testkappa,16,0.95,12993.353,6.138,0.95,test
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top64,16,0.95,13014.396,6.16,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top64_carried,16,0.95,13248.449,6.274,0.9506,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top64_testkappa,16,0.95,13014.396,6.16,0.95,test
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,fixed,2.5,0.99,62290.675,,,train
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,fixed_normal,16,0.99,64213.70714285714,,,train
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice,16,0.99,38553.792,18.745,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_carried,16,0.99,39443.848,19.199,0.9904,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_testkappa,16,0.99,38553.792,18.745,0.99,test
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,muonly,16,0.99,44906.541,21.872,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,muonly_carried,16,0.99,49352.55,24.124,0.9914,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,muonly_testkappa,16,0.99,44906.541,21.872,0.99,test
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top32,16,0.99,37921.605,18.428,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top32_carried,16,0.99,39179.205,19.041,0.9903000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top32_testkappa,16,0.99,37921.605,18.428,0.99,test
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top64,16,0.99,38272.573,18.6,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top64_carried,16,0.99,39219.372,19.075,0.9901,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,libmu_exsd,oneprice_top64_testkappa,16,0.99,38272.573,18.6,0.99,test
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,fixed,2.5,0.9,11357.055794285721,,,train
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,fixed_normal,16,0.9,11558.225466257678,,,train
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice,16,0.9,8526.279,4.047,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_carried,16,0.9,8224.344,3.897,0.8953,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_testkappa,16,0.9,8526.279,4.047,0.9,test
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,muonly,16,0.9,10188.992,4.766,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,muonly_carried,16,0.9,9769.146,4.566,0.8943,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,muonly_testkappa,16,0.9,10188.992,4.766,0.9,test
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top32,16,0.9,8512.444,4.028,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top32_carried,16,0.9,8148.772,3.855,0.8945000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top32_testkappa,16,0.9,8512.444,4.028,0.9,test
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top64,16,0.9,8514.807,4.038,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top64_carried,16,0.9,8186.031,3.877,0.8949,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top64_testkappa,16,0.9,8514.807,4.038,0.9,test
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,fixed,2,0.95,21128.455319999983,,,train
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,fixed_normal,16,0.95,21825.699199999985,,,train
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice,16,0.95,14478.641,6.937,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_carried,16,0.95,14523.447,6.959,0.95,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_testkappa,16,0.95,14478.641,6.937,0.95,test
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,muonly,16,0.95,16835.087,8.004,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,muonly_carried,16,0.95,16520.156,7.849,0.9483,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,muonly_testkappa,16,0.95,16835.087,8.004,0.95,test
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top32,16,0.95,14479.189,6.93,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top32_carried,16,0.95,14453.692,6.917,0.9498,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top32_testkappa,16,0.95,14479.189,6.93,0.95,test
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top64,16,0.95,14439.382,6.914,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top64_carried,16,0.95,14545.371,6.967,0.9503999999999999,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top64_testkappa,16,0.95,14439.382,6.914,0.95,test
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,fixed,3,0.99,69526.02171428571,,,train
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,fixed_normal,16,0.99,77564.23166666712,,,train
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice,16,0.99,43991.276,21.843,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_carried,16,0.99,47503.707,23.636,0.9912000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_testkappa,16,0.99,43991.276,21.843,0.99,test
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,muonly,16,0.99,49708.073,24.661,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,muonly_carried,16,0.99,52582.428,26.171,0.9914,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,muonly_testkappa,16,0.99,49708.073,24.661,0.99,test
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top32,16,0.99,43074.287,21.353,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top32_carried,16,0.99,47144.645,23.445,0.9911,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top32_testkappa,16,0.99,43074.287,21.353,0.99,test
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top64,16,0.99,44008.68,21.861,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top64_carried,16,0.99,47018.0,23.397,0.9912000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,image,exmu_libsd,oneprice_top64_testkappa,16,0.99,44008.68,21.861,0.99,test
+laion,item4-laion-pc2000-s0,500,text,diag,mu_err_in_sigmas all,-0.07626915245160881,,-0.0007678924320280345,0.0734919377675696,,
+laion,item4-laion-pc2000-s0,500,text,diag,mu_err_in_sigmas top30,-0.06418356654747853,,-0.0007396550942229184,0.06258078283114446,,
+laion,item4-laion-pc2000-s0,500,text,diag,sigma_ratio all,0.9690129132130599,,1.1044202928541051,1.3422425830000764,,
+laion,item4-laion-pc2000-s0,500,text,diag,sigma_ratio top30,0.9357271968547183,,1.039366602828374,1.2443353693283257,,
+laion,item4-laion-pc2000-s0,500,text,exact,fixed,3.5,0.9,26081.36854878049,,,train
+laion,item4-laion-pc2000-s0,500,text,exact,fixed_normal,4,0.9,26047.572804878037,,,train
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice,4,0.9,21549.636,10.392,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_carried,4,0.9,23012.357,11.104,0.9067999999999999,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_testkappa,4,0.9,21549.636,10.392,0.9,test
+laion,item4-laion-pc2000-s0,500,text,exact,muonly,16,0.9,42123.249,20.166,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exact,muonly_carried,16,0.9,45159.018,21.657,0.9063000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exact,muonly_testkappa,16,0.9,42123.249,20.166,0.9,test
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top32,16,0.9,21716.108,10.386,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top32_carried,16,0.9,22992.308,11.007,0.9057999999999999,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top32_testkappa,4,0.9,21391.215,10.311,0.9,test
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top64,4,0.9,21557.484,10.394,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top64_carried,4,0.9,23075.778,11.135,0.9069,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top64_testkappa,4,0.9,21557.484,10.394,0.9,test
+laion,item4-laion-pc2000-s0,500,text,exact,fixed,3.5,0.95,50425.484888888874,,,train
+laion,item4-laion-pc2000-s0,500,text,exact,fixed_normal,16,0.95,49913.245,,,train
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice,4,0.95,41138.18,20.05,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_carried,4,0.95,44838.858,21.883,0.9548,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_testkappa,16,0.95,40201.477,19.389,0.95,test
+laion,item4-laion-pc2000-s0,500,text,exact,muonly,16,0.95,85031.827,41.909,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exact,muonly_carried,16,0.95,91161.644,45.03,0.9534,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exact,muonly_testkappa,16,0.95,85031.827,41.909,0.95,test
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top32,16,0.95,40635.992,19.601,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top32_carried,16,0.95,44915.975,21.737,0.9542999999999999,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top32_testkappa,16,0.95,40635.992,19.601,0.95,test
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top64,4,0.95,41209.827,20.083,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top64_carried,4,0.95,44966.533,21.953,0.9549,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top64_testkappa,16,0.95,40233.181,19.406,0.95,test
+laion,item4-laion-pc2000-s0,500,text,exact,fixed,3,0.99,148847.052,,,train
+laion,item4-laion-pc2000-s0,500,text,exact,fixed_normal,16,0.99,149760.22950000054,,,train
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice,16,0.99,121148.202,60.413,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_carried,16,0.99,136380.83,68.336,0.992,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_testkappa,16,0.99,121148.202,60.413,0.99,test
+laion,item4-laion-pc2000-s0,500,text,exact,muonly,16,0.99,244340.16,124.31,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exact,muonly_carried,16,0.99,247223.411,125.788,0.9903000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exact,muonly_testkappa,16,0.99,244340.16,124.31,0.99,test
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top32,16,0.99,122592.417,61.165,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top32_carried,16,0.99,135213.04,67.728,0.9919,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top32_testkappa,16,0.99,122592.417,61.165,0.99,test
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top64,16,0.99,121317.244,60.513,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top64_carried,16,0.99,135357.011,67.803,0.9919,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exact,oneprice_top64_testkappa,16,0.99,121317.244,60.513,0.99,test
+laion,item4-laion-pc2000-s0,500,text,lib,fixed,3.5,0.9,28226.781500000016,,,train
+laion,item4-laion-pc2000-s0,500,text,lib,fixed_normal,4,0.9,28225.67085897436,,,train
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice,16,0.9,24057.546,11.667,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_carried,16,0.9,25260.773,12.27,0.9061999999999999,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_testkappa,16,0.9,24057.546,11.667,0.9,test
+laion,item4-laion-pc2000-s0,500,text,lib,muonly,16,0.9,39716.89,19.212,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,lib,muonly_carried,16,0.9,40712.341,19.709,0.9023,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,lib,muonly_testkappa,16,0.9,39716.89,19.212,0.9,test
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top32,16,0.9,24365.583,11.845,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top32_carried,16,0.9,25509.7,12.414,0.9046,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top32_testkappa,16,0.9,24365.583,11.845,0.9,test
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top64,16,0.9,24018.486,11.663,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top64_carried,16,0.9,25088.425,12.193,0.9051,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top64_testkappa,16,0.9,24018.486,11.663,0.9,test
+laion,item4-laion-pc2000-s0,500,text,lib,fixed,3,0.95,54543.766833333204,,,train
+laion,item4-laion-pc2000-s0,500,text,lib,fixed_normal,16,0.95,54291.944117647006,,,train
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice,16,0.95,44601.718,21.899,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_carried,16,0.95,50421.322,24.814,0.9568,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_testkappa,16,0.95,44601.718,21.899,0.95,test
+laion,item4-laion-pc2000-s0,500,text,lib,muonly,16,0.95,79162.117,39.273,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,lib,muonly_carried,16,0.95,83804.937,41.661,0.9531000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,lib,muonly_testkappa,16,0.95,79162.117,39.273,0.95,test
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top32,16,0.95,45246.195,22.231,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top32_carried,16,0.95,51041.364,25.146,0.9555999999999999,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top32_testkappa,16,0.95,45246.195,22.231,0.95,test
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top64,16,0.95,44717.94,21.966,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top64_carried,16,0.95,50568.742,24.89,0.9561,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top64_testkappa,16,0.95,44717.94,21.966,0.95,test
+laion,item4-laion-pc2000-s0,500,text,lib,fixed,3.5,0.99,159678.605,,,train
+laion,item4-laion-pc2000-s0,500,text,lib,fixed_normal,16,0.99,163816.87466666667,,,train
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice,16,0.99,141898.381,72.082,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_carried,16,0.99,156394.991,79.649,0.9921,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_testkappa,16,0.99,141898.381,72.082,0.99,test
+laion,item4-laion-pc2000-s0,500,text,lib,muonly,16,0.99,227822.493,116.758,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,lib,muonly_carried,16,0.99,233019.855,119.48,0.9909000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,lib,muonly_testkappa,16,0.99,227822.493,116.758,0.99,test
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top32,16,0.99,143764.257,73.065,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top32_carried,16,0.99,163075.05,83.12,0.9925,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top32_testkappa,16,0.99,143764.257,73.065,0.99,test
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top64,16,0.99,141729.659,71.998,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top64_carried,16,0.99,158765.092,80.9,0.9923,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,lib,oneprice_top64_testkappa,16,0.99,141729.659,71.998,0.99,test
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,fixed,3,0.9,26788.333045977015,,,train
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,fixed_normal,16,0.9,26605.01964383562,,,train
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice,4,0.9,21997.075,10.58,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_carried,4,0.9,23606.681,11.366,0.9071,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_testkappa,16,0.9,21988.888,10.491,0.9,test
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,muonly,16,0.9,42587.987,20.339,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,muonly_carried,16,0.9,45471.873,21.761,0.9045,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,muonly_testkappa,16,0.9,42587.987,20.339,0.9,test
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top32,4,0.9,21947.432,10.56,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top32_carried,4,0.9,23690.094,11.413,0.9075,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top32_testkappa,4,0.9,21947.432,10.56,0.9,test
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top64,4,0.9,22004.226,10.588,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top64_carried,4,0.9,23616.372,11.372,0.9074,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top64_testkappa,4,0.9,22004.226,10.588,0.9,test
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,fixed,4,0.95,50407.25315384607,,,train
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,fixed_normal,4,0.95,50098.36372413787,,,train
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice,16,0.95,41564.994,20.021,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_carried,16,0.95,45609.238,22.026,0.9558,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_testkappa,16,0.95,41564.994,20.021,0.95,test
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,muonly,16,0.95,85299.87,41.967,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,muonly_carried,16,0.95,94728.401,46.784,0.9554,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,muonly_testkappa,16,0.95,85299.87,41.967,0.95,test
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top32,16,0.95,41832.945,20.146,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top32_carried,16,0.95,45755.073,22.1,0.9555999999999999,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top32_testkappa,16,0.95,41832.945,20.146,0.95,test
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top64,16,0.95,41411.92,19.939,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top64_carried,16,0.95,45385.044,21.922,0.9551000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top64_testkappa,16,0.95,41411.92,19.939,0.95,test
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,fixed,3.5,0.99,147535.988,,,train
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,fixed_normal,16,0.99,148865.984,,,train
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice,16,0.99,123036.756,61.362,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_carried,16,0.99,138912.311,69.636,0.9921,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_testkappa,4,0.99,122963.358,61.836,0.99,test
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,muonly,16,0.99,248589.396,126.511,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,muonly_carried,16,0.99,258110.52,131.476,0.9913000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,muonly_testkappa,4,0.99,245724.874,125.769,0.99,test
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top32,16,0.99,122880.011,61.281,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top32_carried,16,0.99,138600.006,69.474,0.9922000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top32_testkappa,16,0.99,122880.011,61.281,0.99,test
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top64,16,0.99,123549.63,61.633,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top64_carried,16,0.99,138848.285,69.613,0.9922000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,libmu_exsd,oneprice_top64_testkappa,4,0.99,123035.545,61.873,0.99,test
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,fixed,3.5,0.9,27564.74974074075,,,train
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,fixed_normal,1,0.9,28440.481884058005,,,train
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice,16,0.9,23413.112,11.374,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_carried,16,0.9,24679.705,12.015,0.905,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_testkappa,16,0.9,23413.112,11.374,0.9,test
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,muonly,16,0.9,39459.144,19.11,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,muonly_carried,16,0.9,40073.224,19.416,0.9022,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,muonly_testkappa,16,0.9,39459.144,19.11,0.9,test
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top32,16,0.9,23950.175,11.666,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top32_carried,16,0.9,24918.044,12.152,0.9041,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top32_testkappa,16,0.9,23950.175,11.666,0.9,test
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top64,16,0.9,23596.482,11.481,0.9,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top64_carried,16,0.9,24797.584,12.078,0.9042,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top64_testkappa,16,0.9,23596.482,11.481,0.9,test
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,fixed,3.5,0.95,55482.84409999992,,,train
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,fixed_normal,16,0.95,55006.32599999996,,,train
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice,16,0.95,44471.972,21.854,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_carried,16,0.95,49689.239,24.499,0.9559,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_testkappa,16,0.95,44471.972,21.854,0.95,test
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,muonly,16,0.95,79671.005,39.599,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,muonly_carried,16,0.95,82537.181,41.07,0.9521000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,muonly_testkappa,16,0.95,79671.005,39.599,0.95,test
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top32,16,0.95,44934.311,22.096,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top32_carried,16,0.95,49887.297,24.597,0.954,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top32_testkappa,16,0.95,44934.311,22.096,0.95,test
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top64,16,0.95,45103.01,22.191,0.95,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top64_carried,16,0.95,49258.678,24.291,0.9544,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top64_testkappa,16,0.95,45103.01,22.191,0.95,test
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,fixed,3,0.99,161958.9770000005,,,train
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,fixed_normal,16,0.99,165060.65700000047,,,train
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice,16,0.99,138981.47,70.572,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_carried,16,0.99,153832.819,78.326,0.9917,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_testkappa,16,0.99,138981.47,70.572,0.99,test
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,muonly,16,0.99,218270.665,111.766,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,muonly_carried,16,0.99,226882.377,116.288,0.9903000000000001,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,muonly_testkappa,16,0.99,218270.665,111.766,0.99,test
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top32,16,0.99,142323.114,72.342,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top32_carried,16,0.99,158610.76,80.829,0.9917,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top32_testkappa,16,0.99,142323.114,72.342,0.99,test
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top64,16,0.99,139742.819,70.955,0.99,train(kappa); gamma at equal test recall
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top64_carried,16,0.99,155224.664,79.053,0.9916,"train(kappa, gamma)"
+laion,item4-laion-pc2000-s0,500,text,exmu_libsd,oneprice_top64_testkappa,16,0.99,139742.819,70.955,0.99,test

@@ -1,0 +1,138 @@
+{
+ "index": "item4-glove-pcby-n-s0",
+ "one_price": {
+  "kappa": 16.0,
+  "m": 16,
+  "f": 1.15,
+  "width_psi": 4.5,
+  "width_slope": 2.0,
+  "width_offset": -1.6
+ },
+ "min_queries": 500,
+ "kinds": {
+  "item": {
+   "train_src": "qtrain_item[:1000]",
+   "cal": {
+    "name": "item",
+    "targets": [
+     [
+      0.9,
+      3.917381842904165,
+      1.0,
+      33922.706
+     ],
+     [
+      0.95,
+      4.18154248096934,
+      1.0,
+      68852.236
+     ],
+     [
+      0.99,
+      4.707371531936537,
+      1.0,
+      193431.562
+     ]
+    ],
+    "rules": [
+     [
+      16,
+      1.0,
+      38.152,
+      719.6141094202899
+     ],
+     [
+      16,
+      1.0,
+      75.997,
+      1468.2839334947262
+     ],
+     [
+      16,
+      1.0,
+      217.367,
+      4149.423643195045
+     ]
+    ],
+    "psi_today": [
+     3.796875,
+     4.125,
+     4.8125
+    ],
+    "width_slope": 1.3439754903411387,
+    "width_offset": -1.4713246337187504,
+    "width_psi": 4.5,
+    "source": "qtrain_item[:1000]",
+    "queries": 1000,
+    "refined": true,
+    "usable": true,
+    "unusable_because": null
+   },
+   "test": [
+    {
+     "target": 0.9,
+     "gamma": 3.917381842904165,
+     "kappa": 1.0,
+     "m": 16,
+     "f": 1.0,
+     "width_slope": 1.3439754903411387,
+     "width_offset": -1.4713246337187504,
+     "width_psi": 4.5,
+     "psi_today": 3.796875,
+     "train_rows": 33922.706,
+     "train_sigmas": 38.152,
+     "train_cost_us": 719.6141094202899,
+     "delivered": 0.9056999999999952,
+     "fallbacks": 0,
+     "visited": 27.468,
+     "spreads": 37.183,
+     "touched": 32635.247,
+     "cut": 27.468,
+     "tau_steps": 4.301
+    },
+    {
+     "target": 0.95,
+     "gamma": 4.18154248096934,
+     "kappa": 1.0,
+     "m": 16,
+     "f": 1.0,
+     "width_slope": 1.3439754903411387,
+     "width_offset": -1.4713246337187504,
+     "width_psi": 4.5,
+     "psi_today": 4.125,
+     "train_rows": 68852.236,
+     "train_sigmas": 75.997,
+     "train_cost_us": 1468.2839334947262,
+     "delivered": 0.9518999999999961,
+     "fallbacks": 0,
+     "visited": 58.318,
+     "spreads": 75.126,
+     "touched": 66771.326,
+     "cut": 58.318,
+     "tau_steps": 4.301
+    },
+    {
+     "target": 0.99,
+     "gamma": 4.707371531936537,
+     "kappa": 1.0,
+     "m": 16,
+     "f": 1.0,
+     "width_slope": 1.3439754903411387,
+     "width_offset": -1.4713246337187504,
+     "width_psi": 4.5,
+     "psi_today": 4.8125,
+     "train_rows": 193431.562,
+     "train_sigmas": 217.367,
+     "train_cost_us": 4149.423643195045,
+     "delivered": 0.9901999999999986,
+     "fallbacks": 0,
+     "visited": 181.717,
+     "spreads": 230.065,
+     "touched": 199887.181,
+     "cut": 181.717,
+     "tau_steps": 4.301
+    }
+   ]
+  }
+ }
+}

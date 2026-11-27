@@ -1,0 +1,262 @@
+{
+ "index": "item4-laion-pcby-n-s0",
+ "one_price": {
+  "kappa": 16.0,
+  "m": 16,
+  "f": 1.15,
+  "width_psi": 4.5,
+  "width_slope": 2.0,
+  "width_offset": -1.6
+ },
+ "min_queries": 500,
+ "kinds": {
+  "image": {
+   "train_src": "1,000 corpus rows (self excluded)",
+   "cal": {
+    "name": "image",
+    "targets": [
+     [
+      0.9,
+      2.5170976809424235,
+      16.0,
+      4969.138
+     ],
+     [
+      0.95,
+      3.011789431640277,
+      16.0,
+      9251.045
+     ],
+     [
+      0.99,
+      3.961140651919311,
+      16.0,
+      25536.986
+     ]
+    ],
+    "rules": [
+     [
+      8,
+      1.15,
+      10.332,
+      190.57135797035707
+     ],
+     [
+      8,
+      1.0,
+      11.919,
+      347.12950102507097
+     ],
+     [
+      8,
+      1.0,
+      33.44,
+      961.9820952272571
+     ]
+    ],
+    "psi_today": [
+     3.78125,
+     4.484375,
+     6.234375
+    ],
+    "width_slope": 2.0844726473270345,
+    "width_offset": -1.4212981292169715,
+    "width_psi": 4.5,
+    "source": "1,000 corpus rows (self excluded)",
+    "queries": 1000,
+    "refined": true,
+    "usable": true,
+    "unusable_because": null
+   },
+   "test": [
+    {
+     "target": 0.9,
+     "gamma": 2.5170976809424235,
+     "kappa": 16.0,
+     "m": 8,
+     "f": 1.15,
+     "width_slope": 2.0844726473270345,
+     "width_offset": -1.4212981292169715,
+     "width_psi": 4.5,
+     "psi_today": 3.78125,
+     "train_rows": 4969.138,
+     "train_sigmas": 10.332,
+     "train_cost_us": 190.57135797035707,
+     "delivered": 0.8865999999999956,
+     "fallbacks": 0,
+     "visited": 5.149,
+     "spreads": 11.512,
+     "touched": 5763.211,
+     "cut": 5.149,
+     "tau_steps": 4.591
+    },
+    {
+     "target": 0.95,
+     "gamma": 3.011789431640277,
+     "kappa": 16.0,
+     "m": 8,
+     "f": 1.0,
+     "width_slope": 2.0844726473270345,
+     "width_offset": -1.4212981292169715,
+     "width_psi": 4.5,
+     "psi_today": 4.484375,
+     "train_rows": 9251.045,
+     "train_sigmas": 11.919,
+     "train_cost_us": 347.12950102507097,
+     "delivered": 0.9389999999999956,
+     "fallbacks": 0,
+     "visited": 9.339,
+     "spreads": 13.339,
+     "touched": 10630.328,
+     "cut": 9.339,
+     "tau_steps": 4.591
+    },
+    {
+     "target": 0.99,
+     "gamma": 3.961140651919311,
+     "kappa": 16.0,
+     "m": 8,
+     "f": 1.0,
+     "width_slope": 2.0844726473270345,
+     "width_offset": -1.4212981292169715,
+     "width_psi": 4.5,
+     "psi_today": 6.234375,
+     "train_rows": 25536.986,
+     "train_sigmas": 33.44,
+     "train_cost_us": 961.9820952272571,
+     "delivered": 0.9874999999999983,
+     "fallbacks": 0,
+     "visited": 37.364,
+     "spreads": 55.528,
+     "touched": 40831.021,
+     "cut": 37.364,
+     "tau_steps": 4.591
+    }
+   ]
+  },
+  "text": {
+   "train_src": "qtrain_text[:1000]",
+   "cal": {
+    "name": "text",
+    "targets": [
+     [
+      0.9,
+      2.9884769425099145,
+      16.0,
+      18769.853
+     ],
+     [
+      0.95,
+      3.3454211135295484,
+      16.0,
+      38759.971
+     ],
+     [
+      0.99,
+      4.17121731969288,
+      16.0,
+      123827.663
+     ]
+    ],
+    "rules": [
+     [
+      16,
+      1.15,
+      57.177,
+      748.7843129262557
+     ],
+     [
+      16,
+      1.15,
+      125.486,
+      1557.0998204923314
+     ],
+     [
+      16,
+      1.15,
+      388.217,
+      4975.689785876201
+     ]
+    ],
+    "psi_today": [
+     4.46875,
+     5.25,
+     7.34375
+    ],
+    "width_slope": 2.794410214025137,
+    "width_offset": -3.8793872705156076,
+    "width_psi": 4.5,
+    "source": "qtrain_text[:1000]",
+    "queries": 1000,
+    "refined": true,
+    "usable": true,
+    "unusable_because": null
+   },
+   "test": [
+    {
+     "target": 0.9,
+     "gamma": 2.9884769425099145,
+     "kappa": 16.0,
+     "m": 16,
+     "f": 1.15,
+     "width_slope": 2.794410214025137,
+     "width_offset": -3.8793872705156076,
+     "width_psi": 4.5,
+     "psi_today": 4.46875,
+     "train_rows": 18769.853,
+     "train_sigmas": 57.177,
+     "train_cost_us": 748.7843129262557,
+     "delivered": 0.9035999999999947,
+     "fallbacks": 0,
+     "visited": 20.472,
+     "spreads": 62.287,
+     "touched": 20637.008,
+     "cut": 20.472,
+     "tau_steps": 4.844
+    },
+    {
+     "target": 0.95,
+     "gamma": 3.3454211135295484,
+     "kappa": 16.0,
+     "m": 16,
+     "f": 1.15,
+     "width_slope": 2.794410214025137,
+     "width_offset": -3.8793872705156076,
+     "width_psi": 4.5,
+     "psi_today": 5.25,
+     "train_rows": 38759.971,
+     "train_sigmas": 125.486,
+     "train_cost_us": 1557.0998204923314,
+     "delivered": 0.9519999999999955,
+     "fallbacks": 0,
+     "visited": 43.198,
+     "spreads": 140.632,
+     "touched": 42670.143,
+     "cut": 43.198,
+     "tau_steps": 4.844
+    },
+    {
+     "target": 0.99,
+     "gamma": 4.17121731969288,
+     "kappa": 16.0,
+     "m": 16,
+     "f": 1.15,
+     "width_slope": 2.794410214025137,
+     "width_offset": -3.8793872705156076,
+     "width_psi": 4.5,
+     "psi_today": 7.34375,
+     "train_rows": 123827.663,
+     "train_sigmas": 388.217,
+     "train_cost_us": 4975.689785876201,
+     "delivered": 0.9897999999999986,
+     "fallbacks": 0,
+     "visited": 164.319,
+     "spreads": 476.561,
+     "touched": 158762.233,
+     "cut": 164.319,
+     "tau_steps": 4.844
+    }
+   ]
+  }
+ }
+}

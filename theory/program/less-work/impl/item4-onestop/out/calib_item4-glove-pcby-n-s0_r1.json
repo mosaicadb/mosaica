@@ -1,0 +1,138 @@
+{
+ "index": "item4-glove-pcby-n-s0",
+ "one_price": {
+  "kappa": 16.0,
+  "m": 16,
+  "f": 1.15,
+  "width_psi": 4.5,
+  "width_slope": 2.0,
+  "width_offset": -1.6
+ },
+ "min_queries": 500,
+ "kinds": {
+  "item": {
+   "train_src": "qtrain_item[:1000]",
+   "cal": {
+    "name": "item",
+    "targets": [
+     [
+      0.9,
+      3.917381842904165,
+      1.0,
+      33922.706
+     ],
+     [
+      0.95,
+      3.7315216856075195,
+      4.0,
+      68406.801
+     ],
+     [
+      0.99,
+      3.6274206503939284,
+      16.0,
+      185545.25
+     ]
+    ],
+    "rules": [
+     [
+      16,
+      1.0,
+      38.152,
+      621.3185885196634
+     ],
+     [
+      16,
+      1.0,
+      72.625,
+      1255.1017106032261
+     ],
+     [
+      16,
+      1.15,
+      396.199,
+      3483.6496204673676
+     ]
+    ],
+    "psi_today": [
+     3.8125,
+     4.140625,
+     4.8125
+    ],
+    "width_slope": 0.0,
+    "width_offset": 0.0,
+    "width_psi": 4.255208333333333,
+    "source": "qtrain_item[:1000]",
+    "queries": 1000,
+    "refined": true,
+    "usable": true,
+    "unusable_because": null
+   },
+   "test": [
+    {
+     "target": 0.9,
+     "gamma": 3.917381842904165,
+     "kappa": 1.0,
+     "m": 16,
+     "f": 1.0,
+     "width_slope": 0.0,
+     "width_offset": 0.0,
+     "width_psi": 4.255208333333333,
+     "psi_today": 3.8125,
+     "train_rows": 33922.706,
+     "train_sigmas": 38.152,
+     "train_cost_us": 621.3185885196634,
+     "delivered": 0.9056999999999952,
+     "fallbacks": 0,
+     "visited": 27.468,
+     "spreads": 37.183,
+     "touched": 32635.247,
+     "cut": 27.468,
+     "tau_steps": 4.301
+    },
+    {
+     "target": 0.95,
+     "gamma": 3.7315216856075195,
+     "kappa": 4.0,
+     "m": 16,
+     "f": 1.0,
+     "width_slope": 0.0,
+     "width_offset": 0.0,
+     "width_psi": 4.255208333333333,
+     "psi_today": 4.140625,
+     "train_rows": 68406.801,
+     "train_sigmas": 72.625,
+     "train_cost_us": 1255.1017106032261,
+     "delivered": 0.953199999999996,
+     "fallbacks": 0,
+     "visited": 56.92,
+     "spreads": 71.833,
+     "touched": 66546.565,
+     "cut": 56.92,
+     "tau_steps": 4.741
+    },
+    {
+     "target": 0.99,
+     "gamma": 3.6274206503939284,
+     "kappa": 16.0,
+     "m": 16,
+     "f": 1.15,
+     "width_slope": 0.0,
+     "width_offset": 0.0,
+     "width_psi": 4.255208333333333,
+     "psi_today": 4.8125,
+     "train_rows": 185545.25,
+     "train_sigmas": 396.199,
+     "train_cost_us": 3483.6496204673676,
+     "delivered": 0.9903999999999987,
+     "fallbacks": 0,
+     "visited": 163.407,
+     "spreads": 411.386,
+     "touched": 186896.499,
+     "cut": 163.407,
+     "tau_steps": 4.923
+    }
+   ]
+  }
+ }
+}

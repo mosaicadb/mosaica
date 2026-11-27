@@ -1,0 +1,22 @@
+[build2] fit loaded; anon 39 MB
+[build2] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[build2] query budget: N = 1048576 (2^20; 999448 items), L = 4, eps = 1e-9, one side per event: ln(1/delta) = 35.9725
+[build2] randomised constants 22.8s (sub-Gaussian c = 8.482): [([63], 6.435, ExactTail), ([63, 79, 175, 191], 7.883, Certificate), ([175], 7.436, ExactTail)]
+[build2] plans 26.3s; residual-stage distortion / tree [[1.11, 1.676, 3.358, 8.495], [1.197, 2.032, 4.817, 14.279], [1.483, 3.073, 8.217, 26.487]]; largest inverse defect 1.02e-12; rates g0 [[3.0, 0.0, 0.0, 0.0], [3.0, 1.0, 1.0, 0.25], [3.0, 3.0, 2.0, 1.0], [6.0, 4.0, 4.0, 2.0]]
+[build2] calibration sample 64736 items from 999 clusters
+[build2] calibrated 42.6s; anon 97 MB
+[build2] encoded 271.9s, with it the support table of 999 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 32.4 thread-seconds); anon 133 MB
+[build2] W2 forms: 9.6 thread-seconds of sums during the encoding, then 3.0s
+[build2] assembled 277.7s; anon 150 MB; x2 bound 6.328e-4; escapes: det norms 7, |y| 3476, kappa 11855, tan 25918; code hash 118cd3f12c32d060
+[build2] saved to /home/user/liminal-data/idx/item3-laion_pc1000_s0/encoded; store hash 19584bddfbe7647d
+[repack] occupancy thresholds by level [0.32, 0.37, 0.19, 0.29, 0.31, 0.35] (timed in 0.1s)
+[approx] measured constants dir_us=0.617 row_us_1=0.0689714510243301 row_us_4=0.08108660141479052 row_us_16=0.07755227159101713 row_us_64=0.02867425357362896 cl_us=5.3897549544959285 cut_row_us_1=0.01553280103090811 cut_row_us_4=0.046073372462326845 cut_row_us_16=0.1549863777126972 cut_row_us_64=0.506634987803498 cut_us=2.9353437500000004 grp_us=25.074 sig_us=1.41703125 rot_us=8.881 kcl_us=5.320384404144364 kcut_row_us_1=0.004020906733782199 kcut_row_us_4=0.012403101604998992 kcut_row_us_16=0.031206163872174526 kcut_row_us_64=0.043289537508531005 rcl_us=55.9970108544902 rrow_us=0.11294280003410498 prow_us_1=0.0764157264120228 prow_us_4=0.1255661129567829 prow_us_16=0.15374556515022617 prow_us_64=0.1731256021736388 pkcl_us=8.457496049854269 pkcut_row_us_1=0.00838907981856234 pkcut_row_us_4=0.02517027725894109 pkcut_row_us_16=0.048248560707384085 pkcut_row_us_64=0.062045649904855275 share=5.882352941176471: timed: no cache at /home/user/liminal-data/idx/item3-laion_pc1000_s0/compute-constants.txt; saved in /home/user/liminal-data/idx/item3-laion_pc1000_s0/compute-constants.txt, in 3.9s; the exact planner's rule from them: r_rows=144 r_kappa=0.000
+psi 4 off recall 0.8483 visited 15.7 direct 0.4 index 15.3 groups 2.8 batched 0.2 touched 16200 vectors 2145
+psi 4 on  recall 0.8480 visited 15.4 direct 0.4 index 15.0 groups 2.8 batched 0.2 touched 15913 vectors 2152
+psi 4.5 off recall 0.9012 visited 27.1 direct 0.6 index 26.4 groups 3.6 batched 0.3 touched 27981 vectors 3146
+psi 4.5 on  recall 0.9010 visited 26.6 direct 0.7 index 25.9 groups 3.6 batched 0.3 touched 27533 vectors 3161
+psi 5 off recall 0.9367 visited 46.9 direct 0.9 index 46.0 groups 4.5 batched 0.5 touched 48472 vectors 4966
+psi 5 on  recall 0.9360 visited 46.3 direct 1.0 index 45.3 groups 4.5 batched 0.5 touched 47916 vectors 4993
+psi 5.5 off recall 0.9579 visited 76.5 direct 1.4 index 75.2 groups 5.4 batched 0.7 touched 78665 vectors 7982
+psi 5.5 on  recall 0.9595 visited 76.0 direct 1.5 index 74.5 groups 5.4 batched 0.7 touched 78117 vectors 8034
+exact k-NN identical with the switch on and off (200 queries): True

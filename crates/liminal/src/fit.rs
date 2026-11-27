@@ -24,10 +24,21 @@ const HEDGE: f64 = 0.25;
 const FORMAT: u64 = 2;
 const RIDGE: f64 = 0.1;
 
-/// Items per group in units of n0^2 for `Groups::ByN`: a group's basis is fitted to an n0 x n0 covariance, and with fewer
-/// than about kappa n0^2 items a group's own basis stops paying for its setup (the timed 8 against 64 groups at 1M items,
-/// layered.md 8.10, and research/native-prototype/REPORT_CLUSTERSIZE.md at 768 dimensions put kappa at 0.5 or more).
+/// Items per group in units of n0^2 for `Groups::ByN` and `Groups::ByNV1`: a group's basis is fitted to an n0 x n0
+/// covariance, and with fewer than about kappa n0^2 items a group's own basis stops paying for its setup (the timed 8
+/// against 64 groups at 1M items, layered.md 8.10, and research/native-prototype/REPORT_CLUSTERSIZE.md at 768 dimensions
+/// put kappa at 0.5 or more).
 pub const GROUP_KAPPA: f64 = 0.5;
+
+/// `Groups::ByN`: at least about this many items a group whatever the dimension. Where n0 is small kappa n0^2 alone
+/// gives many small groups (glove, n0 100: 237 groups of 5,000 items), so nearly every cluster a query opens is its
+/// group's first and pays the group's set-up; fewer, larger groups are faster at no cost in rows
+/// (theory/program/less-work/impl/item2-groups/RESULTS.md).
+pub const GROUP_MIN_ITEMS: usize = 50_000;
+
+/// `Groups::ByN`: at most this many groups (0: no cap). Unset until the cost of many groups at large N is measured
+/// (LAION 10M: the rule gives 76 groups; theory/program/less-work/impl/item2-groups/RESULTS.md section 5).
+pub const GROUP_MAX: usize = 0;
 
 /// How the fit divides its clusters into groups (each with a basis of its own).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -35,28 +46,37 @@ pub enum Groups {
     /// min(64, K / 8, N / (20 n)), at least 1: enough items per group for a basis, at most 64 groups and 8 clusters per
     /// group on average (the default before research/levels-clusters' rule).
     ByK8,
-    /// round(N / (`GROUP_KAPPA` n^2)), from 1 to K: about kappa n^2 items a group, with the cluster size by N
-    /// (`per_cluster_by_n`, given to tools/partition.py as `--per-cluster by-n`); the default, as tools/fit.py's. At 1M
-    /// items: 122 groups at n 128, 14 at 384, 8 at 512.
+    /// min(round(N / (`GROUP_KAPPA` n^2)), round(N / `GROUP_MIN_ITEMS`)), from 1 to K: about kappa n^2 items a group,
+    /// and at least about `GROUP_MIN_ITEMS`; the default, as tools/fit.py's (tools/rules.py `groups_for`). At 1M items:
+    /// 20 groups at n 128 (`ByNV1`: 122), 14 at 384, 8 at 512; glove (1.18M items, n 100) 24 (`ByNV1`: 237).
     ByN,
+    /// round(N / (`GROUP_KAPPA` n^2)), from 1 to K: the default before `ByN` gained its floor on items a group (kept so
+    /// that earlier builds can be reproduced; `--groups by-n-v1`).
+    ByNV1,
     /// This many groups, at most K.
     Fixed(usize),
 }
 impl Groups {
     /// The number of groups for k clusters of nrow items of n0 dimensions.
     pub fn count(&self, nrow: usize, k: usize, n0: usize) -> usize {
+        let round = |x: f64| (x + 0.5).floor() as usize;
         match *self {
             Groups::ByK8 => 1.max(64.min(k / 8).min(nrow / (20 * n0))),
-            Groups::ByN => ((nrow as f64 / (GROUP_KAPPA * (n0 * n0) as f64) + 0.5).floor() as usize).clamp(1, k.max(1)),
+            Groups::ByNV1 => round(nrow as f64 / (GROUP_KAPPA * (n0 * n0) as f64)).clamp(1, k.max(1)),
+            Groups::ByN => {
+                let g = round(nrow as f64 / (GROUP_KAPPA * (n0 * n0) as f64)).min(round(nrow as f64 / GROUP_MIN_ITEMS as f64));
+                (if GROUP_MAX > 0 { g.min(GROUP_MAX) } else { g }).clamp(1, k.max(1))
+            }
             Groups::Fixed(g) => 1.max(g.min(k)),
         }
     }
-    /// by-k8, by-n or a positive number.
+    /// by-n, by-n-v1, by-k8 or a positive number.
     pub fn parse(s: &str) -> Result<Groups, String> {
         match s {
             "by-k8" => Ok(Groups::ByK8),
             "by-n" => Ok(Groups::ByN),
-            _ => s.parse::<usize>().ok().filter(|&g| g > 0).map(Groups::Fixed).ok_or(format!("groups is by-k8, by-n or a positive number, not {s}")),
+            "by-n-v1" => Ok(Groups::ByNV1),
+            _ => s.parse::<usize>().ok().filter(|&g| g > 0).map(Groups::Fixed).ok_or(format!("groups is by-n, by-n-v1, by-k8 or a positive number, not {s}")),
         }
     }
 }
@@ -492,7 +512,8 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
         m.iter().map(move |&v| if nr > 0.0 { v / nr } else { v })
     }).collect();
 
-    // groups (`Groups`): by default about GROUP_KAPPA n0^2 items per group (`Groups::ByN`)
+    // groups (`Groups`): by default (`Groups::ByN`) about GROUP_KAPPA n0^2 items a group and at least about
+    // GROUP_MIN_ITEMS
     let g0 = o.groups.count(nrow, k, n0);
     let gc = kmeans(&mh, n, g0, &mut rng, 20);
     let graw = argmax_rows(&mh, &gc, n);
@@ -942,13 +963,19 @@ mod tests {
         assert_eq!(Groups::ByK8.count(1_000_000, 1000, 768), 64);
         assert_eq!(Groups::ByK8.count(1_000_000, 500, 768), 62);
         assert_eq!(Groups::ByN.count(1_000_000, 500, 768), 3);
-        assert_eq!((Groups::ByN.count(1_000_000, 500, 128), Groups::ByN.count(1_000_000, 500, 384), Groups::ByN.count(1_000_000, 500, 512)), (122, 14, 8));
-        assert_eq!(Groups::ByN.count(1_000_000, 100, 128), 100);
+        assert_eq!((Groups::ByN.count(1_000_000, 500, 128), Groups::ByN.count(1_000_000, 500, 384), Groups::ByN.count(1_000_000, 500, 512)), (20, 14, 8));
+        assert_eq!((Groups::ByNV1.count(1_000_000, 500, 128), Groups::ByNV1.count(1_000_000, 500, 384), Groups::ByNV1.count(1_000_000, 500, 512)), (122, 14, 8));
+        assert_eq!((Groups::ByN.count(1_000_000, 100, 128), Groups::ByNV1.count(1_000_000, 100, 128), Groups::ByN.count(1_000_000, 10, 128)), (20, 100, 10));
+        // glove (1.18M items of 100 dimensions in 1,089 clusters), yahoo (0.68M of 384 in 677), LAION 1M (512 in 999)
+        assert_eq!((Groups::ByN.count(1_183_514, 1089, 100), Groups::ByNV1.count(1_183_514, 1089, 100)), (24, 237));
+        assert_eq!((Groups::ByN.count(677_305, 677, 384), Groups::ByN.count(999_448, 999, 512)), (9, 8));
+        assert_eq!((Groups::ByN.count(49_999, 50, 128), Groups::ByN.count(75_000, 75, 128)), (1, 2));
         assert_eq!(Groups::ByN.count(60_000, 30, 768), 1);
         assert_eq!(Groups::ByK8.count(60_000, 60, 768), 3);
         assert_eq!(Groups::ByN.count(1_000, 4, 768), 1);
         assert_eq!(Groups::Fixed(10).count(1_000_000, 4, 768), 4);
         assert_eq!(Groups::parse("by-n"), Ok(Groups::ByN));
+        assert_eq!(Groups::parse("by-n-v1"), Ok(Groups::ByNV1));
         assert_eq!(Groups::parse("12"), Ok(Groups::Fixed(12)));
         assert!(Groups::parse("0").is_err() && Groups::parse("k8").is_err());
     }
@@ -960,13 +987,13 @@ mod tests {
     fn python_rules_agree() {
         let tools = concat!(env!("CARGO_MANIFEST_DIR"), "/tools");
         let ns: [usize; 13] = [1_000, 60_000, 999_999, 1_000_000, 1_002_000, 1_002_001, 1_004_003, 1_004_004, 4_820_000, 9_650_000, 999_999_999, 1_000_000_000, 18_446_744_073_709_551_615];
-        let gs: [(usize, usize, usize); 10] = [(1_000_000, 500, 768), (1_000_000, 1000, 768), (60_000, 30, 768), (60_000, 60, 768), (1_000, 4, 768), (1_000_000_000, 15_625, 768), (4_000, 32, 64), (1_000_000, 500, 128), (1_000_000, 500, 384), (1_183_514, 592, 100)];
+        let gs: [(usize, usize, usize); 15] = [(1_000_000, 500, 768), (1_000_000, 1000, 768), (60_000, 30, 768), (60_000, 60, 768), (1_000, 4, 768), (1_000_000_000, 15_625, 768), (4_000, 32, 64), (1_000_000, 500, 128), (1_000_000, 500, 384), (1_183_514, 592, 100), (1_183_514, 1089, 100), (3_000_344, 1732, 512), (10_004_480, 3163, 512), (74_999, 75, 100), (75_000, 75, 100)];
         let script = format!(
             "import sys\nsys.path.insert(0, {tools:?})\nimport rules\n\
              for m in ('fit', 'partition'):\n    try:\n        mod = __import__(m)\n    except ImportError as e:\n        print('skip', m, e)\n        continue\n    \
              assert mod.per_cluster is rules.per_cluster, m\n    print('shared', m)\n\
              print(*[rules.per_cluster(n) for n in {ns:?}])\n\
-             for r in ('by-k8', 'by-n', '10'):\n    print(*[rules.groups_for(r, N, K, n0) for N, K, n0 in {gs:?}])\n");
+             for r in ('by-k8', 'by-n', 'by-n-v1', '10'):\n    print(*[rules.groups_for(r, N, K, n0) for N, K, n0 in {gs:?}])\n");
         let out = match std::process::Command::new("python3").arg("-I").arg("-c").arg(&script).output() {
             Ok(o) => o,
             Err(e) => {
@@ -985,10 +1012,12 @@ mod tests {
         assert_eq!(nums(lines[0]), ns.iter().map(|&n| per_cluster_by_n(n)).collect::<Vec<_>>());
         assert_eq!(nums(lines[0])[2..8], [1000, 1000, 1000, 1001, 1001, 1002]);
         assert_eq!(nums(lines[0])[10..12], [31622, 31622]);
-        for (l, g) in lines[1..].iter().zip([Groups::ByK8, Groups::ByN, Groups::Fixed(10)]) {
+        for (l, g) in lines[1..].iter().zip([Groups::ByK8, Groups::ByN, Groups::ByNV1, Groups::Fixed(10)]) {
             assert_eq!(nums(l), gs.iter().map(|&(n, k, n0)| g.count(n, k, n0)).collect::<Vec<_>>(), "{g:?}");
         }
-        assert_eq!(lines.len(), 4);
+        assert_eq!(nums(lines[2])[9..11], [24, 24]);
+        assert_eq!(nums(lines[3])[9..11], [237, 237]);
+        assert_eq!(lines.len(), 5);
     }
 
     /// Prompts in f16 read as the same values as in f32; other types and shapes are refused.

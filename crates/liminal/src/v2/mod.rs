@@ -13,10 +13,13 @@
 //!
 //! The basis of each group is stored in int8 (one scale per basis vector). The encoder codes z = V_q^-1 r, so
 //! q.r = (V_q^T q).z + q.eps with |eps| <= e_inv |r|, and V_q^T q is computed exactly in integers.
+pub mod cheap;
 pub mod disk;
 #[cfg(test)]
 mod e2e;
 pub mod kern;
+pub mod oneprice;
+pub mod opts;
 pub mod order;
 pub mod q;
 pub mod adaptive;
@@ -1388,6 +1391,9 @@ pub struct Index2 {
     /// The W2 forms, the level width's tau (`wrule::WForms`; a compaction shares its parent's); None for an index without
     /// stored vectors.
     pub wforms: Option<Arc<wrule::WForms>>,
+    /// The cheap opening's per-row constants (`cheap`, switch `opts::CHEAP_OPEN`), computed when the index is opened or
+    /// built; None on an index whose rows changed since (`compact`), whose clusters then open as before.
+    pub cheap: Option<Arc<cheap::Cheap>>,
 }
 
 /// anchor . mhat for every (anchor, cluster), nanch x k (`Index2::apm`).
@@ -1609,6 +1615,8 @@ impl Index2 {
             nukey: if self.nukey.is_empty() { Arr::default() } else { rows.iter().map(|&r| self.nukey[r as usize]).collect() },
             order: self.order.clone(),
             wforms: self.wforms.clone(),
+            // the constants are per row of the clusters as encoded: a compaction has none (its clusters open as before)
+            cheap: None,
         }
     }
     /// Bytes this index holds of its own (codes, scalars, keys, ids, escapes and its own vectors), not the parts it
@@ -2496,6 +2504,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         full,
         nrows,
         wforms: None,
+        cheap: None,
     };
     ix.plan_h = ix.plan_hash_with(&rots);
     drop(rots);
@@ -2508,6 +2517,9 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
     if let Some(d) = dir {
         store::save_rest(&ix, d);
     }
+    let ch = cheap::build(&ix);
+    log(format!("cheap-open constants {:.2}s, {:.0} MB", ch.secs, ch.bytes() as f64 / 1e6));
+    ix.cheap = Some(Arc::new(ch));
     let mut ek = [0usize; 4];
     for (key, _) in ix.esc.iter() {
         ek[match key.1 { 0 => 0, 1..=7 => 1, 8..=15 => 2, _ => 3 }] += 1;

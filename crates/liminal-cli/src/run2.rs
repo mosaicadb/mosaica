@@ -39,7 +39,7 @@ pub struct Ctx2 {
 /// so that a removed or misspelt flag cannot be ignored silently, and so is a flag given where it would do nothing
 /// (`check_args_of`). (`--int` and `--gtab` restate the default.)
 const VALUE_FLAGS: &[&str] = &[
-    "--anchors", "--b", "--basis", "--bfracs", "--c", "--cal-items", "--cell-sample", "--cells", "--cert-time", "--cap", "--cap-ms", "--clusters", "--cmp-order",
+    "--anchors", "--b", "--basis", "--bfracs", "--c", "--cal-items", "--cheap-built", "--opts", "--cell-sample", "--cells", "--cert-time", "--cap", "--cap-ms", "--clusters", "--cmp-order",
     "--cmp-vis", "--cmp-what", "--core", "--cross", "--d", "--ddec", "--dims", "--ds", "--dial", "--dial-eps", "--dial-from", "--dial-k-max", "--direct-min", "--dlv",
     "--dontcache-min", "--dump", "--filters", "--flags", "--fnq", "--full-advice", "--full-file", "--full-read",
     "--groups", "--index", "--index-b", "--index-c", "--index-d", "--item-queries", "--k", "--knn", "--knn-k", "--ks",
@@ -55,7 +55,7 @@ const BOOL_FLAGS: &[&str] = &[
     "--skip-all", "--sweep", "--v2", "--willneed",
 ];
 const MODES: &[&str] = &[
-    "ann", "ann-truth", "breakdown", "bytesq", "cert-layouts", "certify-layout", "create", "dbcmp", "dbknn", "dbtopk", "e2e",
+    "ann", "ann-truth", "breakdown", "bytesq", "cert-layouts", "cheapcheck", "certify-layout", "create", "dbcmp", "dbknn", "dbtopk", "e2e",
     "filter", "gdump", "gkern", "rates", "rotbench", "gsetup", "gsitu", "levels", "oracle", "partition", "qbench", "qvbench", "scanbench", "setup", "verify",
 ];
 /// The flags that make an index (`v2::BuildOptions`): given only where one is made, with `create`, `--rebuild` or
@@ -512,6 +512,11 @@ pub fn setup2_at(tag: &str, dir: &str, flags: &str) -> Ctx2 {
     }
     .unwrap_or_else(|e| exit2(&e));
     let built_s = topen.s();
+    // the runtime switches (`v2::opts`), process-wide, for every query this run makes
+    if let Ok(m) = arg_str("--opts", "").parse::<u64>() {
+        liminal::v2::opts::set(m);
+        out!("[opts] runtime switch mask {m:#x}");
+    }
     if args().iter().any(|a| a == "--hash") {
         out!("[index] code hash {:016x}", ix.code_hash());
         out!("[index] store hash {:016x}", ix.store_hash());
