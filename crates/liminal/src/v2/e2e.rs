@@ -3604,7 +3604,9 @@ fn defined_values(q: &[f32], ents: &[(f64, u32)]) -> Vec<f64> {
 }
 
 /// Totals of a test's work counters, each held to its recorded value plus a quarter. The values were recorded on
-/// synth4k as make_synth.py writes it with numpy 2.5.3 and scipy 1.18.1, at 7b0d6b2's library. synth4k drawn from two
+/// synth4k as make_synth.py writes it with numpy 2.5.3 and scipy 1.18.1, at 7b0d6b2's library; the exact paths' again
+/// when the planner came to price its paths (it scans and scores directly more of synth4k's small clusters), on a draw
+/// whose totals under the earlier planner were within 0.01% of those recorded. synth4k drawn from two
 /// other seeds (as another numpy might draw it) moved them by -20% to +3%: knn2_fast's full reads by up to -20%, its
 /// rows touched and the threshold query's clusters opened by up to -10%, the rest by at most 3%, so a quarter of
 /// headroom keeps them to the library and not the draw. A total over its budget means the index saves less work than it did, whatever the answers. To record new values after a change meant to cost
@@ -3813,16 +3815,16 @@ fn the_exact_paths_answer_as_defined_and_account_for_their_work() {
 }
 
 const EXACT_WORK: &[(&str, u64)] = &[
-    ("knn full reads", 1082966),
-    ("knn touched", 1422219),
-    ("nusort knn full reads", 1097086),
-    ("nusort knn touched", 1459491),
-    ("nusort threshold clusters opened", 17046),
-    ("nusort threshold full reads", 1371781),
-    ("nusort threshold touched", 1285362),
-    ("threshold clusters opened", 20481),
-    ("threshold full reads", 1345663),
-    ("threshold touched", 1233704),
+    ("knn full reads", 1628762),
+    ("knn touched", 1175052),
+    ("nusort knn full reads", 1644570),
+    ("nusort knn touched", 1210218),
+    ("nusort threshold clusters opened", 14199),
+    ("nusort threshold full reads", 2028742),
+    ("nusort threshold touched", 982338),
+    ("threshold clusters opened", 17358),
+    ("threshold full reads", 2016310),
+    ("threshold touched", 952284),
 ];
 
 /// knn2_fast reads the first `nprobe` clusters of its order and is exact among their visible rows up to the f32

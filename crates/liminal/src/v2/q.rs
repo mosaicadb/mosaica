@@ -2998,7 +2998,8 @@ pub(super) struct MemPrices<'a> {
     pub(super) ix: &'a Index2,
     pub(super) vis: Option<&'a Vis2>,
     pub(super) m: super::adaptive::Measured,
-    /// per cluster, a row read directly and a candidate on the index path at its visible share, found on first use
+    /// per cluster holding a visible row, a row read directly and a candidate on the index path at its visible share,
+    /// found on first use
     at_share: OnceLock<Vec<(f64, f64)>>,
 }
 
@@ -3012,6 +3013,9 @@ impl<'a> MemPrices<'a> {
     fn at_share(&self, ci: usize) -> (f64, f64) {
         self.at_share.get_or_init(|| (0..self.ix.k()).map(|c| {
             let (nv, rows) = (self.nv(c), self.rows(c));
+            if nv == 0 {
+                return (0.0, 0.0);
+            }
             (super::adaptive::Measured::row_at_share(&self.m.row_us, nv, rows), super::adaptive::Measured::row_at_share(&self.m.cut_row_us, nv, rows))
         }).collect())[ci]
     }
