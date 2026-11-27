@@ -3562,6 +3562,12 @@ pub(super) fn cut_pre(ix: &Index2, pr: &Prep2, t: f64, vis: Option<&Vis2>, ci: u
     } else {
         sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t)
     };
+    open_pre(vis, qm, (u0, u1, d0, d1))
+}
+
+/// A cluster's `Pre::Open` from its centre score and its range (`sorted_range2` or `nu_range`): what `cut_pre` returns
+/// for it, from a range found before (the approximate threshold's path choice: `adaptive::Charges`).
+pub(super) fn open_pre(vis: Option<&Vis2>, qm: f64, (u0, u1, d0, d1): (usize, usize, usize, usize)) -> Pre {
     let ncand = match vis {
         None => d1 - d0,
         Some(v) => count_bits(&v.bits, d0, d1),
@@ -4762,11 +4768,14 @@ impl<'a> KnnReader<'a> {
             return;
         }
         self.flush();
+        // the visit's prelude (its centre score, sorted range and candidates) is P_CUT's
+        let tc = tick();
         let t = self.top.kth();
         self.rows_in.clear();
         self.pend.clear();
-        // the caller's centre score and sorted range when they are this cluster's at this k-th best
-        let given = given.filter(|g| g.ci == ci && g.t.to_bits() == t.to_bits());
+        // the caller's centre score and sorted range when they are this cluster's at this k-th best (found again under
+        // the timing arm `opts::CUT_AGAIN`)
+        let given = given.filter(|g| g.ci == ci && g.t.to_bits() == t.to_bits() && pr.opts & super::opts::CUT_AGAIN == 0);
         let qm = given.map_or_else(|| pr.qm(ix, ci), |g| g.qm);
         let (u0, u1, d0, d1) = if self.top.full() && ix.nukey.is_empty() { given.map_or_else(|| sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t), |g| g.range) } else { (c.r0, c.r1, c.r0, c.r1) };
         // the key alone takes these in
@@ -4787,6 +4796,7 @@ impl<'a> KnnReader<'a> {
             None => cands.extend((0..(d1 - d0) as u32).map(|i| i + (d0 - c.r0) as u32)),
             Some(v) => cands.extend(v.rows_in(d0, d1).iter().map(|&r| r - c.r0 as u32)),
         }
+        self.st.cyc[P_CUT] += tick() - tc;
         if !self.top.full() && cands.len() > kk - self.top.h.len() {
             // enough here to fill the k best: score the items nearest the centre direction (largest key), then run the
             // rest against the k-th of those
