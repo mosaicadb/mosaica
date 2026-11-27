@@ -614,6 +614,9 @@ fn fewer_deterministic_levels_and_decisions_answer_exactly() {
         ("3 levels, 4/16/28", BuildOptions { dlv: Some(vec![4, 16, 28]), ..BuildOptions::default() }, u32::MAX, 3),
         ("6 levels, none deciding", BuildOptions { dlv: Some(vec![4, 8, 12, 16, 24, 32]), ..BuildOptions::default() }, 0, 6),
         ("6 levels, deciding at the first and last", BuildOptions { dlv: Some(vec![4, 8, 12, 16, 24, 32]), ..BuildOptions::default() }, 0b100001, 6),
+        // levels past the integer kernel's 32 bytes take the float path after it (`Meta2::nint`), or alone
+        ("7 levels, the last two past the integer kernel", BuildOptions { dlv: Some(vec![4, 8, 16, 24, 32, 36, 40]), ..BuildOptions::default() }, u32::MAX, 7),
+        ("1 level past the integer kernel", BuildOptions { dlv: Some(vec![40]), ..BuildOptions::default() }, u32::MAX, 1),
     ];
     for (vname, o, ddec, ndl) in &variants {
         let (_, mut ix) = build(dir, o, &mut |_| {}).unwrap();
@@ -627,13 +630,19 @@ fn fewer_deterministic_levels_and_decisions_answer_exactly() {
                 let t = truth(&ix, q, bm.as_ref());
                 for th in thresholds(&t) {
                     let want = answer(&t, th);
-                    for (pname, plan) in plans() {
+                    // every plan, and every plan reading no randomised level (`Plan::rand`: eps = 0)
+                    for (pname, plan, rand) in plans().into_iter().flat_map(|(n, p)| [(n, p, true), (n, Plan { rand: false, ..p }, false)]) {
                         let r = threshold2(&ix, &pr, th, &Opts2 { vis: vis.as_ref(), verify: false, want_iv: false, plan });
-                        assert_eq!(to_bitmap2(&ix, &r.rows), want, "{vname}: threshold, plan {pname}, set {sname}, query {qi}, t {th}");
+                        assert_eq!(to_bitmap2(&ix, &r.rows), want, "{vname}: threshold, plan {pname} (rand {rand}), set {sname}, query {qi}, t {th}");
                         if matches!(plan.mode, PlanMode::Index) {
                             for l in 0..*ndl {
                                 if ddec >> l & 1 == 0 {
                                     assert_eq!(r.st.dec_in[l] + r.st.dec_out[l], 0, "{vname}: level {l} decided, plan {pname}");
+                                }
+                            }
+                            if !rand {
+                                for l in *ndl..ix.meta.nl() {
+                                    assert_eq!(r.st.dec_in[l] + r.st.dec_out[l], 0, "{vname}: randomised level {l} decided with rand off, plan {pname}");
                                 }
                             }
                         }
@@ -671,9 +680,8 @@ fn fewer_deterministic_levels_and_decisions_answer_exactly() {
     }
     drop((built, opened));
     std::fs::remove_dir_all(&tmp).unwrap();
-    // schedules and levels that do not fit this fit (64 dimensions, the first randomised level at 48 bytes) or the
-    // integer kernel (at most 32 bytes)
-    for dlv in [vec![], vec![16, 8], vec![0, 8], vec![4, 8, 12, 16, 20, 24, 32], vec![16, 48], vec![4, 16, 40], vec![33]] {
+    // schedules and levels that do not fit this fit (64 dimensions, the first randomised level at 48 bytes) or NDL_MAX
+    for dlv in [vec![], vec![16, 8], vec![0, 8], (1..=NDL_MAX + 1).collect(), vec![16, 48], vec![4, 16, 50], vec![65]] {
         let o = BuildOptions { dlv: Some(dlv.clone()), ..BuildOptions::default() };
         assert!(prepare(dir, &o).is_err(), "accepted dlv {dlv:?}");
     }

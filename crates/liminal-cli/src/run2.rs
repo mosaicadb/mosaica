@@ -401,6 +401,10 @@ pub fn plan_flags(mut p: Plan, flags: &str) -> Result<Plan, String> {
             "norepack" => p.repack = false,
             "pscan" => p.pscan = true,
             "nopscan" => p.pscan = false,
+            // threshold queries read the randomised levels (rand, the default) or decide what the deterministic levels
+            // leave from full vectors (norand: eps = 0)
+            "rand" => p.rand = true,
+            "norand" => p.rand = false,
             // build options: an index records what it was built with, so a variant's other build needs its own
             // index directory, rebuilt with them
             f if f == "nusort" || f.starts_with("dlv=") => return Err(format!("the flag {f} changes what is built: give this variant an index directory of its own, rebuilt with it (liminal --v2 --index DIR --rebuild {}), and name it with --index-X DIR", if f == "nusort" { "--nusort".to_string() } else { format!("--dlv {}", f[4..].replace('.', ",")) })),
@@ -1152,7 +1156,12 @@ fn post_fused_any(gp: &GroupPlan2, n: usize, ndl: usize, qv: &[f64]) -> Post {
         3 => post_fused::<3>(gp, n, qv),
         4 => post_fused::<4>(gp, n, qv),
         5 => post_fused::<5>(gp, n, qv),
-        _ => post_fused::<NDL_MAX>(gp, n, qv),
+        6 => post_fused::<6>(gp, n, qv),
+        7 => post_fused::<7>(gp, n, qv),
+        8 => post_fused::<8>(gp, n, qv),
+        9 => post_fused::<9>(gp, n, qv),
+        10 => post_fused::<10>(gp, n, qv),
+        l => panic!("{l} deterministic levels, not 1 to NDL_MAX = {NDL_MAX}"),
     }
 }
 

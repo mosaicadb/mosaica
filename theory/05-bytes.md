@@ -35,7 +35,7 @@ chapter 4's shell identity (Lemma 4.3.1); each is restated where it is used.
 | Section | Question | Results |
 |---|---|---|
 | §5.1 | In which model are the answers derived? | a model of layouts and its frontier h*(B); four omissions |
-| §5.2 | At which budget should a row's stream switch to rotated coding? | the margins B₀ and B₁; the hand-over over the frontier, in bytes and in time |
+| §5.2 | At which budget should a row's stream switch to rotated coding? | the margins B₀ and B₁; the hand-over over the frontier, in bytes and in time; measured at 1M: no rotated level (ε = 0), and the hand-over at 16 and 24 B |
 | §5.3 | How many bytes must a row read? | the rate–margin law; its test on a dump; the model's two wrong inputs |
 | §5.4 | What does a stored scalar cost? | its price in bytes and in time; a design rule |
 | §5.5 | Should the first randomised level code more than one block? | a cost formula; the layout programme with a charge per coded block; several blocks under Theorem 3.6.3 |
@@ -148,7 +148,43 @@ by the referee §2. The first level's margin: the referee §2, its error E1, cor
 `c3b_g12_c8_ideal.log`, `c3b_g12_c8_built.log`; the wider search: the referee §3, §3a; group 6: `c3_tables.log`,
 `c3b_g6_c8_*.log`, `c3c_g6_c8.log`; c = 4: C3b.4 item 2 with the referee's "at most", and item 4 for the approximate
 mode; the narrowing ratios: C3b.3, C3b.4. In time: C5.3 item 3; the referee §4.2. Under R8: the referee §4.4, restating
-C5.4.
+C5.4. The measurements below: `research/eps0-deterministic/REPORT.md` and `research/handover/REPORT.md`, from
+27 November 2026, after the pass; no referee has read them.
+
+*As built.* The study binary of those reports allows deterministic levels past 32 B: the integer kernel decides those
+that end within its 16-bit sums, at most 32 B in (`Meta2::nint`, `crates/liminal/src/v2/mod.rs`), and later ones take
+the float path that the randomised levels use. Its plan switch `norand` (`Plan::rand`, `crates/liminal/src/v2/q.rs`)
+reads no randomised level and decides what the deterministic levels leave from full vectors.
+
+*Measured* [measured]. On the 1M index the rotated levels win in bytes from 16 B on, far beyond the deterministic code
+continued; in time a hand-over earlier than 32 B gains nothing measurable on the machine used. The setting of both
+items: the 1M BioCLIP-2 set (999,000 rows, dual basis from the data alone), 20 held-out item queries and 20 OOD queries
+(text prompts against image embeddings), unfiltered threshold queries at six answer sizes, one thread on a 4-core
+AVX-512 VM, all variants from one fit, one binary and one process; bytes are per item of N and include full vectors.
+
+- **No rotated level (ε = 0).** Deterministic levels at 16, 32, 56, 96, 160 and 256 B (the built code continued: the
+  greedy allocation and a 4-bit norm code per level, no stored scalar), against the build (deterministic at 16 and
+  32 B, rotated at 56, 96, 160 and 256 B). The ε = 0 index takes 1.11–1.22 times the build's time at 0.01% answers,
+  1.11–1.74 at answers of 1% or less and 2.0–2.3 at 10–75%; it reads 1.3–3.9 times the bytes and 6–21 times the full vectors, and at
+  50–75% answers it takes the time of a plain f16 scan of every row (173–191 ms against 178–190 ms). Its code bytes
+  alone are 1.06–1.41 times the build's: most of the cost is rows its deep levels leave to their full vectors. Of the
+  rows entering the level at 56 B, which are the same in both, the rotated level decides 1.25–2 times as many as the
+  deterministic one, reading 29.5 B of code and scalars per entrant against 24.5 B. Verify at 50k (400 queries) and at
+  1M (40 queries, 1.11·10⁹ interval checks) found no wrong row and no violated bound
+  (`research/eps0-deterministic/run_e2e.sh`; `results/e2e2_mix_det_norand.csv`, `results/e2e2_scan.csv`).
+- **The hand-over at 16 and 24 B.** H16: deterministic at 16 B, rotated at 32, 56, 96, 160 and 256 B (L = 5, with the
+  four-block layout certified at the new budget, 7.988 against 7.963). H24: deterministic at 16 and 24 B, the four
+  rotated levels of the build, the first coding 32 B. Over three interleaved runs H16 reads 0.940–0.991 of the build's
+  bytes in all 12 cells, and H24 0.976–1.044. Their times are 0.90–1.12 of the build's (medians of three), inside the
+  runs' own spread (0.81–1.33 per run). The rotated level at 32 B decides 1.1–1.6 times as many of its entrants as the
+  deterministic level there, at about 22 B per entrant against 16.5 B. The hand-over at 24 B that keeps the build's
+  level boundaries is degenerate: the rate design codes nothing at its 8-byte rotated level
+  (`research/handover/summarise.py`; `results/e2e2_ho_*.csv`).
+
+These refute in direction, for bytes, the built-curve hand-over of 32 to 40 B above, and agree with the ideal-curve
+one (at most 16 B); the deterministic factor held at 1.19 (§5.1, omission 2) is the likely cause. They do not test the
+first level's margin itself, because they count decisions at unequal stored bytes, not half-widths (Editor's
+query 5). In time the hand-over stays undecided, as the model left it.
 
 ### 5.3 The rate–margin law for bytes read
 
@@ -444,8 +480,9 @@ was slower.
   bytes split into code, scalars and full vectors, and time by phase. The model is believed only if the count entering
   96 B alone moves, within a factor 1.5 of the prediction from the measured block norms, and the time difference matches
   §5.5's formula; the earlier trial fails the second test (DESIGN-CLAIMS C5.7).
-- **The hand-over and the deterministic staircase on data**: a dump extended below 56 B (RESULTS §5; DESIGN-CLAIMS
-  C4.4).
+- **The hand-over and the deterministic staircase on data**: the hand-over is measured end to end at 16, 24 and 32 B
+  and without rotated levels (§5.2, Measured); owed are hand-overs below 16 B, the time on a quiet machine, and a dump
+  extended below 56 B for the deterministic staircase (RESULTS §5; DESIGN-CLAIMS C4.4).
 - **The rate–margin law under a visible set and in the zero-bit normalisation**: untested (the referee §5).
 - **The two wrong inputs at 1M**: whether ×1.68 and ×1.28 carry to the 1M index, what the scale term is made of, and why
   the 1M index reads 133.2 B at item 10% where the 50k index reads 69.6 B and the model 67.5 (RESULTS §3.2, §5).
@@ -477,7 +514,10 @@ was slower.
    table gives 5.9% at 1 B and 3.6% at 1.5 B. §5.5 gives both.
 5. **Where the source and the referee disagree on the first level.** DESIGN-CLAIMS C3a.2 puts the first randomised
    level 11% on the winning side of the high-rate margin at its own constant; the referee (E1) puts it 3% on the
-   losing side with the nested code. §5.2 follows the referee, and gives the 11% only for a one-rate code.
+   losing side with the nested code. §5.2 follows the referee, and gives the 11% only for a one-rate code. The
+   measurements added to §5.2 on 27 November 2026 count decisions, not half-widths, and the two levels store different
+   scalars, so they settle neither; they find the rotated level at 56 B deciding 1.25–2 times as many of the same
+   entrants as a deterministic level of the same code bytes, which is the source's side.
 6. **The second factor in "131.7 × 1.68 × 1.24".** RESULTS §5 carries "both terms", margins and η, to 1M as
    131.7 × 1.68 × 1.24 = 274 B, and the referee does not comment. The η term of RESULTS §3.2 is 1.28, not 1.24; the
    1.24 matches the product of the η, normalised-width and deterministic terms (1.28 × 0.935 × 1.035 = 1.239), which

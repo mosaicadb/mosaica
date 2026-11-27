@@ -1,0 +1,18 @@
+==== run at 1795777587: ["~/tgt-det/release/liminal", "--v2", "--index", "c1m_mix", "--rebuild"]
+[build2] fit loaded; anon 19 MB
+[build2] WARNING: the partition ~/idx/c1m/partition holds what was fitted, but its manifest.json is another file than at the fit (modified (1795777240, 747137388) -> (1795777240, 747137388), ctime (1795777240, 747137388) -> (1795777586, 960532757), device 65024 -> 65024, inode 738661 -> 738661: a copy, a move or a chmod); building from it
+[build2] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[build2] query budget: N = 1048576 (2^20; 999000 items), L = 4, eps = 1e-9, one side per event: ln(1/delta) = 35.9725
+[build2] randomised constants 11.8s (sub-Gaussian c = 8.482): [([95], 6.931, ExactTail), ([95, 127, 255, 287], 7.963, Certificate)]
+[build2] plans 12.4s; residual-stage distortion / tree [[1.11, 1.676, 3.358, 8.495], [1.197, 2.032, 4.817, 14.279], [1.483, 3.073, 8.217, 26.487]]; largest inverse defect 1.03e-12; rates g0 [[2.0, 0.0, 0.0, 0.0], [2.0, 1.0, 0.5, 0.125], [3.0, 3.0, 1.0, 0.25], [5.0, 5.0, 2.0, 0.5]]
+[build2] calibration sample 24769 items from 500 clusters
+[build2] calibrated 14.1s; anon 63 MB
+[build2] encoded 55.4s, with it the support table of 999 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 22.3 thread-seconds); anon 82 MB
+[build2] W2 forms: 6.6 thread-seconds of sums during the encoding, then 0.8s
+[build2] assembled 58.4s; anon 100 MB; x2 bound 4.872e-4; escapes: det norms 5, |y| 4001, kappa 10538, tan 25461; code hash e88f7402995fd1cb
+[build2] saved to c1m_mix/encoded; store hash 2e619d6946c1e506
+[repack] occupancy thresholds by level [0.22, 0.25, 0.16, 0.23, 0.26, 0.25] (timed in 0.0s)
+[approx] spread order, f = 0.4; 1000 pseudo-queries for the dial in 68.5s
+[plan] r_rows=64 r_kappa=0.186 r_seed=6000 io_us=5.7 io_gbps=3.3 
+[fit] {"basis":"dual","cond_max":5.9453822326661765,"profile":"qi","ridge":0.1,"sigma_q":"corpus items"}
+built v2 (index format 3, c1m_mix/encoded) 999000 rows, 999 clusters in 58.9s; stored bytes/item cumulative by level: [18.5, 35.0, 64.5, 105.5, 174.5, 275.5]

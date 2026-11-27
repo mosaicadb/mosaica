@@ -228,7 +228,7 @@ pub use store::Arr;
 pub const DLV: [usize; 2] = [16, 32];
 /// The most deterministic levels an index can have. An index has `Meta2::ndl` of them: the fit's DLV, or
 /// `BuildOptions::dlv`; the per-level arrays below are this long, of which the first ndl are used.
-pub const NDL_MAX: usize = 6;
+pub const NDL_MAX: usize = 10;
 pub const J: usize = 4;
 pub const BLK: usize = 32;
 pub const LAMS: [f64; 6] = [2.0, 2.3, 2.6, 3.0, 3.5, 4.2];
@@ -1139,6 +1139,12 @@ impl Meta2 {
     }
     pub fn nl(&self) -> usize {
         self.dlv.len() + self.rlv.len()
+    }
+    /// The leading deterministic levels the integer kernel decides: those ending at most DET_UNITS_MAX / 2 bytes in,
+    /// the most its 16-bit sums hold. Deterministic levels past them are decided on the float path.
+    #[inline]
+    pub fn nint(&self) -> usize {
+        self.dlv.iter().take_while(|&&b| 2 * b <= kern::DET_UNITS_MAX).count()
     }
     pub fn level_bytes(&self, l: usize) -> usize {
         if l < self.ndl() { self.dlv[l] } else { self.rlv[l - self.ndl()] }
@@ -2542,10 +2548,8 @@ fn prepare_with(dir: &str, o: &BuildOptions, anchors: Option<&Option<Vec<f64>>>)
     if p.meta.dlv.is_empty() || p.meta.dlv.len() > NDL_MAX {
         return Err(format!("the fit's deterministic levels {:?} are not 1 to {NDL_MAX} levels; give others with BuildOptions::dlv (--dlv)", p.meta.dlv));
     }
-    // 8 bits a byte, 4 a unit
-    if 2 * p.meta.dlv[p.meta.dlv.len() - 1] > kern::DET_UNITS_MAX {
-        return Err(format!("the deterministic levels {:?} end past {} bytes, the most the integer kernel's 16-bit sums hold; give levels ending at {} bytes or fewer with BuildOptions::dlv (--dlv)", p.meta.dlv, kern::DET_UNITS_MAX / 2, kern::DET_UNITS_MAX / 2));
-    }
+    // 8 bits a byte, 4 a unit: the integer kernel's 16-bit sums hold the levels through DET_UNITS_MAX / 2 bytes
+    // (`Meta2::nint`); deterministic levels past them are decided on the float path
     if let Some(new) = &o.rlv {
         let top = p.meta.dlv.last().copied().unwrap_or(0);
         if new.is_empty() || !new.windows(2).all(|w| w[0] < w[1]) || new[0] <= top {

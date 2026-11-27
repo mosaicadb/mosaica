@@ -675,6 +675,10 @@ pub fn group_q2r(ix: &Index2, g: usize, pr: &Prep2, rot: bool) -> GQ2 {
         4 => group_post::<4>(ix, gp, qv),
         5 => group_post::<5>(ix, gp, qv),
         6 => group_post::<6>(ix, gp, qv),
+        7 => group_post::<7>(ix, gp, qv),
+        8 => group_post::<8>(ix, gp, qv),
+        9 => group_post::<9>(ix, gp, qv),
+        10 => group_post::<10>(ix, gp, qv),
         l => panic!("{l} deterministic levels, not 1 to NDL_MAX = {NDL_MAX}"),
     };
     if rot {
@@ -775,6 +779,11 @@ fn rot2(ix: &Index2, gq: &GQ2, ys: &[Vec<f64>], m: usize, i: usize) -> Rot2 {
 /// groups' query weights, the blocks in parallel (`rot_block`: each block's matrix read and widened once for the
 /// batch).
 pub fn setup_groups(ix: &Index2, pr: &Prep2, gs: &[usize], st: &mut Stats) {
+    setup_groups_r(ix, pr, gs, st, true)
+}
+
+/// `setup_groups`, rotating the groups only when `rotate` (a plan that reads no randomised level needs no rotation).
+pub fn setup_groups_r(ix: &Index2, pr: &Prep2, gs: &[usize], st: &mut Stats, rotate: bool) {
     let gs: Vec<usize> = gs.iter().copied().filter(|&g| pr.gq[g].get().is_none()).collect();
     if gs.is_empty() {
         return;
@@ -786,10 +795,12 @@ pub fn setup_groups(ix: &Index2, pr: &Prep2, gs: &[usize], st: &mut Stats) {
     }
     let t0 = tick();
     let m = gs.len();
-    let refs: Vec<&GQ2> = gqs.iter().collect();
-    let ys: Vec<Vec<f64>> = (0..J).into_par_iter().map(|j| rot_block(ix, j, &refs)).collect();
-    for (i, gq) in gqs.iter().enumerate() {
-        let _ = gq.rot.set(rot2(ix, gq, &ys, m, i));
+    if rotate {
+        let refs: Vec<&GQ2> = gqs.iter().collect();
+        let ys: Vec<Vec<f64>> = (0..J).into_par_iter().map(|j| rot_block(ix, j, &refs)).collect();
+        for (i, gq) in gqs.iter().enumerate() {
+            let _ = gq.rot.set(rot2(ix, gq, &ys, m, i));
+        }
     }
     st.cyc[P_ROT] += tick() - t0;
     st.groups += m as u64;
@@ -965,7 +976,9 @@ impl CQ2 {
     /// and largest plus |alpha| times the centre's.
     pub fn enable_int(&mut self, ix: &Index2, ci: usize, gq: &GQ2) {
         let gp = &ix.groups[ix.cl[ci].g];
-        let ndl = ix.meta.ndl();
+        // the levels the integer kernel decides (`Meta2::nint`); later deterministic levels take the float path
+        let ndl = ix.meta.nint();
+        assert!(ndl > 0, "no deterministic level ends within the integer kernel's {} bytes", DET_UNITS_MAX / 2);
         let (sigma, ext) = if self.gtab {
             let units = det_units(&gp.levels[..ndl]);
             static NONE: GTab = GTab { t: Vec::new(), tmin: Vec::new(), tmax: Vec::new(), err: Vec::new() };
@@ -1877,6 +1890,8 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
     let mut nsurv;
     // the integer deterministic levels (not where every interval is wanted)
     let intm = cq.int.is_some() && !matches!(mode, Mode2::Interval(_));
+    // the deterministic levels the integer kernel decides; those after them take the float path
+    let nint = ix.meta.nint();
     // the randomised levels' sums are zeroed when those levels are entered (for the slots left then)
     if aligned {
         sv.reset_for(span, intm, verify);
@@ -1952,7 +1967,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         // Tout is shared by the deterministic levels, so the fixed term takes their largest factor; a larger factor
         // only lowers Tout. An item taken in must carry its interval (out.iv), which the integer levels do not give,
         // so with out.iv they take nothing in (Tin clamps to TMAX) and leave it to the randomised levels.
-        let dmax = cq.ddial[..ndl].iter().fold(0f32, |a, &d| a.max(d)) as f64;
+        let dmax = cq.ddial[..nint].iter().fold(0f32, |a, &d| a.max(d)) as f64;
         let (qm, alr, fixed) = (cq.qm as f64, cq.alr as f64, cq.fixed as f64);
         let sigma = cq.int.as_ref().unwrap().sigma as f64;
         let cin = if out.iv.is_some() { f64::INFINITY } else { t - cq.tol + fixed - qm };
@@ -2008,10 +2023,11 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         let need = if l < ndl { n } else { 2 * n };
         assert!(w.len() >= need && (cq.gtab || cq.w.len() >= need), "level {l} read before its weights are in");
         let tl1 = tick();
-        if intm && l == ndl {
-            // into the randomised levels: the deterministic sum as a float, within e plus its rounding to f32
+        if intm && l == nint {
+            // past the integer levels (into the float deterministic levels or the randomised ones): the deterministic
+            // sum as a float, within e plus its rounding to f32
             let id = cq.int.as_ref().unwrap();
-            let (b, sg) = (id.b[ndl - 1], id.sigma as f64);
+            let (b, sg) = (id.b[nint - 1], id.sigma as f64);
             // four slots at a time (the rows of a block of 32 are contiguous; the state is padded to whole blocks)
             let (vb, vs, v256) = (_mm256_set1_pd(b), _mm256_set1_pd(sg), _mm256_set1_pd(256.0));
             let mut k = 0;
@@ -2022,11 +2038,11 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 _mm_storeu_ps(sv.adet.as_mut_ptr().add(k), _mm256_cvtpd_ps(v));
                 k += 4;
             }
-            edet = ((id.e[ndl - 1] + (b.abs() + sg * THETA_MAX as f64) * 2f64.powi(-23)) * (1.0 + 1e-6)) as f32;
+            edet = ((id.e[nint - 1] + (b.abs() + sg * THETA_MAX as f64) * 2f64.powi(-23)) * (1.0 + 1e-6)) as f32;
         }
         let tt = tick();
         st.cyc[P_LVSETUP] += tt - tl1;
-        let step = if intm && l < ndl { Some(cq.int.as_ref().unwrap().sigma) } else { None };
+        let step = if intm && l < nint { Some(cq.int.as_ref().unwrap().sigma) } else { None };
         let lut: &LevelLut = {
             if cq.luts[l].is_none() {
                 st.cyc[C_TABLES] += 1;
@@ -2064,7 +2080,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 Some(j) => ej[j] += pl.err,
             }
         }
-        if intm && l < ndl {
+        if intm && l < nint {
             let id = cq.int.as_mut().unwrap();
             let (b0, e0) = if l > 0 { (id.b[l - 1], id.e[l - 1]) } else { (0.0, 0.0) };
             id.q[l] = (if l > 0 { id.q[l - 1] } else { 0.0 }) + lut.qsum;
@@ -2252,7 +2268,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                     }
                 }
             }
-            if intm && l < ndl {
+            if intm && l < nint {
                 let rt = cq.int.as_ref().unwrap().rt[l].as_ref().unwrap();
                 let (mut inm, mut outm) = int_level(cp, lut, sp, rt, sv.ist.as_mut_ptr().add(ip(k0, 0)), !dnodec || verify, !lazy);
                 if lazy && inm & act & !outm != 0 {
@@ -2475,7 +2491,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 if l < ndl && l + 1 < nrun {
                     cs(&mut sv.s, w, m, o);
                     cs(&mut sv.mr, w, m, o);
-                    compact_det(sv, intm, lazy, verify, w, m, o);
+                    compact_det(sv, intm && l < nint, lazy, verify, w, m, o);
                 }
                 compact_rand(sv, w, m, o, need);
                 if verify {
@@ -2513,7 +2529,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                         if l < ndl {
                             cs(&mut sv.s, w, m, o);
                             cs(&mut sv.mr, w, m, o);
-                            compact_det(sv, intm, lazy, verify, w, m, o);
+                            compact_det(sv, intm && l < nint, lazy, verify, w, m, o);
                         }
                         compact_rand(sv, w, m, o, need);
                         if verify {
@@ -2712,10 +2728,13 @@ pub struct Plan {
     /// index's own choice (`Meta2::ddec`, from `BuildOptions::ddec`). A per-query choice: plans with different values
     /// run on one opened index. `Plan::check` refuses a level the index does not have.
     pub ddec: Option<u32>,
+    /// Threshold queries read the randomised levels (the default). Off, the rows the deterministic levels leave are
+    /// decided from their full vectors and no group is rotated: every decision is then deterministic (eps = 0).
+    pub rand: bool,
 }
 impl Default for Plan {
     fn default() -> Self {
-        Plan { mode: PlanMode::Auto, r_rows: R_ROWS, r_kappa: R_KAPPA, r_seed: R_SEED, int_det: true, gtab: true, repack: true, repack_mul: 1.0, tol: 0.0, pscan: false, io_us: 5.7, io_gbps: 3.3, ddec: None }
+        Plan { mode: PlanMode::Auto, r_rows: R_ROWS, r_kappa: R_KAPPA, r_seed: R_SEED, int_det: true, gtab: true, repack: true, repack_mul: 1.0, tol: 0.0, pscan: false, io_us: 5.7, io_gbps: 3.3, ddec: None, rand: true }
     }
 }
 
@@ -3691,7 +3710,11 @@ pub fn open_cluster(ix: &Index2, ci: usize, gq: &GQ2, pr: &Prep2, qm: f64, pl: P
     if let Some(d) = pl.ddec {
         cq.ddec = d;
     }
-    if int {
+    if !pl.rand {
+        cq.rand_levels = RandLevels::Never;
+    }
+    // the integer path needs a deterministic level within its 32 bytes (`Meta2::nint`)
+    if int && ix.meta.nint() > 0 {
         cq.enable_int(ix, ci, gq);
     }
     cq
@@ -3709,7 +3732,7 @@ pub fn run_planned(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, pre: &[Pre], use_
         let mut need: Vec<usize> = (0..k).filter(|&ci| use_idx[ci]).map(|ci| ix.cl[ci].g).collect();
         need.sort_unstable();
         need.dedup();
-        setup_groups(ix, pr, &need, &mut gst);
+        setup_groups_r(ix, pr, &need, &mut gst, pl.rand);
     }
     let reader = || ix.own_rows().and_then(|rows| super::disk::Reader::<()>::new(rows, ix.n(), pl.io_gap()));
     // with a reader, the rows of a cluster that need full vectors are read while the next clusters run their index path

@@ -1,0 +1,101 @@
+==== run at 1795784036: ["~/tgt-det/release/liminal", "--v2", "--int", "--no-approx", "--index", "~/idx/c1m_mix", "--queries", "~/data/text_q.npy", "--item-queries", "~/data/c1m_item_q.npy", "--results", "~/res/ho_2", "--gtab", "--flags", "repack", "--pin", "2", "--threads", "1", "--index-b", "~/idx/c1m_h24", "--b", "repack", "--index-c", "~/idx/c1m_h16r", "--c", "repack", "e2e", "--nq", "20", "--runs", "3", "--knn", "0", "--sizes", "0.0001,0.001,0.01,0.1,0.5,0.75"]
+[open] WARNING: the partition ~/idx/c1m/partition holds what was fitted, but its manifest.json is another file than when this index was built (length 471 -> 471, modified (1795777240, 747137388) -> (1795777240, 747137388), another status-change time (ctime): a copy, a move or a chmod); opening the index
+[open] WARNING: ~/idx/c1m_mix/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.70 MB (the f64 matrices dropped); blocks 96 rho 2.46e-7 slot 2.41e-6, 128 rho 2.85e-7 slot 3.22e-6, 256 rho 4.06e-7 slot 6.49e-6, 288 rho 4.29e-7 slot 7.28e-6
+[open] opened ~/idx/c1m_mix/encoded in 0.355s: 999000 rows, 999 clusters; when built: code hash e88f7402995fd1cb, store hash 2e619d6946c1e506
+[open] 0.424s in all: fit read 0.021s, key 0.003s, index opened 0.357s, repack timed 0.043s; anon 81 MB
+[approx] spread order, f = 0; 0 pseudo-queries for the dial in 0.0s
+[plan] r_rows=64 r_kappa=0.186 r_seed=6000 io_us=5.7 io_gbps=3.3 
+[fit] {"basis":"dual","cond_max":5.9453822326661765,"profile":"qi","ridge":0.1,"sigma_q":"corpus items"}
+built v2 (index format 3, ~/idx/c1m_mix/encoded) 999000 rows, 999 clusters in 0.4s; stored bytes/item cumulative by level: [18.5, 35.0, 64.5, 105.5, 174.5, 275.5]
+==== run at 1795784037: ["~/tgt-det/release/liminal", "--v2", "--int", "--no-approx", "--index", "~/idx/c1m_mix", "--queries", "~/data/text_q.npy", "--item-queries", "~/data/c1m_item_q.npy", "--results", "~/res/ho_2", "--gtab", "--flags", "repack", "--pin", "2", "--threads", "1", "--index-b", "~/idx/c1m_h24", "--b", "repack", "--index-c", "~/idx/c1m_h16r", "--c", "repack", "e2e", "--nq", "20", "--runs", "3", "--knn", "0", "--sizes", "0.0001,0.001,0.01,0.1,0.5,0.75"]
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.70 MB (the f64 matrices dropped); blocks 96 rho 2.46e-7 slot 2.41e-6, 128 rho 2.85e-7 slot 3.22e-6, 256 rho 4.06e-7 slot 6.49e-6, 288 rho 4.29e-7 slot 7.28e-6
+[open] opened ~/idx/c1m_h24/encoded in 0.588s: 999000 rows, 999 clusters; when built: code hash 54296bc61c4ca8bf, store hash c7d22117ac9bd183
+[open] 0.647s in all: fit read 0.013s, key 0.003s, index opened 0.588s, repack timed 0.043s; anon 191 MB
+[approx] spread order, f = 0; 0 pseudo-queries for the dial in 0.0s
+[plan] r_rows=64 r_kappa=0.186 r_seed=6000 io_us=5.7 io_gbps=3.3 
+[fit] {"basis":"dual","cond_max":5.9453822326661765,"profile":"qi","ridge":0.1,"sigma_q":"corpus items"}
+built v2 (index format 3, ~/idx/c1m_h24/encoded) 999000 rows, 999 clusters in 0.6s; stored bytes/item cumulative by level: [18.5, 27.0, 65.5, 108.0, 175.0, 273.2]
+==== run at 1795784037: ["~/tgt-det/release/liminal", "--v2", "--int", "--no-approx", "--index", "~/idx/c1m_mix", "--queries", "~/data/text_q.npy", "--item-queries", "~/data/c1m_item_q.npy", "--results", "~/res/ho_2", "--gtab", "--flags", "repack", "--pin", "2", "--threads", "1", "--index-b", "~/idx/c1m_h24", "--b", "repack", "--index-c", "~/idx/c1m_h16r", "--c", "repack", "e2e", "--nq", "20", "--runs", "3", "--knn", "0", "--sizes", "0.0001,0.001,0.01,0.1,0.5,0.75"]
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.70 MB (the f64 matrices dropped); blocks 96 rho 2.46e-7 slot 2.41e-6, 128 rho 2.85e-7 slot 3.22e-6, 256 rho 4.06e-7 slot 6.49e-6, 288 rho 4.29e-7 slot 7.28e-6
+[open] opened ~/idx/c1m_h16r/encoded in 0.639s: 999000 rows, 999 clusters; when built: code hash 445d4c05320ba9a3, store hash fb498ccbddd391bf
+[open] 0.698s in all: fit read 0.013s, key 0.003s, index opened 0.639s, repack timed 0.043s; anon 271 MB
+[approx] spread order, f = 0; 0 pseudo-queries for the dial in 0.0s
+[plan] r_rows=64 r_kappa=0.186 r_seed=6000 io_us=5.7 io_gbps=3.3 
+[fit] {"basis":"dual","cond_max":5.9453822326661765,"profile":"qi","ridge":0.1,"sigma_q":"corpus items"}
+built v2 (index format 3, ~/idx/c1m_h16r/encoded) 999000 rows, 999 clusters in 0.7s; stored bytes/item cumulative by level: [18.5, 40.5, 62.5, 108.0, 172.0, 274.0]
+e2e2 path a item 0.0001: scan 0/20, per query clusters direct 0.0 index 142.1 full 0.0
+e2e2 bytes a item 0.0001: bytes/item 1.839, touched 0.0394, full reads/item 0.00010
+e2e2 path a item 0.001: scan 0/20, per query clusters direct 0.0 index 230.2 full 0.0
+e2e2 bytes a item 0.001: bytes/item 4.211, touched 0.0755, full reads/item 0.00057
+e2e2 path a item 0.01: scan 0/20, per query clusters direct 0.0 index 553.7 full 0.0
+e2e2 bytes a item 0.01: bytes/item 14.071, touched 0.2342, full reads/item 0.00194
+e2e2 path a item 0.1: scan 0/20, per query clusters direct 0.0 index 995.2 full 0.0
+e2e2 bytes a item 0.1: bytes/item 148.962, touched 0.9822, full reads/item 0.03072
+e2e2 path a item 0.5: scan 0/20, per query clusters direct 0.0 index 992.0 full 0.0
+e2e2 bytes a item 0.5: bytes/item 316.406, touched 0.9785, full reads/item 0.10107
+e2e2 path a item 0.75: scan 0/20, per query clusters direct 0.0 index 990.0 full 0.0
+e2e2 bytes a item 0.75: bytes/item 277.849, touched 0.9708, full reads/item 0.08405
+e2e2 path b item 0.0001: scan 0/20, per query clusters direct 0.0 index 142.1 full 0.0
+e2e2 bytes b item 0.0001: bytes/item 1.856, touched 0.0394, full reads/item 0.00009
+e2e2 path b item 0.001: scan 0/20, per query clusters direct 0.0 index 230.2 full 0.0
+e2e2 bytes b item 0.001: bytes/item 4.108, touched 0.0755, full reads/item 0.00049
+e2e2 path b item 0.01: scan 0/20, per query clusters direct 0.0 index 553.7 full 0.0
+e2e2 bytes b item 0.01: bytes/item 13.994, touched 0.2342, full reads/item 0.00175
+e2e2 path b item 0.1: scan 0/20, per query clusters direct 0.0 index 995.2 full 0.0
+e2e2 bytes b item 0.1: bytes/item 147.994, touched 0.9822, full reads/item 0.03033
+e2e2 path b item 0.5: scan 0/20, per query clusters direct 0.0 index 992.0 full 0.0
+e2e2 bytes b item 0.5: bytes/item 312.258, touched 0.9785, full reads/item 0.10019
+e2e2 path b item 0.75: scan 0/20, per query clusters direct 0.0 index 990.0 full 0.0
+e2e2 bytes b item 0.75: bytes/item 274.009, touched 0.9708, full reads/item 0.08308
+e2e2 path c item 0.0001: scan 0/20, per query clusters direct 0.0 index 142.1 full 0.0
+e2e2 bytes c item 0.0001: bytes/item 1.734, touched 0.0394, full reads/item 0.00011
+e2e2 path c item 0.001: scan 0/20, per query clusters direct 0.0 index 230.2 full 0.0
+e2e2 bytes c item 0.001: bytes/item 4.076, touched 0.0755, full reads/item 0.00057
+e2e2 path c item 0.01: scan 0/20, per query clusters direct 0.0 index 553.7 full 0.0
+e2e2 bytes c item 0.01: bytes/item 13.742, touched 0.2342, full reads/item 0.00195
+e2e2 path c item 0.1: scan 0/20, per query clusters direct 0.0 index 995.2 full 0.0
+e2e2 bytes c item 0.1: bytes/item 143.763, touched 0.9822, full reads/item 0.03020
+e2e2 path c item 0.5: scan 0/20, per query clusters direct 0.0 index 992.0 full 0.0
+e2e2 bytes c item 0.5: bytes/item 309.752, touched 0.9785, full reads/item 0.09871
+e2e2 path c item 0.75: scan 0/20, per query clusters direct 0.0 index 990.0 full 0.0
+e2e2 bytes c item 0.75: bytes/item 270.917, touched 0.9708, full reads/item 0.08178
+e2e2 path a text 0.0001: scan 0/20, per query clusters direct 0.0 index 978.8 full 0.0
+e2e2 bytes a text 0.0001: bytes/item 19.950, touched 0.6189, full reads/item 0.00016
+e2e2 path a text 0.001: scan 0/20, per query clusters direct 0.0 index 993.0 full 0.0
+e2e2 bytes a text 0.001: bytes/item 30.725, touched 0.7410, full reads/item 0.00082
+e2e2 path a text 0.01: scan 0/20, per query clusters direct 0.0 index 999.0 full 0.0
+e2e2 bytes a text 0.01: bytes/item 80.206, touched 0.9576, full reads/item 0.00735
+e2e2 path a text 0.1: scan 0/20, per query clusters direct 0.0 index 999.0 full 0.0
+e2e2 bytes a text 0.1: bytes/item 209.915, touched 0.9998, full reads/item 0.05522
+e2e2 path a text 0.5: scan 0/20, per query clusters direct 0.0 index 999.0 full 0.0
+e2e2 bytes a text 0.5: bytes/item 369.485, touched 0.9997, full reads/item 0.12529
+e2e2 path a text 0.75: scan 0/20, per query clusters direct 0.0 index 999.0 full 0.0
+e2e2 bytes a text 0.75: bytes/item 323.106, touched 0.9993, full reads/item 0.10266
+e2e2 path b text 0.0001: scan 0/20, per query clusters direct 0.0 index 978.8 full 0.0
+e2e2 bytes b text 0.0001: bytes/item 20.819, touched 0.6189, full reads/item 0.00016
+e2e2 path b text 0.001: scan 0/20, per query clusters direct 0.0 index 993.0 full 0.0
+e2e2 bytes b text 0.001: bytes/item 31.976, touched 0.7410, full reads/item 0.00079
+e2e2 path b text 0.01: scan 0/20, per query clusters direct 0.0 index 999.0 full 0.0
+e2e2 bytes b text 0.01: bytes/item 81.065, touched 0.9576, full reads/item 0.00721
+e2e2 path b text 0.1: scan 0/20, per query clusters direct 0.0 index 999.0 full 0.0
+e2e2 bytes b text 0.1: bytes/item 210.433, touched 0.9998, full reads/item 0.05580
+e2e2 path b text 0.5: scan 0/20, per query clusters direct 0.0 index 999.0 full 0.0
+e2e2 bytes b text 0.5: bytes/item 372.532, touched 0.9997, full reads/item 0.12871
+e2e2 path b text 0.75: scan 0/20, per query clusters direct 0.0 index 999.0 full 0.0
+e2e2 bytes b text 0.75: bytes/item 325.814, touched 0.9993, full reads/item 0.10559
+e2e2 path c text 0.0001: scan 0/20, per query clusters direct 0.0 index 978.8 full 0.0
+e2e2 bytes c text 0.0001: bytes/item 19.661, touched 0.6189, full reads/item 0.00016
+e2e2 path c text 0.001: scan 0/20, per query clusters direct 0.0 index 993.0 full 0.0
+e2e2 bytes c text 0.001: bytes/item 29.448, touched 0.7410, full reads/item 0.00082
+e2e2 path c text 0.01: scan 0/20, per query clusters direct 0.0 index 999.0 full 0.0
+e2e2 bytes c text 0.01: bytes/item 75.358, touched 0.9576, full reads/item 0.00735
+e2e2 path c text 0.1: scan 0/20, per query clusters direct 0.0 index 999.0 full 0.0
+e2e2 bytes c text 0.1: bytes/item 205.440, touched 0.9998, full reads/item 0.05514
+e2e2 path c text 0.5: scan 0/20, per query clusters direct 0.0 index 999.0 full 0.0
+e2e2 bytes c text 0.5: bytes/item 366.001, touched 0.9997, full reads/item 0.12483
+e2e2 path c text 0.75: scan 0/20, per query clusters direct 0.0 index 999.0 full 0.0
+e2e2 bytes c text 0.75: bytes/item 319.095, touched 0.9993, full reads/item 0.10229
