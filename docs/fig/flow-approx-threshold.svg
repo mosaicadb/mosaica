@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 563" role="img" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" aria-label="The approximate threshold query: a planner that hands a visible set the exact query would scan to that query; the support table takes in or skips whole clusters; a cluster is read only if mu plus psi sigma reaches t, with sigma bounded first and computed only when the bounds cannot decide; each cluster read is read exactly as the exact query reads it.">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f2328"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0969da"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8c959f"/></marker>
+  </defs>
+  <rect width="1000" height="563" fill="#ffffff"/>
+  <text x="30" y="44" font-size="21" font-weight="600" fill="#1f2328">Approximate threshold query</text>
+  <text x="30" y="72" font-size="13.5" fill="#57606a">Visible rows with q · x ≥ t from the clusters likely to hold them: every row returned matches, and some matches may be missed.</text>
+  <rect x="30" y="170" width="100" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="80" y="229.0" font-size="13" fill="#1f2328" text-anchor="middle">query q</text>
+  <text x="80" y="249.0" font-size="13" fill="#1f2328" text-anchor="middle">threshold t, ψ</text>
+  <text x="80" y="269.0" font-size="13" fill="#1f2328" text-anchor="middle">visible set</text>
+  <rect x="160.0" y="170" width="180.0" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="170.0" y="194" font-size="13.5" font-weight="600" fill="#1f2328">Planner</text>
+  <text x="170.0" y="218" font-size="12" fill="#1f2328">the exact query</text>
+  <text x="170.0" y="235" font-size="12" fill="#1f2328">would scan this</text>
+  <text x="170.0" y="252" font-size="12" fill="#1f2328">visible set first:</text>
+  <text x="170.0" y="269" font-size="12" fill="#1f2328">run it instead</text>
+  <line x1="250.0" y1="320" x2="250.0" y2="398" stroke="#0969da" stroke-width="1.6" marker-end="url(#ab)"/>
+  <text x="256.0" y="360" font-size="11.5" font-weight="600" fill="#0969da" text-anchor="start">exact</text>
+  <rect x="370.0" y="170" width="180.0" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="380.0" y="194" font-size="13.5" font-weight="600" fill="#1f2328">Clusters</text>
+  <text x="380.0" y="218" font-size="12" fill="#1f2328">support table:</text>
+  <text x="380.0" y="235" font-size="12" fill="#1f2328">whole clusters</text>
+  <text x="380.0" y="252" font-size="12" fill="#1f2328">taken in or</text>
+  <text x="380.0" y="269" font-size="12" fill="#1f2328">skipped, unread</text>
+  <line x1="442.0" y1="320" x2="442.0" y2="398" stroke="#0969da" stroke-width="1.6" marker-end="url(#ab)"/>
+  <text x="436.0" y="360" font-size="11.5" font-weight="600" fill="#0969da" text-anchor="end">in</text>
+  <line x1="482.0" y1="320" x2="482.0" y2="356" stroke="#8c959f" stroke-width="1.4" marker-end="url(#ag)"/>
+  <text x="482.0" y="372" font-size="11.5" fill="#57606a" text-anchor="middle">out</text>
+  <rect x="580.0" y="170" width="180.0" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="590.0" y="194" font-size="13.5" font-weight="600" fill="#1f2328">Cluster key</text>
+  <text x="590.0" y="218" font-size="12" fill="#1f2328">read if μ + ψσ ≥ t;</text>
+  <text x="590.0" y="235" font-size="12" fill="#1f2328">σ bounded by the</text>
+  <text x="590.0" y="252" font-size="12" fill="#1f2328">cluster's spread,</text>
+  <text x="590.0" y="269" font-size="12" fill="#1f2328">computed only if</text>
+  <text x="590.0" y="286" font-size="12" fill="#1f2328">the bounds cannot tell</text>
+  <line x1="692.0" y1="320" x2="692.0" y2="356" stroke="#8c959f" stroke-width="1.4" marker-end="url(#ag)"/>
+  <text x="692.0" y="372" font-size="11.5" fill="#57606a" text-anchor="middle">skipped</text>
+  <rect x="790.0" y="170" width="180.0" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="800.0" y="194" font-size="13.5" font-weight="600" fill="#1f2328">Read exactly</text>
+  <text x="800.0" y="218" font-size="12" fill="#1f2328">as the exact</text>
+  <text x="800.0" y="235" font-size="12" fill="#1f2328">query reads it:</text>
+  <text x="800.0" y="252" font-size="12" fill="#1f2328">sorted range,</text>
+  <text x="800.0" y="269" font-size="12" fill="#1f2328">levels, full</text>
+  <text x="800.0" y="286" font-size="12" fill="#1f2328">vectors</text>
+  <line x1="862.0" y1="320" x2="862.0" y2="398" stroke="#0969da" stroke-width="1.6" marker-end="url(#ab)"/>
+  <text x="856.0" y="360" font-size="11.5" font-weight="600" fill="#0969da" text-anchor="end">in</text>
+  <line x1="902.0" y1="320" x2="902.0" y2="356" stroke="#8c959f" stroke-width="1.4" marker-end="url(#ag)"/>
+  <text x="902.0" y="372" font-size="11.5" fill="#57606a" text-anchor="middle">out</text>
+  <line x1="130.0" y1="245.0" x2="158.0" y2="245.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#a)"/>
+  <line x1="340.0" y1="245.0" x2="368.0" y2="245.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#a)"/>
+  <line x1="550.0" y1="245.0" x2="578.0" y2="245.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#a)"/>
+  <line x1="760.0" y1="245.0" x2="788.0" y2="245.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="160" y="400" width="810" height="38" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+  <text x="565.0" y="424" font-size="13.5" fill="#1f2328" text-anchor="middle">result: a subset of the exact answer, as a Roaring bitmap; all of it when ψ = ∞</text>
+  <text x="30" y="517" font-size="12" fill="#57606a">ψ is 4.5 by default. The query also hands over to a scan or to the exact query when either costs no more than the reads it would make;</text>
+  <text x="30" y="535" font-size="12" fill="#57606a">the answer is then exact.</text>
+</svg>

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 563" role="img" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" aria-label="Exact k-NN: a planner that scans a small visible set; a seed that scores a few rows exactly to give a k-th best score tau-1; then the threshold query at tau-1, whose levels also drop rows that k others beat and certify rows that at most k minus 1 others can reach, refining the rest a level at a time and finishing with full vectors.">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f2328"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0969da"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8c959f"/></marker>
+  </defs>
+  <rect width="1000" height="563" fill="#ffffff"/>
+  <text x="30" y="44" font-size="21" font-weight="600" fill="#1f2328">Exact k nearest neighbours</text>
+  <text x="30" y="72" font-size="13.5" fill="#57606a">The k visible rows with the largest q · x, exact with probability 1 − ε.</text>
+  <rect x="484.0" y="126" width="498.0" height="206" rx="8" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text x="494.0" y="146" font-size="12.5" fill="#57606a">the threshold query at τ₁</text>
+  <rect x="30" y="170" width="100" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="80" y="229.0" font-size="13" fill="#1f2328" text-anchor="middle">query q</text>
+  <text x="80" y="249.0" font-size="13" fill="#1f2328" text-anchor="middle">k</text>
+  <text x="80" y="269.0" font-size="13" fill="#1f2328" text-anchor="middle">visible set</text>
+  <rect x="160.0" y="170" width="138.0" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="170.0" y="194" font-size="13.5" font-weight="600" fill="#1f2328">Planner</text>
+  <text x="170.0" y="218" font-size="12" fill="#1f2328">few visible rows:</text>
+  <text x="170.0" y="235" font-size="12" fill="#1f2328">score them all</text>
+  <text x="170.0" y="252" font-size="12" fill="#1f2328">and keep the</text>
+  <text x="170.0" y="269" font-size="12" fill="#1f2328">k best</text>
+  <line x1="229.0" y1="320" x2="229.0" y2="398" stroke="#0969da" stroke-width="1.6" marker-end="url(#ab)"/>
+  <text x="235.0" y="360" font-size="11.5" font-weight="600" fill="#0969da" text-anchor="start">scan</text>
+  <rect x="328.0" y="170" width="138.0" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="338.0" y="194" font-size="13.5" font-weight="600" fill="#1f2328">Seed</text>
+  <text x="338.0" y="218" font-size="12" fill="#1f2328">16 B of up to</text>
+  <text x="338.0" y="235" font-size="12" fill="#1f2328">2,000 rows in the</text>
+  <text x="338.0" y="252" font-size="12" fill="#1f2328">64 best-bounded</text>
+  <text x="338.0" y="269" font-size="12" fill="#1f2328">clusters; the best</text>
+  <text x="338.0" y="286" font-size="12" fill="#1f2328">2k + 8 scored</text>
+  <text x="338.0" y="303" font-size="12" fill="#1f2328">exactly give τ₁</text>
+  <rect x="496.0" y="170" width="138.0" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="506.0" y="194" font-size="13.5" font-weight="600" fill="#1f2328">Clusters, range</text>
+  <text x="506.0" y="218" font-size="12" fill="#1f2328">the threshold</text>
+  <text x="506.0" y="235" font-size="12" fill="#1f2328">query's cut and</text>
+  <text x="506.0" y="252" font-size="12" fill="#1f2328">sorted range</text>
+  <text x="506.0" y="269" font-size="12" fill="#1f2328">at τ₁</text>
+  <line x1="587.0" y1="320" x2="587.0" y2="356" stroke="#8c959f" stroke-width="1.4" marker-end="url(#ag)"/>
+  <text x="587.0" y="372" font-size="11.5" fill="#57606a" text-anchor="middle">below τ₁</text>
+  <rect x="664.0" y="170" width="138.0" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="674.0" y="194" font-size="13.5" font-weight="600" fill="#1f2328">Levels</text>
+  <text x="674.0" y="218" font-size="12" fill="#1f2328">out below τ₁;</text>
+  <text x="674.0" y="235" font-size="12" fill="#1f2328">drop a row ≥ k</text>
+  <text x="674.0" y="252" font-size="12" fill="#1f2328">others beat; keep</text>
+  <text x="674.0" y="269" font-size="12" fill="#1f2328">one ≤ k − 1 others</text>
+  <text x="674.0" y="286" font-size="12" fill="#1f2328">can reach</text>
+  <line x1="715.0" y1="320" x2="715.0" y2="398" stroke="#0969da" stroke-width="1.6" marker-end="url(#ab)"/>
+  <text x="709.0" y="360" font-size="11.5" font-weight="600" fill="#0969da" text-anchor="end">certified</text>
+  <line x1="755.0" y1="320" x2="755.0" y2="356" stroke="#8c959f" stroke-width="1.4" marker-end="url(#ag)"/>
+  <text x="755.0" y="372" font-size="11.5" fill="#57606a" text-anchor="middle">dropped</text>
+  <rect x="832.0" y="170" width="138.0" height="150" rx="6" fill="#ffffff" stroke="#1f2328"/>
+  <text x="842.0" y="194" font-size="13.5" font-weight="600" fill="#1f2328">Full vector</text>
+  <text x="842.0" y="218" font-size="12" fill="#1f2328">exact scores</text>
+  <text x="842.0" y="235" font-size="12" fill="#1f2328">settle the</text>
+  <text x="842.0" y="252" font-size="12" fill="#1f2328">rest</text>
+  <line x1="883.0" y1="320" x2="883.0" y2="398" stroke="#0969da" stroke-width="1.6" marker-end="url(#ab)"/>
+  <text x="877.0" y="360" font-size="11.5" font-weight="600" fill="#0969da" text-anchor="end">in</text>
+  <line x1="923.0" y1="320" x2="923.0" y2="356" stroke="#8c959f" stroke-width="1.4" marker-end="url(#ag)"/>
+  <text x="923.0" y="372" font-size="11.5" fill="#57606a" text-anchor="middle">out</text>
+  <line x1="130.0" y1="245.0" x2="158.0" y2="245.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#a)"/>
+  <line x1="298.0" y1="245.0" x2="326.0" y2="245.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#a)"/>
+  <line x1="466.0" y1="245.0" x2="494.0" y2="245.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#a)"/>
+  <line x1="634.0" y1="245.0" x2="662.0" y2="245.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#a)"/>
+  <line x1="802.0" y1="245.0" x2="830.0" y2="245.0" stroke="#1f2328" stroke-width="1.4" marker-end="url(#a)"/>
+  <path d="M767.5 170 C767.5 140, 705.4 140, 705.4 168" fill="none" stroke="#1f2328" stroke-width="1.2" marker-end="url(#a)"/>
+  <text x="736.5" y="144" font-size="11.5" fill="#57606a" text-anchor="middle">next level</text>
+  <rect x="160" y="400" width="810" height="38" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+  <text x="565.0" y="424" font-size="13.5" fill="#1f2328" text-anchor="middle">result: the k nearest visible rows' entity ids, with their exact scores</text>
+  <text x="30" y="517" font-size="12" fill="#57606a">τ₁ is a k-th best of real scores, so at least k rows score τ₁ or more and none of the k nearest is cut. The planner can also</text>
+  <text x="30" y="535" font-size="12" fill="#57606a">choose a scan after the seed, once τ₁ is known.</text>
+</svg>

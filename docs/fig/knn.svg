@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 690" role="img" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" aria-label="The two k-nearest-neighbour queries. Exact k-NN seeds a k-th best score tau-1 from a few rows, runs the threshold query at tau-1, then selects by the rows' intervals: a row is dropped when at least k others lie wholly above it, certified when at most k minus 1 others can reach it, and the rest read their next level. Approximate k-NN reads clusters in order of an optimistic estimate of their best score and stops when none of the next 8 clusters can, by its estimate, reach the running k-th best.">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f2328"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="690" fill="#ffffff"/>
+  <text x="30" y="34" font-size="16" font-weight="600" fill="#1f2328">Exact k nearest (here k = 3)</text>
+  <text x="30" y="66" font-size="13" font-weight="600" fill="#1f2328">1</text>
+  <text x="48" y="66" font-size="12.5" fill="#1f2328">Seed. Read the 16-byte level of up to 2,000 visible</text>
+  <text x="48" y="83" font-size="12.5" fill="#1f2328">rows in the 64 clusters with the largest bound, and</text>
+  <text x="48" y="100" font-size="12.5" fill="#1f2328">score the best 2k + 8 of those exactly. Their k-th</text>
+  <text x="48" y="117" font-size="12.5" fill="#1f2328">best score is τ₁, so k rows score τ₁ or more.</text>
+  <text x="30" y="146" font-size="13" font-weight="600" fill="#1f2328">2</text>
+  <text x="48" y="146" font-size="12.5" fill="#1f2328">Run the threshold query at τ₁. Every row that could</text>
+  <text x="48" y="163" font-size="12.5" fill="#1f2328">be among the k nearest is left with an interval.</text>
+  <text x="30" y="192" font-size="13" font-weight="600" fill="#1f2328">3</text>
+  <text x="48" y="192" font-size="12.5" fill="#1f2328">Select. Drop a row when at least k others lie wholly</text>
+  <text x="48" y="209" font-size="12.5" fill="#1f2328">above it; certify one when at most k − 1 others can</text>
+  <text x="48" y="226" font-size="12.5" fill="#1f2328">reach it; read the next level of the rest. The answer</text>
+  <text x="48" y="243" font-size="12.5" fill="#1f2328">is exact with the same probability, 1 − ε.</text>
+  <line x1="500" y1="290" x2="500" y2="60" stroke="#1f2328" stroke-width="1.2" marker-end="url(#a)"/>
+  <text x="486" y="175" font-size="12.5" fill="#1f2328" text-anchor="middle" transform="rotate(-90 486 175)">score q · x</text>
+  <line x1="500" y1="222.9" x2="960" y2="222.9" stroke="#1f2328" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <text x="966" y="227.9" font-size="14" font-style="italic" fill="#1f2328">τ₁</text>
+  <rect x="555" y="88.6" width="10" height="28.6" fill="#0969da"/>
+  <text x="560" y="80.6" font-size="12" font-weight="600" fill="#1f2328" text-anchor="middle">A</text>
+  <rect x="613" y="105.7" width="10" height="34.3" fill="#d4a72c"/>
+  <text x="618" y="97.7" font-size="12" font-weight="600" fill="#1f2328" text-anchor="middle">B</text>
+  <rect x="671" y="128.6" width="10" height="51.4" fill="#d4a72c"/>
+  <text x="676" y="120.6" font-size="12" font-weight="600" fill="#1f2328" text-anchor="middle">C</text>
+  <rect x="729" y="137.1" width="10" height="57.1" fill="#d4a72c"/>
+  <text x="734" y="129.1" font-size="12" font-weight="600" fill="#1f2328" text-anchor="middle">D</text>
+  <rect x="787" y="185.7" width="10" height="51.4" fill="#8c959f"/>
+  <text x="792" y="177.7" font-size="12" font-weight="600" fill="#1f2328" text-anchor="middle">E</text>
+  <rect x="845" y="208.6" width="10" height="57.1" fill="#8c959f"/>
+  <text x="850" y="200.6" font-size="12" font-weight="600" fill="#1f2328" text-anchor="middle">F</text>
+  <rect x="903" y="231.4" width="10" height="40.0" fill="#ffffff" stroke="#8c959f" stroke-dasharray="3 2"/>
+  <text x="908" y="288.4" font-size="12" font-weight="600" fill="#1f2328" text-anchor="middle">G</text>
+  <path d="M546 296 v6 h28 v-6" fill="none" stroke="#57606a"/>
+  <text x="560.0" y="318" font-size="12.5" fill="#0969da" text-anchor="middle">certified</text>
+  <path d="M604 296 v6 h144 v-6" fill="none" stroke="#57606a"/>
+  <text x="676.0" y="318" font-size="12.5" fill="#1f2328" text-anchor="middle">next level</text>
+  <path d="M778 296 v6 h86 v-6" fill="none" stroke="#57606a"/>
+  <text x="821.0" y="318" font-size="12.5" fill="#57606a" text-anchor="middle">dropped</text>
+  <path d="M894 296 v6 h28 v-6" fill="none" stroke="#57606a"/>
+  <text x="908.0" y="318" font-size="12.5" fill="#57606a" text-anchor="middle">out at τ₁</text>
+  <line x1="20" y1="356" x2="980" y2="356" stroke="#d0d7de"/>
+  <text x="30" y="388" font-size="16" font-weight="600" fill="#1f2328">Approximate k nearest: read clusters best first, stop when the next ones cannot compete</text>
+  <line x1="90" y1="600" x2="90" y2="410" stroke="#1f2328" stroke-width="1.2" marker-end="url(#a)"/>
+  <text x="76" y="505" font-size="12.5" fill="#1f2328" text-anchor="middle" transform="rotate(-90 76 505)">score</text>
+  <rect x="420" y="410" width="344" height="190" fill="#f6f8fa"/>
+  <line x1="130" y1="482.3" x2="130" y2="434.2" stroke="#1f2328" stroke-width="2"/>
+  <line x1="124" y1="434.2" x2="136" y2="434.2" stroke="#1f2328" stroke-width="2"/>
+  <circle cx="130" cy="482.3" r="4" fill="#1f2328"/>
+  <line x1="174" y1="493.7" x2="174" y2="442.7" stroke="#1f2328" stroke-width="2"/>
+  <line x1="168" y1="442.7" x2="180" y2="442.7" stroke="#1f2328" stroke-width="2"/>
+  <circle cx="174" cy="493.7" r="4" fill="#1f2328"/>
+  <line x1="218" y1="502.2" x2="218" y2="448.3" stroke="#1f2328" stroke-width="2"/>
+  <line x1="212" y1="448.3" x2="224" y2="448.3" stroke="#1f2328" stroke-width="2"/>
+  <circle cx="218" cy="502.2" r="4" fill="#1f2328"/>
+  <line x1="262" y1="502.2" x2="262" y2="454.0" stroke="#1f2328" stroke-width="2"/>
+  <line x1="256" y1="454.0" x2="268" y2="454.0" stroke="#1f2328" stroke-width="2"/>
+  <circle cx="262" cy="502.2" r="4" fill="#1f2328"/>
+  <line x1="306" y1="510.7" x2="306" y2="459.7" stroke="#1f2328" stroke-width="2"/>
+  <line x1="300" y1="459.7" x2="312" y2="459.7" stroke="#1f2328" stroke-width="2"/>
+  <circle cx="306" cy="510.7" r="4" fill="#1f2328"/>
+  <line x1="350" y1="519.2" x2="350" y2="465.3" stroke="#1f2328" stroke-width="2"/>
+  <line x1="344" y1="465.3" x2="356" y2="465.3" stroke="#1f2328" stroke-width="2"/>
+  <circle cx="350" cy="519.2" r="4" fill="#1f2328"/>
+  <line x1="394" y1="519.2" x2="394" y2="471.0" stroke="#1f2328" stroke-width="2"/>
+  <line x1="388" y1="471.0" x2="400" y2="471.0" stroke="#1f2328" stroke-width="2"/>
+  <circle cx="394" cy="519.2" r="4" fill="#1f2328"/>
+  <line x1="438" y1="543.2" x2="438" y2="492.2" stroke="#57606a" stroke-width="2"/>
+  <line x1="432" y1="492.2" x2="444" y2="492.2" stroke="#57606a" stroke-width="2"/>
+  <circle cx="438" cy="543.2" r="4" fill="#57606a"/>
+  <line x1="482" y1="547.5" x2="482" y2="493.7" stroke="#57606a" stroke-width="2"/>
+  <line x1="476" y1="493.7" x2="488" y2="493.7" stroke="#57606a" stroke-width="2"/>
+  <circle cx="482" cy="547.5" r="4" fill="#57606a"/>
+  <line x1="526" y1="544.7" x2="526" y2="496.5" stroke="#57606a" stroke-width="2"/>
+  <line x1="520" y1="496.5" x2="532" y2="496.5" stroke="#57606a" stroke-width="2"/>
+  <circle cx="526" cy="544.7" r="4" fill="#57606a"/>
+  <line x1="570" y1="546.1" x2="570" y2="495.1" stroke="#57606a" stroke-width="2"/>
+  <line x1="564" y1="495.1" x2="576" y2="495.1" stroke="#57606a" stroke-width="2"/>
+  <circle cx="570" cy="546.1" r="4" fill="#57606a"/>
+  <line x1="614" y1="553.2" x2="614" y2="499.3" stroke="#57606a" stroke-width="2"/>
+  <line x1="608" y1="499.3" x2="620" y2="499.3" stroke="#57606a" stroke-width="2"/>
+  <circle cx="614" cy="553.2" r="4" fill="#57606a"/>
+  <line x1="658" y1="550.3" x2="658" y2="502.2" stroke="#57606a" stroke-width="2"/>
+  <line x1="652" y1="502.2" x2="664" y2="502.2" stroke="#57606a" stroke-width="2"/>
+  <circle cx="658" cy="550.3" r="4" fill="#57606a"/>
+  <line x1="702" y1="556.0" x2="702" y2="505.0" stroke="#57606a" stroke-width="2"/>
+  <line x1="696" y1="505.0" x2="708" y2="505.0" stroke="#57606a" stroke-width="2"/>
+  <circle cx="702" cy="556.0" r="4" fill="#57606a"/>
+  <line x1="746" y1="561.7" x2="746" y2="507.8" stroke="#57606a" stroke-width="2"/>
+  <line x1="740" y1="507.8" x2="752" y2="507.8" stroke="#57606a" stroke-width="2"/>
+  <circle cx="746" cy="561.7" r="4" fill="#57606a"/>
+  <line x1="790" y1="558.8" x2="790" y2="510.7" stroke="#d0d7de" stroke-width="2"/>
+  <line x1="784" y1="510.7" x2="796" y2="510.7" stroke="#d0d7de" stroke-width="2"/>
+  <circle cx="790" cy="558.8" r="4" fill="#d0d7de"/>
+  <line x1="834" y1="564.5" x2="834" y2="513.5" stroke="#d0d7de" stroke-width="2"/>
+  <line x1="828" y1="513.5" x2="840" y2="513.5" stroke="#d0d7de" stroke-width="2"/>
+  <circle cx="834" cy="564.5" r="4" fill="#d0d7de"/>
+  <path d="M130 600 V527.7 H152.0 V505.0 H196.0 V493.7 H240.0 V488.0 H284.0 V488.0 H328.0 V485.2 H372.0 V485.2 H416.0 V485.2 H854" fill="none" stroke="#0969da" stroke-width="1.8"/>
+  <text x="860" y="489.2" font-size="12.5" fill="#0969da">running</text>
+  <text x="860" y="504.2" font-size="12.5" fill="#0969da">k-th best</text>
+  <line x1="90" y1="600" x2="854" y2="600" stroke="#1f2328" stroke-width="1.2"/>
+  <path d="M120 608 v6 h284 v-6" fill="none" stroke="#57606a"/>
+  <text x="262.0" y="630" font-size="12.5" fill="#1f2328" text-anchor="middle">read, in order</text>
+  <path d="M428 608 v6 h328 v-6" fill="none" stroke="#57606a"/>
+  <text x="592.0" y="630" font-size="12.5" fill="#1f2328" text-anchor="middle">the next 8: none can reach the k-th best, so stop</text>
+  <path d="M780 608 v6 h64 v-6" fill="none" stroke="#57606a"/>
+  <text x="812.0" y="630" font-size="12.5" fill="#1f2328" text-anchor="middle">not priced</text>
+  <g font-size="12" fill="#57606a">
+    <circle cx="830" cy="424" r="4" fill="#57606a"/><text x="842" y="428">centre score μ</text>
+    <line x1="824" y1="446" x2="836" y2="446" stroke="#57606a" stroke-width="2"/><text x="842" y="450">μ + (δ + ψρ)σ</text>
+  </g>
+  <text x="30" y="660" font-size="12" fill="#57606a">Clusters are read in order of μ + (δ + 3ρ)σ, σ the spread of the cluster's scores along q and δ, ρ how the visible rows sit in their clusters. ψ (4.5 by default)</text>
+  <text x="30" y="677" font-size="12" fill="#57606a">moves only the stop, and ψ = ∞ is the exact query. The stop is a heuristic: a cluster not yet priced may still reach the k-th best. Schematic values.</text>
+</svg>

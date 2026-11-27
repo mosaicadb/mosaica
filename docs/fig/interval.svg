@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 490" role="img" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" aria-label="Four items' score bounds against the threshold t as more of each item is read. Item B's first bound, at 16 bytes, lies wholly below t, so it is out. Item A's bound lies wholly above t at 32 bytes, so it is in. Item C, just below t, is decided out at 160 bytes. Item D lies so close to t that only its full vector decides it.">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f2328"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="490" fill="#ffffff"/>
+
+  <!-- legend -->
+  <g font-size="12.5" fill="#1f2328">
+    <rect x="155" y="14" width="7" height="16" fill="#d4a72c"/>
+    <text x="170" y="27">undecided: the bound straddles t</text>
+    <rect x="400" y="14" width="7" height="16" fill="#0969da"/>
+    <text x="415" y="27">decided in</text>
+    <rect x="512" y="14" width="7" height="16" fill="#8c959f"/>
+    <text x="527" y="27">decided out</text>
+    <circle cx="640" cy="22" r="4.5" fill="#0969da"/>
+    <text x="652" y="27">exact score, from the full vector</text>
+  </g>
+
+  <!-- bands -->
+  <rect x="155" y="60" width="220" height="370" fill="#f6f8fa"/>
+  <rect x="375" y="60" width="440" height="370" fill="#eef1f4"/>
+  <rect x="815" y="60" width="110" height="370" fill="#ffffff" stroke="#d0d7de"/>
+  <g font-size="12.5" fill="#57606a" text-anchor="middle">
+    <text x="265" y="53">bounds that always hold</text>
+    <text x="595" y="53">bounds that hold with probability 1 − ε</text>
+    <text x="870" y="53">exact</text>
+  </g>
+
+  <!-- axes -->
+  <line x1="120" y1="430" x2="120" y2="64" stroke="#1f2328" stroke-width="1.2" marker-end="url(#a)"/>
+  <line x1="120" y1="430" x2="940" y2="430" stroke="#1f2328" stroke-width="1.2"/>
+  <text x="104" y="245" font-size="13" fill="#1f2328" text-anchor="middle" transform="rotate(-90 104 245)">score q · x (higher is closer)</text>
+
+  <!-- threshold -->
+  <line x1="120" y1="230" x2="940" y2="230" stroke="#1f2328" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <text x="132" y="224" font-size="14" font-style="italic" fill="#1f2328">t</text>
+
+  <!-- x ticks -->
+  <g font-size="12" fill="#1f2328" text-anchor="middle">
+    <text x="210" y="450">16 B</text>
+    <text x="320" y="450">32 B</text>
+    <text x="430" y="450">56 B</text>
+    <text x="540" y="450">96 B</text>
+    <text x="650" y="450">160 B</text>
+    <text x="760" y="450">256 B</text>
+    <text x="870" y="450">full</text>
+  </g>
+  <text x="530" y="476" font-size="13" fill="#1f2328" text-anchor="middle">bytes of the item read so far</text>
+
+  <!-- item A: in at 32 B -->
+  <rect x="182.5" y="120" width="7" height="140" fill="#d4a72c"/>
+  <rect x="292.5" y="154" width="7" height="72" fill="#0969da"/>
+
+  <!-- item B: out at 16 B -->
+  <rect x="198.5" y="260" width="7" height="140" fill="#8c959f"/>
+
+  <!-- item C: out at 160 B -->
+  <g fill="#d4a72c">
+    <rect x="214.5" y="170" width="7" height="140"/>
+    <rect x="324.5" y="204" width="7" height="72"/>
+    <rect x="434.5" y="218" width="7" height="44"/>
+    <rect x="544.5" y="226" width="7" height="28"/>
+  </g>
+  <rect x="654.5" y="232" width="7" height="16" fill="#8c959f"/>
+
+  <!-- item D: decided by its full vector -->
+  <g fill="#d4a72c">
+    <rect x="230.5" y="156" width="7" height="140"/>
+    <rect x="340.5" y="190" width="7" height="72"/>
+    <rect x="450.5" y="204" width="7" height="44"/>
+    <rect x="560.5" y="212" width="7" height="28"/>
+    <rect x="670.5" y="218" width="7" height="16"/>
+    <rect x="780.5" y="220" width="7" height="12"/>
+  </g>
+  <circle cx="894" cy="226" r="4.5" fill="#0969da"/>
+
+  <!-- item letters -->
+  <g font-size="12" font-weight="600" fill="#1f2328" text-anchor="middle">
+    <text x="186" y="113">A</text>
+    <text x="218" y="163">C</text>
+    <text x="234" y="149">D</text>
+  </g>
+  <g font-size="12" font-weight="600" text-anchor="middle">
+    <text x="296" y="146" fill="#0969da">A in</text>
+    <text x="192" y="396" fill="#57606a" text-anchor="end">B out</text>
+    <text x="658" y="268" fill="#57606a">C out</text>
+    <text x="894" y="210" fill="#0969da">D in</text>
+  </g>
+</svg>
