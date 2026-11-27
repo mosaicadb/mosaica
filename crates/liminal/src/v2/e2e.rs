@@ -341,6 +341,29 @@ fn exact_knn_returns_the_k_best_visible_items() {
     }
 }
 
+/// The seed from the best clusters' rows is at most the k-th best visible score (k items reach it), and minus infinity
+/// when fewer than k items are visible.
+#[test]
+fn the_rows_seed_is_at_most_the_kth_best() {
+    let f = fixture();
+    let ix = &f.ix;
+    for (qi, q) in f.queries.iter().enumerate() {
+        let pr = prep2(ix, q).unit();
+        for (sname, bm) in &f.sets {
+            let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+            let t = truth(ix, q, bm.as_ref());
+            for k in [1, 10, 100, t.len() + 1] {
+                let s = pr.from_w(seed_rows(ix, &pr, k, vis.as_ref(), &mut crate::kernel::Stats::new(ix.meta.nl())));
+                if k > t.len() {
+                    assert_eq!(s, f64::NEG_INFINITY, "set {sname}, query {qi}, k {k}");
+                } else {
+                    assert!(s <= t[k - 1].0, "set {sname}, query {qi}, k {k}: seed {s} above the k-th best {}", t[k - 1].0);
+                }
+            }
+        }
+    }
+}
+
 /// x . y in f64 with a compensated sum (TwoProduct by fma, TwoSum): within about 2u |x . y| + n^2 u^2 sum |x_k y_k|,
 /// far below the allowances checked against it.
 fn dot_ref(x: &[f64], y: &[f64]) -> f64 {
