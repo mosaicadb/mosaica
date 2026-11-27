@@ -141,8 +141,8 @@ pub struct Measured {
 /// The constants the exact planner prices with when none were timed (`q::Plan::cost` None): measured on 1M
 /// BioCLIP-2 (1,000 clusters, 768 dimensions; one thread of a Ryzen 9 5900X, AVX2), rounded. The planner compares paths of one query, so their
 /// proportions matter more than their scale.
-pub const FIXED: Measured = Measured { dir_us: 0.45, row_us: [0.06, 0.066, 0.053, 0.039], cl_us: 2.24, cut_row_us: [0.0117, 0.033, 0.052, 0.128], cut_us: 1.42, grp_us: 29.0, sig_us: 0.84,
-                                       rot_us: 12.9, kcl_us: 2.79, kcut_row_us: [0.0044, 0.0172, 0.0208, 0.0398], rcl_us: 7.3, rrow_us: 0.076, anc_us: 216.0, seed_us: 280.0 };
+pub const FIXED: Measured = Measured { dir_us: 0.46, row_us: [0.064, 0.074, 0.058, 0.04], cl_us: 2.57, cut_row_us: [0.0113, 0.035, 0.053, 0.127], cut_us: 1.51, grp_us: 34.0, sig_us: 0.94,
+                                       rot_us: 14.8, kcl_us: 3.03, kcut_row_us: [0.0044, 0.019, 0.022, 0.035], rcl_us: 7.7, rrow_us: 0.078, anc_us: 232.0, seed_us: 358.0 };
 
 const NAMES: [&str; 23] = ["dir_us", "row_us_1", "row_us_4", "row_us_16", "row_us_64", "cl_us", "cut_row_us_1", "cut_row_us_4", "cut_row_us_16", "cut_row_us_64", "cut_us", "grp_us", "sig_us",
                            "rot_us", "kcl_us", "kcut_row_us_1", "kcut_row_us_4", "kcut_row_us_16", "kcut_row_us_64", "rcl_us", "rrow_us", "anc_us", "seed_us"];
