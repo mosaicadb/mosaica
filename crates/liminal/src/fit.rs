@@ -492,8 +492,7 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
         m.iter().map(move |&v| if nr > 0.0 { v / nr } else { v })
     }).collect();
 
-    // groups (`Groups`): by default enough items per group for a basis (20 n), at most 64 groups and 8 clusters per
-    // group on average
+    // groups (`Groups`): by default about GROUP_KAPPA n0^2 items per group (`Groups::ByN`)
     let g0 = o.groups.count(nrow, k, n0);
     let gc = kmeans(&mh, n, g0, &mut rng, 20);
     let graw = argmax_rows(&mh, &gc, n);

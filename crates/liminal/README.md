@@ -117,8 +117,9 @@ python3 -I tools/fit.py VECTORS.npy INDEX [--metric angular] [--per-cluster M]  
 ```
 
 Both normalise (angular), zero-pad to a multiple of 32 dimensions, cluster (by default max(1000, isqrt(N)) items per
-cluster; `--per-cluster M` for about M; 8-bit centres), group the clusters (by default at most 64
-groups and 20 n items per group; `--groups by-k8` also at most 8 clusters per group on average) with a basis per group
+cluster; `--per-cluster M` for about M; 8-bit centres), group the clusters (by default about 0.5 n² items per group,
+from one group to one per cluster, so 3 groups at 1M items of 768 dimensions; `--groups by-k8`: at most 64 groups,
+20 n items and 8 clusters per group on average) with a basis per group
 (by default the dual pair of the query and residual covariances; `--basis pca`: the residuals' PCA basis), and write the data-only `H25` profile (`profile.npy`), the level schedule and the randomised
 blocks (`meta.json`). The fit's deterministic levels end at 4 / 8 / 12 / 16 / 24 / 32 B, and the build's default
 replaces them with two, at 16 and 32 B (`BuildOptions::dlv`, `--dlv`); the randomised ones at 56, 96, 160 and
@@ -153,13 +154,14 @@ centre's, and per-level repack thresholds (`--int`, `--gtab` and `--flags repack
 
 `--plan auto|index|flat|scan` sets the planner, for threshold queries and exact k-NN alike (`src/v2/q.rs`, `plan2`).
 Nothing is timed when the index opens. In memory and unfiltered, the support table decides the clusters it can and every
-other cluster runs on the index path. Under a visible set one constant in rows decides (`Plan::r_rows`, 300): the set is
-scanned when it holds at most that many rows per cluster holding one; otherwise a cluster holding at most that many is
-scored directly and the rest run on the index path; exact k-NN also counts its seed as `r_seed` rows (6,000). With the
+other cluster of more than 78 rows runs on the index path. Under a visible set a rule in rows decides (`Plan::r_rows`
+64, `Plan::r_kappa` 0.186): a cluster of S rows holding at most 64 + 0.186 S visible rows (250 at 1,000 rows) is scored
+directly and the rest run on the index path, and the set is scanned when every cluster holding a visible row would be
+scored directly; exact k-NN also counts its seed as `r_seed` rows (6,000). With the
 full vectors on file and read through io_uring (`--full-file`), a cost model prices the reads, from disk constants timed
 once per machine and device and cached in the index directory (`disk-constants.txt`; in the per-user cache,
 `~/.cache/liminal`, when the index directory cannot be written); `--plan-file` gives those
-constants (`r_rows`, `r_seed`, `io_us`, `io_gbps` as name=value lines) instead. Full vectors are held in index row
+constants (`r_rows`, `r_kappa`, `r_seed`, `io_us`, `io_gbps` as name=value lines) instead. Full vectors are held in index row
 order, so a scan reads memory in order. A rebuild takes about 100 s at 1M on 4 cores. Each run appends to
 `../../research/native-prototype/results/run2.log`; tables go to `../../research/native-prototype/results/*.csv`.
 
