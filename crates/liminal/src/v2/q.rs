@@ -1271,6 +1271,17 @@ pub struct Vis2 {
     pub cl_cnt: Vec<u32>,
     pub rows: Vec<u32>, // the visible rows, ascending
 }
+/// The visible rows of cluster ci (every row without a visible set).
+pub fn visible_in(ix: &Index2, vis: Option<&Vis2>, ci: usize) -> usize {
+    vis.map_or(ix.cl[ci].r1 - ix.cl[ci].r0, |v| v.cl_cnt[ci] as usize)
+}
+
+/// Whether `ix`'s own rows are on file with their reads priced (`disk::ReadPolicy::priced`): not a compacted copy in
+/// memory, nor a parent's rows reached through vrow.
+pub fn reads_priced(ix: &Index2) -> bool {
+    ix.own_rows().is_some_and(|r| r.priced())
+}
+
 impl Vis2 {
     pub fn new(ix: &Index2, bm: &RoaringBitmap) -> Vis2 {
         let mut bits = vec![0u64; (ix.nrows + 64) / 64 + 1];
@@ -2750,8 +2761,12 @@ impl Costs {
 }
 
 impl Plan {
-    /// This plan's choices against the index `ix`: an error when `ddec` names a deterministic level beyond `ix`'s.
+    /// This plan's choices against the index `ix`: an error when its prices could not price a query
+    /// (`adaptive::Measured::check`) or `ddec` names a deterministic level beyond `ix`'s.
     pub fn check(&self, ix: &Index2) -> Result<(), String> {
+        if let Some(m) = self.cost {
+            m.check().map_err(|e| format!("the plan's prices: {e}"))?;
+        }
         match self.ddec {
             Some(d) if d != u32::MAX && d >> ix.meta.ndl() != 0 => {
                 Err(format!("ddec {d:#b} names a deterministic level beyond this index's {} (levels 0 to {})", ix.meta.ndl(), ix.meta.ndl() - 1))
@@ -2777,7 +2792,7 @@ impl Plan {
             match k {
                 "io_us" => p.io_us = num()?,
                 "io_gbps" => p.io_gbps = num()?,
-                k => return Err(format!("{k}={v} is not a plan constant (io_us, io_gbps); the planner's compute prices are the index's measured constants")),
+                k => return Err(format!("{k}={v} is not a plan constant (io_us, io_gbps); the planner's compute prices are timed on the index and cached in its directory (compute-constants.txt), not given in a plan file")),
             }
         }
         Ok(p)
@@ -2835,13 +2850,13 @@ impl Plan {
         Some((t_rand / NR as f64, bytes as f64 / t_seq / 1e3))
     }
 
-    /// Exact k-NN on `ix`, before anything is read: a scan of the visible set (every row without one) when it costs
-    /// no more than the seed with every cluster holding a visible row at the cheaper of its rows and its cut
-    /// (`Prices::floor`; always under `Scan`, never under `Index` or `Flat`).
-    pub fn scan_first(&self, ix: &Index2, vis: Option<&Vis2>) -> bool {
+    /// Exact k-NN for the `kk` best on `ix`, before anything is read: a scan of the visible set (every row without one)
+    /// when it costs no more than the seed with every cluster holding a visible row at the cheaper of its rows and its
+    /// cut (`Prices::floor`; always under `Scan`, never under `Index` or `Flat`).
+    pub fn scan_first(&self, ix: &Index2, vis: Option<&Vis2>, kk: usize) -> bool {
         match self.mode {
             PlanMode::Scan => true,
-            PlanMode::Auto => self.with_prices(ix, vis, |p| p.scan_first(ix, p.seed())),
+            PlanMode::Auto => self.with_prices(ix, vis, |p| p.scan_first(ix, p.seed(kk))),
             _ => false,
         }
     }
@@ -2860,7 +2875,7 @@ impl Plan {
     /// `f` of the prices this plan's `Auto` charges on `ix` under `vis`: the disk planner's where `ix`'s own rows are
     /// on file with their reads priced, else the measured ones in memory (`cost`, else `adaptive::FIXED`).
     pub(super) fn with_prices<R>(&self, ix: &Index2, vis: Option<&Vis2>, f: impl FnOnce(&dyn Prices) -> R) -> R {
-        if ix.own_rows().is_some_and(|r| r.priced()) {
+        if reads_priced(ix) {
             f(&DiskPrices::new(ix, vis, *self))
         } else {
             f(&MemPrices::new(ix, vis, self.cost.unwrap_or(super::adaptive::FIXED)))
@@ -2882,8 +2897,8 @@ pub(super) trait Prices {
     fn cut(&self) -> f64;
     /// The search for the query's nearest anchor.
     fn anchor(&self) -> f64;
-    /// Exact k-NN's seed, the anchor search included.
-    fn seed(&self) -> f64;
+    /// Exact k-NN's seed for the k best, the anchor search included.
+    fn seed(&self, kk: usize) -> f64;
     /// Cluster ci on the index path beyond its cut, with `nc` candidates; d is the share of the open clusters'
     /// visible rows the cut leaves.
     fn index(&self, ci: usize, nc: usize, d: f64) -> f64;
@@ -2923,7 +2938,7 @@ pub(super) trait Prices {
         if most <= cuts || most <= fixed + floor_lo {
             return true;
         }
-        if least > cuts.max(fixed + cuts) {
+        if least > fixed + cuts {
             return false;
         }
         let (mut scan, mut floor) = (0f64, 0f64);
@@ -2960,7 +2975,7 @@ impl<'a> DiskPrices<'a> {
 
 impl Prices for DiskPrices<'_> {
     fn nv(&self, ci: usize) -> usize {
-        self.vis.map_or(self.ix.cl[ci].r1 - self.ix.cl[ci].r0, |v| v.cl_cnt[ci] as usize)
+        visible_in(self.ix, self.vis, ci)
     }
     fn row(&self, _ci: usize) -> f64 {
         self.row_us
@@ -2977,8 +2992,9 @@ impl Prices for DiskPrices<'_> {
     fn anchor(&self) -> f64 {
         COSTS.anc_us
     }
-    fn seed(&self) -> f64 {
-        COSTS.seed_us
+    fn seed(&self, kk: usize) -> f64 {
+        // timed at k 10, its 2k + 8 exact products growing with k
+        COSTS.seed_us + (2 * kk.saturating_sub(10)) as f64 * COSTS.full_us
     }
     fn index(&self, _ci: usize, nc: usize, d: f64) -> f64 {
         COSTS.index_us(nc, d)
@@ -2996,9 +3012,9 @@ impl Prices for DiskPrices<'_> {
 /// path as the exact query makes them (`xcut_us`, `xcl_us` and `xcut_row_us` at the cluster's visible share); a group's
 /// setup with its rotations (the threshold query's randomised levels read them).
 pub(super) struct MemPrices<'a> {
-    pub(super) ix: &'a Index2,
-    pub(super) vis: Option<&'a Vis2>,
-    pub(super) m: super::adaptive::Measured,
+    ix: &'a Index2,
+    vis: Option<&'a Vis2>,
+    m: super::adaptive::Measured,
     /// whether the visible rows' stored vectors fit in half the last-level cache (`cache_bytes`), where a query's reads
     /// of them find them from the earlier queries on the set: priced at `crow_us`
     cached: bool,
@@ -3029,7 +3045,7 @@ impl<'a> MemPrices<'a> {
 
 impl Prices for MemPrices<'_> {
     fn nv(&self, ci: usize) -> usize {
-        self.vis.map_or(self.rows(ci), |v| v.cl_cnt[ci] as usize)
+        visible_in(self.ix, self.vis, ci)
     }
     fn row(&self, ci: usize) -> f64 {
         self.at_share(ci).0
@@ -3049,8 +3065,9 @@ impl Prices for MemPrices<'_> {
     fn anchor(&self) -> f64 {
         self.m.anc_us
     }
-    fn seed(&self) -> f64 {
-        self.m.seed_us
+    fn seed(&self, kk: usize) -> f64 {
+        // timed at k 10; past `SEED_ROWS` the rows read grow as 4 k
+        self.m.seed_us + (4 * kk).saturating_sub(SEED_ROWS) as f64 * self.m.row_us[0]
     }
     fn index(&self, ci: usize, nc: usize, _d: f64) -> f64 {
         if nc == 0 { 0.0 } else { self.m.xcl_us + self.at_share(ci).1 * nc as f64 }
@@ -3639,12 +3656,12 @@ pub fn plan2(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> Planned {
         PlanMode::Index | PlanMode::Flat => {}
     }
     let k = ix.k();
-    let nvis_cl = |ci: usize| o.vis.map_or(ix.cl[ci].r1 - ix.cl[ci].r0, |v| v.cl_cnt[ci] as usize);
+    let nvis_cl = |ci: usize| visible_in(ix, o.vis, ci);
     let live: Vec<usize> = (0..k).filter(|&ci| nvis_cl(ci) > 0).collect();
     let tc0 = tick();
     let nusort = !ix.nukey.is_empty();
     if nusort {
-        setup_live_groups(ix, pr, &live);
+        setup_live_groups(ix, pr, &live, &mut Stats::new(ix.meta.nl()));
     }
     pr.anc_among(ix, Some(&live));
     let pre: Vec<Pre> = (0..k).into_par_iter().map(|ci| support_pre(ix, pr, t, nvis_cl(ci), ci, nusort).unwrap_or_else(|| cut_pre(ix, pr, t, o.vis, ci, nusort))).collect();
@@ -3654,12 +3671,13 @@ pub fn plan2(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> Planned {
     Planned::Run { pre, use_idx, cut_cyc }
 }
 
-/// The groups of the clusters `live` set up together (the norm sort's cuts need them).
-fn setup_live_groups(ix: &Index2, pr: &Prep2, live: &[usize]) {
+/// The groups of the clusters `live`, set up together (the norm sort's cuts need them); returns them, ascending.
+pub(super) fn setup_live_groups(ix: &Index2, pr: &Prep2, live: &[usize], st: &mut Stats) -> Vec<usize> {
     let mut gs: Vec<usize> = live.iter().map(|&ci| ix.cl[ci].g).collect();
     gs.sort_unstable();
     gs.dedup();
-    setup_groups(ix, pr, &gs, &mut Stats::new(ix.meta.nl()));
+    setup_groups(ix, pr, &gs, st);
+    gs
 }
 
 /// The planner under `Auto`, pricing each path by `p`. The whole query scans the visible rows when that costs no more
@@ -3681,7 +3699,7 @@ fn plan2_priced(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, p: &dyn Prices) -> P
     let tc0 = tick();
     let nusort = !ix.nukey.is_empty();
     if nusort {
-        setup_live_groups(ix, pr, &live);
+        setup_live_groups(ix, pr, &live, &mut Stats::new(ix.meta.nl()));
     }
     let cut = |ci: usize| cut_pre(ix, pr, t, o.vis, ci, nusort);
     pr.anc_among(ix, Some(&live));
@@ -4407,10 +4425,7 @@ pub fn seed2(ix: &Index2, pr: &Prep2, kk: usize, vis: Option<&Vis2>, st: &mut St
             (bh + rho * rr, ci)
         }).collect()
     } else {
-        let mut gs: Vec<usize> = live.iter().map(|&ci| ix.cl[ci].g).collect();
-        gs.sort_unstable();
-        gs.dedup();
-        setup_groups(ix, pr, &gs, st);
+        setup_live_groups(ix, pr, &live, st);
         live.iter().map(|&ci| {
             let qm = pr.qm(ix, ci);
             (NuCut::new(ix, ci, pr, pr.gq[ix.cl[ci].g].get().unwrap(), qm).bounds(ix.cl[ci].numax).1, ci)
@@ -4436,8 +4451,7 @@ pub const SEED_ROWS: usize = 1024;
 /// k-th best of those less twice the f32 products' error bound (`full_err2`), so that k visible items score at least
 /// it. Minus infinity when fewer than k are read.
 pub fn seed_rows(ix: &Index2, pr: &Prep2, kk: usize, vis: Option<&Vis2>, st: &mut Stats) -> f64 {
-    let nv = |ci: usize| vis.map_or(ix.cl[ci].r1 - ix.cl[ci].r0, |v| v.cl_cnt[ci] as usize);
-    let live: Vec<usize> = (0..ix.k()).filter(|&ci| nv(ci) > 0).collect();
+    let live: Vec<usize> = (0..ix.k()).filter(|&ci| visible_in(ix, vis, ci) > 0).collect();
     pr.anc_among(ix, Some(&live));
     // q.m / |m|: the anchor search's f32 products where the anchors are the centres' directions
     let s32 = pr.anc_scores().filter(|_| ix.anc_centres && ix.nanch == ix.k());
@@ -4686,7 +4700,7 @@ impl<'a> KnnReader<'a> {
     /// bought as skis are (as `adaptive::Adaptive::knn` buys its setup): while it is not rotated, the savings its
     /// clusters would have had are summed, and the cluster whose saving takes the sum to the rotations' cost rotates it.
     pub fn gated(mut self, m: &crate::v2::adaptive::Measured) -> KnnReader<'a> {
-        let io_us = if self.ix.own_rows().is_some_and(|r| r.priced()) { self.plan.io_us } else { 0.0 };
+        let io_us = if reads_priced(self.ix) { self.plan.io_us } else { 0.0 };
         let g = RandGate { row_us: m.row_us, io_us, rcl_us: m.rcl_us, rrow_us: m.rrow_us, rot_us: m.rot_us };
         self.rand = if g.can_pay() { RandLevels::Gated(g) } else { RandLevels::Never };
         self.lost = vec![0.0; self.ix.groups.len()];
@@ -4918,13 +4932,13 @@ pub fn knn2(ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, plan: Plan) -
         st.full_reads += vis.map_or(ix.nrows, |v| v.rows.len()) as u64;
         KnnOut2 { ents, st, t_seed, t_sweep: tm.ms() - t_seed, t_sel: 0.0, npow: ix.meta.npow }
     };
-    if stored && plan.scan_first(ix, vis) {
+    if stored && plan.scan_first(ix, vis, kk) {
         return scan(Stats::new(nl), 0.0);
     }
     let pr = prep2(ix, q).unit();
     let mut st = Stats::new(nl);
     // the seed from stored vectors in memory; from the levels where there are none, or where their reads are priced
-    let rows_seed = stored && !ix.own_rows().is_some_and(|r| r.priced());
+    let rows_seed = stored && !reads_priced(ix);
     let tau1 = if rows_seed { seed_rows(ix, &pr, kk, vis, &mut st) } else { seed2(ix, &pr, kk, vis, &mut st) };
     let t_seed = tm.ms();
     let o = Opts2 { vis, verify: false, want_iv: true, plan };

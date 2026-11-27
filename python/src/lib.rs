@@ -62,7 +62,7 @@ impl Index {
     /// save the index there (`v2::rebuild`). Queries run on one thread, pinned to `core` when given. The approximate
     /// queries' cost model is read from the index directory's cache, or timed there on that core (a few seconds, once
     /// per machine, library and index: `adaptive::measured_constants`).
-    /// `plan`: "auto" (the planner: in memory, the support table and the rule in rows; nothing is timed), "index" (every
+    /// `plan`: "auto" (the planner, pricing each path by `prices`; on disk with its reads priced, by the disk constants), "index" (every
     /// cluster the support table leaves open on the index path), "flat" (decided from full vectors) or "scan".
     /// `dlv`: the deterministic levels' cumulative bytes (a build input, e.g. [16, 32]); None: the library's default
     /// (`BuildOptions::default()`, two levels at 16 and 32 B); [] (empty): the fit's six levels (4 / 8 / 12 / 16 / 24 /
@@ -81,18 +81,18 @@ impl Index {
     /// `dontcache_min` (bytes; None: never) reads extents from that size up to `direct_min` with RWF_DONTCACHE.
     /// `priced` overrides whether the planner prices the reads. Without `full_file` an opened index reads its vectors
     /// through the saved index's own mapping (normal advice, not priced).
-    /// `rule`: the exact planner's prices in memory, "measured" (the default: the constants timed above, as the
-    /// approximate queries price with, `Plan::cost`; the fixed ones where none could be timed) or "fixed"
-    /// (`adaptive::FIXED`).
+    /// `prices`: the exact planner's prices in memory, "measured" (the default: the constants above, read from the
+    /// index directory's cache or timed there; the fixed ones, `adaptive::FIXED`, only when they could be neither read
+    /// nor timed, which is logged) or "fixed" (`adaptive::FIXED`).
     #[new]
     #[pyo3(signature = (dir, core=None, plan="auto", dlv=None, ddec=None, full_file=None, advice="random",
-                        read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, rule="measured"))]
+                        read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, prices="measured"))]
     #[allow(clippy::too_many_arguments)]
     fn new(py: Python<'_>, dir: String, core: Option<usize>, plan: &str, dlv: Option<Vec<usize>>, ddec: Option<u32>,
            full_file: Option<String>, advice: &str, read: &str, willneed: bool, direct_min: Option<usize>, dontcache_min: Option<usize>,
-           priced: Option<bool>, rule: &str) -> PyResult<Index> {
-        if rule != "fixed" && rule != "measured" {
-            return Err(PyValueError::new_err(format!("rule is fixed or measured, not {rule:?}")));
+           priced: Option<bool>, prices: &str) -> PyResult<Index> {
+        if prices != "fixed" && prices != "measured" {
+            return Err(PyValueError::new_err(format!("prices is measured or fixed, not {prices:?}")));
         }
         if read != "uring" && read != "mmap" {
             return Err(PyValueError::new_err(format!("read is uring or mmap, not {read:?}")));
@@ -138,13 +138,14 @@ impl Index {
             if let Some(cpu) = core {
                 pool.install(|| liminal::util::pin(cpu));
             }
-            let adaptive = pool.install(|| measured_constants(&ix, &dir, &mut log)).and_then(|m| Adaptive::new(&ix, m));
-            if rule == "measured" {
-                match adaptive.as_ref() {
-                    Ok(ad) => plan.cost = Some(ad.m),
+            let measured = pool.install(|| measured_constants(&ix, &dir, &mut log));
+            if prices == "measured" {
+                match &measured {
+                    Ok(m) => plan.cost = Some(*m),
                     Err(e) => log(format!("[plan] the exact planner prices with the fixed constants: no measured ones ({e})")),
                 }
             }
+            let adaptive = measured.and_then(|m| Adaptive::new(&ix, m));
             Ok(Index { _p: p, ix, plan, approx, vis: None, pool, adaptive })
         })
     }

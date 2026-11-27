@@ -1856,9 +1856,151 @@ fn priced_scan_first_at_its_boundaries() {
             }
         }
     }
-    assert!(plan.scan_first(ix, Some(&set(8))) && !plan.scan_first(ix, Some(&set(9))));
-    assert!(!Plan { mode: PlanMode::Index, ..plan }.scan_first(ix, Some(&at)));
-    assert!(Plan { mode: PlanMode::Scan, ..plan }.scan_first(ix, Some(&over)));
+    assert!(plan.scan_first(ix, Some(&set(8)), 10) && !plan.scan_first(ix, Some(&set(9)), 10));
+    assert!(!Plan { mode: PlanMode::Index, ..plan }.scan_first(ix, Some(&at), 10));
+    assert!(Plan { mode: PlanMode::Scan, ..plan }.scan_first(ix, Some(&over), 10));
+}
+
+/// synth4k's rows fitted into 100 clusters of about 40 rows (`create`), and opened from its directory (the vectors
+/// mapped from file): enough clusters for the planner's sample, which needs at least 64 left open.
+fn fit100(tag: &str) -> (crate::util::TmpDir, Index2) {
+    let tmp = tmp_dir(tag);
+    let vectors = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k/Xs.npy");
+    let dir = tmp.join("index");
+    let o = BuildOptions { per_cluster: PerCluster::Items(40), cert_time: 0.0, csg_plain: true, ..BuildOptions::default() };
+    create(vectors, dir.to_str().unwrap(), &o, &mut |_| {}).unwrap();
+    let (_, ix) = open(dir.to_str().unwrap(), &OpenOptions::default(), &mut |_| {}).unwrap();
+    assert!(ix.k() >= 90, "{} clusters", ix.k());
+    (tmp, ix)
+}
+
+/// With at least 64 clusters left open, the planner cuts a sample first and prices the rest at the sample's share of
+/// candidates: under prices where a cut cluster's candidates cost a tenth of a row each above its rows' share and the
+/// index path never pays, one query scans and another reads its clusters cut, by what its own sample leaves; every
+/// answer is brute force's (threshold and exact k-NN).
+#[test]
+fn the_sample_prices_each_query_by_its_own_cut() {
+    let f = fixture();
+    let (_tmp, ix) = fit100("sample");
+    let m = adaptive::Measured { row_us: [0.1; 4], crow_us: 0.1, dir_us: 0.0, xcut_us: 1.0, xcl_us: 1e6, anc_us: 0.0, seed_us: 0.0, grp_us: 0.0, rot_us: 0.0, ..fixed_costs() };
+    let plan = Plan { cost: Some(m), ..Plan::default() };
+    let (mut scans, mut runs) = (0, 0);
+    for (qi, q) in f.queries.iter().enumerate() {
+        for (sname, bm) in &f.sets {
+            let vis = bm.as_ref().map(|b| Vis2::new(&ix, b));
+            let t = truth(&ix, q, bm.as_ref());
+            for th in thresholds(&t) {
+                let pr = prep2(&ix, q);
+                let o = Opts2 { vis: vis.as_ref(), verify: false, want_iv: false, plan };
+                let live: Vec<usize> = (0..ix.k()).filter(|&ci| visible_in(&ix, vis.as_ref(), ci) > 0).collect();
+                pr.anc_among(&ix, Some(&live));
+                let open = live.iter().filter(|&&ci| support_pre(&ix, &pr, th, visible_in(&ix, vis.as_ref(), ci), ci, false).is_none()).count();
+                match plan2(&ix, &pr, th, &o) {
+                    Planned::Scan if open >= 64 => scans += 1,
+                    Planned::Run { use_idx, .. } if open >= 64 => {
+                        assert!(!use_idx.iter().any(|&u| u), "query {qi}, set {sname}, t {th}: the index path, which never pays");
+                        runs += 1;
+                    }
+                    _ => {}
+                }
+                assert_eq!(to_bitmap2(&ix, &threshold2(&ix, &pr, th, &o).rows), answer(&t, th), "query {qi}, set {sname}, t {th}");
+            }
+            for k in [1, 10, 100] {
+                if k <= t.len() {
+                    assert_eq!(sub_values(&ix, &knn2(&ix, q, k, vis.as_ref(), plan).ents, q), top_values(&t, k), "k-NN, query {qi}, set {sname}, k {k}");
+                }
+            }
+        }
+    }
+    assert!(scans > 0 && runs > 0, "{scans} scans and {runs} runs with at least 64 clusters open");
+}
+
+/// With the vectors on file and their reads priced (`disk::ReadPolicy::priced`), the disk planner prices the paths:
+/// exact k-NN on this 4,000-row index scans first under every visible set, and forced onto the index path it seeds from
+/// the levels (`seed2`), not from stored vectors; threshold queries and exact k-NN answer as brute force does under the
+/// default plan and on the index path.
+#[test]
+fn priced_disk_reads_answer_as_brute_force() {
+    let f = fixture();
+    let (_tmp, ix) = fit100("priced");
+    let policy = ix.own_rows().and_then(|r| r.policy()).expect("an opened index's vectors are on file");
+    policy.priced.store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(reads_priced(&ix));
+    let index = Plan { mode: PlanMode::Index, ..Plan::default() };
+    for (qi, q) in f.queries.iter().enumerate() {
+        for (sname, bm) in &f.sets {
+            let vis = bm.as_ref().map(|b| Vis2::new(&ix, b));
+            let t = truth(&ix, q, bm.as_ref());
+            let nvis = vis.as_ref().map_or(ix.nrows, |v| v.rows.len()) as u64;
+            for th in thresholds(&t) {
+                for plan in [Plan::default(), index] {
+                    let r = threshold2(&ix, &prep2(&ix, q), th, &Opts2 { vis: vis.as_ref(), verify: false, want_iv: false, plan });
+                    assert_eq!(to_bitmap2(&ix, &r.rows), answer(&t, th), "threshold, query {qi}, set {sname}, t {th}, {:?}", plan.mode);
+                }
+            }
+            for k in [1, 10, 100] {
+                if k > t.len() {
+                    continue;
+                }
+                assert!(Plan::default().scan_first(&ix, vis.as_ref(), k), "query {qi}, set {sname}, k {k}: not scanned first");
+                let out = knn2(&ix, q, k, vis.as_ref(), Plan::default());
+                assert_eq!(out.st.full_reads, nvis, "query {qi}, set {sname}, k {k}: the scan read other than the visible rows");
+                assert_eq!(sub_values(&ix, &out.ents, q), top_values(&t, k), "k-NN, query {qi}, set {sname}, k {k}");
+                // the levels' seed reads 2k + 8 stored vectors; the seed from stored vectors reads 1,024 or every visible row
+                let seeded = |priced: bool| {
+                    policy.priced.store(priced, std::sync::atomic::Ordering::Relaxed);
+                    knn2(&ix, q, k, vis.as_ref(), index)
+                };
+                let (on_file, in_memory) = (seeded(true), seeded(false));
+                policy.priced.store(true, std::sync::atomic::Ordering::Relaxed);
+                assert_eq!(sub_values(&ix, &on_file.ents, q), top_values(&t, k), "k-NN on the index path, query {qi}, set {sname}, k {k}");
+                assert_eq!(sub_values(&ix, &in_memory.ents, q), top_values(&t, k), "k-NN in memory, query {qi}, set {sname}, k {k}");
+                if nvis >= SEED_ROWS as u64 {
+                    assert!(on_file.st.full_reads < in_memory.st.full_reads, "query {qi}, set {sname}, k {k}: {} stored vectors read on file, {} in memory", on_file.st.full_reads, in_memory.st.full_reads);
+                }
+            }
+        }
+    }
+}
+
+/// The priced plans of `plans()` take the paths they are named for, on synth4k under its visible sets and thresholds:
+/// with the index path dear, a query scans or cuts its clusters and decides their candidates from stored vectors,
+/// never on the index path nor scoring a cluster directly; with rows and cuts at par, the queries between them scan,
+/// score clusters directly, cut them to stored vectors and run them on the index path.
+#[test]
+fn the_priced_plans_take_their_paths() {
+    let f = fixture();
+    let ix = &f.ix;
+    let (dear, par) = (priced()[1].1, priced()[3].1);
+    let (mut dear_cut, mut seen) = (0, [0usize; 4]);
+    for q in &f.queries {
+        let pr = prep2(ix, q);
+        for (_, bm) in &f.sets {
+            let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+            let t = truth(ix, q, bm.as_ref());
+            for th in thresholds(&t) {
+                let o = |plan| Opts2 { vis: vis.as_ref(), verify: false, want_iv: false, plan };
+                if let Planned::Run { pre, use_idx, .. } = plan2(ix, &pr, th, &o(dear)) {
+                    assert!(!use_idx.iter().any(|&u| u) && !pre.iter().any(|p| matches!(p, Pre::Direct)), "the index path dear: a cluster on the index path or scored directly");
+                    dear_cut += pre.iter().filter(|p| matches!(p, Pre::Open { .. })).count();
+                }
+                match plan2(ix, &pr, th, &o(par)) {
+                    Planned::Scan => seen[0] += 1,
+                    Planned::Run { pre, use_idx, .. } => {
+                        for (ci, p) in pre.iter().enumerate() {
+                            match p {
+                                Pre::Direct => seen[1] += 1,
+                                Pre::Open { ncand, .. } if *ncand > 0 => seen[if use_idx[ci] { 3 } else { 2 }] += 1,
+                                _ => {}
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(dear_cut > 0, "the index path dear never cut a cluster");
+    assert!(seen.iter().all(|&x| x > 0), "rows at par: scans, direct, cut to stored vectors, index path: {seen:?}");
 }
 
 /// Under the norm sort, with a visible set, clusters scored directly, cut and run on the index path, and the whole
@@ -2061,7 +2203,8 @@ fn another_read_policy_is_another_disk_key() {
 }
 
 /// A plan file's values out of range are errors that name them: a zero, negative or missing disk constant, and a name
-/// that is not a plan constant; the disk constants count as given only when both are.
+/// that is not a plan constant; the disk constants count as given only when both are. A plan's prices that cannot
+/// price a query are refused by `Plan::check`.
 #[test]
 fn plan_files_refuse_values_out_of_range() {
     let b = Plan::default();
@@ -2074,6 +2217,13 @@ fn plan_files_refuse_values_out_of_range() {
     }
     assert!(Plan::kv_gives_disk("io_us=4\nio_gbps=2\n") && !Plan::kv_gives_disk("io_us=4\n"));
     assert!(b.cost.is_none() && adaptive::FIXED.check().is_ok());
+    // prices that cannot price a query are refused with the plan
+    let ix = &fixture().ix;
+    assert!(Plan { cost: Some(adaptive::FIXED), ..b }.check(ix).is_ok());
+    for bad in [adaptive::Measured { xcut_us: f64::NAN, ..adaptive::FIXED }, adaptive::Measured { seed_us: -1.0, ..adaptive::FIXED }, adaptive::Measured { crow_us: 0.0, ..adaptive::FIXED }] {
+        let e = Plan { cost: Some(bad), ..b }.check(ix).unwrap_err();
+        assert!(e.contains("prices"), "{e}");
+    }
 }
 
 /// The library's API on a copy of synth4k (nothing is written into testdata): `rebuild` saves the index in
@@ -2398,7 +2548,7 @@ fn adaptives(ix: &Index2) -> Vec<(&'static str, adaptive::Adaptive)> {
 
 const PSIS: [f64; 5] = [0.0, 1.0, 2.0, adaptive::PSI, f64::INFINITY];
 
-/// A plan under which the exact queries never scan synth4k first (its 4,000 rows are fewer than the rule's rows).
+/// A plan under which the exact queries never scan synth4k first.
 fn probe_plan() -> Plan {
     Plan { mode: PlanMode::Index, ..Plan::default() }
 }
@@ -3604,9 +3754,7 @@ fn defined_values(q: &[f32], ents: &[(f64, u32)]) -> Vec<f64> {
 }
 
 /// Totals of a test's work counters, each held to its recorded value plus a quarter. The values were recorded on
-/// synth4k as make_synth.py writes it with numpy 2.5.3 and scipy 1.18.1, at 7b0d6b2's library; the exact paths' again
-/// when the planner came to price its paths (it scans and scores directly more of synth4k's small clusters), on a draw
-/// whose totals under the earlier planner were within 0.01% of those recorded. synth4k drawn from two
+/// synth4k as make_synth.py writes it with numpy 2.5.3 and scipy 1.18.1. synth4k drawn from two
 /// other seeds (as another numpy might draw it) moved them by -20% to +3%: knn2_fast's full reads by up to -20%, its
 /// rows touched and the threshold query's clusters opened by up to -10%, the rest by at most 3%, so a quarter of
 /// headroom keeps them to the library and not the draw. A total over its budget means the index saves less work than it did, whatever the answers. To record new values after a change meant to cost
@@ -5779,10 +5927,11 @@ fn study_gate_force() {
 
 /// Study (ignored; run by hand on a fit, rebuilt when stale): the exact k-NN planner's paths on a benchmark's visible
 /// sets. For each filter of DIAG_FILTERS (`vis_<f>.npy` in DIAG_PREP, entity ids) and every DIAG_STEP-th query of
-/// DIAG_PREP/queries.npy: today's scan-first test, the seed's k-th score, and at it, per cluster holding a visible row,
-/// the support table's verdict and for an open cluster its visible rows v and candidates c after the cut. One line per
-/// (filter, query) to DIAG_OUT, and one per open cluster to DIAG_OUT.cl. With DIAG_REPS > 0, each query's time under
-/// today's plan and forced to the scan, the index path and full vectors (the fastest of DIAG_REPS).
+/// DIAG_PREP/queries.npy: the scan-first test under the fixed and the measured prices, the seed's k-th score, and at
+/// it, per cluster holding a visible row, the support table's verdict and for an open cluster its visible rows v and
+/// candidates c after the cut. One line per (filter, query) to DIAG_OUT, and one per open cluster to DIAG_OUT.cl. With
+/// DIAG_REPS > 0, each query's time under the fixed and the measured prices and forced to the scan, the index path and
+/// full vectors (the fastest of DIAG_REPS).
 #[test]
 #[ignore]
 fn study_plan_paths() {
@@ -5820,8 +5969,8 @@ fn study_plan_paths() {
     let kinds: Vec<String> = meta["query_kinds"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
     let mut f = std::fs::File::create(&out).unwrap();
     let mut fc = std::fs::File::create(format!("{out}.cl")).unwrap();
-    writeln!(f, "filter,query,kind,nvis,lim,scan_first,t_true,t_seed,seed_ms,live,skip,in_cl,in_v,open,open_v,open_c,open_range,dir_cl,dir_v,dir_c,idx_cl,idx_c,groups,ms_auto,ms_scan,ms_index,ms_flat,touched_auto,touched_index,td256,used256,rows256,open256,openv256,openc256,td1k,used1k,rows1k,open1k,openv1k,openc1k,td4k,used4k,rows4k,open4k,openv4k,openc4k,ms_anchor,ms_seed2,ms_cuts,ms_int8,a_touched,a_full,a_open,a_enter,a_blocks,a_fb,i_touched,i_full,i_open,i_enter,i_blocks,i_fb,idx_span,open_span,f_touched,f_full,f_open,f_enter,f_blocks,f_fb,new_first_fixed,new_first_meas,ms_meas,t_rows,ms_rows,ms_seed_rows").unwrap();
-    writeln!(fc, "filter,query,kind,ci,rows,v,c,range,direct_today,c_centre64,c_centre8,span").unwrap();
+    writeln!(f, "filter,query,kind,nvis,t_true,t_seed,seed_ms,live,skip,in_cl,in_v,open,open_v,open_c,open_range,ms_auto,ms_scan,ms_index,ms_flat,touched_auto,touched_index,td256,used256,rows256,open256,openv256,openc256,td1k,used1k,rows1k,open1k,openv1k,openc1k,td4k,used4k,rows4k,open4k,openv4k,openc4k,ms_anchor,ms_seed2,ms_cuts,ms_int8,a_touched,a_full,a_open,a_enter,a_blocks,a_fb,i_touched,i_full,i_open,i_enter,i_blocks,i_fb,open_span,f_touched,f_full,f_open,f_enter,f_blocks,f_fb,new_first_fixed,new_first_meas,ms_meas,t_rows,ms_seed_rows").unwrap();
+    writeln!(fc, "filter,query,kind,ci,rows,v,c,range,c_centre64,c_centre8,span").unwrap();
     let apx = Approx::centres(&ix);
     let plan = Plan::default();
     let meas = Plan { cost: Some(adaptive::measured_constants(&ix, &dir, &mut |s| eprintln!("{s}")).unwrap()), ..plan };
@@ -5837,14 +5986,9 @@ fn study_plan_paths() {
         let vis = vis.as_ref();
         let truth = crate::util::read_npy(&format!("{prep}/{truth_name}")).f64s();
         let tw = truth.len() / nq;
-        // the rule in rows the priced planner replaced (64 + 0.186 S visible rows a cluster scored directly; the query
-        // scanned first when every cluster holding one would be, plus 6,000 rows of seed), for comparison
-        let old_max = |s: usize| 64 + (0.186 * s as f64) as usize;
-        let nvis: usize = (0..k).map(|ci| vis.map_or(ix.cl[ci].r1 - ix.cl[ci].r0, |v| v.cl_cnt[ci] as usize)).sum();
-        let lim: usize = (0..k).filter(|&ci| vis.is_none_or(|v| v.cl_cnt[ci] > 0)).map(|ci| old_max(ix.cl[ci].r1 - ix.cl[ci].r0)).sum();
-        let scan_first = nvis <= lim + 6000;
-        let new_scan_first = (plan.scan_first(&ix, vis), meas.scan_first(&ix, vis));
-        let nv_of = |ci: usize| vis.map_or(ix.cl[ci].r1 - ix.cl[ci].r0, |v| v.cl_cnt[ci] as usize);
+        let nv_of = |ci: usize| visible_in(&ix, vis, ci);
+        let nvis: usize = (0..k).map(nv_of).sum();
+        let new_scan_first = (plan.scan_first(&ix, vis, kk), meas.scan_first(&ix, vis, kk));
         let live: Vec<usize> = (0..k).filter(|&ci| nv_of(ci) > 0).collect();
         for qi in (0..nq).step_by(step) {
             let mut q = vec![0f32; n];
@@ -5857,8 +6001,7 @@ fn study_plan_paths() {
             pr.anc_among(&ix, Some(&live));
             let qm8 = apx.centre_scores(&ix, &pr.q32);
             let (mut skip, mut in_cl, mut in_v, mut open, mut open_v, mut open_c, mut open_range) = (0, 0, 0, 0, 0, 0, 0);
-            let (mut dir_cl, mut dir_v, mut dir_c, mut idx_cl, mut idx_c, mut idx_span, mut open_span) = (0, 0, 0, 0, 0, 0, 0);
-            let mut gs = vec![false; ix.groups.len()];
+            let mut open_span = 0;
             for &ci in &live {
                 let v = nv_of(ci);
                 let rows = ix.cl[ci].r1 - ix.cl[ci].r0;
@@ -5871,22 +6014,11 @@ fn study_plan_paths() {
                     None => {
                         let Pre::Open { u0, u1, d0, d1, ncand, .. } = cut_pre(&ix, &pr, t1, vis, ci, false) else { unreachable!() };
                         let range = vis.map_or(d0 - u0 + u1 - d1, |vv| vv.rows_in(u0, d0).len() + vv.rows_in(d1, u1).len());
-                        let direct = v <= old_max(rows);
                         open += 1;
                         open_v += v;
                         open_c += ncand;
                         open_range += range;
                         open_span += d1 - d0;
-                        if direct {
-                            dir_cl += 1;
-                            dir_v += v;
-                            dir_c += ncand;
-                        } else {
-                            idx_cl += 1;
-                            idx_c += ncand;
-                            idx_span += d1 - d0;
-                            gs[ix.cl[ci].g] |= ncand > 0;
-                        }
                         // the candidates the centre's bound alone leaves (no anchor), at q.m in f64 and from the int8 centres
                         let cc = |qm: f64| {
                             let cl = &ix.cl[ci];
@@ -5905,11 +6037,10 @@ fn study_plan_paths() {
                             }
                         };
                         let (c64, c8) = (cc(pr.qm(&ix, ci)), cc(qm8[ci]));
-                        writeln!(fc, "{filt},{qi},{},{ci},{rows},{v},{ncand},{range},{},{c64},{c8},{}", kinds[qi], direct as u8, d1 - d0).unwrap();
+                        writeln!(fc, "{filt},{qi},{},{ci},{rows},{v},{ncand},{range},{c64},{c8},{}", kinds[qi], d1 - d0).unwrap();
                     }
                 }
             }
-            let groups = gs.iter().filter(|&&g| g).count();
             // the alternative seed: the visible rows of the clusters of largest q.m / |m| scored exactly until R are
             // read, their k-th best t_dir, and at it the clusters the support table leaves open (rows v, candidates c)
             let mut by_cm: Vec<usize> = live.clone();
@@ -5979,29 +6110,28 @@ fn study_plan_paths() {
                 let s = &o.st;
                 format!(",{},{},{},{},{},{}", s.touched, s.full_reads, s.clusters_open, s.enter.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(";"), s.blocks.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(";"), s.exact_fallbacks)
             };
-            let wk = format!("{}{},{idx_span},{open_span}", work(plan), work(Plan { mode: PlanMode::Index, ..plan }));
+            let wk = format!("{}{},{open_span}", work(plan), work(Plan { mode: PlanMode::Index, ..plan }));
             let wk = format!("{wk}{}", work(Plan { mode: PlanMode::Flat, ..plan }));
             let pieces = format!(",{ms_anchor:.4},{ms_seed:.4},{ms_cuts:.4},{ms_int8:.4}");
             let (ms_meas, _) = time(meas);
             // the seed from the best clusters' rows: its k-th best, the time of exact k-NN with it, and of it alone
             let t_rows = { let mut s = crate::kernel::Stats::new(nl); pr.from_w(seed_rows(&ix, &pr, kk, vis, &mut s)) };
-            let ms_rows = 0.0;
             let ms_seed_rows = best(&mut || { let p = fresh(); p.anc_among(&ix, Some(&live)); let mut s = crate::kernel::Stats::new(nl); let t = std::time::Instant::now(); std::hint::black_box(seed_rows(&ix, &p, kk, vis, &mut s)); ms(t) });
             let (ms_auto, touched_auto) = time(plan);
             let (ms_scan, _) = time(Plan { mode: PlanMode::Scan, ..plan });
             let (ms_index, touched_index) = time(Plan { mode: PlanMode::Index, ..plan });
             let (ms_flat, _) = time(Plan { mode: PlanMode::Flat, ..plan });
-            writeln!(f, "{filt},{qi},{},{nvis},{lim},{},{},{},{seed_ms:.4},{},{skip},{in_cl},{in_v},{open},{open_v},{open_c},{open_range},{dir_cl},{dir_v},{dir_c},{idx_cl},{idx_c},{groups},{ms_auto:.4},{ms_scan:.4},{ms_index:.4},{ms_flat:.4},{touched_auto},{touched_index}{dseed}{pieces}{wk},{},{},{ms_meas:.4},{t_rows},{ms_rows:.4},{ms_seed_rows:.4}",
-                     kinds[qi], scan_first as u8, truth[qi * tw], pr.from_w(t1), live.len(), new_scan_first.0 as u8, new_scan_first.1 as u8).unwrap();
+            writeln!(f, "{filt},{qi},{},{nvis},{},{},{seed_ms:.4},{},{skip},{in_cl},{in_v},{open},{open_v},{open_c},{open_range},{ms_auto:.4},{ms_scan:.4},{ms_index:.4},{ms_flat:.4},{touched_auto},{touched_index}{dseed}{pieces}{wk},{},{},{ms_meas:.4},{t_rows},{ms_seed_rows:.4}",
+                     kinds[qi], truth[qi * tw], pr.from_w(t1), live.len(), new_scan_first.0 as u8, new_scan_first.1 as u8).unwrap();
         }
     }
 }
 
 /// Study (ignored; run by hand on a fit, rebuilt when stale; pin it to one core): the planner's own work before
 /// anything is read, per query, on a benchmark's visible sets (DIAG_FILTERS, `vis_<f>.npy` in DIAG_PREP): exact k-NN's
-/// scan-first test (`Plan::scan_first`) and the threshold query's (`Plan::threshold_scans_first`) under the fixed
-/// prices, against the rule in rows they replaced (its sums over the clusters), each the mean of DIAG_REPS calls, in
-/// microseconds.
+/// scan-first test at k = 10 (`Plan::scan_first`) and the threshold query's (`Plan::threshold_scans_first`) under the
+/// fixed prices, each the mean of DIAG_REPS calls, in microseconds; and a scan of the set three times back to back, per
+/// row, the first and the fastest of the others.
 #[test]
 #[ignore]
 fn study_planner_overhead() {
@@ -6025,19 +6155,8 @@ fn study_planner_overhead() {
             }
             (t.elapsed().as_secs_f64() * 1e6 / reps as f64, n == reps)
         };
-        let (knn_us, knn_scan) = time(&|| plan.scan_first(&ix, Some(&vis)));
+        let (knn_us, knn_scan) = time(&|| plan.scan_first(&ix, Some(&vis), 10));
         let (thr_us, thr_scan) = time(&|| plan.threshold_scans_first(&ix, Some(&vis)));
-        let (old_us, old_scan) = time(&|| {
-            let (mut nv, mut lim) = (0usize, 0usize);
-            for (ci, c) in ix.cl.iter().enumerate() {
-                let v = vis.cl_cnt[ci] as usize;
-                if v > 0 {
-                    nv += v;
-                    lim += 64 + (0.186 * (c.r1 - c.r0) as f64) as usize;
-                }
-            }
-            nv <= lim + 6000
-        });
         // the scan of the set, three times back to back, per row: the first and the fastest of the others
         let q: Vec<f32> = ix.full_row_f16(0).iter().map(|&h| crate::util::f16_to_f32(h)).collect();
         let pr = prep2(&ix, &q);
@@ -6047,6 +6166,6 @@ fn study_planner_overhead() {
             std::hint::black_box(scan_knn(&ix, &pr.q16, &pr.q32, pr.qn, 10, Some(&vis)));
             ts.push(t.elapsed().as_secs_f64() * 1e6 / vis.rows.len() as f64);
         }
-        eprintln!("{filt}: k-NN {knn_us:.2} us (scans first {knn_scan}), threshold {thr_us:.2} us (scans first {thr_scan}), the rule in rows {old_us:.2} us (scans first {old_scan}); scan per row {:.4} us cold, {:.4} us again", ts[0], ts[1].min(ts[2]));
+        eprintln!("{filt}: k-NN {knn_us:.2} us (scans first {knn_scan}), threshold {thr_us:.2} us (scans first {thr_scan}); scan per row {:.4} us cold, {:.4} us again", ts[0], ts[1].min(ts[2]));
     }
 }

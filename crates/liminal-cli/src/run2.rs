@@ -609,8 +609,17 @@ pub fn setup2_at(tag: &str, dir: &str, flags: &str) -> Ctx2 {
     // --plan-file's constants (name=value lines: io_us, io_gbps), and where reads are priced
     // the planner's disk constants unless the file gives them (cached in the index directory, keyed by the machine,
     // the vectors' device and the read policy; `disk_key`); the constants used are written to RESULTS/plan.txt
-    let priced = ix.own_rows().is_some_and(|r| r.priced());
+    let priced = reads_priced(&ix);
     let plan = plan_with_file(&ix, plan, priced, dir, flags);
+    // the exact planner's prices in memory, as the bindings take them: the constants timed on this index and cached in
+    // its directory, else the fixed ones
+    let plan = match crate::v2::adaptive::measured_constants(&ix, dir, &mut |s| out!("{s}")) {
+        Ok(m) => Plan { cost: Some(m), ..plan },
+        Err(e) => {
+            out!("[plan] the exact planner prices with the fixed constants: {e}");
+            plan
+        }
+    };
     out!("[plan] {}", plan.to_kv().replace('\n', " "));
     std::fs::write(format!("{}/plan.txt", res_dir()), plan.to_kv()).unwrap();
     let c = Ctx2 { p, ix, row_ent, ent_xs, items, texts, plan, approx, pseudo };

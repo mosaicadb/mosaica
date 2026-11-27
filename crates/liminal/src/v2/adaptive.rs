@@ -127,7 +127,7 @@ pub const SHARES: [u64; 4] = [1, 4, 16, 64];
 /// `anc_us`, `seed_us`, `dir_us`, `row_us` and the exact query's are the exact planner's prices in memory
 /// (`q::MemPrices`).
 ///
-/// Every `row_us` is above 0, the others at least 0, all finite (`check`).
+/// Every `row_us`, `crow_us` and `xcut_us` is above 0, the others at least 0, all finite (`check`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Measured {
     pub dir_us: f64,
@@ -151,8 +151,7 @@ pub struct Measured {
 }
 
 /// The constants the exact planner prices with when none were timed (`q::Plan::cost` None): measured on 1M
-/// BioCLIP-2 (1,000 clusters, 768 dimensions; one thread of a Ryzen 9 5900X, AVX2), rounded. The planner compares paths of one query, so their
-/// proportions matter more than their scale.
+/// BioCLIP-2 (1,000 clusters, 768 dimensions; one thread of a Ryzen 9 5900X, AVX2), rounded.
 pub const FIXED: Measured = Measured { dir_us: 0.48, row_us: [0.058, 0.055, 0.048, 0.035], cl_us: 2.0, cut_row_us: [0.0114, 0.027, 0.042, 0.1], cut_us: 0.97, grp_us: 24.0, sig_us: 0.77,
                                        rot_us: 11.0, kcl_us: 2.6, kcut_row_us: [0.0041, 0.011, 0.03, 0.037], rcl_us: 6.8, rrow_us: 0.063, anc_us: 158.0, seed_us: 268.0,
                                        xcut_us: 0.87, xcl_us: 1.39, xcut_row_us: [0.0074, 0.023, 0.054, 0.16], crow_us: 0.055 };
@@ -174,11 +173,12 @@ impl Measured {
                    xcut_us: v[23], xcl_us: v[24], xcut_row_us: [v[25], v[26], v[27], v[28]], crow_us: v[29] }
     }
 
-    /// Whether the constants can price a query: every one finite and at least 0, and a row read directly above 0 (a
-    /// model in which reading costs nothing has no choice to make).
+    /// Whether the constants can price a query: every one finite and at least 0, and a row read (directly or from the
+    /// cache) and the exact query's cut above 0 (a model in which reading or cutting costs nothing has no choice to
+    /// make).
     pub fn check(&self) -> Result<(), String> {
         for (k, v) in NAMES.iter().zip(self.values()) {
-            let pos = k.starts_with("row_us");
+            let pos = k.starts_with("row_us") || *k == "crow_us" || *k == "xcut_us";
             if !v.is_finite() || v < 0.0 || (pos && v <= 0.0) {
                 return Err(format!("{k}={v} is not a number {}", if pos { "above 0" } else { "of at least 0" }));
             }
@@ -565,10 +565,15 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
                 anc.push(a);
                 seed.push(a + us(t));
             }
-            let mut gs: Vec<usize> = sample.iter().map(|&ci| ix.cl[ci].g).collect();
-            gs.sort_unstable();
-            gs.dedup();
-            setup_groups(ix, &pr, &gs, &mut Stats::new(nl));
+            let gs = setup_live_groups(ix, &pr, &sample, &mut Stats::new(nl));
+            if !cuts {
+                // the exact query's cut under the norm sort, which needs the groups set up
+                let t = Instant::now();
+                for &ci in &sample {
+                    std::hint::black_box(cut_pre(ix, &pr, ts[0], vis, ci, true));
+                }
+                xcut.push(us(t) / sample.len() as f64);
+            }
             // k-NN's own query, its groups set up as its index path sets them up (no rotation); and one with its groups
             // rotated and the randomised levels' dial, for the randomised levels' reads
             let prk = prep2(ix, q);
@@ -606,10 +611,10 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
                     tk.push(timed_visit(r, ci, KnnPath::Index, t).max(1e-3));
                     xk.push([vec![1.0], onehot(c as f64)].concat());
                 }
-                3 if c > 0 && cuts => {
+                3 if c > 0 => {
                     // as the exact query runs it (`q::run_planned`), its cut made: the candidates listed, the index
                     // path, the rows it leaves decided from their stored vectors
-                    if let Pre::Open { qm, d0, d1, ncand, .. } = cut_pre(ix, &pr, t, vis, ci, false) {
+                    if let Pre::Open { qm, d0, d1, ncand, .. } = cut_pre(ix, &pr, t, vis, ci, !cuts) {
                         if ncand > 0 {
                             let o = Opts2 { vis, verify: false, want_iv: false, plan };
                             let (mut acc, mut pend) = (ThrOut2 { st: Stats::new(nl), npow: ix.meta.npow, ..Default::default() }, Vec::new());
@@ -708,7 +713,7 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
         rrow_us: rl[1],
         anc_us: med(&mut anc),
         seed_us: med(&mut seed),
-        xcut_us: if xcut.is_empty() { med(&mut cut) } else { med(&mut xcut) },
+        xcut_us: med(&mut xcut),
         xcl_us: xe[0],
         xcut_row_us: [xe[1], xe[2], xe[3], xe[4]],
         crow_us: med(&mut crow),
@@ -1444,7 +1449,7 @@ mod tests {
         let m = Measured { dir_us: 1.2, row_us: [0.05, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.02, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.4, rot_us: 20.0, kcl_us: 12.0, kcut_row_us: [0.01, 0.015, 0.02, 0.03], rcl_us: 8.0, rrow_us: 0.02, anc_us: 80.0, seed_us: 250.0, xcut_us: 0.4, xcl_us: 2.0, xcut_row_us: [0.01, 0.02, 0.04, 0.08], crow_us: 0.04 };
         assert!(m.check().is_ok() && Measured::from_kv(&m.to_kv()).unwrap() == m);
         for bad in [Measured { row_us: [0.05, 0.0, 0.08, 0.1], ..m }, Measured { cl_us: -1.0, ..m }, Measured { grp_us: f64::NAN, ..m }, Measured { sig_us: f64::INFINITY, ..m },
-                    Measured { rot_us: -1.0, ..m }, Measured { seed_us: -1.0, ..m }, Measured { kcut_row_us: [0.01, f64::NAN, 0.02, 0.03], ..m }] {
+                    Measured { rot_us: -1.0, ..m }, Measured { seed_us: -1.0, ..m }, Measured { xcut_us: 0.0, ..m }, Measured { crow_us: 0.0, ..m }, Measured { kcut_row_us: [0.01, f64::NAN, 0.02, 0.03], ..m }] {
             assert!(bad.check().is_err(), "{bad:?}");
             assert!(Measured::from_kv(&bad.to_kv()).is_err(), "{bad:?}");
         }

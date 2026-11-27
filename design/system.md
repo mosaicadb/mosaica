@@ -151,10 +151,10 @@ in the index directory (`compute-constants.txt`).
 
 ```mermaid
 flowchart TD
-  A[Round q to f16] --> V{Visible rows within the rule?}
+  A[Round q to f16] --> V{Scan priced below the anchor search and every cluster's floor?}
   V -->|yes| S[Scan the visible rows' f16 vectors]
   V -->|no| B[Nearest anchor; support table takes in or skips whole clusters]
-  B --> P{Open cluster: visible rows within the rule?}
+  B --> P{Open cluster: its rows priced below its cut and the path after it?}
   P -->|yes| D[Score its visible rows from their f16 vectors]
   P -->|no| C[Sorted range on the key]
   C --> G[Group setup: exact int8 basis product, rotations]
@@ -174,7 +174,7 @@ leaves as soon as it is decided, to the result if it matches.*
 `crates/liminal/src/v2/q.rs`): a scan of the visible rows, or per cluster the support table's verdict, its visible rows
 scored directly, or its cut followed by the index path or by its candidates' stored vectors. Before anything is read it
 scans when the scan costs no more than the anchor search (exact k-NN: its seed) with every cluster holding a visible row
-at the cheaper of its rows and its cut. Otherwise a sample of one open cluster in eight is cut first: the share of their
+at the cheaper of its rows and its cut. Otherwise, when the support table leaves at least 64 clusters open, a sample of one in eight is cut first: the share of their
 visible rows the cut leaves stands in for the rest, so a query whose cut leaves most rows (out of distribution, or a
 visible set far from it) is priced as such and an in-distribution one is not. In memory the prices are constants timed
 on the index and cached with it (`adaptive::Measured`, shared with the approximate queries, given as `Plan::cost`): the
@@ -222,10 +222,13 @@ threshold timed per level at open.
 exact integer product only when the float score lies within its rounding bound of t; a full vector cost about 104 ns
 on an older build. Accepted rows are mapped to entity ids and gathered into a Roaring bitmap.
 
-**k-nearest neighbours.** The exact k-NN query (`knn2`, `crates/liminal/src/v2/q.rs:4710`) scans the visible rows
-first when they number at most the rule's sum plus 6,000 rows, the cost of the seed it saves. Otherwise a seed reads the
-16-byte first level of up to 2,000 visible items in the 64 clusters with the largest support-table bound and scores the
-best 2k + 8 of them exactly, which gives a k-th best score τ₁, and the threshold query runs at τ₁. The selection then
+**k-nearest neighbours.** The exact k-NN query (`knn2`, `crates/liminal/src/v2/q.rs`) scans the visible rows first
+when the scan is priced no higher than the seed with every cluster at the cheaper of its rows and its cut. Otherwise a
+seed gives a k-th best score τ₁, and the threshold query runs at τ₁, its planner free to scan after the sample. With the
+vectors in memory the seed scores the visible rows of the clusters with the largest centre score (whole clusters, until
+1,024 or 4k rows are read) and takes their k-th best less twice the f32 products' error bound (`seed_rows`); with priced
+disk reads, or without stored vectors, it reads the 16-byte first level of up to 2,000 visible items in the 64 clusters
+with the largest support-table bound and scores the best 2k + 8 of them exactly (`seed2`). The selection then
 drops a candidate when at least k others have a lower bound above its upper bound, certifies one when at most k − 1
 others have an upper bound at or above its lower bound, and refines the rest a level at a time. Both counts exclude the
 candidate itself, which keeps the selection exact when only one side of each interval is guaranteed (R6 of

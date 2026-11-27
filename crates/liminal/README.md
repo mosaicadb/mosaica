@@ -155,10 +155,10 @@ centre's, and per-level repack thresholds (`--int`, `--gtab` and `--flags repack
 `--plan auto|index|flat|scan` sets the planner, for threshold queries and exact k-NN alike (`src/v2/q.rs`, `plan2`).
 Under `auto` it prices each path in microseconds and takes the cheapest: a scan of the visible set, or per cluster the
 support table's verdict, its visible rows scored directly, or its cut followed by the index path or by its candidates'
-stored vectors. A sample of the open clusters is cut first, so a query whose cut leaves most visible rows (out of
+stored vectors. When at least 64 clusters are left open, a sample of one in eight is cut first, so a query whose cut leaves most visible rows (out of
 distribution, or under a visible set far from it) is priced as such. In memory the prices are the constants
 `adaptive::measure` times on the index (cached in the index directory as `compute-constants.txt`, as the approximate
-queries use them) where a caller passes them (`Plan::cost`; the bindings' `rule="measured"`), else the fixed
+queries use them) where a caller passes them (`Plan::cost`; the bindings' default, `prices="measured"`, and the CLI), else the fixed
 `adaptive::FIXED`. With the full vectors on file and read through io_uring (`--full-file`), the reads are priced
 too, from disk constants timed once per machine and device and cached in the index directory
 (`disk-constants.txt`; in the per-user cache, `~/.cache/liminal`, when the index directory cannot be written);
