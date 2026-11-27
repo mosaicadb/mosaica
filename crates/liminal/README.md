@@ -153,15 +153,16 @@ centre's, and per-level repack thresholds (`--int`, `--gtab` and `--flags repack
 `--flags noint,nogtab,norepack` gives the float path). The binary refuses an argument it does not know.
 
 `--plan auto|index|flat|scan` sets the planner, for threshold queries and exact k-NN alike (`src/v2/q.rs`, `plan2`).
-Nothing is timed when the index opens. In memory and unfiltered, the support table decides the clusters it can and every
-other cluster of more than 78 rows runs on the index path. Under a visible set a rule in rows decides (`Plan::r_rows`
-64, `Plan::r_kappa` 0.186): a cluster of S rows holding at most 64 + 0.186 S visible rows (250 at 1,000 rows) is scored
-directly and the rest run on the index path, and the set is scanned when every cluster holding a visible row would be
-scored directly; exact k-NN also counts its seed as `r_seed` rows (6,000). With the
-full vectors on file and read through io_uring (`--full-file`), a cost model prices the reads, from disk constants timed
-once per machine and device and cached in the index directory (`disk-constants.txt`; in the per-user cache,
-`~/.cache/liminal`, when the index directory cannot be written); `--plan-file` gives those
-constants (`r_rows`, `r_kappa`, `r_seed`, `io_us`, `io_gbps` as name=value lines) instead. Full vectors are held in index row
+Under `auto` it prices each path in microseconds and takes the cheapest: a scan of the visible set, or per cluster the
+support table's verdict, its visible rows scored directly, or its cut followed by the index path or by its candidates'
+stored vectors. A sample of the open clusters is cut first, so a query whose cut leaves most visible rows (out of
+distribution, or under a visible set far from it) is priced as such. In memory the prices are the constants
+`adaptive::measure` times on the index (cached in the index directory as `compute-constants.txt`, as the approximate
+queries use them) where a caller passes them (`Plan::cost`; the bindings' `rule="measured"`), else the fixed
+`adaptive::FIXED`. With the full vectors on file and read through io_uring (`--full-file`), the reads are priced
+too, from disk constants timed once per machine and device and cached in the index directory
+(`disk-constants.txt`; in the per-user cache, `~/.cache/liminal`, when the index directory cannot be written);
+`--plan-file` gives those constants (`io_us`, `io_gbps` as name=value lines) instead. Full vectors are held in index row
 order, so a scan reads memory in order. A rebuild takes about 100 s at 1M on 4 cores. Each run appends to
 `../../research/native-prototype/results/run2.log`; tables go to `../../research/native-prototype/results/*.csv`.
 

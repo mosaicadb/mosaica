@@ -51,8 +51,9 @@
 //!   variance along a direction it holds): a cluster whose key's lower bound reaches t is read, one whose upper bound
 //!   does not is not, and only the rest get their sigmas (the largest bound first). With psi infinite every open
 //!   cluster is read, which is the exact answer. On a visible set the exact query scans before
-//!   anything else (`Plan::threshold_scans_first`: every cluster holding a visible row could be scored directly, in
-//!   sum) the query is the exact one from the start, before the centre scores (path "sparse"): there every cluster
+//!   anything else (`Plan::threshold_scans_first`: the scan costs no more than the anchor search with every cluster
+//!   holding a visible row at the cheaper of its rows and its cut) the query is the exact one from the start, before
+//!   the centre scores (path "sparse"): there every cluster
 //!   read costs more than its rows' share of that scan, and the bounds decide too little for the fixed work and the
 //!   sigmas to pay off (the paired runs at 1% visible: 1.04 to 1.29 times the exact query's time to recall 0.9 and
 //!   0.95, but for yahoo random-1). It is decided from the visible set alone, so every query on it hands over.
@@ -114,7 +115,9 @@ pub const SHARES: [u64; 4] = [1, 4, 16, 64];
 /// - `rcl_us`, `rrow_us`: the randomised levels on the rows k-NN's deterministic levels leave, at the query's dial for
 ///   `PSI` (the group rotated) and the k-th best a query meets each cluster at: their fixed cost per cluster and their
 ///   cost per row entering them, the stored vectors of the rows they keep included (`q::RandGate`);
-/// - `sig_us`: one cluster's sigma (its r directions' products with the query).
+/// - `sig_us`: one cluster's sigma (its r directions' products with the query);
+/// - `anc_us`: the search for the query's nearest anchor (the support table's and the cuts'), and `seed_us`: exact
+///   k-NN's seed at k = 10 after it (`q::seed2`); with the rest, the exact planner's prices in memory (`q::MemPrices`).
 ///
 /// Every `row_us` is above 0, the others at least 0, all finite (`check`).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -131,21 +134,29 @@ pub struct Measured {
     pub kcut_row_us: [f64; 4],
     pub rcl_us: f64,
     pub rrow_us: f64,
+    pub anc_us: f64,
+    pub seed_us: f64,
 }
 
-const NAMES: [&str; 21] = ["dir_us", "row_us_1", "row_us_4", "row_us_16", "row_us_64", "cl_us", "cut_row_us_1", "cut_row_us_4", "cut_row_us_16", "cut_row_us_64", "cut_us", "grp_us", "sig_us",
-                           "rot_us", "kcl_us", "kcut_row_us_1", "kcut_row_us_4", "kcut_row_us_16", "kcut_row_us_64", "rcl_us", "rrow_us"];
+/// The constants the exact planner prices with when none were timed (`q::Plan::cost` None): measured on 1M
+/// BioCLIP-2 (1,000 clusters, 768 dimensions; AVX2, Zen 3), rounded. The planner compares paths of one query, so their
+/// proportions matter more than their scale.
+pub const FIXED: Measured = Measured { dir_us: 0.55, row_us: [0.09, 0.11, 0.1, 0.075], cl_us: 3.8, cut_row_us: [0.0105, 0.033, 0.092, 0.21], cut_us: 1.7, grp_us: 35.0, sig_us: 1.0, rot_us: 26.0,
+                                       kcl_us: 4.2, kcut_row_us: [0.0044, 0.014, 0.033, 0.047], rcl_us: 8.2, rrow_us: 0.14, anc_us: 100.0, seed_us: 300.0 };
+
+const NAMES: [&str; 23] = ["dir_us", "row_us_1", "row_us_4", "row_us_16", "row_us_64", "cl_us", "cut_row_us_1", "cut_row_us_4", "cut_row_us_16", "cut_row_us_64", "cut_us", "grp_us", "sig_us",
+                           "rot_us", "kcl_us", "kcut_row_us_1", "kcut_row_us_4", "kcut_row_us_16", "kcut_row_us_64", "rcl_us", "rrow_us", "anc_us", "seed_us"];
 
 impl Measured {
-    fn values(&self) -> [f64; 21] {
+    fn values(&self) -> [f64; 23] {
         let (r, c, kc) = (self.row_us, self.cut_row_us, self.kcut_row_us);
         [self.dir_us, r[0], r[1], r[2], r[3], self.cl_us, c[0], c[1], c[2], c[3], self.cut_us, self.grp_us, self.sig_us, self.rot_us, self.kcl_us, kc[0], kc[1], kc[2], kc[3],
-         self.rcl_us, self.rrow_us]
+         self.rcl_us, self.rrow_us, self.anc_us, self.seed_us]
     }
 
-    fn from_values(v: [f64; 21]) -> Measured {
+    fn from_values(v: [f64; 23]) -> Measured {
         Measured { dir_us: v[0], row_us: [v[1], v[2], v[3], v[4]], cl_us: v[5], cut_row_us: [v[6], v[7], v[8], v[9]], cut_us: v[10], grp_us: v[11], sig_us: v[12],
-                   rot_us: v[13], kcl_us: v[14], kcut_row_us: [v[15], v[16], v[17], v[18]], rcl_us: v[19], rrow_us: v[20] }
+                   rot_us: v[13], kcl_us: v[14], kcut_row_us: [v[15], v[16], v[17], v[18]], rcl_us: v[19], rrow_us: v[20], anc_us: v[21], seed_us: v[22] }
     }
 
     /// Whether the constants can price a query: every one finite and at least 0, and a row read directly above 0 (a
@@ -167,7 +178,7 @@ impl Measured {
 
     /// The constants of `name=value` lines (as `to_kv` writes them), checked (`check`).
     pub fn from_kv(text: &str) -> Result<Measured, String> {
-        let mut v = [f64::NAN; 21];
+        let mut v = [f64::NAN; 23];
         for (i, k) in NAMES.iter().enumerate() {
             let x = text.lines().find_map(|l| l.strip_prefix(k).and_then(|r| r.strip_prefix('='))).ok_or_else(|| format!("no {k}"))?;
             v[i] = x.trim().parse::<f64>().map_err(|_| format!("{k}={x} is not a number"))?;
@@ -199,15 +210,6 @@ impl Measured {
     /// `index` as the approximate k-NN reads the cluster (`kcl_us`, `kcut_row_us`).
     pub fn kindex(&self, c: usize, nv: usize, rows: usize) -> f64 {
         self.cut_us + if c == 0 { 0.0 } else { self.kcl_us + Self::row_at_share(&self.kcut_row_us, nv, rows) * c as f64 }
-    }
-
-    /// The exact planner's rule in rows (`Plan::r_rows` R0, `r_kappa` kappa 0) these constants give: every visible
-    /// row of a cluster left by its range (which the rule cannot see), at visible share 1, a cluster is cheaper read
-    /// directly when dir + row v <= cut + cl + cut_row v, that is when v <= (cut + cl - dir) / (row - cut_row). None
-    /// when the index path's rows cost no less than direct ones (every cluster would be scored directly).
-    pub fn rule(&self) -> Option<(usize, f64)> {
-        let d = self.row_us[0] - self.cut_row_us[0];
-        (d > 0.0).then(|| (((self.cut_us + self.cl_us - self.dir_us) / d).max(0.0).round() as usize, 0.0))
     }
 }
 
@@ -267,7 +269,8 @@ pub fn sigma_of(st: &super::order::OrderState, rest: f64, n: usize, ci: usize, q
 /// past them at the last k-th best. (At the last k-th best alone the randomised levels leave about 3% of the rows
 /// entering them, about ten a cluster; a query's first cluster, where the gate decides on most rows, is read against
 /// the k-th best of its own k nearest rows, and there they leave 40-60% of over a thousand.) The
-/// sorted ranges and sigmas, and `T_GROUPS` group setups and then their rotations on fresh queries, are medians.
+/// sorted ranges and sigmas, the anchor search and exact k-NN's seed after it (each query under each share, on a fresh
+/// query), and `T_GROUPS` group setups and then their rotations on fresh queries, are medians.
 const T_QUERIES: usize = 8;
 const T_CLUSTERS: usize = 16;
 const T_GROUPS: usize = 4;
@@ -451,7 +454,7 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
     };
     let (mut xd, mut td, mut xi, mut ti, mut xk, mut tk) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let (mut xr, mut trd) = (Vec::new(), Vec::new());
-    let (mut d1, mut grp, mut rot, mut cut, mut sig) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let (mut d1, mut grp, mut rot, mut cut, mut sig, mut anc, mut seed) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     // k-NN's level width reads the clusters' order directions and the W2 forms; without them k-NN cannot run
     // (`Adaptive::new`), and its reads are priced as the threshold query's
     let kpath = ix.order.is_some() && ix.wforms.is_some();
@@ -522,6 +525,18 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
                     std::hint::black_box(cut_rows(ix, &pr, vis, ci, ix.qm(&pr.q64, ci), ts[0]));
                 }
                 cut.push(us(t) / sample.len() as f64);
+            }
+            // the anchor search over the clusters holding a visible row, then exact k-NN's seed, on a fresh query
+            {
+                let pa = prep2(ix, q).unit();
+                let among: Vec<usize> = live.iter().map(|x| x.1).collect();
+                let t = Instant::now();
+                pa.anc_among(ix, Some(&among));
+                let a = us(t);
+                let t = Instant::now();
+                std::hint::black_box(seed2(ix, &pa, 10, vis, &mut Stats::new(nl)));
+                anc.push(a);
+                seed.push(a + us(t));
             }
             let mut gs: Vec<usize> = sample.iter().map(|&ci| ix.cl[ci].g).collect();
             gs.sort_unstable();
@@ -625,6 +640,8 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
         kcut_row_us: [kn[1], kn[2], kn[3], kn[4]],
         rcl_us: rl[0],
         rrow_us: rl[1],
+        anc_us: med(&mut anc),
+        seed_us: med(&mut seed),
     })
 }
 
@@ -651,7 +668,7 @@ pub fn measure(ix: &Index2) -> Result<Measured, String> {
 /// The cache of the measured constants in an index directory.
 pub const COMPUTE_CACHE: &str = "compute-constants.txt";
 /// The version of its key: changed when the timing or the key changes, so older caches are timed again.
-pub const COMPUTE_KEY_VERSION: u32 = 14;
+pub const COMPUTE_KEY_VERSION: u32 = 15;
 
 /// The key the measured constants are cached under: the key's version; the machine and CPU (`machine_and_cpu`) and the
 /// instruction set the library was built for; the library (`store::LIB_FINGERPRINT`); the index (its shape and its
@@ -721,8 +738,7 @@ pub fn measured_constants(ix: &Index2, dir: &str, log: &mut dyn FnMut(String)) -
     let t = Timer::new();
     match cached_measured(&path, &key, || measure(ix)) {
         Ok((m, why)) => {
-            log(format!("[approx] measured constants {}: {why}, in {:.1}s; the exact planner's rule from them: {}", m.to_kv().trim().replace('\n', " "), t.s(),
-                        m.rule().map_or("every cluster scored directly".into(), |(r, kp)| format!("r_rows={r} r_kappa={kp:.3}"))));
+            log(format!("[approx] measured constants {}: {why}, in {:.1}s", m.to_kv().trim().replace('\n', " "), t.s()));
             Ok(m)
         }
         Err(e) => {
@@ -1355,10 +1371,10 @@ mod tests {
     /// cache's text too; a read is priced at its cluster's visible share, between the timed ones.
     #[test]
     fn degenerate_constants_are_refused() {
-        let m = Measured { dir_us: 1.2, row_us: [0.05, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.02, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.4, rot_us: 20.0, kcl_us: 12.0, kcut_row_us: [0.01, 0.015, 0.02, 0.03], rcl_us: 8.0, rrow_us: 0.02 };
+        let m = Measured { dir_us: 1.2, row_us: [0.05, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.02, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.4, rot_us: 20.0, kcl_us: 12.0, kcut_row_us: [0.01, 0.015, 0.02, 0.03], rcl_us: 8.0, rrow_us: 0.02, anc_us: 80.0, seed_us: 250.0 };
         assert!(m.check().is_ok() && Measured::from_kv(&m.to_kv()).unwrap() == m);
         for bad in [Measured { row_us: [0.05, 0.0, 0.08, 0.1], ..m }, Measured { cl_us: -1.0, ..m }, Measured { grp_us: f64::NAN, ..m }, Measured { sig_us: f64::INFINITY, ..m },
-                    Measured { rot_us: -1.0, ..m }, Measured { kcut_row_us: [0.01, f64::NAN, 0.02, 0.03], ..m }] {
+                    Measured { rot_us: -1.0, ..m }, Measured { seed_us: -1.0, ..m }, Measured { kcut_row_us: [0.01, f64::NAN, 0.02, 0.03], ..m }] {
             assert!(bad.check().is_err(), "{bad:?}");
             assert!(Measured::from_kv(&bad.to_kv()).is_err(), "{bad:?}");
         }

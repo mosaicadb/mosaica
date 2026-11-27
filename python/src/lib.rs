@@ -81,8 +81,8 @@ impl Index {
     /// `dontcache_min` (bytes; None: never) reads extents from that size up to `direct_min` with RWF_DONTCACHE.
     /// `priced` overrides whether the planner prices the reads. Without `full_file` an opened index reads its vectors
     /// through the saved index's own mapping (normal advice, not priced).
-    /// `rule`: the exact planner's rule in rows in memory, "fixed" (`Plan::default`'s R0 and kappa) or "measured"
-    /// (from this machine's measured constants, `adaptive::Measured::rule` at the index's typical cluster size).
+    /// `rule`: the exact planner's prices in memory, "fixed" (`adaptive::FIXED`) or "measured" (this machine's measured
+    /// constants, as the approximate queries price with: `Plan::cost`).
     #[new]
     #[pyo3(signature = (dir, core=None, plan="auto", dlv=None, ddec=None, full_file=None, advice="random",
                         read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, rule="fixed"))]
@@ -140,7 +140,7 @@ impl Index {
             let adaptive = pool.install(|| measured_constants(&ix, &dir, &mut log)).and_then(|m| Adaptive::new(&ix, m));
             if rule == "measured" {
                 let ad = adaptive.as_ref().map_err(|e| PyValueError::new_err(format!("the measured rule: {e}")))?;
-                (plan.r_rows, plan.r_kappa) = ad.m.rule().unwrap_or((usize::MAX, 0.0));
+                plan.cost = Some(ad.m);
             }
             Ok(Index { _p: p, ix, plan, approx, vis: None, pool, adaptive })
         })
@@ -261,8 +261,8 @@ impl Index {
         })))
     }
 
-    /// The approximate queries' measured constants (`adaptive::Measured`, microseconds), with the exact planner's rule
-    /// in rows they give (r_rows, r_kappa; None where every cluster would be scored directly) and the plan's own.
+    /// The measured constants (`adaptive::Measured`, microseconds) the approximate queries price with, and whether the
+    /// exact planner prices with them too (`plan_measured`; else with `adaptive::FIXED`).
     #[getter]
     fn measured_costs<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
         let m = self.adaptive()?.m;
@@ -272,8 +272,7 @@ impl Index {
                 d.set_item(key, x.parse::<f64>().unwrap_or(f64::NAN))?;
             }
         }
-        d.set_item("rule", m.rule())?;
-        d.set_item("plan_rule", (self.plan.r_rows, self.plan.r_kappa))?;
+        d.set_item("plan_measured", self.plan.cost.is_some())?;
         Ok(d)
     }
 
@@ -334,7 +333,7 @@ impl Index {
         Ok(out.iter().map(|e| ids(py, e, k)).collect())
     }
 
-    /// The planner's constants, one `name=value` per line (the rule in rows; the disk constants are unused in memory).
+    /// The planner's disk constants, one `name=value` per line (unused in memory).
     #[getter]
     fn plan(&self) -> String {
         self.plan.to_kv()

@@ -415,10 +415,6 @@ pub fn plan_flags(mut p: Plan, flags: &str) -> Result<Plan, String> {
             "mode=index" => p.mode = PlanMode::Index,
             "mode=flat" => p.mode = PlanMode::Flat,
             "mode=scan" => p.mode = PlanMode::Scan,
-            // the rule's rows in memory (Plan::r_rows, r_kappa, r_seed), as a plan file gives them
-            f if f.starts_with("r=") => p = Plan::from_kv(p, &format!("r_rows={}", &f[2..]))?,
-            f if f.starts_with("rk=") => p = Plan::from_kv(p, &format!("r_kappa={}", &f[3..]))?,
-            f if f.starts_with("rseed=") => p = Plan::from_kv(p, &format!("r_seed={}", &f[6..]))?,
             // the planner's constants from a file of name=value lines (as RESULTS/plan.txt), for a variant
             f if f.starts_with("pf=") => p = read_plan_file(p, &f[3..])?.0,
             f if f.starts_with("tol=") => p.tol = f[4..].parse().ok().filter(|x: &f64| x.is_finite() && *x >= 0.0).ok_or_else(|| format!("{f}: tol=SCORE (the tolerance d, in score units, at least 0)"))?,
@@ -610,7 +606,7 @@ pub fn setup2_at(tag: &str, dir: &str, flags: &str) -> Ctx2 {
     if !ff.is_empty() {
         p.v = Vec::new(); // the f32 bases are needed only by the build
     }
-    // --plan-file's constants (name=value lines: r_rows, r_kappa, r_seed, io_us, io_gbps), and where reads are priced
+    // --plan-file's constants (name=value lines: io_us, io_gbps), and where reads are priced
     // the planner's disk constants unless the file gives them (cached in the index directory, keyed by the machine,
     // the vectors' device and the read policy; `disk_key`); the constants used are written to RESULTS/plan.txt
     let priced = ix.own_rows().is_some_and(|r| r.priced());
@@ -1643,8 +1639,7 @@ fn gdump1(c: &Ctx2, nq: usize) {
     let kv: String = text.lines().filter(|l| !l.starts_with("key=")).collect::<Vec<_>>().join("\n");
     let m = Measured::from_kv(&kv).unwrap_or_else(|e| exit2(&e));
     let ad = Adaptive::new(ix, m).unwrap_or_else(|e| exit2(&e));
-    let mut plan = c.plan;
-    (plan.r_rows, plan.r_kappa) = ad.m.rule().unwrap_or((usize::MAX, 0.0));
+    let plan = Plan { cost: Some(ad.m), ..c.plan };
     for psi in arg_str("--psis", "4,5").split(',').map(|x| x.parse::<f64>().unwrap()) {
         let (mut ha, mut hw) = (Fx::new(), Fx::new());
         let (mut nidx, mut ngr) = (0usize, 0u64);
@@ -1757,8 +1752,7 @@ fn gsitu1(c: &Ctx2, nq: usize) {
     // timed here, not read from or written to the index directory's cache
     let m = measure(ix).unwrap_or_else(|e| exit2(&e));
     let ad = Adaptive::new(ix, m).unwrap_or_else(|e| exit2(&e));
-    let mut plan = c.plan;
-    (plan.r_rows, plan.r_kappa) = ad.m.rule().unwrap_or((usize::MAX, 0.0));
+    let plan = Plan { cost: Some(ad.m), ..c.plan };
     // 2. k-NN in situ
     let psis: Vec<f64> = arg_str("--psis", "4,5").split(',').map(|x| x.parse().unwrap()).collect();
     const NAMES: [(&str, usize); 19] = [("PLAN", P_PLAN), ("SPREAD", P_SPREAD), ("ORDER", P_ORDER), ("CHOICE", P_CHOICE), ("CLSETUP", P_CLSETUP), ("FULL", P_FULL),
