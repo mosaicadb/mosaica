@@ -208,3 +208,33 @@ item 3's pricing modes).
 - Observed: the calibration's rows-first choice took f 1.3 for LAION text at 0.95 (284 σ); at 4.82M the γ-tied width
   is wider than today's ψ at the same recall (text 0.9: 5.4 against 4.84), more stored vectors read, and the time
   gain shrinks to 1.00 there.
+
+## 2026-11-27: the level width per index, the cost-based rule choice
+
+- `Adaptive::calibrate` (with example queries): today's reader's ψ reaching each target on the queries (`today_psi`:
+  steps of 0.5 from the previous target's ψ, then 5 bisection steps), and the width line `OnePrice::width` fitted
+  through (idealised γ, that ψ) over the targets; the γ refinement runs with it. A first version started each search
+  at the previous ψ − 1 and went down to 0 on the test fixture (ψ 1, 0, 0); the targets are now sorted and each
+  search starts at the one before.
+- The (κ, m, f) pick is by modelled cost again, with a per-row cost halfway between the direct read's and the index
+  path's (about 0.04 µs on LAION against the 0.03 the 1M timing implies) plus the index path's fixed cost a cluster and
+  σ at `sig_us`. The rows-within-3% rule it replaces took f 1.3 for text at 0.95.
+- The owner's steer: fit the width only when example queries are given; otherwise a default that holds everywhere.
+  `width_default.py` over the seed runs and 4.82M (84 points of today's ψ against the stop's γ at equal recall):
+  refitted line ψ = 1.99 γ − 1.59 (rms 0.37 in ψ, −0.77 to +0.80); a fixed ψ (median 4.88) rms 1.29 and cannot
+  reach 0.99 on LAION; the 1M line 2γ − 1.3 is 0.34 too wide on average. Default now 2γ − 1.6.
+  `calibrate_corpus` (no example queries) keeps the default width.
+- The worker now merges an arm's one-price settings onto the index's settings at open (before, an arm's settings were
+  applied over the previous arm's; harmless so far, every arm gave the same keys).
+- The container restarted mid-way; the half-run chain (`chain_w3b.sh`, still waiting for the build lock) was stopped for
+  the steer and rerun with three arms a kind: today, the stop with the fitted width (`fit`), and with the default
+  (`dflt`), both at the rule the calibration chose for 0.95.
+- The owner's decision (later the same day) replaced the default-width question: the stop runs only by a stored
+  calibration from ≥ `MIN_QUERIES` example queries, else today's stop (flag `fallback`). `mincount.py` on LAION 4.82M
+  (with the 26 Nov build, before this change) set the minimum at 500. The corpus-row calibration was removed;
+  `opts::ONE_PRICE_STOP` became `ONE_PRICE_OFF` (same bit), for the harness only; `lw.py` arms select a stored
+  calibration with `%cal=NAME`, and the worker counts fallbacks.
+- Round 1 (`*_r1` files) ran with rules chosen target by target, and on 4.82M also a calibration with the 1M width
+  line. Glove then mixed κ 1 / 4 / 16 across targets (γ 3.92 / 3.73 / 3.63, falling), so a γ sweep crossed rules; the
+  calibration now keeps one rule for all targets (least summed relative cost), and round 2 re-ran all four sets
+  (`chain_w3b.sh`; 4.82M re-encoded from Xs.npy made again from the corpus, then deleted at the end).

@@ -6009,21 +6009,67 @@ fn the_one_price_stop_reads_its_cut() {
     }
 }
 
-/// With the mask clear (the default, which the tests keep: the global mask is not touched here, tests run in
-/// parallel) `knn` is today's reader: the same answer and the same clusters read as `knn_with`.
+/// Training queries for the calibration tests: corpus rows of the fixture, jittered and normalised.
+fn cal_queries(ix: &Index2, n: usize, seed: u64) -> Vec<Vec<f32>> {
+    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed);
+    (0..n).map(|i| {
+        let row = (i * 61 + 5) % ix.nrows;
+        let x: Vec<f32> = ix.full_row_f16(row).iter().map(|&h| crate::util::f16_to_f32(h)).collect();
+        let v: Vec<f32> = x.iter().map(|&v| v + 0.1 * (rng.gen::<f32>() - 0.5)).collect();
+        let s = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+        v.into_iter().map(|x| x / s).collect()
+    }).collect()
+}
+
+/// Without a calibration, with one from too few example queries, under a visible set or with `ONE_PRICE_OFF`,
+/// approximate k-NN is today's reader (the same answer and clusters as `knn_with`) and says why (`fallback`); with a
+/// usable calibration it is the one-price stop at the calibration's settings for the dial given.
 #[test]
-fn the_one_price_stop_is_switched() {
+fn the_one_price_stop_runs_by_its_calibration() {
     let f = fixture();
     let ix = &f.ix;
-    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let mut ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
     let q = &f.queries[0];
-    if opts::get() == 0 {
-        let (a, ia) = ad.knn(ix, q, 10, None, adaptive::PSI, Plan::default());
-        let (b, ib) = ad.knn_with(ix, q, 10, None, adaptive::PSI, Plan::default(), false);
-        assert_eq!(a.ents, b.ents);
-        assert_eq!(ia.read, ib.read);
-        assert_eq!(ia.path, "probe");
+    let today = |ad: &adaptive::Adaptive, vis: Option<&Vis2>| ad.knn_with(ix, q, 10, vis, 3.0, Plan::default(), false);
+    let check_fallback = |ad: &adaptive::Adaptive, mask: u64, vis: Option<&Vis2>, why: &str| {
+        let (a, ia) = opts::with_local(mask, || ad.knn(ix, q, 10, vis, 3.0, Plan::default()));
+        let (b, ib) = today(ad, vis);
+        assert_eq!(a.ents, b.ents, "{why}");
+        assert_eq!(ia.read, ib.read, "{why}");
+        assert_eq!(ia.fallback, why);
+        assert_ne!(ia.path, "oneprice", "{why}");
+    };
+    check_fallback(&ad, 0, None, "no calibration");
+    // a calibration from fewer than MIN_QUERIES example queries is kept but not used
+    let few = ad.calibrate(ix, &cal_queries(ix, 40, 3), None, 10, &[0.9, 0.95], "few", true, None, true).unwrap();
+    assert_eq!(few.queries, 40);
+    assert_eq!(few.usable(), Err("too few queries"));
+    ad.cal = Some(few);
+    check_fallback(&ad, 0, None, "too few queries");
+    // enough
+    let n = oneprice::MIN_QUERIES;
+    let cal = ad.calibrate(ix, &cal_queries(ix, n, 5), None, 10, &[0.9, 0.95, 0.99], "enough", true, None, true).unwrap();
+    assert_eq!(cal.usable(), Ok(()));
+    // stored and read back as the reader would load it
+    let cal = oneprice::Calibration::from_json(&cal.to_json()).unwrap();
+    assert_eq!(cal.queries, n);
+    ad.cal = Some(cal.clone());
+    for &(r, g, _, _) in &cal.targets {
+        let (a, ia) = opts::with_local(0, || ad.knn(ix, q, 10, None, g, Plan::default()));
+        let (b, ib) = ad.knn_oneprice_op(ix, q, 10, g, Plan::default(), false, &cal.op_for(g));
+        assert_eq!(ia.path, "oneprice", "target {r}");
+        assert_eq!(ia.fallback, "");
+        assert_eq!(a.ents, b.ents, "target {r}");
+        assert_eq!(ia.read, ib.read, "target {r}");
+        // the settings of the target whose gamma it is
+        let i = cal.targets.iter().position(|t| t.1 == g).unwrap();
+        let op = cal.op_for(g);
+        assert_eq!((op.kappa, op.m, op.f), (cal.targets[i].2, cal.rules[i].0, cal.rules[i].1));
     }
+    // a visible set and the timing switch keep today's stop
+    let vis = Vis2::new(ix, f.sets[1].1.as_ref().unwrap());
+    check_fallback(&ad, 0, Some(&vis), "visible set");
+    check_fallback(&ad, opts::ONE_PRICE_OFF, None, "switched off");
 }
 
 /// The calibration's gammas rise with the target recall, and the stop at a calibrated (gamma, kappa) delivers about
@@ -6033,20 +6079,20 @@ fn the_one_price_calibration_delivers() {
     let f = fixture();
     let ix = &f.ix;
     let mut ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
-    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(11);
-    let qs: Vec<Vec<f32>> = (0..60).map(|i| {
-        let row = (i * 61 + 5) % ix.nrows;
-        let x: Vec<f32> = ix.full_row_f16(row).iter().map(|&h| crate::util::f16_to_f32(h)).collect();
-        let v: Vec<f32> = x.iter().map(|&v| v + 0.1 * (rng.gen::<f32>() - 0.5)).collect();
-        let s = v.iter().map(|x| x * x).sum::<f32>().sqrt();
-        v.into_iter().map(|x| x / s).collect()
-    }).collect();
+    let qs = cal_queries(ix, 60, 11);
     let targets = [0.8, 0.9, 0.99];
-    let cal = ad.calibrate(ix, &qs, None, 10, &targets, "test", false, true, None).unwrap();
+    let cal = ad.calibrate(ix, &qs, None, 10, &targets, "test", true, None, true).unwrap();
+    assert_eq!(cal.psi_today.len(), 3);
+    assert!(cal.psi_today.windows(2).all(|w| w[0] <= w[1]), "today's psi rises with the target: {:?}", cal.psi_today);
+    let wop = cal.op.unwrap();
     assert_eq!(cal.targets.len(), 3);
     assert_eq!(cal.rules.len(), 3);
+    // one rule for all targets, so gamma is one dial rising with the target
+    assert!(cal.targets.windows(2).all(|w| w[0].2 == w[1].2), "one kappa: {:?}", cal.targets);
+    assert!(cal.rules.windows(2).all(|w| (w[0].0, w[0].1) == (w[1].0, w[1].1)), "one m and f: {:?}", cal.rules);
+    assert!(cal.targets.windows(2).all(|w| w[0].1 <= w[1].1), "gamma rises with the target: {:?}", cal.targets);
     for (&(r, g, kap, _), &(m, f, _, _)) in cal.targets.iter().zip(&cal.rules) {
-        ad.op = oneprice::OnePrice { kappa: kap, m, f, ..Default::default() };
+        ad.op = oneprice::OnePrice { kappa: kap, m, f, ..wop };
         let mut rec = 0.0;
         for q in &qs {
             let (o, _) = ad.knn_oneprice(ix, q, 10, g, Plan::default(), false);
@@ -6055,12 +6101,5 @@ fn the_one_price_calibration_delivers() {
         }
         rec /= qs.len() as f64;
         assert!(rec >= r - 1e-9, "target {r}: gamma {g} kappa {kap} delivers {rec} after the refinement");
-    }
-    let c2 = ad.calibrate_corpus(ix, 50, 3, 10, &targets, true).unwrap();
-    assert!(c2.warning.is_some() && c2.queries == 50);
-    // corpus rows as queries, each excluded from its own answers: the refinement reaches every target well inside its
-    // search (a query that counted itself would cap recall at 0.9 and send gamma to the end of the search)
-    for (&(_, g, _, _), &(_, g0, _, _)) in c2.targets.iter().zip(&ad.calibrate_corpus(ix, 50, 3, 10, &targets, false).unwrap().targets) {
-        assert!(g < g0 + 3.0, "refined gamma {g} from {g0}");
     }
 }
