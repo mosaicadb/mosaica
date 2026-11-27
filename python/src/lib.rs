@@ -8,7 +8,7 @@ use liminal::index::Params;
 use std::sync::atomic::Ordering::Relaxed;
 use liminal::v2::adaptive::{measured_constants, Adaptive, AdaptiveInfo, PSI};
 use liminal::v2::q::{disk_constants, knn2, knn2_fast, prep2, query_ok, threshold2, threshold_ok, to_bitmap2, Approx, KnnOut2, Opts2, Plan, PlanMode, Vis2};
-use liminal::v2::{disk, open, rebuild, saved_options, BuildOptions, Full2, Index2, OpenOptions};
+use liminal::v2::{disk, open, saved_options, BuildOptions, Full2, Index2, OpenOptions};
 
 #[pyclass(module = "pyliminal")]
 struct Index {
@@ -23,6 +23,8 @@ struct Index {
     /// The approximate queries (`v2::adaptive`) with this machine's measured constants (timed at the first open on
     /// this machine and cached in the index directory), or why they cannot run.
     adaptive: Result<Adaptive, String>,
+    /// The index directory (the one-price stop's calibration is stored there).
+    dir: String,
 }
 
 /// The query's length against the index's, the query itself (`query_ok`), and k at least 1 (k-NN), as errors to raise.
@@ -49,6 +51,16 @@ fn info_dict<'py>(py: Python<'py>, i: &AdaptiveInfo) -> PyResult<Bound<'py, pyo3
     // k-NN's index-path clusters whose survivors' gate decided, and those read through the randomised levels
     d.set_item("gated", i.gated)?;
     d.set_item("rand", i.rand)?;
+    // the one-price stop (run by a usable stored calibration): tau-hat, its Newton steps, the clusters in the cut, and the cycles of
+    // the tau-hat solve and of the whole query (path "oneprice" only)
+    d.set_item("tau", i.tau)?;
+    d.set_item("tau_steps", i.tau_steps)?;
+    d.set_item("cut", i.cut)?;
+    d.set_item("tau_cyc", i.tau_cyc)?;
+    d.set_item("query_cyc", i.query_cyc)?;
+    // approximate k-NN: why today's stop answered instead of the one-price stop ("" when the stop ran): "no calibration",
+    // "too few queries", "empty calibration", "visible set", "switched off"
+    d.set_item("fallback", i.fallback)?;
     for (key, x) in [("cost", i.cost), ("direct_cost", i.direct_cost), ("index_cost", i.index_cost), ("sigma_cost", i.sigma_cost), ("scan_cost", i.scan_cost), ("delta", i.delta), ("rho", i.rho)] {
         d.set_item(key, x)?;
     }
@@ -81,16 +93,19 @@ impl Index {
     /// `dontcache_min` (bytes; None: never) reads extents from that size up to `direct_min` with RWF_DONTCACHE.
     /// `priced` overrides whether the planner prices the reads. Without `full_file` an opened index reads its vectors
     /// through the saved index's own mapping (normal advice, not priced).
+    /// `rebuild`: when False, an index that is missing, saved with other options or stale (another fit or another build of
+    /// the library) is an error instead of being re-encoded in place (the benchmark harness opens shared indexes so).
     /// `prices`: the exact planner's prices in memory, "measured" (the default: the constants above, read from the
     /// index directory's cache or timed there; the fixed ones, `adaptive::FIXED`, only when they could be neither read
     /// nor timed, which is logged) or "fixed" (`adaptive::FIXED`).
     #[new]
     #[pyo3(signature = (dir, core=None, plan="auto", dlv=None, ddec=None, full_file=None, advice="random",
-                        read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, prices="measured"))]
+                        read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, prices="measured",
+                        rebuild=true))]
     #[allow(clippy::too_many_arguments)]
     fn new(py: Python<'_>, dir: String, core: Option<usize>, plan: &str, dlv: Option<Vec<usize>>, ddec: Option<u32>,
            full_file: Option<String>, advice: &str, read: &str, willneed: bool, direct_min: Option<usize>, dontcache_min: Option<usize>,
-           priced: Option<bool>, prices: &str) -> PyResult<Index> {
+           priced: Option<bool>, prices: &str, rebuild: bool) -> PyResult<Index> {
         if prices != "fixed" && prices != "measured" {
             return Err(PyValueError::new_err(format!("prices is measured or fixed, not {prices:?}")));
         }
@@ -115,7 +130,9 @@ impl Index {
             let same = saved_options(&dir).is_ok_and(|s| s.encoding_json() == o.encoding_json());
             let (p, mut ix) = match same.then(|| open(&dir, &OpenOptions::default(), &mut log)) {
                 Some(Ok(x)) => x,
-                _ => rebuild(&dir, &o, &mut log).map_err(PyValueError::new_err)?,
+                Some(Err(e)) if !rebuild => return Err(PyValueError::new_err(format!("rebuild=False and the index cannot be opened as saved: {e}"))),
+                None if !rebuild => return Err(PyValueError::new_err(format!("rebuild=False and no index with these options is saved in {dir}"))),
+                _ => liminal::v2::rebuild(&dir, &o, &mut log).map_err(PyValueError::new_err)?,
             };
             let mut plan = Plan { mode, ddec, ..Plan::default() };
             plan.check(&ix).map_err(PyValueError::new_err)?;
@@ -145,8 +162,12 @@ impl Index {
                     Err(e) => log(format!("[plan] the exact planner prices with the fixed constants: no measured ones ({e})")),
                 }
             }
-            let adaptive = measured.and_then(|m| Adaptive::new(&ix, m));
-            Ok(Index { _p: p, ix, plan, approx, vis: None, pool, adaptive })
+            let mut adaptive = measured.and_then(|m| Adaptive::new(&ix, m));
+            // the index's stored one-price calibration ("default"), which turns the stop on where it is usable
+            if let Ok(ad) = adaptive.as_mut() {
+                ad.cal = load_cal(&dir, "default").map_err(|e| log(format!("[oneprice] {e}"))).ok().flatten();
+            }
+            Ok(Index { _p: p, ix, plan, approx, vis: None, pool, adaptive, dir: dir.clone() })
         })
     }
 
@@ -177,8 +198,10 @@ impl Index {
     /// until k items are held). The stop is a heuristic: a cluster not yet priced may still have a key above the k-th
     /// best. Each cluster is read directly or on the index path, whichever the index's measured costs price lower.
     /// `psi` is the knob, a number of at least 0: larger reads more; 4.5 by
-    /// default, the recall it gives to be measured. Returns k ids whenever k items are visible (-1 only where fewer
-    /// are).
+    /// default, the recall it gives to be measured. Where the index holds a usable one-price calibration (from at
+    /// least 500 example queries; `calibrate_one_price`), queries without a visible set stop by it instead and `psi`
+    /// is its dial gamma: `one_price_dial(recall)` gives a target recall's. Returns k ids whenever k items are visible
+    /// (-1 only where fewer are).
     #[pyo3(signature = (q, k, psi=PSI))]
     fn knn_approx<'py>(&self, py: Python<'py>, q: PyReadonlyArray1<'py, f32>, k: usize, psi: f64) -> PyResult<Bound<'py, PyArray1<i64>>> {
         let q = q.as_slice()?;
@@ -236,6 +259,11 @@ impl Index {
         d.set_item("touched", st.touched)?;
         d.set_item("full_reads", st.full_reads)?;
         d.set_item("clusters_open", st.clusters_open)?;
+        // rows entering each level (the last entry: full vectors) and blocks processed per level (`Stats::enter`,
+        // `Stats::blocks`), and the groups the reader set up (`Stats::groups`)
+        d.set_item("enter", st.enter.clone())?;
+        d.set_item("blocks", st.blocks.clone())?;
+        d.set_item("st_groups", st.groups)?;
         d.set_item("ms", ms)?;
         Ok(d)
     }
@@ -261,8 +289,160 @@ impl Index {
             let c1 = unsafe { core::arch::x86_64::_rdtsc() };
             liminal::v2::q::PROF.store(false, Relaxed);
             st.cyc[liminal::v2::q::P_QUERY] = c1 - c0;
-            (st.cyc.to_vec(), (c1 - c0) as f64 / tm.elapsed().as_secs_f64())
+            // then the cheap opening's lines (`Stats::cyc2`, `v2::q::Q_*`) at 32..40
+            (st.cyc.iter().chain(&st.cyc2).copied().collect(), (c1 - c0) as f64 / tm.elapsed().as_secs_f64())
         })))
+    }
+
+    /// `explain_approx` (k-NN) with the cycle counters on (`PROF`, as `profile_approx`): the dict of `explain_approx`'s
+    /// reader fields, plus `cyc` (cycles per phase, `Stats::cyc`, `P_QUERY` the whole call) and `hz` (cycles a second).
+    /// For the one-price stop, its `tau_cyc` (the tau-hat solve) and `query_cyc` are then counted.
+    fn explain_profile<'py>(&self, py: Python<'py>, q: PyReadonlyArray1<'py, f32>, k: usize, psi: f64) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+        let q = q.as_slice()?;
+        let ad = self.adaptive_args(q, Some(k), psi)?;
+        let (ix, plan, vis) = (&self.ix, self.plan, self.vis.as_ref());
+        let (i, cyc, hz) = py.detach(|| self.pool.install(|| {
+            liminal::v2::q::PROF.store(true, Relaxed);
+            let (tm, c0) = (std::time::Instant::now(), unsafe { core::arch::x86_64::_rdtsc() });
+            let (r, i) = ad.knn(ix, q, k, vis, psi, plan);
+            let c1 = unsafe { core::arch::x86_64::_rdtsc() };
+            liminal::v2::q::PROF.store(false, Relaxed);
+            let mut st = r.st;
+            st.cyc[liminal::v2::q::P_QUERY] = c1 - c0;
+            (i, st.cyc.to_vec(), (c1 - c0) as f64 / tm.elapsed().as_secs_f64())
+        }));
+        let d = info_dict(py, &i)?;
+        d.set_item("cyc", cyc)?;
+        d.set_item("hz", hz)?;
+        Ok(d)
+    }
+
+    /// The one-price stop's settings (`v2::oneprice::OnePrice`), as a dict: kappa (expected rows above tau-hat in
+    /// units of k; 16), m (clusters priced first, over which tau-hat is solved; 16), f (the screen's margin; 1.15),
+    /// width_slope and width_offset (the index path's level widths at psi = width_slope gamma + width_offset; 2 and
+    /// -1.6), width_psi (the fixed width's psi when width_slope is 0; 4.5). These are the base a calibration starts from
+    /// (`calibrate_one_price`); queries run by the active calibration's own settings. Where the index holds a usable
+    /// calibration (`one_price_calibration`), approximate k-NN without a visible set runs the one-price stop and its
+    /// psi argument is the dial gamma (read every cluster with zeta = (tau - mu) / sigma <= gamma; `one_price_dial`
+    /// gives a target's gamma); otherwise today's stop answers (`explain_approx`'s "fallback" says why).
+    #[getter]
+    fn one_price<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+        let o = self.adaptive()?.op;
+        let d = pyo3::types::PyDict::new(py);
+        d.set_item("kappa", o.kappa)?;
+        d.set_item("m", o.m)?;
+        d.set_item("f", o.f)?;
+        d.set_item("width_psi", o.width_psi)?;
+        d.set_item("width_slope", o.width_slope)?;
+        d.set_item("width_offset", o.width_offset)?;
+        Ok(d)
+    }
+
+    /// Changes the one-price stop's settings (those given; see `one_price`).
+    #[pyo3(signature = (kappa=None, m=None, f=None, width_psi=None, width_slope=None, width_offset=None))]
+    #[allow(clippy::too_many_arguments)]
+    fn set_one_price(&mut self, kappa: Option<f64>, m: Option<usize>, f: Option<f64>, width_psi: Option<f64>, width_slope: Option<f64>,
+                     width_offset: Option<f64>) -> PyResult<()> {
+        let ad = self.adaptive.as_mut().map_err(|e| PyValueError::new_err(e.clone()))?;
+        let mut o = ad.op;
+        o.kappa = kappa.unwrap_or(o.kappa);
+        o.m = m.unwrap_or(o.m);
+        o.f = f.unwrap_or(o.f);
+        o.width_psi = width_psi.unwrap_or(o.width_psi);
+        o.width_slope = width_slope.unwrap_or(o.width_slope);
+        o.width_offset = width_offset.unwrap_or(o.width_offset);
+        o.check().map_err(PyValueError::new_err)?;
+        ad.op = o;
+        Ok(())
+    }
+
+    /// Calibrates the one-price stop on example queries `queries` (n x dim, the index's dimension; queries of the kind
+    /// that will be served): per target recall the rule (kappa, m, f, the least modelled cost) and its gamma, the least
+    /// whose idealised mean recall reaches the target, raised with `refine` until the reader itself delivers it on
+    /// these queries; with `fit_width` the level width fitted to this index (today's reader's psi at each target, a
+    /// line in gamma). `truth` (n x >= k entity ids): the true k nearest; None: found by the exact query. `exclude`: one
+    /// entity id per query not to count among the reader's answers (corpus rows used as queries: themselves).
+    /// The calibration records how many queries made it; it becomes the active one (`name`), and is saved to the
+    /// index directory when `save` ("default" is loaded at every open). It turns the stop on only when made from at
+    /// least `min_queries()` queries; from fewer it is stored but queries keep today's stop. Returns it as a dict.
+    #[pyo3(signature = (queries, recalls=vec![0.9, 0.95, 0.99], k=10, truth=None, source="example queries".to_string(), save=true, refine=true, exclude=None,
+                        fit_width=true, name="default".to_string()))]
+    #[allow(clippy::too_many_arguments)]
+    fn calibrate_one_price<'py>(&mut self, py: Python<'py>, queries: PyReadonlyArray2<'py, f32>, recalls: Vec<f64>, k: usize, truth: Option<PyReadonlyArray2<'py, i64>>,
+                                source: String, save: bool, refine: bool, exclude: Option<PyReadonlyArray1<'py, i64>>, fit_width: bool, name: String)
+                                -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+        let ad = self.adaptive()?;
+        let qa = queries.as_array();
+        if qa.ncols() != self.ix.n() {
+            return Err(PyValueError::new_err(format!("the queries have {} values, the index {}", qa.ncols(), self.ix.n())));
+        }
+        let qs: Vec<Vec<f32>> = qa.rows().into_iter().map(|r| r.to_vec()).collect();
+        for q in &qs {
+            query_ok(q).map_err(PyValueError::new_err)?;
+        }
+        let ex: Option<Vec<u32>> = match exclude {
+            Some(e) => {
+                let v: Vec<u32> = e.as_slice()?.iter().map(|&x| x as u32).collect();
+                if v.len() != qs.len() {
+                    return Err(PyValueError::new_err("exclude needs one entity id per query"));
+                }
+                Some(v)
+            }
+            None => None,
+        };
+        let tr: Option<Vec<Vec<u32>>> = truth.map(|t| t.as_array().rows().into_iter().map(|r| r.iter().take(k).map(|&e| e as u32).collect()).collect());
+        if let Some(t) = &tr {
+            if t.len() != qs.len() || t.iter().any(|r| r.len() < k) {
+                return Err(PyValueError::new_err("truth needs a row of at least k ids per query"));
+            }
+        }
+        let cal = py.detach(|| self.pool.install(|| ad.calibrate(&self.ix, &qs, tr.as_deref(), k, &recalls, &source, refine, ex.as_deref(), fit_width)))
+            .map_err(PyValueError::new_err)?;
+        if save {
+            let path = std::path::Path::new(&self.dir).join(liminal::v2::oneprice::cal_file(&name));
+            std::fs::write(&path, cal.to_json()).map_err(|e| PyValueError::new_err(format!("{}: {e}", path.display())))?;
+        }
+        let d = cal_dict(py, &cal, &name)?;
+        self.adaptive.as_mut().map_err(|e| PyValueError::new_err(e.clone()))?.cal = Some(cal);
+        Ok(d)
+    }
+
+    /// Makes the calibration stored under `name` (`calibrate_one_price(..., name=...)`) the active one, or with None no
+    /// calibration (queries keep today's stop). Returns it as a dict (None for None).
+    #[pyo3(signature = (name=None))]
+    fn use_one_price<'py>(&mut self, py: Python<'py>, name: Option<String>) -> PyResult<Option<Bound<'py, pyo3::types::PyDict>>> {
+        let cal = match &name {
+            None => None,
+            Some(n) => Some(load_cal(&self.dir, n).map_err(PyValueError::new_err)?.ok_or_else(|| PyValueError::new_err(format!("no one-price calibration named {n:?} in {}", self.dir)))?),
+        };
+        let d = match (&cal, &name) {
+            (Some(c), Some(n)) => Some(cal_dict(py, c, n)?),
+            _ => None,
+        };
+        self.adaptive.as_mut().map_err(|e| PyValueError::new_err(e.clone()))?.cal = cal;
+        Ok(d)
+    }
+
+    /// The active one-price calibration as a dict (targets, rules, the width, the queries it was made from, and
+    /// whether it is usable), or None.
+    #[getter]
+    fn one_price_calibration<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, pyo3::types::PyDict>>> {
+        match &self.adaptive()?.cal {
+            Some(c) => Ok(Some(cal_dict(py, c, "")?)),
+            None => Ok(None),
+        }
+    }
+
+    /// The fewest example queries a calibration must be made from to turn the one-price stop on.
+    #[staticmethod]
+    fn min_queries() -> usize {
+        liminal::v2::oneprice::MIN_QUERIES
+    }
+
+    /// The active calibration's (gamma, kappa, m, f) for a target recall (that target's, or the next higher one), or
+    /// None. Pass gamma as psi to `knn_approx`.
+    fn one_price_dial(&self, recall: f64) -> PyResult<Option<(f64, f64, usize, f64)>> {
+        Ok(self.adaptive()?.cal.as_ref().and_then(|c| c.dial_rule(recall)))
     }
 
     /// The measured constants (`adaptive::Measured`, microseconds) the approximate queries price with, and whether the
@@ -414,6 +594,28 @@ impl Index {
         disk::uring_available()
     }
 
+    /// Read-only export for offline studies (nothing on the query path changes): for the query `q`, every cluster's
+    /// centre score mu_c (the int8 centres), its sigma_c(q) from the 16 stored directions and rest, both as
+    /// approximate k-NN computes them (`Adaptive::centre_spreads`), and its rows n_c; three arrays of length K.
+    fn centre_stats<'py>(&self, py: Python<'py>, q: PyReadonlyArray1<'py, f32>) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<i64>>)> {
+        let q = q.as_slice()?;
+        let ad = self.adaptive_args(q, None, 0.0)?;
+        let (mu, sg) = py.detach(|| self.pool.install(|| ad.centre_spreads(&self.ix, q)));
+        let nc: Vec<i64> = self.ix.cl.iter().map(|c| (c.r1 - c.r0) as i64).collect();
+        Ok((PyArray1::from_vec(py, mu), PyArray1::from_vec(py, sg), PyArray1::from_vec(py, nc)))
+    }
+
+    /// Read-only export: the cluster of every entity id (length `n`; -1 for an id no row holds).
+    fn entity_clusters<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<i32>> {
+        let mut out = vec![-1i32; self.ix.nent.max(self.ix.nrows)];
+        for (ci, c) in self.ix.cl.iter().enumerate() {
+            for r in c.r0..c.r1 {
+                out[self.ix.row_ent[r] as usize] = ci as i32;
+            }
+        }
+        PyArray1::from_vec(py, out)
+    }
+
     /// The dimension the index takes queries in (the fit's, padded to a multiple of 32).
     #[getter]
     fn dim(&self) -> usize {
@@ -447,6 +649,38 @@ impl Index {
     }
 }
 
+/// The one-price calibration stored under `name` in the index directory `dir`, if there is one.
+fn load_cal(dir: &str, name: &str) -> Result<Option<liminal::v2::oneprice::Calibration>, String> {
+    let path = std::path::Path::new(dir).join(liminal::v2::oneprice::cal_file(name));
+    match std::fs::read_to_string(&path) {
+        Ok(s) => liminal::v2::oneprice::Calibration::from_json(&s).map(Some).map_err(|e| format!("{}: {e}", path.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+/// A one-price calibration as a dict.
+fn cal_dict<'py>(py: Python<'py>, cal: &liminal::v2::oneprice::Calibration, name: &str) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+    let d = pyo3::types::PyDict::new(py);
+    d.set_item("name", name)?;
+    d.set_item("targets", cal.targets.clone())?;
+    // per target the rule chosen with its gamma and kappa: (m, f, sigmas a query, modelled cost in us)
+    d.set_item("rules", cal.rules.clone())?;
+    // the level width fitted (today's psi at each target; the line width_slope gamma + width_offset, or width_psi)
+    d.set_item("psi_today", cal.psi_today.clone())?;
+    if let Some(o) = cal.op {
+        d.set_item("width_slope", o.width_slope)?;
+        d.set_item("width_offset", o.width_offset)?;
+        d.set_item("width_psi", o.width_psi)?;
+    }
+    d.set_item("source", cal.source.clone())?;
+    d.set_item("queries", cal.queries)?;
+    d.set_item("refined", cal.refined)?;
+    d.set_item("usable", cal.usable().is_ok())?;
+    d.set_item("unusable_because", cal.usable().err())?;
+    Ok(d)
+}
+
 fn ids<'py>(py: Python<'py>, ents: &[(f64, u32)], k: usize) -> Bound<'py, PyArray1<i64>> {
     let mut v = vec![-1i64; k];
     for (o, &(_, e)) in v.iter_mut().zip(ents) {
@@ -455,8 +689,30 @@ fn ids<'py>(py: Python<'py>, ents: &[(f64, u32)], k: usize) -> Bound<'py, PyArra
     PyArray1::from_vec(py, v)
 }
 
+/// Sets the process-global runtime switch mask (`liminal::v2::opts`; 0, the default, is today's reader).
+#[pyfunction]
+fn set_opts(mask: u64) {
+    liminal::v2::opts::set(mask)
+}
+
+/// The library's source fingerprint (`v2::store::LIB_FINGERPRINT`): a saved index opens only under the build that
+/// saved it.
+#[pyfunction]
+fn lib_fingerprint() -> &'static str {
+    liminal::v2::store::LIB_FINGERPRINT
+}
+
+/// The process-global runtime switch mask (`liminal::v2::opts`).
+#[pyfunction]
+fn get_opts() -> u64 {
+    liminal::v2::opts::get()
+}
+
 #[pymodule]
 fn pyliminal(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Index>()?;
+    m.add_function(wrap_pyfunction!(set_opts, m)?)?;
+    m.add_function(wrap_pyfunction!(get_opts, m)?)?;
+    m.add_function(wrap_pyfunction!(lib_fingerprint, m)?)?;
     Ok(())
 }

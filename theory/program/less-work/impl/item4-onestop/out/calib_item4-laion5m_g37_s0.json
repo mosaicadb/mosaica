@@ -1,0 +1,262 @@
+{
+ "index": "item4-laion5m_g37_s0",
+ "one_price": {
+  "kappa": 16.0,
+  "m": 16,
+  "f": 1.15,
+  "width_psi": 4.5,
+  "width_slope": 2.0,
+  "width_offset": -1.6
+ },
+ "min_queries": 500,
+ "kinds": {
+  "image": {
+   "train_src": "qtrain_image[:1000]",
+   "cal": {
+    "name": "image",
+    "targets": [
+     [
+      0.9,
+      3.0852509114971465,
+      16.0,
+      14480.559
+     ],
+     [
+      0.95,
+      3.4828592902854334,
+      16.0,
+      27434.024
+     ],
+     [
+      0.99,
+      4.238395971239207,
+      16.0,
+      86716.02
+     ]
+    ],
+    "rules": [
+     [
+      8,
+      1.0,
+      9.171,
+      714.2610812178235
+     ],
+     [
+      8,
+      1.0,
+      15.183,
+      1350.186145884799
+     ],
+     [
+      8,
+      1.0,
+      52.444,
+      4287.378840777078
+     ]
+    ],
+    "psi_today": [
+     4.09375,
+     4.828125,
+     6.390625
+    ],
+    "width_slope": 1.9513386338759682,
+    "width_offset": -1.7063750567729477,
+    "width_psi": 4.5,
+    "source": "qtrain_image[:1000]",
+    "queries": 1000,
+    "refined": true,
+    "usable": true,
+    "unusable_because": null
+   },
+   "test": [
+    {
+     "target": 0.9,
+     "gamma": 3.0852509114971465,
+     "kappa": 16.0,
+     "m": 8,
+     "f": 1.0,
+     "width_slope": 1.9513386338759682,
+     "width_offset": -1.7063750567729477,
+     "width_psi": 4.5,
+     "psi_today": 4.09375,
+     "train_rows": 14480.559,
+     "train_sigmas": 9.171,
+     "train_cost_us": 714.2610812178235,
+     "delivered": 0.8970999999999959,
+     "fallbacks": 0,
+     "visited": 6.528,
+     "spreads": 10.329,
+     "touched": 17254.577,
+     "cut": 6.528,
+     "tau_steps": 4.411
+    },
+    {
+     "target": 0.95,
+     "gamma": 3.4828592902854334,
+     "kappa": 16.0,
+     "m": 8,
+     "f": 1.0,
+     "width_slope": 1.9513386338759682,
+     "width_offset": -1.7063750567729477,
+     "width_psi": 4.5,
+     "psi_today": 4.828125,
+     "train_rows": 27434.024,
+     "train_sigmas": 15.183,
+     "train_cost_us": 1350.186145884799,
+     "delivered": 0.9444999999999967,
+     "fallbacks": 0,
+     "visited": 12.312,
+     "spreads": 18.041,
+     "touched": 31942.937,
+     "cut": 12.312,
+     "tau_steps": 4.411
+    },
+    {
+     "target": 0.99,
+     "gamma": 4.238395971239207,
+     "kappa": 16.0,
+     "m": 8,
+     "f": 1.0,
+     "width_slope": 1.9513386338759682,
+     "width_offset": -1.7063750567729477,
+     "width_psi": 4.5,
+     "psi_today": 6.390625,
+     "train_rows": 86716.02,
+     "train_sigmas": 52.444,
+     "train_cost_us": 4287.378840777078,
+     "delivered": 0.988199999999999,
+     "fallbacks": 0,
+     "visited": 39.836,
+     "spreads": 61.35,
+     "touched": 98309.675,
+     "cut": 39.836,
+     "tau_steps": 4.411
+    }
+   ]
+  },
+  "text": {
+   "train_src": "qtrain_text[:1000]",
+   "cal": {
+    "name": "text",
+    "targets": [
+     [
+      0.9,
+      3.365733023759141,
+      16.0,
+      60209.548
+     ],
+     [
+      0.95,
+      3.736077713603396,
+      16.0,
+      125221.029
+     ],
+     [
+      0.99,
+      4.63775341214193,
+      16.0,
+      516435.435
+     ]
+    ],
+    "rules": [
+     [
+      16,
+      1.15,
+      95.673,
+      3106.6903439248154
+     ],
+     [
+      16,
+      1.15,
+      222.084,
+      6512.575123715112
+     ],
+     [
+      16,
+      1.15,
+      886.777,
+      26850.49065690869
+     ]
+    ],
+    "psi_today": [
+     4.828125,
+     5.625,
+     6.953125
+    ],
+    "width_slope": 1.6794032927385376,
+    "width_offset": -0.7303765479908044,
+    "width_psi": 4.5,
+    "source": "qtrain_text[:1000]",
+    "queries": 1000,
+    "refined": true,
+    "usable": true,
+    "unusable_because": null
+   },
+   "test": [
+    {
+     "target": 0.9,
+     "gamma": 3.365733023759141,
+     "kappa": 16.0,
+     "m": 16,
+     "f": 1.15,
+     "width_slope": 1.6794032927385376,
+     "width_offset": -0.7303765479908044,
+     "width_psi": 4.5,
+     "psi_today": 4.828125,
+     "train_rows": 60209.548,
+     "train_sigmas": 95.673,
+     "train_cost_us": 3106.6903439248154,
+     "delivered": 0.899599999999995,
+     "fallbacks": 0,
+     "visited": 25.675,
+     "spreads": 92.987,
+     "touched": 56193.891,
+     "cut": 25.675,
+     "tau_steps": 4.65
+    },
+    {
+     "target": 0.95,
+     "gamma": 3.736077713603396,
+     "kappa": 16.0,
+     "m": 16,
+     "f": 1.15,
+     "width_slope": 1.6794032927385376,
+     "width_offset": -0.7303765479908044,
+     "width_psi": 4.5,
+     "psi_today": 5.625,
+     "train_rows": 125221.029,
+     "train_sigmas": 222.084,
+     "train_cost_us": 6512.575123715112,
+     "delivered": 0.9478999999999952,
+     "fallbacks": 0,
+     "visited": 56.995,
+     "spreads": 225.302,
+     "touched": 120880.883,
+     "cut": 56.995,
+     "tau_steps": 4.65
+    },
+    {
+     "target": 0.99,
+     "gamma": 4.63775341214193,
+     "kappa": 16.0,
+     "m": 16,
+     "f": 1.15,
+     "width_slope": 1.6794032927385376,
+     "width_offset": -0.7303765479908044,
+     "width_psi": 4.5,
+     "psi_today": 6.953125,
+     "train_rows": 516435.435,
+     "train_sigmas": 886.777,
+     "train_cost_us": 26850.49065690869,
+     "delivered": 0.993199999999999,
+     "fallbacks": 0,
+     "visited": 257.691,
+     "spreads": 924.824,
+     "touched": 527661.365,
+     "cut": 257.691,
+     "tau_steps": 4.65
+    }
+   ]
+  }
+ }
+}

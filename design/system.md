@@ -73,9 +73,11 @@ sorted by a 16-bit **key**, x·m̂. Because the vectors have unit length the key
 and from them a scale s that normalises the residual so that one code table serves every item of a group. The key's
 error allowance includes the cluster's largest clamp excess (`Cl2::da`).
 
-**Groups and the dual basis.** Clusters are grouped by k-means on their centre directions, into round(N / (0.5 n²))
-groups from 1 to K, so about half of n² items a group (`Groups::ByN`, `crates/liminal/src/fit.rs:50`): 3 groups at 1M
-in 768 dimensions, 14 at 384, 122 at 128. `--groups by-k8` gives the rule of the older builds (at most 64 groups and 8
+**Groups and the dual basis.** Clusters are grouped by k-means on their centre directions, into
+min(round(N / (0.5 n²)), round(N / 50,000)) groups from 1 to K, so about half of n² items a group and at least about
+50,000 (`Groups::ByN`, `crates/liminal/src/fit.rs`; `tools/rules.py` `groups_for`): 3 groups at 1M in 768 dimensions,
+14 at 384, 20 at 128 (the second term caps low dimensions; 37 at 4.82M in 512). `--groups by-n-v1` gives the rule
+without that cap (122 groups at 1M in 128) and `--groups by-k8` the rule of the older builds (at most 64 groups and 8
 clusters a group on average; 64 groups at 1M). Each group gets a basis. The default is the **dual basis**, built from
 the group's residual covariance and a covariance of query offsets estimated from 3,000 corpus items used as
 pseudo-queries, each against 40 centres. In this basis the query-side coordinates V_qᵀq and the item-side coordinates
@@ -244,10 +246,17 @@ its rows' scores along the query, S_c taken from the cluster's 16 stored directi
 **k-NN.** The query reads clusters in decreasing μ_c + (δ + 3ρ)σ_c(q), where δ and ρ are the mean and spread of
 z = (s − μ_c)/σ_c over the rows of every cluster read directly so far (0 and 1 until two rows are scored), so the order
 corrects itself when the visible set favours one part of each cluster. The order does not depend on ψ. A stream keyed
-by a stand-in for σ_c, from the pooled within-cluster covariance, feeds a window of the next 8 clusters whose σ_c is
+by a stand-in for σ_c, from the pooled within-cluster covariance (its keys counting-sorted into buckets, a bucket
+sorted when reached: the order of a heap over every key), feeds a window of the next 8 clusters whose σ_c is
 computed; the query reads the window's cluster of largest key and stops when the window's largest
 μ_c + (δ + ψρ)σ_c is below the running k-th best. The stop is a heuristic: a cluster not yet priced may still reach the
-k-th best. Each cluster is read directly from its stored vectors or on the index path, whichever the cost constants
+k-th best. **One-price stop.** Where the index stores a calibration made from at
+least 500 example queries (`Index.calibrate_one_price`; `v2::oneprice`), k-NN stops by it instead: a plug-in k-th
+score τ̂ is solved from the normal tails of the clusters priced first, and the query reads every cluster with
+(τ̂ − μ_c)/σ_c ≤ γ, one γ per target recall chosen on the example queries along with the in-cluster width. Without a
+usable calibration, or with a visible set, the stop above answers and the query's info says why (`fallback`).
+Measured at recall 0.95 it took 0.78–0.95 of the other stop's time, 0.60–0.84 at 0.99
+(`theory/program/less-work/impl/item4-onestop/RESULTS.md`). Each cluster is read directly from its stored vectors or on the index path, whichever the cost constants
 timed at open price lower. On the index path the deterministic levels read at a width predicted from the stored forms,
 and the rows they leave are scored from their stored vectors, unless a gate sends them through the randomised levels
 first because the vectors they would spare cost more. A group's setup is bought once the savings its directly read

@@ -58,6 +58,27 @@ pub const C_DIRECT: usize = 27;
 pub const C_INDEX: usize = 28;
 pub const C_GROUPS: usize = 29;
 pub const C_VISITED: usize = 31;
+// `Stats::cyc2`: the cheap opening's lines (`opts::CHEAP_OPEN`), timed with PROF on
+/// cycles of the integer step (`CQ2::enable_int`), per cluster or (cheap opening) the group's on its first cluster
+pub const Q_INTSTEP: usize = 0;
+/// cycles of the group's quantised tables (`GQ2::clut`), built once per (query, group, level, kind of step)
+pub const Q_GLUT: usize = 1;
+/// how many of them were built
+pub const Q_NGLUT: usize = 2;
+/// cycles of the per-level work the cheap opening adds: the centre's remainders read into the survivors' state and
+/// the integer thresholds made again at each deterministic level after the first
+pub const Q_LVCONST: usize = 3;
+// `Stats::cyc2` from 4: approximate k-NN's routing work that grows with the clusters (item 6; cycles with PROF on, the
+// counts always)
+/// cycles of the k-NN stream over the clusters (its keys, its refills and each re-key: `adaptive::TopStream`), inside
+/// P_ORDER
+pub const Q_STREAM: usize = 4;
+/// keys computed by the stream (its build and every re-key)
+pub const Q_NSTREAM: usize = 5;
+/// centres scored (the clusters' int8 centres, and under a routing level its group centres too)
+pub const Q_NCENTRES: usize = 6;
+/// the one-price stop's sigmas (its m priced clusters and those its screen takes in), inside P_ORDER
+pub const Q_SIGMA: usize = 7;
 pub static PROF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// In verify mode, record (true - estimate) / half-width of the checked intervals of items in the answer (true score
 /// at least the threshold) in Stats::errs.
@@ -110,6 +131,12 @@ pub struct GQ2 {
     pub rot: OnceLock<Rot2>, // the randomised levels' weights: set by setup_groups, else when first read (get_rot)
     pub cyc: (u64, u64),   // basis product, the rest of the group setup (rotations included when done per group)
     pub gtab: Vec<OnceLock<GTab>>,     // f32 tables of the weights per level, combined per cluster with the centre's
+    /// The cheap opening (`opts::CHEAP_OPEN`): the group's integer step sigma^g (`enable_int`'s rule at alpha = 0), and
+    /// per level the group's quantised tables (`combine_lut` at alpha = 0), in two slots: [0] on sigma^g (the integer
+    /// deterministic levels), [1] on a step per part (the float path and the randomised levels). The cache is shared
+    /// by every cluster and every mode of the query, so a table is kept by its kind of step (referee defect 6).
+    pub sig_g: OnceLock<f32>,
+    pub clut: Vec<[OnceLock<LevelLut>; 2]>,
 }
 
 /// A group's weights for every level: `wq` is GQ2::wq followed by R~_j (qv*dt) by position (2n, as the levels' fields
@@ -147,6 +174,8 @@ pub struct Prep2 {
     pub sh: i32,
     /// The scaled query (`unit`) of a query left unscaled, made on first use and kept with its group setups.
     unit_of: OnceLock<Option<Box<Prep2>>>,
+    /// The runtime switches (`opts::get`), read once when the query is prepared (`prep2`).
+    pub opts: u64,
 }
 
 /// 2^e, exactly (|e| < 1022).
@@ -191,7 +220,7 @@ impl Prep2 {
         let q64 = q32.iter().map(|&x| x as f64).collect();
         let gq = (0..self.gq.len()).map(|_| OnceLock::new()).collect();
         let (q16, qhi, qlo, dial) = (self.q16.clone(), self.qhi.clone(), self.qlo.clone(), self.dial.clone());
-        Some(Prep2 { q16, q32, q64, qn: self.qn * s, qhi, qlo, anc: OnceLock::new(), qm: OnceLock::new(), anc32: OnceLock::new(), gq, rotating: Default::default(), dial, sh: self.sh + k, unit_of: OnceLock::new() })
+        Some(Prep2 { q16, q32, q64, qn: self.qn * s, qhi, qlo, anc: OnceLock::new(), qm: OnceLock::new(), anc32: OnceLock::new(), gq, rotating: Default::default(), dial, sh: self.sh + k, unit_of: OnceLock::new(), opts: self.opts })
     }
     /// The exact scores and intervals of `out`, found for this query, in the caller's units.
     pub fn back(&self, out: &mut ThrOut2) {
@@ -329,7 +358,7 @@ pub fn prep2(ix: &Index2, q: &[f32]) -> Prep2 {
     let (q16, q32, qn) = query_f16(q);
     let q64: Vec<f64> = q32.iter().map(|&x| x as f64).collect();
     let (qhi, qlo) = halves(q16.iter().map(|&h| f16_fixed(h)));
-    Prep2 { q16, q32, q64, qn, qhi, qlo, anc: OnceLock::new(), qm: OnceLock::new(), anc32: OnceLock::new(), gq: (0..ix.groups.len()).map(|_| OnceLock::new()).collect(), rotating: Default::default(), dial: vec![1.0; ix.meta.nl()], sh: 0, unit_of: OnceLock::new() }
+    Prep2 { q16, q32, q64, qn, qhi, qlo, anc: OnceLock::new(), qm: OnceLock::new(), anc32: OnceLock::new(), gq: (0..ix.groups.len()).map(|_| OnceLock::new()).collect(), rotating: Default::default(), dial: vec![1.0; ix.meta.nl()], sh: 0, unit_of: OnceLock::new(), opts: super::opts::get() }
 }
 
 /// V_q^T q exactly: int8 basis x (q * 2^24 split into 13-bit halves), i32 sums (VNNI), then one rounding to f64.
@@ -616,7 +645,7 @@ fn group_post<const L: usize>(ix: &Index2, gp: &GroupPlan2, qv: Vec<f64>) -> GQ2
             }
         }
     }
-    GQ2 { qv, qv32, qvd2, qdt2, wq, cq, qvt_pos, a2, l1det, rot: OnceLock::new(), cyc: (0, 0), gtab: (0..ix.meta.nl()).map(|_| OnceLock::new()).collect() }
+    GQ2 { qv, qv32, qvd2, qdt2, wq, cq, qvt_pos, a2, l1det, rot: OnceLock::new(), cyc: (0, 0), gtab: (0..ix.meta.nl()).map(|_| OnceLock::new()).collect(), sig_g: OnceLock::new(), clut: (0..ix.meta.nl()).map(|_| Default::default()).collect() }
 }
 
 /// Every cache line of `v` prefetched.
@@ -873,6 +902,10 @@ pub struct CQ2 {
     pub ddial: [f32; NDL_MAX],
     /// which randomised levels Thr mode reads
     pub rand_levels: RandLevels,
+    /// The cheap opening (`opts::CHEAP_OPEN`, `v2::cheap`): the levels read the group's tables (`GQ2::clut`) and the
+    /// rows' constants, with |alpha| eps_varpi (`ewv`) added to every interval and threshold.
+    pub cheap: bool,
+    pub ewv: f64,
 }
 
 /// The randomised levels a threshold read of a cluster (`Mode2::Thr`) reads: every one (the default); none, the rows
@@ -980,12 +1013,24 @@ impl CQ2 {
     /// Decide the deterministic levels of threshold queries on the integer path.
     /// With combined tables (set `gtab` first), the common step comes from the units' range bounds: the group's sum
     /// and largest plus |alpha| times the centre's.
+    /// With the cheap opening, the step is the group's, sigma^g, found on the group's first cluster (Proposition C2:
+    /// `det_ext` at alpha = 0 reads no value of the centre's tables it is given).
     pub fn enable_int(&mut self, ix: &Index2, ci: usize, gq: &GQ2) {
         let gp = &ix.groups[ix.cl[ci].g];
         // the levels the integer kernel decides (`Meta2::nint`); later deterministic levels take the float path
         let ndl = ix.meta.nint();
         assert!(ndl > 0, "no deterministic level ends within the integer kernel's {} bytes", DET_UNITS_MAX / 2);
-        let (sigma, ext) = if self.gtab {
+        let (sigma, ext) = if self.cheap {
+            let sg = *gq.sig_g.get_or_init(|| {
+                static NONE: GTab = GTab { t: Vec::new(), tmin: Vec::new(), tmax: Vec::new(), err: Vec::new() };
+                let mut ts: [&GTab; NDL_MAX] = [&NONE; NDL_MAX];
+                for (l, t) in ts.iter_mut().enumerate().take(ndl) {
+                    *t = gq.gtab[l].get_or_init(|| unsafe { group_tab(&gq.wq, &gp.levels[l], &ix.etab) });
+                }
+                unsafe { group_sigma(&ts[..ndl], &ix.ctab[ci][..ndl], &gp.levels[..ndl]) }
+            });
+            (sg, None)
+        } else if self.gtab {
             let units = det_units(&gp.levels[..ndl]);
             static NONE: GTab = GTab { t: Vec::new(), tmin: Vec::new(), tmax: Vec::new(), err: Vec::new() };
             let mut ts: [&GTab; NDL_MAX] = [&NONE; NDL_MAX];
@@ -1071,7 +1116,7 @@ pub fn cluster_q2w(ix: &Index2, ci: usize, gq: &GQ2, pr: &Prep2, qm: f64, want_w
     let ewdet = (12.0 * U * (gq.l1det + a.abs() * c.l1m[0] as f64) + 1e-30) as f32;
     let fixed = a.abs() * c.mn * c.da() + gp.e_inv * (pr.qn + a.abs() * c.mn) * c.rmax + 4e-6;
     // ewj is NaN until the randomised levels' inputs are in, so that an interval read before them is no interval
-    let mut cq = CQ2 { qm: qm as f32, alr, dwa, nd, fixed: fixed as f32, ewdet, ewj: [f32::NAN; J], w, rand: false, luts: (0..ix.meta.nl()).map(|_| None).collect(), gtab: false, repack: 0.0, tol: 0.0, ddec: ix.meta.ddec, int: None, ddial: std::array::from_fn(|l| pr.dial.get(l).copied().unwrap_or(1.0)), rand_levels: RandLevels::All };
+    let mut cq = CQ2 { qm: qm as f32, alr, dwa, nd, fixed: fixed as f32, ewdet, ewj: [f32::NAN; J], w, rand: false, luts: (0..ix.meta.nl()).map(|_| None).collect(), gtab: false, repack: 0.0, tol: 0.0, ddec: ix.meta.ddec, int: None, ddial: std::array::from_fn(|l| pr.dial.get(l).copied().unwrap_or(1.0)), rand_levels: RandLevels::All, cheap: false, ewv: 0.0 };
     if let Some(rot) = gq.rot.get() {
         cq.fill_rand(ix, ci, rot);
     }
@@ -1852,7 +1897,9 @@ unsafe fn check_det(ix: &Index2, ci: usize, cq: &CQ2, l: usize, t: f64, sv: &Sta
         let code = nib(sp, 0, i);
         let rho = if code == 15 { ix.esc.get(l as u8, 0u8, (c.r0 + sv.idx[k] as usize) as u32) as f64 } else { gp.pconst[l] as f64 * s * gp.ntab[l][code] as f64 };
         let hh = dwa * rho * (1.0 + 1e-6) + fixed + s * ew;
-        let est = qm + alr * sv.mr[k] as f64 + s * sv.a64[k];
+        // the cheap opening keeps the centre's remainder where m.r was: the certificate reads the key's
+        let mr = if cq.cheap { key_mr(ix, c, c.r0 + sv.idx[k] as usize) } else { sv.mr[k] as f64 };
+        let est = qm + alr * mr + s * sv.a64[k];
         let tr = sv.truth[k];
         if tr < est - hh - 1e-12 || tr > est + hh + 1e-12 {
             st.cert_viol += 1;
@@ -1884,6 +1931,26 @@ struct IntThr {
     alr: f64,
     mag: f64,
     sigma: f64,
+}
+
+/// The cheap opening's constants of 16 slots from a cluster's array `base` (the cluster's row i at base[i]): read in
+/// place when the slots are held in place (slot k is row a0 + k; the arrays are padded past the last row), else
+/// gathered at the slots' rows `iv` (lanes outside `m` read nothing and are 0).
+#[inline(always)]
+unsafe fn row_consts(base: *const f32, aligned: bool, a0: usize, k: usize, iv: __m512i, m: u16) -> __m512 {
+    if aligned {
+        _mm512_loadu_ps(base.add(a0 + k))
+    } else {
+        _mm512_mask_i32gather_ps::<4>(_mm512_setzero_ps(), m, iv, base as *const _)
+    }
+}
+
+/// m.r of a row from its key, with the reader's f32 operations (`run_cluster`): what the cheap opening's centre
+/// remainders take the place of, read again by verify mode's check.
+#[inline]
+fn key_mr(ix: &Index2, c: &Cl2, row: usize) -> f64 {
+    let (mn, a) = (c.mn32, ix.ahat[row] as f32 / 32767.0f32);
+    (mn * a - mn * mn) as f64
 }
 
 /// Run the index path for candidates `cands` (local item indices, ascending) of one cluster. Decisions in Thr mode;
@@ -1938,6 +2005,10 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
     let one_mn2 = _mm512_set1_ps(1.0f32 + c.mn32 * c.mn32);
     let two_mn = _mm512_set1_ps(2.0f32 * c.mn32);
     let mn2 = _mm512_set1_ps(c.mn32 * c.mn32);
+    // the cheap opening: the rows' constants (`v2::cheap`), and the first deterministic level's centre remainders in
+    // place of m.r
+    let ch = if cq.cheap { ix.cheap.as_deref() } else { None };
+    let w0 = ch.map(|h| h.wd[0].as_ptr().add(c.r0));
     let mut k = 0;
     while k < nsurv {
         let m0: u16 = if nsurv - k >= 16 { 0xffff } else { ((1u32 << (nsurv - k)) - 1) as u16 };
@@ -1957,7 +2028,11 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         let s2 = _mm512_sub_ps(one_mn2, _mm512_mul_ps(two_mn, a));
         let sc = _mm512_sqrt_ps(_mm512_div_ps(_mm512_max_ps(s2, _mm512_set1_ps(1e-12)), _mm512_set1_ps(gp.lamsum)));
         _mm512_storeu_ps(sv.s.as_mut_ptr().add(k), sc);
-        _mm512_storeu_ps(sv.mr.as_mut_ptr().add(k), _mm512_sub_ps(_mm512_mul_ps(mn, a), mn2));
+        let mr = match w0 {
+            Some(b) => row_consts(b, aligned, a0 as usize, k, iv, m),
+            None => _mm512_sub_ps(_mm512_mul_ps(mn, a), mn2),
+        };
+        _mm512_storeu_ps(sv.mr.as_mut_ptr().add(k), mr);
         k += 16;
     }
     if verify {
@@ -1987,8 +2062,10 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         let dmax = cq.ddial[..nint].iter().fold(0f32, |a, &d| a.max(d)) as f64;
         let (qm, alr, fixed) = (cq.qm as f64, cq.alr as f64, cq.fixed as f64);
         let sigma = cq.int.as_ref().unwrap().sigma as f64;
-        let cin = if out.iv.is_some() { f64::INFINITY } else { t - cq.tol + fixed - qm };
-        thr = IntThr { cin, cout: t - dmax * fixed - qm, alr, mag: t.abs() + fixed.abs() + qm.abs(), sigma };
+        // the cheap opening's |alpha| eps_varpi, unscaled by the dial (Theorem C3); 0 otherwise
+        let ewv = cq.ewv;
+        let cin = if out.iv.is_some() { f64::INFINITY } else { t - cq.tol + fixed + ewv - qm };
+        thr = IntThr { cin, cout: t - dmax * fixed - ewv - qm, alr, mag: t.abs() + fixed.abs() + qm.abs(), sigma };
         // With cin >= cout every Tin >= Tout (the same rounded operations, monotone in c), so a slot is in only if
         // Theta - Rin >= Tout: the levels test that, and a block where some live slot passes gets its in thresholds
         // then (from s and mr, which move with the slots) and is decided again; most blocks never need them
@@ -2013,6 +2090,14 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
     let sweep = matches!(mode, Mode2::Sweep(_));
     let one6 = _mm512_set1_ps(1.0 + 1e-6);
     let u16x = _mm512_set1_ps((16.0 * U) as f32);
+    // the float intervals' fixed term, with the cheap opening's |alpha| eps_varpi added (rounded up)
+    let fixedc = if cq.cheap {
+        let x = cq.fixed as f64 + cq.ewv;
+        let f = x as f32;
+        if (f as f64) < x { f32::from_bits(f.to_bits() + 1) } else { f }
+    } else {
+        cq.fixed
+    };
     let mut dmxj = [0f32; J]; // relative rounding bound of each block's latest kappa
     let mut edet = 0f32; // cumulative table error of the deterministic part
     let mut ej = [0f32; J];
@@ -2040,6 +2125,27 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         let need = if l < ndl { n } else { 2 * n };
         assert!(w.len() >= need && (cq.gtab || cq.w.len() >= need), "level {l} read before its weights are in");
         let tl1 = tick();
+        if let (Some(h), true) = (ch, l > 0 && l < ndl) {
+            // the cheap opening: this level's centre remainders in place of the last level's, and the integer
+            // thresholds made again from them for the slots live here (Theorem C3: thresholds per level)
+            let tc = tick();
+            let base = h.wd[l].as_ptr().add(c.r0);
+            let mut k = 0;
+            while k < nsurv {
+                let iv0 = _mm512_loadu_si512(sv.idx.as_ptr().add(k) as *const _);
+                let m = !_mm512_cmpeq_epi32_mask(iv0, _mm512_set1_epi32(-1));
+                _mm512_storeu_ps(sv.mr.as_mut_ptr().add(k), row_consts(base, aligned, a0 as usize, k, _mm512_maskz_mov_epi32(m, iv0), m));
+                k += 16;
+            }
+            if intm {
+                if lazy {
+                    int_thresholds_sel::<false, true>(&sv.s, &sv.mr, nsurv, thr.cin, thr.cout, thr.alr, thr.mag, thr.sigma, &mut sv.ist);
+                } else {
+                    int_thresholds(&sv.s, &sv.mr, nsurv, thr.cin, thr.cout, thr.alr, thr.mag, thr.sigma, &mut sv.ist);
+                }
+            }
+            st.cyc2[Q_LVCONST] += tick() - tc;
+        }
         if intm && l == nint {
             // past the integer levels (into the float deterministic levels or the randomised ones): the deterministic
             // sum as a float, within e plus its rounding to f32
@@ -2060,7 +2166,19 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         let tt = tick();
         st.cyc[P_LVSETUP] += tt - tl1;
         let step = if intm && l < nint { Some(cq.int.as_ref().unwrap().sigma) } else { None };
-        let lut: &LevelLut = {
+        let lut: &LevelLut = if cq.cheap {
+            // the group's tables, quantised once per (query, group, level) and kind of step (`GQ2::clut`), at
+            // alpha = 0: what they read of the centre's table they are given is multiplied by 0 (Proposition C2)
+            gq.clut[l][step.is_none() as usize].get_or_init(|| {
+                let tg = tick();
+                let gt = gq.gtab[l].get_or_init(|| group_tab(w, lp, &ix.etab));
+                let mut lut = LevelLut::default();
+                group_lut(gt, &ix.ctab[ci][l], lp, step, &mut lut);
+                st.cyc2[Q_GLUT] += tick() - tg;
+                st.cyc2[Q_NGLUT] += 1;
+                lut
+            })
+        } else {
             if cq.luts[l].is_none() {
                 st.cyc[C_TABLES] += 1;
                 st.cyc[C_UNITS] += lp.units as u64;
@@ -2091,10 +2209,14 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         assert!(step.map_or(true, |s| lut.parts.iter().all(|p| p.scale == s)), "level {l}'s cached tables have another step than the integer levels' {step:?}; open the cluster afresh for another mode");
         st.cyc[P_TABLES] += tick() - tt;
         let tls = tick();
-        for pl in &lut.parts {
+        for (p, pl) in lut.parts.iter().enumerate() {
             match pl.j {
                 None => edet += pl.err,
-                Some(j) => ej[j] += pl.err,
+                // the cheap opening's part value carries 3 2^-24 |alpha| A_P more (Proposition C5)
+                Some(j) => ej[j] += match ch {
+                    Some(h) => ((pl.err as f64 + 3.0 * U * (cq.alr as f64).abs() * h.ap[ci][l - ndl][p]) * (1.0 + 1e-6)) as f32,
+                    None => pl.err,
+                },
             }
         }
         if intm && l < nint {
@@ -2214,7 +2336,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 alr: cq.alr,
                 qm: cq.qm,
                 edw: edet + cq.ewdet,
-                fixed: cq.fixed,
+                fixed: fixedc,
                 st_aj: if verify { !0 } else { need.aj },
                 st_kap: if verify { !0 } else { need.kap },
                 st_yh: verify || need.yh,
@@ -2225,7 +2347,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
         // share of their lines with each block, so that the misses overlap the blocks' work. Only for a level that is
         // read: not past the levels this read runs, nor the first randomised level while a gate is still to decide
         // whether it is read (it mostly is not)
-        let ahead = (cq.gtab && l + 1 >= ndl && l + 1 < nrun && !(gate.is_some() && l + 1 == ndl)).then(|| {
+        let ahead = (cq.gtab && !cq.cheap && l + 1 >= ndl && l + 1 < nrun && !(gate.is_some() && l + 1 == ndl)).then(|| {
             let th = &ix.ctab[ci][l + 1].th;
             let lines = (std::mem::size_of_val(&th[..]) + 63) / 64;
             (th.as_ptr() as *const i8, lines, (lines + nb - 1) / nb.max(1))
@@ -2320,7 +2442,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
             let mut ubh = [_mm512_setzero_ps(); 2];
             // part values
             let mut pv: [[__m512; 2]; J + 1] = [[_mm512_setzero_ps(); 2]; J + 1];
-            for pl in &lut.parts {
+            for (p, pl) in lut.parts.iter().enumerate() {
                 let (s0, s1) = part_sums2(cp.add(pl.g0 * 64), lut.hi.as_ptr().add(pl.g0 * 64), lut.lo.as_ptr().add(pl.g0 * 64), pl.groups);
                 let k = match pl.j {
                     None => 0,
@@ -2328,6 +2450,18 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                 };
                 let (o, sc) = (_mm512_set1_ps(pl.off), _mm512_set1_ps(pl.scale));
                 pv[k] = [_mm512_fmadd_ps(s0, sc, o), _mm512_fmadd_ps(s1, sc, o)];
+                if let (Some(h), Some(_)) = (ch, pl.j) {
+                    // the cheap opening: fl32(P^g - alpha b^_P) for the block's slots, one fused operation
+                    let lr = l - ndl;
+                    let base = h.br[lr].as_ptr().add(h.boff[lr][ci] + p * (c.r1 - c.r0));
+                    let va = _mm512_set1_ps(cq.alr);
+                    for hh in 0..2 {
+                        let iv0 = _mm512_loadu_si512(sv.idx.as_ptr().add(k0 + 16 * hh) as *const _);
+                        let m = (act >> (16 * hh)) as u16;
+                        let b = row_consts(base, aligned, a0 as usize, k0 + 16 * hh, _mm512_maskz_mov_epi32(m, iv0), m);
+                        pv[k][hh] = _mm512_fnmadd_ps(va, b, pv[k][hh]);
+                    }
+                }
             }
             let t2 = tick();
             st.cyc[P_DECODE] += t2 - t1;
@@ -2361,7 +2495,7 @@ pub unsafe fn run_cluster(ix: &Index2, ci: usize, pr: &Prep2, gq: &GQ2, cq: &mut
                     let sa = _mm512_mul_ps(s, adet);
                     est = _mm512_add_ps(alrmr, sa);
                     let fl = _mm512_mul_ps(u16x, _mm512_add_ps(_mm512_abs_ps(alrmr), _mm512_abs_ps(sa)));
-                    let hh = _mm512_add_ps(_mm512_mul_ps(_mm512_mul_ps(_mm512_set1_ps(cq.dwa[l]), rho), one6), _mm512_add_ps(_mm512_set1_ps(cq.fixed), _mm512_fmadd_ps(s, _mm512_set1_ps(edet + cq.ewdet), fl)));
+                    let hh = _mm512_add_ps(_mm512_mul_ps(_mm512_mul_ps(_mm512_set1_ps(cq.dwa[l]), rho), one6), _mm512_add_ps(_mm512_set1_ps(fixedc), _mm512_fmadd_ps(s, _mm512_set1_ps(edet + cq.ewdet), fl)));
                     lb = _mm512_sub_ps(est, hh);
                     ub = _mm512_add_ps(est, _mm512_mul_ps(hh, _mm512_set1_ps(cq.ddial[l])));
                     hn = hh;
@@ -2878,7 +3012,7 @@ impl Plan {
         if reads_priced(ix) {
             f(&DiskPrices::new(ix, vis, *self))
         } else {
-            f(&MemPrices::new(ix, vis, self.cost.unwrap_or(super::adaptive::FIXED)))
+            f(&MemPrices::new(ix, vis, self.cost.unwrap_or(super::adaptive::FIXED), self.rand))
         }
     }
 }
@@ -3010,11 +3144,13 @@ impl Prices for DiskPrices<'_> {
 /// The prices in memory, from measured constants (`adaptive::Measured`): each cluster's rows at its own visible share
 /// (`Measured::row_at_share`), or from the cache where the visible set fits in it (`crow_us`); the cut and the index
 /// path as the exact query makes them (`xcut_us`, `xcl_us` and `xcut_row_us` at the cluster's visible share); a group's
-/// setup with its rotations (the threshold query's randomised levels read them).
+/// setup, with its rotations where the plan reads the randomised levels (`Plan::rand`).
 pub(super) struct MemPrices<'a> {
     ix: &'a Index2,
     vis: Option<&'a Vis2>,
     m: super::adaptive::Measured,
+    /// whether the threshold query reads the randomised levels (`Plan::rand`), for which a group is also rotated
+    rand: bool,
     /// whether the visible rows' stored vectors fit in half the last-level cache (`cache_bytes`), where a query's reads
     /// of them find them from the earlier queries on the set: priced at `crow_us`
     cached: bool,
@@ -3024,9 +3160,9 @@ pub(super) struct MemPrices<'a> {
 }
 
 impl<'a> MemPrices<'a> {
-    pub(super) fn new(ix: &'a Index2, vis: Option<&'a Vis2>, m: super::adaptive::Measured) -> MemPrices<'a> {
+    pub(super) fn new(ix: &'a Index2, vis: Option<&'a Vis2>, m: super::adaptive::Measured, rand: bool) -> MemPrices<'a> {
         let bytes = vis.map_or(ix.nrows, |v| v.rows.len()) * 2 * ix.n();
-        MemPrices { ix, vis, m, cached: 2 * bytes <= cache_bytes(), at_share: OnceLock::new() }
+        MemPrices { ix, vis, m, rand, cached: 2 * bytes <= cache_bytes(), at_share: OnceLock::new() }
     }
     fn rows(&self, ci: usize) -> usize {
         self.ix.cl[ci].r1 - self.ix.cl[ci].r0
@@ -3076,7 +3212,7 @@ impl Prices for MemPrices<'_> {
         if nc == 0 { 0.0 } else { self.m.dir_us + self.row(ci) * nc as f64 }
     }
     fn group(&self) -> f64 {
-        self.m.grp_us + self.m.rot_us
+        self.m.grp_us + if self.rand { self.m.rot_us } else { 0.0 }
     }
 }
 
@@ -3637,6 +3773,12 @@ pub(super) fn cut_pre(ix: &Index2, pr: &Prep2, t: f64, vis: Option<&Vis2>, ci: u
     } else {
         sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t)
     };
+    open_pre(vis, qm, (u0, u1, d0, d1))
+}
+
+/// A cluster's `Pre::Open` from its centre score and its range (`sorted_range2` or `nu_range`): what `cut_pre` returns
+/// for it, from a range found before (the approximate threshold's path choice: `adaptive::Charges`).
+pub(super) fn open_pre(vis: Option<&Vis2>, qm: f64, (u0, u1, d0, d1): (usize, usize, usize, usize)) -> Pre {
     let ncand = match vis {
         None => d1 - d0,
         Some(v) => count_bits(&v.bits, d0, d1),
@@ -3852,6 +3994,12 @@ pub fn threshold2(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> ThrOut2 {
 
 /// A cluster's per-query setup for a threshold query under plan `pl`, on the integer deterministic levels when `int`.
 pub fn open_cluster(ix: &Index2, ci: usize, gq: &GQ2, pr: &Prep2, qm: f64, pl: Plan, int: bool) -> CQ2 {
+    open_cluster_st(ix, ci, gq, pr, qm, pl, int, None)
+}
+
+/// `open_cluster`, the integer step's cycles booked to `st` (`Q_INTSTEP`).
+#[allow(clippy::too_many_arguments)]
+pub fn open_cluster_st(ix: &Index2, ci: usize, gq: &GQ2, pr: &Prep2, qm: f64, pl: Plan, int: bool, st: Option<&mut Stats>) -> CQ2 {
     let gt = pl.gtab;
     let mut cq = cluster_q2w(ix, ci, gq, pr, qm, !gt);
     cq.gtab = gt;
@@ -3860,12 +4008,24 @@ pub fn open_cluster(ix: &Index2, ci: usize, gq: &GQ2, pr: &Prep2, qm: f64, pl: P
     if let Some(d) = pl.ddec {
         cq.ddec = d;
     }
+    // the cheap opening on combined tables, where the index has the rows' constants (not after a compaction) and
+    // every deterministic level is an integer level (`Meta2::nint`; it was built for those alone)
+    if gt && pr.opts & super::opts::CHEAP_OPEN != 0 && ix.meta.nint() == ix.meta.ndl() {
+        if let Some(ch) = ix.cheap.as_ref() {
+            cq.cheap = true;
+            cq.ewv = (cq.alr as f64).abs() * ch.ewv[ci];
+        }
+    }
     if !pl.rand {
         cq.rand_levels = RandLevels::Never;
     }
     // the integer path needs a deterministic level within its 32 bytes (`Meta2::nint`)
     if int && ix.meta.nint() > 0 {
+        let t0 = tick();
         cq.enable_int(ix, ci, gq);
+        if let Some(st) = st {
+            st.cyc2[Q_INTSTEP] += tick() - t0;
+        }
     }
     cq
 }
@@ -3878,7 +4038,7 @@ pub(super) fn run_index(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, ci: usize, q
     acc.idx_clusters += 1;
     let gq = get_gq2(ix, pr, ix.cl[ci].g, &mut acc.st);
     let tq = tick();
-    let mut cq = open_cluster(ix, ci, gq, pr, qm, pl, pl.int_det);
+    let mut cq = open_cluster_st(ix, ci, gq, pr, qm, pl, pl.int_det, Some(&mut acc.st));
     acc.st.cyc[P_CLSETUP] += tick() - tq;
     let mut ivv = Vec::new();
     let mut out = RunOut::new(&mut acc.rows, pend, if o.want_iv { Some(&mut ivv) } else { None });
@@ -4719,7 +4879,7 @@ impl<'a> KnnReader<'a> {
         let (ix, pr, g) = (self.ix, self.pr, self.ix.cl[ci].g);
         let gq = get_gq2(ix, pr, g, &mut self.st);
         let tq = tick();
-        let mut cq = open_cluster(ix, ci, gq, pr, qm, self.plan, self.plan.int_det);
+        let mut cq = open_cluster_st(ix, ci, gq, pr, qm, self.plan, self.plan.int_det, Some(&mut self.st));
         if let Some(psi) = self.width {
             self.width(ci, gq, &mut cq, psi, coef, t);
         }
@@ -4826,11 +4986,14 @@ impl<'a> KnnReader<'a> {
             return;
         }
         self.flush();
+        // the visit's prelude (its centre score, sorted range and candidates) is P_CUT's
+        let tc = tick();
         let t = self.top.kth();
         self.rows_in.clear();
         self.pend.clear();
-        // the caller's centre score and sorted range when they are this cluster's at this k-th best
-        let given = given.filter(|g| g.ci == ci && g.t.to_bits() == t.to_bits());
+        // the caller's centre score and sorted range when they are this cluster's at this k-th best (found again under
+        // the timing arm `opts::CUT_AGAIN`)
+        let given = given.filter(|g| g.ci == ci && g.t.to_bits() == t.to_bits() && pr.opts & super::opts::CUT_AGAIN == 0);
         let qm = given.map_or_else(|| pr.qm(ix, ci), |g| g.qm);
         let (u0, u1, d0, d1) = if self.top.full() && ix.nukey.is_empty() { given.map_or_else(|| sorted_range2(ix, ci, &cut_params2(ix, ci, pr, qm), t), |g| g.range) } else { (c.r0, c.r1, c.r0, c.r1) };
         // the key alone takes these in
@@ -4844,13 +5007,15 @@ impl<'a> KnnReader<'a> {
                 }
             }
         }
-        // the visible rows of [d0, d1) from the sorted list, not by testing every row (into the reader's storage)
-        let mut cands = std::mem::take(&mut self.cands);
+        // the visible rows of [d0, d1) from the sorted list, not by testing every row (into the reader's storage; into a
+        // list allocated afresh under the timing arm `opts::CAND_ALLOC`)
+        let mut cands = if pr.opts & super::opts::CAND_ALLOC != 0 { Vec::new() } else { std::mem::take(&mut self.cands) };
         cands.clear();
         match vis {
             None => cands.extend((0..(d1 - d0) as u32).map(|i| i + (d0 - c.r0) as u32)),
             Some(v) => cands.extend(v.rows_in(d0, d1).iter().map(|&r| r - c.r0 as u32)),
         }
+        self.st.cyc[P_CUT] += tick() - tc;
         if !self.top.full() && cands.len() > kk - self.top.h.len() {
             // enough here to fill the k best: score the items nearest the centre direction (largest key), then run the
             // rest against the k-th of those

@@ -1,0 +1,506 @@
+[
+ {
+  "index": "item7-laion_pcby-n_s0",
+  "kind": "text",
+  "nq": 1000,
+  "fingerprint": "3ba9cf14c2e88131",
+  "res": {
+   "r10|psi1|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.0
+   },
+   "r10|psi1|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.0
+   },
+   "r10|psi1|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.0
+   },
+   "r10|psi1|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.0
+   },
+   "r10|psi2|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.646
+   },
+   "r10|psi2|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.646
+   },
+   "r10|psi2|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.646
+   },
+   "r10|psi2|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.646
+   },
+   "r10|psi4.5|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.004
+   },
+   "r10|psi4.5|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.004
+   },
+   "r10|psi4.5|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.004
+   },
+   "r10|psi4.5|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.004
+   },
+   "r10|psi8|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.514
+   },
+   "r10|psi8|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.514
+   },
+   "r10|psi8|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.514
+   },
+   "r10|psi8|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.514
+   },
+   "r100|psi1|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.917
+   },
+   "r100|psi1|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.917
+   },
+   "r100|psi1|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.917
+   },
+   "r100|psi1|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.917
+   },
+   "r100|psi2|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 39.594
+   },
+   "r100|psi2|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 39.594
+   },
+   "r100|psi2|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 39.594
+   },
+   "r100|psi2|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 39.594
+   },
+   "r100|psi4.5|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 98.151
+   },
+   "r100|psi4.5|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 98.151
+   },
+   "r100|psi4.5|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 98.151
+   },
+   "r100|psi4.5|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 98.151
+   },
+   "r100|psi8|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 99.582
+   },
+   "r100|psi8|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 99.582
+   },
+   "r100|psi8|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 99.582
+   },
+   "r100|psi8|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 99.582
+   }
+  }
+ },
+ {
+  "index": "item7-laion_pcby-n_s0",
+  "kind": "image",
+  "nq": 1000,
+  "fingerprint": "3ba9cf14c2e88131",
+  "res": {
+   "r10|psi1|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.0
+   },
+   "r10|psi1|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.0
+   },
+   "r10|psi1|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.0
+   },
+   "r10|psi1|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.0
+   },
+   "r10|psi2|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.771
+   },
+   "r10|psi2|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.771
+   },
+   "r10|psi2|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.771
+   },
+   "r10|psi2|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.771
+   },
+   "r10|psi4.5|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.178
+   },
+   "r10|psi4.5|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.178
+   },
+   "r10|psi4.5|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.178
+   },
+   "r10|psi4.5|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.178
+   },
+   "r10|psi8|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.498
+   },
+   "r10|psi8|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.498
+   },
+   "r10|psi8|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.498
+   },
+   "r10|psi8|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.498
+   },
+   "r100|psi1|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.604
+   },
+   "r100|psi1|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.604
+   },
+   "r100|psi1|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.604
+   },
+   "r100|psi1|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.604
+   },
+   "r100|psi2|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 50.332
+   },
+   "r100|psi2|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 50.332
+   },
+   "r100|psi2|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 50.332
+   },
+   "r100|psi2|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 50.332
+   },
+   "r100|psi4.5|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 98.712
+   },
+   "r100|psi4.5|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 98.712
+   },
+   "r100|psi4.5|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 98.712
+   },
+   "r100|psi4.5|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 98.712
+   },
+   "r100|psi8|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 99.585
+   },
+   "r100|psi8|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 99.585
+   },
+   "r100|psi8|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 99.585
+   },
+   "r100|psi8|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 99.585
+   }
+  }
+ },
+ {
+  "index": "item7-glove_pcby-n_s0",
+  "kind": "item",
+  "nq": 1000,
+  "fingerprint": "3ba9cf14c2e88131",
+  "res": {
+   "r10|psi1|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.0
+   },
+   "r10|psi1|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.0
+   },
+   "r10|psi1|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.0
+   },
+   "r10|psi1|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.0
+   },
+   "r10|psi2|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.233
+   },
+   "r10|psi2|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.233
+   },
+   "r10|psi2|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.233
+   },
+   "r10|psi2|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.233
+   },
+   "r10|psi4.5|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.307
+   },
+   "r10|psi4.5|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.307
+   },
+   "r10|psi4.5|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.307
+   },
+   "r10|psi4.5|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.307
+   },
+   "r10|psi8|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.503
+   },
+   "r10|psi8|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.503
+   },
+   "r10|psi8|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.503
+   },
+   "r10|psi8|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 9.503
+   },
+   "r100|psi1|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.0
+   },
+   "r100|psi1|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.0
+   },
+   "r100|psi1|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.0
+   },
+   "r100|psi1|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 0.0
+   },
+   "r100|psi2|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 30.421
+   },
+   "r100|psi2|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 30.421
+   },
+   "r100|psi2|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 30.421
+   },
+   "r100|psi2|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 30.421
+   },
+   "r100|psi4.5|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 99.292
+   },
+   "r100|psi4.5|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 99.292
+   },
+   "r100|psi4.5|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 99.292
+   },
+   "r100|psi4.5|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 99.292
+   },
+   "r100|psi8|cut": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 99.495
+   },
+   "r100|psi8|rcp": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 99.495
+   },
+   "r100|psi8|buf": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 99.495
+   },
+   "r100|psi8|all": {
+    "same": 1000,
+    "of": 1000,
+    "rows": 99.495
+   }
+  }
+ }
+]

@@ -2535,7 +2535,9 @@ fn create_makes_the_index_the_steps_by_hand_make() {
 /// Constants for the approximate queries that do not depend on the machine (in the proportions LAION's measured ones
 /// have), for tests that compare runs.
 fn fixed_costs() -> adaptive::Measured {
-    adaptive::Measured { dir_us: 1.2, row_us: [0.047, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.014, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.3, rot_us: 0.0, kcl_us: 15.0, kcut_row_us: [0.014, 0.03, 0.05, 0.08], rcl_us: 10.0, rrow_us: 1.0, anc_us: 50.0, seed_us: 150.0, xcut_us: 0.5, xcl_us: 15.0, xcut_row_us: [0.014, 0.03, 0.05, 0.08], crow_us: 0.04 }
+    adaptive::Measured { dir_us: 1.2, row_us: [0.047, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.014, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.3, rot_us: 0.0, kcl_us: 15.0, kcut_row_us: [0.014, 0.03, 0.05, 0.08], rcl_us: 10.0, rrow_us: 1.0,
+                          prow_us: [0.047, 0.06, 0.08, 0.1], pkcl_us: 15.0, pkcut_row_us: [0.014, 0.03, 0.05, 0.08], share: 1.0, anc_us: 50.0, seed_us: 150.0, xcut_us: 0.5, xcl_us: 15.0,
+                          xcut_row_us: [0.014, 0.03, 0.05, 0.08], crow_us: 0.04 }
 }
 
 /// The approximate queries on `ix` with the constants timed on it, with `fixed_costs`, and with constants under which
@@ -3281,7 +3283,7 @@ fn the_approximate_queries_run_on_a_norm_sorted_index() {
 fn measured_constants_are_cached_and_read_again() {
     let f = fixture();
     let m = adaptive::measure(&f.ix).unwrap();
-    assert!(m.to_kv().lines().count() == 30 && adaptive::Measured::from_kv(&m.to_kv()).unwrap() == m);
+    assert!(m.to_kv().lines().count() == adaptive::NCONST && adaptive::Measured::from_kv(&m.to_kv()).unwrap() == m);
     assert!(m.check().is_ok(), "{m:?}");
     let d = tmp_dir("measured");
     let path = d.join(adaptive::COMPUTE_CACHE);
@@ -3690,6 +3692,57 @@ fn rotations_when_first_read_change_nothing() {
         }
     }
     assert!(skipped > 0 && reached > 0, "{skipped} queries set up groups and reached no randomised level, {reached} reached one");
+}
+
+/// The runtime switch `opts::MEASURE_PRICED` (`Adaptive::knn_with`; the tests run in parallel, so the switch is given,
+/// not set process-wide): with today's index path dear and the switched set's cheap (`Measured::priced`), the reader
+/// with the switch off never takes the index path, and with it on reads the first `Z_DIRECT` window clusters directly
+/// (today's prices read them directly: the order's and the stop's moments) and every later one on the index path; at
+/// psi infinite both are the exact query. With the switched set equal to today's the switch changes nothing (today's
+/// cheap index path: no direct read is added). With the switch off `knn_with` is `knn` as it was (the switch unset in
+/// the tests).
+#[test]
+fn the_priced_switch_keeps_the_first_direct_reads_and_prices_the_rest() {
+    let f = fixture();
+    let ix = &f.ix;
+    let cheap = cheap_index(fixed_costs());
+    // today's set dear, the switched set cheap (its group shared by many)
+    let m = adaptive::Measured { cl_us: 1e6, kcl_us: 1e6, grp_us: 1e6, pkcl_us: cheap.kcl_us, pkcut_row_us: cheap.kcut_row_us, share: 1e9, ..fixed_costs() };
+    let ad = adaptive::Adaptive::new(ix, m).unwrap();
+    // both sets cheap and equal
+    let same = adaptive::Measured { pkcl_us: cheap.kcl_us, pkcut_row_us: cheap.kcut_row_us, ..cheap };
+    assert_eq!(same.priced(), same);
+    let ads = adaptive::Adaptive::new(ix, same).unwrap();
+    assert_eq!(crate::v2::opts::get() & crate::v2::opts::MEASURE_PRICED, 0);
+    let mut longer = 0;
+    for (qi, q) in f.queries.iter().enumerate() {
+        for (sname, bm) in &f.sets {
+            let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+            for kk in [1, 10, 100] {
+                for psi in PSIS {
+                    let what = format!("query {qi}, set {sname}, k {kk}, psi {psi}");
+                    let (x, xi) = ad.knn_with(ix, q, kk, vis.as_ref(), psi, probe_plan(), false);
+                    let (y, yi) = ad.knn(ix, q, kk, vis.as_ref(), psi, probe_plan());
+                    assert_eq!((x.ents, xi.path, &xi.read, xi.index), (y.ents, yi.path, &yi.read, yi.index), "{what}: off is knn");
+                    assert_eq!(xi.index, 0, "{what}: the dear index path taken");
+                    let ((u, ui), (w, wi)) = (ads.knn_with(ix, q, kk, vis.as_ref(), psi, probe_plan(), false), ads.knn_with(ix, q, kk, vis.as_ref(), psi, probe_plan(), true));
+                    assert_eq!((u.ents, ui.path, &ui.read, ui.index, ui.direct), (w.ents, wi.path, &wi.read, wi.index, wi.direct), "{what}: equal sets apart");
+                    let (z, zi) = ad.knn_with(ix, q, kk, vis.as_ref(), psi, probe_plan(), true);
+                    if psi == f64::INFINITY {
+                        assert_eq!(z.ents, knn2(ix, q, kk, vis.as_ref(), probe_plan()).ents, "{what}: {}", zi.path);
+                        continue;
+                    }
+                    if zi.path != "probe" {
+                        continue;
+                    }
+                    assert_eq!(zi.direct, zi.read.len().min(adaptive::Z_DIRECT), "{what}: {zi:?}");
+                    assert_eq!(zi.index + zi.direct, zi.read.len(), "{what}");
+                    longer += (zi.read.len() > adaptive::Z_DIRECT) as usize;
+                }
+            }
+        }
+    }
+    assert!(longer > 10, "only {longer} runs read past the first direct clusters");
 }
 
 /// `m` with the index path and its groups cheap.
@@ -6168,4 +6221,320 @@ fn study_planner_overhead() {
         }
         eprintln!("{filt}: k-NN {knn_us:.2} us (scans first {knn_scan}), threshold {thr_us:.2} us (scans first {thr_scan}); scan per row {:.4} us cold, {:.4} us again", ts[0], ts[1].min(ts[2]));
     }
+}
+
+
+/// The cheap opening (`opts::CHEAP_OPEN`, `v2::cheap`; referee-cheap-open §8, tests 3 to 5 on synth4k), plain, norm
+/// sorted, and with 3 and 6 deterministic levels: with the switch on, threshold queries at answer sizes from 1 to all
+/// rows (tol 0 and 1e-3, with and without the taken-in rows' intervals) and exact k-NN, on the integer path, on the
+/// float path on combined tables, and as planned: verify mode finds no interval violated and no decision the f64
+/// certificate does not imply; tol 0 answers are the brute-force sets, as with the switch off; tol > 0 answers lie
+/// between S(t) and S(t - tol); k-NN returns the switch-off ids; the group's tables were what the levels read
+/// (`Q_NGLUT`), and the rows entering each level stay within 0.5% of the switch-off counts. A compaction has no
+/// constants, so its clusters open as before with the switch on and answer exactly.
+#[test]
+fn the_cheap_opening_is_sound_and_exact() {
+    use super::opts::{with_local, CHEAP_OPEN};
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let variants = [
+        ("plain", BuildOptions::default()),
+        ("norm sorted", BuildOptions { nusort: true, ..BuildOptions::default() }),
+        ("3 deterministic levels", BuildOptions { dlv: Some(vec![4, 16, 28]), ..BuildOptions::default() }),
+        ("6 deterministic levels", BuildOptions { dlv: Some(vec![4, 8, 12, 16, 24, 32]), ..BuildOptions::default() }),
+    ];
+    let plans = [
+        ("index path", Plan { mode: PlanMode::Index, ..Plan::default() }),
+        ("index path, float on combined tables", Plan { mode: PlanMode::Index, int_det: false, ..Plan::default() }),
+        ("default", Plan::default()),
+    ];
+    for (vname, o) in &variants {
+        let (_, ix) = build(dir, o, &mut |_| {}).unwrap();
+        let nl = ix.meta.nl();
+        let (mut qs, _) = exact_grid(&ix);
+        qs.extend(fixture().queries.iter().cloned());
+        qs.extend((0..4).map(|i| ix.full_row_f16(i * 997).iter().map(|&h| half::f16::from_bits(h).to_f32()).collect()));
+        let (mut enter_off, mut enter_on) = (vec![0u64; nl + 1], vec![0u64; nl + 1]);
+        let mut glut = 0u64;
+        for (qi, q) in qs.iter().enumerate() {
+            let t = truth(&ix, q, None);
+            for th in thresholds(&t) {
+                for (pname, plan) in plans {
+                    for tol in [0.0, 1e-3] {
+                        for want_iv in [false, true] {
+                            let what = format!("{vname}, query {qi}, t {th}, plan {pname}, tol {tol}, intervals {want_iv}");
+                            let plan = Plan { tol, ..plan };
+                            let off = threshold2(&ix, &prep2(&ix, q), th, &Opts2 { vis: None, verify: false, want_iv, plan });
+                            let (on, v) = with_local(CHEAP_OPEN, || {
+                                let pr = prep2(&ix, q);
+                                (threshold2(&ix, &pr, th, &Opts2 { vis: None, verify: false, want_iv, plan }), threshold2(&ix, &pr, th, &Opts2 { vis: None, verify: true, want_iv, plan }))
+                            });
+                            assert_eq!((v.st.viol_det, v.st.viol_rand, v.st.cert_viol, v.st.imp_fail), (0, 0, 0, 0), "{what}: verify");
+                            assert_eq!(to_bitmap2(&ix, &v.rows), to_bitmap2(&ix, &on.rows), "{what}: verify changed the answer");
+                            let got = to_bitmap2(&ix, &on.rows);
+                            if tol == 0.0 {
+                                assert_eq!(got, answer(&t, th), "{what}: not the exact set");
+                                assert_eq!(got, to_bitmap2(&ix, &off.rows), "{what}: not the switch-off set");
+                            } else {
+                                assert!(answer(&t, th).is_subset(&got) && got.is_subset(&answer(&t, th - tol)), "{what}: outside S(t) .. S(t - tol)");
+                            }
+                            for &(r, lb, ub, _) in &on.iv {
+                                let s = exact_value2(&ix, &prep2(&ix, q), r as usize);
+                                assert!(lb as f64 <= s && s <= ub as f64, "{what}: row {r}'s interval [{lb}, {ub}] misses {s}");
+                            }
+                            if tol == 0.0 && !want_iv && pname == "index path" {
+                                for l in 0..=nl {
+                                    enter_off[l] += off.st.enter[l];
+                                    enter_on[l] += on.st.enter[l];
+                                }
+                                glut += on.st.cyc2[Q_NGLUT];
+                                assert_eq!(off.st.cyc2[Q_NGLUT], 0, "{what}: the group's tables built with the switch off");
+                            }
+                        }
+                    }
+                }
+            }
+            for k in [1, 10, 100] {
+                for (pname, plan) in plans {
+                    let off = knn2(&ix, q, k, None, plan);
+                    let on = with_local(CHEAP_OPEN, || knn2(&ix, q, k, None, plan));
+                    let ids = |r: &KnnOut2| r.ents.iter().map(|x| x.1).collect::<std::collections::BTreeSet<u32>>();
+                    assert_eq!(ids(&on), ids(&off), "{vname}, query {qi}, k {k}, plan {pname}: k-NN ids");
+                    assert_eq!(sub_values(&ix, &on.ents, q), top_values(&t, k), "{vname}, query {qi}, k {k}, plan {pname}: k-NN");
+                }
+            }
+        }
+        assert!(glut > 0, "{vname}: the switch did not reach the reader");
+        for l in 0..nl {
+            let (a, b) = (enter_off[l] as f64, enter_on[l] as f64);
+            assert!((b - a).abs() <= 0.005 * a.max(1.0) + 2.0, "{vname}: rows entering level {l}: {b} with the switch, {a} without");
+        }
+        eprintln!("{vname}: rows entering each level, switch off {enter_off:?}, on {enter_on:?}; group tables built {glut}");
+        // a compaction has no constants: its clusters open as before, and answer exactly
+        let rows: Vec<u32> = (0..ix.nrows as u32).filter(|r| r % 3 != 1).collect();
+        let sub = ix.compact(&rows, true);
+        assert!(sub.cheap.is_none());
+        for q in qs.iter().take(4) {
+            let t = truth(&sub, q, None);
+            for th in thresholds(&t) {
+                let r = with_local(CHEAP_OPEN, || threshold2(&sub, &prep2(&sub, q), th, &Opts2 { vis: None, verify: true, want_iv: false, plan: plans[0].1 }));
+                assert_eq!(to_bitmap2(&sub, &r.rows), answer(&t, th), "{vname}: compacted");
+                assert_eq!((r.st.cyc2[Q_NGLUT], r.st.viol_det, r.st.viol_rand), (0, 0, 0), "{vname}: compacted");
+            }
+        }
+    }
+}
+
+/// The one-price stop (`Adaptive::knn_oneprice`, handover item 4): its read set is exactly the priced clusters with
+/// zeta = (tau - mu) / sigma <= gamma, in increasing zeta, those priced being the `op.m` first by mu + 4 rad s and every
+/// other cluster the screen admits (mu + gamma f rho rad s >= tau); a larger gamma reads a superset; at a gamma
+/// above every zeta with certified widths it answers as the exact query; and it returns k items.
+#[test]
+fn the_one_price_stop_reads_its_cut() {
+    let f = fixture();
+    let ix = &f.ix;
+    let mut ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let st = ix.order.as_ref().unwrap();
+    for m in [4usize, 16] {
+        ad.op = oneprice::OnePrice { m, ..Default::default() };
+        for (qi, q) in f.queries.iter().enumerate() {
+            let mut prev: Option<Vec<u32>> = None;
+            for gamma in [0.0, 1.0, 2.0, 3.0, 4.0, 6.0] {
+                let (o, i) = ad.knn_oneprice(ix, q, 10, gamma, Plan::default(), false);
+                assert_eq!(i.path, "oneprice");
+                assert_eq!(o.ents.len(), 10, "m {m} query {qi} gamma {gamma}: k items");
+                // the cut found again from the rule
+                let pr = prep2(ix, q).unit();
+                let qm = Approx::centres(ix).centre_scores(ix, &pr.q32);
+                let mut p = vec![0f32; st.r];
+                let (pri, tau, _, rho, s, _) = ad.oneprice_plan(ix, &pr, &qm, 10, ad.op.kappa, &ad.op, &mut p);
+                let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
+                let is_pri: Vec<bool> = (0..ix.k()).map(|c| pri.iter().any(|x| x.0 == c)).collect();
+                let mut want: Vec<(f64, u32)> = (0..ix.k()).filter_map(|c| {
+                    let priced = is_pri[c] || qm[c] + gamma * ad.op.f * rho * s * st.rad[c] >= tau;
+                    let sg = ad.sigma(ix, c, &pr.q32, qq, &mut p);
+                    let z = (tau - qm[c]) / sg;
+                    (priced && z <= gamma).then_some((z, c as u32))
+                }).collect();
+                want.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+                let want_ids: Vec<u32> = want.iter().map(|x| x.1).collect();
+                let rows: usize = want_ids.iter().map(|&c| ix.cl[c as usize].r1 - ix.cl[c as usize].r0).sum();
+                if rows >= 10 {
+                    assert_eq!(i.read, want_ids, "m {m} query {qi} gamma {gamma}: the read set is the cut, in increasing zeta");
+                } else {
+                    assert_eq!(&i.read[..want_ids.len()], &want_ids[..], "m {m} query {qi} gamma {gamma}: the cut first");
+                }
+                assert_eq!(i.cut, want_ids.len());
+                if let Some(pv) = &prev {
+                    if rows >= 10 {
+                        assert!(pv.iter().all(|c| i.read.contains(c)), "m {m} query {qi} gamma {gamma}: a larger gamma reads a superset");
+                    }
+                }
+                prev = (rows >= 10).then(|| i.read.clone());
+            }
+        }
+    }
+    // every cluster read with certified widths: the exact answer
+    ad.op = oneprice::OnePrice { width_psi: f64::INFINITY, width_slope: 0.0, ..Default::default() };
+    for (qi, q) in f.queries.iter().enumerate() {
+        let (o, i) = ad.knn_oneprice(ix, q, 10, 1e9, Plan::default(), false);
+        assert_eq!(i.read.len(), ix.k(), "query {qi}");
+        let t = truth(ix, q, None);
+        let got: Vec<u32> = o.ents.iter().map(|x| x.1).collect();
+        let want: Vec<u32> = t[..10].iter().map(|x| x.1).collect();
+        assert_eq!(got, want, "query {qi}: gamma above every zeta answers exactly");
+    }
+}
+
+/// Training queries for the calibration tests: corpus rows of the fixture, jittered and normalised.
+fn cal_queries(ix: &Index2, n: usize, seed: u64) -> Vec<Vec<f32>> {
+    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed);
+    (0..n).map(|i| {
+        let row = (i * 61 + 5) % ix.nrows;
+        let x: Vec<f32> = ix.full_row_f16(row).iter().map(|&h| crate::util::f16_to_f32(h)).collect();
+        let v: Vec<f32> = x.iter().map(|&v| v + 0.1 * (rng.gen::<f32>() - 0.5)).collect();
+        let s = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+        v.into_iter().map(|x| x / s).collect()
+    }).collect()
+}
+
+/// Without a calibration, with one from too few example queries, under a visible set or with `ONE_PRICE_OFF`,
+/// approximate k-NN is today's reader (the same answer and clusters as `knn_with`) and says why (`fallback`); with a
+/// usable calibration it is the one-price stop at the calibration's settings for the dial given.
+#[test]
+fn the_one_price_stop_runs_by_its_calibration() {
+    let f = fixture();
+    let ix = &f.ix;
+    let mut ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let q = &f.queries[0];
+    let today = |ad: &adaptive::Adaptive, vis: Option<&Vis2>| ad.knn_with(ix, q, 10, vis, 3.0, Plan::default(), false);
+    let check_fallback = |ad: &adaptive::Adaptive, mask: u64, vis: Option<&Vis2>, why: &str| {
+        let (a, ia) = opts::with_local(mask, || ad.knn(ix, q, 10, vis, 3.0, Plan::default()));
+        let (b, ib) = today(ad, vis);
+        assert_eq!(a.ents, b.ents, "{why}");
+        assert_eq!(ia.read, ib.read, "{why}");
+        assert_eq!(ia.fallback, why);
+        assert_ne!(ia.path, "oneprice", "{why}");
+    };
+    check_fallback(&ad, 0, None, "no calibration");
+    // a calibration from fewer than MIN_QUERIES example queries is kept but not used
+    let few = ad.calibrate(ix, &cal_queries(ix, 40, 3), None, 10, &[0.9, 0.95], "few", true, None, true).unwrap();
+    assert_eq!(few.queries, 40);
+    assert_eq!(few.usable(), Err("too few queries"));
+    ad.cal = Some(few);
+    check_fallback(&ad, 0, None, "too few queries");
+    // enough
+    let n = oneprice::MIN_QUERIES;
+    let cal = ad.calibrate(ix, &cal_queries(ix, n, 5), None, 10, &[0.9, 0.95, 0.99], "enough", true, None, true).unwrap();
+    assert_eq!(cal.usable(), Ok(()));
+    // stored and read back as the reader would load it
+    let cal = oneprice::Calibration::from_json(&cal.to_json()).unwrap();
+    assert_eq!(cal.queries, n);
+    ad.cal = Some(cal.clone());
+    for &(r, g, _, _) in &cal.targets {
+        let (a, ia) = opts::with_local(0, || ad.knn(ix, q, 10, None, g, Plan::default()));
+        let (b, ib) = ad.knn_oneprice_op(ix, q, 10, g, Plan::default(), false, &cal.op_for(g));
+        assert_eq!(ia.path, "oneprice", "target {r}");
+        assert_eq!(ia.fallback, "");
+        assert_eq!(a.ents, b.ents, "target {r}");
+        assert_eq!(ia.read, ib.read, "target {r}");
+        // the settings of the target whose gamma it is
+        let i = cal.targets.iter().position(|t| t.1 == g).unwrap();
+        let op = cal.op_for(g);
+        assert_eq!((op.kappa, op.m, op.f), (cal.targets[i].2, cal.rules[i].0, cal.rules[i].1));
+    }
+    // a visible set and the timing switch keep today's stop
+    let vis = Vis2::new(ix, f.sets[1].1.as_ref().unwrap());
+    check_fallback(&ad, 0, Some(&vis), "visible set");
+    check_fallback(&ad, opts::ONE_PRICE_OFF, None, "switched off");
+}
+
+/// The calibration's gammas rise with the target recall, and the stop at a calibrated (gamma, kappa) delivers about
+/// the target on the queries it was calibrated on (idealised recall: within the level pruning's loss).
+#[test]
+fn the_one_price_calibration_delivers() {
+    let f = fixture();
+    let ix = &f.ix;
+    let mut ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let qs = cal_queries(ix, 60, 11);
+    let targets = [0.8, 0.9, 0.99];
+    let cal = ad.calibrate(ix, &qs, None, 10, &targets, "test", true, None, true).unwrap();
+    assert_eq!(cal.psi_today.len(), 3);
+    assert!(cal.psi_today.windows(2).all(|w| w[0] <= w[1]), "today's psi rises with the target: {:?}", cal.psi_today);
+    let wop = cal.op.unwrap();
+    assert_eq!(cal.targets.len(), 3);
+    assert_eq!(cal.rules.len(), 3);
+    // one rule for all targets, so gamma is one dial rising with the target
+    assert!(cal.targets.windows(2).all(|w| w[0].2 == w[1].2), "one kappa: {:?}", cal.targets);
+    assert!(cal.rules.windows(2).all(|w| (w[0].0, w[0].1) == (w[1].0, w[1].1)), "one m and f: {:?}", cal.rules);
+    assert!(cal.targets.windows(2).all(|w| w[0].1 <= w[1].1), "gamma rises with the target: {:?}", cal.targets);
+    for (&(r, g, kap, _), &(m, f, _, _)) in cal.targets.iter().zip(&cal.rules) {
+        ad.op = oneprice::OnePrice { kappa: kap, m, f, ..wop };
+        let mut rec = 0.0;
+        for q in &qs {
+            let (o, _) = ad.knn_oneprice(ix, q, 10, g, Plan::default(), false);
+            let t = truth(ix, q, None);
+            rec += o.ents.iter().filter(|e| t[..10].iter().any(|x| x.1 == e.1)).count() as f64 / 10.0;
+        }
+        rec /= qs.len() as f64;
+        assert!(rec >= r - 1e-9, "target {r}: gamma {g} kappa {kap} delivers {rec} after the refinement");
+    }
+}
+
+/// Item 7's timing arms (`opts::CUT_AGAIN`, `CAND_ALLOC`: the reader before its patches) change no answer: approximate
+/// k-NN at today's stop and at the one-price stop, the approximate threshold query, and the exact k-NN and threshold
+/// queries return the same as without them (with the cheap opening too), with and without a visible set, under
+/// constants that send clusters to the index path; and the index path is taken.
+#[test]
+fn item7_timing_arms_keep_the_answers() {
+    let f = fixture();
+    let ix = &f.ix;
+    let arms = [opts::CUT_AGAIN, opts::CAND_ALLOC, opts::CUT_AGAIN | opts::CAND_ALLOC];
+    let op = oneprice::OnePrice::default();
+    let mut index_reads = 0;
+    for (aname, ad) in adaptives(ix) {
+        for (sname, bm) in &f.sets[..3] {
+            let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+            for (qi, q) in f.queries.iter().enumerate() {
+                let t = truth(ix, q, bm.as_ref());
+                let ths: Vec<f64> = thresholds(&t).into_iter().take(4).collect();
+                let run = |mask: u64| opts::with_local(mask, || {
+                    let mut out: Vec<String> = Vec::new();
+                    let mut idx = 0;
+                    for psi in [1.0, 2.0, adaptive::PSI] {
+                        let (a, i) = ad.knn_with(ix, q, 10, vis.as_ref(), psi, Plan::default(), false);
+                        idx += i.index;
+                        out.push(format!("{:?} {:?}", a.ents, i.read));
+                        if vis.is_none() {
+                            let (a, i) = ad.knn_oneprice_op(ix, q, 10, psi, Plan::default(), false, &op);
+                            idx += i.index;
+                            out.push(format!("{:?} {:?}", a.ents, i.read));
+                        }
+                        for (_, plan) in thr_plans() {
+                            for &th in &ths {
+                                let (a, i) = ad.threshold(ix, q, th, vis.as_ref(), psi, plan);
+                                idx += i.index;
+                                out.push(format!("{:?}", a.rows));
+                            }
+                        }
+                    }
+                    out.push(format!("{:?}", knn2(ix, q, 10, vis.as_ref(), probe_plan()).ents));
+                    for &th in &ths {
+                        out.push(format!("{:?}", threshold2(ix, &prep2(ix, q), th, &Opts2 { vis: vis.as_ref(), verify: true, want_iv: false, plan: probe_plan() }).rows));
+                    }
+                    (out, idx)
+                });
+                for base in [0, opts::CHEAP_OPEN] {
+                    let (want, idx) = run(base);
+                    index_reads += idx;
+                    for arm in arms {
+                        let (got, _) = run(base | arm);
+                        for (k, (a, b)) in got.iter().zip(&want).enumerate() {
+                            assert_eq!(a, b, "{aname}, set {sname}, query {qi}, mask {:#x}: answer {k} differs", base | arm);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(index_reads > 0, "no cluster took the index path");
 }

@@ -1,0 +1,136 @@
+{
+ "index": "item4-yahoo-pcby-n-s0",
+ "one_price": {
+  "kappa": 16.0,
+  "m": 16,
+  "f": 1.15,
+  "width_psi": 4.5
+ },
+ "kinds": {
+  "item": {
+   "train_src": "1,000 corpus rows (self excluded)",
+   "cal": [
+    [
+     0.9,
+     2.8441258932002285,
+     16.0,
+     6526.516
+    ],
+    [
+     0.95,
+     3.3498748705051935,
+     16.0,
+     12655.751
+    ],
+    [
+     0.99,
+     4.508083919719409,
+     16.0,
+     44577.986
+    ]
+   ],
+   "test": [
+    {
+     "target": 0.9,
+     "gamma": 2.8441258932002285,
+     "kappa": 16.0,
+     "train_rows": 6526.516,
+     "delivered": 0.8991999999999954,
+     "visited": 6.952,
+     "spreads": 18.384,
+     "touched": 7148.53,
+     "cut": 6.952,
+     "tau_steps": 4.677,
+     "tau_share": 0.0
+    },
+    {
+     "target": 0.95,
+     "gamma": 3.3498748705051935,
+     "kappa": 16.0,
+     "train_rows": 12655.751,
+     "delivered": 0.9470999999999965,
+     "visited": 13.722,
+     "spreads": 32.179,
+     "touched": 13787.205,
+     "cut": 13.722,
+     "tau_steps": 4.677,
+     "tau_share": 0.0
+    },
+    {
+     "target": 0.99,
+     "gamma": 4.508083919719409,
+     "kappa": 16.0,
+     "train_rows": 44577.986,
+     "delivered": 0.9875999999999987,
+     "visited": 49.584,
+     "spreads": 198.13,
+     "touched": 48629.827,
+     "cut": 49.584,
+     "tau_steps": 4.677,
+     "tau_share": 0.0
+    }
+   ],
+   "corpus_cal": [
+    [
+     0.9,
+     2.8193133038852904,
+     16.0,
+     6350.287
+    ],
+    [
+     0.95,
+     3.3475745174722173,
+     16.0,
+     12184.518
+    ],
+    [
+     0.99,
+     4.5125367820952,
+     16.0,
+     42965.114
+    ]
+   ],
+   "test_corpus_cal": [
+    {
+     "target": 0.9,
+     "gamma": 2.8193133038852904,
+     "kappa": 16.0,
+     "train_rows": 6350.287,
+     "delivered": 0.8969999999999957,
+     "visited": 6.735,
+     "spreads": 18.086,
+     "touched": 6932.957,
+     "cut": 6.735,
+     "tau_steps": 4.677,
+     "tau_share": 0.0
+    },
+    {
+     "target": 0.95,
+     "gamma": 3.3475745174722173,
+     "kappa": 16.0,
+     "train_rows": 12184.518,
+     "delivered": 0.9469999999999966,
+     "visited": 13.689,
+     "spreads": 32.092,
+     "touched": 13754.533,
+     "cut": 13.689,
+     "tau_steps": 4.677,
+     "tau_share": 0.0
+    },
+    {
+     "target": 0.99,
+     "gamma": 4.5125367820952,
+     "kappa": 16.0,
+     "train_rows": 42965.114,
+     "delivered": 0.9876999999999987,
+     "visited": 49.788,
+     "spreads": 199.424,
+     "touched": 48823.665,
+     "cut": 49.788,
+     "tau_steps": 4.677,
+     "tau_share": 0.0
+    }
+   ]
+  }
+ }
+}

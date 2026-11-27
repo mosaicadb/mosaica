@@ -67,9 +67,15 @@
 //!   cluster (the index path's deterministic levels at their level width), and through each index-path cluster's gate
 //!   (whether its rows pass through the randomised levels, at the dial). They are timed on this index at open and
 //!   cached with it (`measured_constants`).
+//! - under the runtime switch `opts::MEASURE_PRICED` (off by default), k-NN prices its paths by a second set of the
+//!   constants (`Measured::priced`, `measure_priced`: the reads timed as a query meets the clusters, a new group's
+//!   setup divided by the clusters a query reads per group, `group_share`), but keeps the first `Z_DIRECT` direct
+//!   reads today's prices make (the moments' rows). Both sets are timed and cached together, so the switch can be flipped
+//!   between queries; with it off k-NN is as before, and the threshold query and the exact ones never read it.
 
 use super::q::*;
 use super::*;
+use super::opts;
 use crate::kernel::Stats;
 use roaring::RoaringBitmap;
 use std::cmp::Reverse;
@@ -88,6 +94,14 @@ pub const ORDER_C: f64 = 3.0;
 /// fitted: it costs this many sigmas beyond those of the clusters read, and a cluster can overtake by its spread only
 /// within it.
 pub const LOOKAHEAD: usize = 8;
+/// Under `opts::MEASURE_PRICED`, the direct reads k-NN keeps from today's prices: until this many window clusters have
+/// been read directly, a cluster today's prices (`Adaptive::m`) would read directly is read directly whatever the
+/// switched prices say. Their rows give the order and the stop their moments (delta, rho; `KnnReader::visit_z`), which
+/// the index path's rows cannot (they are the rows above a cut, not a sample of the cluster). Today's prices read 1.4
+/// to 2.1 clusters directly a query on LAION at 1,000 rows (text) and the index path for the others; with none read
+/// directly the reader opened 40 to 50% more clusters for the same recall (open-cost study §2). Where today's prices
+/// read none directly (glove since the k-NN index path has its own constants), none is added.
+pub const Z_DIRECT: usize = 2;
 
 /// The visible shares the cost model is timed at (one row in s): a cluster's read is priced at its own visible share
 /// nv / S, between the two nearest of these (linear in log s).
@@ -127,7 +141,15 @@ pub const SHARES: [u64; 4] = [1, 4, 16, 64];
 /// `anc_us`, `seed_us`, `dir_us`, `row_us` and the exact query's are the exact planner's prices in memory
 /// (`q::MemPrices`).
 ///
-/// Every `row_us`, `crow_us` and `xcut_us` is above 0, the others at least 0, all finite (`check`).
+/// A second set prices approximate k-NN under the runtime switch `opts::MEASURE_PRICED` (`Measured::priced`; timed by
+/// `measure_priced`, after the reads above, which it leaves as they were):
+/// - `prow_us[s]`, `pkcl_us`, `pkcut_row_us[s]`: `row_us`, `kcl_us` and `kcut_row_us` timed as a k-NN query meets the
+///   clusters: each cluster read once, on one path, at the running k-th best of the clusters before it in k-NN's order;
+/// - `share`: the clusters a query reads per group it touches (at least 1), by which a new group's setup is divided
+///   when the switch is on (`grp_us / share`), instead of being charged whole to the cluster that first needs it.
+///
+/// Every `row_us`, `prow_us`, `crow_us` and `xcut_us` is above 0, `share` at least 1, the others at least 0, all finite
+/// (`check`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Measured {
     pub dir_us: f64,
@@ -142,6 +164,10 @@ pub struct Measured {
     pub kcut_row_us: [f64; 4],
     pub rcl_us: f64,
     pub rrow_us: f64,
+    pub prow_us: [f64; 4],
+    pub pkcl_us: f64,
+    pub pkcut_row_us: [f64; 4],
+    pub share: f64,
     pub anc_us: f64,
     pub seed_us: f64,
     pub xcut_us: f64,
@@ -151,39 +177,60 @@ pub struct Measured {
 }
 
 /// The constants the exact planner prices with when none were timed (`q::Plan::cost` None): measured on 1M
-/// BioCLIP-2 (1,000 clusters, 768 dimensions; one thread of a Ryzen 9 5900X, AVX2), rounded.
+/// BioCLIP-2 (one thread of a Ryzen 9 5900X, AVX2), rounded.
 pub const FIXED: Measured = Measured { dir_us: 0.48, row_us: [0.058, 0.055, 0.048, 0.035], cl_us: 2.0, cut_row_us: [0.0114, 0.027, 0.042, 0.1], cut_us: 0.97, grp_us: 24.0, sig_us: 0.77,
-                                       rot_us: 11.0, kcl_us: 2.6, kcut_row_us: [0.0041, 0.011, 0.03, 0.037], rcl_us: 6.8, rrow_us: 0.063, anc_us: 158.0, seed_us: 268.0,
+                                       rot_us: 11.0, kcl_us: 2.6, kcut_row_us: [0.0041, 0.011, 0.03, 0.037], rcl_us: 6.8, rrow_us: 0.063,
+                                       prow_us: [0.058, 0.055, 0.048, 0.035], pkcl_us: 2.6, pkcut_row_us: [0.0041, 0.011, 0.03, 0.037], share: 1.0, anc_us: 158.0, seed_us: 268.0,
                                        xcut_us: 0.87, xcl_us: 1.39, xcut_row_us: [0.0074, 0.023, 0.054, 0.16], crow_us: 0.055 };
 
-const NAMES: [&str; 30] = ["dir_us", "row_us_1", "row_us_4", "row_us_16", "row_us_64", "cl_us", "cut_row_us_1", "cut_row_us_4", "cut_row_us_16", "cut_row_us_64", "cut_us", "grp_us", "sig_us",
-                           "rot_us", "kcl_us", "kcut_row_us_1", "kcut_row_us_4", "kcut_row_us_16", "kcut_row_us_64", "rcl_us", "rrow_us", "anc_us", "seed_us",
-                           "xcut_us", "xcl_us", "xcut_row_us_1", "xcut_row_us_4", "xcut_row_us_16", "xcut_row_us_64", "crow_us"];
+/// The number of constants (`NAMES`).
+pub const NCONST: usize = 40;
+const NAMES: [&str; NCONST] = ["dir_us", "row_us_1", "row_us_4", "row_us_16", "row_us_64", "cl_us", "cut_row_us_1", "cut_row_us_4", "cut_row_us_16", "cut_row_us_64", "cut_us", "grp_us", "sig_us",
+                               "rot_us", "kcl_us", "kcut_row_us_1", "kcut_row_us_4", "kcut_row_us_16", "kcut_row_us_64", "rcl_us", "rrow_us",
+                               "prow_us_1", "prow_us_4", "prow_us_16", "prow_us_64", "pkcl_us", "pkcut_row_us_1", "pkcut_row_us_4", "pkcut_row_us_16", "pkcut_row_us_64", "share",
+                               "anc_us", "seed_us", "xcut_us", "xcl_us", "xcut_row_us_1", "xcut_row_us_4", "xcut_row_us_16", "xcut_row_us_64", "crow_us"];
 
 impl Measured {
-    fn values(&self) -> [f64; 30] {
-        let (r, c, kc, xc) = (self.row_us, self.cut_row_us, self.kcut_row_us, self.xcut_row_us);
+    fn values(&self) -> [f64; NCONST] {
+        let (r, c, kc, pr, pkc, xc) = (self.row_us, self.cut_row_us, self.kcut_row_us, self.prow_us, self.pkcut_row_us, self.xcut_row_us);
         [self.dir_us, r[0], r[1], r[2], r[3], self.cl_us, c[0], c[1], c[2], c[3], self.cut_us, self.grp_us, self.sig_us, self.rot_us, self.kcl_us, kc[0], kc[1], kc[2], kc[3],
-         self.rcl_us, self.rrow_us, self.anc_us, self.seed_us, self.xcut_us, self.xcl_us, xc[0], xc[1], xc[2], xc[3], self.crow_us]
+         self.rcl_us, self.rrow_us, pr[0], pr[1], pr[2], pr[3], self.pkcl_us, pkc[0], pkc[1], pkc[2], pkc[3], self.share,
+         self.anc_us, self.seed_us, self.xcut_us, self.xcl_us, xc[0], xc[1], xc[2], xc[3], self.crow_us]
     }
 
-    fn from_values(v: [f64; 30]) -> Measured {
+    fn from_values(v: [f64; NCONST]) -> Measured {
         Measured { dir_us: v[0], row_us: [v[1], v[2], v[3], v[4]], cl_us: v[5], cut_row_us: [v[6], v[7], v[8], v[9]], cut_us: v[10], grp_us: v[11], sig_us: v[12],
-                   rot_us: v[13], kcl_us: v[14], kcut_row_us: [v[15], v[16], v[17], v[18]], rcl_us: v[19], rrow_us: v[20], anc_us: v[21], seed_us: v[22],
-                   xcut_us: v[23], xcl_us: v[24], xcut_row_us: [v[25], v[26], v[27], v[28]], crow_us: v[29] }
+                   rot_us: v[13], kcl_us: v[14], kcut_row_us: [v[15], v[16], v[17], v[18]], rcl_us: v[19], rrow_us: v[20], prow_us: [v[21], v[22], v[23], v[24]],
+                   pkcl_us: v[25], pkcut_row_us: [v[26], v[27], v[28], v[29]], share: v[30], anc_us: v[31], seed_us: v[32], xcut_us: v[33], xcl_us: v[34],
+                   xcut_row_us: [v[35], v[36], v[37], v[38]], crow_us: v[39] }
     }
 
-    /// Whether the constants can price a query: every one finite and at least 0, and a row read (directly or from the
+    /// Whether the constants can price a query: every one finite and at least 0, a row read (directly or from the
     /// cache) and the exact query's cut above 0 (a model in which reading or cutting costs nothing has no choice to
-    /// make).
+    /// make), and a group shared by at least one cluster.
     pub fn check(&self) -> Result<(), String> {
         for (k, v) in NAMES.iter().zip(self.values()) {
-            let pos = k.starts_with("row_us") || *k == "crow_us" || *k == "xcut_us";
-            if !v.is_finite() || v < 0.0 || (pos && v <= 0.0) {
-                return Err(format!("{k}={v} is not a number {}", if pos { "above 0" } else { "of at least 0" }));
+            let pos = k.starts_with("row_us") || k.starts_with("prow_us") || *k == "crow_us" || *k == "xcut_us";
+            let one = *k == "share";
+            if !v.is_finite() || v < 0.0 || (pos && v <= 0.0) || (one && v < 1.0) {
+                return Err(format!("{k}={v} is not a number {}", if pos { "above 0" } else if one { "of at least 1" } else { "of at least 0" }));
             }
         }
         Ok(())
+    }
+
+    /// The constants approximate k-NN prices with under `opts::MEASURE_PRICED`: the direct rows (`prow_us`) and the
+    /// index path (`pkcl_us`, `pkcut_row_us`) as `measure_priced` times them, and a new group's setup divided by its
+    /// expected sharing (`grp_us / share`); the rest as they are. The threshold query and the exact planner's rule
+    /// (`rule`) never read it.
+    pub fn priced(&self) -> Measured {
+        Measured { row_us: self.prow_us, kcl_us: self.pkcl_us, kcut_row_us: self.pkcut_row_us, grp_us: self.grp_us / self.share.max(1.0), ..*self }
+    }
+
+    /// The constants approximate k-NN prices with under `opts::MEASURE_SHARE` (item 3's sharing alone): today's, with a
+    /// new group's setup divided by its expected sharing (`grp_us / share`).
+    pub fn shared(&self) -> Measured {
+        Measured { grp_us: self.grp_us / self.share.max(1.0), ..*self }
     }
 
     /// The constants as `name=value` lines.
@@ -193,7 +240,7 @@ impl Measured {
 
     /// The constants of `name=value` lines (as `to_kv` writes them), checked (`check`).
     pub fn from_kv(text: &str) -> Result<Measured, String> {
-        let mut v = [f64::NAN; 30];
+        let mut v = [f64::NAN; NCONST];
         for (i, k) in NAMES.iter().enumerate() {
             let x = text.lines().find_map(|l| l.strip_prefix(k).and_then(|r| r.strip_prefix('='))).ok_or_else(|| format!("no {k}"))?;
             v[i] = x.trim().parse::<f64>().map_err(|_| format!("{k}={x} is not a number"))?;
@@ -698,7 +745,8 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
     // spent, and the difference of a read of a few rows can be about 0)
     let rl = if xr.is_empty() { vec![0.0; 2] } else { fit_scaled(&xr, &trd, &vec![1.0; trd.len()]) };
     let xe = if xx.is_empty() { i.clone() } else { fit_rel(&xx, &tx) };
-    Some(Measured {
+    let (kcl_us, kcut_row_us) = (kn[0], [kn[1], kn[2], kn[3], kn[4]]);
+    let mut m = Measured {
         dir_us,
         row_us,
         cl_us: i[0],
@@ -707,17 +755,166 @@ fn measure_once(ix: &Index2) -> Option<Measured> {
         grp_us: med(&mut grp),
         sig_us: med(&mut sig),
         rot_us: med(&mut rot),
-        kcl_us: kn[0],
-        kcut_row_us: [kn[1], kn[2], kn[3], kn[4]],
+        kcl_us,
+        kcut_row_us,
         rcl_us: rl[0],
         rrow_us: rl[1],
+        prow_us: row_us,
+        pkcl_us: kcl_us,
+        pkcut_row_us: kcut_row_us,
+        share: 1.0,
         anc_us: med(&mut anc),
         seed_us: med(&mut seed),
         xcut_us: med(&mut xcut),
         xcl_us: xe[0],
         xcut_row_us: [xe[1], xe[2], xe[3], xe[4]],
         crow_us: med(&mut crow),
-    })
+    };
+    // the second set, after every read above (which it leaves as they were timed)
+    if kpath {
+        measure_priced(ix, &mut m);
+    }
+    Some(m)
+}
+
+/// The clusters a group's setup is shared by (`Measured::share`): over `T_SHARE` pseudo-queries (corpus rows spread
+/// over the index), unfiltered, the clusters approximate k-NN at `PSI` reads (k = 10, the switches off, the constants
+/// `m`) per group they fall in, sum |read| / sum |groups of read|; at least 1.
+///
+/// Why this and not a formula. A query reading m of K clusters spread over G groups of K / G would, were its clusters
+/// drawn at random, touch G (1 - (1 - 1 / G)^m) groups, sharing each by about 1 + m / (2 G) clusters when m is small
+/// against G: 1.05 on glove at 1,000 rows (K 1,184, G 237, m about 30), where the open-cost study found 2.3 to 2.6
+/// in place. The clusters a query reads are neighbours, and so are the clusters of a group (the groups are fitted on
+/// the centres), so they share groups far more than chance; the sharing is between that and K / G (5 on glove, 125 on
+/// LAION 1M). It depends on the index's groups (their clusters, how compact) and on how many clusters a query reads,
+/// both of which the reads themselves give. The clusters read stand for those opened: the sharing priced is that of a
+/// reader that opens what it reads, which is what the price is to let it do. Corpus rows read fewer clusters than
+/// out-of-distribution queries, so the share is, if anything, low (the setup priced high, as before).
+fn group_share(ix: &Index2, m: &Measured) -> f64 {
+    let Ok(ad) = Adaptive::new(ix, *m) else { return 1.0 };
+    let (mut read, mut groups) = (0usize, 0usize);
+    let mut seen = vec![false; ix.groups.len()];
+    for row in spread(ix.nrows, T_SHARE) {
+        let x: Vec<f64> = ix.full_row_f16(row).iter().map(|&h| f16_to_f32(h) as f64).collect();
+        let xn = x.iter().map(|v| v * v).sum::<f64>().sqrt();
+        if xn < 0.5 {
+            continue;
+        }
+        let q: Vec<f32> = x.iter().map(|v| (v / xn) as f32).collect();
+        let info = ad.knn_with(ix, &q, 10, None, PSI, Plan::default(), false).1;
+        seen.iter_mut().for_each(|s| *s = false);
+        for &ci in &info.read {
+            let g = ix.cl[ci as usize].g;
+            groups += !seen[g] as usize;
+            seen[g] = true;
+        }
+        read += info.read.len();
+    }
+    if groups == 0 { 1.0 } else { (read as f64 / groups as f64).max(1.0) }
+}
+
+/// The pseudo-queries `group_share` reads (corpus rows): at most about 1 ms each on a million rows.
+const T_SHARE: usize = 64;
+
+/// The second set of constants (`Measured::priced`, for approximate k-NN under `opts::MEASURE_PRICED`) on `m`, timed
+/// after `measure_once`'s reads so that those stay as they were:
+/// - why: `measure_once` reads each cluster six times a pseudo-query and share (three paths at two k-th bests), so all
+///   but the first read of a cluster find its rows in the caches, and the second k-th best (the 100th) is lower than
+///   any a k = 10 query meets. A query reads a cluster once, at the running k-th best of the clusters before it.
+/// - pseudo-queries: `T_QUERIES` x `SHARES.len()` corpus rows, each between two of `measure_once`'s (whose reads would
+///   have left their clusters' rows in the caches), query j under visible share j mod 4;
+/// - for each, the first 2 `T_CLUSTERS` clusters of the order k-NN starts in (mu + `ORDER_C` sigma), each met at the
+///   running k-th best (k = 10) of those before it. Each is read once, on one path, the paths alternating along the
+///   order (from a parity by query): on k-NN's index path as `measure_once` reads it (the level width at `PSI`, the
+///   coefficients from its sigma, no randomised level, its sorted range at that k-th best, its group set up
+///   beforehand), or directly; then read again, untimed, to move the running k-th best on. A cluster met before k
+///   items are held is left out (k-NN reads it directly whatever its prices);
+/// - the fits are `measure_once`'s: the index path's fixed cost and cost per row its range leaves (relative least
+///   squares) give `pkcl_us` and `pkcut_row_us`, the direct reads less `dir_us` per share `prow_us` (a share without a
+///   read, or whose fit is 0, keeps `row_us`; no read on the index path keeps `kcl_us` and `kcut_row_us`);
+/// - `share` from `group_share`.
+fn measure_priced(ix: &Index2, m: &mut Measured) {
+    let (n, k, nl) = (ix.n(), ix.k(), ix.meta.nl());
+    let Some(st) = ix.order.as_ref() else { return };
+    let plan = Plan::default();
+    let nq = T_QUERIES * SHARES.len();
+    let sets: Vec<Option<Vis2>> = SHARES.iter().map(|&s| {
+        (s > 1).then(|| {
+            let bm: RoaringBitmap = (0..ix.nrows).filter(|&r| ((r as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 32).is_multiple_of(s)).map(|r| ix.row_ent[r]).collect();
+            Vis2::new(ix, &bm)
+        })
+    }).collect();
+    let (mut xd, mut td, mut xk, mut tk) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut p = vec![0f32; st.r];
+    let cuts = ix.nukey.is_empty();
+    for j in 0..nq {
+        // halfway between two of measure_once's rows (spread over T_QUERIES), and between each other
+        let row = ((2 * j + 1) * ix.nrows / (2 * nq)).min(ix.nrows - 1);
+        let x: Vec<f64> = ix.full_row_f16(row).iter().map(|&h| f16_to_f32(h) as f64).collect();
+        let xn = x.iter().map(|v| v * v).sum::<f64>().sqrt();
+        if xn < 0.5 {
+            continue;
+        }
+        let q: Vec<f32> = x.iter().map(|v| (v / xn) as f32).collect();
+        let si = j % SHARES.len();
+        let vis = sets[si].as_ref();
+        let nv_of = |ci: usize| vis.map_or(ix.cl[ci].r1 - ix.cl[ci].r0, |v| v.cl_cnt[ci] as usize);
+        let pr = prep2(ix, &q);
+        let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
+        let mut order: Vec<(f64, usize)> = (0..k).filter(|&ci| nv_of(ci) > 0).map(|ci| (ix.qm(&pr.q64, ci) + ORDER_C * sigma_of(st, st.rest(ci), n, ci, &pr.q32, qq, &mut p), ci)).collect();
+        order.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        order.truncate(2 * T_CLUSTERS);
+        let first: Vec<usize> = order.iter().map(|x| x.1).collect();
+        if cuts {
+            pr.anc_among(ix, Some(&first[..T_CLUSTERS.min(first.len())]));
+        }
+        let mut gs: Vec<usize> = first.iter().map(|&ci| ix.cl[ci].g).collect();
+        gs.sort_unstable();
+        gs.dedup();
+        for &g in &gs {
+            get_gq2(ix, &pr, g, &mut Stats::new(nl));
+        }
+        let onehot = |x: f64| -> Vec<f64> { (0..SHARES.len()).map(|s| if s == si { x } else { 0.0 }).collect() };
+        let mut run = KnnReader::new(ix, &pr, vis, 10, plan, Stats::new(nl));
+        for (i, &ci) in first.iter().enumerate() {
+            let t = run.kth();
+            let nv = nv_of(ci);
+            if t > f64::NEG_INFINITY {
+                if (i + j) % 2 == 0 {
+                    td.push(timed_visit(KnnReader::new(ix, &pr, vis, 10, plan, Stats::new(nl)), ci, KnnPath::Direct, t).max(1e-3));
+                    xd.push(onehot(nv as f64));
+                } else {
+                    let cut = cuts.then(|| Cut2::new(ix, &pr, ci, t));
+                    let c = cut.map_or(nv, |x| range_rows(vis, x.range));
+                    if c > 0 {
+                        let mut r = KnnReader::new(ix, &pr, vis, 10, plan, Stats::new(nl)).with_width(PSI).lean();
+                        (r.coef, r.cut) = (Some(st.coefs_of(ci, n, &pr.q32)), cut);
+                        tk.push(timed_visit(r, ci, KnnPath::Index, t).max(1e-3));
+                        xk.push([vec![1.0], onehot(c as f64)].concat());
+                    }
+                }
+            }
+            run.visit(ci, KnnPath::Direct);
+        }
+    }
+    if !xd.is_empty() {
+        let r = fit_scaled(&xd, &td.iter().map(|&t| t - m.dir_us).collect::<Vec<_>>(), &td);
+        for s in 0..SHARES.len() {
+            if r[s] > 0.0 {
+                m.prow_us[s] = r[s];
+            }
+        }
+    }
+    if !xk.is_empty() {
+        let w = fit_rel(&xk, &tk);
+        m.pkcl_us = w[0];
+        for s in 0..SHARES.len() {
+            if xk.iter().any(|x| x[1 + s] > 0.0) {
+                m.pkcut_row_us[s] = w[1 + s];
+            }
+        }
+    }
+    m.share = group_share(ix, m);
 }
 
 /// The cost model's constants timed on `ix`, on the calling thread's pool (one thread in the bindings): `measure_once`,
@@ -743,7 +940,7 @@ pub fn measure(ix: &Index2) -> Result<Measured, String> {
 /// The cache of the measured constants in an index directory.
 pub const COMPUTE_CACHE: &str = "compute-constants.txt";
 /// The version of its key: changed when the timing or the key changes, so older caches are timed again.
-pub const COMPUTE_KEY_VERSION: u32 = 16;
+pub const COMPUTE_KEY_VERSION: u32 = 17;
 
 /// The key the measured constants are cached under: the key's version; the machine and CPU (`machine_and_cpu`) and the
 /// instruction set the library was built for; the library (`store::LIB_FINGERPRINT`); the index (its shape and its
@@ -857,6 +1054,17 @@ pub struct AdaptiveInfo {
     /// read through the randomised levels (`KnnReader::gated`)
     pub gated: usize,
     pub rand: usize,
+    /// the one-price stop (`knn_oneprice`): tau-hat, its Newton steps, the clusters in the read set, and the cycles
+    /// (`tick`) of the tau-hat solve and of the whole query
+    pub tau: f64,
+    pub tau_steps: usize,
+    pub cut: usize,
+    pub tau_cyc: u64,
+    pub query_cyc: u64,
+    /// approximate k-NN only: why today's stop answered rather than the one-price stop ("" when the stop ran, or for an
+    /// exact query): "no calibration", "too few queries" (fewer than `oneprice::MIN_QUERIES`), "empty calibration",
+    /// "visible set" (filtered queries keep today's stop), "switched off" (`opts::ONE_PRICE_OFF`)
+    pub fallback: &'static str,
 }
 
 /// A cluster's key in a max-heap, the lower cluster first among equal keys.
@@ -871,6 +1079,162 @@ impl PartialOrd for Key {
 impl Ord for Key {
     fn cmp(&self, o: &Self) -> std::cmp::Ordering {
         self.0.total_cmp(&o.0).then(self.1.cmp(&o.1))
+    }
+}
+
+/// The stream as it was: a max-heap of every key, heapified again at each re-key (`opts::HEAP_STREAM`, a timing arm
+/// only; the same order as `TopStream`).
+pub(crate) struct HeapStream {
+    h: BinaryHeap<Key>,
+    pub cyc: u64,
+}
+
+impl HeapStream {
+    pub(crate) fn new(ids: &[usize], f: impl Fn(usize) -> f64) -> HeapStream {
+        let t = tick();
+        let h = ids.iter().map(|&c| Key(f(c), Reverse(c))).collect();
+        HeapStream { h, cyc: tick() - t }
+    }
+    pub(crate) fn len(&self) -> usize {
+        self.h.len()
+    }
+    pub(crate) fn rekey(&mut self, f: impl Fn(usize) -> f64) {
+        let t = tick();
+        self.h = std::mem::take(&mut self.h).into_vec().into_iter().map(|Key(_, Reverse(c))| Key(f(c), Reverse(c))).collect();
+        self.cyc += tick() - t;
+    }
+    pub(crate) fn pop(&mut self) -> Option<usize> {
+        let t = tick();
+        let c = self.h.pop().map(|Key(_, Reverse(c))| c);
+        self.cyc += tick() - t;
+        c
+    }
+}
+
+/// Either stream (`opts::HEAP_STREAM` picks the heap).
+pub(crate) enum Stream {
+    Top(TopStream),
+    Heap(HeapStream),
+}
+
+impl Stream {
+    pub(crate) fn new(heap: bool, ids: &[usize], f: impl Fn(usize) -> f64) -> Stream {
+        if heap { Stream::Heap(HeapStream::new(ids, f)) } else { Stream::Top(TopStream::new(ids, f)) }
+    }
+    pub(crate) fn len(&self) -> usize {
+        match self { Stream::Top(s) => s.len(), Stream::Heap(s) => s.len() }
+    }
+    pub(crate) fn rekey(&mut self, f: impl Fn(usize) -> f64) {
+        match self { Stream::Top(s) => s.rekey(f), Stream::Heap(s) => s.rekey(f) }
+    }
+    #[inline]
+    pub(crate) fn pop(&mut self) -> Option<usize> {
+        match self { Stream::Top(s) => s.pop(), Stream::Heap(s) => s.pop() }
+    }
+    pub(crate) fn cyc(&self) -> u64 {
+        match self { Stream::Top(s) => s.cyc, Stream::Heap(s) => s.cyc }
+    }
+}
+
+/// The k-NN stream: clusters given out in decreasing `Key` order (the lower cluster first among equal values), the
+/// order a max-heap of their keys pops them in, without comparing all K keys. The keys are spread by value into
+/// about K / 2 buckets of equal width, the top bucket first (one counting sort, no comparison); a bucket is sorted when
+/// the stream reaches it. The bucket of a key is a monotone function of its value (a subtraction, a product by a
+/// positive scale and a floor, each monotone in floating point), and equal values share a bucket, so the order given
+/// out is exactly the heap's. With a key that is not finite the stream falls back to sorting every key. A re-key
+/// (`rekey`) recomputes the keys of every cluster not yet given out and spreads them again. `cyc` holds the cycles of
+/// the build, the bucket sorts and the re-keys (`tick`).
+pub(crate) struct TopStream {
+    /// the clusters not yet spread out of: (key, cluster) in bucket order from `start[b]` on
+    ent: Vec<(f64, usize)>,
+    /// bucket starts into `ent` (one more than the buckets)
+    start: Vec<u32>,
+    /// the next bucket
+    b: usize,
+    /// the bucket being given out, ascending: the next cluster is the last
+    buf: Vec<Key>,
+    pub cyc: u64,
+}
+
+impl TopStream {
+    pub(crate) fn new(ids: &[usize], f: impl Fn(usize) -> f64) -> TopStream {
+        let t = tick();
+        let mut s = TopStream { ent: Vec::new(), start: Vec::new(), b: 0, buf: Vec::new(), cyc: 0 };
+        let kv: Vec<(f64, usize)> = ids.iter().map(|&c| (f(c), c)).collect();
+        s.spread(kv);
+        s.cyc = tick() - t;
+        s
+    }
+
+    /// `kv` spread into buckets, top first.
+    fn spread(&mut self, kv: Vec<(f64, usize)>) {
+        let n = kv.len();
+        self.b = 0;
+        self.buf.clear();
+        let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+        let mut finite = true;
+        for &(v, _) in &kv {
+            lo = lo.min(v);
+            hi = hi.max(v);
+            finite &= v.is_finite();
+        }
+        let nb = (n / 2).max(1);
+        if !finite || n < 2 || !(hi > lo) || !((hi - lo) * (nb as f64)).is_finite() {
+            // one bucket: sorted when first reached
+            self.ent = kv;
+            self.start = vec![0, n as u32];
+            return;
+        }
+        let scale = (nb as f64) / (hi - lo);
+        let bucket = |v: f64| (((hi - v) * scale) as usize).min(nb - 1);
+        let bks: Vec<u32> = kv.iter().map(|&(v, _)| bucket(v) as u32).collect();
+        let mut cnt = vec![0u32; nb + 1];
+        for &bk in &bks {
+            cnt[bk as usize + 1] += 1;
+        }
+        for i in 0..nb {
+            cnt[i + 1] += cnt[i];
+        }
+        let mut pos = cnt.clone();
+        let mut ent = vec![(0f64, 0usize); n];
+        for (&e, &bk) in kv.iter().zip(&bks) {
+            ent[pos[bk as usize] as usize] = e;
+            pos[bk as usize] += 1;
+        }
+        self.ent = ent;
+        self.start = cnt;
+    }
+
+    /// The clusters not yet given out.
+    pub(crate) fn len(&self) -> usize {
+        self.buf.len() + self.ent.len() - self.start[self.b] as usize
+    }
+
+    /// Every remaining cluster's key recomputed by `f`.
+    pub(crate) fn rekey(&mut self, f: impl Fn(usize) -> f64) {
+        let t = tick();
+        let from = self.start[self.b] as usize;
+        let kv: Vec<(f64, usize)> = self.buf.iter().map(|&Key(_, Reverse(c))| c).chain(self.ent[from..].iter().map(|&(_, c)| c)).map(|c| (f(c), c)).collect();
+        self.spread(kv);
+        self.cyc += tick() - t;
+    }
+
+    /// The next cluster, None when none is left.
+    pub(crate) fn pop(&mut self) -> Option<usize> {
+        while self.buf.is_empty() {
+            if self.b + 1 >= self.start.len() {
+                return None;
+            }
+            let (a, z) = (self.start[self.b] as usize, self.start[self.b + 1] as usize);
+            self.b += 1;
+            if z > a {
+                let t = tick();
+                self.buf.extend(self.ent[a..z].iter().map(|&(v, c)| Key(v, Reverse(c))));
+                self.buf.sort_unstable();
+                self.cyc += tick() - t;
+            }
+        }
+        self.buf.pop().map(|Key(_, Reverse(c))| c)
     }
 }
 
@@ -891,9 +1255,23 @@ fn dial_of(inv_c: &[f64], ndl: usize, psi: f64) -> Vec<f32> {
     (0..ndl).map(|_| 1.0).chain(inv_c.iter().map(|&r| if psi.is_finite() { (psi * r).min(1.0) as f32 } else { 1.0 })).collect()
 }
 
+/// Which constants approximate k-NN prices its paths with: today's (`Adaptive::m`), item 3's (`opts::MEASURE_PRICED`,
+/// `Measured::priced`), or item 3's sharing alone (`opts::MEASURE_SHARE`, `Measured::shared`). The last two keep
+/// today's first `Z_DIRECT` direct reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pricing {
+    Today,
+    Priced,
+    Shared,
+}
+
 /// The approximate queries' state for one index.
 pub struct Adaptive {
     pub m: Measured,
+    /// `m.priced()`: k-NN's constants under `opts::MEASURE_PRICED`
+    pub mp: Measured,
+    /// `m.shared()`: k-NN's constants under `opts::MEASURE_SHARE`
+    pub ms: Measured,
     /// the int8 centres
     centres: Approx,
     st: std::sync::Arc<super::order::OrderState>,
@@ -909,6 +1287,11 @@ pub struct Adaptive {
     /// enter them (`KnnReader::gated`), at psi / c of its half-width, at most the certified width
     inv_c: Vec<f64>,
     ndl: usize,
+    /// the one-price stop's base settings (`knn_oneprice`; a calibration starts from them)
+    pub op: super::oneprice::OnePrice,
+    /// the index's one-price calibration, if one is stored and loaded: approximate k-NN without a visible set runs the
+    /// stop by it when it is usable (`Calibration::usable`), else today's stop
+    pub cal: Option<super::oneprice::Calibration>,
 }
 
 /// Per cluster, the path a threshold query reads it on and its cost, as k-NN prices it: the index path at the rows
@@ -927,8 +1310,9 @@ impl<'a> Charges<'a> {
         Charges { m, ix, pr, vis, gset: vec![false; ix.groups.len()] }
     }
 
-    /// The path for cluster ci, `nv` of its rows visible, at threshold t, its cost, and whether it sets up a group.
-    fn choose(&mut self, ci: usize, nv: usize, t: f64) -> (KnnPath, f64, bool) {
+    /// The path for cluster ci, `nv` of its rows visible, at threshold t, its cost, whether it sets up a group, and on
+    /// the index path the centre score and sorted range found here (none on a norm-sorted index), which the read takes.
+    fn choose(&mut self, ci: usize, nv: usize, t: f64) -> (KnnPath, f64, bool, Option<Cut2>) {
         let (m, ix, pr) = (self.m, self.ix, self.pr);
         let rows = ix.cl[ci].r1 - ix.cl[ci].r0;
         let g = ix.cl[ci].g;
@@ -936,16 +1320,17 @@ impl<'a> Charges<'a> {
         let grp = if gnew { m.grp_us + m.rot_us } else { 0.0 };
         let dir = m.direct(nv, rows);
         if dir <= m.cut_us + m.cl_us + grp {
-            return (KnnPath::Direct, dir, false);
+            return (KnnPath::Direct, dir, false, None);
         }
         // the rows the sorted range leaves (every one on a norm-sorted index, whose ranges need the group set up)
-        let c = if ix.nukey.is_empty() { cut_rows(ix, pr, self.vis, ci, pr.qm(ix, ci), t) } else { nv };
+        let cut = ix.nukey.is_empty().then(|| Cut2::new(ix, pr, ci, t));
+        let c = cut.map_or(nv, |x| range_rows(self.vis, x.range));
         let idx = m.index(c, nv, rows) + if c > 0 { grp } else { 0.0 };
         if idx < dir {
             self.gset[g] |= c > 0;
-            (KnnPath::Index, idx, gnew && c > 0)
+            (KnnPath::Index, idx, gnew && c > 0, cut)
         } else {
-            (KnnPath::Direct, dir, false)
+            (KnnPath::Direct, dir, false, None)
         }
     }
 }
@@ -968,7 +1353,7 @@ impl Adaptive {
         let low = (0..ix.k()).map(|c| st.lam[c * r..(c + 1) * r].iter().fold(rest[c], |a, &l| a.min(l as f64)) * (1.0 - 1e-9)).collect();
         let sizes: Vec<usize> = ix.cl.iter().map(|c| c.r1 - c.r0).collect();
         let pooled = super::order::Pooled::new(&st, &sizes, ix.n());
-        Ok(Adaptive { m, centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c: inv_c_of(ix), ndl: ix.meta.ndl() })
+        Ok(Adaptive { m, mp: m.priced(), ms: m.shared(), centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c: inv_c_of(ix), ndl: ix.meta.ndl(), op: Default::default(), cal: None })
     }
 
     /// Each level's factor on its half-width for a query at psi (`Prep2::dial`): 1 at a deterministic level (k-NN sets
@@ -979,13 +1364,26 @@ impl Adaptive {
     }
 
     /// sigma_c(q) of cluster ci from its stored directions (`p` scratch of r values), the query's f32 values and |q|^2.
-    fn sigma(&self, ix: &Index2, ci: usize, q32: &[f32], qq: f64, p: &mut [f32]) -> f64 {
+    pub(crate) fn sigma(&self, ix: &Index2, ci: usize, q32: &[f32], qq: f64, p: &mut [f32]) -> f64 {
         sigma_of(&self.st, self.rest[ci], ix.n(), ci, q32, qq, p)
     }
 
     /// The upper bound of cluster ci's key (sigma <= sqrt(top |q|^2)).
     fn bound(&self, ci: usize, qm: &[f64], psi: f64, qq: f64) -> f64 {
         qm[ci] + psi * (self.top[ci] * qq).sqrt()
+    }
+
+    /// Read-only export for offline studies (no query reads it): every cluster's centre score mu_c (the int8 centres)
+    /// and sigma_c(q) (its stored directions and rest), computed as approximate k-NN computes them, on the scaled
+    /// query (`Prep2::unit`), then scaled back to the query's own units.
+    pub fn centre_spreads(&self, ix: &Index2, q: &[f32]) -> (Vec<f64>, Vec<f64>) {
+        let pr = prep2(ix, q).unit();
+        let s = 2f64.powi(pr.sh);
+        let qm = self.centres.centre_scores(ix, &pr.q32);
+        let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
+        let mut p = vec![0f32; self.st.r];
+        let sg = (0..ix.k()).map(|ci| self.sigma(ix, ci, &pr.q32, qq, &mut p) * s).collect();
+        (qm.iter().map(|&x| x * s).collect(), sg)
     }
 
     /// Every cluster's key mu + psi sigma for the query `q` (for tests).
@@ -1047,12 +1445,57 @@ impl Adaptive {
     /// setup's cost); on the index path, its gate decides whether the rows the deterministic levels leave pass through
     /// the randomised levels (`KnnReader::gated`). Returns k items whenever
     /// k are visible. `plan` is the index path's and the exact query's.
+    ///
+    /// Under the runtime switch `opts::MEASURE_PRICED` (read once a query) the paths are priced by `Measured::priced`
+    /// (the reads timed as a query meets the clusters, a new group's setup divided by its expected sharing), except that
+    /// the first `Z_DIRECT` window clusters today's prices read directly are still read directly, so that the order and
+    /// the stop have their moments (delta, rho) from the rows they had before.
+    ///
+    /// Where the index holds a usable one-price calibration (`cal`, `oneprice::Calibration::usable`), a query without
+    /// a visible set and with a finite psi runs the one-price stop instead (`knn_oneprice_op` at `Calibration::op_for`),
+    /// psi then being its dial gamma (`Calibration::dial` gives the gamma of a target recall). Otherwise today's stop
+    /// answers and the info's `fallback` says why: no calibration, too few example queries, a visible set (the stop is
+    /// untested under filters), or the runtime switch `opts::ONE_PRICE_OFF` (for timing both on one index).
     pub fn knn(&self, ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, psi: f64, plan: Plan) -> (KnnOut2, AdaptiveInfo) {
+        let o = opts::get();
+        let why = if !psi.is_finite() {
+            ""
+        } else if o & opts::ONE_PRICE_OFF != 0 {
+            "switched off"
+        } else if vis.is_some() {
+            "visible set"
+        } else {
+            match &self.cal {
+                None => "no calibration",
+                Some(c) => match c.usable() {
+                    Ok(()) => return self.knn_oneprice_op(ix, q, kk, psi, plan, o & opts::MEASURE_PRICED != 0, &c.op_for(psi)),
+                    Err(e) => e,
+                },
+            }
+        };
+        let mode = if o & opts::MEASURE_SHARE != 0 { Pricing::Shared } else if o & opts::MEASURE_PRICED != 0 { Pricing::Priced } else { Pricing::Today };
+        let (out, mut info) = self.knn_by(ix, q, kk, vis, psi, plan, mode);
+        info.fallback = why;
+        (out, info)
+    }
+
+    /// `knn` with the switch `opts::MEASURE_PRICED` given (`priced`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn knn_with(&self, ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, psi: f64, plan: Plan, priced: bool) -> (KnnOut2, AdaptiveInfo) {
+        self.knn_by(ix, q, kk, vis, psi, plan, if priced { Pricing::Priced } else { Pricing::Today })
+    }
+
+    /// `knn` priced by `mode`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn knn_by(&self, ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, psi: f64, plan: Plan, mode: Pricing) -> (KnnOut2, AdaptiveInfo) {
         assert!(kk > 0, "approximate k-NN needs k of at least 1");
         assert!(psi >= 0.0, "psi is at least 0 (infinity is the exact query), not {psi}");
         let tm = Timer::new();
         let t0 = tick();
-        let (k, nl, m) = (ix.k(), ix.meta.nl(), &self.m);
+        let priced = mode != Pricing::Today;
+        let (k, nl, m) = (ix.k(), ix.meta.nl(), match mode { Pricing::Today => &self.m, Pricing::Priced => &self.mp, Pricing::Shared => &self.ms });
+        // under the switch, the window clusters read directly so far (their rows' moments taken), against Z_DIRECT
+        let mut zdirect = 0usize;
         let rows_of = |ci: usize| ix.cl[ci].r1 - ix.cl[ci].r0;
         let nv_of = |ci: usize| vis.map_or(rows_of(ci), |v| v.cl_cnt[ci] as usize);
         let live: Vec<usize> = (0..k).filter(|&ci| nv_of(ci) > 0).collect();
@@ -1088,6 +1531,7 @@ impl Adaptive {
         let tc = tick();
         let qm = self.centres.centre_scores(ix, &pr.q32);
         st.cyc[P_PLAN] += tick() - tc;
+        st.cyc2[Q_NCENTRES] += k as u64;
         let ts = tick();
         let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
         let mut p = vec![0f32; self.st.r];
@@ -1101,8 +1545,9 @@ impl Adaptive {
         // the stream by mu + lambda rad s, s the pooled covariance's share along the query, and the window of priced
         // clusters with their sigmas; the order key mu + lambda sigma, the stop key mu + (delta + psi rho) sigma
         let s = self.stream_scale(&pr.q32, &mut p);
-        let stream_key = |ci: usize, lam: f64| Key(qm[ci] + lam * self.st.rad[ci] * s, Reverse(ci));
-        let mut stream: BinaryHeap<Key> = live.iter().map(|&ci| stream_key(ci, lam)).collect();
+        let stream_key = |ci: usize, lam: f64| qm[ci] + lam * self.st.rad[ci] * s;
+        let mut stream = Stream::new(opts::get() & opts::HEAP_STREAM != 0, &live, |ci| stream_key(ci, lam));
+        st.cyc2[Q_NSTREAM] += live.len() as u64;
         let mut window: Vec<(usize, f64)> = Vec::with_capacity(LOOKAHEAD);
         let stop_key = |w: &[(usize, f64)], delta: f64, rho: f64| w.iter().map(|&(ci, sg)| qm[ci] + (delta + psi * rho) * sg).fold(f64::NEG_INFINITY, f64::max);
         st.cyc[P_ORDER] += tick() - ts;
@@ -1130,9 +1575,10 @@ impl Adaptive {
                     rho = (zss / zn - delta * delta).max(0.0).sqrt();
                     lam = delta + ORDER_C * rho;
                     if zn >= 2.0 * zn_stream && lam != lam_stream {
-                        // the stream re-keyed at the new lambda (a heapify of the clusters left in it)
+                        // the stream re-keyed at the new lambda (every cluster left in it)
                         (lam_stream, zn_stream) = (lam, zn);
-                        stream = stream.into_vec().into_iter().map(|Key(_, Reverse(c))| stream_key(c, lam)).collect();
+                        rd.st.cyc2[Q_NSTREAM] += stream.len() as u64;
+                        stream.rekey(|c| stream_key(c, lam));
                         info.rekeys += 1;
                     }
                 }
@@ -1142,7 +1588,7 @@ impl Adaptive {
                 break;
             }
             while window.len() < LOOKAHEAD {
-                let Some(Key(_, Reverse(ci))) = stream.pop() else { break };
+                let Some(ci) = stream.pop() else { break };
                 // a cluster of at most r visible rows (a sigma would cost about as much as reading it) takes no sigma, no
                 // window slot and no pricing: it goes straight into the direct batch, in stream order, unless its stop
                 // key with the stream's spread is below the k-th best
@@ -1190,6 +1636,8 @@ impl Adaptive {
             let mut cut = None;
             // the index path, unless it cannot be cheaper: at the rows the sorted range at the running k-th best
             // leaves (every visible row before k items are held), and whether it needs its group set up
+            // (the index path's price under constants m: the rows it reads, and whether its sorted range is found)
+            let mut ranged = None;
             let (index0, need) = if direct <= m.cut_us + m.kcl_us {
                 (f64::INFINITY, false)
             } else if kth > f64::NEG_INFINITY && ix.nukey.is_empty() {
@@ -1202,12 +1650,26 @@ impl Adaptive {
                 let x = Cut2::new(ix, &pr, ci, kth);
                 let c = range_rows(vis, x.range);
                 cut = Some(x);
+                ranged = Some((c, true));
                 (m.kindex(c, nv, rows), c > 0 && new_group(g))
             } else {
+                ranged = Some((nv, false));
                 (m.kindex(nv, nv, rows) - m.cut_us, new_group(g))
             };
             let save = direct - index0;
-            let take = save > 0.0 && (!need || lost[g] + save >= m.grp_us);
+            let mut take = save > 0.0 && (!need || lost[g] + save >= m.grp_us);
+            if priced && take && zdirect < Z_DIRECT {
+                // under the switch, a cluster today's prices read directly while fewer than Z_DIRECT window clusters
+                // have been is still read directly: its rows are the moments' (the group's forgone savings as this
+                // reader keeps them)
+                let (m0, d0) = (&self.m, self.m.direct(nv, rows));
+                let i0 = match ranged {
+                    _ if d0 <= m0.cut_us + m0.kcl_us => f64::INFINITY,
+                    Some((c, true)) => m0.kindex(c, nv, rows),
+                    _ => m0.kindex(nv, nv, rows) - m0.cut_us,
+                };
+                take = d0 - i0 > 0.0 && (!need || lost[g] + d0 - i0 >= m0.grp_us);
+            }
             if need && save > 0.0 && !take {
                 lost[g] += save;
             }
@@ -1232,6 +1694,7 @@ impl Adaptive {
             rd.st.cyc[P_CHOICE] += tick() - tch;
             // a cluster of the window read directly gives its rows' moments once they are scored
             if path == KnnPath::Direct {
+                zdirect += 1;
                 rd.visit_z(ci, qm[ci], sg);
             } else {
                 rd.coef = coef;
@@ -1248,10 +1711,461 @@ impl Adaptive {
         rd.st.cyc[C_INDEX] += info.index as u64;
         rd.st.cyc[C_GROUPS] += info.groups as u64;
         rd.st.cyc[C_VISITED] += info.read.len() as u64;
+        rd.st.cyc2[Q_STREAM] += stream.cyc();
         info.path = "probe";
         info.cost = info.direct_cost + info.index_cost + info.sigma_cost;
         let (ents, st) = rd.finish();
         (out(ents.into_iter().map(|(v, e)| (pr.from_w(v), e)).collect(), st), info)
+    }
+
+    /// The one-price stop's decision before any row is read, for the scaled query `pr` (`Prep2::unit`) with centre
+    /// scores `qm`, at expected rows `kappa` k above tau-hat (`op` its other settings): the clusters priced first,
+    /// the `op.m` of largest mu + 4 rad s (s the stream's scale, `stream_scale`; rad s is a cluster's spread were it
+    /// shaped as the clusters are on average), each with its sigma and coefficients; tau-hat over them
+    /// (`oneprice::tau_newton` from the k-th best mu + 4 sigma among them, to convergence); and rho, the geometric
+    /// mean of sigma / (rad s) over them, which scales the cheap spread of the clusters not priced.
+    /// Returns (priced clusters (cluster, sigma, coefficients), tau, its steps, rho, s, the solve's cycles).
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn oneprice_plan(&self, ix: &Index2, pr: &Prep2, qm: &[f64], kk: usize, kappa: f64, op: &super::oneprice::OnePrice, p: &mut [f32])
+                     -> (Vec<(usize, f64, [f32; order::R_MAX])>, f64, usize, f64, f64, u64) {
+        self.oneprice_plan_cyc(ix, pr, qm, kk, kappa, op, p, &mut [0; 2])
+    }
+
+    /// `oneprice_plan`, adding to `cyc` the cycles (`tick`) of the selection over every cluster and of the sigmas.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn oneprice_plan_cyc(&self, ix: &Index2, pr: &Prep2, qm: &[f64], kk: usize, kappa: f64, op: &super::oneprice::OnePrice, p: &mut [f32],
+                     cyc: &mut [u64; 2]) -> (Vec<(usize, f64, [f32; order::R_MAX])>, f64, usize, f64, f64, u64) {
+        let k = ix.k();
+        let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
+        let s = self.stream_scale(&pr.q32, p);
+        let rad = &self.st.rad;
+        let key4 = |c: usize| qm[c] + 4.0 * rad[c] * s;
+        let ts = tick();
+        let mut idx: Vec<usize> = (0..k).filter(|&c| ix.cl[c].r1 > ix.cl[c].r0).collect();
+        let mm = op.m.min(idx.len());
+        if mm < idx.len() {
+            idx.select_nth_unstable_by(mm, |&a, &b| key4(b).total_cmp(&key4(a)).then(a.cmp(&b)));
+        }
+        idx.truncate(mm);
+        idx.sort_unstable();
+        cyc[0] += tick() - ts;
+        let ts = tick();
+        let mut pri = Vec::with_capacity(mm);
+        let mut lr = (0f64, 0usize);
+        for &c in &idx {
+            let sg = self.sigma(ix, c, &pr.q32, qq, p);
+            if sg > 0.0 && rad[c] * s > 0.0 {
+                lr = (lr.0 + (sg / (rad[c] * s)).ln(), lr.1 + 1);
+            }
+            pri.push((c, sg, self.st.coefs(c, &p[..self.st.r])));
+        }
+        let rho = if lr.1 > 0 { (lr.0 / lr.1 as f64).exp() } else { 1.0 };
+        cyc[1] += tick() - ts;
+        let tt = tick();
+        // the sum over the priced clusters of positive sigma (a cluster of zero spread holds rows all at mu: a step,
+        // not a normal tail; it is read when mu >= tau, as zeta = -inf or +inf says)
+        let (mut mu, mut sg, mut n) = (Vec::with_capacity(mm), Vec::with_capacity(mm), Vec::with_capacity(mm));
+        for &(c, g, _) in &pri {
+            if g > 0.0 {
+                mu.push(qm[c]);
+                sg.push(g);
+                n.push((ix.cl[c].r1 - ix.cl[c].r0) as f64);
+            }
+        }
+        let (tau, steps) = if mu.is_empty() {
+            (f64::NEG_INFINITY, 0)
+        } else {
+            let mut u: Vec<f64> = mu.iter().zip(&sg).map(|(&m, &g)| m + 4.0 * g).collect();
+            let j = kk.min(u.len()) - 1;
+            let t0 = *u.select_nth_unstable_by(j, |a, b| b.total_cmp(a)).1;
+            super::oneprice::tau_newton(&mu, &sg, &n, kappa * kk as f64, t0, 60)
+        };
+        (pri, tau, steps, rho, s, tick() - tt)
+    }
+
+    /// Approximate k-NN by the one-price stop (handover item 4; `knn` routes here, at the calibration's settings, for
+    /// queries without a visible set when the index holds a usable calibration): every cluster is decided before any row is read. The `op.m` clusters of largest
+    /// mu + 4 rad s are priced (sigma) and give tau-hat (`oneprice_plan`, kappa `op.kappa`); every other cluster with
+    /// mu + gamma f rho rad s >= tau (f = `op.f`: a margin on the cheap spread) is priced too; the read set is every
+    /// priced cluster with zeta = (tau - mu) / sigma <= gamma, read in increasing zeta, all of it (no stop once reading
+    /// starts). Should its rows be fewer than k, the clusters of largest mu + 4 rad s are added until they are not, so k
+    /// items are returned whenever k are visible. Each cluster is read directly or on the index path as today's reader
+    /// chooses (the measured constants; `priced`: `opts::MEASURE_PRICED`'s), the index path's level widths and
+    /// randomised levels at `op.width(gamma)`. `gamma` is the query's dial (the psi argument of `knn`), any finite number;
+    /// larger reads more. Tested at k = 10 only (the calibration and the replay); other k run the same rule.
+    pub fn knn_oneprice(&self, ix: &Index2, q: &[f32], kk: usize, gamma: f64, plan: Plan, priced: bool) -> (KnnOut2, AdaptiveInfo) {
+        self.knn_oneprice_op(ix, q, kk, gamma, plan, priced, &self.op)
+    }
+
+    /// `knn_oneprice` with the settings `op` (the calibration's refinement runs each kappa without changing `self.op`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn knn_oneprice_op(&self, ix: &Index2, q: &[f32], kk: usize, gamma: f64, plan: Plan, priced: bool, op: &super::oneprice::OnePrice) -> (KnnOut2, AdaptiveInfo) {
+        assert!(kk > 0, "approximate k-NN needs k of at least 1");
+        assert!(gamma.is_finite(), "the one-price dial gamma is a finite number, not {gamma}");
+        let tm = Timer::new();
+        let t0 = tick();
+        let (k, nl, m, op) = (ix.k(), ix.meta.nl(), if priced { &self.mp } else { &self.m }, *op);
+        let rows_of = |ci: usize| ix.cl[ci].r1 - ix.cl[ci].r0;
+        let mut info = AdaptiveInfo::default();
+        let out = |ents: Vec<(f64, u32)>, mut st: Stats| {
+            st.cyc[P_QUERY] += tick() - t0;
+            KnnOut2 { ents, st, t_seed: 0.0, t_sweep: tm.ms(), t_sel: 0.0, npow: ix.meta.npow }
+        };
+        let nall: usize = (0..k).map(rows_of).sum();
+        if nall == 0 {
+            info.path = "empty";
+            return (out(Vec::new(), Stats::new(nl)), info);
+        }
+        let pr = prep2(ix, q);
+        let mut st = Stats::new(nl);
+        if nall <= kk {
+            info.path = "scan";
+            st.full_reads += nall as u64;
+            st.touched += nall as u64;
+            return (out(scan_knn(ix, &pr.q16, &pr.q32, pr.qn, kk, None), st), info);
+        }
+        let mut pr = pr.unit();
+        let wpsi = op.width(gamma);
+        pr.dial = self.dial(wpsi);
+        let tc = tick();
+        let qm = self.centres.centre_scores(ix, &pr.q32);
+        st.cyc[P_PLAN] += tick() - tc;
+        let ts = tick();
+        let mut p = vec![0f32; self.st.r];
+        // the K-bound work (the selection, the screen's comparisons) and the sigmas, timed apart (`Q_STREAM`, `Q_SIGMA`)
+        let mut pc = [0u64; 2];
+        let (mut pri, tau, steps, rho, s, tau_cyc) = self.oneprice_plan_cyc(ix, &pr, &qm, kk, op.kappa, &op, &mut p, &mut pc);
+        let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
+        // the screen: every cluster not priced whose cheap spread, scaled and with the margin, could put it in the cut
+        let tsc = tick();
+        let mut sgc = 0;
+        let mut is_pri = vec![false; k];
+        pri.iter().for_each(|x| is_pri[x.0] = true);
+        let gf = gamma * op.f * rho * s;
+        for c in 0..k {
+            if !is_pri[c] && rows_of(c) > 0 && qm[c] + gf * self.st.rad[c] >= tau {
+                let t1 = tick();
+                let sg = self.sigma(ix, c, &pr.q32, qq, &mut p);
+                pri.push((c, sg, self.st.coefs(c, &p[..self.st.r])));
+                is_pri[c] = true;
+                sgc += tick() - t1;
+            }
+        }
+        st.cyc2[Q_STREAM] += pc[0] + (tick() - tsc - sgc);
+        st.cyc2[Q_SIGMA] += pc[1] + sgc;
+        st.cyc2[Q_NCENTRES] += k as u64;
+        st.cyc2[Q_NSTREAM] += 2 * k as u64;
+        info.spreads = pri.len();
+        info.sigma_cost = pri.len() as f64 * m.sig_us;
+        // the cut, in increasing zeta (the lower cluster first among equal values)
+        let zeta = |c: usize, sg: f64| if sg > 0.0 { (tau - qm[c]) / sg } else if qm[c] >= tau { f64::NEG_INFINITY } else { f64::INFINITY };
+        let mut cut: Vec<(f64, usize, Option<[f32; order::R_MAX]>)> = pri.iter().filter(|&&(c, sg, _)| zeta(c, sg) <= gamma).map(|&(c, sg, a)| (zeta(c, sg), c, Some(a))).collect();
+        cut.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        info.cut = cut.len();
+        // at least k rows
+        let mut have: usize = cut.iter().map(|x| rows_of(x.1)).sum();
+        if have < kk {
+            let mut inc = vec![false; k];
+            cut.iter().for_each(|x| inc[x.1] = true);
+            let mut rest: Vec<usize> = (0..k).filter(|&c| !inc[c] && rows_of(c) > 0).collect();
+            rest.sort_by(|&a, &b| (qm[b] + 4.0 * self.st.rad[b] * s).total_cmp(&(qm[a] + 4.0 * self.st.rad[a] * s)).then(a.cmp(&b)));
+            for c in rest {
+                if have >= kk {
+                    break;
+                }
+                have += rows_of(c);
+                cut.push((f64::INFINITY, c, None));
+            }
+        }
+        st.cyc[P_ORDER] += tick() - ts;
+        let mut anchored = !ix.nukey.is_empty();
+        let new_group = |g: usize| pr.gq[g].get().is_none();
+        let mut lost = vec![0f64; ix.groups.len()];
+        let mut rd = KnnReader::new(ix, &pr, None, kk, plan, st).with_width(wpsi).gated(m);
+        for &(_, ci, coef) in &cut {
+            let tch = tick();
+            let kth = rd.kth();
+            let (nv, rows, g) = (rows_of(ci), rows_of(ci), ix.cl[ci].g);
+            let direct = m.direct(nv, rows);
+            let mut xcut = None;
+            // the index path's price as `knn_with` finds it
+            let (index0, need) = if direct <= m.cut_us + m.kcl_us {
+                (f64::INFINITY, false)
+            } else if kth > f64::NEG_INFINITY && ix.nukey.is_empty() {
+                if !anchored {
+                    let among: Vec<usize> = info.read.iter().map(|&c| c as usize).collect();
+                    pr.anc_among(ix, Some(&among));
+                    anchored = true;
+                }
+                let x = Cut2::new(ix, &pr, ci, kth);
+                let c = range_rows(None, x.range);
+                xcut = Some(x);
+                (m.kindex(c, nv, rows), c > 0 && new_group(g))
+            } else {
+                (m.kindex(nv, nv, rows) - m.cut_us, new_group(g))
+            };
+            let save = direct - index0;
+            let take = save > 0.0 && (!need || lost[g] + save >= m.grp_us);
+            if need && save > 0.0 && !take {
+                lost[g] += save;
+            }
+            let index = index0 + if need { m.grp_us } else { 0.0 };
+            info.read.push(ci as u32);
+            if take {
+                info.index += 1;
+                info.index_cost += index;
+                if !anchored {
+                    let among: Vec<usize> = info.read.iter().map(|&c| c as usize).collect();
+                    pr.anc_among(ix, Some(&among));
+                    anchored = true;
+                }
+                info.groups += new_group(g) as usize;
+                rd.st.cyc[P_CHOICE] += tick() - tch;
+                rd.coef = coef;
+                rd.cut = xcut;
+                rd.visit(ci, KnnPath::Index);
+            } else {
+                info.direct += 1;
+                info.direct_cost += direct;
+                rd.st.cyc[P_CHOICE] += tick() - tch;
+                rd.visit(ci, KnnPath::Direct);
+            }
+        }
+        (info.gated, info.rand) = (rd.gated_cl, rd.rand_cl);
+        rd.st.cyc[C_SPREADS] += (info.spreads * self.st.r) as u64;
+        rd.st.cyc[C_DIRECT] += info.direct as u64;
+        rd.st.cyc[C_INDEX] += info.index as u64;
+        rd.st.cyc[C_GROUPS] += info.groups as u64;
+        rd.st.cyc[C_VISITED] += info.read.len() as u64;
+        info.path = "oneprice";
+        info.rho = rho;
+        (info.tau, info.tau_steps, info.tau_cyc) = (pr.from_w(tau), steps, tau_cyc);
+        info.cost = info.direct_cost + info.index_cost + info.sigma_cost;
+        let (ents, st) = rd.finish();
+        info.query_cyc = tick() - t0;
+        (out(ents.into_iter().map(|(v, e)| (pr.from_w(v), e)).collect(), st), info)
+    }
+
+    /// The one-price stop's calibration (handover item 4, risk 3): for training queries `qs` (each of the index's
+    /// dimension) with their true k nearest entity ids `truth` (at least k each; `None`: found here by the exact
+    /// query, `knn2`), and each rule of kappa in `oneprice::KAPPAS`, m in `MS` and f in `FS` (this `op`'s widths), the
+    /// least gamma at which the reader's own rule (`oneprice_plan` and the screen of `knn_oneprice`) reads each cluster
+    /// and the least at which it computes its sigma, every cluster's sigma known (a calibration may spend what a query
+    /// may not); per target recall, for each rule the least gamma whose idealised mean recall (true neighbours in the
+    /// clusters read) reaches it, and one rule for all targets, of least modelled cost summed over them (each target's
+    /// cost relative to the least there): each cluster read at the index path's fixed
+    /// cost plus its rows at a per-row cost halfway between the direct read's and the index path's, plus the sigmas at the
+    /// measured `sig_us`. (Choosing the fewest sigmas within 3% of the fewest rows, the previous rule, took f 1.3 and 284
+    /// sigmas a query for LAION text at 0.95.) With `fit_width`, the level width is fitted to the index: today's reader's
+    /// psi reaching each target on these queries (`today_psi`), and the line `OnePrice::width` through (idealised gamma,
+    /// that psi) over the targets (a constant if it does not rise); the stored `op` carries it, and the refinement runs
+    /// with it. Without, `self.op`'s width is kept. `self.op.kappa`, `m` and `f` are not used. `source` names the queries. The calibration records
+    /// how many there were; it turns the stop on only from `oneprice::MIN_QUERIES` (a calibration from fewer is kept but
+    /// not used: `Calibration::usable`).
+    ///
+    /// The idealised recall ignores what the levels lose inside a cluster (`OnePrice::width`), so with `refine` each
+    /// target's gamma is then raised, at its rule, until the reader itself (`knn_oneprice_op`, today's prices) delivers
+    /// the target on the training queries: steps of 0.125 from the idealised gamma (at most 24), then 5 bisection steps
+    /// in the last one. The stored rows, sigmas and cost stay the idealised ones at the idealised gamma. `exclude`: per
+    /// query an entity not to count among the reader's answers (a corpus row used as a query is its own nearest; its
+    /// truth leaves it out, and so does the refinement, from k + 1 answers).
+    #[allow(clippy::too_many_arguments)]
+    pub fn calibrate(&self, ix: &Index2, qs: &[Vec<f32>], truth: Option<&[Vec<u32>]>, kk: usize, targets: &[f64], source: &str,
+                     refine: bool, exclude: Option<&[u32]>, fit_width: bool) -> Result<super::oneprice::Calibration, String> {
+        use super::oneprice::{cost_at, gamma_for, CalQuery, Calibration, OnePrice, FS, KAPPAS, MS};
+        if qs.is_empty() {
+            return Err("a calibration needs training queries".into());
+        }
+        // gammas above this are never stored (no target needs them; it bounds the calibration's memory)
+        const GCAP: f64 = 12.0;
+        let k = ix.k();
+        let cl_of_row = |r: usize| ix.cl.partition_point(|c| c.r1 <= r);
+        let rules: Vec<OnePrice> = KAPPAS.iter().flat_map(|&kappa| MS.iter().flat_map(move |&m| FS.iter().map(move |&f| (kappa, m, f))))
+            .map(|(kappa, m, f)| OnePrice { kappa, m, f, ..self.op }).collect();
+        let mut per: Vec<Vec<CalQuery>> = vec![Vec::new(); rules.len()];
+        let mut all_ids: Vec<Vec<u32>> = Vec::with_capacity(qs.len());
+        let mut p = vec![0f32; self.st.r];
+        // a cluster read at the index path's fixed cost and a per-row cost halfway between the direct read's and the index
+        // path's (the reader's level work and stored-vector reads sit between them: timed on LAION 1M at about 0.03 us a
+        // row touched, against 0.073 and 0.004 for the two)
+        let cost: Vec<f64> = (0..k).map(|c| {
+            let n = ix.cl[c].r1 - ix.cl[c].r0;
+            let row = 0.5 * (Measured::row_at_share(&self.m.row_us, n, n) + Measured::row_at_share(&self.m.kcut_row_us, n, n));
+            self.m.kcl_us + row * n as f64
+        }).collect();
+        for (i, q) in qs.iter().enumerate() {
+            if q.len() != ix.n() {
+                return Err(format!("training query {i} has {} values, the index {}", q.len(), ix.n()));
+            }
+            let ids: Vec<u32> = match truth {
+                Some(t) => t[i].iter().take(kk).cloned().collect(),
+                None => knn2(ix, q, kk, None, Plan::default()).ents.iter().map(|x| x.1).collect(),
+            };
+            all_ids.push(ids.clone());
+            let mut found = vec![0f64; k];
+            for &e in &ids {
+                found[cl_of_row(ix.row_of_ent(e))] += 1.0;
+            }
+            let pr = prep2(ix, q).unit();
+            let qm = self.centres.centre_scores(ix, &pr.q32);
+            let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
+            let sig: Vec<f64> = (0..k).map(|c| self.sigma(ix, c, &pr.q32, qq, &mut p)).collect();
+            let mut plans: Vec<((f64, usize), (Vec<bool>, f64, f64, f64))> = Vec::new();
+            for (j, op) in rules.iter().enumerate() {
+                // the plan depends on kappa and m only; f only moves the screen
+                let key = (op.kappa, op.m);
+                if !plans.iter().any(|x| x.0 == key) {
+                    let (pri, tau, _, rho, s, _) = self.oneprice_plan(ix, &pr, &qm, kk, op.kappa, op, &mut p);
+                    let mut is_pri = vec![false; k];
+                    pri.iter().for_each(|x| is_pri[x.0] = true);
+                    plans.push((key, (is_pri, tau, rho, s)));
+                }
+                let (is_pri, tau, rho, s) = &plans.iter().find(|x| x.0 == key).unwrap().1;
+                let (tau, rho, s) = (*tau, *rho, *s);
+                let mut cq = CalQuery::default();
+                for c in 0..k {
+                    let rows = (ix.cl[c].r1 - ix.cl[c].r0) as f64;
+                    if rows == 0.0 {
+                        continue;
+                    }
+                    let z = if sig[c] > 0.0 { (tau - qm[c]) / sig[c] } else if qm[c] >= tau { f64::NEG_INFINITY } else { f64::INFINITY };
+                    // not priced first: priced by the screen once gamma f rho rad s >= tau - mu
+                    let zs = if is_pri[c] { f64::NEG_INFINITY } else {
+                        let d = op.f * rho * s * self.st.rad[c];
+                        if d > 0.0 { (tau - qm[c]) / d } else if qm[c] >= tau { f64::NEG_INFINITY } else { f64::INFINITY }
+                    };
+                    let g = z.max(zs);
+                    if zs <= GCAP {
+                        cq.gamma_c.push(if g <= GCAP { g } else { f64::INFINITY });
+                        cq.rows.push(rows);
+                        cq.found.push(found[c]);
+                        cq.gamma_s.push(zs);
+                        cq.cost.push(cost[c]);
+                    }
+                }
+                per[j].push(cq);
+            }
+        }
+        let mut cal = Calibration { source: source.into(), queries: qs.len(), op: Some(self.op), ..Default::default() };
+        let mut targets: Vec<f64> = targets.to_vec();
+        targets.sort_by(f64::total_cmp);
+        // one rule for every target (so that gamma rises with the recall it gives and is one dial): the rule of least
+        // modelled cost (clusters read, rows, sigmas) at each target's idealised gamma, summed over the targets each
+        // relative to the least cost any rule has there. (Rules chosen target by target mixed kappas on glove, 1 / 4 /
+        // 16, whose gammas then fell as the target rose.)
+        let mut at: Vec<Vec<Option<(f64, f64, f64, f64)>>> = Vec::with_capacity(rules.len());
+        for j in 0..rules.len() {
+            at.push(targets.iter().map(|&r| gamma_for(&per[j], kk, r).map(|(g, rows)| {
+                let (sig, us) = cost_at(&per[j], g, self.m.sig_us);
+                (us, rows, sig, g)
+            })).collect());
+        }
+        let least: Vec<f64> = (0..targets.len()).map(|t| at.iter().filter_map(|a| a[t].map(|x| x.0)).fold(f64::INFINITY, f64::min)).collect();
+        if let Some(t) = least.iter().position(|x| !x.is_finite()) {
+            return Err(format!("no gamma reaches mean recall {} on these queries", targets[t]));
+        }
+        let score = |j: usize| at[j].iter().zip(&least).map(|(x, l)| x.unwrap().0 / l.max(1e-12)).sum::<f64>();
+        let j = (0..rules.len()).filter(|&j| at[j].iter().all(|x| x.is_some()))
+            .min_by(|&a, &b| score(a).total_cmp(&score(b)))
+            .ok_or("no single rule reaches every target on these queries")?;
+        let chosen: Vec<(f64, (f64, f64, f64, f64, OnePrice))> = targets.iter().zip(&at[j]).map(|(&r, x)| {
+            let (us, rows, sig, g) = x.unwrap();
+            (r, (us, rows, sig, g, rules[j]))
+        }).collect();
+        // the level width: today's psi at each target on these queries, and the line through (idealised gamma, that psi),
+        // so that the stop reads inside a cluster as today's reader does at the same recall, whatever the index's size
+        let mut width = self.op;
+        if fit_width {
+            // targets in increasing recall: each search starts at the psi of the one before
+            let mut psi0 = 0.0;
+            for &(r, _) in &chosen {
+                let psi = self.today_psi(ix, qs, &all_ids, exclude, kk, r, psi0);
+                cal.psi_today.push(psi);
+                psi0 = psi;
+            }
+            let pts: Vec<(f64, f64)> = chosen.iter().zip(&cal.psi_today).map(|(&(_, b), &psi)| (b.3, psi)).collect();
+            let n = pts.len() as f64;
+            let (mg, mp) = (pts.iter().map(|x| x.0).sum::<f64>() / n, pts.iter().map(|x| x.1).sum::<f64>() / n);
+            let (sgp, sgg) = pts.iter().fold((0f64, 0f64), |(a, b), &(g, p)| (a + (g - mg) * (p - mp), b + (g - mg) * (g - mg)));
+            let slope = if sgg > 1e-12 { sgp / sgg } else { 0.0 };
+            if slope > 0.0 && slope.is_finite() {
+                (width.width_slope, width.width_offset) = (slope, mp - slope * mg);
+            } else {
+                (width.width_slope, width.width_offset, width.width_psi) = (0.0, 0.0, mp);
+            }
+        }
+        cal.op = Some(width);
+        for (r, (us, rows, sig, g, op)) in chosen {
+            let op = OnePrice { width_psi: width.width_psi, width_slope: width.width_slope, width_offset: width.width_offset, ..op };
+            let g = if refine { self.refine_gamma(ix, qs, &all_ids, exclude, kk, r, g, &op) } else { g };
+            cal.targets.push((r, g, op.kappa, rows));
+            cal.rules.push((op.m, op.f, sig, us));
+        }
+        cal.refined = refine;
+        Ok(cal)
+    }
+
+    /// Mean recall@k of `run` (the answer to a query with k + 1 asked for when an entity is excluded) on the queries
+    /// `qs` with true ids `ids`, each query's `exclude` entity not counted.
+    fn recall_of(qs: &[Vec<f32>], ids: &[Vec<u32>], exclude: Option<&[u32]>, kk: usize, run: &dyn Fn(&[f32], usize) -> KnnOut2) -> f64 {
+        let mut found = 0usize;
+        for (i, (q, t)) in qs.iter().zip(ids).enumerate() {
+            let me = exclude.map(|x| x[i]);
+            let o = run(q, kk + me.is_some() as usize);
+            found += o.ents.iter().filter(|e| Some(e.1) != me).take(kk).filter(|e| t.contains(&e.1)).count();
+        }
+        found as f64 / (qs.len() * kk) as f64
+    }
+
+    /// Today's reader's least psi (to 1/64) from `psi0` up delivering mean recall `target` on the queries (steps of 0.5,
+    /// then 5 bisection steps in the last); 16 when none up to it does.
+    #[allow(clippy::too_many_arguments)]
+    fn today_psi(&self, ix: &Index2, qs: &[Vec<f32>], ids: &[Vec<u32>], exclude: Option<&[u32]>, kk: usize, target: f64, psi0: f64) -> f64 {
+        let rec = |psi: f64| Self::recall_of(qs, ids, exclude, kk, &|q, k| self.knn_by(ix, q, k, None, psi, Plan::default(), Pricing::Today).0);
+        let need = target - 1e-12;
+        let mut lo = psi0;
+        if rec(lo) >= need {
+            return lo;
+        }
+        while lo < 16.0 {
+            let hi = lo + 0.5;
+            if rec(hi) >= need {
+                let (mut a, mut b) = (lo, hi);
+                for _ in 0..5 {
+                    let m = 0.5 * (a + b);
+                    if rec(m) >= need { b = m } else { a = m }
+                }
+                return b;
+            }
+            lo = hi;
+        }
+        16.0
+    }
+
+    /// The least gamma (to 1/256) from `g0` up at which the reader, with the settings `op`, delivers mean recall `target`
+    /// on the queries `qs` with true ids `ids` (`calibrate`'s refinement); `g0` + 3 when none up to it does.
+    #[allow(clippy::too_many_arguments)]
+    fn refine_gamma(&self, ix: &Index2, qs: &[Vec<f32>], ids: &[Vec<u32>], exclude: Option<&[u32]>, kk: usize, target: f64, g0: f64, op: &super::oneprice::OnePrice) -> f64 {
+        let op = *op;
+        let recall = |g: f64| Self::recall_of(qs, ids, exclude, kk, &|q, k| self.knn_oneprice_op(ix, q, k, g, Plan::default(), false, &op).0);
+        let need = target - 1e-12;
+        if recall(g0) >= need {
+            return g0;
+        }
+        let mut lo = g0;
+        for _ in 0..24 {
+            let hi = lo + 0.125;
+            if recall(hi) >= need {
+                let (mut a, mut b) = (lo, hi);
+                for _ in 0..5 {
+                    let m = 0.5 * (a + b);
+                    if recall(m) >= need { b = m } else { a = m }
+                }
+                return b;
+            }
+            lo = hi;
+        }
+        g0 + 3.0
     }
 
     /// The approximate threshold query at t with knob `psi` (at least 0; `PSI` by default), as the module's comment
@@ -1328,12 +2242,12 @@ impl Adaptive {
         // each read's path and cost (as k-NN prices it, at the rows the sorted range at t leaves)
         let tch = tick();
         let mut ch = Charges::new(m, ix, &pr, vis);
-        let mut paths: Vec<(usize, KnnPath, bool)> = Vec::new();
+        let mut paths: Vec<(usize, KnnPath, bool, Option<Cut2>)> = Vec::new();
         let mut cp = 0.0;
         for &ci in &sure {
-            let (path, cost, gnew) = ch.choose(ci, nv_of(ci), t);
+            let (path, cost, gnew, cut) = ch.choose(ci, nv_of(ci), t);
             cp += cost;
-            paths.push((ci, path, gnew));
+            paths.push((ci, path, gnew, cut));
         }
         st.cyc[P_CHOICE] += tick() - tch;
         // the undecided clusters' sigmas, the largest bound first
@@ -1348,9 +2262,9 @@ impl Adaptive {
             info.spreads += 1;
             if qm[ci] + psi * s >= t {
                 take.push(ci);
-                let (path, cost, gnew) = ch.choose(ci, nv_of(ci), t);
+                let (path, cost, gnew, cut) = ch.choose(ci, nv_of(ci), t);
                 cp += cost;
-                paths.push((ci, path, gnew));
+                paths.push((ci, path, gnew, cut));
             }
         }
         st.cyc[P_SPREAD] += sig;
@@ -1367,11 +2281,15 @@ impl Adaptive {
         }
         let mut use_idx = vec![false; k];
         let flat = matches!(plan.mode, PlanMode::Flat);
-        for &(ci, path, gnew) in &paths {
+        for &(ci, path, gnew, cut) in &paths {
             if path == KnnPath::Index {
                 info.index += 1;
                 info.groups += gnew as usize;
-                let pc = cut_pre(ix, &pr, t, vis, ci, nusort);
+                // the sorted range the path choice found at t (found again under the timing arm `opts::CUT_AGAIN`)
+                let pc = match cut.filter(|_| pr.opts & opts::CUT_AGAIN == 0) {
+                    Some(x) => open_pre(vis, x.qm, x.range),
+                    None => cut_pre(ix, &pr, t, vis, ci, nusort),
+                };
                 use_idx[ci] = !flat && matches!(pc, Pre::Open { ncand, .. } if ncand > 0);
                 pre[ci] = pc;
             } else {
@@ -1393,6 +2311,71 @@ impl Adaptive {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Timing only (`cargo test --release -p liminal-index --lib stream_bench -- --ignored --nocapture`): the heap
+    /// against the partial selection on random keys, K clusters, `pops` taken, `rekeys` re-keys spread over them.
+    #[test]
+    #[ignore]
+    fn stream_bench() {
+        use rand::{Rng, SeedableRng};
+        let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(5);
+        for &(k, pops, rekeys) in &[(1000, 25, 0), (1000, 75, 1), (1000, 360, 2), (2196, 30, 0), (2196, 100, 1), (2196, 420, 3)] {
+            let ids: Vec<usize> = (0..k).collect();
+            let reps = 400;
+            let tabs: Vec<Vec<f64>> = (0..reps).map(|_| (0..k).map(|_| rng.gen_range(-1.0..1.0)).collect()).collect();
+            let run = |heap: bool| {
+                let t = Instant::now();
+                let mut sink = 0usize;
+                for tab in &tabs {
+                    let mut st = Stream::new(heap, &ids, |c| tab[c]);
+                    for p in 0..pops {
+                        if rekeys > 0 && p > 0 && p % (pops / (rekeys + 1)).max(1) == 0 && p / (pops / (rekeys + 1)).max(1) <= rekeys {
+                            st.rekey(|c| tab[c] * 0.9 + 0.01 * (c % 7) as f64);
+                        }
+                        sink += st.pop().unwrap_or(0);
+                    }
+                }
+                (t.elapsed().as_nanos() as f64 / reps as f64 / 1e3, sink)
+            };
+            let (h, a) = run(true);
+            let (s, b) = run(false);
+            let (h2, _) = run(true);
+            let (s2, _) = run(false);
+            assert_eq!(a, b);
+            println!("K {k} pops {pops} rekeys {rekeys}: heap {:.1} us, selection {:.1} us ({:.2})", h.min(h2), s.min(s2), s.min(s2) / h.min(h2));
+        }
+    }
+
+    /// The stream gives the clusters out in exactly a max-heap's order of their keys (the lower cluster first among
+    /// equal keys), with re-keys at any point, many ties, -0.0 against 0.0, and sizes around its refill sizes.
+    #[test]
+    fn top_stream_is_the_heaps_order() {
+        use rand::{Rng, SeedableRng};
+        let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(11);
+        for trial in 0..300 {
+            let k = [1, 2, 7, 31, 32, 33, 64, 65, 200, 999, 2000][trial % 11];
+            let ids: Vec<usize> = (0..k).filter(|_| rng.gen_range(0..10) > 0).collect();
+            // keys from a few values only when trial is odd (ties), else continuous
+            let mut tab: Vec<f64> = (0..k).map(|_| if trial % 2 == 1 { [-0.0, 0.0, 1.0, -2.5][rng.gen_range(0..4)] } else { rng.gen_range(-1.0..1.0) }).collect();
+            let mut heap: BinaryHeap<Key> = ids.iter().map(|&c| Key(tab[c], Reverse(c))).collect();
+            let mut st = TopStream::new(&ids, |c| tab[c]);
+            loop {
+                if rng.gen_range(0..40) == 0 {
+                    for x in tab.iter_mut() {
+                        *x = if trial % 2 == 1 { [-0.0, 0.0, 1.0][rng.gen_range(0..3)] } else { rng.gen_range(-1.0..1.0) };
+                    }
+                    heap = heap.into_vec().into_iter().map(|Key(_, Reverse(c))| Key(tab[c], Reverse(c))).collect();
+                    st.rekey(|c| tab[c]);
+                }
+                assert_eq!(st.len(), heap.len());
+                let want = heap.pop().map(|Key(_, Reverse(c))| c);
+                assert_eq!(st.pop(), want, "trial {trial}, k {k}");
+                if want.is_none() {
+                    break;
+                }
+            }
+        }
+    }
 
     /// The fit recovers weights from exact samples, sets a weight that would be negative to 0, and one the samples do
     /// not determine (a column always 0) too.
@@ -1446,10 +2429,13 @@ mod tests {
     /// cache's text too; a read is priced at its cluster's visible share, between the timed ones.
     #[test]
     fn degenerate_constants_are_refused() {
-        let m = Measured { dir_us: 1.2, row_us: [0.05, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.02, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.4, rot_us: 20.0, kcl_us: 12.0, kcut_row_us: [0.01, 0.015, 0.02, 0.03], rcl_us: 8.0, rrow_us: 0.02, anc_us: 80.0, seed_us: 250.0, xcut_us: 0.4, xcl_us: 2.0, xcut_row_us: [0.01, 0.02, 0.04, 0.08], crow_us: 0.04 };
+        let m = Measured { dir_us: 1.2, row_us: [0.05, 0.06, 0.08, 0.1], cl_us: 15.0, cut_row_us: [0.02, 0.03, 0.05, 0.08], cut_us: 0.5, grp_us: 56.0, sig_us: 0.4, rot_us: 20.0, kcl_us: 12.0, kcut_row_us: [0.01, 0.015, 0.02, 0.03], rcl_us: 8.0, rrow_us: 0.02,
+                           prow_us: [0.07, 0.08, 0.09, 0.11], pkcl_us: 6.0, pkcut_row_us: [0.012, 0.016, 0.022, 0.032], share: 2.5, anc_us: 80.0, seed_us: 250.0, xcut_us: 0.4, xcl_us: 2.0,
+                           xcut_row_us: [0.01, 0.02, 0.04, 0.08], crow_us: 0.04 };
         assert!(m.check().is_ok() && Measured::from_kv(&m.to_kv()).unwrap() == m);
         for bad in [Measured { row_us: [0.05, 0.0, 0.08, 0.1], ..m }, Measured { cl_us: -1.0, ..m }, Measured { grp_us: f64::NAN, ..m }, Measured { sig_us: f64::INFINITY, ..m },
-                    Measured { rot_us: -1.0, ..m }, Measured { seed_us: -1.0, ..m }, Measured { xcut_us: 0.0, ..m }, Measured { crow_us: 0.0, ..m }, Measured { kcut_row_us: [0.01, f64::NAN, 0.02, 0.03], ..m }] {
+                    Measured { rot_us: -1.0, ..m }, Measured { kcut_row_us: [0.01, f64::NAN, 0.02, 0.03], ..m }, Measured { prow_us: [0.0, 0.08, 0.09, 0.11], ..m },
+                    Measured { share: 0.5, ..m }, Measured { pkcl_us: f64::NAN, ..m }, Measured { seed_us: -1.0, ..m }, Measured { xcut_us: 0.0, ..m }, Measured { crow_us: 0.0, ..m }] {
             assert!(bad.check().is_err(), "{bad:?}");
             assert!(Measured::from_kv(&bad.to_kv()).is_err(), "{bad:?}");
         }
@@ -1460,5 +2446,11 @@ mod tests {
         assert!((m.direct(2, 2000) - (1.2 + 0.1 * 2.0)).abs() < 1e-9);
         assert!((m.index(0, 500, 2000) - 0.5).abs() < 1e-9 && (m.index(100, 500, 2000) - (0.5 + 15.0 + 0.03 * 100.0)).abs() < 1e-9);
         assert!((m.kindex(0, 500, 2000) - 0.5).abs() < 1e-9 && (m.kindex(100, 500, 2000) - (0.5 + 12.0 + 0.015 * 100.0)).abs() < 1e-9);
+        // the switched set: its direct rows, its index path, a group's setup over its sharing; the rest as they are
+        let p = m.priced();
+        assert!((p.direct(500, 2000) - (1.2 + 0.08 * 500.0)).abs() < 1e-9 && (p.kindex(100, 500, 2000) - (0.5 + 6.0 + 0.016 * 100.0)).abs() < 1e-9);
+        assert!((p.grp_us - 56.0 / 2.5).abs() < 1e-12 && p.cl_us == m.cl_us && p.cut_row_us == m.cut_row_us && p.rot_us == m.rot_us && p.index(100, 500, 2000) == m.index(100, 500, 2000));
+        assert_eq!(Measured { share: 1.0, ..m }.priced().grp_us, 56.0);
+        assert_eq!(m.shared(), Measured { grp_us: 56.0 / 2.5, ..m });
     }
 }

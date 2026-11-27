@@ -1,0 +1,15 @@
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] opened /home/user/liminal-data/idx/item3-laion_pc1000_s0/encoded in 1.540s: 999448 rows, 999 clusters; when built: code hash 118cd3f12c32d060, store hash 19584bddfbe7647d
+[repack] occupancy thresholds by level [0.26, 0.28, 0.17, 0.39, 0.45, 0.32] (timed in 0.1s)
+[open] 1.774s in all: fit read 0.063s, key 0.005s, index opened 1.560s, repack timed 0.146s; anon 84 MB
+[approx] measured constants dir_us=0.617 row_us_1=0.0689714510243301 row_us_4=0.08108660141479052 row_us_16=0.07755227159101713 row_us_64=0.02867425357362896 cl_us=5.3897549544959285 cut_row_us_1=0.01553280103090811 cut_row_us_4=0.046073372462326845 cut_row_us_16=0.1549863777126972 cut_row_us_64=0.506634987803498 cut_us=2.9353437500000004 grp_us=25.074 sig_us=1.41703125 rot_us=8.881 kcl_us=5.320384404144364 kcut_row_us_1=0.004020906733782199 kcut_row_us_4=0.012403101604998992 kcut_row_us_16=0.031206163872174526 kcut_row_us_64=0.043289537508531005 rcl_us=55.9970108544902 rrow_us=0.11294280003410498 prow_us_1=0.0764157264120228 prow_us_4=0.1255661129567829 prow_us_16=0.15374556515022617 prow_us_64=0.1731256021736388 pkcl_us=8.457496049854269 pkcut_row_us_1=0.00838907981856234 pkcut_row_us_4=0.02517027725894109 pkcut_row_us_16=0.048248560707384085 pkcut_row_us_64=0.062045649904855275 share=5.882352941176471: read from /home/user/liminal-data/idx/item3-laion_pc1000_s0/compute-constants.txt, in 0.0s; the exact planner's rule from them: r_rows=144 r_kappa=0.000
+psi 3.5 off recall 0.8557 visited 4.7 direct 0.1 index 4.6 groups 1.5 batched 0.0 touched 5318 vectors 809
+psi 3.5 on  recall 0.8559 visited 4.7 direct 0.1 index 4.6 groups 1.5 batched 0.0 touched 5330 vectors 809
+psi 4 off recall 0.9107 visited 8.4 direct 0.1 index 8.3 groups 1.9 batched 0.0 touched 9610 vectors 932
+psi 4 on  recall 0.9110 visited 8.4 direct 0.1 index 8.3 groups 1.9 batched 0.0 touched 9635 vectors 932
+psi 4.5 off recall 0.9471 visited 14.6 direct 0.1 index 14.5 groups 2.3 batched 0.0 touched 16761 vectors 1087
+psi 4.5 on  recall 0.9472 visited 14.7 direct 0.1 index 14.5 groups 2.3 batched 0.0 touched 16828 vectors 1090
+psi 5 off recall 0.9667 visited 23.3 direct 0.2 index 23.1 groups 2.7 batched 0.0 touched 26689 vectors 1290
+psi 5 on  recall 0.9666 visited 23.4 direct 0.2 index 23.3 groups 2.7 batched 0.0 touched 26834 vectors 1291
+exact k-NN identical with the switch on and off (200 queries): True
