@@ -7,7 +7,8 @@
 #   4. prof.py: each arm's cycles (PROF on) at today's stop (PPSIS: psi at recall 0.9 / 0.95 / 0.99), the one-price
 #      stop (PGAMMAS: the calibration's gammas) and the approximate
 #      threshold (psi 2 and 4.5, ranks 10 and 100);
-#   5. lw.py time: the library against all three arms, both stops, interleaved (5 passes kept, --psis auto).
+#   5. lw.py time: the library against all three arms, today's stop, interleaved (5 passes kept, --psis auto; a first
+#      run with both stops took 11 min a pass and discarded most passes on this machine's noise: see NOTEBOOK.md).
 # Log: /home/user/liminal-data/work/item7/stage2_INDEX_KIND.log, ending in "end <code>".
 HERE=$(cd "$(dirname "$0")" && pwd)
 LW=$HERE/../bench/lw.py
@@ -15,7 +16,7 @@ PY=/home/user/liminal-data/venv/item7/bin/python
 G=${GRID:-1.5:6:0.25}
 D=$1; I=$2; K=$3; PSIS=$4; GAMMAS=$5; PPSIS=$6; PGAMMAS=$7
 ALL=RCP_OFF,CUT_AGAIN,CAND_ALLOC
-L=/home/user/liminal-data/work/item7/stage2_${I}_$K.log
+L=/home/user/liminal-data/work/item7/stage2_${I}_$K${TAG:-}.log
 (
   set -e
   cd $HERE
@@ -32,8 +33,7 @@ L=/home/user/liminal-data/work/item7/stage2_${I}_$K.log
     $PY prof.py prof_thr_${I}_$K $I $D $K --psis 2,4.5 --thr 10,100 --nq 500
   fi
   if [ -z "$SKIP_TIME" ]; then
-    python3 $LW time "today=$I@$PY" "today7off=$I+$ALL@$PY" "stop=$I#$G%cal=$K@$PY" "stop7off=$I+$ALL#$G%cal=$K@$PY" \
-      --kinds $K --out item7_time_${I}_$K --passes 5 --tol 0.2 --max-redo 8
+    python3 $LW time "today=$I@$PY" "today7off=$I+$ALL@$PY" --kinds $K --out item7_time_${I}_$K --passes 5 --tol 0.3 --max-redo 8
   fi
 ) > $L 2>&1
 echo "end $?" >> $L
