@@ -253,8 +253,15 @@ computed; the query reads the window's cluster of largest key and stops when the
 k-th best. **One-price stop.** Where the index stores a calibration made from at
 least 500 example queries (`Index.calibrate_one_price`; `v2::oneprice`), k-NN stops by it instead: a plug-in k-th
 score τ̂ is solved from the normal tails of the clusters priced first, and the query reads every cluster with
-(τ̂ − μ_c)/σ_c ≤ γ, one γ per target recall chosen on the example queries along with the in-cluster width. Without a
-usable calibration, or with a visible set, the stop above answers and the query's info says why (`fallback`).
+(τ̂ − μ_c)/σ_c ≤ γ, one γ per target recall chosen on the example queries along with the in-cluster width. A
+calibration always spans a range of k (by default 1 to 1,000: γ and the level width stored at 1, 3, 10, 30, 100, 300
+and 1,000 and read linearly in ln k), and every k in it, the calibration's own included, reads the same way. Under a
+visible set spread over the clusters like a random draw, with enough visible rows a cluster, the stop reads at the
+effective k = k N / N_vis. Everything else takes the stop above, and the query's info says why (`fallback`):
+"switched off", "no calibration", "empty calibration", "too few queries", "no k range" (a calibration of a single k,
+or one stored before calibrations kept their k: never used, and warned of when loaded), "visible set clustered",
+"visible set sparse", "k out of range" (k, or the effective k, outside the stored range), "visible rows skewed" (the
+visible rows sit low in the first cluster read) (`theory/program/less-work/impl/filt2-onestop/RESULTS.md`).
 Measured at recall 0.95 it took 0.78–0.95 of the other stop's time, 0.60–0.84 at 0.99
 (`theory/program/less-work/impl/item4-onestop/RESULTS.md`). Each cluster is read directly from its stored vectors or on the index path, whichever the cost constants
 timed at open price lower. On the index path the deterministic levels read at a width predicted from the stored forms,

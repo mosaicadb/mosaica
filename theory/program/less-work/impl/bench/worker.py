@@ -41,6 +41,23 @@ def set_op(c):
         ix.use_one_price(cal)
 
 
+VIS = {}     # path -> the visible-set file now set on that index (None: none)
+VIS_IDS = {}  # file -> ids
+
+
+def set_vis(c):
+    """The run's visible set (`vis`: a .npy of entity ids; lw.py --vis) on the arm's index, or none; set only when it
+    changes (outside any timed call)."""
+    ix = IX.get(c.get("path"))
+    v = c.get("vis")
+    if ix is None or VIS.get(c["path"]) == v:
+        return
+    if v is not None and v not in VIS_IDS:
+        VIS_IDS[v] = np.load(v).astype(np.int64)
+    ix.set_visible(None if v is None else VIS_IDS[v])
+    VIS[c["path"]] = v
+
+
 def set_mask(m):
     if HAS_OPTS:
         pyliminal.set_opts(int(m))
@@ -111,6 +128,7 @@ def cmd_slot(c):
     ix = ix_of(c["path"])
     set_mask(c["mask"])
     set_op(c)
+    set_vis(c)
     qs, _, sc = queries(c["data"], c["kind"], ix.dim)
     nq = min(c.get("nq", len(qs)), len(qs))
     ts = thresholds(c, sc, nq)
@@ -129,6 +147,7 @@ def cmd_warm(c):
     ix = ix_of(c["path"])
     set_mask(c["mask"])
     set_op(c)
+    set_vis(c)
     qs, _, sc = queries(c["data"], c["kind"], ix.dim)
     n = min(c.get("n", 200), len(qs))
     ts = thresholds(c, sc, n)
@@ -150,7 +169,11 @@ def cmd_counts(c):
     ix = ix_of(c["path"])
     set_mask(c["mask"])
     set_op(c)
+    set_vis(c)
     qs, tids, _ = queries(c["data"], c["kind"], ix.dim)
+    kk = c.get("k", K)
+    if c.get("truth"):
+        tids = np.load(c["truth"])
     nq = min(c.get("nq", len(qs)), len(qs))
     lo, hi = c.get("lo", 0.88), c.get("hi", 0.993)
     grid = list(c["grid"])
@@ -163,9 +186,10 @@ def cmd_counts(c):
         blocks = None
         rec, ms, paths, fallbacks = 0.0, 0.0, {}, {}
         for i in range(nq):
-            r = ix.knn_approx(qs[i], K, psi)
-            rec += len(np.intersect1d(r, tids[i, :K])) / K
-            d = ix.explain_approx(qs[i], K, psi)
+            r = ix.knn_approx(qs[i], kk, psi)
+            t = tids[i, :kk]
+            rec += len(np.intersect1d(r, t[t >= 0])) / kk
+            d = ix.explain_approx(qs[i], kk, psi)
             for k in EXPLAIN:
                 acc[k] += float(d.get(k, float("nan")))
             if "enter" in d:
@@ -201,6 +225,7 @@ def cmd_answers(c):
     ix = ix_of(c["path"])
     set_mask(c["mask"])
     set_op(c)
+    set_vis(c)
     qs, _, sc = queries(c["data"], c["kind"], ix.dim)
     nq = min(c.get("nq", len(qs)), len(qs))
     ts = thresholds(c, sc, nq)

@@ -6543,25 +6543,25 @@ fn the_cheap_opening_is_sound_and_exact() {
 fn the_one_price_stop_reads_its_cut() {
     let f = fixture();
     let ix = &f.ix;
-    let mut ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
     let st = ix.order.as_ref().unwrap();
     for m in [4usize, 16] {
-        ad.op = oneprice::OnePrice { m, ..Default::default() };
+        let op = oneprice::OnePrice { m, ..Default::default() };
         for (qi, q) in f.queries.iter().enumerate() {
             let mut prev: Option<Vec<u32>> = None;
             for gamma in [0.0, 1.0, 2.0, 3.0, 4.0, 6.0] {
-                let (o, i) = ad.knn_oneprice(ix, q, 10, gamma, Plan::default(), false);
+                let (o, i, _) = ad.knn_oneprice(ix, q, 10, gamma, Plan::default(), false, &op, None);
                 assert_eq!(i.path, "oneprice");
                 assert_eq!(o.ents.len(), 10, "m {m} query {qi} gamma {gamma}: k items");
                 // the cut found again from the rule
                 let pr = prep2(ix, q).unit();
                 let qm = Approx::centres(ix).centre_scores(ix, &pr.q32);
                 let mut p = vec![0f32; st.r];
-                let (pri, tau, _, rho, s, _) = ad.oneprice_plan(ix, &pr, &qm, 10, ad.op.kappa, &ad.op, &mut p);
+                let (pri, tau, _, rho, s, _) = ad.oneprice_plan(ix, &pr, &qm, 10, op.kappa, &op, &mut p, &mut [0; 2], None);
                 let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
                 let is_pri: Vec<bool> = (0..ix.k()).map(|c| pri.iter().any(|x| x.0 == c)).collect();
                 let mut want: Vec<(f64, u32)> = (0..ix.k()).filter_map(|c| {
-                    let priced = is_pri[c] || qm[c] + gamma * ad.op.f * rho * s * st.rad[c] >= tau;
+                    let priced = is_pri[c] || qm[c] + gamma * op.f * rho * s * st.rad[c] >= tau;
                     let sg = ad.sigma(ix, c, &pr.q32, qq, &mut p);
                     let z = (tau - qm[c]) / sg;
                     (priced && z <= gamma).then_some((z, c as u32))
@@ -6585,9 +6585,9 @@ fn the_one_price_stop_reads_its_cut() {
         }
     }
     // every cluster read with certified widths: the exact answer
-    ad.op = oneprice::OnePrice { width_psi: f64::INFINITY, width_slope: 0.0, ..Default::default() };
+    let op = oneprice::OnePrice { width_psi: f64::INFINITY, width_slope: 0.0, ..Default::default() };
     for (qi, q) in f.queries.iter().enumerate() {
-        let (o, i) = ad.knn_oneprice(ix, q, 10, 1e9, Plan::default(), false);
+        let (o, i, _) = ad.knn_oneprice(ix, q, 10, 1e9, Plan::default(), false, &op, None);
         assert_eq!(i.read.len(), ix.k(), "query {qi}");
         let t = truth(ix, q, None);
         let got: Vec<u32> = o.ents.iter().map(|x| x.1).collect();
@@ -6608,9 +6608,10 @@ fn cal_queries(ix: &Index2, n: usize, seed: u64) -> Vec<Vec<f32>> {
     }).collect()
 }
 
-/// Without a calibration, with one from too few example queries, under a visible set or with `ONE_PRICE_OFF`,
-/// approximate k-NN is today's reader (the same answer and clusters as `knn_with`) and says why (`fallback`); with a
-/// usable calibration it is the one-price stop at the calibration's settings for the dial given.
+/// Without a calibration (with or without a visible set), with one from too few example queries, one without a curve
+/// across k, outside its stored k or with `ONE_PRICE_OFF`, approximate k-NN is today's reader (the same answer and
+/// clusters as `knn_with`) and says why (`fallback`); with a usable calibration it is the one-price stop at the
+/// settings the calibration gives for the dial at the query's k, the own k included.
 #[test]
 fn the_one_price_stop_runs_by_its_calibration() {
     let f = fixture();
@@ -6628,34 +6629,54 @@ fn the_one_price_stop_runs_by_its_calibration() {
     };
     check_fallback(&ad, 0, None, "no calibration");
     // a calibration from fewer than MIN_QUERIES example queries is kept but not used
-    let few = ad.calibrate(ix, &cal_queries(ix, 40, 3), None, 10, &[0.9, 0.95], "few", true, None, true).unwrap();
+    let few = ad.calibrate(ix, &cal_queries(ix, 40, 3), None, 10, &[1, 3, 30], &[0.9, 0.95], "few", true, None, 1).unwrap();
     assert_eq!(few.queries, 40);
     assert_eq!(few.usable(), Err("too few queries"));
     ad.cal = Some(few);
     check_fallback(&ad, 0, None, "too few queries");
-    // enough
+    // enough, across k (the stop runs only by a calibration across k, within its stored k)
     let n = oneprice::MIN_QUERIES;
-    let cal = ad.calibrate(ix, &cal_queries(ix, n, 5), None, 10, &[0.9, 0.95, 0.99], "enough", true, None, true).unwrap();
+    let cal = ad.calibrate(ix, &cal_queries(ix, n, 5), None, 10, &[1, 3, 30], &[0.9, 0.95, 0.99], "enough", true, None, 1).unwrap();
     assert_eq!(cal.usable(), Ok(()));
     // stored and read back as the reader would load it
     let cal = oneprice::Calibration::from_json(&cal.to_json()).unwrap();
     assert_eq!(cal.queries, n);
+    assert_eq!(cal.k, 10);
+    assert_eq!(cal.k_range(), Some((1, 30)));
+    // a calibration of one k (no curve) is never used, at its own k either, nor under a visible set
+    let vis = Vis2::new(ix, f.sets[1].1.as_ref().unwrap());
+    ad.cal = Some(oneprice::Calibration { curve: Vec::new(), ..cal.clone() });
+    check_fallback(&ad, 0, None, "no k range");
+    check_fallback(&ad, 0, Some(&vis), "no k range");
     ad.cal = Some(cal.clone());
-    for &(r, g, _, _) in &cal.targets {
+    // outside the stored k: today's stop, nothing extrapolated
+    for kk in [31, 100] {
+        let g = cal.targets[0].1;
+        let (a, ia) = opts::with_local(0, || ad.knn(ix, q, kk, None, g, Plan::default()));
+        let (b, ib) = ad.knn_with(ix, q, kk, None, g, Plan::default(), false);
+        assert_eq!(ia.fallback, "k out of range");
+        assert_eq!((a.ents, ia.read), (b.ents, ib.read));
+    }
+    // a calibration stored before its k was
+    let mut old = cal.clone();
+    old.k = 0;
+    assert_eq!(old.usable(), Err("no k range"));
+    for (i, &(r, g, _, _)) in cal.targets.iter().enumerate() {
         let (a, ia) = opts::with_local(0, || ad.knn(ix, q, 10, None, g, Plan::default()));
-        let (b, ib) = ad.knn_oneprice_op(ix, q, 10, g, Plan::default(), false, &cal.op_for(g));
+        // the own k reads as every other k: the settings read off the curve, there the dial itself and the target's rule
+        let (gk, op) = cal.op_at(g, 10.0).unwrap();
+        assert!((gk - g).abs() < 1e-12, "target {r}: {gk} against {g}");
+        assert_eq!((op.kappa, op.m, op.f), (cal.targets[i].2, cal.rules[i].0, cal.rules[i].1));
+        let (b, ib, _) = ad.knn_oneprice(ix, q, 10, gk, Plan::default(), false, &op, None);
         assert_eq!(ia.path, "oneprice", "target {r}");
         assert_eq!(ia.fallback, "");
         assert_eq!(a.ents, b.ents, "target {r}");
         assert_eq!(ia.read, ib.read, "target {r}");
-        // the settings of the target whose gamma it is
-        let i = cal.targets.iter().position(|t| t.1 == g).unwrap();
-        let op = cal.op_for(g);
-        assert_eq!((op.kappa, op.m, op.f), (cal.targets[i].2, cal.rules[i].0, cal.rules[i].1));
     }
-    // a visible set and the timing switch keep today's stop
-    let vis = Vis2::new(ix, f.sets[1].1.as_ref().unwrap());
-    check_fallback(&ad, 0, Some(&vis), "visible set");
+    // no calibration under a visible set, and the timing switch: today's stop
+    ad.cal = None;
+    check_fallback(&ad, 0, Some(&vis), "no calibration");
+    ad.cal = Some(cal.clone());
     check_fallback(&ad, opts::ONE_PRICE_OFF, None, "switched off");
 }
 
@@ -6665,12 +6686,10 @@ fn the_one_price_stop_runs_by_its_calibration() {
 fn the_one_price_calibration_delivers() {
     let f = fixture();
     let ix = &f.ix;
-    let mut ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
     let qs = cal_queries(ix, 60, 11);
     let targets = [0.8, 0.9, 0.99];
-    let cal = ad.calibrate(ix, &qs, None, 10, &targets, "test", true, None, true).unwrap();
-    assert_eq!(cal.psi_today.len(), 3);
-    assert!(cal.psi_today.windows(2).all(|w| w[0] <= w[1]), "today's psi rises with the target: {:?}", cal.psi_today);
+    let cal = ad.calibrate(ix, &qs, None, 10, &[30], &targets, "test", true, None, 1).unwrap();
     let wop = cal.op.unwrap();
     assert_eq!(cal.targets.len(), 3);
     assert_eq!(cal.rules.len(), 3);
@@ -6679,15 +6698,177 @@ fn the_one_price_calibration_delivers() {
     assert!(cal.rules.windows(2).all(|w| (w[0].0, w[0].1) == (w[1].0, w[1].1)), "one m and f: {:?}", cal.rules);
     assert!(cal.targets.windows(2).all(|w| w[0].1 <= w[1].1), "gamma rises with the target: {:?}", cal.targets);
     for (&(r, g, kap, _), &(m, f, _, _)) in cal.targets.iter().zip(&cal.rules) {
-        ad.op = oneprice::OnePrice { kappa: kap, m, f, ..wop };
+        let op = oneprice::OnePrice { kappa: kap, m, f, ..wop };
         let mut rec = 0.0;
         for q in &qs {
-            let (o, _) = ad.knn_oneprice(ix, q, 10, g, Plan::default(), false);
+            let (o, _, _) = ad.knn_oneprice(ix, q, 10, g, Plan::default(), false, &op, None);
             let t = truth(ix, q, None);
             rec += o.ents.iter().filter(|e| t[..10].iter().any(|x| x.1 == e.1)).count() as f64 / 10.0;
         }
         rec /= qs.len() as f64;
         assert!(rec >= r - 1e-9, "target {r}: gamma {g} kappa {kap} delivers {rec} after the refinement");
+    }
+}
+
+/// A calibration across k (`Adaptive::calibrate`): it stores its own k's targets and every other k's gammas
+/// (rising with the target) and widths, survives JSON; at any k the curve covers, stored or not, its own k among them,
+/// the stop runs at the gamma and width the curve gives there (`knn_oneprice`) and returns k items; past the curve,
+/// today's stop ("k out of range"); exact queries are untouched. Under a visible set spread as a random draw is, the
+/// stop runs at the effective k = k N / N_vis and answers only visible items; under whole clusters (a clustered set)
+/// and past the curve, today's stop, saying why.
+#[test]
+fn the_one_price_curve_covers_any_k() {
+    let f = fixture();
+    let ix = &f.ix;
+    let mut ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let qs = cal_queries(ix, oneprice::MIN_QUERIES, 5);
+    let cal = ad.calibrate(ix, &qs, None, 10, &[1, 3, 30], &[0.9, 0.95], "curve", true, None, 1).unwrap();
+    assert_eq!(cal.curve.iter().map(|p| p.k).collect::<Vec<_>>(), vec![1, 3, 10, 30]);
+    let own = cal.curve.iter().find(|p| p.k == 10).unwrap();
+    assert_eq!(own.gammas, cal.targets.iter().map(|t| t.1).collect::<Vec<_>>(), "the own k's point is its targets");
+    assert_eq!(own.psi_today, cal.psi_today);
+    for p in &cal.curve {
+        assert!(p.gammas.windows(2).all(|w| w[0] <= w[1]), "k {}: gamma rises with the target: {:?}", p.k, p.gammas);
+        assert!(p.psi_today.iter().all(|&x| x >= 0.0));
+    }
+    let cal = oneprice::Calibration::from_json(&cal.to_json()).unwrap();
+    assert_eq!(cal.k_range(), Some((1, 30)));
+    ad.cal = Some(cal.clone());
+    for (qi, q) in f.queries.iter().enumerate() {
+        for &(r, g, _, _) in &cal.targets {
+            // any k the curve covers, stored or between, the own k among them (read as every other k)
+            for kk in [1, 2, 3, 5, 10, 20, 30] {
+                let (a, ia) = opts::with_local(0, || ad.knn(ix, q, kk, None, g, Plan::default()));
+                assert_eq!((ia.path, ia.fallback), ("oneprice", ""), "query {qi} target {r} k {kk}");
+                let (gk, op) = cal.op_at(g, kk as f64).unwrap();
+                assert_eq!((ia.gamma, ia.k_eff), (gk, kk as f64));
+                assert_eq!(op.kappa, cal.kappa_at(kk as f64));
+                let (b, ib, _) = ad.knn_oneprice(ix, q, kk, gk, Plan::default(), false, &op, None);
+                assert_eq!((&a.ents, &ia.read), (&b.ents, &ib.read), "query {qi} target {r} k {kk}");
+                assert_eq!(a.ents.len(), kk);
+            }
+            // past the curve's last stored k: today's stop
+            for kk in [31, 100] {
+                let (a, ia) = opts::with_local(0, || ad.knn(ix, q, kk, None, g, Plan::default()));
+                let (b, ib) = ad.knn_with(ix, q, kk, None, g, Plan::default(), false);
+                assert_eq!(ia.fallback, "k out of range");
+                assert_eq!((a.ents, ia.read), (b.ents, ib.read), "query {qi} k {kk}");
+            }
+        }
+        // exact queries untouched
+        let (a, ia) = opts::with_local(0, || ad.knn(ix, q, 3, None, f64::INFINITY, Plan::default()));
+        assert_eq!(ia.path, "exact");
+        assert_eq!(a.ents, knn2(ix, q, 3, None, Plan::default()).ents);
+    }
+    // visible sets
+    let (rbm, cbm) = (f.sets[1].1.as_ref().unwrap(), f.sets[2].1.as_ref().unwrap());
+    let (rnd, clu) = (Vis2::new(ix, rbm), Vis2::new(ix, cbm));
+    let n: Vec<usize> = ix.cl.iter().map(|c| c.r1 - c.r0).collect();
+    let cnt = |v: &Vis2| v.cl_cnt.iter().map(|&x| x as usize).collect::<Vec<usize>>();
+    let (nvis, disp) = oneprice::dispersion(&n, &cnt(&rnd));
+    assert!(disp <= oneprice::VIS_DISP_MAX, "a random draw spreads as one: {disp}");
+    assert!(oneprice::dispersion(&n, &cnt(&clu)).1 > oneprice::VIS_DISP_MAX, "whole clusters are clustered");
+    let g = cal.targets[0].1;
+    // synth4k's ~125-row clusters hold about 12 rows of the random 10% set: sparse (`oneprice::VIS_ROWS_MIN`), today's
+    // stop; the rest of the test lowers the threshold to run the stop on these sets
+    for q in &f.queries {
+        let (a, ia) = opts::with_local(0, || ad.knn(ix, q, 2, Some(&rnd), g, Plan::default()));
+        let (b, ib) = ad.knn_with(ix, q, 2, Some(&rnd), g, Plan::default(), false);
+        assert_eq!(ia.fallback, "visible set sparse");
+        assert_eq!((a.ents, ia.read), (b.ents, ib.read));
+    }
+    ad.vis_rows_min = 0.0;
+    let mut skewed = 0;
+    for (qi, q) in f.queries.iter().enumerate() {
+        // the random 10% set at k 2: effective k about 20, inside the curve
+        let (a, ia) = opts::with_local(0, || ad.knn(ix, q, 2, Some(&rnd), g, Plan::default()));
+        let keff = 2.0 * ix.nrows as f64 / nvis as f64;
+        assert_eq!((ia.path, ia.fallback), ("oneprice", ""), "query {qi}");
+        assert!((ia.k_eff - keff).abs() < 1e-9);
+        let (gk, op) = cal.op_at(g, keff).unwrap();
+        let (b, ib, _) = ad.knn_oneprice(ix, q, 2, gk, Plan::default(), false, &op, Some(&rnd));
+        assert_eq!((&a.ents, &ia.read), (&b.ents, &ib.read), "query {qi}");
+        assert_eq!(a.ents.len(), 2);
+        assert!(a.ents.iter().all(|e| rbm.contains(e.1)), "query {qi}: only visible items");
+        assert!(ia.read.iter().all(|&c| rnd.cl_cnt[c as usize] > 0), "query {qi}: only clusters holding a visible row");
+        // at k 10 its effective k (about 100) is past the curve; whole clusters are clustered: today's stop
+        for (kk, vis, why) in [(10, &rnd, "k out of range"), (2, &clu, "visible set clustered")] {
+            let (a, ia) = opts::with_local(0, || ad.knn(ix, q, kk, Some(vis), g, Plan::default()));
+            let (b, ib) = ad.knn_with(ix, q, kk, Some(vis), g, Plan::default(), false);
+            assert_eq!(ia.fallback, why, "query {qi}");
+            assert_eq!((a.ents, ia.read), (b.ents, ib.read), "query {qi}: {why}");
+        }
+        // the guard: each cluster's 30 lowest rows for this query (spread as evenly as a random draw: dispersion small)
+        // are handed to today's stop, at the calibration's psi for the target at this k, wherever the stop's first
+        // cluster finds their mean z below GUARD_DELTA (synth4k's sigma runs wide, so not on every query); its 30 highest
+        // run the stop, their mean z above 0
+        let pr = prep2(ix, q);
+        let ends = |low: bool| -> RoaringBitmap {
+            ix.cl.iter().flat_map(|c| {
+                let mut s: Vec<(f64, usize)> = (c.r0..c.r1).map(|r| (exact_value2(ix, &pr, r), r)).collect();
+                s.sort_by(|a, b| a.0.total_cmp(&b.0));
+                let n = s.len().min(30);
+                let part: Vec<usize> = if low { s[..n].iter().map(|x| x.1).collect() } else { s[s.len() - n..].iter().map(|x| x.1).collect() };
+                part
+            }).map(|r| ix.row_ent[r]).collect()
+        };
+        let (lo, hi) = (Vis2::new(ix, &ends(true)), Vis2::new(ix, &ends(false)));
+        let (nlo, dlo) = oneprice::dispersion(&n, &cnt(&lo));
+        assert!(dlo <= oneprice::VIS_DISP_MAX, "{dlo}");
+        let keff = 2.0 * ix.nrows as f64 / nlo as f64;
+        let (gk, op) = cal.op_at(g, keff).unwrap();
+        let (_, guard, handed_back) = ad.knn_oneprice(ix, q, 2, gk, Plan::default(), false, &op, Some(&lo));
+        let (a, ia) = opts::with_local(0, || ad.knn(ix, q, 2, Some(&lo), g, Plan::default()));
+        if handed_back {
+            skewed += 1;
+            assert!(guard.delta < oneprice::GUARD_DELTA);
+            assert_eq!(ia.fallback, "visible rows skewed", "query {qi}");
+            let w = cal.op_at(g, 2.0).unwrap().1.width_psi;
+            let (b, ib) = ad.knn_with(ix, q, 2, Some(&lo), w, Plan::default(), false);
+            assert_eq!((&a.ents, &ia.read), (&b.ents, &ib.read), "query {qi}: today's stop at the curve's psi for k 2");
+            assert_eq!(ia.gamma, w, "query {qi}: gamma holds today's psi");
+            assert!(a.st.touched > b.st.touched, "query {qi}: the guard's reads counted");
+        } else {
+            assert_eq!((ia.path, ia.fallback), ("oneprice", ""), "query {qi}: delta {}", guard.delta);
+        }
+        let (a, ia) = opts::with_local(0, || ad.knn(ix, q, 2, Some(&hi), g, Plan::default()));
+        assert_eq!((ia.path, ia.fallback), ("oneprice", ""), "query {qi}: the highest rows run the stop");
+        assert!(ia.delta > 0.0, "query {qi}: delta {}", ia.delta);
+        assert_eq!(a.ents.len(), 2);
+    }
+    assert!(skewed > 0, "the guard decided on no query");
+}
+
+/// The library's calibration across k (`calibrate`): its own k at the reader's default width line (the widths stored
+/// at the refined gammas); and on the queries it was made from it delivers its targets
+/// at the own k and at the refined largest k, and within the bar's 0.01 at the k it carried the refinement to.
+#[test]
+fn the_cheaper_curve_measures_the_own_and_the_largest_k() {
+    let f = fixture();
+    let ix = &f.ix;
+    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let qs = cal_queries(ix, 60, 11);
+    let targets = [0.8, 0.9, 0.99];
+    let cheap = ad.calibrate(ix, &qs, None, 10, &[1, 3, 30], &targets, "test", true, None, 1).unwrap();
+    // the own k at the base settings' width line, its widths at the refined gammas
+    let w = cheap.op.unwrap();
+    assert_eq!(w, ad.op);
+    assert_eq!(cheap.psi_today, cheap.targets.iter().map(|t| w.width(t.1)).collect::<Vec<_>>());
+    assert_eq!(cheap.curve.iter().map(|p| p.k).collect::<Vec<_>>(), vec![1, 3, 10, 30]);
+    for p in &cheap.curve {
+        assert!(p.gammas.windows(2).all(|w| w[0] <= w[1]), "k {}: gamma rises with the target: {:?}", p.k, p.gammas);
+        for &(r, g, _, _) in &cheap.targets {
+            let (gk, op) = cheap.op_at(g, p.k as f64).unwrap();
+            let mut rec = 0.0;
+            for q in &qs {
+                let (o, _, _) = ad.knn_oneprice(ix, q, p.k, gk, Plan::default(), false, &op, None);
+                let t = truth(ix, q, None);
+                rec += o.ents.iter().filter(|e| t[..p.k].iter().any(|x| x.1 == e.1)).count() as f64 / p.k as f64;
+            }
+            rec /= qs.len() as f64;
+            let slack = if p.k == 10 || p.k == 30 { 0.0 } else { 0.01 };
+            assert!(rec >= r - slack - 1e-9, "k {} target {r}: gamma {gk} width {} delivers {rec}", p.k, op.width_psi);
+        }
     }
 }
 
@@ -6716,7 +6897,7 @@ fn item7_timing_arms_keep_the_answers() {
                         idx += i.index;
                         out.push(format!("{:?} {:?}", a.ents, i.read));
                         if vis.is_none() {
-                            let (a, i) = ad.knn_oneprice_op(ix, q, 10, psi, Plan::default(), false, &op);
+                            let (a, i, _) = ad.knn_oneprice(ix, q, 10, psi, Plan::default(), false, &op, None);
                             idx += i.index;
                             out.push(format!("{:?} {:?}", a.ents, i.read));
                         }
