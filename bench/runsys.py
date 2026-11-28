@@ -21,7 +21,8 @@
 #
 # At scale (the suite's `scale`): no dumps; exact k-NN and approximate recall are compared with the prep's streaming
 # truth (a returned bit-identical duplicate of a missed truth item counts as found in the recall: LAION has many
-# duplicate images, and the truth's choice among duplicates straddling the k-th place is arbitrary), threshold answers
+# duplicate images, and the truth's choice among duplicates straddling the k-th place is arbitrary; a prep that sets
+# `duplicates`, such as laion-9.65m's, counts them so off the scale suites too), threshold answers
 # are recorded by size, and each query's last repetition records its storage reads (the
 # `stats` column: the system's own counters, the bytes its processes read, major faults).
 import argparse
@@ -434,7 +435,7 @@ def run(a, suite, ds, sname, prep, cls, sysobj, plan, reps, data, cg):
                     exp = expected(qi)
                     if exp is not None:
                         hit = len(np.intersect1d(got, exp))
-                        if scale and qt == "approx" and hit < len(exp):
+                        if (scale or prep.meta.get("duplicates")) and qt == "approx" and hit < len(exp):
                             hit += duplicate_hits(prep.corpus(), np.setdiff1d(got, exp), np.setdiff1d(exp, got))
                         nonmatch = len(got) + len(exp) - 2 * hit
                         rec = hit / len(exp) if len(exp) else 1.0

@@ -1,12 +1,15 @@
-"""How query time changes with the share of rows visible (the filter-ladder suite): per query type, ms per query against
-the share visible, log-log, random and region visible sets in separate columns, image and text queries in separate rows.
+"""How query time changes with the share of rows visible (a filter-ladder suite): per query type, ms per query against
+the share visible, log-log, random and region visible sets in separate columns, one row per kind of query (image and
+text).
 
 A cell's time is the median over that kind's queries of each query's median repetition. Exact systems are solid lines.
 Approximate k-NN systems are dashed, at their fastest grid point whose mean recall@10 over that kind's queries reaches
 the target (hollow where no grid point did: the most accurate one, with its recall). The unfiltered run is the point
-at 100% in both columns. Writes exact.png, threshold.png, approx.png (recall 0.95), approx_r090.png (recall 0.9) and
-LADDER.md (the same numbers as tables) into the results directory.
-Usage: python3 bench/plot_filter_ladder.py [results/filter-ladder dir]
+at 100% in both columns. Writes exact.png, threshold.png, approx.png (recall 0.95), approx_r090.png (recall 0.9), each
+also on a linear time axis (*_linear.png), and LADDER.md (the same numbers as tables) into the results directory.
+The dataset's size and its queries come from its prep (meta.json under $SUITE_DATA).
+Usage: python3 bench/plot_filter_ladder.py [SUITE [DATASET [RESULTS_DIR]]]   (default: filter-ladder, its first dataset,
+       results/SUITE)
 """
 import collections
 import csv
@@ -24,22 +27,22 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import plotting as P  # noqa: E402
 import suites as S  # noqa: E402
 from common import data_dir, prep_dir  # noqa: E402
-from report import SYSTEM_ORDER, col_setting  # noqa: E402
+from report import SYSTEM_ORDER, col_setting, query_kinds  # noqa: E402
 
-SUITE = S.SUITES["filter-ladder"]
-DS = SUITE["datasets"][0]
-root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else
+SUITE = S.SUITES[sys.argv[1] if len(sys.argv) > 1 else "filter-ladder"]
+DS = sys.argv[2] if len(sys.argv) > 2 else SUITE["datasets"][0]
+root = pathlib.Path(sys.argv[3] if len(sys.argv) > 3 else
                     os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", SUITE["name"]))
-
-
-def query_kinds():
-    """Query index -> "image" or "text" (BioCLIP's text_q and text_insample prompts are both text)."""
-    meta = json.load(open(os.path.join(prep_dir(data_dir(), DS), "meta.json")))
-    return {i: ("image" if k == "image" else "text") for i, k in enumerate(meta["query_kinds"])}
-
-
-KINDS = [("image", "image queries"), ("text", "text-prompt queries (out of distribution)")]
+META = json.load(open(os.path.join(prep_dir(data_dir(), DS), "meta.json")))
+QKINDS = query_kinds(DS)  # query index -> "image" or "text"
+NQ = collections.Counter(QKINDS.values())
+KINDS = [(k, f"{k} queries" + (" (out of distribution)" if k == "text" and META.get("ood") else ""))
+         for k in ("image", "text") if NQ[k]]
 FKINDS = [("random", "random visible set"), ("region", "region visible set (correlated)")]
+
+
+def queries_label():
+    return ", ".join(f"{NQ[k]} {k}" for k, _ in KINDS)
 
 
 def share(f):
@@ -48,7 +51,7 @@ def share(f):
 
 def load():
     """{(type, filter, param, system, setting, kind): (median ms, mean recall or None, n queries)}."""
-    kinds = query_kinds()
+    kinds = QKINDS
     g = collections.defaultdict(lambda: ([], []))
     for p in sorted((root / DS).glob("*.csv")):
         if p.name in ("builds.csv", "check.csv") or p.name.endswith("_setup.csv"):
@@ -127,10 +130,28 @@ def figure(name, title, panel_series, ylog=True):
             P.draw(axes[i][j], panel_series(kind, fkind), "items visible (%)", f"{ktitle}, {ftitle}", TICKS,
                    [f"{t:g}%" for t in TICKS], ylog=ylog, xrev=True)
     P.finish(fig, plt, str(root / name), title,
-             f"{DS}, 999,950 vectors of 768 dimensions, 1 thread. Median over each kind's queries (50 image, 100 text) "
-             f"of each query's median of {SUITE['reps']} repetitions" + ("" if ylog else ", on a linear time axis") + ".\nSolid lines are exact; dashed lines are approximate "
+             f"{DS}, {META['N']:,} vectors of {META['d']} dimensions, 1 thread. Median over each kind's queries "
+             f"({queries_label()}{fewer_label()}) of each query's median of {SUITE['reps']} repetitions" + ("" if ylog else ", on a linear time axis") + ".\nSolid lines are exact; dashed lines are approximate "
              "methods at their fastest setting whose mean recall@10 reaches the target (hollow: none did; the label "
              "gives the recall reached).\nThe 100% point, at the left, is the unfiltered run; the filter narrows to the right.")
+
+
+def fewer_label():
+    """The systems run on fewer of the queries (`--step`), as text; "" when none was."""
+    return "; " + "; ".join(f"{P.name(s)} on {n} of the {NQ_ALL} queries" for s, n in FEWER.items()) if FEWER else ""
+
+
+def exact_systems(cells, qt):
+    """The (system, setting) columns of an exact type: a system's main setting is left out when it ran unfiltered only
+    and another setting ran under the visible sets (its unfiltered run is then shown in that setting's column)."""
+    have = {(s, st_) for (t, _, _, s, st_, _) in cells if t == qt}
+    out = []
+    for s, st_ in have:
+        if st_ == "" and any(s2 == s and x != "" for s2, x in have) and \
+                not any(t == qt and f != "none" and s2 == s and x == "" for (t, f, _, s2, x, _) in cells):
+            continue
+        out.append((s, st_))
+    return sorted(out, key=sys_key)
 
 
 def table_exact(cells, qt, param, systems):
@@ -141,6 +162,8 @@ def table_exact(cells, qt, param, systems):
         for s, st_ in systems:
             for k, _ in KINDS:
                 c = cells.get((qt, f, param, s, st_, k))
+                if c is None and f == "none":
+                    c = cells.get((qt, f, param, s, "", k))
                 line.append("" if c is None else f"{c[0]:.3g}")
         out.append("| " + " | ".join(line) + " |")
     return out
@@ -166,8 +189,69 @@ def table_approx(bests, systems, target):
     return out
 
 
+NQ_ALL, FEWER = len(QKINDS), {}
+
+
+def table_compacted(cells, qt, param):
+    """faiss flat over a compacted copy beside LIMINAL: the copy's preparation per visible set (faiss-flat_setup.csv)
+    and both systems' query times, with LIMINAL's over the copy's. [] when no compacted copy ran."""
+    path = root / DS / "faiss-flat_setup.csv"
+    if not path.exists():
+        return [], None
+    setup = {r["filter"]: r for r in csv.DictReader(open(path)) if r["type"] == qt and r["setting"] == "compacted"}
+    if not setup:
+        return [], None
+    out = ["| filter | copy built, s | selector built, s | " + " | ".join(
+        f"{n} ({k})" for n in ("LIMINAL", "faiss flat, compacted copy", "LIMINAL / copy") for k, _ in KINDS) + " |",
+        "|---" * (3 + 3 * len(KINDS)) + "|"]
+    ratios = []
+    for f in SUITE["filters"]:
+        if f not in setup:
+            continue
+        lim = [cells.get((qt, f, param, "liminal", "", k)) for k, _ in KINDS]
+        cp = [cells.get((qt, f, param, "faiss-flat", "compacted", k)) for k, _ in KINDS]
+        rs = [a[0] / b[0] if a and b else None for a, b in zip(lim, cp)]
+        ratios += [(r, f, k) for r, (k, _) in zip(rs, KINDS) if r is not None]
+        out.append(f"| {f} | {float(setup[f]['setting_ms']) / 1e3:.3g} | {float(setup[f]['set_visible_ms']) / 1e3:.2g} | "
+                   + " | ".join("" if c is None else f"{c[0]:.3g}" for c in lim + cp) + " | "
+                   + " | ".join("" if r is None else f"{r:.2g}x" for r in rs) + " |")
+    return out, ratios
+
+
+def compacted_section(cells):
+    """LADDER.md's section on the compacted-copy baseline: what it is, what preparing it costs, and LIMINAL beside it."""
+    k10, t1 = '{"k":10}', '{"share":0.01}'
+    ex, rx = table_compacted(cells, "exact", k10)
+    if not ex:
+        return []
+    th, rt = table_compacted(cells, "threshold", t1)
+
+    def span(rs):
+        hi, lo = max(rs), min(rs)
+        n = sum(1 for r in rs if r[0] < 1)
+        return (f"within {hi[0]:.2g}x of it at worst ({hi[1]}, {hi[2]} queries), and faster in {n} of the {len(rs)} "
+                f"cells (sets by query kind), down to {lo[0]:.2g}x ({lo[1]}, {lo[2]})")
+    return ["", "## Against a pre-built copy of the visible rows (faiss flat, compacted copy)", "",
+            "The compacted copy is not a filter. It is a separate faiss index holding only the visible rows, built before "
+            "the queries from the corpus for each visible set (`faiss-flat_setup.csv`), so each query scans exactly the "
+            "visible rows and nothing else. A deployment cannot hold one for every per-query or per-viewer filter. "
+            "LIMINAL answers over the whole index with the visible set given at query time, building nothing. "
+            "`copy built` is the time to build the copy (`setting_ms`); `selector built` is the time to make the "
+            "visible set's bitmap (`set_visible_ms`; the copy does not use it). Query times are ms; `LIMINAL / copy` "
+            "is LIMINAL's time over the copy's (below 1x: LIMINAL is faster).", "",
+            "Against a search over a pre-built copy of only the visible rows, LIMINAL, building nothing, is: exact "
+            f"k-NN {span(rx)}" + ("." if not rt else f"; threshold queries {span(rt)}."), "",
+            "### Exact k-NN, k = 10", ""] + ex + ([] if not th else
+                                                 ["", "### Threshold, answer 1% of the visible items", ""] + th)
+
+
 def main():
     cells = load()
+    # a system whose cells hold fewer queries than the dataset has ran on every n-th one (`--step`)
+    for (t, f, p, s, setting, kd), (_, _, n) in cells.items():
+        tot = sum(c[2] for k, c in cells.items() if k[:5] == (t, f, p, s, setting))
+        if tot < NQ_ALL:
+            FEWER[s] = min(FEWER.get(s, NQ_ALL), tot)
     P.setup(plt)
     for ylog in (True, False):
         figures(cells, ylog)
@@ -194,16 +278,18 @@ def figures(cells, ylog):
 def tables(cells):
     k10, t1 = '{"k":10}', '{"share":0.01}'
     bests = {t: {k: approx_best(cells, k, t) for k, _ in KINDS} for t in (0.95, 0.9)}
-    ex_sys = sorted({(s, st_) for (t, _, _, s, st_, _) in cells if t == "exact"}, key=sys_key)
-    th_sys = sorted({(s, st_) for (t, _, _, s, st_, _) in cells if t == "threshold"}, key=sys_key)
+    ex_sys = exact_systems(cells, "exact")
+    th_sys = exact_systems(cells, "threshold")
     ap_sys = [s for s, _ in sorted({(s, "") for (t, _, _, s, _, _) in cells if t == "approx"}, key=sys_key)]
-    md = [f"# The filter-ladder suite: {DS}", "",
+    md = [f"# The {SUITE['name']} suite: {DS}", "",
           "Generated by `plot_filter_ladder.py` from the CSV files beside it. ms per query, one thread: the median over "
-          "the kind's queries (50 image, 100 text prompts) of each query's median repetition. The figures are "
+          f"the kind's queries ({queries_label()}{fewer_label()}) of each query's median of {SUITE['reps']} "
+          f"repetitions; {DS} holds {META['N']:,} vectors of {META['d']} dimensions. The figures are "
           "`exact.png`, `threshold.png`, `approx.png` (recall 0.95) and `approx_r090.png` (recall 0.9); exactness of "
           "the exact answers is in `REPORT.md` (check.py).", "",
           "## Exact k-NN, k = 10", ""] + table_exact(cells, "exact", k10, ex_sys) + [
           "", "## Threshold, answer 1% of the visible items", ""] + table_exact(cells, "threshold", t1, th_sys)
+    md += compacted_section(cells)
     for t in (0.95, 0.9):
         md += ["", f"## Approximate k-NN, k = 10, recall {t:g}", ""] + table_approx(
             {k: bests[t][k] for k, _ in KINDS}, ap_sys, t)

@@ -67,13 +67,26 @@ class FaissBase(System):
 
 
 class FaissFlat(FaissBase):
+    """Without "idselector" among its settings, the index of every row is built only for the unfiltered cells (when
+    they start, timed with the setup) and dropped before a compacted copy is made, so the process holds one of them."""
     name = "faiss-flat"
     types = ("exact", "threshold")
 
     def _build(self):
-        self.ix = self.faiss.IndexFlatIP(self.prep.d)
-        _add(self.ix, self.prep.corpus())
-        return {}
+        self.lazy = "idselector" not in self.params.get("settings", ["idselector"])
+        self.ix = None if self.lazy else self._flat(None)
+        return dict(whole_index="built for the unfiltered cells") if self.lazy else {}
+
+    def _flat(self, ids):
+        """IndexFlatIP over the rows ids (None: every row), added by blocks."""
+        ix = self.faiss.IndexFlatIP(self.prep.d)
+        X = self.prep.corpus()
+        if ids is None:
+            _add(ix, X)
+        else:
+            for i in range(0, len(ids), 100_000):
+                ix.add(np.ascontiguousarray(X[ids[i:i + 100_000]], dtype=np.float32))
+        return ix
 
     def index_bytes(self):
         return self.prep.N * self.prep.d * 4
@@ -84,8 +97,12 @@ class FaissFlat(FaissBase):
     def use(self, setting):
         self.setting = setting
         if setting == "compacted" and self.compact is None and self.vis is not None:
-            self.compact = self.faiss.IndexFlatIP(self.prep.d)
-            self.compact.add(np.ascontiguousarray(self.prep.corpus()[self.vis], dtype=np.float32))
+            if self.lazy:
+                self.ix = None
+            self.compact = self._flat(self.vis)
+        elif setting != "compacted" and self.ix is None:
+            self.compact = None
+            self.ix = self._flat(None)
 
     def knn(self, q, k):
         if self.setting == "compacted":

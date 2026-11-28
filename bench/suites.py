@@ -336,10 +336,30 @@ FILTER_LADDER = dict(
                                                 query_sample=False)),
 )
 
+# The same ladder on LAION at 9.65M rows (laion-9.65m: scale-size's corpus, 50 image and 50 text queries), f16 vectors
+# only. The region sets keep 300 centres (each about 0.33% of the rows, as at 1M) with k-means fitted on a sample of
+# 1,000,000 rows (10% of the corpus, as BioCLIP's 100,000 of 1M). Systems as the BioCLIP ladder's, less PDX-BOND and
+# faiss flat through an id selector: faiss flat runs over a compacted copy of the visible rows (built when the visible
+# set is set, recorded with the setup; the whole index only for the unfiltered cells). liminal serves from its saved
+# index reopened (`reopen`), as scale-size does at this size. Each system's process runs under a 42 GiB memory cap.
+FILTER_LADDER_10M = dict(
+    FILTER_LADDER, name="filter-ladder-10m", datasets=["laion-9.65m"],
+    filter_spec=dict(region=dict(sample=1_000_000)),
+    systems=dict(
+        exact=dict(ours=["liminal"], standard=["faiss-flat"], frontier=["faiss-panorama"]),
+        threshold=dict(ours=["liminal"], standard=["faiss-flat"], frontier=["faiss-panorama"]),
+        approx=dict(ours=["liminal"], standard=["faiss-hnsw"], frontier=["acorn", "faiss-ivf-panorama"]),
+    ),
+    params=dict(FILTER_LADDER["params"], liminal=dict(FILTER_LADDER["params"]["liminal"], reopen=True),
+                **{"faiss-flat": dict(SYSTEM_PARAMS["faiss-flat"], settings=["compacted"])}),
+    mem_max="42G", swap_max="2G", timeout_h=10,
+)
+
 SUITES = {"quick": QUICK, "full": FULL, "scale": SCALE, "scale-test": SCALE_TEST, "order": ORDER,
           "order-default": ORDER_DEFAULT, "compare": COMPARE,
           "scale-size": SCALE_SIZE, "scale-size-pc2000": SCALE_SIZE_PC2000,
-          "scale-size-count": SCALE_SIZE_COUNT, "scale-size-test": SCALE_SIZE_TEST, "filter-ladder": FILTER_LADDER}
+          "scale-size-count": SCALE_SIZE_COUNT, "scale-size-test": SCALE_SIZE_TEST, "filter-ladder": FILTER_LADDER,
+          "filter-ladder-10m": FILTER_LADDER_10M}
 
 
 def types_for(suite, dataset):
@@ -396,5 +416,7 @@ def truth_needs(suite, dataset):
         fk |= set(c["filtered"]["exact"]["k"]) | set(c["filtered"]["approx"]["k"])
         fs |= set(c["filtered"]["threshold"]["shares"])
         fl += [f for f in c["filters"] if f != "none" and f not in fl]
-    filters = {f: dict(FILTERS[f], k=sorted(fk), shares=sorted(fs)) for f in fl}
+    # the suite's `filter_spec` adds to each kind of visible set's spec (the region sets' k-means sample, say)
+    spec = suite.get("filter_spec", {})
+    filters = {f: dict(FILTERS[f], **spec.get(FILTERS[f]["kind"], {}), k=sorted(fk), shares=sorted(fs)) for f in fl}
     return dict(k=sorted(ks), shares=sorted(shares), filters=filters)

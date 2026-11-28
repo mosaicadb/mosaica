@@ -33,7 +33,7 @@ class Acorn(System):
         if os.path.exists(self.path) and os.path.exists(self.path + ".json") and open(self.path + ".json").read() == tag:
             return dict(info, reused=True)
         env = dict(os.environ, OMP_NUM_THREADS=str(threads))
-        subprocess.run([self.bin, "build", self.prep.f("corpus32.npy"), self.path, str(info["M"]),
+        subprocess.run([self.bin, "build", self.prep.corpus_path(), self.path, str(info["M"]),
                         str(info["gamma"]), str(info["M_beta"]), "0", str(self.prep.N)],
                        check=True, env=env, stdout=subprocess.DEVNULL)
         with open(self.path + ".json", "w") as f:

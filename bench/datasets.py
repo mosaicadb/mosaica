@@ -2,6 +2,8 @@
 #   source "annb": an ANN-Benchmarks HDF5 file (train, test, neighbors, distances), from ann-benchmarks.com
 #   source "vibe": a VIBE HDF5 file (the same keys, and on out-of-distribution sets learn and learn_neighbors, a sample
 #                  of the query distribution), from VIBE's Hugging Face dataset, as VIBE's run.py downloads it
+#   source "prepared": the f16 corpus and the queries of another dataset's prep (`from_dataset`, under DATA/prep, or
+#                  prep's --from-prep), hard-linked, not copied; `queries` takes the first n queries of each kind there
 #   source "bioclip": BioCLIP-2 image embeddings fetched by bioclip/fetch.py (RAW dir of e00..e19.npy) and the
 #                  BioCLIP-2 text-prompt embeddings (TEXT dir with text_q.npy, text_insample.npy and optionally
 #                  text_train.npy), built as bioclip/prep.py builds them; not hosted anywhere public
@@ -73,6 +75,13 @@ DATASETS.update({
     "laion-p1-20k": laion_scale(1, 0.02, 20_009),
     "laion-p1-50k": laion_scale(1, 0.05, 50_022),
 })
+
+
+# The filter ladder at 9.65M (filter-ladder-10m): laion-p10-10m's corpus (scale-size's prep, f16 only), with 50 image
+# queries (of part 10, outside the corpus) and 50 text queries (of part 0) from its 2,000. `duplicates`: approximate
+# recall counts a returned bit-identical duplicate of a missed truth item as found, as at scale (LAION has many).
+DATASETS["laion-9.65m"] = dict(source="prepared", url=None, N=9_646_707, d=512, ood=True, kind="images+text->images",
+                               from_dataset="laion-p10-10m", queries=dict(image=50, text=50), duplicates=True)
 
 
 def url(name):

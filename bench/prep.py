@@ -4,6 +4,7 @@
 # HDF5 files are untrusted downloads: run this with python3 -I. They are looked for in DATA/hdf5 and in --hdf5-dirs (a
 # VIBE or ANN-Benchmarks data directory, say), else downloaded to DATA/hdf5.
 #
+# Source "prepared" links another prep's f16 corpus instead (corpus16.npy only, read in place of corpus32.npy).
 # Writes (see common.Prep): corpus32.npy (unit vectors, f32; row i is entity i), corpus16.npy (the same in f16, unless
 # --no-f16), queries.npy (f64 unit vectors), query_ids.npy (their rows in the source's test set), learn.npy and
 # learn_nb.npy (out-of-distribution sets: up to LEARN_MAX rows of the query sample, evenly spaced, and the first 10
@@ -155,6 +156,30 @@ def corpus_from_bioclip(out, a):
     return N, d, ["image"] * 50 + ["text_q"] * 50 + ["text_insample"] * 50
 
 
+def corpus_from_prepared(name, out, a):
+    """Another dataset's prep, linked: its corpus16.npy (and learn.npy) hard-linked into out, and the first n queries of
+    each kind the dataset's `queries` names, in that order."""
+    ds = DATASETS[name]
+    src = a.from_prep or prep_dir(a.data, ds["from_dataset"])
+    sm = json.load(open(os.path.join(src, "meta.json")))
+    for f in ("corpus16.npy", "learn.npy"):
+        if os.path.exists(os.path.join(src, f)) and not os.path.exists(os.path.join(out, f)):
+            os.link(os.path.join(src, f), os.path.join(out, f))
+    pick, kinds = [], []
+    for kind, n in ds["queries"].items():
+        rows = [i for i, k in enumerate(sm["query_kinds"]) if k == kind][:n]
+        if len(rows) < n:
+            sys.exit(f"{src} has {len(rows)} {kind} queries; {name} needs {n}")
+        pick += rows
+        kinds += [kind] * n
+    Q = np.load(os.path.join(src, "queries.npy"), mmap_mode="r")
+    np.save(os.path.join(out, "queries.npy"), unit(Q[pick]))
+    np.save(os.path.join(out, "query_ids.npy"), np.array(pick))
+    X = np.load(os.path.join(out, "corpus16.npy"), mmap_mode="r")
+    log(f"{name}: linked {src}'s corpus ({X.shape[0]} x {X.shape[1]}, f16); queries {pick[0]}.. of its {len(Q)}")
+    return X.shape[0], X.shape[1], kinds
+
+
 def similarities(X, Q):
     """nq x N f64 similarities of the f64 queries with the stored f32 rows."""
     N = X.shape[0]
@@ -195,7 +220,7 @@ def visible_set(name, spec, X, N):
     target = round(spec["share"] * N)
     if spec["kind"] == "random":
         return np.sort(rng.choice(N, target, replace=False)).astype(np.int32), {}
-    C = spherical_kmeans(X, spec["centres"], rng)
+    C = spherical_kmeans(X, spec["centres"], rng, sample=spec.get("sample", 100_000))
     lab = np.empty(N, np.int32)
     for i in range(0, N, BLOCK):
         lab[i:i + BLOCK] = np.argmax(np.asarray(X[i:i + BLOCK], dtype=np.float32) @ C.T, axis=1)
@@ -219,13 +244,17 @@ def prep(suite, name, a):
     meta = json.load(open(mpath)) if os.path.exists(mpath) else None
     needs = S.truth_needs(suite, name)
     t0 = time.time()
-    if meta is None or not os.path.exists(os.path.join(out, "corpus32.npy")):
+    corpus = os.path.join(out, "corpus16.npy" if DATASETS[name]["source"] == "prepared" else "corpus32.npy")
+    if meta is None or not os.path.exists(corpus):
         if DATASETS[name]["source"] == "bioclip":
             N, d, kinds = corpus_from_bioclip(out, a)
+        elif DATASETS[name]["source"] == "prepared":
+            N, d, kinds = corpus_from_prepared(name, out, a)
         else:
             N, d, kinds = corpus_from_hdf5(name, out, a, suite["nq"])
         meta = dict(name=name, N=N, d=d, nq=len(kinds), query_kinds=kinds, k=[], shares=[], filters={},
-                    source=DATASETS[name]["source"], ood=DATASETS[name]["ood"])
+                    source=DATASETS[name]["source"], ood=DATASETS[name]["ood"],
+                    duplicates=DATASETS[name].get("duplicates", False))
         log(f"{name}: corpus and queries in {time.time() - t0:.0f} s")
     # what is already there and covers the needs is kept
     have_k, have_s = set(meta["k"]), set(meta["shares"])
@@ -236,7 +265,7 @@ def prep(suite, name, a):
     if not todo_main and not todo_f:
         log(f"{name}: prepared already")
         return
-    X = np.load(os.path.join(out, "corpus32.npy"), mmap_mode="r")
+    X = np.load(corpus, mmap_mode="r")
     Q = np.load(os.path.join(out, "queries.npy"))
     N = X.shape[0]
     t1 = time.time()
@@ -272,7 +301,7 @@ def prep(suite, name, a):
         np.save(os.path.join(out, f"knn_thr_{f}.npy"), np.array([r[1] for r in res]))
         np.save(os.path.join(out, f"thresholds_{f}.npy"), np.array([r[2] for r in res]))
         meta["filters"][f] = dict(kind=sp["kind"], share=sp["share"], n=int(len(vis)), k=ks, shares=shares,
-                                  info=info, **({"centres": sp["centres"]} if "centres" in sp else {}))
+                                  info=info, **{x: sp[x] for x in ("centres", "sample") if x in sp})
     with open(mpath + ".part", "w") as fo:
         json.dump(meta, fo, indent=1)
     os.replace(mpath + ".part", mpath)
@@ -294,6 +323,8 @@ def add_args(ap):
     ap.add_argument("--hdf5-dirs", default="", help="more directories to look for <name>.hdf5 in (comma-separated)")
     ap.add_argument("--no-f16", action="store_true", help="do not write corpus16.npy")
     ap.add_argument("--drop-hdf5", action="store_true", help="remove a downloaded HDF5 file once prepared")
+    ap.add_argument("--from-prep", default="", help="source prepared: the prep directory to link from (default "
+                    "DATA/prep/<the dataset's from_dataset>)")
     ap.add_argument("--bioclip-raw", default="")
     ap.add_argument("--bioclip-text", default="")
 
