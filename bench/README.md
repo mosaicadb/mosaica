@@ -143,7 +143,15 @@ Add it to `datasets.py` (source `vibe` or `annb` take the public HDF5 files; ano
   with the learn sample as its query sample on out-of-distribution sets, and the encoding, all in Rust; planner `auto`)
   with the library's default build: clusters and groups by N, one partition cell, the default 1,024 support-table
   anchors, two deterministic levels at 16 and 32 bytes (the parameter `dlv`; `dlv=[]` builds the fit's six). Before
-  2026-11-28 the build ran `tools/fit.py` and then `pyliminal.Index`. Exact k-NN is `knn`, the threshold query the
+  2026-11-28 the build ran `tools/fit.py` and then `pyliminal.Index`; since then three things differ in the rows it
+  records. Its detail gives `create_s`, the whole build, where it gave `fit_s` and `encode_s`. Its `index_bytes` no
+  longer counts a fit's copy of the vectors (fit.py's `Xs.npy`), since create keeps none beside the index's
+  `vectors.bin`, nor disk mode's separate `full.f16`. And between about 1.05M and 16.7M rows the support table now has
+  the library's 1,024 k-means anchors, where the fit.py path had one per cluster up to 4,096; study B measured that
+  change at 9.65M, paired over three seeds on one partition, within about 3% on every query type
+  (research/leaves/REPORT.md, "Anchors"), so those rows are comparable with earlier ones to about that much. The
+  k-means draws differ too (create's own random numbers and a sample of 200 rows per centre), so no build repeats an
+  earlier one exactly. Exact k-NN is `knn`, the threshold query the
   bindings' `threshold` (`threshold2` through the planner, entity ids), approximate `knn_approx` (psi 3.5, 4.5, 6 in
   the quick suite), all under `set_visible`. With the parameter `fit_from` (the `compare` suite: `fit`) the index is
   built from a fit made beforehand under `DATA/fit/<dataset>` instead of creating one.

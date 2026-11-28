@@ -1729,11 +1729,12 @@ impl Index2 {
         }
         Ok(())
     }
-    /// Each part's bytes (its mapped files, `StoredPart`) and whether all of them are held in memory.
+    /// Each part's bytes (its mapped files, `StoredPart`) and whether all of them are held in memory; a part this
+    /// index has none of (the vectors of an index that reads another's) is 0 bytes and not held.
     pub fn part_bytes(&self) -> Vec<(StoredPart, usize, bool)> {
         StoredPart::ALL.into_iter().map(|part| {
             let a = self.part_arrays(part);
-            (part, a.iter().map(|x| x.1.bytes()).sum(), a.iter().all(|x| x.1.held()))
+            (part, a.iter().map(|x| x.1.bytes()).sum(), !a.is_empty() && a.iter().all(|x| x.1.held()))
         }).collect()
     }
     /// Bytes an opened index holds on the heap whatever is held: the arrays an open reads or computes (the cheap
@@ -2991,13 +2992,16 @@ pub(crate) fn open_in(dir: &str, edir: &str, oo: &OpenOptions, log: &mut dyn FnM
     // the fit and index.json are read before the open takes the install lock (shared), so an open that overlaps a
     // rebuild's install (new anchors written, then the index swapped) can find them out of step; once more under the
     // lock, where no install runs, before an error is returned
-    match open_once(dir, edir, oo, log) {
-        Ok(x) => Ok(x),
+    let (p, ix) = match open_once(dir, edir, oo, log) {
+        Ok(x) => x,
         Err(first) => {
             let _held = store::Lock::install(&store::parent_of(edir), false).map_err(|e| format!("{first} ({e})"))?;
-            open_once(dir, edir, oo, log)
+            open_once(dir, edir, oo, log)?
         }
-    }
+    };
+    // held once opened, outside the retry: a refused lock is not retried (it would read the parts in twice)
+    ix.hold(&oo.hold)?;
+    Ok((p, ix))
 }
 
 /// One attempt of `open_in`.
@@ -3016,7 +3020,6 @@ fn open_once(dir: &str, edir: &str, oo: &OpenOptions, log: &mut dyn FnMut(String
     let t_map = t.s();
     let mut ix = store::open(&p, &prof, &o, oo, design_c.as_deref(), &key, edir, &mut |s| log(format!("[open] {s}")))?;
     ix.set_ddec(oo.ddec)?;
-    ix.hold(&oo.hold)?;
     let t_open = t.s();
     set_repack(&mut ix, log);
     log(format!("[open] {:.3}s in all: fit read {t_fit:.3}s, key {:.3}s, index opened {:.3}s, repack timed {:.3}s; anon {:.0} MB", t.s(), t_key - t_fit, t_open - t_map, t.s() - t_open, crate::util::anon_mb()));

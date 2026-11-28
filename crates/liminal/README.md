@@ -78,8 +78,8 @@ $V --vectors VECTORS.npy partition --out PART [--cells C] [--cross T] [--per-clu
 ```
 
 `partition` runs alone, for experiments with coarse cells (`--cells C`: C cells, each with its own fine k-means;
-`--cross T`: each row to its nearest centre among its cell's T nearest cells; `create` uses one cell, and the library's
-`BuildOptions::cells` and `cross` others). The same seed and
+`--cross T`: each row to its nearest centre among its cell's T nearest cells). `create` takes `--cells` and `--cross`
+too (one cell by default), and `--query-weight W` (0 to 0.5, 0.5 by default) with `--query-sample`. The same seed and
 input give the same files at any thread count; the manifest's moment and token make each run another partition.
 
 In the library these are `v2::create(vectors, dir, &BuildOptions, log)`, `v2::open(dir, &OpenOptions, log)` and

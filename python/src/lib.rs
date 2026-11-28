@@ -70,9 +70,11 @@ fn info_dict<'py>(py: Python<'py>, i: &AdaptiveInfo) -> PyResult<Bound<'py, pyo3
 
 #[pymethods]
 impl Index {
-    /// Open the index saved in the fitted directory `dir` (from `crates/liminal/tools/fit.py`) when it was built with these options
-    /// (`v2::saved_options`) and is not stale (`v2::open`, which maps it and encodes nothing); else encode the fit and
-    /// save the index there (`v2::rebuild`). Queries run on one thread, pinned to `core` when given. The approximate
+    /// Open the index saved in the index directory `dir` (made by `Index.create`, or a fit from
+    /// `crates/liminal/tools/fit.py`) when it was built with these options (`v2::saved_options`) and is not stale
+    /// (`v2::open`, which maps it and encodes nothing); else encode the fit and save the index there (`v2::rebuild`:
+    /// from the fit's vectors, or, where `create` removed the partition, from the saved index's own `vectors.bin`,
+    /// which the new index links). Queries run on one thread, pinned to `core` when given. The approximate
     /// queries' cost model is read from the index directory's cache, or timed there on that core (a few seconds, once
     /// per machine, library and index: `adaptive::measured_constants`).
     /// `plan`: "auto" (the planner, pricing each path by `prices`; on disk with its reads priced, by the disk constants), "index" (every
@@ -81,7 +83,8 @@ impl Index {
     /// (`BuildOptions::default()`, two levels at 16 and 32 B); [] (empty): the fit's six levels (4 / 8 / 12 / 16 / 24 /
     /// 32 B), the bindings' default before the benchmarks moved to the library's.
     /// One directory holds one index (`dir/encoded`): two `Index(dir)` with different `dlv` replace each other's saved
-    /// index, each rebuilding it; give each variant a directory of its own (`cp -al` of the fit).
+    /// index, each rebuilding it; give each variant a directory of its own (`cp -al` of the index directory: a
+    /// rebuild there writes new files, and links the vectors rather than copy them).
     /// `ddec`: the deterministic levels that decide in threshold queries, as a bit mask (None: all).
     ///
     /// Disk mode (`disk`), for runs under a memory cap (as `crates/liminal-cli/src/run2.rs` `--full-file` and its

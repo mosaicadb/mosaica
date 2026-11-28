@@ -58,8 +58,7 @@ The image compiles with `-C target-cpu=native`, so build it on the machine that 
   so the queries run on the index mapped from its files, as `v2::open` gives it. The exact planner prices its paths with the constants the bindings time once per machine and index (cached in the
 index directory; `adaptive::FIXED` where none could be timed). Without a `dlv` build argument the bindings build the library's default deterministic
   levels (two, at 16 and 32 B); `dlv: fit` builds the fit's six (4 / 8 / 12 / 16 / 24 / 32 B), the default of the runs
-  before the library's defaults changed. One directory holds one index, so two builds with different `dlv` on one fit replace each other's saved
-  index; each variant needs its own directory (`cp -al` of the fit).
+  before the library's defaults changed. Each build creates its own index directory, so variants never share one.
   The harness pins the container to one CPU, so the build runs single-threaded as every other algorithm's does.
 - **liminal-exact**: `knn2`, the exact k-NN through the planner. One configuration.
 - **liminal-approx**: the library's approximate k-NN (`knn_approx`, `v2::adaptive`): clusters in the order of their

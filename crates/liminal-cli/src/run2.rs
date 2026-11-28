@@ -45,7 +45,7 @@ const VALUE_FLAGS: &[&str] = &[
     "--groups", "--index", "--index-b", "--index-c", "--index-d", "--item-queries", "--k", "--knn", "--knn-k", "--ks",
     "--ladder-from", "--levels", "--lnd", "--methods", "--n", "--name", "--nguar", "--niter", "--nprobe", "--nq", "--onq",
     "--order", "--out", "--params", "--passes", "--per-cluster", "--pin", "--plan", "--plan-file", "--profile", "--pseudo",
-    "--pseudo-dial", "--psis", "--gq", "--kdims", "--consts", "--tlb-reps", "--queries", "--query-sample", "--read-modes", "--reps", "--results", "--rlv", "--runs", "--sample-per-centre", "--scale",
+    "--pseudo-dial", "--psis", "--gq", "--kdims", "--consts", "--tlb-reps", "--queries", "--query-sample", "--query-weight", "--read-modes", "--reps", "--results", "--rlv", "--runs", "--sample-per-centre", "--scale",
     "--seed", "--sets", "--sizes", "--slow-ms", "--step", "--tag", "--targets", "--text-anchors", "--text-count", "--thr", "--threads", "--time-cap",
     "--vcheck", "--vectors", "--vfilt", "--vis", "--vis-sets", "--vitem", "--vtext", "--what",
 ];
@@ -61,16 +61,16 @@ const MODES: &[&str] = &[
 /// The flags that make an index (`v2::BuildOptions`): given only where one is made, with `create`, `--rebuild` or
 /// `--in-memory`.
 const BUILD_FLAGS: &[&str] = &[
-    "--per-cluster", "--groups", "--basis", "--query-sample", "--seed", "--cert-time", "--anchors", "--text-anchors", "--text-count",
+    "--per-cluster", "--cells", "--cross", "--groups", "--basis", "--query-sample", "--query-weight", "--seed", "--cert-time", "--anchors", "--text-anchors", "--text-count",
     "--profile", "--clusters", "--rlv", "--dlv", "--design-exact", "--nusort", "--nguar", "--csg-plain", "--cal-items",
 ];
 /// Of those, the ones that make the partition and the fit: `create` only (a rebuild re-encodes the fit as it is).
-const FIT_FLAGS: &[&str] = &["--per-cluster", "--groups", "--basis", "--query-sample", "--cert-time"];
+const FIT_FLAGS: &[&str] = &["--per-cluster", "--cells", "--cross", "--groups", "--basis", "--query-sample", "--query-weight", "--cert-time"];
 /// The certificate's tools (`cert_cmd`): each mode with the flags it takes (it runs alone, with these only).
 const CERT_MODES: &[(&str, &[&str])] = &[("certify-layout", &["--ds", "--lnd", "--time-cap"]), ("cert-layouts", &["--dims"])];
 /// The partition alone (`partition_cmd`): the flags it takes, and of those the ones that are its only.
 const PARTITION_FLAGS: &[&str] = &["--vectors", "--out", "--cells", "--cross", "--per-cluster", "--seed", "--sample-per-centre", "--cell-sample", "--niter"];
-const PARTITION_ONLY: &[&str] = &["--out", "--cells", "--cross", "--sample-per-centre", "--cell-sample", "--niter"];
+const PARTITION_ONLY: &[&str] = &["--out", "--sample-per-centre", "--cell-sample", "--niter"];
 /// The flags `create` takes besides the build flags.
 const CREATE_FLAGS: &[&str] = &["--vectors", "--index", "--hash", "--keep-partition"];
 
@@ -164,7 +164,7 @@ pub fn check_args_of(a: &[String]) -> Result<(), String> {
         return Ok(());
     }
     if let Some(f) = flags.iter().find(|f| PARTITION_ONLY.contains(f)) {
-        return Err(format!("{f} is partition's (liminal --vectors VECTORS.npy partition --out DIR {f} ...); create partitions at the defaults"));
+        return Err(format!("{f} is partition's (liminal --vectors VECTORS.npy partition --out DIR {f} ...); create partitions at the defaults, but for --cells and --cross"));
     }
     let create = modes.contains(&"create");
     if create {
@@ -309,6 +309,11 @@ fn arg_list(k: &str, what: &str) -> Option<Vec<usize>> {
     Some(arg_str(k, "")).filter(|v| !v.is_empty()).map(|v| v.split(',').map(|x| x.parse().unwrap_or_else(|_| exit2(&format!("{k} {what}, not {v}")))).collect())
 }
 
+/// The whole number the flag `k` gives (`dv` when not given); the partition's flags, for `partition` and `create`.
+fn arg_count(k: &str, dv: usize) -> usize {
+    Some(arg_str(k, "")).filter(|v| !v.is_empty()).map_or(dv, |v| v.parse().unwrap_or_else(|_| exit2(&format!("{k} is a whole number, not {v}"))))
+}
+
 /// The build options of the command line (`v2::BuildOptions`; `check_args_of` allows them only where an index is
 /// made). Anchors are given when any of `--anchors`, `--text-anchors`, `--text-count` is.
 pub fn build_options() -> BuildOptions {
@@ -324,13 +329,11 @@ pub fn build_options() -> BuildOptions {
         groups: if given("--groups") { crate::liminal_fit::Groups::parse(&arg_str("--groups", "")).unwrap_or_else(|e| exit2(&format!("--groups: {e}"))) } else { d.groups },
         basis: arg_str("--basis", &d.basis),
         query_sample: Some(arg_str("--query-sample", "")).filter(|s| !s.is_empty()),
-        // the partition's cells and cross, and the query sample's weight: the defaults (partition alone takes
-        // --cells and --cross)
-        cells: d.cells,
-        cross: d.cross,
+        cells: arg_count("--cells", d.cells),
+        cross: arg_count("--cross", d.cross),
         // create removes its partition once the index is saved, unless --keep-partition
         keep_partition: given("--keep-partition"),
-        query_weight: d.query_weight,
+        query_weight: parse("--query-weight", "W (the query sample's weight, 0 to 0.5)").unwrap_or(d.query_weight),
         seed: arg_str("--seed", &d.seed.to_string()).parse().unwrap_or_else(|_| exit2("--seed N (a whole number)")),
         cert_time: parse("--cert-time", "SECONDS").unwrap_or(d.cert_time),
         anchors,
@@ -374,7 +377,7 @@ pub fn create_cmd() {
 /// of tools/partition.py, with its defaults).
 pub fn partition_cmd() {
     let d = liminal::partition::PartitionOptions::default();
-    let num = |k: &str, dv: usize| -> usize { Some(arg_str(k, "")).filter(|v| !v.is_empty()).map_or(dv, |v| v.parse().unwrap_or_else(|_| exit2(&format!("{k} is a whole number, not {v}")))) };
+    let num = arg_count;
     let o = liminal::partition::PartitionOptions {
         cells: num("--cells", d.cells),
         cross: num("--cross", d.cross),
@@ -3150,7 +3153,9 @@ mod tests {
         refused("--vectors v.npy partition --out P --index D", "runs alone");
         refused("--vectors v.npy partition --out P create", "runs alone");
         refused("--vectors v.npy partition --out P --groups by-n", "runs alone");
-        refused("--vectors v.npy --index D create --cells 4", "partition's");
+        ok("--vectors v.npy --index D create --cells 4 --cross 2 --query-sample s.npy --query-weight 0.3 --keep-partition");
+        refused("--vectors v.npy --index D create --niter 4", "partition's");
+        refused("--v2 --index D --rebuild --cells 4", "create's");
         refused("--v2 --index D e2e --out P", "partition's");
         ok("--v2 --index D --in-memory --nusort verify");
         ok("--v2 --index D --ddec 0.1 --keep-index bytesq");

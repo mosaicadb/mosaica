@@ -96,9 +96,10 @@ impl super::store::Hold for Rows {
             Rows::Mem(v) => v.is_empty(),
         }
     }
+    /// The file's bytes (an empty file's placeholder page is not counted).
     fn bytes(&self) -> usize {
         match self {
-            Rows::Map { map, .. } => map.len(),
+            Rows::Map { file, .. } => file.metadata().map_or(0, |m| m.len() as usize),
             Rows::Mem(v) => v.len() * 2,
         }
     }
