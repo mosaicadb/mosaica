@@ -54,7 +54,7 @@ def param_key(qt, p):
 
 def load(suite):
     root = os.path.join(RESULTS, suite)
-    cells = defaultdict(lambda: dict(ms=[], nonmatch=0, recall=[], returned=[], stats=[]))
+    cells = defaultdict(lambda: dict(ms=[], nonmatch=0, recall=[], returned=[], stats=[], rows=[]))
     checks, builds = {}, []
     for ddir in sorted(glob.glob(os.path.join(root, "*", ""))):
         ds = os.path.basename(os.path.dirname(ddir))
@@ -79,6 +79,8 @@ def load(suite):
                         c["nonmatch"] += int(r["nonmatch"])
                         c["recall"].append(float(r["recall"]))
                     c["returned"].append(int(r["returned"]))
+                    c["rows"].append((int(r["query"]), float(r["median_ms"]),
+                                      float(r["recall"]) if r["nonmatch"] != "" else None))
                     if r.get("stats"):
                         c["stats"].append(json.loads(r["stats"]))
     return cells, checks, builds
@@ -596,26 +598,60 @@ def plots(cells, root):
                  "it in the settings run and show the recall reached. A system missing at a point was not run there.")
 
 
+def query_kinds(ds):
+    """Query index -> its kind ("image", "text"; BioCLIP's text_q and text_insample are both "text"), from the
+    dataset's prep (meta.json's query_kinds); {} when the prep is not here."""
+    from common import data_dir, prep_dir
+    p = os.path.join(prep_dir(data_dir(), ds), "meta.json")
+    if not os.path.exists(p):
+        return {}
+    with open(p) as f:
+        kinds = json.load(f).get("query_kinds") or []
+    return {i: k.split("_")[0] for i, k in enumerate(kinds)}
+
+
 def recall_qps(cells, root):
     """The ANN-Benchmarks view: per (dataset, filter), recall against queries per second at k = 10, every system
     overlaid. Approximate systems are a line through their Pareto frontier over their settings; exact systems one
     point each at their recall (1, or just under where answers differ within the rounding allowance). QPS is one
-    thread's 1 / mean query time (the mean over queries of each query's median of its repetitions)."""
+    thread's 1 / mean query time (the mean over queries of each query's median of its repetitions).
+    A dataset whose queries are of several kinds (image and text) is drawn once per kind, over that kind's queries
+    alone, in recall_qps_<kind>.png; the other datasets go in recall_qps.png."""
     try:
         import matplotlib
         matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
     except ImportError:
         return
-    import plotting as P
-    from datasets import DATASETS
-    P.setup(plt)
-    pts = defaultdict(list)  # (ds, filter, system, setting, approx) -> [(recall, qps)]
+    kinds = {ds: query_kinds(ds) for ds in {k[0] for k in cells}}
+    pts = defaultdict(list)  # (ds, filter, system, setting, approx, kind) -> [(recall, qps)]
     for k, c in cells.items():
         if k[1] not in ("exact", "approx") or json.loads(k[3]).get("k") != 10 or not c["ms"]:
             continue
-        rec = float(np.mean(c["recall"])) if c["recall"] else 1.0
-        pts[(k[0], k[2], k[4], col_setting(k[5]), k[1] == "approx")].append((rec, 1000.0 / float(np.mean(c["ms"]))))
+        kd = kinds[k[0]]
+        groups = defaultdict(list)
+        for qi, ms, rec in c["rows"]:
+            groups[kd.get(qi, "") if len(set(kd.values())) > 1 else ""].append((ms, rec))
+        for kind, rows in groups.items():
+            recs = [r for _, r in rows if r is not None]
+            rec = float(np.mean(recs)) if recs else 1.0
+            pts[(k[0], k[2], k[4], col_setting(k[5]), k[1] == "approx", kind)].append(
+                (rec, 1000.0 / float(np.mean([ms for ms, _ in rows]))))
+    for f in glob.glob(os.path.join(root, "recall_qps*.png")):
+        os.remove(f)
+    for kind in sorted({key[5] for key in pts}):
+        sub = {key[:5]: v for key, v in pts.items() if key[5] == kind}
+        nq = {ds: sum(1 for x in kinds[ds].values() if x == kind) for ds in {key[0] for key in sub}}
+        recall_qps_figure(sub, root, f"recall_qps_{kind}.png" if kind else "recall_qps.png", kind, nq)
+
+
+def recall_qps_figure(pts, root, fname, kind, nq):
+    """One recall/QPS figure: pts (ds, filter, system, setting, approx) -> [(recall, qps)], over the queries of `kind`
+    ("" all of them; nq: each dataset's number of queries of the kind)."""
+    import matplotlib
+    import matplotlib.pyplot as plt
+    import plotting as P
+    from datasets import DATASETS
+    P.setup(plt)
     if not any(key[4] for key in pts):
         return
     dss = sorted({key[0] for key in pts}, key=ds_key)
@@ -628,11 +664,11 @@ def recall_qps(cells, root):
         if len(fs) <= ncol:
             rows.append((ds, fs))
             continue
-        kinds = defaultdict(list)
+        fkinds = defaultdict(list)
         for f in fs:
-            kinds["random" if f == "none" else S.FILTERS.get(f, {}).get("kind", "")].append(f)
-        for kind in sorted(kinds, key=lambda k: (k != "random", k)):
-            run = sorted(kinds[kind], key=lambda f: -(100.0 if f == "none" else S.FILTERS.get(f, {}).get("share", 0)))
+            fkinds["random" if f == "none" else S.FILTERS.get(f, {}).get("kind", "")].append(f)
+        for fk in sorted(fkinds, key=lambda k: (k != "random", k)):
+            run = sorted(fkinds[fk], key=lambda f: -(100.0 if f == "none" else S.FILTERS.get(f, {}).get("share", 0)))
             rows += [(ds, run[i:i + ncol]) for i in range(0, len(run), ncol)]
     ncols = max(len(fs) for _, fs in rows)
     fig, axes = plt.subplots(len(rows), ncols, figsize=(4.3 * ncols, 3.5 * len(rows) + 1.6), squeeze=False)
@@ -690,7 +726,10 @@ def recall_qps(cells, root):
     on = ""
     if len(dss) == 1:
         d = DATASETS.get(dss[0], {})
-        on = f", {dss[0]}" + (f" ({d['N'] / 1e6:.2g}M)" if d.get("N") else "")
+        on = f", {dss[0]}" + (f" ({d['N'] / 1e6:.3g}M)" if d.get("N") else "")
+    if kind:
+        n = sorted(set(nq.values()))
+        on += f": {kind} queries" + (f" ({n[0]})" if len(n) == 1 else "")
     fig.text(0.07, 1 - 0.25 / h, f"Recall against queries per second, k-NN at k = 10, 1 thread{on}", ha="left", va="top",
              fontsize=12.5, color=P.INK, fontweight="bold")
     import textwrap
@@ -700,8 +739,10 @@ def recall_qps(cells, root):
            "under that filter.")
     fig.text(0.07, 1 - 0.6 / h, "\n".join(textwrap.wrap(sub, int(fig.get_size_inches()[0] * 14))), ha="left",
              va="top", fontsize=8.8, color=P.MUTED)
-    fig.savefig(os.path.join(root, "recall_qps.png"), dpi=130, facecolor="white")
+    fig.savefig(os.path.join(root, fname), dpi=130, facecolor="white")
     plt.close(fig)
+
+
 
 
 def n_label(n):
