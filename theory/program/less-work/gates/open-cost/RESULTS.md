@@ -645,8 +645,10 @@ best-P counts carried to LAION) and the run cost (300 u is the sum of measured l
 ### 5.3 The designs
 
 **(a) Plain smaller clusters, with a cheaper opening and two-level routing over centres.**
-*Fit*: k-means at K = N/b (above 4,096 clusters the library requires anchors, which cost threshold queries 11 to 20%
-in the leaves study); the group rule unchanged or, after §4.1, fewer groups. *Build*: unchanged; a stored level of
+*Fit*: k-means at K = N/b (above 4,096 clusters the library requires anchors, which cost about nothing: in study B's
+paired test at 9.65M, three seeds on one partition, every query type came within about 3% of the build without them,
+research/leaves/REPORT.md "Anchors"; the 11 to 20% once quoted here was one arm's anomaly, not the anchors, ibid.
+"2,000a at 9.65M"); the group rule unchanged or, after §4.1, fewer groups. *Build*: unchanged; a stored level of
 centres above them (chapter 6, §6.19) for K > 2,000. *Layout*: unchanged. *Reader*: the level above the centres,
 and the cheaper opening (§4.3's shared tables, or a trimmed opening). *Time*: at 1M with today's opening, 500 rows
 is 0.73 to 0.94 of 1,000 rows (the model; it is pessimistic, and the leaves study measured 1,000 as best at 0.96M);
