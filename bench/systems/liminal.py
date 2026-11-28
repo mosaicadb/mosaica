@@ -44,7 +44,9 @@ class Liminal(System):
             args += ["--per-cluster", str(self.params["per_cluster"])]
         if self.params.get("groups") is not None:
             args += ["--groups", str(self.params["groups"])]
-        learn = self.prep.learn()
+        # the dual basis fitted with the learn sample's queries (out-of-distribution sets), unless `query_sample` is
+        # False: then from the corpus alone, as the library's `create` does by default
+        learn = self.prep.learn() if self.params.get("query_sample", True) else None
         if learn is not None and self.params.get("basis", "dual") == "dual":
             args += ["--query-sample", self._padded("sample.npy", learn)]
             tmp.append(args[-1])
@@ -77,7 +79,7 @@ class Liminal(System):
             self.qbuf = np.zeros(-(-self.dp // 32) * 32, np.float32)
         self.ids = None
         return dict(fit_s=round(self.fit_s, 1), encode_s=round(self.encode_s, 1), sample=learn is not None,
-                    clusters=self._clusters(out),
+                    clusters=self._clusters(out), groups=self._groups(out),
                     **({} if reopen_s is None else dict(reopen_s=reopen_s)))
 
     def _from_fit(self, out):
@@ -110,6 +112,12 @@ class Liminal(System):
         """The number of clusters the fit in out chose (its meta.json's K)."""
         with open(os.path.join(out, "meta.json")) as f:
             return json.load(f)["K"]
+
+    @staticmethod
+    def _groups(out):
+        """The number of groups of clusters the fit in out chose (its meta.json's G)."""
+        with open(os.path.join(out, "meta.json")) as f:
+            return json.load(f)["G"]
 
     disk = True
 

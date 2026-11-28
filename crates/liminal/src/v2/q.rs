@@ -163,6 +163,8 @@ pub struct Prep2 {
     anc: OnceLock<Anc>,
     /// q.m of the clusters asked for on first use (`qms`), NaN for the rest.
     qm: OnceLock<Vec<f64>>,
+    /// q.p of the anchors the anchor search ranked, in f32 (`anc_among`), NaN for the rest.
+    anc32: OnceLock<Vec<f32>>,
     pub gq: Vec<OnceLock<GQ2>>,
     /// held while groups are rotated on first read (get_rot), so that each is rotated once
     rotating: std::sync::Mutex<()>,
@@ -218,7 +220,7 @@ impl Prep2 {
         let q64 = q32.iter().map(|&x| x as f64).collect();
         let gq = (0..self.gq.len()).map(|_| OnceLock::new()).collect();
         let (q16, qhi, qlo, dial) = (self.q16.clone(), self.qhi.clone(), self.qlo.clone(), self.dial.clone());
-        Some(Prep2 { q16, q32, q64, qn: self.qn * s, qhi, qlo, anc: OnceLock::new(), qm: OnceLock::new(), gq, rotating: Default::default(), dial, sh: self.sh + k, unit_of: OnceLock::new(), opts: self.opts })
+        Some(Prep2 { q16, q32, q64, qn: self.qn * s, qhi, qlo, anc: OnceLock::new(), qm: OnceLock::new(), anc32: OnceLock::new(), gq, rotating: Default::default(), dial, sh: self.sh + k, unit_of: OnceLock::new(), opts: self.opts })
     }
     /// The exact scores and intervals of `out`, found for this query, in the caller's units.
     pub fn back(&self, out: &mut ThrOut2) {
@@ -233,9 +235,9 @@ impl Prep2 {
     }
     /// The nearest anchor; on the first call with `among` (clusters, when anchor a is cluster a's centre: anc_centres), the
     /// nearest of those clusters' anchors. Any anchor gives sound bounds, and a query over a few clusters needs the
-    /// one nearest to them. The search ranks the anchors cheaply (by q.m / |m| from `qms` when the anchors are the
-    /// centres' directions, else in f32) and takes q.p in f64 of each within the ranking's error of the best, so the
-    /// anchor is the one with the largest f64 q.p (the first of equals).
+    /// one nearest to them. The search ranks the anchors by q.p in f32 (kept: `anc_scores`) and takes q.p in f64 of
+    /// each within the ranking's error of the best, so the anchor is the one with the largest f64 q.p (the first of
+    /// equals).
     pub fn anc_among(&self, ix: &Index2, among: Option<&[usize]>) -> Anc {
         *self.anc.get_or_init(|| {
             let n = ix.n();
@@ -248,19 +250,17 @@ impl Prep2 {
                     &all
                 }
             };
-            let score: Vec<f64> = if centres {
-                self.qms(ix, Some(cand));
-                cand.iter().map(|&a| self.qm(ix, a) / ix.cl[a].mn).collect()
-            } else {
-                cand.iter().map(|&a| unsafe { dot32(&self.q32, &ix.anchors32[a * n..(a + 1) * n]) }).collect()
-            };
-            // the ranking's error bound on each score: f64 rounding of q.m and of the division, or the f32 product of
-            // the rounded anchor (64 u for the sum, 2^-24 for the rounding, relative to |q| |p| = |q|)
-            let err = if centres { 1e-12 * self.qn + 1e-300 } else { 70.0 * U * self.qn + 1e-300 };
-            let top = score.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+            let mut s32 = vec![f32::NAN; ix.nanch];
+            for &a in cand {
+                s32[a] = unsafe { dot32(&self.q32, &ix.anchors32[a * n..(a + 1) * n]) } as f32;
+            }
+            // the ranking's error bound on each score: the f32 product of the rounded anchor (64 u for the sum, 2^-24
+            // for the rounding, relative to |q| |p| = |q|), and its rounding to f32
+            let err = 71.0 * U * self.qn + 1e-300;
+            let top = cand.iter().map(|&a| s32[a] as f64).fold(f64::NEG_INFINITY, f64::max);
             let (mut best, mut ba) = (f64::NEG_INFINITY, 0);
-            for (i, &a) in cand.iter().enumerate() {
-                if score[i] >= top - 2.0 * err {
+            for &a in cand {
+                if s32[a] as f64 >= top - 2.0 * err {
                     let b = unsafe { dot64v(&self.q64, &ix.anchors[a * n..(a + 1) * n]) };
                     if b > best {
                         best = b;
@@ -268,8 +268,14 @@ impl Prep2 {
                     }
                 }
             }
+            let _ = self.anc32.set(s32);
             anc_of(self.qn, n, ba, best)
         })
+    }
+
+    /// q.p in f32 of the anchors the anchor search ranked (NaN for the rest), once it has run.
+    pub fn anc_scores(&self) -> Option<&[f32]> {
+        self.anc32.get().map(|v| v.as_slice())
     }
 
     /// q.m of every cluster of `among` (every cluster when None), computed on the first call (in parallel; NaN for the
@@ -352,7 +358,7 @@ pub fn prep2(ix: &Index2, q: &[f32]) -> Prep2 {
     let (q16, q32, qn) = query_f16(q);
     let q64: Vec<f64> = q32.iter().map(|&x| x as f64).collect();
     let (qhi, qlo) = halves(q16.iter().map(|&h| f16_fixed(h)));
-    Prep2 { q16, q32, q64, qn, qhi, qlo, anc: OnceLock::new(), qm: OnceLock::new(), gq: (0..ix.groups.len()).map(|_| OnceLock::new()).collect(), rotating: Default::default(), dial: vec![1.0; ix.meta.nl()], sh: 0, unit_of: OnceLock::new(), opts: super::opts::get() }
+    Prep2 { q16, q32, q64, qn, qhi, qlo, anc: OnceLock::new(), qm: OnceLock::new(), anc32: OnceLock::new(), gq: (0..ix.groups.len()).map(|_| OnceLock::new()).collect(), rotating: Default::default(), dial: vec![1.0; ix.meta.nl()], sh: 0, unit_of: OnceLock::new(), opts: super::opts::get() }
 }
 
 /// V_q^T q exactly: int8 basis x (q * 2^24 split into 13-bit halves), i32 sums (VNNI), then one rounding to f64.
@@ -1310,6 +1316,17 @@ pub struct Vis2 {
     pub cl_cnt: Vec<u32>,
     pub rows: Vec<u32>, // the visible rows, ascending
 }
+/// The visible rows of cluster ci (every row without a visible set).
+pub fn visible_in(ix: &Index2, vis: Option<&Vis2>, ci: usize) -> usize {
+    vis.map_or(ix.cl[ci].r1 - ix.cl[ci].r0, |v| v.cl_cnt[ci] as usize)
+}
+
+/// Whether `ix`'s own rows are on file with their reads priced (`disk::ReadPolicy::priced`): not a compacted copy in
+/// memory, nor a parent's rows reached through vrow.
+pub fn reads_priced(ix: &Index2) -> bool {
+    ix.own_rows().is_some_and(|r| r.priced())
+}
+
 impl Vis2 {
     pub fn new(ix: &Index2, bm: &RoaringBitmap) -> Vis2 {
         let mut bits = vec![0u64; (ix.nrows + 64) / 64 + 1];
@@ -2808,45 +2825,19 @@ pub enum PlanMode {
     Scan,
 }
 
-/// The planner's rule in memory, in rows: the index path on a cluster of S rows holding v visible rows (all S without a
-/// visible set) costs about A + g * d * S + B * c, c of its candidates after the cut (d * v of them), A the cluster's
-/// setup and cut; scoring its v rows from their vectors costs v rows of a scan. So a cluster is scored directly when
-/// v <= R0 + kappa * S (`r_rows`, `r_kappa`), and the whole query scans when the visible rows number at most the sum of
-/// that over the clusters holding one. Ratios of costs of the same kind (a pass over memory per row), so they do not
-/// move with the machine's speed the way each cost does. The index path's cost grows with S even where few rows are
-/// visible, and not through the candidate lists (built a word of the visible set at a time): most likely because
-/// candidates dense enough are run in place, on whole blocks of the cluster's range with their holes. So kappa does
-/// not vanish. Fitted on 1M BioCLIP-2 refit at 1,000, 4,000 and 16,129 rows a cluster (text queries at five
-/// thresholds, random visible sets of 1-50%): forced index path and forced scan cross at 322, 1,053 and 4,048 visible
-/// rows a cluster on one thread, 388, 1,293 and 5,000 on four, a line of 72 + 0.246 S and 78 + 0.305 S (within 6
-/// rows of each point). With the AVX-512 kernels the index path got faster: at 1,000 rows a cluster the crossover fell
-/// to 221 visible rows on one thread and 308 on four. R0 = 64 and kappa = 0.186 put it at 250 rows at 1,000 rows a
-/// cluster (436 at 2,000), between the two (the owner's choice). Without a visible set, a cluster is scored directly
-/// when it holds at most 78 rows (64 / 0.814), so the clusters of a full index take the index path and an index
-/// compacted to a small visible set is scanned (REPORT_BUILD, "The planner without timing").
-pub const R_ROWS: usize = 64;
-/// The rule's rows per row of a cluster (kappa above).
-pub const R_KAPPA: f64 = 0.186;
-/// The exact k-NN seed in the same rows, saved when a filtered k-NN scans first: measured 1.18-1.45 ms against 0.19 us
-/// a row on 1M BioCLIP-2 (k 10 and 100), 6,200-7,600 rows; the lower end. The seed is the anchor search over the
-/// anchors, a probe of the 64 clusters with the largest bound to 2,000 items at 16 bytes (`seed_level`), and 2k + 8 exact products:
-/// it grows with the number of anchors and with k, not with the clusters' rows. So at large k (beyond the 100
-/// measured) this constant underestimates it, which leans toward the index path (the seed is paid, not saved).
-pub const R_SEED: usize = 6000;
-
-/// The planner's choices. In memory it needs no timed constant: the support table decides what it can, and the rule in
-/// rows (`r_rows`, `r_kappa`: `R_ROWS`) decides between a scan, direct scoring and the index path, with or without a
-/// visible set; on clusters of more than 78 rows and no visible set that is the index path. "In memory" means the
-/// reads are not priced (`disk::ReadPolicy::priced` unset): vectors mapped from a file that are not resident count as
-/// in memory too. With the full vectors on file and their reads priced
-/// (`disk::ReadPolicy::priced`), a cost model in microseconds decides, whose read costs (`io_us`, `io_gbps`) are timed
-/// once per machine and device (`disk_constants`) and whose compute costs are the fixed `COSTS`.
+/// The planner's choices. Under `Auto` the planner prices each path in microseconds and takes the cheapest: a scan of
+/// the visible set, or per cluster the support table's verdict, its visible rows scored directly, or its cut followed
+/// by the index path or by its candidates' stored vectors (`plan2_priced`). In memory (reads not priced,
+/// `disk::ReadPolicy::priced` unset; vectors mapped from a file that are not resident count as in memory too) the
+/// prices are `cost`'s, the constants `adaptive::measure` times on the index, or `adaptive::FIXED` without them; with
+/// the full vectors on file and their reads priced, the reads are priced by `io_us` and `io_gbps`, timed once per
+/// machine and device (`disk_constants`), and the compute by the fixed `COSTS`.
 #[derive(Clone, Copy, Debug)]
 pub struct Plan {
     pub mode: PlanMode,
-    pub r_rows: usize,     // R0: a cluster of S rows is scored directly when it holds at most r_rows + r_kappa * S visible rows (every row without a visible set); the query scans when all of them are
-    pub r_kappa: f64,      // kappa: the rule's rows per row of the cluster
-    pub r_seed: usize,     // exact k-NN: the seed, in rows, that a scan first also saves
+    /// The prices in memory (`adaptive::Measured`, timed on this index by `adaptive::measured_constants`); None:
+    /// `adaptive::FIXED`.
+    pub cost: Option<super::adaptive::Measured>,
     pub int_det: bool,     // threshold queries decide the deterministic levels on the integer path
     pub gtab: bool,        // tables per (group, level), combined per cluster with the centre's stored tables
     pub repack: bool,      // per-level occupancy thresholds for compacting survivors held in place (Index2::repack)
@@ -2868,7 +2859,7 @@ pub struct Plan {
 }
 impl Default for Plan {
     fn default() -> Self {
-        Plan { mode: PlanMode::Auto, r_rows: R_ROWS, r_kappa: R_KAPPA, r_seed: R_SEED, int_det: true, gtab: true, repack: true, repack_mul: 1.0, tol: 0.0, pscan: false, io_us: 5.7, io_gbps: 3.3, ddec: None, rand: true }
+        Plan { mode: PlanMode::Auto, cost: None, int_det: true, gtab: true, repack: true, repack_mul: 1.0, tol: 0.0, pscan: false, io_us: 5.7, io_gbps: 3.3, ddec: None, rand: true }
     }
 }
 
@@ -2888,8 +2879,9 @@ pub struct Costs {
     pub anc_us: f64,   // the search for the query's nearest anchor, per query
     pub dir_us: f64,   // a cluster scored directly from its visible rows, per cluster (beyond its rows at scan cost)
     pub cut_us: f64,   // cluster cut and sorted range, per cluster holding a visible item
+    pub seed_us: f64,  // exact k-NN's seed from the levels (`seed2`, as with priced reads), the anchor search included, per query: 1.18-1.45 ms at k 10 and 100, the lower end
 }
-pub const COSTS: Costs = Costs { full_us: 0.19, item_us0: 0.0133, item_us1: 0.053, cl_us0: 2.67, cl_us1: 13.3, grp_us: 93.0, scan_us: 0.19, cscan_us: 0.18, anc_us: 430.0, dir_us: 1.08, cut_us: 2.45 };
+pub const COSTS: Costs = Costs { full_us: 0.19, item_us0: 0.0133, item_us1: 0.053, cl_us0: 2.67, cl_us1: 13.3, grp_us: 93.0, scan_us: 0.19, cscan_us: 0.18, anc_us: 430.0, dir_us: 1.08, cut_us: 2.45, seed_us: 1140.0 };
 impl Costs {
     /// Modelled index-path cost of one cluster with `ncand` candidates (group setup not included). d is the fraction
     /// of the visible items of opened clusters that the cut and the sorted range leave undecided.
@@ -2903,8 +2895,12 @@ impl Costs {
 }
 
 impl Plan {
-    /// This plan's choices against the index `ix`: an error when `ddec` names a deterministic level beyond `ix`'s.
+    /// This plan's choices against the index `ix`: an error when its prices could not price a query
+    /// (`adaptive::Measured::check`) or `ddec` names a deterministic level beyond `ix`'s.
     pub fn check(&self, ix: &Index2) -> Result<(), String> {
+        if let Some(m) = self.cost {
+            m.check().map_err(|e| format!("the plan's prices: {e}"))?;
+        }
         match self.ddec {
             Some(d) if d != u32::MAX && d >> ix.meta.ndl() != 0 => {
                 Err(format!("ddec {d:#b} names a deterministic level beyond this index's {} (levels 0 to {})", ix.meta.ndl(), ix.meta.ndl() - 1))
@@ -2912,30 +2908,25 @@ impl Plan {
             _ => Ok(()),
         }
     }
-    /// The planner's constants as `name=value` lines: the rule's rows in memory and the disk constants.
+    /// The planner's disk constants as `name=value` lines.
     pub fn to_kv(&self) -> String {
-        format!("r_rows={}\nr_kappa={}\nr_seed={}\nio_us={}\nio_gbps={}\n", self.r_rows, self.r_kappa, self.r_seed, self.io_us, self.io_gbps)
+        format!("io_us={}\nio_gbps={}\n", self.io_us, self.io_gbps)
     }
     /// `base` with the constants of `name=value` lines (as `to_kv` writes them); an error names a line that is not one,
-    /// or a value out of its range: rows are whole numbers, `r_kappa` a number of at least 0, the disk constants
-    /// numbers above 0.
+    /// or a value that is not a number above 0.
     pub fn from_kv(base: Plan, text: &str) -> Result<Plan, String> {
         let mut p = base;
         for line in text.lines().filter(|l| !l.trim().is_empty()) {
             let (k, v) = line.split_once('=').ok_or_else(|| format!("plan line {line:?} is not name=value"))?;
             let (k, v) = (k.trim(), v.trim());
-            let rows = || v.parse::<usize>().map_err(|_| format!("{k}={v}: rows are a whole number of at least 0"));
-            let num = |pos: bool| match v.parse::<f64>() {
-                Ok(x) if x.is_finite() && (x > 0.0 || (!pos && x == 0.0)) => Ok(x),
-                _ => Err(format!("{k}={v}: {} a number {}", if k == "r_kappa" { "kappa is" } else { "the disk constant is" }, if pos { "above 0" } else { "of at least 0" })),
+            let num = || match v.parse::<f64>() {
+                Ok(x) if x.is_finite() && x > 0.0 => Ok(x),
+                _ => Err(format!("{k}={v}: the disk constant is a number above 0")),
             };
             match k {
-                "r_rows" => p.r_rows = rows()?,
-                "r_seed" => p.r_seed = rows()?,
-                "r_kappa" => p.r_kappa = num(false)?,
-                "io_us" => p.io_us = num(true)?,
-                "io_gbps" => p.io_gbps = num(true)?,
-                k => return Err(format!("{k}={v} is not a plan constant (r_rows, r_kappa, r_seed, io_us, io_gbps); the planner no longer takes timed compute costs")),
+                "io_us" => p.io_us = num()?,
+                "io_gbps" => p.io_gbps = num()?,
+                k => return Err(format!("{k}={v} is not a plan constant (io_us, io_gbps); the planner's compute prices are timed on the index and cached in its directory (compute-constants.txt), not given in a plan file")),
             }
         }
         Ok(p)
@@ -2944,11 +2935,6 @@ impl Plan {
     pub fn kv_gives_disk(text: &str) -> bool {
         let has = |name: &str| text.lines().any(|l| l.split_once('=').is_some_and(|(k, _)| k.trim() == name));
         has("io_us") && has("io_gbps")
-    }
-
-    /// The most visible rows a cluster of `rows` rows may hold and be scored directly (R0 + kappa * S, rounded down).
-    pub fn direct_max(&self, rows: usize) -> usize {
-        self.r_rows.saturating_add((self.r_kappa * rows as f64) as usize)
     }
 
     /// Full vectors on disk: rows this many bytes apart or closer are read with one read, the gap included, because
@@ -2998,49 +2984,255 @@ impl Plan {
         Some((t_rand / NR as f64, bytes as f64 / t_seq / 1e3))
     }
 
-    /// Exact k-NN on `ix`, before anything is read: a scan of the visible set (every row without one) when it holds at
-    /// most the rule's rows (`direct_max`) summed over the clusters holding a visible row, plus the seed's `r_seed`
-    /// rows (always under `Scan`, never under `Index` or `Flat`).
-    pub fn scan_first(&self, ix: &Index2, vis: Option<&Vis2>) -> bool {
+    /// Exact k-NN for the `kk` best on `ix`, before anything is read: a scan of the visible set (every row without one)
+    /// when it costs no more than the seed with every cluster holding a visible row at the cheaper of its rows and its
+    /// cut (`Prices::floor`; always under `Scan`, never under `Index` or `Flat`).
+    pub fn scan_first(&self, ix: &Index2, vis: Option<&Vis2>, kk: usize) -> bool {
         match self.mode {
             PlanMode::Scan => true,
-            PlanMode::Auto => {
-                let (nvis, lim) = rule_rows(ix, vis, *self);
-                nvis <= lim.saturating_add(self.r_seed)
-            }
+            PlanMode::Auto => self.with_prices(ix, vis, |p| p.scan_first(ix, p.seed(kk))),
             _ => false,
         }
     }
 
-    /// The exact threshold query on `ix` scans the visible set (every row without one) before anything else
-    /// (`plan2`): always under `Scan`; under `Auto` in memory (reads not priced) when the visible rows number at most
-    /// the rule's rows (`direct_max`) summed over the clusters holding one; never under `Index` or `Flat`, nor with
-    /// priced reads, whose cost model decides after the support table.
+    /// The exact threshold query on `ix` scans the visible set (every row without one) before anything else: always
+    /// under `Scan`; under `Auto` when the scan costs no more than the anchor search with every cluster holding a
+    /// visible row at the cheaper of its rows and its cut (`Prices::floor`); never under `Index` or `Flat`.
     pub fn threshold_scans_first(&self, ix: &Index2, vis: Option<&Vis2>) -> bool {
         match self.mode {
             PlanMode::Scan => true,
-            PlanMode::Auto if !ix.own_rows().is_some_and(|r| r.priced()) => {
-                let (nvis, lim) = rule_rows(ix, vis, *self);
-                nvis <= lim
-            }
+            PlanMode::Auto => self.with_prices(ix, vis, |p| p.scan_first(ix, p.anchor())),
             _ => false,
+        }
+    }
+
+    /// `f` of the prices this plan's `Auto` charges on `ix` under `vis`: the disk planner's where `ix`'s own rows are
+    /// on file with their reads priced, else the measured ones in memory (`cost`, else `adaptive::FIXED`).
+    pub(super) fn with_prices<R>(&self, ix: &Index2, vis: Option<&Vis2>, f: impl FnOnce(&dyn Prices) -> R) -> R {
+        if reads_priced(ix) {
+            f(&DiskPrices::new(ix, vis, *self))
+        } else {
+            f(&MemPrices::new(ix, vis, self.cost.unwrap_or(super::adaptive::FIXED), self.rand))
         }
     }
 }
 
-/// The rows of the rule in memory on `ix`: the visible rows (every row without a visible set), and the most of them
-/// that the clusters holding one may hold and each be scored directly (`Plan::direct_max`, summed).
-pub fn rule_rows(ix: &Index2, vis: Option<&Vis2>, pl: Plan) -> (usize, usize) {
-    let (mut nvis, mut lim) = (0usize, 0usize);
-    for (ci, c) in ix.cl.iter().enumerate() {
-        let s = c.r1 - c.r0;
-        let v = vis.map_or(s, |v| v.cl_cnt[ci] as usize);
-        if v > 0 {
-            nvis += v;
-            lim = lim.saturating_add(pl.direct_max(s));
-        }
+/// What `plan2_priced` charges for a query's paths, in microseconds on one thread.
+pub(super) trait Prices {
+    /// The visible rows of cluster ci (every row without a visible set).
+    fn nv(&self, ci: usize) -> usize;
+    /// One visible row of cluster ci read and scored, by a scan or directly.
+    fn row(&self, ci: usize) -> f64;
+    /// The least and the most `row` can be.
+    fn row_range(&self) -> (f64, f64);
+    /// A cluster scored directly, beyond its rows.
+    fn dir(&self) -> f64;
+    /// A cluster's cut and sorted range.
+    fn cut(&self) -> f64;
+    /// The search for the query's nearest anchor.
+    fn anchor(&self) -> f64;
+    /// Exact k-NN's seed for the k best, the anchor search included.
+    fn seed(&self, kk: usize) -> f64;
+    /// Cluster ci on the index path beyond its cut, with `nc` candidates; d is the share of the open clusters'
+    /// visible rows the cut leaves.
+    fn index(&self, ci: usize, nc: usize, d: f64) -> f64;
+    /// Cluster ci's `nc` candidates, lying in a span of `span` rows, decided from their stored vectors beyond its cut.
+    fn full(&self, ci: usize, nc: usize, span: usize) -> f64;
+    /// A group's setup for the index path.
+    fn group(&self) -> f64;
+    /// Cluster ci's visible rows as part of a scan of the visible set.
+    fn scan(&self, ci: usize) -> f64 {
+        self.row(ci) * self.nv(ci) as f64
     }
-    (nvis, lim)
+    /// Cluster ci's visible rows scored directly, without a cut.
+    fn direct(&self, ci: usize) -> f64 {
+        self.dir() + self.scan(ci)
+    }
+    /// The least a cluster holding a visible row costs unless the support table decides it: the cheaper of its rows
+    /// and its cut.
+    fn floor(&self, ci: usize) -> f64 {
+        self.cut().min(self.direct(ci))
+    }
+    /// Whether a scan costs no more than `fixed` and every cluster holding a visible row at its `floor`, or no more
+    /// than cutting every such cluster. Bounds on the rows' price (`row_range`) decide first, in one pass over the
+    /// clusters' visible counts; each cluster's own price only where they do not.
+    fn scan_first(&self, ix: &Index2, fixed: f64) -> bool {
+        let (lo, hi) = self.row_range();
+        let (cut, dir) = (self.cut(), self.dir());
+        let (mut live, mut nvis, mut floor_lo) = (0usize, 0usize, 0f64);
+        for ci in 0..ix.k() {
+            let nv = self.nv(ci);
+            if nv > 0 {
+                live += 1;
+                nvis += nv;
+                floor_lo += cut.min(dir + lo * nv as f64);
+            }
+        }
+        let (most, least, cuts) = (nvis as f64 * hi, nvis as f64 * lo, live as f64 * cut);
+        if most <= cuts || most <= fixed + floor_lo {
+            return true;
+        }
+        if least > fixed + cuts {
+            return false;
+        }
+        let (mut scan, mut floor) = (0f64, 0f64);
+        for ci in (0..ix.k()).filter(|&ci| self.nv(ci) > 0) {
+            let r = self.scan(ci);
+            scan += r;
+            floor += cut.min(dir + r);
+        }
+        scan <= cuts || scan <= fixed + floor
+    }
+}
+
+/// The prices with the full vectors on file and their reads priced: the compute at the fixed `COSTS`, the reads at
+/// the plan's `io_us` and `io_gbps`. A row scored directly or by a scan is scattered under a visible set and in order
+/// without one, and is read in order.
+pub(super) struct DiskPrices<'a> {
+    ix: &'a Index2,
+    vis: Option<&'a Vis2>,
+    pl: Plan,
+    row_us: f64,
+    full_us: f64,
+    rb: usize,
+}
+
+impl<'a> DiskPrices<'a> {
+    pub(super) fn new(ix: &'a Index2, vis: Option<&'a Vis2>, pl: Plan) -> DiskPrices<'a> {
+        let rb = 2 * ix.n();
+        let row_us = COSTS.scan_cost_us(vis.is_some()) + rb as f64 / (pl.io_gbps * 1e3);
+        // a candidate's vector read: scattered over the index under a visible set, like a scan's
+        let full_us = if vis.is_some() { COSTS.full_us.max(COSTS.scan_us) } else { COSTS.full_us };
+        DiskPrices { ix, vis, pl, row_us, full_us, rb }
+    }
+}
+
+impl Prices for DiskPrices<'_> {
+    fn nv(&self, ci: usize) -> usize {
+        visible_in(self.ix, self.vis, ci)
+    }
+    fn row(&self, _ci: usize) -> f64 {
+        self.row_us
+    }
+    fn row_range(&self) -> (f64, f64) {
+        (self.row_us, self.row_us)
+    }
+    fn dir(&self) -> f64 {
+        COSTS.dir_us
+    }
+    fn cut(&self) -> f64 {
+        COSTS.cut_us
+    }
+    fn anchor(&self) -> f64 {
+        COSTS.anc_us
+    }
+    fn seed(&self, kk: usize) -> f64 {
+        // timed at k 10, its 2k + 8 exact products growing with k
+        COSTS.seed_us + (2 * kk.saturating_sub(10)) as f64 * COSTS.full_us
+    }
+    fn index(&self, _ci: usize, nc: usize, d: f64) -> f64 {
+        COSTS.index_us(nc, d)
+    }
+    fn full(&self, _ci: usize, nc: usize, span: usize) -> f64 {
+        nc as f64 * self.full_us + self.pl.disk_us(nc, span, self.rb)
+    }
+    fn group(&self) -> f64 {
+        COSTS.grp_us
+    }
+}
+
+/// The prices in memory, from measured constants (`adaptive::Measured`): each cluster's rows at its own visible share
+/// (`Measured::row_at_share`), or from the cache where the visible set fits in it (`crow_us`); the cut and the index
+/// path as the exact query makes them (`xcut_us`, `xcl_us` and `xcut_row_us` at the cluster's visible share); a group's
+/// setup, with its rotations where the plan reads the randomised levels (`Plan::rand`).
+pub(super) struct MemPrices<'a> {
+    ix: &'a Index2,
+    vis: Option<&'a Vis2>,
+    m: super::adaptive::Measured,
+    /// whether the threshold query reads the randomised levels (`Plan::rand`), for which a group is also rotated
+    rand: bool,
+    /// whether the visible rows' stored vectors fit in half the last-level cache (`cache_bytes`), where a query's reads
+    /// of them find them from the earlier queries on the set: priced at `crow_us`
+    cached: bool,
+    /// per cluster holding a visible row, a row read directly and a candidate on the index path at its visible share,
+    /// found on first use
+    at_share: OnceLock<Vec<(f64, f64)>>,
+}
+
+impl<'a> MemPrices<'a> {
+    pub(super) fn new(ix: &'a Index2, vis: Option<&'a Vis2>, m: super::adaptive::Measured, rand: bool) -> MemPrices<'a> {
+        let bytes = vis.map_or(ix.nrows, |v| v.rows.len()) * 2 * ix.n();
+        MemPrices { ix, vis, m, rand, cached: 2 * bytes <= cache_bytes(), at_share: OnceLock::new() }
+    }
+    fn rows(&self, ci: usize) -> usize {
+        self.ix.cl[ci].r1 - self.ix.cl[ci].r0
+    }
+    fn at_share(&self, ci: usize) -> (f64, f64) {
+        self.at_share.get_or_init(|| (0..self.ix.k()).map(|c| {
+            let (nv, rows) = (self.nv(c), self.rows(c));
+            if nv == 0 {
+                return (0.0, 0.0);
+            }
+            let row = if self.cached { self.m.crow_us } else { super::adaptive::Measured::row_at_share(&self.m.row_us, nv, rows) };
+            (row, super::adaptive::Measured::row_at_share(&self.m.xcut_row_us, nv, rows))
+        }).collect())[ci]
+    }
+}
+
+impl Prices for MemPrices<'_> {
+    fn nv(&self, ci: usize) -> usize {
+        visible_in(self.ix, self.vis, ci)
+    }
+    fn row(&self, ci: usize) -> f64 {
+        self.at_share(ci).0
+    }
+    fn row_range(&self) -> (f64, f64) {
+        if self.cached {
+            return (self.m.crow_us, self.m.crow_us);
+        }
+        self.m.row_us.iter().fold((f64::INFINITY, 0f64), |(lo, hi), &r| (lo.min(r), hi.max(r)))
+    }
+    fn dir(&self) -> f64 {
+        self.m.dir_us
+    }
+    fn cut(&self) -> f64 {
+        self.m.xcut_us
+    }
+    fn anchor(&self) -> f64 {
+        self.m.anc_us
+    }
+    fn seed(&self, kk: usize) -> f64 {
+        // timed at k 10; past `SEED_ROWS` the rows read grow as 4 k
+        self.m.seed_us + (4 * kk).saturating_sub(SEED_ROWS) as f64 * self.m.row_us[0]
+    }
+    fn index(&self, ci: usize, nc: usize, _d: f64) -> f64 {
+        if nc == 0 { 0.0 } else { self.m.xcl_us + self.at_share(ci).1 * nc as f64 }
+    }
+    fn full(&self, ci: usize, nc: usize, _span: usize) -> f64 {
+        if nc == 0 { 0.0 } else { self.m.dir_us + self.row(ci) * nc as f64 }
+    }
+    fn group(&self) -> f64 {
+        self.m.grp_us + if self.rand { self.m.rot_us } else { 0.0 }
+    }
+}
+
+/// The last-level cache's size in bytes on this machine (the largest level sysfs lists for CPU 0), else 8 MiB.
+pub fn cache_bytes() -> usize {
+    static BYTES: OnceLock<usize> = OnceLock::new();
+    *BYTES.get_or_init(|| {
+        let size = |i: usize| -> Option<(u32, usize)> {
+            let d = format!("/sys/devices/system/cpu/cpu0/cache/index{i}");
+            let level = std::fs::read_to_string(format!("{d}/level")).ok()?.trim().parse().ok()?;
+            let s = std::fs::read_to_string(format!("{d}/size")).ok()?;
+            let s = s.trim();
+            let (num, mul) = match s.strip_suffix('K') {
+                Some(x) => (x, 1 << 10),
+                None => s.strip_suffix('M').map_or((s, 1), |x| (x, 1 << 20)),
+            };
+            Some((level, num.parse::<usize>().ok()? * mul))
+        };
+        (0..8).filter_map(size).max().map_or(8 << 20, |x| x.1)
+    })
 }
 
 /// The disk-constant cache's file in an index directory.
@@ -3528,7 +3720,7 @@ pub enum Planned {
 }
 
 /// The visible rows of [d0, d1) as offsets in cluster `ci`, ascending (from the bit set a word at a time).
-fn cands_of(ix: &Index2, ci: usize, d0: usize, d1: usize, vis: Option<&Vis2>) -> Vec<u32> {
+pub(super) fn cands_of(ix: &Index2, ci: usize, d0: usize, d1: usize, vis: Option<&Vis2>) -> Vec<u32> {
     let c = &ix.cl[ci];
     match vis {
         None => ((d0 - c.r0) as u32..(d1 - c.r0) as u32).collect(),
@@ -3594,98 +3786,68 @@ pub(super) fn open_pre(vis: Option<&Vis2>, qm: f64, (u0, u1, d0, d1): (usize, us
     Pre::Open { qm, u0, u1, d0, d1, ncand }
 }
 
-/// The planner's choice for a threshold query. Which path decides a row never changes the answer.
-///
-/// Vectors in memory (reads not priced), under `Auto`, in rows (`Plan::r_rows` R0 and `r_kappa` kappa; `R_ROWS`), with
-/// or without a visible set (without one, a cluster's visible rows are all its rows): the query scans the visible rows
-/// when they number at most the sum of R0 + kappa * S over the clusters holding one (S a cluster's rows), a test made
-/// first, before the anchors and the support table, since it needs neither. Otherwise each cluster is decided by the
-/// support table where it can be (wholly out or wholly in); one it leaves open is scored directly from its visible
-/// rows when it holds at most R0 + kappa * S of them, else cut to its sorted range and run on the index path. So a
-/// cluster scored directly is one whose index path would cost more than its rows; on clusters of more than 78 rows
-/// (the default R0 / (1 - kappa)) without a visible set every open cluster takes the index path (measured: within
-/// noise of the best choice in every cell, and 1.6-6x faster than a scan; REPORT_BUILD), while an index compacted to a small visible set
-/// (`Index2::compact`) is scanned, as its visible set would be.
-///
-/// Vectors on file whose reads are priced (`disk::ReadPolicy::priced`), under `Auto`: the cost model (`plan2_priced`).
-/// `Index` and `Flat` cut every cluster the support table leaves open (the index path, or full vectors); `Scan` scans.
+/// The planner's choice for a threshold query. Which path decides a row never changes the answer. Under `Auto` the
+/// paths are priced (`plan2_priced`): in memory by the measured constants (`Plan::cost`, else `adaptive::FIXED`), with
+/// the full vectors on file and their reads priced by the disk planner's. `Index` and `Flat` cut every cluster the
+/// support table leaves open (the index path, or full vectors); `Scan` scans.
 pub fn plan2(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> Planned {
     let pl = o.plan;
-    let auto = match pl.mode {
+    match pl.mode {
         PlanMode::Scan => return Planned::Scan,
-        PlanMode::Auto => true,
-        PlanMode::Index | PlanMode::Flat => false,
-    };
-    // reads are priced only where this index's own row ids address vectors on file whose policy prices them (not a
-    // compacted copy in memory, nor a parent's rows reached through vrow)
-    if auto && ix.own_rows().is_some_and(|r| r.priced()) {
-        return plan2_priced(ix, pr, t, o);
+        PlanMode::Auto => return pl.with_prices(ix, o.vis, |p| plan2_priced(ix, pr, t, o, p)),
+        PlanMode::Index | PlanMode::Flat => {}
     }
     let k = ix.k();
-    let nvis_cl = |ci: usize| o.vis.map_or(ix.cl[ci].r1 - ix.cl[ci].r0, |v| v.cl_cnt[ci] as usize);
+    let nvis_cl = |ci: usize| visible_in(ix, o.vis, ci);
     let live: Vec<usize> = (0..k).filter(|&ci| nvis_cl(ci) > 0).collect();
-    // the whole query scans when every cluster holding a visible row could be scored directly (in sum), before the
-    // anchors are searched or the support table read
-    if auto && pl.threshold_scans_first(ix, o.vis) {
-        return Planned::Scan;
-    }
     let tc0 = tick();
     let nusort = !ix.nukey.is_empty();
     if nusort {
-        let mut gs: Vec<usize> = live.iter().map(|&ci| ix.cl[ci].g).collect();
-        gs.sort_unstable();
-        gs.dedup();
-        setup_groups(ix, pr, &gs, &mut Stats::new(ix.meta.nl()));
+        setup_live_groups(ix, pr, &live, &mut Stats::new(ix.meta.nl()));
     }
     pr.anc_among(ix, Some(&live));
-    let pre: Vec<Pre> = (0..k).into_par_iter().map(|ci| {
-        let nv = nvis_cl(ci);
-        let direct = auto && nv <= pl.direct_max(ix.cl[ci].r1 - ix.cl[ci].r0);
-        support_pre(ix, pr, t, nv, ci, nusort).unwrap_or_else(|| if direct { Pre::Direct } else { cut_pre(ix, pr, t, o.vis, ci, nusort) })
-    }).collect();
+    let pre: Vec<Pre> = (0..k).into_par_iter().map(|ci| support_pre(ix, pr, t, nvis_cl(ci), ci, nusort).unwrap_or_else(|| cut_pre(ix, pr, t, o.vis, ci, nusort))).collect();
     let cut_cyc = tick() - tc0;
     let flat = matches!(pl.mode, PlanMode::Flat);
     let use_idx: Vec<bool> = pre.iter().map(|p| matches!(p, Pre::Open { ncand, .. } if *ncand > 0) && !flat).collect();
     Planned::Run { pre, use_idx, cut_cyc }
 }
 
-/// The planner with the full vectors on file and their reads priced: a cost model in microseconds, the reads at the
-/// timed `Plan::io_us` and `io_gbps`, the compute at the fixed `COSTS`. Each cluster holding a visible row is decided
-/// by the support table where it can be; the rest are either scored directly from their visible rows' vectors, when a
-/// cut would not pay for itself, or cut to their sorted range and run on the index path or on full vectors; and the
-/// whole query scans the visible rows when the model says that is cheaper than all of it.
-fn plan2_priced(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> Planned {
+/// The groups of the clusters `live`, set up together (the norm sort's cuts need them); returns them, ascending.
+pub(super) fn setup_live_groups(ix: &Index2, pr: &Prep2, live: &[usize], st: &mut Stats) -> Vec<usize> {
+    let mut gs: Vec<usize> = live.iter().map(|&ci| ix.cl[ci].g).collect();
+    gs.sort_unstable();
+    gs.dedup();
+    setup_groups(ix, pr, &gs, st);
+    gs
+}
+
+/// The planner under `Auto`, pricing each path by `p`. The whole query scans the visible rows when that costs no more
+/// than the rest: before the anchor search, when it and every cluster holding a visible row at its `Prices::floor`
+/// would; after the support table, when the clusters it leaves open would; and after a sample of one open cluster in
+/// `SAMPLE` is cut, when every open cluster at its cheapest path at the sample's share d of visible rows left as
+/// candidates would. Each open cluster is then scored directly from its visible rows when those cost no more than its
+/// cut and the cheaper of its candidates' stored vectors and the index path at share d; the rest are cut, and each
+/// runs on the index path where that saves on its candidates' stored vectors, a group's setup only if its clusters'
+/// savings pay for it. A last check prices what was chosen against the scan.
+fn plan2_priced(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, p: &dyn Prices) -> Planned {
     let k = ix.k();
-    let pl = o.plan;
-    let cm = COSTS;
-    let nvis_cl = |ci: usize| o.vis.map_or(ix.cl[ci].r1 - ix.cl[ci].r0, |v| v.cl_cnt[ci] as usize);
-    let live: Vec<usize> = (0..k).filter(|&ci| nvis_cl(ci) > 0).collect();
-    let nvis: usize = live.iter().map(|&ci| nvis_cl(ci)).sum();
-    // a row scored by a scan, or directly in its cluster: scattered under a visible set, in order without one; and its
-    // read, in order
-    let rb = 2 * ix.n();
-    let row_us = cm.scan_cost_us(o.vis.is_some()) + rb as f64 / (pl.io_gbps * 1e3);
-    let scan_cost = nvis as f64 * row_us;
-    // a live cluster that the support table leaves open costs at least the cheaper of its cut and scoring its rows
-    let floor = |ci: usize| cm.cut_us.min(nvis_cl(ci) as f64 * row_us + cm.dir_us);
-    // before the anchors are read: when the scan costs no more than cutting every live cluster, or than the anchor
-    // search with each live cluster at the cheaper of its cut and its rows (no cluster decided by the support table)
-    if scan_cost <= live.len() as f64 * cm.cut_us || scan_cost <= cm.anc_us + live.iter().map(|&ci| floor(ci)).sum::<f64>() {
+    let nvis_cl = |ci: usize| p.nv(ci);
+    if p.scan_first(ix, p.anchor()) {
         return Planned::Scan;
     }
+    let live: Vec<usize> = (0..k).filter(|&ci| nvis_cl(ci) > 0).collect();
+    let scan_cost: f64 = live.iter().map(|&ci| p.scan(ci)).sum();
     let tc0 = tick();
     let nusort = !ix.nukey.is_empty();
     if nusort {
-        let mut gs: Vec<usize> = live.iter().map(|&ci| ix.cl[ci].g).collect();
-        gs.sort_unstable();
-        gs.dedup();
-        setup_groups(ix, pr, &gs, &mut Stats::new(ix.meta.nl()));
+        setup_live_groups(ix, pr, &live, &mut Stats::new(ix.meta.nl()));
     }
     let cut = |ci: usize| cut_pre(ix, pr, t, o.vis, ci, nusort);
     pr.anc_among(ix, Some(&live));
     let mut pre: Vec<Option<Pre>> = (0..k).map(|ci| support_pre(ix, pr, t, nvis_cl(ci), ci, nusort)).collect();
     let open: Vec<usize> = live.iter().copied().filter(|&ci| pre[ci].is_none()).collect();
-    if scan_cost <= open.iter().map(|&ci| floor(ci)).sum::<f64>() {
+    if scan_cost <= open.iter().map(|&ci| p.floor(ci)).sum::<f64>() {
         return Planned::Scan;
     }
     // a sample of one open cluster in SAMPLE is cut first: the share d of their visible rows left as candidates
@@ -3695,26 +3857,20 @@ fn plan2_priced(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> Planned {
     let sampled = open.len() >= 8 * SAMPLE;
     if sampled {
         for &ci in open.iter().step_by(SAMPLE) {
-            let p = cut(ci);
+            let pc = cut(ci);
             nv_s += nvis_cl(ci);
-            if let Pre::Open { ncand, .. } = p {
+            if let Pre::Open { ncand, .. } = pc {
                 nc_s += ncand;
             }
-            pre[ci] = Some(p);
+            pre[ci] = Some(pc);
         }
     }
-    let idx_us = |nc: usize, d: f64| cm.index_us(nc, d);
-    // a candidate's vector read: scattered over the index under a visible set, like a scan's
-    let full_us = if o.vis.is_some() { cm.full_us.max(cm.scan_us) } else { cm.full_us };
-    // nc candidates' full vectors, lying in a span of `span` rows, and their reads
-    let cand_us = |nc: usize, span: usize| nc as f64 * full_us + pl.disk_us(nc, span, rb);
     // a cluster's candidates at share d lie in about d of its rows
     let span_d = |ci: usize, d: f64| (d * (ix.cl[ci].r1 - ix.cl[ci].r0) as f64).ceil() as usize;
     // a cluster scored directly: when its rows cost no more than its cut and the candidates the cut would leave
     let direct = |ci: usize, d: f64| {
-        let nv = nvis_cl(ci) as f64;
-        let nc = d * nv;
-        nv * row_us + cm.dir_us <= cm.cut_us + cand_us(nc.round() as usize, span_d(ci, d)).min(idx_us(nc.round() as usize, d))
+        let nc = (d * nvis_cl(ci) as f64).round() as usize;
+        p.direct(ci) <= p.cut() + p.full(ci, nc, span_d(ci, d)).min(p.index(ci, nc, d))
     };
     if sampled {
         let d = nc_s as f64 / nv_s.max(1) as f64;
@@ -3723,9 +3879,8 @@ fn plan2_priced(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> Planned {
         let mut groups = vec![false; ix.groups.len()];
         let (mut est, mut est_flat) = (0.0, 0.0);
         for &ci in &open {
-            let nv = nvis_cl(ci) as f64;
-            let nc = d * nv;
-            let (dir, full, idx) = (nv * row_us + cm.dir_us, cm.cut_us + cand_us(nc.round() as usize, span_d(ci, d)), cm.cut_us + idx_us(nc.round() as usize, d));
+            let nc = (d * nvis_cl(ci) as f64).round() as usize;
+            let (dir, full, idx) = (p.direct(ci), p.cut() + p.full(ci, nc, span_d(ci, d)), p.cut() + p.index(ci, nc, d));
             est_flat += dir.min(full);
             if idx < dir.min(full) {
                 est += idx;
@@ -3734,7 +3889,7 @@ fn plan2_priced(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> Planned {
                 est += dir.min(full);
             }
         }
-        let est = est_flat.min(est + groups.iter().filter(|&&g| g).count() as f64 * cm.grp_us);
+        let est = est_flat.min(est + groups.iter().filter(|&&g| g).count() as f64 * p.group());
         if scan_cost <= est {
             return Planned::Scan;
         }
@@ -3751,32 +3906,28 @@ fn plan2_priced(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> Planned {
             }
         }
     }
-    let pre: Vec<Pre> = pre.into_par_iter().enumerate().map(|(ci, p)| p.unwrap_or_else(|| cut(ci))).collect();
+    let pre: Vec<Pre> = pre.into_par_iter().enumerate().map(|(ci, pc)| pc.unwrap_or_else(|| cut(ci))).collect();
     let cut_cyc = tick() - tc0;
     // per cluster the index path or full vectors, a group's setup only if its clusters' gains pay for it
     let mut use_idx = vec![false; k];
-    let (mut ncand_all, mut nvis_all, mut ndirect) = (0usize, 0usize, 0usize);
-    for (ci, p) in pre.iter().enumerate() {
-        match p {
-            Pre::Open { ncand, .. } => {
-                ncand_all += ncand;
-                nvis_all += nvis_cl(ci);
-            }
-            Pre::Direct => ndirect += nvis_cl(ci),
-            _ => {}
+    let (mut ncand_all, mut nvis_all) = (0usize, 0usize);
+    for (ci, pc) in pre.iter().enumerate() {
+        if let Pre::Open { ncand, .. } = pc {
+            ncand_all += ncand;
+            nvis_all += nvis_cl(ci);
         }
     }
     let d = ncand_all as f64 / nvis_all.max(1) as f64;
     let mut grp_gain = vec![0f64; ix.groups.len()];
     let mut full_all = 0f64;
-    for (ci, p) in pre.iter().enumerate() {
-        if let Pre::Open { ncand, d0, d1, .. } = p {
+    for (ci, pc) in pre.iter().enumerate() {
+        if let Pre::Open { ncand, d0, d1, .. } = pc {
             if *ncand == 0 {
                 continue;
             }
-            let full = cand_us(*ncand, d1 - d0);
+            let full = p.full(ci, *ncand, d1 - d0);
             full_all += full;
-            let gain = full - idx_us(*ncand, d);
+            let gain = full - p.index(ci, *ncand, d);
             use_idx[ci] = gain > 0.0;
             if use_idx[ci] {
                 grp_gain[ix.cl[ci].g] += gain;
@@ -3784,14 +3935,15 @@ fn plan2_priced(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2) -> Planned {
         }
     }
     for ci in 0..k {
-        if use_idx[ci] && grp_gain[ix.cl[ci].g] < cm.grp_us {
+        if use_idx[ci] && grp_gain[ix.cl[ci].g] < p.group() {
             use_idx[ci] = false;
         }
     }
-    // what remains costs every candidate's and direct row's full vector less the kept gains; a scan may be cheaper
-    let gains: f64 = (0..ix.groups.len()).filter(|&g| grp_gain[g] >= cm.grp_us).map(|g| grp_gain[g] - cm.grp_us).sum();
-    let ndc = pre.iter().filter(|p| matches!(p, Pre::Direct)).count();
-    if full_all + ndirect as f64 * row_us + ndc as f64 * cm.dir_us - gains > scan_cost {
+    // what remains costs every candidate's and direct cluster's stored vectors less the kept gains; a scan may be
+    // cheaper
+    let gains: f64 = (0..ix.groups.len()).filter(|&g| grp_gain[g] >= p.group()).map(|g| grp_gain[g] - p.group()).sum();
+    let direct_all: f64 = (0..k).filter(|&ci| matches!(pre[ci], Pre::Direct)).map(|ci| p.direct(ci)).sum();
+    if full_all + direct_all - gains > scan_cost {
         return Planned::Scan;
     }
     Planned::Run { pre, use_idx, cut_cyc }
@@ -3876,6 +4028,23 @@ pub fn open_cluster_st(ix: &Index2, ci: usize, gq: &GQ2, pr: &Prep2, qm: f64, pl
         }
     }
     cq
+}
+
+/// Cluster ci (centre score `qm`) on the index path at t, its candidates `cands` (offsets in the cluster, ascending):
+/// rows decided in go to `acc`, rows left to their stored vectors to `pend`.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn run_index(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, ci: usize, qm: f64, cands: &[u32], acc: &mut ThrOut2, sv: &mut State, pend: &mut Vec<u32>) {
+    let pl = o.plan;
+    acc.idx_clusters += 1;
+    let gq = get_gq2(ix, pr, ix.cl[ci].g, &mut acc.st);
+    let tq = tick();
+    let mut cq = open_cluster_st(ix, ci, gq, pr, qm, pl, pl.int_det, Some(&mut acc.st));
+    acc.st.cyc[P_CLSETUP] += tick() - tq;
+    let mut ivv = Vec::new();
+    let mut out = RunOut::new(&mut acc.rows, pend, if o.want_iv { Some(&mut ivv) } else { None });
+    unsafe { run_cluster(ix, ci, pr, gq, &mut cq, cands, t, Mode2::Thr, o.verify, sv, &mut acc.st, &mut out) };
+    sv.recycle(&mut cq);
+    acc.iv.extend(ivv);
 }
 
 /// The threshold query over the clusters as planned.
@@ -3996,16 +4165,7 @@ pub fn run_planned(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, pre: &[Pre], use_
                         acc.st.touched += cands.len() as u64;
                         let mut pend = Vec::new();
                         if use_idx[ci] {
-                            acc.idx_clusters += 1;
-                            let gq = get_gq2(ix, pr, c.g, &mut acc.st);
-                            let tq = tick();
-                            let mut cq = open_cluster_st(ix, ci, gq, pr, qm, pl, pl.int_det, Some(&mut acc.st));
-                            acc.st.cyc[P_CLSETUP] += tick() - tq;
-                            let mut ivv = Vec::new();
-                            let mut out = RunOut::new(&mut acc.rows, &mut pend, if o.want_iv { Some(&mut ivv) } else { None });
-                            unsafe { run_cluster(ix, ci, pr, gq, &mut cq, &cands, t, Mode2::Thr, o.verify, &mut sv, &mut acc.st, &mut out) };
-                            sv.recycle(&mut cq);
-                            acc.iv.extend(ivv);
+                            run_index(ix, pr, t, o, ci, qm, &cands, &mut acc, &mut sv, &mut pend);
                         } else {
                             acc.flat_clusters += 1;
                             acc.flat_items += cands.len() as u64;
@@ -4425,10 +4585,7 @@ pub fn seed2(ix: &Index2, pr: &Prep2, kk: usize, vis: Option<&Vis2>, st: &mut St
             (bh + rho * rr, ci)
         }).collect()
     } else {
-        let mut gs: Vec<usize> = live.iter().map(|&ci| ix.cl[ci].g).collect();
-        gs.sort_unstable();
-        gs.dedup();
-        setup_groups(ix, pr, &gs, st);
+        setup_live_groups(ix, pr, &live, st);
         live.iter().map(|&ci| {
             let qm = pr.qm(ix, ci);
             (NuCut::new(ix, ci, pr, pr.gq[ix.cl[ci].g].get().unwrap(), qm).bounds(ix.cl[ci].numax).1, ci)
@@ -4445,6 +4602,43 @@ pub fn seed2(ix: &Index2, pr: &Prep2, kk: usize, vis: Option<&Vis2>, st: &mut St
     if ex.len() >= kk { ex[kk - 1] } else { f64::NEG_INFINITY }
 }
 
+
+/// The rows `seed_rows` scores at least: the visible rows of whole clusters, taken until this many (or 4 k) are read.
+pub const SEED_ROWS: usize = 1024;
+
+/// A first k-th best score from stored vectors: the visible rows of the clusters of largest q.m / |m| (the anchor
+/// search's ranking in f32, among the 64 largest), whole clusters until `SEED_ROWS` or 4 k rows are read, scored in f32; the
+/// k-th best of those less twice the f32 products' error bound (`full_err2`), so that k visible items score at least
+/// it. Minus infinity when fewer than k are read.
+pub fn seed_rows(ix: &Index2, pr: &Prep2, kk: usize, vis: Option<&Vis2>, st: &mut Stats) -> f64 {
+    let live: Vec<usize> = (0..ix.k()).filter(|&ci| visible_in(ix, vis, ci) > 0).collect();
+    pr.anc_among(ix, Some(&live));
+    // q.m / |m|: the anchor search's f32 products where the anchors are the centres' directions
+    let s32 = pr.anc_scores().filter(|_| ix.anc_centres && ix.nanch == ix.k());
+    let mut by: Vec<(f64, usize)> = live.iter().map(|&ci| (s32.map_or_else(|| pr.qm(ix, ci) / ix.cl[ci].mn, |s| s[ci] as f64), ci)).collect();
+    let top = by.len().min(64);
+    if top < by.len() {
+        by.select_nth_unstable_by(top - 1, |a, b| b.0.total_cmp(&a.0));
+        by.truncate(top);
+    }
+    by.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    let want = SEED_ROWS.max(4 * kk);
+    let mut rows: Vec<u32> = Vec::with_capacity(want + 1024);
+    for &(_, ci) in &by {
+        let c = &ix.cl[ci];
+        match vis {
+            None => rows.extend(c.r0 as u32..c.r1 as u32),
+            Some(v) => rows.extend_from_slice(v.rows_in(c.r0, c.r1)),
+        }
+        if rows.len() >= want {
+            break;
+        }
+    }
+    st.touched += rows.len() as u64;
+    let mut best = TopK { kk, h: std::collections::BinaryHeap::with_capacity(kk + 1) };
+    best.score(ix, pr, &rows, st);
+    if best.full() { best.kth() - 2.0 * full_err2(ix, pr) } else { f64::NEG_INFINITY }
+}
 
 /// The k best (score, entity) seen so far, as a min-heap on score.
 struct TopK {
@@ -4666,7 +4860,7 @@ impl<'a> KnnReader<'a> {
     /// bought as skis are (as `adaptive::Adaptive::knn` buys its setup): while it is not rotated, the savings its
     /// clusters would have had are summed, and the cluster whose saving takes the sum to the rotations' cost rotates it.
     pub fn gated(mut self, m: &crate::v2::adaptive::Measured) -> KnnReader<'a> {
-        let io_us = if self.ix.own_rows().is_some_and(|r| r.priced()) { self.plan.io_us } else { 0.0 };
+        let io_us = if reads_priced(self.ix) { self.plan.io_us } else { 0.0 };
         let g = RandGate { row_us: m.row_us, io_us, rcl_us: m.rcl_us, rrow_us: m.rrow_us, rot_us: m.rot_us };
         self.rand = if g.can_pay() { RandLevels::Gated(g) } else { RandLevels::Never };
         self.lost = vec![0.0; self.ix.groups.len()];
@@ -4889,10 +5083,9 @@ impl<'a> KnnReader<'a> {
 }
 
 /// Exact k-NN. The planner may send the query to a scan of the visible set (every row without one) before anything
-/// else (at most the rule's rows of the clusters holding one, plus the seed's `r_seed`: `Plan::scan_first`), or after
-/// the seed (`plan2`'s rule at the seed's k-th score); otherwise the threshold query at the seed's k-th score runs as
-/// planned and the selection refines the survivors' intervals until the k best are certain. Unfiltered on clusters of
-/// more than 78 rows (by default) it does not scan; an index compacted to a small visible set does.
+/// else (`Plan::scan_first`), or after the seed (`plan2` at the seed's k-th score); otherwise the threshold query at
+/// the seed's k-th score runs as planned and the selection refines the survivors' intervals until the k best are
+/// certain. The seed is `seed_rows` with the stored vectors in memory, else `seed2`.
 pub fn knn2(ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, plan: Plan) -> KnnOut2 {
     let tm = Timer::new();
     let nl = ix.meta.nl();
@@ -4904,14 +5097,14 @@ pub fn knn2(ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, plan: Plan) -
         st.full_reads += vis.map_or(ix.nrows, |v| v.rows.len()) as u64;
         KnnOut2 { ents, st, t_seed, t_sweep: tm.ms() - t_seed, t_sel: 0.0, npow: ix.meta.npow }
     };
-    // the rule in rows before the seed: always under a visible set (as before the rule covered unfiltered queries), and
-    // without one only in memory, where the cost model does not decide
-    if stored && (vis.is_some() || !ix.own_rows().is_some_and(|r| r.priced())) && plan.scan_first(ix, vis) {
+    if stored && plan.scan_first(ix, vis, kk) {
         return scan(Stats::new(nl), 0.0);
     }
     let pr = prep2(ix, q).unit();
     let mut st = Stats::new(nl);
-    let tau1 = seed2(ix, &pr, kk, vis, &mut st);
+    // the seed from stored vectors in memory; from the levels where there are none, or where their reads are priced
+    let rows_seed = stored && !reads_priced(ix);
+    let tau1 = if rows_seed { seed_rows(ix, &pr, kk, vis, &mut st) } else { seed2(ix, &pr, kk, vis, &mut st) };
     let t_seed = tm.ms();
     let o = Opts2 { vis, verify: false, want_iv: true, plan };
     let sw = match plan2(ix, &pr, tau1, &o) {

@@ -1,7 +1,7 @@
 // Builds and serves an ACORN-gamma index (stanford-futuredata/ACORN, a faiss fork) for ann.py.
 //
-//   acorn_bench build CORPUS32.npy INDEX M GAMMA M_BETA FROM TO
-//       inserts entries FROM..TO of the index's insertion sequence into INDEX (created when FROM is 0, read back
+//   acorn_bench build CORPUS.npy INDEX M GAMMA M_BETA FROM TO
+//       CORPUS holds f32 or f16 rows (f16 is widened to f32, exactly); inserts entries FROM..TO of the index's insertion sequence into INDEX (created when FROM is 0, read back
 //       otherwise), with L2 over the unit vectors, and writes it back; a build runs as several such pieces.
 //   acorn_bench serve INDEX QUERIES.npy
 //       reads commands on stdin, one per line:
@@ -9,6 +9,8 @@
 //         q QI K EF NAME       the K nearest visible items to query QI, efSearch EF; NAME "all" is unfiltered
 //       and answers each q with the search time in ms (f64), the id count (i64) and the ids (i64), in binary.
 #include <faiss/IndexACORN.h>
+#include <faiss/IndexFlatCodes.h>
+#include <immintrin.h>
 #include <faiss/impl/AuxIndexStructures.h>
 #include <faiss/index_io.h>
 #include <omp.h>
@@ -96,7 +98,8 @@ int main(int argc, char** argv) {
         int M = atoi(argv[4]), gamma = atoi(argv[5]), mbeta = atoi(argv[6]);
         size_t from = std::stoull(argv[7]), to = std::stoull(argv[8]);
         Npy h = npy_header(corpus);
-        if (h.descr != "<f4" || h.shape.size() != 2) throw std::runtime_error("corpus must be f32 rows");
+        bool f16 = h.descr == "<f2";
+        if ((h.descr != "<f4" && !f16) || h.shape.size() != 2) throw std::runtime_error("corpus must be f32 or f16 rows");
         size_t N = h.shape[0], d = h.shape[1];
         to = std::min(to, N);
         std::vector<int> metadata(N, 0);  // ACORN-gamma's build does not read predicates; its debug output does
@@ -104,8 +107,21 @@ int main(int argc, char** argv) {
         faiss::IndexACORNFlat* ix;
         if (from == 0) {
             ix = new faiss::IndexACORNFlat(d, M, gamma, metadata, mbeta, faiss::METRIC_L2);
-            auto x = npy_rows<float>(corpus, h, d, 0, N);
-            ix->storage->add(N, x.data());
+            // the vectors go in by blocks, into storage reserved once, so the build holds one copy of them
+            static_cast<faiss::IndexFlatCodes*>(ix->storage)->codes.reserve(N * d * sizeof(float));
+            const size_t block = 100000;
+            for (size_t i0 = 0; i0 < N; i0 += block) {
+                size_t i1 = std::min(N, i0 + block);
+                std::vector<float> x;
+                if (f16) {
+                    auto hx = npy_rows<uint16_t>(corpus, h, d, i0, i1);
+                    x.resize(hx.size());
+                    for (size_t j = 0; j < hx.size(); j++) x[j] = _cvtsh_ss(hx[j]);
+                } else {
+                    x = npy_rows<float>(corpus, h, d, i0, i1);
+                }
+                ix->storage->add(i1 - i0, x.data());
+            }
             ix->ntotal = N;
             ix->acorn.prepare_level_tab(N, false);
         } else {
@@ -216,6 +232,6 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
-    fprintf(stderr, "usage: acorn_bench build CORPUS32.npy INDEX M GAMMA M_BETA FROM TO | serve INDEX QUERIES.npy\n");
+    fprintf(stderr, "usage: acorn_bench build CORPUS.npy INDEX M GAMMA M_BETA FROM TO | serve INDEX QUERIES.npy\n");
     return 2;
 }

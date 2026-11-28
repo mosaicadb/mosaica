@@ -19,6 +19,11 @@ FILTERS = {
     "region-1": dict(kind="region", share=0.01, centres=300),
     "region-25": dict(kind="region", share=0.25, centres=300),
 }
+# the filter ladder: both kinds at shares from 90% down to 0.1% (the filter-ladder suite)
+LADDER_SHARES = [90, 80, 70, 60, 50, 40, 30, 25, 20, 10, 5, 1, 0.5, 0.1]
+for _p in LADDER_SHARES:
+    FILTERS.setdefault(f"random-{_p:g}", dict(kind="random", share=_p / 100))
+    FILTERS.setdefault(f"region-{_p:g}", dict(kind="region", share=_p / 100, centres=300))
 
 SYSTEM_PARAMS = {
     # the index through python/, built as bench/adapters/annb/liminal/module.py builds it (fit.py --basis dual, with
@@ -318,10 +323,43 @@ SCALE_SIZE_COUNT = dict(SCALE_SIZE, name="scale-size-count",
 # the same code on part 0 (20k in 50k), image queries from part 1, to test the path end to end
 SCALE_SIZE_TEST = size_suite("scale-size-test", ["laion-p1-20k", "laion-p1-50k"], 1, dict(text=5_000, image=5_000))
 
+# How query time changes with the share of rows visible: BioCLIP-2 alone, every query type under random and region
+# visible sets from 90% down to 0.1% (25% too, which the compare suite has), with the compare suite's systems and grids
+# (approximate k-NN's unfiltered-only systems left out) and liminal at the library's defaults: fitted here from the
+# corpus alone (no query sample, not the compare suite's fits). 3 repetitions, as a comparison run.
+FILTER_LADDER = dict(
+    COMPARE, name="filter-ladder", datasets=["bioclip2-768"], reps=3,
+    filters=["none"] + [f"{k}-{p:g}" for k in ("random", "region") for p in LADDER_SHARES],
+    types=dict(exact=dict(k=[10]), threshold=dict(shares=[1e-2]), approx=dict(k=[10])),
+    systems=dict(COMPARE["systems"], approx={r: v for r, v in COMPARE["systems"]["approx"].items() if r != "unfiltered"}),
+    params=dict(COMPARE["params"], liminal=dict({k: v for k, v in COMPARE["params"]["liminal"].items() if k != "fit_from"},
+                                                query_sample=False)),
+)
+
+# The same ladder on LAION at 9.65M rows (laion-9.65m: scale-size's corpus, 50 image and 50 text queries), f16 vectors
+# only. The region sets keep 300 centres (each about 0.33% of the rows, as at 1M) with k-means fitted on a sample of
+# 1,000,000 rows (10% of the corpus, as BioCLIP's 100,000 of 1M). Systems as the BioCLIP ladder's, less PDX-BOND and
+# faiss flat through an id selector: faiss flat runs over a compacted copy of the visible rows (built when the visible
+# set is set, recorded with the setup; the whole index only for the unfiltered cells). liminal serves from its saved
+# index reopened (`reopen`), as scale-size does at this size. Each system's process runs under a 42 GiB memory cap.
+FILTER_LADDER_10M = dict(
+    FILTER_LADDER, name="filter-ladder-10m", datasets=["laion-9.65m"],
+    filter_spec=dict(region=dict(sample=1_000_000)),
+    systems=dict(
+        exact=dict(ours=["liminal"], standard=["faiss-flat"], frontier=["faiss-panorama"]),
+        threshold=dict(ours=["liminal"], standard=["faiss-flat"], frontier=["faiss-panorama"]),
+        approx=dict(ours=["liminal"], standard=["faiss-hnsw"], frontier=["acorn", "faiss-ivf-panorama"]),
+    ),
+    params=dict(FILTER_LADDER["params"], liminal=dict(FILTER_LADDER["params"]["liminal"], reopen=True),
+                **{"faiss-flat": dict(SYSTEM_PARAMS["faiss-flat"], settings=["compacted"])}),
+    mem_max="42G", swap_max="2G", timeout_h=10,
+)
+
 SUITES = {"quick": QUICK, "full": FULL, "scale": SCALE, "scale-test": SCALE_TEST, "order": ORDER,
           "order-default": ORDER_DEFAULT, "compare": COMPARE,
           "scale-size": SCALE_SIZE, "scale-size-pc2000": SCALE_SIZE_PC2000,
-          "scale-size-count": SCALE_SIZE_COUNT, "scale-size-test": SCALE_SIZE_TEST}
+          "scale-size-count": SCALE_SIZE_COUNT, "scale-size-test": SCALE_SIZE_TEST, "filter-ladder": FILTER_LADDER,
+          "filter-ladder-10m": FILTER_LADDER_10M}
 
 
 def types_for(suite, dataset):
@@ -378,5 +416,7 @@ def truth_needs(suite, dataset):
         fk |= set(c["filtered"]["exact"]["k"]) | set(c["filtered"]["approx"]["k"])
         fs |= set(c["filtered"]["threshold"]["shares"])
         fl += [f for f in c["filters"] if f != "none" and f not in fl]
-    filters = {f: dict(FILTERS[f], k=sorted(fk), shares=sorted(fs)) for f in fl}
+    # the suite's `filter_spec` adds to each kind of visible set's spec (the region sets' k-means sample, say)
+    spec = suite.get("filter_spec", {})
+    filters = {f: dict(FILTERS[f], **spec.get(FILTERS[f]["kind"], {}), k=sorted(fk), shares=sorted(fs)) for f in fl}
     return dict(k=sorted(ks), shares=sorted(shares), filters=filters)

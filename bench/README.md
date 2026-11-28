@@ -63,7 +63,8 @@ Both are plain dicts in `suites.py`; `params` there holds each system's build an
   line ends): per dataset `<dataset>.png` (k-NN at k = 10 and threshold queries against the share of items visible,
   and threshold queries against the answer size); `recall_qps.png`, the ANN-Benchmarks view (per dataset and
   filter, recall@10 against queries per second, approximate methods through their Pareto frontier and exact methods
-  as points); at scale `scale.png` (time against N per filter, approximate k-NN
+  as points; a dataset with several kinds of query, such as image and text, is drawn once per kind over that kind's
+  queries alone, in `recall_qps_image.png` and `recall_qps_text.png`); at scale `scale.png` (time against N per filter, approximate k-NN
   at recall 0.9 and 0.95) and `scale_build.png` (build time, index size and peak memory against N).
 - `public.py`: the public suites' driver (below).
 - `capmem.py`: the optional memory cap (cgroup v1 and v2) and its evidence; `prep_scale.py`: the LAION scale suites'
@@ -495,6 +496,45 @@ python3 -I bench/run.py scale-size-count --stages prep          # thresholds_cou
 python3 -I bench/run.py scale-size-count --stages run --types threshold --core 11 --build-cores 0-7
 python3 -I bench/plot_scale.py bench/results/scale-size-count scale-size-count
 ```
+
+## The filter ladders (`filter-ladder`, `filter-ladder-10m`)
+
+How query time changes with the share of rows visible: every query type under random and region visible sets at 90,
+80, 70, 60, 50, 40, 30, 25, 20, 10, 5, 1, 0.5 and 0.1%, plus unfiltered; exact k-NN at k = 10, threshold at 1% of the
+visible set, approximate k-NN at k = 10 over the compare suite's grids; liminal at the library's defaults (fitted from
+the corpus alone, no query sample); 3 repetitions. `plot_filter_ladder.py SUITE DATASET` draws the figures (time
+against the share visible, one row per query kind, log and linear time axes) and writes `LADDER.md`; `report.py` writes
+`REPORT.md` and `recall_qps_image.png` and `recall_qps_text.png`.
+
+- `filter-ladder`: BioCLIP-2 (999,950 x 768), 50 image and 100 text-prompt queries; `results/filter-ladder/`.
+- `filter-ladder-10m`: LAION at 9,646,707 x 512 (`laion-9.65m`: scale-size's corpus, f16 only, hard-linked by prep
+  from `--from-prep` or `DATA/prep/laion-p10-10m`), the first 50 image queries (part 10, outside the corpus) and the
+  first 50 text queries (part 0) of that prep's 2,000; `results/filter-ladder-10m/`. The region sets keep 300 centres,
+  each about 0.33% of the rows as at 1M, with k-means fitted on a sample of 1,000,000 rows (10% of the corpus, as
+  BioCLIP's 100,000 of 1M). The truth is f64 over the stored f16 vectors. Approximate recall counts a returned
+  bit-identical duplicate of a missed truth item as found, as at scale (`duplicates` in the prep). Systems: liminal
+  (served from its saved index reopened, as scale-size), faiss flat over a compacted copy of the visible rows only (no
+  id selector; the whole index is built for the unfiltered cells alone, so the process holds one of the two), faiss
+  Panorama, faiss HNSW (f32), faiss IVF-Panorama and ACORN-γ (M 32, γ 12, M_β 32: its driver reads the f16 corpus by
+  blocks into storage reserved once, 23.5 GiB at its peak). Each system's process runs under a 42 GiB memory cap.
+  `LADDER.md` sets the compacted copy's preparation per visible set beside liminal's query time: the copy is a separate
+  index of only the visible rows, built in advance, and serves no other filter.
+
+```bash
+export SUITE_DATA=... ACORN_BENCH=.../acorn_bench     # acorn_bench built from this tree's native/acorn_bench.cpp
+python3 -I bench/run.py filter-ladder-10m --stages prep --from-prep .../prep/laion-p10-10m
+python3 -I bench/run.py filter-ladder-10m --stages run --systems liminal --core 7 --build-cores 0-5,8-11
+python3 -I bench/run.py filter-ladder-10m --stages run --systems faiss-flat --step 2 --core 7 --build-cores 0-5,8-11
+python3 -I bench/run.py filter-ladder-10m --stages check,report
+python3 -I bench/plot_filter_ladder.py filter-ladder-10m laion-9.65m
+```
+
+Results: `results/filter-ladder-10m/` (2026-11-28, the Ryzen 9 5900X under WSL2, 47 GiB; timing on core 7 with its
+sibling 6 idle, builds on 10 threads, cores 0-5 and 8-11; library and bindings at this branch's head). Every system ran
+once, one at a time, 100 queries and 3 repetitions, except faiss flat over its compacted copies, timed on every second
+query (25 image, 25 text: a scan, whose time hardly varies by query). Every exact answer is within the rounding
+allowance. The whole run took about 10.6 hours: prep 11 minutes; liminal 64 (build 11); faiss Panorama 106; faiss
+flat 55; faiss IVF-Panorama 97; faiss HNSW 59 (build 35); ACORN-γ 241 (build 174).
 
 ## Status
 
