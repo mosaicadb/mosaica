@@ -48,9 +48,8 @@ fn info_dict<'py>(py: Python<'py>, i: &AdaptiveInfo) -> PyResult<Bound<'py, pyo3
     }
     d.set_item("rekeys", i.rekeys)?;
     d.set_item("batched", i.batched)?;
-    // the clusters read (in order) and, for today's k-NN, those read straight into the direct batch
+    // the clusters read, in order (today's k-NN: not those read straight into the direct batch, `batched`)
     d.set_item("read", i.read.clone())?;
-    d.set_item("batch", i.batch.clone())?;
     // k-NN's index-path clusters whose survivors' gate decided, and those read through the randomised levels
     d.set_item("gated", i.gated)?;
     d.set_item("rand", i.rand)?;
@@ -65,7 +64,8 @@ fn info_dict<'py>(py: Python<'py>, i: &AdaptiveInfo) -> PyResult<Bound<'py, pyo3
     // fallback`): "switched off", "no calibration", "empty calibration", "too few queries", "no k range", "visible set
     // clustered", "visible set sparse", "k out of range", "visible rows skewed"
     d.set_item("fallback", i.fallback)?;
-    // the one-price stop: the gamma it read with and the k it was read at (a calibration across k reads it off its curve)
+    // the one-price stop: the gamma it read with (off the calibration's curve) and the k it was read at (k, or under a
+    // visible set k N / N_vis); on the fallback "visible rows skewed", gamma holds today's psi the query ran at
     d.set_item("gamma", i.gamma)?;
     d.set_item("k_eff", i.k_eff)?;
     for (key, x) in [("cost", i.cost), ("direct_cost", i.direct_cost), ("index_cost", i.index_cost), ("sigma_cost", i.sigma_cost), ("scan_cost", i.scan_cost), ("delta", i.delta), ("rho", i.rho)] {
@@ -630,16 +630,6 @@ impl Index {
         let (mu, sg) = py.detach(|| self.pool.install(|| ad.centre_spreads(&self.ix, q)));
         let nc: Vec<i64> = self.ix.cl.iter().map(|c| (c.r1 - c.r0) as i64).collect();
         Ok((PyArray1::from_vec(py, mu), PyArray1::from_vec(py, sg), PyArray1::from_vec(py, nc)))
-    }
-
-    /// Read-only export for offline studies: for the query `q`, every cluster's cheap spread rad_c sqrt(q' C q / tr C)
-    /// (`Adaptive::stream_spreads`: the k-NN stream's and the one-price screen's stand-in for sigma_c), on
-    /// `centre_stats`' scale; length K.
-    fn stream_spreads<'py>(&self, py: Python<'py>, q: PyReadonlyArray1<'py, f32>) -> PyResult<Bound<'py, PyArray1<f64>>> {
-        let q = q.as_slice()?;
-        let ad = self.adaptive_args(q, None, 0.0)?;
-        let v = py.detach(|| self.pool.install(|| ad.stream_spreads(&self.ix, q)));
-        Ok(PyArray1::from_vec(py, v))
     }
 
     /// Read-only export: the cluster of every entity id (length `n`; -1 for an id no row holds).

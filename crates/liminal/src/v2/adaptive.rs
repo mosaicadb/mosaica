@@ -956,9 +956,6 @@ pub struct AdaptiveInfo {
     pub delta: f64,
     pub rho: f64,
     pub batched: usize,
-    /// k-NN's clusters read straight into the direct batch (`batched` of them), in order: with `read`, every cluster
-    /// the query read (a diagnostic for offline studies)
-    pub batch: Vec<u32>,
     /// k-NN's index-path clusters whose gate decided (rows past their deterministic levels), and of those, the ones
     /// read through the randomised levels (`KnnReader::gated`)
     pub gated: usize,
@@ -979,8 +976,9 @@ pub struct AdaptiveInfo {
     /// outside the calibration's stored k: only that range was validated), "visible rows skewed" (the stop's guard
     /// handed the query back after its first cluster, `oneprice::GUARD_DELTA`)
     pub fallback: &'static str,
-    /// the one-price stop: the gamma it read with and the k that gamma is read at (the query's k, or the calibration's
-    /// own k where the psi argument is used as it is)
+    /// the one-price stop: the gamma it read with (read off the calibration's curve at `k_eff` for the dial, the psi
+    /// argument), and the k it was read at (the query's k, or under a visible set the effective k = k N / N_vis). On
+    /// the fallback "visible rows skewed", `gamma` holds today's psi the query ran at (the curve's level width at k)
     pub gamma: f64,
     pub k_eff: f64,
 }
@@ -1238,7 +1236,7 @@ pub struct Adaptive {
     pub cal: Option<super::oneprice::Calibration>,
     /// the fewest visible rows a cluster holding one must hold on average for the stop to run under a visible set
     /// (`oneprice::VIS_ROWS_MIN` by default)
-    pub vis_rows_min: f64,
+    pub(crate) vis_rows_min: f64,
 }
 
 /// Per cluster, the path a threshold query reads it on and its cost, as k-NN prices it: the index path at the rows
@@ -1331,17 +1329,6 @@ impl Adaptive {
         let mut p = vec![0f32; self.st.r];
         let sg = (0..ix.k()).map(|ci| self.sigma(ix, ci, &pr.q32, qq, &mut p) * s).collect();
         (qm.iter().map(|&x| x * s).collect(), sg)
-    }
-
-    /// Every cluster's cheap spread rad_c sqrt(q' C q / tr C) (the k-NN stream's and the one-price screen's stand-in
-    /// for sigma_c, `stream_scale`) for the query `q`, on the scale of `centre_spreads` (read-only export for offline
-    /// studies).
-    pub fn stream_spreads(&self, ix: &Index2, q: &[f32]) -> Vec<f64> {
-        let pr = prep2(ix, q).unit();
-        let sc = 2f64.powi(pr.sh);
-        let mut p = vec![0f32; self.st.r];
-        let s = self.stream_scale(&pr.q32, &mut p);
-        (0..ix.k()).map(|ci| self.st.rad[ci] * s * sc).collect()
     }
 
     /// Every cluster's key mu + psi sigma for the query `q` (for tests).
@@ -1626,7 +1613,6 @@ impl Adaptive {
                     if kth <= qm[ci] + (delta + psi * rho) * self.st.rad[ci] * s {
                         rd.visit(ci, KnnPath::Direct);
                         info.batched += 1;
-                        info.batch.push(ci as u32);
                     }
                     continue;
                 }
