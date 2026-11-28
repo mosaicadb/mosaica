@@ -6,7 +6,7 @@ use pyo3::prelude::*;
 use roaring::RoaringBitmap;
 use liminal::index::Params;
 use std::sync::atomic::Ordering::Relaxed;
-use liminal::v2::adaptive::{measured_constants, Adaptive, AdaptiveInfo, PSI};
+use liminal::v2::adaptive::{measured_constants, Adaptive, AdaptiveInfo, CalOpts, PSI};
 use liminal::v2::q::{disk_constants, knn2, knn2_fast, prep2, query_ok, threshold2, threshold_ok, to_bitmap2, Approx, KnnOut2, Opts2, Plan, PlanMode, Vis2};
 use liminal::v2::{disk, open, saved_options, BuildOptions, Full2, Index2, OpenOptions};
 
@@ -373,12 +373,20 @@ impl Index {
     /// then needs at least max(ks) ids a query); queries at any k from min(ks) to max(ks) then run the stop, the psi
     /// argument staying the dial of `k` (`one_price_dial`) and the stop reading its gamma at the query's k off the
     /// curve (`one_price_at`). Without `ks`, a calibration of one k: other k take today's stop ("other k").
+    /// `opts`: how the calibration spends its reader passes (`adaptive::CalOpts`), comma-separated: "warm", "bisect=N",
+    /// "sub=K:N" (at k >= K on the first N queries), "carry" (the own k's refinement carried to the other k), "low" /
+    /// "high" / "ends" (carried, but refined at the least / largest / both k and interpolated in ln k), "line" (the other k's width off the
+    /// own k's line), "nowidth" (the own k's width the default line, not searched), "threads=N"; None: the library's default.
     #[pyo3(signature = (queries, recalls=vec![0.9, 0.95, 0.99], k=10, truth=None, source="example queries".to_string(), save=true, refine=true, exclude=None,
-                        fit_width=true, name="default".to_string(), ks=None))]
+                        fit_width=true, name="default".to_string(), ks=None, opts=None))]
     #[allow(clippy::too_many_arguments)]
     fn calibrate_one_price<'py>(&mut self, py: Python<'py>, queries: PyReadonlyArray2<'py, f32>, recalls: Vec<f64>, k: usize, truth: Option<PyReadonlyArray2<'py, i64>>,
                                 source: String, save: bool, refine: bool, exclude: Option<PyReadonlyArray1<'py, i64>>, fit_width: bool, name: String,
-                                ks: Option<Vec<usize>>) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+                                ks: Option<Vec<usize>>, opts: Option<String>) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+        let o = match &opts {
+            Some(s) => cal_opts(s).map_err(PyValueError::new_err)?,
+            None => CalOpts::default(),
+        };
         let ad = self.adaptive()?;
         let qa = queries.as_array();
         if qa.ncols() != self.ix.n() {
@@ -406,8 +414,8 @@ impl Index {
             }
         }
         let cal = py.detach(|| self.pool.install(|| match &ks {
-            Some(ks) => ad.calibrate_curve(&self.ix, &qs, tr.as_deref(), k, ks, &recalls, &source, refine, ex.as_deref()),
-            None => ad.calibrate(&self.ix, &qs, tr.as_deref(), k, &recalls, &source, refine, ex.as_deref(), fit_width),
+            Some(ks) => ad.calibrate_curve_with(&self.ix, &qs, tr.as_deref(), k, ks, &recalls, &source, refine, ex.as_deref(), &o),
+            None => ad.calibrate_with(&self.ix, &qs, tr.as_deref(), k, &recalls, &source, refine, ex.as_deref(), fit_width, &o),
         })).map_err(PyValueError::new_err)?;
         if save {
             let path = std::path::Path::new(&self.dir).join(liminal::v2::oneprice::cal_file(&name));
@@ -721,6 +729,8 @@ fn cal_dict<'py>(py: Python<'py>, cal: &liminal::v2::oneprice::Calibration, name
     d.set_item("k", cal.k)?;
     // a calibration across k: per stored k, (k, gammas, psis) a target each
     d.set_item("curve", cal.curve.iter().map(|p| (p.k, p.gammas.clone(), p.psi_today.clone())).collect::<Vec<_>>())?;
+    // where the calibration's time went (phase, seconds or reader passes), when it was just made
+    d.set_item("timing", cal.timing.clone())?;
     d.set_item("refined", cal.refined)?;
     d.set_item("usable", cal.usable().is_ok())?;
     d.set_item("unusable_because", cal.usable().err())?;
@@ -761,4 +771,34 @@ fn pyliminal(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(get_opts, m)?)?;
     m.add_function(wrap_pyfunction!(lib_fingerprint, m)?)?;
     Ok(())
+}
+
+/// `calibrate_one_price`'s `opts` string as `CalOpts`.
+fn cal_opts(s: &str) -> Result<CalOpts, String> {
+    let mut o = CalOpts::default();
+    let num = |v: &str| v.parse::<usize>().map_err(|e| format!("opts {s:?}: {v:?}: {e}"));
+    for part in s.split(',').map(str::trim).filter(|x| !x.is_empty()) {
+        let (key, val) = part.split_once('=').map_or((part, ""), |(a, b)| (a, b));
+        match key {
+            "full" => o = CalOpts::full(),
+            "warm" => o.warm = true,
+            "bisect" => o.bisect = num(val)?,
+            "sub" => {
+                let (a, b) = val.split_once(':').ok_or_else(|| format!("opts {s:?}: sub=K:N"))?;
+                o.sub_k = num(a)?;
+                o.sub_n = num(b)?;
+            }
+            "carry" => o.refine_other = false,
+            "low" | "high" | "ends" => {
+                o.refine_other = false;
+                o.refine_low |= key != "high";
+                o.refine_high |= key != "low";
+            }
+            "line" => o.width_other = false,
+            "nowidth" => o.width_own = false,
+            "threads" => o.threads = num(val)?.max(1),
+            _ => return Err(format!("opts {s:?}: unknown {key:?}")),
+        }
+    }
+    Ok(o)
 }

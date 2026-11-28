@@ -118,6 +118,20 @@ numbers in `out/*.json`.
   index random-25 runs the stop, random-1 "visible set sparse", region-25 "visible set clustered" (50 / 50 each). The
   unfiltered and random-25 timings stand: their code path did not change.
 
+### Live stop (the owner's second phase; `live.py`, `live_eval.py`, `dloop.py`, `live_sum.py`)
+- One sequential replay per (query, set, rule) yields every dial: the stop at the first step where the running max of
+  the unread clusters' least z passes gamma (A, B) or where the expected miss falls under B k (C). Re-solving tau over
+  the unread clusters after each read is counted in the modelled time.
+- live.py was slow at first: tilted sets' truth was mapped through positions instead of entity ids (fixed), then
+  capped (z up to 7, 400 clusters, 64 candidates per re-solve).
+- A (local tau, k = 10 dial) passes region-25 on LAION image and text (rows 0.63 to 0.78 of today's), fails glove
+  region-25 at 0.9 / 0.95, region-1 and cap-1 everywhere; over-reads random and tilted sets 1.2 to 2.5 times and
+  breaks top-25 (0.60 to 0.90). B (local delta / rho shrunk to the global) moves little. C's budget fitted unfiltered
+  does not carry to the sets. D's gain loop does not converge: misses are rare events at 1 query in 20.
+- D2 (200 sampled queries read deep, proxy truth at the 0.99 dial + 1) passes region-25 (bar glove 0.95, rows 1.04),
+  the tilts and top-25; region-1 and cap-1 read 1.0 to 1.24. The sampled queries read 6 to 17 times today's rows at
+  0.9. Not built: no rule is clean across the sets. Written up in RESULTS "Live stop".
+
 ### Machine
 - The container restarted at about 08:58 and killed every job: `make_synth.py` (mid-write: the test data was left
   with meta.json only), the LAION chain after its build, the LAION-text tilt set, two k-curve re-runs. Re-run through

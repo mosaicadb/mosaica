@@ -258,6 +258,9 @@ pub struct Calibration {
     /// increasing k, the calibration's own k among them; a query at any k from the first to the last runs the stop at
     /// the gamma and width read off them (`dial_at`). Empty: a calibration of one k (`k`), as before the curve.
     pub curve: Vec<KPoint>,
+    /// where the calibration's time went (phase, seconds; reader passes over the example queries are counted as
+    /// "... passes"): a diagnostic, not stored in the JSON
+    pub timing: Vec<(String, f64)>,
 }
 
 /// One stored k of a calibration across k: per target (in the order of `Calibration::targets`) the gamma that
@@ -400,7 +403,7 @@ impl Calibration {
         }
         Ok(Calibration { targets, rules, psi_today, source: v["source"].as_str().unwrap_or("").into(), queries: v["queries"].as_u64().unwrap_or(0) as usize,
                          k: v["k"].as_u64().unwrap_or(0) as usize,
-                         warning: v["warning"].as_str().map(|s| s.to_string()), op, refined: v["refined"].as_bool().unwrap_or(false), curve })
+                         warning: v["warning"].as_str().map(|s| s.to_string()), op, refined: v["refined"].as_bool().unwrap_or(false), curve, timing: Vec::new() })
     }
 
     /// A calibration across k's kappa at (effective) k: its own kappa up to its own k, then scaled down so that
@@ -598,7 +601,7 @@ mod tests {
         assert_eq!(cost_at(&qs, 2.0, 1.0), (2.5, (6.0 + 5.0) / 2.0));
         let c = Calibration { targets: vec![(0.9, 2.0, 16.0, 1.0), (0.95, 2.5, 4.0, 2.0)], rules: vec![(16, 1.15, 10.0, 100.0), (8, 1.0, 12.0, 120.0)],
                               psi_today: vec![4.0, 5.0], source: "x".into(), queries: 2, k: 10, warning: None, op: Some(OnePrice::default()), refined: false,
-                              curve: Vec::new() };
+                              curve: Vec::new(), timing: Vec::new() };
         assert!(!c.to_json().contains("curve"), "a calibration of one k is written as before");
         let d = Calibration::from_json(&c.to_json()).unwrap();
         assert_eq!(d.targets, c.targets);
@@ -621,7 +624,8 @@ mod tests {
     fn the_curve_reads_gamma_at_any_k() {
         let mut c = Calibration { targets: vec![(0.9, 2.0, 16.0, 1.0), (0.95, 3.0, 16.0, 2.0)], rules: vec![(8, 1.0, 1.0, 1.0); 2], psi_today: vec![4.0, 5.0],
                                   source: "x".into(), queries: 600, k: 10, warning: None,
-                                  op: Some(OnePrice { width_slope: 2.0, width_offset: 0.0, ..OnePrice::default() }), refined: true, curve: Vec::new() };
+                                  op: Some(OnePrice { width_slope: 2.0, width_offset: 0.0, ..OnePrice::default() }), refined: true, curve: Vec::new(),
+                                  timing: Vec::new() };
         c.curve = vec![KPoint { k: 1, gammas: vec![3.0, 4.0], psi_today: vec![5.0, 6.0] }, KPoint { k: 10, gammas: vec![2.0, 3.0], psi_today: vec![4.0, 5.0] },
                        KPoint { k: 100, gammas: vec![1.0, 2.5], psi_today: vec![3.0, 4.0] }];
         let d = Calibration::from_json(&c.to_json()).unwrap();

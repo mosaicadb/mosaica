@@ -6290,6 +6290,53 @@ fn the_one_price_curve_delivers_at_each_k() {
     }
 }
 
+/// The cheaper calibration across k (`Adaptive::calibrate_curve_with`, `CalOpts`): with the refinement carried and
+/// refined only at the ends, and the other k's width read off the own k's line, its own k is the calibration of one
+/// k, its reader passes at the other k are those of the ends' refinement alone, no fewer than the curve measured at
+/// every k's, and it delivers its targets at the refined ends and within the bar's 0.01 between them, on the queries
+/// it was made from.
+#[test]
+fn the_cheaper_curve_refines_at_the_ends_only() {
+    let f = fixture();
+    let ix = &f.ix;
+    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let qs = cal_queries(ix, 60, 11);
+    let targets = [0.8, 0.9, 0.99];
+    let full = ad.calibrate_curve_with(ix, &qs, None, 10, &[1, 3, 30], &targets, "test", true, None, &adaptive::CalOpts::full()).unwrap();
+    let o = adaptive::CalOpts::default();
+    assert!(!o.refine_other && o.refine_low && o.refine_high && !o.width_other, "the library's default is the cheaper curve");
+    let cheap = ad.calibrate_curve(ix, &qs, None, 10, &[1, 3, 30], &targets, "test", true, None).unwrap();
+    assert_eq!((&cheap.targets, &cheap.psi_today, &cheap.rules), (&full.targets, &full.psi_today, &full.rules), "the own k as before");
+    assert_eq!(cheap.curve.iter().map(|p| p.k).collect::<Vec<_>>(), vec![1, 3, 10, 30]);
+    let passes = |c: &oneprice::Calibration, kq: usize| -> f64 {
+        c.timing.iter().filter(|x| x.0.starts_with(&format!("k {kq} ")) && x.0.ends_with("passes")).map(|x| x.1).sum()
+    };
+    assert_eq!(passes(&cheap, 3), 0.0, "k 3 carried: no reader pass");
+    for kq in [1, 30] {
+        assert!(passes(&cheap, kq) > 0.0, "k {kq}: refined");
+    }
+    assert!(passes(&cheap, 1) + passes(&cheap, 3) + passes(&cheap, 30) < passes(&full, 1) + passes(&full, 3) + passes(&full, 30));
+    for p in &cheap.curve {
+        assert!(p.gammas.windows(2).all(|w| w[0] <= w[1]), "k {}: gamma rises with the target: {:?}", p.k, p.gammas);
+        for &(r, g, _, _) in &cheap.targets {
+            let (gk, op) = cheap.op_at(g, p.k as f64).unwrap();
+            let mut rec = 0.0;
+            for q in &qs {
+                let (o, _) = if p.k == cheap.k {
+                    ad.knn_oneprice_op(ix, q, p.k, g, Plan::default(), false, &cheap.op_for(g))
+                } else {
+                    ad.knn_oneprice_vis(ix, q, p.k, gk, Plan::default(), false, &op, None, true)
+                };
+                let t = truth(ix, q, None);
+                rec += o.ents.iter().filter(|e| t[..p.k].iter().any(|x| x.1 == e.1)).count() as f64 / p.k as f64;
+            }
+            rec /= qs.len() as f64;
+            let slack = if p.k == 3 { 0.01 } else { 0.0 };
+            assert!(rec >= r - slack - 1e-9, "k {} target {r}: gamma {gk} width {} delivers {rec}", p.k, op.width_psi);
+        }
+    }
+}
+
 /// Item 7's timing arms (`opts::CUT_AGAIN`, `CAND_ALLOC`: the reader before its patches) change no answer: approximate
 /// k-NN at today's stop and at the one-price stop, the approximate threshold query, and the exact k-NN and threshold
 /// queries return the same as without them (with the cheap opening too), with and without a visible set, under
