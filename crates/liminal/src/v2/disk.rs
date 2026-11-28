@@ -4,7 +4,7 @@
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::io::AsRawFd;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 /// The files this process maps (device and inode of each, from /proc/self/maps). On btrfs subvolumes and overlayfs the
 /// device /proc/self/maps shows can differ from the one stat reports for the same file, so a match may be missed
@@ -47,11 +47,23 @@ pub struct ReadPolicy {
     /// The planner prices the reads of these rows (io_us, io_gbps in the plan: from `q::disk_constants` or a plan
     /// file, else `Plan::default`'s placeholders). Unset, the rows count as in memory, resident or not.
     pub priced: AtomicBool,
+    /// Whether the file opened with O_DIRECT; where the file system refuses it, extents meant for O_DIRECT are read
+    /// as plain reads, and this says so.
+    pub o_direct: bool,
+    /// The reads of these rows through io_uring (`Reader`), shared by the readers of this file alone.
+    pub counts: std::sync::Arc<ReadCounts>,
 }
 impl Default for ReadPolicy {
     fn default() -> ReadPolicy {
-        ReadPolicy { uring: AtomicBool::new(false), willneed: AtomicBool::new(false), direct_min: AtomicUsize::new(usize::MAX), dontcache_min: AtomicUsize::new(usize::MAX), qd: AtomicUsize::new(64), priced: AtomicBool::new(false) }
+        ReadPolicy { uring: AtomicBool::new(false), willneed: AtomicBool::new(false), direct_min: AtomicUsize::new(usize::MAX), dontcache_min: AtomicUsize::new(usize::MAX), qd: AtomicUsize::new(64), priced: AtomicBool::new(false), o_direct: false, counts: Default::default() }
     }
+}
+
+/// Reads of one file's rows through io_uring: extents read, and of them those read with O_DIRECT.
+#[derive(Default)]
+pub struct ReadCounts {
+    pub reads: AtomicU64,
+    pub direct: AtomicU64,
 }
 
 /// The stored f16 vectors in index row order: in memory (the build's copy) or a mapped file.
@@ -196,8 +208,11 @@ impl Rows {
         unsafe {
             libc::posix_fadvise(rfd.as_raw_fd(), 0, 0, libc::POSIX_FADV_RANDOM);
         }
-        let dfd = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_DIRECT).open(&same).or_else(|_| std::fs::File::open(&same)).map_err(|e| format!("cannot open {path} again: {e}"))?;
-        let rows = Rows::Map { map, file, rfd, dfd, policy: ReadPolicy::default(), held: AtomicBool::new(false) };
+        // plainly where the file system refuses O_DIRECT (`ReadPolicy::o_direct` says which)
+        let direct = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_DIRECT).open(&same);
+        let o_direct = direct.is_ok();
+        let dfd = direct.or_else(|_| std::fs::File::open(&same)).map_err(|e| format!("cannot open {path} again: {e}"))?;
+        let rows = Rows::Map { map, file, rfd, dfd, policy: ReadPolicy { o_direct, ..ReadPolicy::default() }, held: AtomicBool::new(false) };
         rows.advise(advice).map_err(|e| format!("{path}: {e}"))?;
         Ok(rows)
     }
@@ -462,6 +477,7 @@ pub struct Reader<T> {
     free: Vec<memmap2::MmapMut>,
     pub reads: u64,
     pub bytes: u64,
+    counts: std::sync::Arc<ReadCounts>,
 }
 
 impl<T> Reader<T> {
@@ -478,7 +494,7 @@ impl<T> Reader<T> {
             Some(x) => x,
             None => (io_uring::IoUring::new(RING).ok()?, Vec::new()),
         };
-        Some(Reader { ring: std::mem::ManuallyDrop::new(ring), fd: rfd.as_raw_fd(), dfd: dfd.as_raw_fd(), dmin: policy.direct_min.load(Ordering::Relaxed), dcmin: policy.dontcache_min.load(Ordering::Relaxed), rb: 2 * n, gap, q: Default::default(), seq0: 0, next: (0, 0), retry: Vec::new(), inflight: 0, qd: policy.qd.load(Ordering::Relaxed).clamp(1, RING as usize / 2), held: 0, free, reads: 0, bytes: 0 })
+        Some(Reader { ring: std::mem::ManuallyDrop::new(ring), fd: rfd.as_raw_fd(), dfd: dfd.as_raw_fd(), dmin: policy.direct_min.load(Ordering::Relaxed), dcmin: policy.dontcache_min.load(Ordering::Relaxed), rb: 2 * n, gap, q: Default::default(), seq0: 0, next: (0, 0), retry: Vec::new(), inflight: 0, qd: policy.qd.load(Ordering::Relaxed).clamp(1, RING as usize / 2), held: 0, free, reads: 0, bytes: 0, counts: policy.counts.clone() })
     }
 
     /// Whether the caller should take a batch before pushing another: reads are waiting for a free slot, or the
@@ -538,6 +554,8 @@ impl<T> Reader<T> {
         self.reads += ext.len() as u64;
         self.bytes += tot as u64;
         NREADS.fetch_add(ext.len() as u64, Ordering::Relaxed);
+        self.counts.reads.fetch_add(ext.len() as u64, Ordering::Relaxed);
+        self.counts.direct.fetch_add(ext.iter().filter(|x| x.4 == Via::Direct).count() as u64, Ordering::Relaxed);
         NBYTES.fetch_add(tot as u64, Ordering::Relaxed);
         let left = ext.len();
         self.q.push_back(Batch { tag, rows, at, buf, ext, left });

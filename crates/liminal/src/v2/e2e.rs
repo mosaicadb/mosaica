@@ -2620,8 +2620,11 @@ fn the_index_vectors_read_with_o_direct_answer_as_brute_force() {
     pol.uring.store(true, Relaxed);
     pol.priced.store(true, Relaxed);
     pol.direct_min.store(0, Relaxed);
+    // O_DIRECT in effect wherever the file system takes it (opened here independently)
+    let path = rows.file_path().unwrap();
+    let fs_takes_it = { use std::os::unix::fs::OpenOptionsExt; std::fs::OpenOptions::new().read(true).custom_flags(libc::O_DIRECT).open(&path).is_ok() };
+    assert_eq!(pol.o_direct, fs_takes_it, "the vectors' O_DIRECT descriptor against the file system's");
     let index = Plan { mode: PlanMode::Index, ..Plan::default() };
-    let before = disk::NREADS.load(Relaxed);
     for (qi, q) in f.queries.iter().enumerate() {
         for (sname, bm) in &f.sets {
             let vis = bm.as_ref().map(|b| Vis2::new(&ix, b));
@@ -2643,7 +2646,12 @@ fn the_index_vectors_read_with_o_direct_answer_as_brute_force() {
             }
         }
     }
-    assert!(disk::NREADS.load(Relaxed) > before, "no read went through the reader");
+    // this file's own counts (no other test reads it): every extent through the reader, each with O_DIRECT
+    let (reads, direct) = (pol.counts.reads.load(Relaxed), pol.counts.direct.load(Relaxed));
+    assert!(reads > 0 && direct == reads, "{reads} reads through the reader, {direct} of them with O_DIRECT");
+    if !pol.o_direct {
+        eprintln!("this file system refuses O_DIRECT: the extents were read plainly");
+    }
 }
 
 /// Holding parts in memory (`OpenOptions::hold`) changes where bytes live, never a query's answer or work: one saved
@@ -2659,12 +2667,22 @@ fn held_parts_change_no_answer_and_no_work() {
     let dir = tmp.join("index");
     let dir = dir.to_str().unwrap();
     let holds: [&[StoredPart]; 4] = [&[], &[Keys, Det], &[Keys, Maps, Det, Rand], &StoredPart::ALL];
+    // this process's locked bytes (only this test locks anything)
+    let locked = || -> usize {
+        let st = std::fs::read_to_string("/proc/self/status").unwrap();
+        st.lines().find_map(|l| l.strip_prefix("VmLck:")).unwrap().trim().trim_end_matches("kB").trim().parse::<usize>().unwrap() * 1024
+    };
     let ixs: Vec<Index2> = holds.iter().map(|&h| {
+        let before = locked();
         let (_, mut ix) = open(dir, &OpenOptions { hold: h.to_vec(), ..OpenOptions::default() }, &mut |_| {}).unwrap();
+        let mut want = 0;
         for (part, bytes, held) in ix.part_bytes() {
             assert_eq!(held, h.contains(&part), "{part:?} ({bytes} bytes) held {held}, asked {h:?}");
-            assert!(bytes > 0 || part == Keys, "{part:?} has no bytes");
+            assert!(bytes > 0, "{part:?} has no bytes");
+            want += if held { bytes } else { 0 };
         }
+        // each held part's pages locked (whole pages, so at least its bytes)
+        assert!(locked() - before >= want, "{h:?}: {} bytes newly locked, {want} held", locked() - before);
         // timed at every open: the same thresholds for all, so that only residency differs
         ix.repack = first.repack.clone();
         ix
@@ -2698,7 +2716,27 @@ fn held_parts_change_no_answer_and_no_work() {
             }
         }
     }
-    drop((first, ixs));
+    // with every part held, every mapping of the index's files is locked whole: a file left out of every part fails
+    drop(ixs);
+    drop(first);
+    let (_, all) = open(dir, &OpenOptions { hold: StoredPart::ALL.to_vec(), ..OpenOptions::default() }, &mut |_| {}).unwrap();
+    let edir = std::fs::canonicalize(format!("{dir}/{ENCODED}")).unwrap().to_string_lossy().to_string();
+    let smaps = std::fs::read_to_string("/proc/self/smaps").unwrap();
+    let (mut seen, mut path, mut size) = (0, None::<String>, 0usize);
+    for line in smaps.lines() {
+        let f: Vec<&str> = line.split_whitespace().collect();
+        if f.first().is_some_and(|x| x.contains('-') && !x.ends_with(':')) {
+            path = f.get(5).filter(|p| p.starts_with(&format!("{edir}/"))).map(|p| p.to_string());
+        } else if let (Some(p), Some(&"Size:")) = (&path, f.first()) {
+            size = f[1].parse().unwrap();
+            let _ = p;
+        } else if let (Some(p), Some(&"Locked:")) = (&path, f.first()) {
+            assert_eq!(f[1].parse::<usize>().unwrap(), size, "{p} is mapped but not locked whole");
+            seen += 1;
+        }
+    }
+    assert!(seen >= 10, "{seen} mappings of {edir} found");
+    drop(all);
 }
 
 // ---------------- the adaptive approximate queries ----------------
