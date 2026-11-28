@@ -289,6 +289,16 @@ pub const K_SLACK: f64 = 1.05;
 /// factor of 4 below the least dispersion that failed.
 pub const VIS_DISP_MAX: f64 = 10.0;
 
+/// The guard of the stop under a visible set (`Adaptive::knn_oneprice_vis`): it reads its first cluster directly and,
+/// when at least `GUARD_ROWS` visible rows there have a mean z = (s - mu) / sigma below `GUARD_DELTA`, hands the query
+/// to today's stop. A set spread as a random draw can still hold, in every cluster, the rows that score low for the
+/// query (each cluster's lowest quarter: dispersion 0, the effective k delivering 0.71 to 0.94 for targets 0.9 to 0.99
+/// on LAION); there the first cluster's mean z is -0.9 to -1.6 (p5 to p95), against -0.12 to +0.11 for random 25% sets
+/// and +0.9 to +1.5 for the highest quarters (where the stop delivers). Under 30 rows (1% sets) the mean is too noisy
+/// (5 to 8% of random 1% queries fall below -0.5) and the guard does not decide.
+pub const GUARD_ROWS: f64 = 30.0;
+pub const GUARD_DELTA: f64 = -0.5;
+
 /// A visible set's rows against a random draw of its share p over the clusters: the mean over clusters holding rows
 /// of (v_c - p n_c)^2 / (p (1 - p) n_c), v_c of the cluster's n_c rows visible (0 when every row is visible). Returns
 /// (visible rows, dispersion).

@@ -6191,6 +6191,7 @@ fn the_one_price_curve_covers_any_k() {
     assert!(disp <= oneprice::VIS_DISP_MAX, "a random draw spreads as one: {disp}");
     assert!(oneprice::dispersion(&n, &cnt(&clu)).1 > oneprice::VIS_DISP_MAX, "whole clusters are clustered");
     let g = cal.targets[0].1;
+    let mut skewed = 0;
     for (qi, q) in f.queries.iter().enumerate() {
         // the random 10% set at k 2: effective k about 20, inside the curve
         let (a, ia) = opts::with_local(0, || ad.knn(ix, q, 2, Some(&rnd), g, Plan::default()));
@@ -6210,7 +6211,44 @@ fn the_one_price_curve_covers_any_k() {
             assert_eq!(ia.fallback, why, "query {qi}");
             assert_eq!((a.ents, ia.read), (b.ents, ib.read), "query {qi}: {why}");
         }
+        // the guard: each cluster's 30 lowest rows for this query (spread as evenly as a random draw: dispersion small)
+        // are handed to today's stop, at the calibration's psi for the target at this k, wherever the stop's first
+        // cluster finds their mean z below GUARD_DELTA (synth4k's sigma runs wide, so not on every query); its 30 highest
+        // run the stop, their mean z above 0
+        let pr = prep2(ix, q);
+        let ends = |low: bool| -> RoaringBitmap {
+            ix.cl.iter().flat_map(|c| {
+                let mut s: Vec<(f64, usize)> = (c.r0..c.r1).map(|r| (exact_value2(ix, &pr, r), r)).collect();
+                s.sort_by(|a, b| a.0.total_cmp(&b.0));
+                let n = s.len().min(30);
+                let part: Vec<usize> = if low { s[..n].iter().map(|x| x.1).collect() } else { s[s.len() - n..].iter().map(|x| x.1).collect() };
+                part
+            }).map(|r| ix.row_ent[r]).collect()
+        };
+        let (lo, hi) = (Vis2::new(ix, &ends(true)), Vis2::new(ix, &ends(false)));
+        let (nlo, dlo) = oneprice::dispersion(&n, &cnt(&lo));
+        assert!(dlo <= oneprice::VIS_DISP_MAX, "{dlo}");
+        let keff = 2.0 * ix.nrows as f64 / nlo as f64;
+        let (gk, op) = cal.op_at(g, keff).unwrap();
+        let (_, guard) = ad.knn_oneprice_vis(ix, q, 2, gk, Plan::default(), false, &op, Some(&lo), true);
+        let (a, ia) = opts::with_local(0, || ad.knn(ix, q, 2, Some(&lo), g, Plan::default()));
+        if guard.path == "skewed" {
+            skewed += 1;
+            assert!(guard.delta < oneprice::GUARD_DELTA);
+            assert_eq!(ia.fallback, "visible rows skewed", "query {qi}");
+            let w = cal.dial_at(g, 2.0).unwrap().1;
+            let (b, ib) = ad.knn_with(ix, q, 2, Some(&lo), w, Plan::default(), false);
+            assert_eq!((&a.ents, &ia.read), (&b.ents, &ib.read), "query {qi}: today's stop at the curve's psi for k 2");
+            assert!(a.st.touched > b.st.touched, "query {qi}: the guard's reads counted");
+        } else {
+            assert_eq!((ia.path, ia.fallback), ("oneprice", ""), "query {qi}: delta {}", guard.delta);
+        }
+        let (a, ia) = opts::with_local(0, || ad.knn(ix, q, 2, Some(&hi), g, Plan::default()));
+        assert_eq!((ia.path, ia.fallback), ("oneprice", ""), "query {qi}: the highest rows run the stop");
+        assert!(ia.delta > 0.0, "query {qi}: delta {}", ia.delta);
+        assert_eq!(a.ents.len(), 2);
     }
+    assert!(skewed > 0, "the guard decided on no query");
 }
 
 /// A calibration across k delivers its targets at every stored k on the queries it was made from: the stop at the
@@ -6238,7 +6276,7 @@ fn the_one_price_curve_delivers_at_each_k() {
                 rec += o.ents.iter().filter(|e| t[..p.k].iter().any(|x| x.1 == e.1)).count() as f64 / p.k as f64;
             }
             rec /= qs.len() as f64;
-            assert!(rec >= r - 1e-9, "k {} target {r}: gamma {gk} width {w} delivers {rec}", p.k);
+            assert!(rec >= r - 1e-9, "k {} target {r}: gamma {gk} width {} kappa {} delivers {rec}", p.k, op.width_psi, op.kappa);
         }
     }
 }

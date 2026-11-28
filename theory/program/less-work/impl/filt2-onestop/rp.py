@@ -120,7 +120,7 @@ def calibrate(g, Nc, k, target):
     return float(gf[min(i, len(gf) - 1)]) if i < len(gf) else np.inf
 
 
-def deliver(P, gamma, Nc, k):
+def deliver(P, gamma, Nc, k, perq=False):
     """Mean recall@k, visible rows, clusters and sigmas at gamma (scalar or per query), with the reader's top-up to k
     visible rows (clusters by mu + 4 rad s)."""
     gam = np.broadcast_to(np.asarray(gamma, np.float64), (P["g"].shape[0],))[:, None]
@@ -135,6 +135,8 @@ def deliver(P, gamma, Nc, k):
             if not sel[q, c]:
                 sel[q, c] = True; have[q] += nv[q, c]
     rq = (sel * Nc).sum(1) / k
+    if perq:
+        return rq, have
     return dict(recall=float(rq.mean()), rows=float(have.mean()), clusters=float(sel.sum(1).mean()),
                 sigmas=float((P["gs"] <= gam).sum(1).mean()), short=int(len(short)), noroot=float(np.mean(~np.isfinite(P["tau"]))))
 
@@ -180,3 +182,11 @@ class Today:
             a = T[f"{role}_{f}_{k}_{m}"]
             return float((1 - w) * a[i - 1].mean() + w * a[i].mean()) if i else float(a[0].mean())
         return dict(psi=float(psi), recall=v("found") / k, rows=v("rows"), clusters=v("clusters"), sigmas=v("sigmas"))
+
+    def at_q(self, f, k, psi, role="test"):
+        """Per query (recall, rows) at psi, linear in psi between the grid points."""
+        P = self.P
+        i = min(max(int(np.searchsorted(P, psi)), 1), len(P) - 1)
+        w = min(max((psi - P[i - 1]) / (P[i] - P[i - 1]), 0.0), 1.0)
+        a = lambda m: (1 - w) * self.T[f"{role}_{f}_{k}_{m}"][i - 1] + w * self.T[f"{role}_{f}_{k}_{m}"][i]
+        return a("found") / k, a("rows")

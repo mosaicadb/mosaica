@@ -126,6 +126,16 @@ for fs in SETS:
                 e[f"keff_loc_g{grow:g}"] = dict(gamma=float(np.median(gl)), **rp.deliver(P, gl, Nc, k))
             gk_ = float(gam_at("k", r, kg))
             e["keff_glob_gk"] = dict(gamma=gk_, kappa=kap_of(kg), **rp.deliver(plans[("libk", 2.0)], gk_, Nc, k))
+            # the reader's guard: the first cluster's visible rows' mean z (filt1's moments of the first cluster by mu + 4 rad s)
+            # below -0.5 over at least 30 rows hands the query to today's stop at the unfiltered psi of this k's target
+            if k == 10 and TD.has(fs, k):
+                zm = Tr[f"test_zm_{fs}"][:, 0]
+                hand = (zm[:, 0] >= 30) & (zm[:, 1] / np.maximum(zm[:, 0], 1) < -0.5)
+                rq, hv = rp.deliver(plans[("libk", 2.0)], gk_, Nc, k, perq=True)
+                tq, tr_ = TD.at_q(fs, k, TD.psi_for("none", 10, r, "train"))
+                first = nv[Tr[f"test_J_{fs}"][:, 0]]
+                e["guard"] = dict(handed=float(hand.mean()), recall=float(np.where(hand, tq, rq).mean()),
+                                  rows=float(np.where(hand, tr_ + first, hv).mean()))
             for d2 in ("d2x", "d2c", "d2p"):
                 if (d2, 2.0) not in plans:
                     continue
@@ -165,7 +175,7 @@ for fs in SETS:
             ts = e.get("today_set")
             tr_ = ts["rows"] if ts else np.nan
             fmt = lambda a: f"{e[a]['recall']:.3f}/{e[a]['rows'] / tr_:.2f}" if a in e else "-"
-            log(f"{fs:<10} k {k:<3} {r}: today@set rows {tr_:.0f} | s1 {fmt('stage1')} glob0 {fmt('keff_glob_g0')} glob2 {fmt('keff_glob_g2')} globk {fmt('keff_glob_gk')} "
+            log(f"{fs:<10} k {k:<3} {r}: today@set rows {tr_:.0f} | s1 {fmt('stage1')} glob0 {fmt('keff_glob_g0')} glob2 {fmt('keff_glob_g2')} globk {fmt('keff_glob_gk')} guard {fmt('guard')} "
                 f"loc2 {fmt('keff_loc_g2')} d2x {fmt('d2x_glob')} d2xl {fmt('d2x_loc')} d2c {fmt('d2c_glob')} d2p {fmt('d2p_glob')} c2 {fmt('corr2')} c4 {fmt('corr4')} s3 {fmt('stage3')} d3_200 {fmt('d3_200')} "
                 f"d3w {e['d3_200']['worst']:.3f} unf {(e['today_unf']['recall'] if e.get('today_unf') else np.nan):.3f}")
         res["sets"][f"{fs}@{k}"] = row
