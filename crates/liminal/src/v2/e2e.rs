@@ -6946,7 +6946,12 @@ fn the_cheaper_curve_measures_the_own_and_the_largest_k() {
 #[test]
 fn item7_timing_arms_keep_the_answers() {
     let f = fixture();
-    let ix = &f.ix;
+    // built with the cheap opening's switch on, so its constants exist and the CHEAP_OPEN arm takes that path (the
+    // same index as the fixture's otherwise)
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let (_, built) = opts::with_local(opts::CHEAP_OPEN, || build(dir, &BuildOptions::default(), &mut |_| {})).unwrap();
+    assert!(built.cheap.is_some() && built.store_hash() == f.ix.store_hash());
+    let ix = &built;
     let arms = [opts::CUT_AGAIN, opts::CAND_ALLOC, opts::CUT_AGAIN | opts::CAND_ALLOC];
     let op = oneprice::OnePrice::default();
     let mut index_reads = 0;

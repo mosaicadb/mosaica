@@ -829,7 +829,9 @@ fn ids<'py>(py: Python<'py>, ents: &[(f64, u32)], k: usize) -> Bound<'py, PyArra
     PyArray1::from_vec(py, v)
 }
 
-/// Sets the process-global runtime switch mask (`liminal::v2::opts`; 0, the default, is today's reader).
+/// Sets the process-global runtime switch mask (`liminal::v2::opts`; 0, the default, is today's reader). The cheap
+/// opening (4, `opts::CHEAP_OPEN`) needs the switch set before the index is opened (or created): its per-row constants
+/// are made at the open only then, and an index opened without them opens its clusters as before whatever the mask.
 #[pyfunction]
 fn set_opts(mask: u64) {
     liminal::v2::opts::set(mask)

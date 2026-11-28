@@ -162,7 +162,6 @@ fn one(ix: &Index2, ci: usize) -> One {
     out
 }
 
-/// Every cluster's constants (in parallel over the clusters, on the calling pool).
 /// The constants of `ix` when the switch `opts::CHEAP_OPEN` is on now, as the index is opened or built; else none.
 pub fn when_on(ix: &Index2, log: &mut dyn FnMut(String)) -> Option<Arc<Cheap>> {
     if !super::opts::on(super::opts::CHEAP_OPEN) {
@@ -173,6 +172,7 @@ pub fn when_on(ix: &Index2, log: &mut dyn FnMut(String)) -> Option<Arc<Cheap>> {
     Some(Arc::new(ch))
 }
 
+/// Every cluster's constants (in parallel over the clusters, on the calling pool).
 pub fn build(ix: &Index2) -> Cheap {
     let t = std::time::Instant::now();
     let (nl, ndl, k) = (ix.meta.nl(), ix.meta.ndl(), ix.k());
@@ -264,9 +264,11 @@ mod tests {
     }
 
     fn build2_for_test(dir: &str) -> (crate::index::Params, Index2) {
-        let b = || super::super::build(dir, &BuildOptions::default(), &mut |_| {}).unwrap();
-        // the constants only with the switch on at the build
-        assert!(b().1.cheap.is_none());
-        crate::v2::opts::with_local(crate::v2::opts::CHEAP_OPEN, b)
+        let (p, mut ix) = crate::v2::opts::with_local(crate::v2::opts::CHEAP_OPEN, || super::super::build(dir, &BuildOptions::default(), &mut |_| {})).unwrap();
+        // none with the switch off (`when_on`), as an open or build with it off makes them
+        let ch = ix.cheap.take();
+        assert!(when_on(&ix, &mut |_| {}).is_none());
+        ix.cheap = ch;
+        (p, ix)
     }
 }
