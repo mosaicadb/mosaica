@@ -2715,8 +2715,10 @@ fn the_index_vectors_read_with_o_direct_answer_as_brute_force() {
     }
     // this file's own counts (no other test reads it): every extent through the reader, each with O_DIRECT
     let (reads, direct) = (pol.counts.reads.load(Relaxed), pol.counts.direct.load(Relaxed));
-    assert!(reads > 0 && direct == reads, "{reads} reads through the reader, {direct} of them with O_DIRECT");
-    if !pol.o_direct {
+    assert!(reads > 0 && direct == reads, "{reads} reads through the reader, {direct} of them meant for O_DIRECT");
+    if fs_takes_it {
+        assert!(pol.o_direct, "the extents meant for O_DIRECT were read plainly where the file system takes O_DIRECT");
+    } else {
         eprintln!("this file system refuses O_DIRECT: the extents were read plainly");
     }
 }
@@ -2735,10 +2737,7 @@ fn held_parts_change_no_answer_and_no_work() {
     let dir = dir.to_str().unwrap();
     let holds: [&[StoredPart]; 4] = [&[], &[Keys, Det], &[Keys, Maps, Det, Rand], &StoredPart::ALL];
     // this process's locked bytes (only this test locks anything)
-    let locked = || -> usize {
-        let st = std::fs::read_to_string("/proc/self/status").unwrap();
-        st.lines().find_map(|l| l.strip_prefix("VmLck:")).unwrap().trim().trim_end_matches("kB").trim().parse::<usize>().unwrap() * 1024
-    };
+    let locked = || store::locked_bytes().unwrap();
     let ixs: Vec<Index2> = holds.iter().map(|&h| {
         let before = locked();
         let (_, mut ix) = open(dir, &OpenOptions { hold: h.to_vec(), ..OpenOptions::default() }, &mut |_| {}).unwrap();
@@ -2749,7 +2748,8 @@ fn held_parts_change_no_answer_and_no_work() {
             want += if held { bytes } else { 0 };
         }
         // each held part's pages locked (whole pages, so at least its bytes)
-        assert!(locked() - before >= want, "{h:?}: {} bytes newly locked, {want} held", locked() - before);
+        let more = locked().saturating_sub(before);
+        assert!(more >= want, "{h:?}: {more} bytes newly locked, {want} held");
         // timed at every open: the same thresholds for all, so that only residency differs
         ix.repack = first.repack.clone();
         ix

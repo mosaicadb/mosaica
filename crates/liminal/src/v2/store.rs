@@ -217,9 +217,16 @@ pub(crate) fn lock(ptr: *const u8, bytes: usize, what: &str) -> Result<(), Strin
     let mut rl = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
     unsafe { libc::getrlimit(libc::RLIMIT_MEMLOCK, &mut rl) };
     let lim = |x: libc::rlim_t| if x == libc::RLIM_INFINITY { "unlimited".to_string() } else { format!("{x} bytes") };
-    let locked = std::fs::read_to_string("/proc/self/status").ok().and_then(|st| st.lines().find_map(|l| l.strip_prefix("VmLck:")).map(|v| v.trim().to_string())).unwrap_or("?".into());
+    let locked = locked_bytes().map_or("?".into(), |b| format!("{b} bytes"));
     Err(format!("cannot lock {what} in memory ({bytes} bytes): {e}. The lock limit RLIMIT_MEMLOCK (ulimit -l) is {} (hard limit {}), and this process has {locked} locked already; raise it (ulimit -l unlimited, or prlimit --memlock=unlimited --pid PID) or hold fewer parts",
         lim(rl.rlim_cur), lim(rl.rlim_max)))
+}
+
+/// The bytes this process has locked in memory (/proc/self/status VmLck).
+pub(crate) fn locked_bytes() -> Option<usize> {
+    let st = std::fs::read_to_string("/proc/self/status").ok()?;
+    let kb = st.lines().find_map(|l| l.strip_prefix("VmLck:"))?.trim().trim_end_matches("kB").trim().parse::<usize>().ok()?;
+    Some(kb * 1024)
 }
 
 /// Write `v` to the new file `path` and sync it.

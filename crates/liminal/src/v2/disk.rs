@@ -59,7 +59,8 @@ impl Default for ReadPolicy {
     }
 }
 
-/// Reads of one file's rows through io_uring: extents read, and of them those read with O_DIRECT.
+/// Reads of one file's rows through io_uring: extents read, and of them those meant for O_DIRECT (`direct_min`), which
+/// are plain reads where the file system refused O_DIRECT (`ReadPolicy::o_direct` false).
 #[derive(Default)]
 pub struct ReadCounts {
     pub reads: AtomicU64,

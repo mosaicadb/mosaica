@@ -91,7 +91,9 @@ impl Index {
     /// 32 B), the bindings' default before the benchmarks moved to the library's.
     /// One directory holds one index (`dir/encoded`): two `Index(dir)` with different `dlv` replace each other's saved
     /// index, each rebuilding it; give each variant a directory of its own (`cp -al` of the index directory: a
-    /// rebuild there writes new files, and links the vectors rather than copy them).
+    /// rebuild there writes new files; where `create` removed the partition it also links the vectors rather than copy
+    /// them, and otherwise writes its own). Indexes sharing one `vectors.bin` (by such links) share its page cache: in
+    /// disk mode one index's eviction (`evict_full`) and locking (`hold=["vectors"]`) act on the other's vectors too.
     /// `ddec`: the deterministic levels that decide in threshold queries, as a bit mask (None: all).
     ///
     /// Disk mode (`disk`), for runs under a memory cap (as `crates/liminal-cli/src/run2.rs` `--full-file` and its
