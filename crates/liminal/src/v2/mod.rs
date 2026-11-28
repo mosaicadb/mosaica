@@ -39,8 +39,9 @@ pub struct BuildOptions {
     pub cells: usize,
     pub cross: usize,
     /// Keep the partition `create` made (create only). By default it is removed once the index is saved, with the
-    /// fit's row lists into it (`ord{c}.u32`): the index's `vectors.bin` is then the only copy of the vectors, and the
-    /// fit can no longer be re-encoded (`rebuild`); create the index again instead.
+    /// fit's row lists into it (`ord{c}.u32`): the index's `vectors.bin` is then the only copy of the vectors, and a
+    /// rebuild reads the rows from it and links it into the new index (`SavedRows`), as long as the rows keep their
+    /// order.
     pub keep_partition: bool,
     /// How the fit groups the clusters (create only).
     pub groups: crate::fit::Groups,
@@ -1796,6 +1797,10 @@ fn spread(len: usize, k: usize) -> Vec<usize> {
 
 pub trait Source2: Sync {
     fn items(&self, c: usize, p: &Params, gp: &GroupPlan2, mhat: &[f64]) -> Items2;
+    /// The saved index's `vectors.bin` the rows come from, if they do (`crate::bucket::FitRows::saved_file`).
+    fn saved_file(&self) -> Option<&str> {
+        None
+    }
     /// About `k` of cluster c's items, spread over it, for calibration, in key order and without f16 vectors. Each
     /// item's data is what `items` gives it.
     fn sample(&self, c: usize, p: &Params, gp: &GroupPlan2, mhat: &[f64], k: usize) -> Items2 {
@@ -1830,6 +1835,9 @@ pub struct Real2<R: crate::bucket::FitRows> {
 impl<R: crate::bucket::FitRows> Source2 for Real2<R> {
     fn items(&self, c: usize, p: &Params, gp: &GroupPlan2, mhat: &[f64]) -> Items2 {
         self.rows_of(c, p.cstart[c]..p.cstart[c + 1], p, gp, mhat, true)
+    }
+    fn saved_file(&self) -> Option<&str> {
+        self.src.saved_file()
     }
     fn sample(&self, c: usize, p: &Params, gp: &GroupPlan2, mhat: &[f64], k: usize) -> Items2 {
         let r0 = p.cstart[c];
@@ -1869,6 +1877,67 @@ impl<R: crate::bucket::FitRows> Real2<R> {
         }
         let x16 = if x16 { key.iter().flat_map(|k| self.src.row(k.1).iter().copied()).collect() } else { Vec::new() };
         Items2 { ah: key.iter().map(|k| k.0).collect(), z, ent: key.iter().map(|k| p.perm[k.1] as u32).collect(), ext: key.iter().map(|k| k.1 as u32).collect(), x2max, kx, nu: Vec::new(), x16 }
+    }
+}
+
+/// A fit's rows read from the index saved for it (`edir/vectors.bin`), for a fit whose partition is gone
+/// (`Params::partition_gone`): fit row r is the index row of its entity (`perm.npy`, then `ent_row.bin`). They are the
+/// rows the partition held, the same f16 unit vectors zero-padded to n, since the build copies its source's rows into
+/// `vectors.bin` unchanged; only their order differs (the index's is by cluster, then key). A build into a new index
+/// links that file (`store::OutRows::linked`) and must keep its row order (`same_rows`).
+pub struct SavedRows {
+    rows: disk::Rows,
+    n: usize,
+    /// fit row -> index row
+    of_fit: Vec<u32>,
+    /// the saved index's row -> entity, to which a new index's must be equal
+    row_ent: Arr<u32>,
+    path: String,
+}
+impl SavedRows {
+    /// The rows of the fit `p` (its perm.npy read) in the index saved in `edir`, which must be of this store format,
+    /// this fit's width and rows, and built from these entities (index.json's perm hash); else an error that says to
+    /// create the index again.
+    pub fn open(p: &Params, edir: &str) -> Result<SavedRows, String> {
+        let again = format!("the fit's partition {} is gone (create removes it once the index is saved), so its rows are read from the saved index in {edir}", p.partition);
+        let json = format!("{edir}/index.json");
+        let v: serde_json::Value = std::fs::read(&json).map_err(|e| e.to_string()).and_then(|b| serde_json::from_slice(&b).map_err(|e| e.to_string()))
+            .map_err(|e| format!("{again}, but {json} cannot be read ({e}); create the index again from its vectors"))?;
+        let (n, nrows) = (v["n"].as_u64().unwrap_or(0) as usize, v["nrows"].as_u64().unwrap_or(0) as usize);
+        let rows = p.cstart[p.meta.k];
+        if v["format"].as_u64() != Some(store::STORE_FORMAT) || n != p.meta.n || nrows != rows {
+            return Err(format!("{again}, but that index is of format {} with {nrows} rows of {n} dimensions, where this library reads format {} and the fit has {rows} rows of {}; create the index again from its vectors", v["format"], store::STORE_FORMAT, p.meta.n));
+        }
+        let want = format!("{:016x}", store::perm_hash(&p.perm));
+        if v["perm"]["hash"].as_str() != Some(want.as_str()) {
+            return Err(format!("{again}, but that index was built from other entities than the fit's perm.npy lists (perm hash {} there, {want} now); create the index again from its vectors", v["perm"]["hash"]));
+        }
+        let ent_row: Arr<u32> = Arr::map(&format!("{edir}/ent_row.bin"))?;
+        let of_fit: Vec<u32> = p.perm.par_iter().map(|&e| ent_row.get(e as usize).copied().filter(|&r| (r as usize) < nrows).unwrap_or(u32::MAX)).collect();
+        if of_fit.par_iter().any(|&r| r == u32::MAX) {
+            return Err(format!("{again}, but its entity-to-row map lacks entities the fit lists; create the index again from its vectors"));
+        }
+        let path = format!("{edir}/vectors.bin");
+        Ok(SavedRows { rows: disk::Rows::open(&path, nrows * n, "normal")?, n, of_fit, row_ent: Arr::map(&format!("{edir}/row_ent.bin"))?, path })
+    }
+    /// An error unless the index `ix` built from these rows has them in the saved index's order, the order of the
+    /// `vectors.bin` it links.
+    fn same_rows(&self, ix: &Index2) -> Result<(), String> {
+        if ix.row_ent[..] != self.row_ent[..] {
+            return Err(format!("the rebuild orders the rows otherwise than the saved index whose {} it would reuse (another fit, or options that sort the rows another way), and the partition they came from is gone; create the index again from its vectors (or keep the partition when creating it)", self.path));
+        }
+        Ok(())
+    }
+}
+impl crate::bucket::FitRows for SavedRows {
+    fn n(&self) -> usize {
+        self.n
+    }
+    fn row(&self, r: usize) -> &[u16] {
+        self.rows.row(self.of_fit[r] as usize, self.n)
+    }
+    fn saved_file(&self) -> Option<&str> {
+        Some(&self.path)
     }
 }
 
@@ -2413,7 +2482,11 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
     let mut ahat = store::Out::<i16>::new(dir, "ahat.bin", nrows + 32);
     let row_ent = store::Out::<u32>::new(dir, "row_ent.bin", nrows);
     let nukey = store::Out::<u16>::new(dir, "nukey.bin", if nusort { nrows } else { 0 });
-    let vecs = store::OutRows::new(dir, "vectors.bin", if real { nrows * n } else { 0 });
+    // rows read from a saved index's vectors.bin are linked into the new one, not written again
+    let vecs = match (dir, src.saved_file()) {
+        (Some(d), Some(from)) if real => store::OutRows::linked(d, "vectors.bin", from, nrows * n),
+        _ => store::OutRows::new(dir, "vectors.bin", if real { nrows * n } else { 0 }),
+    };
     let ext = store::Out::<u32>::new(None, "", if real { 0 } else { nrows });
     // the support table: every cluster's extremes of x . a against every anchor a, from its f16 rows as they are
     // encoded; against the fit's anchors (`anchors.npy`), else one per cluster, its centre's direction. None for the
@@ -2717,8 +2790,10 @@ pub fn saved_dir(dir: &str) -> String {
 /// Encode the fit in `p` (from `prepare`): the codes and, without the norm sort, the support table, in memory or, with
 /// `dir`, into the files of a saved index there (not yet sealed).
 /// The fit's rows come from its Xs.npy (tools/fit.py), else from its partition through the fit's row order (`fit_dir`,
-/// fit::fit); an error when the partition does not hold them.
-fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, fit_dir: &str, dir: Option<&str>, log: &mut dyn FnMut(String)) -> Result<Index2, String> {
+/// fit::fit); an error when the partition does not hold them. When the partition is gone, from the index saved in
+/// `saved` (`SavedRows`), whose vectors.bin a build into `dir` links and whose row order it must keep.
+#[allow(clippy::too_many_arguments)]
+fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, fit_dir: &str, dir: Option<&str>, saved: Option<&str>, log: &mut dyn FnMut(String)) -> Result<Index2, String> {
     // past KK_MAX clusters only anchors given as all the centres get here (`default_anchors` takes the others)
     if kk_past_max(p, o) {
         return Err(format!("the anchors given are all {} centres, and past {KK_MAX} clusters that support table (K x K) would take {:.1} GB; give fewer anchors than clusters (--anchors A with A below {}, BuildOptions::anchors), or leave --anchors out for the default anchors", p.meta.k, (p.meta.k * p.meta.k * 8) as f64 / 1e9, p.meta.k));
@@ -2726,10 +2801,19 @@ fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, 
     let full = Full2::Real { rows: Default::default() };
     let mut lg = |s| log(format!("[build2] {s}"));
     let rows = p.cstart[p.meta.k];
-    let ix = if p.xs_path.is_empty() {
+    let ix = if p.partition_gone() {
+        let Some(edir) = saved else { return Err(partition_gone_message(p, fit_dir)) };
+        let src = SavedRows::open(p, edir)?;
+        lg(format!("the partition {} is gone: the rows are read from {} and that file is linked into the new index, not copied", p.partition, src.path));
+        let real = Real2 { src };
+        let ix = build2(p, prof, &real, full, o, design_c, dir, &mut lg);
+        if dir.is_some() {
+            real.src.same_rows(&ix)?;
+        }
+        ix
+    } else if p.xs_path.is_empty() {
         // the partition must be the one fitted (a partition written again into its directory is another), hold rows
         // of the fit's width, and give every fit row the entity the fit's perm.npy lists for it
-        partition_there(p, fit_dir)?;
         let now = crate::bucket::partition_id(&p.partition).map_err(|e| format!("{e}; then create the index again (liminal --vectors V --index DIR create) from its vectors"))?;
         if now != p.partition_id {
             return Err(format!("the partition {} changed since the fit (identity {} when fitted, {now} now); create the index again from its vectors (liminal --vectors V --index {fit_dir} create)", p.partition, if p.partition_id.is_empty() { "unrecorded" } else { &p.partition_id }));
@@ -2764,13 +2848,10 @@ fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, 
     Ok(ix)
 }
 
-/// An error when the fit `p` (in `dir`) reads its rows from a partition that is gone (`create` removes it once the
-/// index is saved, unless asked to keep it).
-fn partition_there(p: &Params, dir: &str) -> Result<(), String> {
-    if p.xs_path.is_empty() && !std::path::Path::new(&p.partition).exists() {
-        return Err(format!("the fit's partition {} is gone (create removes it once the index is saved, unless asked to keep it), so the fit cannot be encoded again; create the index again from its vectors (liminal --vectors V --index {dir} create)", p.partition));
-    }
-    Ok(())
+/// Why the fit `p` (in `dir`), whose partition is gone (`Params::partition_gone`), cannot be encoded without a saved
+/// index to read its rows from.
+fn partition_gone_message(p: &Params, dir: &str) -> String {
+    format!("the fit's partition {} is gone (create removes it once the index is saved, unless asked to keep it) and no saved index is given to read the rows from; create the index again from its vectors (liminal --vectors V --index {dir} create)", p.partition)
 }
 
 /// The clusters a build encodes at once (`build2`): each block's W2 sums of u_t^2 are folded into their groups' and
@@ -2799,7 +2880,7 @@ pub fn build(dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result
     default_anchors(dir, &mut p, o, log)?;
     p.load_perm()?;
     let design_c = design_constants(&p, o, log);
-    let mut ix = encode(&p, &prof, design_c.as_deref(), o, dir, None, log)?;
+    let mut ix = encode(&p, &prof, design_c.as_deref(), o, dir, None, Some(&saved_dir(dir)), log)?;
     set_repack(&mut ix, log);
     Ok((p, ix))
 }
@@ -2855,7 +2936,7 @@ pub fn create(vectors: &str, dir: &str, o: &BuildOptions, log: &mut dyn FnMut(St
 
 /// Remove the partition `part` that `create` made for the fit in `dir`, and the fit's row lists into its cells
 /// (`ord{c}.u32`): after the encode they are scratch, since the saved index holds its own vectors. An open then finds
-/// the partition gone (`store::check_partition`), and a rebuild of the fit is refused.
+/// the partition gone (`store::check_partition`), and a rebuild reads the rows from the saved index (`SavedRows`).
 fn remove_partition(dir: &str, part: &str) -> Result<(), String> {
     std::fs::remove_dir_all(part).map_err(|e| format!("cannot remove the partition {part}: {e}"))?;
     let ord = |name: &str| name.strip_prefix("ord").and_then(|r| r.strip_suffix(".u32")).is_some_and(|c| !c.is_empty() && c.bytes().all(|b| b.is_ascii_digit()));
@@ -3007,8 +3088,9 @@ fn rebuild_with(dir: &str, edir: &str, o: &BuildOptions, anchors: Option<Option<
     p.load_perm()?;
     let perm = Some((store::perm_hash(&p.perm), perm_id));
     log(format!("[build2] fit loaded; anon {:.0} MB", crate::util::anon_mb()));
-    partition_there(&p, dir)?;
-    let xs = store::XsId::of(&p.vectors_id_path()).map_err(|e| format!("{e}; a rebuild reads the fit's vectors"))?;
+    // a fit whose partition is gone is encoded from the saved index's own vectors (`SavedRows`), with no file of its
+    // vectors to record
+    let xs = if p.partition_gone() { None } else { Some(store::XsId::of(&p.vectors_id_path()).map_err(|e| format!("{e}; a rebuild reads the fit's vectors"))?) };
     let key = store::build_key(&p, &prof, o);
     let design_c = design_constants(&p, o, log);
     {
@@ -3027,14 +3109,14 @@ fn rebuild_with(dir: &str, edir: &str, o: &BuildOptions, anchors: Option<Option<
     // built into the files of a scratch directory of this rebuild's own, sealed with its key and options, then moved
     // into place
     let tmp = store::scratch_dir(edir);
-    let mut ix = match encode(&p, &prof, design_c.as_deref(), o, dir, Some(&tmp), log) {
+    let mut ix = match encode(&p, &prof, design_c.as_deref(), o, dir, Some(&tmp), Some(edir), log) {
         Ok(ix) => ix,
         Err(e) => {
             let _ = std::fs::remove_dir_all(&tmp);
             return Err(e);
         }
     };
-    let h = store::seal(&ix, &tmp, &key, &o.encoding_json(), Some(xs), perm);
+    let h = store::seal(&ix, &tmp, &key, &o.encoding_json(), xs, perm);
     // the new anchors go into the fit inside the install lock, just before the swap (an open checks them against the
     // index it maps); if they cannot be written, the old index and anchors stay
     let mut wrote = None;

@@ -2531,9 +2531,14 @@ fn create_makes_the_index_the_steps_by_hand_make() {
 }
 
 /// By default `create` removes its partition and the fit's row lists into it once the index is saved, so the index's
-/// `vectors.bin` is the only copy of the vectors: the index opens as created, and a rebuild of the fit is refused.
+/// `vectors.bin` is the only copy of the vectors: the index opens as created; a rebuild (as after a library edit makes
+/// the index stale, or with other levels) reads the rows from that file and links it into the new index, which
+/// answers as brute force does, and no second copy of the vectors is ever written; a rebuild that would order the rows
+/// otherwise (the norm sort) is refused and leaves the index as it was.
 #[test]
-fn create_removes_its_partition_once_the_index_is_saved() {
+fn create_removes_its_partition_and_a_rebuild_reuses_the_index_vectors() {
+    use std::os::unix::fs::MetadataExt;
+    let f = fixture();
     let tmp = tmp_dir("createrm");
     let vectors = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k/Xs.npy");
     let dir = tmp.join("index");
@@ -2546,9 +2551,53 @@ fn create_removes_its_partition_once_the_index_is_saved() {
     let (_, ix) = open(dir, &OpenOptions::default(), &mut |s| lines.push(s)).unwrap();
     assert!(!lines.iter().any(|l| l.contains("WARNING")), "{lines:?}");
     assert_eq!(ix.store_hash(), made.store_hash());
-    let e = rebuild(dir, &BuildOptions::default(), &mut |_| {}).map(|_| ()).unwrap_err();
-    assert!(e.contains("is gone"), "{e}");
-    drop((made, ix));
+    drop(ix);
+    let vb = format!("{dir}/{ENCODED}/vectors.bin");
+    let ino = std::fs::metadata(&vb).unwrap().ino();
+    // every file under the index directory as large as the vectors, by inode: one, the original
+    let copies = || {
+        let len = std::fs::metadata(&vb).unwrap().len();
+        let mut inos: Vec<u64> = Vec::new();
+        let mut stack = vec![std::path::PathBuf::from(dir)];
+        while let Some(d) = stack.pop() {
+            for e in std::fs::read_dir(&d).unwrap() {
+                let (path, md) = (e.as_ref().unwrap().path(), e.unwrap().metadata().unwrap());
+                if md.is_dir() {
+                    stack.push(path);
+                } else if md.len() >= len {
+                    inos.push(md.ino());
+                }
+            }
+        }
+        inos.sort_unstable();
+        inos.dedup();
+        inos
+    };
+    // the same options (a stale key gives this rebuild), then other deterministic levels
+    for (what, ob) in [("the same options", BuildOptions::default()), ("other levels", BuildOptions { dlv: Some(vec![8, 32]), ..BuildOptions::default() })] {
+        let (_, ix) = rebuild(dir, &ob, &mut |_| {}).unwrap();
+        assert_eq!(copies(), vec![ino], "{what}: another copy of the vectors");
+        if what == "the same options" {
+            assert_eq!(ix.store_hash(), made.store_hash(), "{what}");
+        }
+        drop(ix);
+        let (_, ix) = open(dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+        for (qi, q) in f.queries.iter().enumerate() {
+            let t = truth(&ix, q, None);
+            for th in thresholds(&t) {
+                let r = threshold2(&ix, &prep2(&ix, q), th, &Opts2 { vis: None, verify: false, want_iv: false, plan: Plan::default() });
+                assert_eq!(to_bitmap2(&ix, &r.rows), answer(&t, th), "{what}: threshold, query {qi}, t {th}");
+            }
+            for k in [1, 10, 100] {
+                assert_eq!(sub_values(&ix, &knn2(&ix, q, k, None, Plan::default()).ents, q), top_values(&t, k), "{what}: k-NN, query {qi}, k {k}");
+            }
+        }
+    }
+    let e = rebuild(dir, &BuildOptions { nusort: true, ..BuildOptions::default() }, &mut |_| {}).map(|_| ()).unwrap_err();
+    assert!(e.contains("orders the rows otherwise"), "{e}");
+    assert_eq!(copies(), vec![ino], "after a refused rebuild");
+    open(dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+    drop(made);
     std::fs::remove_dir_all(&tmp).unwrap();
 }
 

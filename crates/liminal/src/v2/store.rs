@@ -526,6 +526,8 @@ pub struct OutRows {
     on: Option<OnFile>,
     ptr: *mut u16,
     len: usize,
+    /// The rows are already in the file, a link to a saved index's vectors.bin (`linked`): nothing is written.
+    linked: bool,
 }
 // shared between threads only to `put`, whose contract keeps concurrent writes to disjoint ranges
 unsafe impl Send for OutRows {}
@@ -537,11 +539,20 @@ impl OutRows {
         let Some(dir) = dir else {
             let mut mem = F16Rows::zeroed(len);
             let ptr = mem.as_mut_ptr();
-            return OutRows { mem, on: None, ptr, len };
+            return OutRows { mem, on: None, ptr, len, linked: false };
         };
         let (path, file, mut map) = create_mapped(dir, name, (len * 2 + 4095) & !4095);
         let ptr = map.as_mut().map_or(std::ptr::NonNull::dangling().as_ptr(), |m| m.as_mut_ptr() as *mut u16);
-        OutRows { mem: F16Rows::default(), on: Some(OnFile { path, file, map }), ptr, len }
+        OutRows { mem: F16Rows::default(), on: Some(OnFile { path, file, map }), ptr, len, linked: false }
+    }
+    /// The new file `dir/name` as a hard link to `from`, a saved index's vectors.bin that already holds these `len`
+    /// values in this order (`v2::SavedRows`; the build checks the order once encoded): `put` writes nothing, so the
+    /// vectors are never copied.
+    pub fn linked(dir: &str, name: &str, from: &str, len: usize) -> OutRows {
+        let path = format!("{dir}/{name}");
+        std::fs::hard_link(from, &path).unwrap_or_else(|e| panic!("cannot link {from} as {path}: {e}"));
+        let file = std::fs::File::open(&path).unwrap_or_else(|e| panic!("cannot open {path}: {e}"));
+        OutRows { mem: F16Rows::default(), on: Some(OnFile { path, file, map: None }), ptr: std::ptr::NonNull::dangling().as_ptr(), len, linked: true }
     }
     /// Write `v` at `off` (checked against the array's length).
     ///
@@ -549,14 +560,18 @@ impl OutRows {
     /// As `Out::put`: writes that may run at the same time must be to disjoint ranges.
     pub unsafe fn put(&self, off: usize, v: &[u16]) {
         assert!(off.checked_add(v.len()).is_some_and(|e| e <= self.len), "a write of {} at {off} runs past an array of {}", v.len(), self.len);
-        std::ptr::copy_nonoverlapping(v.as_ptr(), self.ptr.add(off), v.len());
+        if !self.linked {
+            std::ptr::copy_nonoverlapping(v.as_ptr(), self.ptr.add(off), v.len());
+        }
     }
     /// The finished rows: the heap copy, or the file flushed, synced and opened through the descriptor it was
     /// written by (as an opened index opens it).
     pub fn finish(self) -> disk::Rows {
         match self.on {
             Some(on) => {
-                on.sync();
+                if !self.linked {
+                    on.sync();
+                }
                 let OnFile { path, file, map } = on;
                 drop(map);
                 disk::Rows::from_file(file, &path, self.len, "normal").unwrap_or_else(|e| panic!("{e}"))
@@ -785,7 +800,7 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
     }
     match v["key"].as_str() {
         Some(k) if k == key => {}
-        Some(k) => return Err(format!("the index in {dir} is stale: it was built from another fit or by another version of the library (key {k}; the fit and the options it records now give {key}); rebuild it (v2::rebuild; liminal --v2 --index FITDIR --rebuild)")),
+        Some(k) => return Err(format!("the index in {dir} is stale: it was built from another fit or by another version of the library (key {k}; the fit and the options it records now give {key}); rebuild it (v2::rebuild; liminal --v2 --index FITDIR --rebuild), which re-encodes the fit from its vectors (the partition's, or, where create removed the partition, this index's own vectors.bin)")),
         None => return Err(format!("{dir} holds an unfinished index (no key); rebuild it")),
     }
     let us = |k: &str| v[k].as_u64().map(|x| x as usize).ok_or(format!("{dir}/index.json has no {k}; rebuild the index"));
@@ -1022,7 +1037,7 @@ fn check_partition(p: &Params, was: Option<XsId>, keep: bool, log: &mut dyn FnMu
     let holds = "the index holds its own vectors";
     let now = match XsId::of(&man) {
         // create removes the partition once the index is saved (`v2::create`)
-        Err(_) if !std::path::Path::new(&p.partition).exists() => {
+        Err(_) if p.partition_gone() => {
             log(format!("the fit's partition {} is gone (create removes it once the index is saved); {holds}, opening it", p.partition));
             return Ok(());
         }

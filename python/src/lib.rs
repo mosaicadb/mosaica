@@ -125,7 +125,9 @@ impl Index {
                 Some(Ok(x)) => x,
                 Some(Err(e)) if !rebuild => return Err(PyValueError::new_err(format!("rebuild=False and the index cannot be opened as saved: {e}"))),
                 None if !rebuild => return Err(PyValueError::new_err(format!("rebuild=False and no index with these options is saved in {dir}"))),
-                _ => liminal::v2::rebuild(&dir, &o, &mut log).map_err(PyValueError::new_err)?,
+                // a failed rebuild reports why the open failed too (a stale index, say), not only its own reason
+                Some(Err(e)) => liminal::v2::rebuild(&dir, &o, &mut log).map_err(|r| PyValueError::new_err(format!("the index saved in {dir} cannot be opened ({e}), and rebuilding it failed: {r}")))?,
+                None => liminal::v2::rebuild(&dir, &o, &mut log).map_err(PyValueError::new_err)?,
             };
             // after the open (OpenOptions::hold's step), so that a refused lock is raised, never taken for an index
             // that needs a rebuild
@@ -158,8 +160,8 @@ impl Index {
     /// `query_weight` (their weight, 0 to 0.5; 0.5 by default), the partition's `cells` and `cross` (1 and 1: one
     /// k-means over a sample of the whole set), `anchors` (the support table's anchors from the centre directions;
     /// None: the library's default, 1,024) and `dlv` as for `Index`. Once the index is saved the partition is removed,
-    /// so the index's `vectors.bin` is the only copy of the vectors, unless `keep_partition` (needed to re-encode the
-    /// fit, as `Index(dir, dlv=...)` with other levels does). The build runs on `threads` threads (None: every core
+    /// unless `keep_partition`, so the index's `vectors.bin` is the only copy of the vectors; a later rebuild (a stale
+    /// index, or `Index(dir, dlv=...)` with other levels) reads the rows from it and links it into the new index. The build runs on `threads` threads (None: every core
     /// this process may use). `core`, `plan`, `ddec` and `prices` are the open's, as for `Index`.
     #[staticmethod]
     #[pyo3(signature = (vectors, dir, threads=None, core=None, plan="auto", dlv=None, ddec=None, prices="measured", per_cluster=None,

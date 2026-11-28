@@ -80,6 +80,11 @@ pub struct Params {
 }
 
 impl Params {
+    /// Whether the fit reads its rows from a partition that is gone (`v2::create` removes it once the index is saved,
+    /// unless asked to keep it): its rows are then only in the saved index's `vectors.bin`.
+    pub fn partition_gone(&self) -> bool {
+        self.xs_path.is_empty() && !std::path::Path::new(&self.partition).exists()
+    }
     /// The file whose identity stands for the fit's vectors: its Xs.npy, or its partition's manifest.json (written last
     /// by tools/partition.py, so a new partition is a new file).
     pub fn vectors_id_path(&self) -> String {

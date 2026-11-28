@@ -9,6 +9,11 @@ use crate::util::try_read_npy;
 pub trait FitRows: Sync {
     fn n(&self) -> usize;
     fn row(&self, r: usize) -> &[u16];
+    /// The saved index's `vectors.bin` the rows are read from, when they are (`v2::SavedRows`): a build into a new
+    /// index links that file rather than write the rows again.
+    fn saved_file(&self) -> Option<&str> {
+        None
+    }
 }
 
 impl FitRows for crate::index::RealSource {

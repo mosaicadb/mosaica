@@ -61,8 +61,9 @@ did fail on such changes, but they failed the same way on deliberate fixes.
 An index is a directory. `create` makes one from a file of vectors, the whole pipeline in one step: it partitions the
 vectors into `DIR/partition` (`src/partition.rs`), fits the build parameters into `DIR` (`src/fit.rs`, with the
 support table's anchors and the randomised levels' certificate), encodes every item and saves the index in
-`DIR/encoded`. It then removes the partition, so the index's `encoded/vectors.bin` is the only copy of the vectors
-(`--keep-partition` keeps it, which a later `--rebuild` of the fit needs). Nothing runs Python: the partition is `tools/partition.py`'s algorithm in Rust (spherical k-means as
+`DIR/encoded`. It then removes the partition (unless `--keep-partition`), so the index's `encoded/vectors.bin` is the
+only copy of the vectors: a later `--rebuild` reads the rows from it and links it into the new index, and refuses only
+options that would put the rows in another order (the norm sort). Nothing runs Python: the partition is `tools/partition.py`'s algorithm in Rust (spherical k-means as
 faiss's, the same files), and the fit's certificate comes from a shipped table (`src/certs_table.json`) for the layouts
 of common dimensions, else from the Rust port of `tools/certify.py` (`src/certify.rs`). The fit takes a partition
 written by either.
@@ -71,7 +72,7 @@ written by either.
 V="$CARGO_TARGET_DIR/release/liminal"
 $V --vectors VECTORS.npy --index DIR create [build flags]      # N x n0 floats; row i is entity i; DIR new or empty
 $V --v2 --index DIR MODE...                                    # opens the saved index (never encodes) and runs MODE
-$V --v2 --index DIR --rebuild [build flags] [MODE...]          # re-encodes the fit in DIR (made with --keep-partition), then runs MODE
+$V --v2 --index DIR --rebuild [build flags] [MODE...]          # re-encodes the fit in DIR and saves it, then runs MODE
 $V --vectors VECTORS.npy partition --out PART [--cells C] [--cross T] [--per-cluster by-n|M] [--seed S]
    [--sample-per-centre 200] [--cell-sample 1000] [--niter 20]   # the partition alone, as tools/partition.py's flags
 ```
