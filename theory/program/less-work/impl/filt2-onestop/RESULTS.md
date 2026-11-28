@@ -138,8 +138,9 @@ sets (glove / LAION). Every set at or below 108 held. The least that failed is 4
 
 **The guard (direction 5).** top-25 and bottom-25 (each cluster's highest or lowest quarter for the query) have
 dispersion 0: no count statistic tells them from random-25. On top-25 the effective k always meets the target. Its
-rows are 0.80 to 0.99 of today's on LAION image, but 1.02 to 1.6 on glove and text at 0.9 / 0.95 and at k = 100. Today's
-stop at its unfiltered psi misses top-25 by 0.07 to 0.5. On bottom-25 the effective k misses badly on LAION (image
+rows over today's (at its psi re-fitted on top-25) are 0.62 to 0.93 on LAION image at k = 1 and 10; 1.02 to 1.44 on
+glove and text at 0.9 / 0.95 (k = 10); and 1.03 to 1.6 at k = 100 on all three. Today's stop at its unfiltered psi,
+what a user has, misses top-25 by 0.02 to 0.41. On bottom-25 the effective k misses badly on LAION (image
 0.87 to 0.94, text 0.71 to 0.86), where today's stop delivers 1.0 at 8 to 20 times its re-fitted rows. The stop
 therefore reads its first cluster directly and takes the visible rows' mean z = (s - mu) / sigma. Below -0.5 over at
 least 30 rows, the query goes to today's stop at the curve's psi for the target. On the first cluster (by mu + 4 rad

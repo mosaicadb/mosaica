@@ -72,6 +72,36 @@ numbers in `out/*.json`.
   calibration of one k).
 - lw.py / worker.py: `--k`, `--vis`, `--truth` for counts and time (defaults unchanged, cache names unchanged).
 
+### After the restart (09:00 onwards)
+- `make_synth.py` re-run; `cargo test --release`: 148 passed, 1 failed (a unit-test line of mine: `usable_at` on a
+  2-query calibration says "too few queries" first; fixed).
+- LAION chain: partition and statistics identical to filt1's (`check_part.py` ok), calibration identical (image
+  2.61 / 3.01 / 3.96, text 2.98 / 3.35 / 4.17; kappa 16, m 8 / 16, f 1.0 / 1.15). Today's sweeps sharded: ~25 min a
+  query set (one shard's k = 1,000 run the longest).
+- Tilted sets on LAION image: the effective k holds to dispersion 108; at 301 rows 1.08 / 1.09 at 0.9 / 0.95. Glove
+  the same (328: 1.12 at 0.9). So dispersion alone does not break the effective k; sets in islands do (cap-1 fails at
+  42). `VIS_DISP_MAX` set to 10 (was 2).
+- The per-query correction (`corr2`, `corr4`): fails (random-1 0.82, top-25 0.78 to 0.86, bottom-25 300 times).
+- **kappa at large k.** The LAION image curve with kappa 16 read 1.04 to 1.27 times today's rows at k >= 200 while
+  meeting its targets; kappa 1 read 0.74 to 0.99 there. Variant `gk` in `kcurve.py`: kappa(k) = clamp(kappa 10 / k, 1,
+  kappa). It held the rows everywhere, but k = 200 (held out) missed by 0.011 to 0.019: the curve bends at the knee
+  k = 160 where kappa reaches 1. Storing the knee (`s7k`) fixed it: every held-out k on every query set within the bar.
+  Built into `calibrate_curve` (`Calibration::kappa_at`, the knee added to the stored k), and under visible sets at
+  k_eff (`keff_glob_gk`): random-1 on image now 0.41 / 0.60 / 0.72 of today's rows (0.52 / 0.76 / 0.88 with kappa
+  fixed).
+- **bottom-25 under the routing.** Its dispersion is 0, so the reader would route it to the stop, which misses on
+  LAION (image 0.87 to 0.94, text 0.71 to 0.86). The first cluster's visible mean z (filt1's moments) separates it:
+  bottom-25 -1.2 to -1.4 median (under -0.5 on 99.8 to 100% of queries), random-25 within +-0.12, top-25 +1.2 to +1.3,
+  random-1 noisy (about 12 rows, 5 to 8% under -0.5). The guard (`GUARD_ROWS` 30, `GUARD_DELTA` -0.5) went into
+  `knn_oneprice_vis`. Replayed: hands over all bottom-25 and no random, top or cap query. The e2e test needed sets
+  with at least 30 rows in the first cluster; synth4k's sigma runs wide (its lowest half: mean z -0.50), so the test
+  checks that `knn` follows the stop's own guard decision and that some query triggers it.
+- Build sequencing. An edit to `e2e.rs` landed while the bindings compiled. The library's fingerprint covers
+  `crates/liminal/src`, so the CLI and the wheel could have differed: the build was stopped and redone from one
+  source. Fingerprint 59846301e015f218 for both, indexes re-encoded with it (glove 40 s, LAION 3 min).
+- **Library calibration** (`calib_curve.py`, glove): k = 10 alone 72 s, 964 bytes; across k (7 stored) 591 s, 2,485
+  bytes. Its gammas per k match the replay's idealised ones to 0.01.
+
 ### Machine
 - The container restarted at about 08:58 and killed every job: `make_synth.py` (mid-write: the test data was left
   with meta.json only), the LAION chain after its build, the LAION-text tilt set, two k-curve re-runs. Re-run through
