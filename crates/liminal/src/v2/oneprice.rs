@@ -415,10 +415,13 @@ impl Calibration {
     }
 
     /// The gamma and settings the stop reads with at (effective) k `k` for the dial `dial` (a gamma of the own k) under
-    /// a calibration across k: `dial_at`'s gamma and width, `kappa_at`'s kappa, the own rule's m and f.
+    /// a calibration across k: `dial_at`'s gamma and width, `kappa_at`'s kappa, the rule's m and f (one rule for every
+    /// target). Err: "no k range" (a calibration of one k), "k out of range" (`k` outside the stored k).
     pub fn op_at(&self, dial: f64, k: f64) -> Result<(f64, OnePrice), &'static str> {
         let (g, w) = self.dial_at(dial, k)?;
-        Ok((g, OnePrice { kappa: self.kappa_at(k), width_psi: w, width_slope: 0.0, width_offset: 0.0, ..self.op_for(dial) }))
+        let base = self.op.unwrap_or_default();
+        let (m, f) = self.rules.first().map_or((base.m, base.f), |r| (r.0, r.1));
+        Ok((g, OnePrice { kappa: self.kappa_at(k), m, f, width_psi: w, width_slope: 0.0, width_offset: 0.0 }))
     }
 
     /// The k a calibration across k covers, first and last (None: fewer than two stored k, a calibration of one k).
@@ -436,7 +439,7 @@ impl Calibration {
     /// place among each stored k's gammas and psis, then piecewise linear in ln k between the two stored k around `k`.
     /// Err: "no k range" (a calibration of one k), "k out of range" (`k` before the first stored k or past the last:
     /// only the stored range was validated, so nothing is extrapolated).
-    pub fn dial_at(&self, dial: f64, k: f64) -> Result<(f64, f64), &'static str> {
+    fn dial_at(&self, dial: f64, k: f64) -> Result<(f64, f64), &'static str> {
         let (lo, hi) = self.k_range().ok_or("no k range")?;
         if !(k >= lo as f64 && k <= hi as f64) {
             return Err("k out of range");
@@ -470,11 +473,6 @@ impl Calibration {
         Ok((gk + off, (pk + slope * off).max(0.0)))
     }
 
-    /// The gamma and kappa for a target recall: the stored target's, or the next higher one's when it is not stored.
-    pub fn dial(&self, recall: f64) -> Option<(f64, f64)> {
-        self.dial_rule(recall).map(|x| (x.0, x.1))
-    }
-
     /// Whether the stop may run by this calibration at some k: at least `MIN_QUERIES` example queries, a target, and
     /// a curve across k ("no k stored" for a file written before calibrations stored their k; "no k range" for a
     /// calibration of one k, never used); else why not.
@@ -492,31 +490,8 @@ impl Calibration {
         }
     }
 
-    /// `usable` for a query at k = `kk`: `kk` lies from the first stored k to the last ("k out of range" outside: only
-    /// that range was validated).
-    pub fn usable_at(&self, kk: usize) -> Result<(), &'static str> {
-        self.usable()?;
-        match self.k_range() {
-            Some((lo, hi)) if kk >= lo && kk <= hi => Ok(()),
-            _ => Err("k out of range"),
-        }
-    }
-
-    /// The settings the stop reads with at dial gamma: the width fitted to the index (`op`) and the kappa, m and f of
-    /// the target whose gamma is nearest.
-    pub fn op_for(&self, gamma: f64) -> OnePrice {
-        let base = self.op.unwrap_or_default();
-        let i = (0..self.targets.len()).min_by(|&a, &b| (self.targets[a].1 - gamma).abs().total_cmp(&(self.targets[b].1 - gamma).abs()));
-        match i {
-            Some(i) => {
-                let (m, f, _, _) = self.rules.get(i).copied().unwrap_or((base.m, base.f, 0.0, 0.0));
-                OnePrice { kappa: self.targets[i].2, m, f, ..base }
-            }
-            None => base,
-        }
-    }
-
-    /// `dial` with the rule's m and f: (gamma, kappa, m, f).
+    /// The gamma, kappa, m and f for a target recall: the stored target's, or the next higher one's when it is not
+    /// stored.
     pub fn dial_rule(&self, recall: f64) -> Option<(f64, f64, usize, f64)> {
         let mut t: Vec<(usize, (f64, f64, f64, f64))> = self.targets.iter().copied().enumerate().collect();
         t.sort_by(|a, b| a.1 .0.total_cmp(&b.1 .0));
@@ -604,16 +579,15 @@ mod tests {
         let d = Calibration::from_json(&c.to_json()).unwrap();
         assert_eq!(d.targets, c.targets);
         assert_eq!(d.k, 10);
-        assert_eq!(d.dial(0.93), Some((2.5, 4.0)));
         assert_eq!(d.dial_rule(0.93), Some((2.5, 4.0, 8, 1.0)));
         assert_eq!(d.rules, c.rules);
         assert_eq!(d.psi_today, c.psi_today);
-        assert_eq!(d.dial(0.99), None);
-        assert_eq!(d.dial_at(2.0, 10.0), Err("no k range"));
+        assert_eq!(d.dial_rule(0.99), None);
+        assert_eq!(d.op_at(2.0, 10.0).map(|x| x.0), Err("no k range"));
         // a calibration of one k is never used, at its own k either
         let enough = Calibration { queries: MIN_QUERIES, ..d.clone() };
-        assert_eq!(enough.usable_at(10), Err("no k range"));
-        assert_eq!(enough.usable_at(1), Err("no k range"));
+        assert_eq!(enough.usable(), Err("no k range"));
+        assert_eq!(enough.op_at(2.0, 1.0).map(|x| x.0), Err("no k range"));
     }
 
     /// A calibration across k: read back from JSON; at a stored k and a target's gamma, that k's gamma and psi; between
@@ -640,10 +614,12 @@ mod tests {
         assert_eq!(d.dial_at(2.0, 0.5), Err("k out of range"));
         // nothing past the last stored k
         assert_eq!(d.dial_at(2.0, 100.5), Err("k out of range"));
-        assert_eq!(d.usable_at(1), Ok(()));
-        assert_eq!(d.usable_at(3), Ok(()));
-        assert_eq!(d.usable_at(100), Ok(()));
-        assert_eq!(d.usable_at(101), Err("k out of range"));
+        assert_eq!(d.usable(), Ok(()));
+        for k in [1.0, 3.0, 100.0] {
+            assert!(d.op_at(2.0, k).is_ok(), "k {k}");
+        }
+        assert_eq!(d.op_at(2.0, 101.0).map(|x| x.0), Err("k out of range"));
+        assert_eq!(d.op_at(2.0, 0.5).map(|x| x.0), Err("k out of range"));
         // kappa: the own one (16) up to the own k, then kappa k held at 160, not below 1
         assert_eq!((d.kappa_at(1.0), d.kappa_at(10.0), d.kappa_at(40.0), d.kappa_at(100.0), d.kappa_at(1000.0)), (16.0, 16.0, 4.0, 1.6, 1.0));
         let (g, op) = d.op_at(2.5, 40.0).unwrap();
@@ -661,8 +637,7 @@ mod tests {
         assert_eq!(d.curve.len(), 1);
         assert_eq!(d.k_range(), None);
         assert_eq!(d.usable(), Err("no k range"));
-        assert_eq!(d.usable_at(10), Err("no k range"));
-        assert_eq!(d.dial_at(2.0, 10.0), Err("no k range"));
+        assert_eq!(d.op_at(2.0, 10.0).map(|x| x.0), Err("no k range"));
         let mut two = c.clone();
         two.curve.push(KPoint { k: 30, gammas: vec![1.5, 2.5], psi_today: vec![3.0, 4.0] });
         assert_eq!(Calibration::from_json(&two.to_json()).unwrap().usable(), Ok(()));

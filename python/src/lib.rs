@@ -459,18 +459,10 @@ impl Index {
     }
 
     /// The gamma, level width (psi) and kappa the active calibration's stop reads with at (effective) k `k` for the dial
-    /// `psi` (a gamma of the calibration's own k): `psi` itself, its width and kappa at the calibration's own k, else
-    /// read off a calibration across k's curve (`Calibration::op_at`); None when no calibration is active or it covers
-    /// no such k. Under a visible set the stop reads at k_eff = k N / N_vis.
+    /// `psi` (a gamma of the calibration's own k), read off its curve (`Calibration::op_at`); None when no calibration
+    /// is active or it covers no such k. Under a visible set the stop reads at k_eff = k N / N_vis.
     fn one_price_at(&self, psi: f64, k: f64) -> PyResult<Option<(f64, f64, f64)>> {
-        Ok(self.adaptive()?.cal.as_ref().and_then(|c| {
-            if (k - c.k as f64).abs() < 1e-12 {
-                let o = c.op_for(psi);
-                Some((psi, o.width(psi), o.kappa))
-            } else {
-                c.op_at(psi, k).ok().map(|(g, o)| (g, o.width_psi, o.kappa))
-            }
-        }))
+        Ok(self.adaptive()?.cal.as_ref().and_then(|c| c.op_at(psi, k).ok()).map(|(g, o)| (g, o.width_psi, o.kappa)))
     }
 
     /// The k a calibration across k stores by default (`calibrate_one_price(..., ks=...)`).

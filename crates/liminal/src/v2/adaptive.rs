@@ -1452,14 +1452,14 @@ impl Adaptive {
                     } else {
                         match c.op_at(psi, keff) {
                             Ok((g, op)) => {
-                                let (out, mut info) = self.knn_oneprice_vis(ix, q, kk, g, plan, o & opts::MEASURE_PRICED != 0, &op, vis, true);
+                                let (out, mut info) = self.knn_oneprice(ix, q, kk, g, plan, o & opts::MEASURE_PRICED != 0, &op, vis);
                                 (info.gamma, info.k_eff) = (g, keff);
                                 if info.path != "skewed" {
                                     return (out, info);
                                 }
                                 // the guard handed the query back: today's stop at the psi the calibration found for the
                                 // same target at this k (its width there), the guard's reads counted in
-                                let w = if kk == c.k { c.op_for(psi).width(psi) } else { c.dial_at(psi, kk as f64).map_or(psi, |x| x.1) };
+                                let w = c.op_at(psi, kk as f64).map_or(psi, |x| x.1.width_psi);
                                 let mode = if o & opts::MEASURE_SHARE != 0 { Pricing::Shared } else if o & opts::MEASURE_PRICED != 0 { Pricing::Priced } else { Pricing::Today };
                                 let (mut out2, mut info2) = self.knn_by(ix, q, kk, vis, w, plan, mode);
                                 out2.st.touched += out.st.touched;
@@ -1477,17 +1477,11 @@ impl Adaptive {
         } else {
             match &self.cal {
                 None => "no calibration",
-                Some(c) => match c.usable_at(kk) {
-                    Ok(()) if kk == c.k => {
-                        let (out, mut info) = self.knn_oneprice_op(ix, q, kk, psi, plan, o & opts::MEASURE_PRICED != 0, &c.op_for(psi));
-                        (info.gamma, info.k_eff) = (psi, kk as f64);
-                        return (out, info);
-                    }
-                    // a calibration across k: the gamma and level width read off its curve at this k, the clusters
-                    // priced first grown to 2 kappa k rows
+                Some(c) => match c.usable() {
+                    // the gamma and level width read off the curve at this k
                     Ok(()) => match c.op_at(psi, kk as f64) {
                         Ok((g, op)) => {
-                            let (out, mut info) = self.knn_oneprice_vis(ix, q, kk, g, plan, o & opts::MEASURE_PRICED != 0, &op, None, true);
+                            let (out, mut info) = self.knn_oneprice(ix, q, kk, g, plan, o & opts::MEASURE_PRICED != 0, &op, None);
                             (info.gamma, info.k_eff) = (g, kk as f64);
                             return (out, info);
                         }
@@ -1749,23 +1743,16 @@ impl Adaptive {
     /// shaped as the clusters are on average), each with its sigma and coefficients; tau-hat over them
     /// (`oneprice::tau_newton` from the k-th best mu + 4 sigma among them, to convergence); and rho, the geometric
     /// mean of sigma / (rad s) over them, which scales the cheap spread of the clusters not priced.
-    /// Returns (priced clusters (cluster, sigma, coefficients), tau, its steps, rho, s, the solve's cycles).
-    #[cfg(test)]
-    #[allow(clippy::type_complexity)]
-    pub(crate) fn oneprice_plan(&self, ix: &Index2, pr: &Prep2, qm: &[f64], kk: usize, kappa: f64, op: &super::oneprice::OnePrice, p: &mut [f32])
-                     -> (Vec<(usize, f64, [f32; order::R_MAX])>, f64, usize, f64, f64, u64) {
-        self.oneprice_plan_at(ix, pr, qm, kk, kappa, op, p, &mut [0; 2], None, false)
-    }
-
-    /// `oneprice_plan`, adding to `cyc` the cycles (`tick`) of the selection over every cluster and of the sigmas,
-    /// over the visible rows of `vis` (a cluster's n_c its visible rows, clusters holding none left
-    /// out) and, with `grow`, the clusters priced first grown (in decreasing mu + 4 rad s) past the `op.m` while their
-    /// rows number less than 2 kappa k: without it a large k, or a sparse visible set, leaves tau-hat without a root
-    /// (rows of LAION image at k = 1,000: every query; `impl/filt2-onestop`). The stop over a calibration across k reads
-    /// so (`knn_oneprice_vis`); at the calibration's own k without a visible set it does not, and reads as before.
+    /// Returns (priced clusters (cluster, sigma, coefficients), tau, its steps, rho, s, the solve's cycles), and adds to
+    /// `cyc` the cycles (`tick`) of the selection over every cluster and of the sigmas. Under a visible set `vis` a
+    /// cluster's n_c is its visible rows, and clusters holding none are left out. The clusters priced first are grown
+    /// (in decreasing mu + 4 rad s) past the `op.m` while their rows number less than 2 kappa k: without it a large k,
+    /// or a sparse visible set, leaves tau-hat without a root (rows of LAION image at k = 1,000: every query;
+    /// `impl/filt2-onestop`).
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn oneprice_plan_at(&self, ix: &Index2, pr: &Prep2, qm: &[f64], kk: usize, kappa: f64, op: &super::oneprice::OnePrice, p: &mut [f32],
-                     cyc: &mut [u64; 2], vis: Option<&Vis2>, grow: bool) -> (Vec<(usize, f64, [f32; order::R_MAX])>, f64, usize, f64, f64, u64) {
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn oneprice_plan(&self, ix: &Index2, pr: &Prep2, qm: &[f64], kk: usize, kappa: f64, op: &super::oneprice::OnePrice, p: &mut [f32],
+                     cyc: &mut [u64; 2], vis: Option<&Vis2>) -> (Vec<(usize, f64, [f32; order::R_MAX])>, f64, usize, f64, f64, u64) {
         let k = ix.k();
         let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
         let s = self.stream_scale(&pr.q32, p);
@@ -1780,7 +1767,7 @@ impl Adaptive {
             idx.select_nth_unstable_by(mm, by_key);
         }
         let mut take = mm;
-        if grow && mm < idx.len() {
+        if mm < idx.len() {
             let need = 2.0 * kappa * kk as f64;
             let mut have: f64 = idx[..mm].iter().map(|&c| nv_of(c) as f64).sum();
             if have < need {
@@ -1840,26 +1827,13 @@ impl Adaptive {
     /// items are returned whenever k are visible. Each cluster is read directly or on the index path as today's reader
     /// chooses (the measured constants; `priced`: `opts::MEASURE_PRICED`'s), the index path's level widths and
     /// randomised levels at `op.width(gamma)`. `gamma` is the query's dial (the psi argument of `knn`), any finite number;
-    /// larger reads more. Tested at k = 10 only (the calibration and the replay); other k run the same rule.
-    pub fn knn_oneprice(&self, ix: &Index2, q: &[f32], kk: usize, gamma: f64, plan: Plan, priced: bool) -> (KnnOut2, AdaptiveInfo) {
-        self.knn_oneprice_op(ix, q, kk, gamma, plan, priced, &self.op)
-    }
-
-    /// `knn_oneprice` with the settings `op` (the calibration's refinement runs each kappa without changing `self.op`).
+    /// larger reads more. Under a visible set `vis` (n_c in tau-hat a cluster's visible rows, clusters holding none
+    /// never priced or read, the top-up counting visible rows) its first cluster is read directly and its visible
+    /// rows' mean z (`info.delta`) taken; below `oneprice::GUARD_DELTA` over at least `GUARD_ROWS` rows it stops
+    /// there, returning no items and path "skewed" (`knn` then hands the query to today's stop).
     #[allow(clippy::too_many_arguments)]
-    pub fn knn_oneprice_op(&self, ix: &Index2, q: &[f32], kk: usize, gamma: f64, plan: Plan, priced: bool, op: &super::oneprice::OnePrice) -> (KnnOut2, AdaptiveInfo) {
-        self.knn_oneprice_vis(ix, q, kk, gamma, plan, priced, op, None, false)
-    }
-
-    /// `knn_oneprice_op` over the visible rows of `vis` (n_c in tau-hat a cluster's visible rows, clusters holding none
-    /// never priced or read, the top-up counting visible rows), the clusters priced first grown with `grow`
-    /// (`oneprice_plan_at`). Under a visible set its first cluster is read directly and its visible rows' mean z
-    /// (`info.delta`) taken; below `oneprice::GUARD_DELTA` over at least `GUARD_ROWS` rows it stops there, returning no
-    /// items and path "skewed" (`knn` then hands the query to today's stop). Without a visible set and without `grow` it
-    /// is `knn_oneprice_op`.
-    #[allow(clippy::too_many_arguments)]
-    pub fn knn_oneprice_vis(&self, ix: &Index2, q: &[f32], kk: usize, gamma: f64, plan: Plan, priced: bool, op: &super::oneprice::OnePrice,
-                            vis: Option<&Vis2>, grow: bool) -> (KnnOut2, AdaptiveInfo) {
+    pub fn knn_oneprice(&self, ix: &Index2, q: &[f32], kk: usize, gamma: f64, plan: Plan, priced: bool, op: &super::oneprice::OnePrice,
+                        vis: Option<&Vis2>) -> (KnnOut2, AdaptiveInfo) {
         assert!(kk > 0, "approximate k-NN needs k of at least 1");
         assert!(gamma.is_finite(), "the one-price dial gamma is a finite number, not {gamma}");
         let tm = Timer::new();
@@ -1895,7 +1869,7 @@ impl Adaptive {
         let mut p = vec![0f32; self.st.r];
         // the K-bound work (the selection, the screen's comparisons) and the sigmas, timed apart (`Q_STREAM`, `Q_SIGMA`)
         let mut pc = [0u64; 2];
-        let (mut pri, tau, steps, rho, s, tau_cyc) = self.oneprice_plan_at(ix, &pr, &qm, kk, op.kappa, &op, &mut p, &mut pc, vis, grow);
+        let (mut pri, tau, steps, rho, s, tau_cyc) = self.oneprice_plan(ix, &pr, &qm, kk, op.kappa, &op, &mut p, &mut pc, vis);
         let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
         // the screen: every cluster not priced whose cheap spread, scaled and with the margin, could put it in the cut
         let tsc = tick();
@@ -2049,7 +2023,7 @@ impl Adaptive {
         for ((pr, qm, sig), c) in pre.iter().zip(cls) {
             let mut found = vec![0f64; k];
             c[..kk].iter().for_each(|&c| found[c] += 1.0);
-            for (j, cq) in self.cal_rows(ix, pr, qm, sig, &found, kk, &rules, cost, false, &mut p).into_iter().enumerate() {
+            for (j, cq) in self.cal_rows(ix, pr, qm, sig, &found, kk, &rules, cost, &mut p).into_iter().enumerate() {
                 per[j].push(cq);
             }
         }
@@ -2087,7 +2061,7 @@ impl Adaptive {
         for (r, (us, rows, sig, g, op)) in chosen {
             let op = OnePrice { width_psi: width.width_psi, width_slope: width.width_slope, width_offset: width.width_offset, ..op };
             ideal.push(g);
-            let g = if refine { self.refine_gamma(ix, qs, &all_ids, exclude, kk, r, g, &op, false, pool) } else { g };
+            let g = if refine { self.refine_gamma(ix, qs, &all_ids, exclude, kk, r, g, &op, pool) } else { g };
             // kept rising with the target, as at every other k (the dial's place among the targets is one at every k)
             let g = cal.targets.last().map_or(g, |t: &(f64, f64, f64, f64)| t.1.max(g));
             cal.targets.push((r, g, op.kappa, rows));
@@ -2113,11 +2087,11 @@ impl Adaptive {
     /// One calibration query's part under each rule of `rules` at k = `kk` (`oneprice::CalQuery`): per cluster the least
     /// gamma at which the rule reads it and at which it prices it, its rows, its cost (`cost`) and the query's true
     /// neighbours it holds (`found`), for the scaled query `pr` with centre scores `qm` and every cluster's sigma `sig`;
-    /// the clusters priced first grown with `grow` (`oneprice_plan_at`). Gammas above 12 are not stored (no target needs
+    /// the clusters priced first grown as the reader grows them (`oneprice_plan`). Gammas above 12 are not stored (no target needs
     /// them; it bounds the calibration's memory).
     #[allow(clippy::too_many_arguments)]
     fn cal_rows(&self, ix: &Index2, pr: &Prep2, qm: &[f64], sig: &[f64], found: &[f64], kk: usize, rules: &[super::oneprice::OnePrice], cost: &[f64],
-                grow: bool, p: &mut [f32]) -> Vec<super::oneprice::CalQuery> {
+                p: &mut [f32]) -> Vec<super::oneprice::CalQuery> {
         const GCAP: f64 = 12.0;
         let k = ix.k();
         let mut plans: Vec<((f64, usize), (Vec<bool>, f64, f64, f64))> = Vec::new();
@@ -2126,7 +2100,7 @@ impl Adaptive {
             // the plan depends on kappa and m only; f only moves the screen
             let key = (op.kappa, op.m);
             if !plans.iter().any(|x| x.0 == key) {
-                let (pri, tau, _, rho, s, _) = self.oneprice_plan_at(ix, pr, qm, kk, op.kappa, op, p, &mut [0; 2], None, grow);
+                let (pri, tau, _, rho, s, _) = self.oneprice_plan(ix, pr, qm, kk, op.kappa, op, p, &mut [0; 2], None);
                 let mut is_pri = vec![false; k];
                 pri.iter().for_each(|x| is_pri[x.0] = true);
                 plans.push((key, (is_pri, tau, rho, s)));
@@ -2273,7 +2247,7 @@ impl Adaptive {
             let per: Vec<super::oneprice::CalQuery> = pre.iter().zip(&rows_of).map(|((pr, qm, sig), cls)| {
                 let mut found = vec![0f64; k];
                 cls[..kq].iter().for_each(|&c| found[c] += 1.0);
-                self.cal_rows(ix, pr, qm, sig, &found, kq, std::slice::from_ref(&rule), &cost, true, &mut p).pop().unwrap()
+                self.cal_rows(ix, pr, qm, sig, &found, kq, std::slice::from_ref(&rule), &cost, &mut p).pop().unwrap()
             }).collect();
             let (mut gammas, mut psis, mut koff) = (Vec::new(), Vec::new(), Vec::new());
             let mut psi0 = 0.0;
@@ -2287,7 +2261,7 @@ impl Adaptive {
                 let g = if !refine {
                     g
                 } else if Some(kq) == top {
-                    self.refine_gamma(ix, qs_s, ids_s, ex_s, kq, r, g, &op, true, pool)
+                    self.refine_gamma(ix, qs_s, ids_s, ex_s, kq, r, g, &op, pool)
                 } else {
                     g + carried(&top_off, kq, ti)
                 };
@@ -2329,9 +2303,9 @@ impl Adaptive {
     /// on the queries `qs` with true ids `ids` (`calibrate`'s refinement); `g0` + 3 when none up to it does.
     #[allow(clippy::too_many_arguments)]
     fn refine_gamma(&self, ix: &Index2, qs: &[Vec<f32>], ids: &[Vec<u32>], exclude: Option<&[u32]>, kk: usize, target: f64, g0: f64, op: &super::oneprice::OnePrice,
-                    grow: bool, pool: Option<&rayon::ThreadPool>) -> f64 {
+                    pool: Option<&rayon::ThreadPool>) -> f64 {
         let op = *op;
-        let ok = |g: f64| Self::recall_of(qs, ids, exclude, kk, pool, &|q, k| self.knn_oneprice_vis(ix, q, k, g, Plan::default(), false, &op, None, grow).0) >= target - 1e-12;
+        let ok = |g: f64| Self::recall_of(qs, ids, exclude, kk, pool, &|q, k| self.knn_oneprice(ix, q, k, g, Plan::default(), false, &op, None).0) >= target - 1e-12;
         least_ok(&ok, g0, 0.125, 24)
     }
 
