@@ -369,7 +369,7 @@ impl Index {
     /// The calibration records how many queries made it; it becomes the active one (`name`), and is saved to the
     /// index directory when `save` ("default" is loaded at every open). It turns the stop on only when made from at
     /// least `min_queries()` queries; from fewer it is stored but queries keep today's stop. Returns it as a dict.
-    /// The calibration is always one across k (`Adaptive::calibrate_curve`), at `k` and at each of `ks` (default
+    /// The calibration is always one across k (`Adaptive::calibrate`), at `k` and at each of `ks` (default
     /// `curve_ks()`: 1 to 1,000; truth then needs at least max(ks) ids a query); queries at any k from min(ks) to max(ks)
     /// then run the stop, and any k outside that range takes today's stop ("k out of range"), the psi
     /// argument staying the dial of `k` (`one_price_dial`) and the stop reading its gamma at the query's k off the
@@ -409,7 +409,7 @@ impl Index {
                 return Err(PyValueError::new_err(format!("truth needs a row of at least {kt} ids per query")));
             }
         }
-        let cal = py.detach(|| self.pool.install(|| ad.calibrate_curve_with(&self.ix, &qs, tr.as_deref(), k, &ks, &recalls, &source, refine, ex.as_deref(), threads.max(1))))
+        let cal = py.detach(|| self.pool.install(|| ad.calibrate(&self.ix, &qs, tr.as_deref(), k, &ks, &recalls, &source, refine, ex.as_deref(), threads.max(1))))
             .map_err(PyValueError::new_err)?;
         if save {
             let path = std::path::Path::new(&self.dir).join(liminal::v2::oneprice::cal_file(&name));

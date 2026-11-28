@@ -254,7 +254,7 @@ pub struct Calibration {
     pub op: Option<OnePrice>,
     /// whether each gamma was raised until the reader itself delivered its target on the training queries
     pub refined: bool,
-    /// a calibration across k (`Adaptive::calibrate_curve`): the gammas and level widths of each stored k, in
+    /// a calibration across k (`Adaptive::calibrate`): the gammas and level widths of each stored k, in
     /// increasing k, the calibration's own k among them; a query at any k from the first to the last runs the stop at
     /// the gamma and width read off them (`dial_at`). Empty: a calibration of one k (`k`), as before the curve.
     pub curve: Vec<KPoint>,

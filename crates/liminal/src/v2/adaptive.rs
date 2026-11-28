@@ -2027,73 +2027,29 @@ impl Adaptive {
         (out(ents.into_iter().map(|(v, e)| (pr.from_w(v), e)).collect(), st), info)
     }
 
-    /// The one-price stop's calibration (handover item 4, risk 3): for training queries `qs` (each of the index's
-    /// dimension) with their true k nearest entity ids `truth` (at least k each; `None`: found here by the exact
-    /// query, `knn2`), and each rule of kappa in `oneprice::KAPPAS`, m in `MS` and f in `FS` (this `op`'s widths), the
-    /// least gamma at which the reader's own rule (`oneprice_plan` and the screen of `knn_oneprice`) reads each cluster
-    /// and the least at which it computes its sigma, every cluster's sigma known (a calibration may spend what a query
-    /// may not); per target recall, for each rule the least gamma whose idealised mean recall (true neighbours in the
-    /// clusters read) reaches it, and one rule for all targets, of least modelled cost summed over them (each target's
-    /// cost relative to the least there): each cluster read at the index path's fixed
-    /// cost plus its rows at a per-row cost halfway between the direct read's and the index path's, plus the sigmas at the
-    /// measured `sig_us`. (Choosing the fewest sigmas within 3% of the fewest rows, the previous rule, took f 1.3 and 284
-    /// sigmas a query for LAION text at 0.95.) With `fit_width`, the level width is fitted to the index: today's reader's
-    /// psi reaching each target on these queries (`today_psi`), and the line `OnePrice::width` through (idealised gamma,
-    /// that psi) over the targets (a constant if it does not rise); the stored `op` carries it, and the refinement runs
-    /// with it. Without, `self.op`'s width is kept. `self.op.kappa`, `m` and `f` are not used. `source` names the queries. The calibration records
-    /// how many there were; it turns the stop on only from `oneprice::MIN_QUERIES` (a calibration from fewer is kept but
-    /// not used: `Calibration::usable`).
-    ///
-    /// The idealised recall ignores what the levels lose inside a cluster (`OnePrice::width`), so with `refine` each
-    /// target's gamma is then raised, at its rule, until the reader itself (`knn_oneprice_op`, today's prices) delivers
-    /// the target on the training queries: steps of 0.125 from the idealised gamma (at most 24), then 5 bisection steps
-    /// in the last one. The stored rows, sigmas and cost stay the idealised ones at the idealised gamma. `exclude`: per
-    /// query an entity not to count among the reader's answers (a corpus row used as a query is its own nearest; its
-    /// truth leaves it out, and so does the refinement, from k + 1 answers).
+    /// The calibration's own k `kk` (`calibrate`): for each rule of kappa in `oneprice::KAPPAS`, m in `MS` and f in
+    /// `FS` (with `self.op`'s width line), per example query the least gamma at which the reader's rule reads each
+    /// cluster and at which it computes its sigma (`cal_rows`, from the shared centre scores and sigmas `pre` and the
+    /// true neighbours' clusters `cls`); per target recall, for each rule the least gamma whose idealised mean recall
+    /// reaches it, and one rule for all targets; then, with `refine`, each target's gamma raised until the reader
+    /// delivers it (`refine_gamma`), kept rising with the target. Returns the calibration (targets, rules, the widths
+    /// at the refined gammas) and each target's idealised gamma.
     #[allow(clippy::too_many_arguments)]
-    pub fn calibrate(&self, ix: &Index2, qs: &[Vec<f32>], truth: Option<&[Vec<u32>]>, kk: usize, targets: &[f64], source: &str,
-                     refine: bool, exclude: Option<&[u32]>) -> Result<super::oneprice::Calibration, String> {
-        self.calibrate_threads(ix, qs, truth, kk, targets, source, refine, exclude, None).map(|x| x.0)
-    }
-
-    /// `calibrate` with its reader passes on `pool` (None: this thread); also returns each target's idealised gamma.
-    #[allow(clippy::too_many_arguments)]
-    pub fn calibrate_threads(&self, ix: &Index2, qs: &[Vec<f32>], truth: Option<&[Vec<u32>]>, kk: usize, targets: &[f64], source: &str,
-                             refine: bool, exclude: Option<&[u32]>, pool: Option<&rayon::ThreadPool>)
-                             -> Result<(super::oneprice::Calibration, Vec<f64>), String> {
+    #[allow(clippy::type_complexity)]
+    fn calibrate_own(&self, ix: &Index2, qs: &[Vec<f32>], pre: &[(Prep2, Vec<f64>, Vec<f64>)], cls: &[Vec<usize>], all: &[Vec<u32>], cost: &[f64],
+                     kk: usize, targets: &[f64], source: &str, refine: bool, exclude: Option<&[u32]>, pool: Option<&rayon::ThreadPool>)
+                     -> Result<(super::oneprice::Calibration, Vec<f64>), String> {
         use super::oneprice::{cost_at, gamma_for, CalQuery, Calibration, OnePrice, FS, KAPPAS, MS};
-        if qs.is_empty() {
-            return Err("a calibration needs training queries".into());
-        }
         let k = ix.k();
-        let cl_of_row = |r: usize| ix.cl.partition_point(|c| c.r1 <= r);
         let rules: Vec<OnePrice> = KAPPAS.iter().flat_map(|&kappa| MS.iter().flat_map(move |&m| FS.iter().map(move |&f| (kappa, m, f))))
             .map(|(kappa, m, f)| OnePrice { kappa, m, f, ..self.op }).collect();
         let mut per: Vec<Vec<CalQuery>> = vec![Vec::new(); rules.len()];
-        let mut all_ids: Vec<Vec<u32>> = Vec::with_capacity(qs.len());
+        let all_ids: Vec<Vec<u32>> = all.iter().map(|r| r[..kk].to_vec()).collect();
         let mut p = vec![0f32; self.st.r];
-        // a cluster read at the index path's fixed cost and a per-row cost halfway between the direct read's and the index
-        // path's (the reader's level work and stored-vector reads sit between them: timed on LAION 1M at about 0.03 us a
-        // row touched, against 0.073 and 0.004 for the two)
-        let cost = self.cal_cost(ix);
-        for (i, q) in qs.iter().enumerate() {
-            if q.len() != ix.n() {
-                return Err(format!("training query {i} has {} values, the index {}", q.len(), ix.n()));
-            }
-            let ids: Vec<u32> = match truth {
-                Some(t) => t[i].iter().take(kk).cloned().collect(),
-                None => knn2(ix, q, kk, None, Plan::default()).ents.iter().map(|x| x.1).collect(),
-            };
-            all_ids.push(ids.clone());
+        for ((pr, qm, sig), c) in pre.iter().zip(cls) {
             let mut found = vec![0f64; k];
-            for &e in &ids {
-                found[cl_of_row(ix.row_of_ent(e))] += 1.0;
-            }
-            let pr = prep2(ix, q).unit();
-            let qm = self.centres.centre_scores(ix, &pr.q32);
-            let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
-            let sig: Vec<f64> = (0..k).map(|c| self.sigma(ix, c, &pr.q32, qq, &mut p)).collect();
-            for (j, cq) in self.cal_rows(ix, &pr, &qm, &sig, &found, kk, &rules, &cost, false, &mut p).into_iter().enumerate() {
+            c[..kk].iter().for_each(|&c| found[c] += 1.0);
+            for (j, cq) in self.cal_rows(ix, pr, qm, sig, &found, kk, &rules, cost, false, &mut p).into_iter().enumerate() {
                 per[j].push(cq);
             }
         }
@@ -2138,6 +2094,8 @@ impl Adaptive {
             cal.rules.push((op.m, op.f, sig, us));
         }
         cal.refined = refine;
+        // the own k's widths: the width line at each refined gamma
+        cal.psi_today = cal.targets.iter().map(|t| width.width(t.1)).collect();
         Ok((cal, ideal))
     }
 
@@ -2201,30 +2159,44 @@ impl Adaptive {
         out
     }
 
-    /// The one-price calibration across k: `calibrate` at the calibration's own k `kk` (rule, gammas; the reader's
-    /// default width line), then at every other k of `ks` (`oneprice::CURVE_KS` by default) and at the knee of the kappa
-    /// scaling (kappa `kk`, when inside the range), with that rule, its kappa scaled down past the own k
-    /// (`Calibration::kappa_at`), and the clusters priced first grown to 2 kappa k rows (`oneprice_plan_at`): per
-    /// target, the least gamma whose idealised recall reaches it there, plus the refinement carried from the own k
-    /// (above it interpolated in ln k towards the largest k's, refined there on 200 of the queries), and the width line
-    /// at that gamma; kept rising with the target (`CalOpts::default`). The result holds both (`Calibration::curve`, the
-    /// own k's point being its targets' gammas and widths): a query at any k from the least of `ks` to the largest runs
-    /// the stop at the gamma and width read off the curve (`Calibration::dial_at`); at `kk` itself, as a calibration of
-    /// one k made without `fit_width`. `truth`: each query's true nearest, at least the largest k of `ks` (None: found
-    /// by the exact query); `exclude` as for `calibrate`. Its cost is about a calibration of one k with `fit_width`, or
-    /// less (`calibrate_curve_with` and `CalOpts::full()`: today's psi searched and gamma refined at every stored k, 6 to
-    /// 14 times that).
+    /// The one-price stop's calibration across k (`oneprice::Calibration`), from example queries `qs` (each of the
+    /// index's dimension; queries of the kind that will be served) with their true nearest entity ids `truth` (at least
+    /// the largest k each; None: found here by the exact query, `knn2`). Each query's centre scores and sigmas are
+    /// computed once, every cluster's (a calibration may spend what a query may not), and shared by every k.
+    ///
+    /// At the own k `kk` (`calibrate_own`): for each rule of kappa in `oneprice::KAPPAS`, m in `MS` and f in `FS`, the
+    /// least gamma at which the reader's rule reads each cluster; per target recall the least gamma whose idealised mean
+    /// recall (true neighbours in the clusters read) reaches it; one rule for all targets, of least modelled cost summed
+    /// over them (each target's cost relative to the least there: a cluster read at the index path's fixed cost plus
+    /// its rows at a per-row cost halfway between the direct read's and the index path's, plus the sigmas at the
+    /// measured `sig_us`). The level width is the base settings' line (`self.op`, `OnePrice::width`).
+    ///
+    /// At every other k of `ks` (`oneprice::CURVE_KS` by default) and at the knee of the kappa scaling (kappa `kk`,
+    /// when inside the range): the same rule, its kappa scaled down past the own k (`Calibration::kappa_at`); per
+    /// target, the least idealised gamma, and the width line at that gamma.
+    ///
+    /// The idealised recall ignores what the levels lose inside a cluster, so with `refine` each target's gamma is
+    /// raised until the reader itself (`knn_oneprice`, today's prices) delivers the target on the example queries
+    /// (`refine_gamma`): at the own k on all of them, at the largest k on the first `TOP_QUERIES`. Every other k carries
+    /// the refinement (refined - idealised gamma): below the own k the own k's, above it interpolated in ln k between
+    /// the own k's and the largest k's. At every k the gammas are kept rising with the target, so that a dial's place
+    /// among the targets is one at every k.
+    ///
+    /// `ks` must hold a k besides `kk`: a calibration of one k is never used. `source` names the queries; the
+    /// calibration records how many there were, and turns the stop on only from `oneprice::MIN_QUERIES`
+    /// (`Calibration::usable`). `exclude`: per query an entity not to count among the reader's answers (a corpus row
+    /// used as a query is its own nearest; its truth leaves it out, and so does the refinement, from k + 1 answers).
+    /// `threads`: the reader passes' threads, on one pool for the whole calibration.
     #[allow(clippy::too_many_arguments)]
-    pub fn calibrate_curve(&self, ix: &Index2, qs: &[Vec<f32>], truth: Option<&[Vec<u32>]>, kk: usize, ks: &[usize], targets: &[f64], source: &str,
-                           refine: bool, exclude: Option<&[u32]>) -> Result<super::oneprice::Calibration, String> {
-        self.calibrate_curve_with(ix, qs, truth, kk, ks, targets, source, refine, exclude, 1)
-    }
-
-    /// `calibrate_curve` with its reader passes on `threads` threads (one pool for the whole calibration).
-    #[allow(clippy::too_many_arguments)]
-    pub fn calibrate_curve_with(&self, ix: &Index2, qs: &[Vec<f32>], truth: Option<&[Vec<u32>]>, kk: usize, ks: &[usize], targets: &[f64], source: &str,
-                                refine: bool, exclude: Option<&[u32]>, threads: usize) -> Result<super::oneprice::Calibration, String> {
+    pub fn calibrate(&self, ix: &Index2, qs: &[Vec<f32>], truth: Option<&[Vec<u32>]>, kk: usize, ks: &[usize], targets: &[f64], source: &str,
+                     refine: bool, exclude: Option<&[u32]>, threads: usize) -> Result<super::oneprice::Calibration, String> {
         use super::oneprice::{gamma_for, KPoint, OnePrice};
+        if qs.is_empty() {
+            return Err("a calibration needs training queries".into());
+        }
+        if let Some((i, q)) = qs.iter().enumerate().find(|(_, q)| q.len() != ix.n()) {
+            return Err(format!("training query {i} has {} values, the index {}", q.len(), ix.n()));
+        }
         let mut ks: Vec<usize> = ks.iter().copied().chain([kk]).collect();
         ks.sort_unstable();
         ks.dedup();
@@ -2249,10 +2221,21 @@ impl Adaptive {
             }
             None => qs.iter().map(|q| knn2(ix, q, kmax, None, Plan::default()).ents.iter().map(|x| x.1).collect()).collect(),
         };
-        let (mut cal, own_ideal) = self.calibrate_threads(ix, qs, Some(&all), kk, targets, source, refine, exclude, pool)?;
-        // the own k's widths: the width line at each refined gamma
-        let w = cal.op.unwrap_or(self.op);
-        cal.psi_today = cal.targets.iter().map(|t| w.width(t.1)).collect();
+        let cl_of_row = |r: usize| ix.cl.partition_point(|c| c.r1 <= r);
+        let rows_of: Vec<Vec<usize>> = all.iter().map(|ids| ids.iter().map(|&e| cl_of_row(ix.row_of_ent(e))).collect()).collect();
+        // a cluster read at the index path's fixed cost and a per-row cost halfway between the direct read's and the
+        // index path's
+        let cost = self.cal_cost(ix);
+        let mut p = vec![0f32; self.st.r];
+        // every query's centre scores and sigmas, computed once and shared by every k
+        let pre: Vec<(Prep2, Vec<f64>, Vec<f64>)> = qs.iter().map(|q| {
+            let pr = prep2(ix, q).unit();
+            let qm = self.centres.centre_scores(ix, &pr.q32);
+            let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
+            let sig = (0..k).map(|c| self.sigma(ix, c, &pr.q32, qq, &mut p)).collect();
+            (pr, qm, sig)
+        }).collect();
+        let (mut cal, own_ideal) = self.calibrate_own(ix, qs, &pre, &rows_of, &all, &cost, kk, targets, source, refine, exclude, pool)?;
         let base = cal.op.unwrap_or(self.op);
         let (_, _, kappa, _) = cal.targets[0];
         // the knee of kappa_at (kappa k where kappa reaches 1) is stored too when inside the range: gamma bends there,
@@ -2265,18 +2248,6 @@ impl Adaptive {
         let (m, f, _, _) = cal.rules[0];
         let rule = OnePrice { kappa, m, f, ..base };
         let rtargets: Vec<f64> = cal.targets.iter().map(|t| t.0).collect();
-        let cl_of_row = |r: usize| ix.cl.partition_point(|c| c.r1 <= r);
-        let rows_of: Vec<Vec<usize>> = all.iter().map(|ids| ids.iter().map(|&e| cl_of_row(ix.row_of_ent(e))).collect()).collect();
-        let cost = self.cal_cost(ix);
-        let mut p = vec![0f32; self.st.r];
-        // every query's centre scores and sigmas, shared by every k
-        let pre: Vec<(Prep2, Vec<f64>, Vec<f64>)> = qs.iter().map(|q| {
-            let pr = prep2(ix, q).unit();
-            let qm = self.centres.centre_scores(ix, &pr.q32);
-            let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
-            let sig = (0..k).map(|c| self.sigma(ix, c, &pr.q32, qq, &mut p)).collect();
-            (pr, qm, sig)
-        }).collect();
         let mut curve = vec![KPoint { k: kk, gammas: cal.targets.iter().map(|t| t.1).collect(), psi_today: cal.psi_today.clone() }];
         // the refinement carried to the other k: the own k's per target (refined - idealised gamma), above the own k
         // interpolated in ln k towards the largest k's (refined there first)
