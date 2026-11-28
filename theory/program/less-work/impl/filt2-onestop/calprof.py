@@ -22,7 +22,11 @@ tag = variant.replace(",", "_").replace("=", "").replace(":", "-")
 res = {}
 runs =(("one", None),) if also_one else ()
 for nm, ks in runs + (("curve", pyliminal.Index.curve_ks()),):
-    kw = {"opts": variant} if variant else {}
+    # "lib": the library's default after the cost phase (calibrate_one_price's own defaults); "libfull": every k
+    # measured with the width fitted (measure_every_k, fit_width); any other string: the `opts` of the bindings built
+    # at commit 9494114 (the cost runs), "" their default (every k measured, the width fitted)
+    kw = ({} if variant == "lib" else dict(measure_every_k=True, fit_width=True) if variant == "libfull"
+          else {"opts": variant} if variant else {})
     t0 = time.time()
     cal = ix.calibrate_one_price(pad(Qt, ix.dim), recalls=TARGETS, truth=T2["train_deep"].astype(np.int64), source=d["train_src"],
                                  exclude=ex, name=f"cost-{kind}-{tag or 'base'}", ks=ks, save=ks is not None, **kw)

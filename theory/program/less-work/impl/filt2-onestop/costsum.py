@@ -26,8 +26,8 @@ def today_refit(T, k, r):
 SETS = [("glove", "item"), ("laion", "image"), ("laion", "text")]
 HELD = [2, 5, 20, 50, 200, 500]
 ENDS = [1, 1000]
-lines = ["| set | options | time s | own k s | other k s | passes | bytes | worst miss held-out (k, target) | rows / base held-out max | rows / today held-out max | rows / today re-fitted held-out max | ends (1, 1000): worst miss, rows / base, rows / today re-fitted |",
-         "|---|---|---:|---:|---:|---:|---:|---|---:|---:|---:|---|"]
+lines = ["| set | options | time s | own k s | other k s | passes | bytes | worst miss held-out (k, target) | rows / base held-out max | rows / today held-out max | rows / today re-fitted held-out max | ends (1, 1000): worst miss, rows / base, rows / today re-fitted | k = 10: worst miss, rows / base, rows / today re-fitted |",
+         "|---|---|---:|---:|---:|---:|---:|---|---:|---:|---:|---|---|"]
 for name, kind in SETS:
     chk = f"{W2}/{name}/costchk_{kind}.json"
     if not os.path.exists(chk):
@@ -65,7 +65,9 @@ for name, kind in SETS:
 
         m, mk, rb, rt, rf = worst(HELD)
         me, mke, rbe, _, rfe = worst(ENDS)
+        m10, mk10, rb10, _, rf10 = worst([10])
+        own10 = "" if mk10 is None else f"{m10:+.4f} ({mk10[1]}), {rb10:.3f}, {rf10:.3f}"
         lines.append(f"| {name} {kind} | {tag} | {P['seconds']:.0f} | {own:.0f} | {other:.0f} | {passes:.0f} | {size} | "
-                     f"{m:+.4f} ({mk[0]}, {mk[1]}) | {rb:.3f} | {rt:.3f} | {rf:.3f} | {me:+.4f} ({mke[0]}, {mke[1]}), {rbe:.3f}, {rfe:.3f} |")
+                     f"{m:+.4f} ({mk[0]}, {mk[1]}) | {rb:.3f} | {rt:.3f} | {rf:.3f} | {me:+.4f} ({mke[0]}, {mke[1]}), {rbe:.3f}, {rfe:.3f} | {own10} |")
 open(f"{HERE}/out/cost.md", "w").write("\n".join(lines) + "\n")
 print("\n".join(lines))

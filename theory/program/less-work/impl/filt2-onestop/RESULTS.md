@@ -30,8 +30,17 @@ the stop to filtered queries without a calibration per filter?
    Everything else keeps today's stop with a `fallback` reason. 1% sets were timed 1.10 to 2.07 times slower, though
    they touch fewer rows, hence the 64-row condition. A calibration of one k behaves exactly as before. LAION image at
    k = 1 to 5 falls short of its targets at the dial (0.85 to 0.89 for 0.9) because its example queries are corpus rows.
-   Its calibration's cost is the open issue: 7 to 17.5 times the k = 10 calibration (58 min on LAION text).
-4. **Directions 2 and 3 were not built.** Per-cluster visible-row statistics fix region-25 on glove but not on LAION.
+4. **The calibration across k now costs less than the k = 10 calibration did** ("Calibration cost"). As first built
+   it took 7 to 17.5 times the k = 10 calibration (58 min on LAION text). The library's calibration now measures only
+   the own k and the largest k and carries the refinement to the rest; it keeps the reader's default width line
+   instead of searching today's psi. Across k it takes 43 s on glove, 34 s on LAION image and 129 s on LAION text,
+   single-threaded (k = 10 alone, as before: 76, 51 and 222 s). Every held-out k stays within the bar, at 0.79 to
+   0.96 of today's re-fitted rows. LAION image at k = 1 to 2 still misses, as it did before (0.0105 to 0.015 at the
+   worst, against 0.027 to 0.048 for the full curve).
+5. **Scope (the owner's ruling).** The reader uses a stored calibration when it is there and fits the query, and
+   otherwise takes today's stop with a reason. Nothing is carried between queries. So directions 2 and 3, the live
+   stop, the tuning across queries (D, D2), per-set calibration and filling the curve from served queries stay
+   replay findings and were not built. Per-cluster visible-row statistics fix region-25 on glove but not on LAION.
    Per-set gamma from 200 example queries works on some correlated sets but costs a calibration per filter. The
    per-query tau correction failed.
 
@@ -238,7 +247,8 @@ Delivered (rows over today@set) at 0.9, k = 10 [measured, replay]; all targets i
   on the real indexes: 1,000 / 1,000 test queries identical at each target on glove, LAION image and text
   (`check_lib.py`). Exact queries take the same path as before (psi infinite is routed before any calibration; e2e).
 
-**Calibration cost** [measured, this machine, one thread, 1,000 example queries with their 1,000 true nearest]:
+**Calibration cost, as first built** [measured, this machine, one thread, 1,000 example queries with their 1,000
+true nearest; superseded by the section "Calibration cost" below, which brought the curve to 43 / 34 / 129 s]:
 
 | query set | k = 10 alone: time, stored | across k: stored k, time, stored |
 |---|---|---|
@@ -419,6 +429,123 @@ Delivered (rows over today's at the set's psi / modelled time over today's) at 0
 - D2's deep-read proxy is the one that bears on cost. Truth for any k can be taken from a deep read of queries at
   that k instead of exact queries and per-k refinement, so the curve could be filled in live, k by k, as queries at
   other k arrive. That is the cost phase's idea 7 with live tuning.
+
+## Calibration cost (the owner's third phase)
+
+The owner called the calibration across k's cost a blocker: about an hour on LAION text. The aim was within about
+twice the k = 10 calibration, and a cheaper k = 10 calibration too. Under the owner's later ruling, every saving
+had to happen inside the one calibration call; filling the curve lazily or from served queries (idea 7) was out.
+
+**How measured** [measured, this machine, one thread unless marked]. The calibration records its time and reader
+passes per phase (`Calibration::timing`, not stored). Each variant was calibrated on the 1,000 training queries
+with their 1,000 true nearest supplied (`calprof.py`). It was then checked on the 1,000 test queries at the held-out k
+2, 5, 20, 50, 200 and 500, at the ends 1 and 1,000, and at k = 10, each target at its dial (`costchk.py`). The bar's
+rows are today's stop at its psi re-fitted on the test queries at that k (from `today2.py`'s sweep of the library's
+reader). The table is `out/cost.md` (`costsum.py`). Times vary by about 10% between identical runs on this shared
+machine; reader passes do not.
+
+**Where the time goes** (the curve as first built, "base"):
+
+| | glove | LAION image | LAION text |
+|---|---:|---:|---:|
+| k = 10 (the calibration of one k), s | 76 | 51 | 222 |
+| of which the 0.99 target (width search + refinement), s | 45 | 28 | 174 |
+| reader passes at k = 10 (width 29 to 34, refinement 21 to 24) | 50 | 56 | 56 |
+| seconds a pass at 0.99 (width search) | 3.3 | 1.4 | 9.6 |
+| the other 7 or 8 stored k, s | 615 | 430 | 2,783 |
+| of which k = 1 at 0.99, s | 35 | 38 | 898 |
+| truth by exact query, 1,000 queries at k = 10 / 1,000 (when not supplied), s | 18 / 43 | 16 / 35 | 36 / 65 |
+
+The rows and the idealised gammas take a few seconds; the rest is reader passes over all 1,000 queries. Each target
+costs a width search for today's psi (0.5 steps up from the previous target's psi, then 5 bisections: 8 to 17
+passes) and a refinement of gamma (0.125 steps, then 5 bisections: usually 7 passes). The last target dominates
+because each pass there reads the most.
+
+**Why LAION text's k = 10 takes 222 s and image's 51 s.** Both make the same number of passes (56). A text pass at
+0.99 takes 9.6 s against 1.4 s for image: text queries need 3.4 times the rows at 0.99 (152,515 a query against
+44,675), at a wider psi. Text's curve was then dominated by k = 1 at 0.99: a width search to psi 11 (335 s) and a
+refinement that climbed 24 steps, from gamma 5.1 to 7.35 (563 s).
+
+**The variants** [measured; held-out k = 2, 5, 20, 50, 200, 500; "today re-fit." = rows against today's stop at its
+psi re-fitted for that k; the bar is a miss of at most 0.01 and a ratio of at most 1]:
+
+| query set | variant | time s | passes | stored B | worst miss, held-out | rows / today re-fit., held-out max | ends 1, 1,000: worst miss; rows / today re-fit. | k = 10: worst miss; rows / today re-fit. |
+|---|---|---:|---:|---:|---|---:|---|---|
+| glove | base (as first built) | 691 | 341 | 2,490 | 0.0025 | 0.963 | 0.008; 1.056 | -0.0002; 0.745 |
+| | warm start, 3 bisections | 516 | 211 | 2,722 | 0.0035 | 0.956 | 0.008; 1.051 | |
+| | + 200 queries at k >= 100 | 246 | 183 | 2,720 | 0.0035 | 0.955 | 0.008; 1.047 | |
+| | carry + line | 79 | 50 | 2,674 | 0.0028 | 0.963 | 0.008; 1.056 | |
+| | refined at the largest k ("high") + line + 200 | 84 | 59 | 2,669 | 0.0026 | 0.963 | 0.008; 1.056 | |
+| | **library: high + line + 200, default width** | **43** | **24** | **2,697** | **0.0025** | **0.959** | **0.008; 1.047** | **-0.0002; 0.745** |
+| LAION image | base | 480 | 445 | 2,692 | 0.0270 | 0.915 | 0.048; 0.981 | 0.0117; 0.689 |
+| | warm start, 3 bisections | 298 | 253 | 2,993 | 0.0270 | 0.912 | 0.048; 0.978 | |
+| | carry + line | 51 | 56 | 2,909 | 0.0105 | **1.010** | 0.014; **1.160** | |
+| | refined at both ends + line | 135 | 90 | 2,910 | 0.0170 | 0.914 | 0.026; 0.957 | |
+| | high + line + 200 | 53 | 65 | 2,906 | 0.0105 | 0.911 | 0.014; 0.952 | |
+| | **library** | **34** | **36** | **2,952** | **0.0105** | **0.931** | **0.015; 0.952** | **0.0114; 0.732** |
+| LAION text | base | 3,005 | 460 | 2,709 | 0.0028 | **1.060** | 0.001; **1.460** | 0.0010; 0.734 |
+| | carry + line | 238 | 56 | 2,930 | 0.0004 | 0.819 | -0.001; 0.872 | |
+| | refined at both ends + line | 1,087 | 115 | 2,933 | 0.0020 | **1.381** | 0.001; **1.460** | |
+| | high + line + 200 | 272 | 77 | 2,931 | 0.0020 | 0.799 | 0.001; 0.848 | |
+| | **library** | **129** | **43** | **2,949** | **0.0025** | **0.794** | **0.0015; 0.841** | **0.0001; 0.740** |
+
+Every row of every variant is in `out/cost.md`, with rows against the base curve and against today's stop at the
+base curve's width as well.
+
+What each idea gave:
+1. **One pass for all k.** The rows, sigmas and idealised gammas were already shared across k, and they cost
+   seconds. The cost is reader passes at each k, which a shared pass cannot replace.
+2. **Skip the refinement away from the own k** (carry the own k's refined − idealised gamma). This is the big
+   saving. Carried unchanged it over-reads LAION image at k >= 200: its own refinement at 0.99, 0.39, is 0.08 at
+   k = 1,000 (1.01 of today's re-fitted rows held out, 1.16 at k = 1,000). Refining at k = 1 as well cost LAION text
+   563 s again and over-fitted it: gamma 7.35 at k = 1, 1.46 times today's rows on the test queries, the same as the
+   base curve's own overshoot there. Kept: refine at the largest k only, on 200 queries; interpolate in ln k between
+   the own k and it; carry the own k's refinement below.
+3. **Width without measuring today's psi.** At the other k, the width read off the own k's line changes nothing that
+   matters: on glove the rows are identical and recall moves by 0.001. On LAION text at small k the line is wider
+   than today's psi, and the stop then needs a lower gamma (k = 1 at 0.99: 0.41 of today's rows instead of 1.46). At
+   the own k, keeping the reader's default line (2 gamma − 1.6) and letting the refinement raise gamma saves the
+   whole width search, about half of the k = 10 calibration. It reads 0 to 16% more rows at k = 10 (worst: image at
+   0.99), still 0.73 to 0.75 of today's.
+4. **Fewer example queries at large k.** 200 queries at k >= 100 kept every check (glove 0.955 / image 0.865 of
+   today's re-fitted rows, misses unchanged). In the library only the largest k's refinement runs on 200. A query's
+   recall@1,000 is a mean over 1,000 items, so 200 queries pin the mean recall to about +-0.001.
+5. **Cheaper truth** was not built. An exact query per example query costs 35 to 65 s at k = 1,000 when the caller
+   supplies no truth (18 to 36 s at k = 10). Next to the library's 34 to 129 s that matters: a batched brute force
+   (one matrix product) is the next saving if it is wanted.
+6. **Fewer stored k.** Once the other k are carried they cost about 0.1 s each, so dropping k saves nothing. The
+   stored size grew from 2.5 to 2.7 KB to 2.7 to 2.95 KB (more digits in the carried gammas).
+7. **Staged or lazy filling** is out under the owner's ruling (state between queries).
+8. **Threads.** The reader passes run on a thread pool when asked (`threads`). With 3 threads the library's
+   calibration takes 45 s on LAION text and 16 s on image instead of 129 and 34, and gives the same calibration. Not
+   counted in the numbers above.
+
+Also tried and dropped: **warm starts** (each search starting at a guess). On glove they made the own k slower (91
+against 76 s): the guess from the default line sat above the answer, and passes above it are the expensive ones.
+**Three bisection steps instead of five** cut the own k's passes by 25% (text 216 → 162 s within "high") but read 1
+to 3% more rows. It is a small saving for a coarser calibration, so it was not kept.
+
+**The library** (commit after 9494114). `calibrate_curve` now takes `CalOpts::default()`: the own k at the reader's
+default width, the largest k refined on 200 queries, the rest carried. `calibrate_curve_with(..., &CalOpts::full())`
+is the curve as first built. In the bindings, `calibrate_one_price` gains `measure_every_k` (the full curve) and
+`threads`, and `fit_width` now defaults to false. That makes k = 10 alone 41 s on glove (was 76), 25 s on image
+(51) and 75 s on text (222). With `fit_width=True` the own k is searched and fitted as before. The calibration
+across k then costs 1.05 to 1.7 times the k = 10 calibration with the same settings: 43 / 41, 34 / 25 and 129 / 75 s.
+The library's calibration reproduces the variant measured above exactly. The miss and rows of every check are the
+same, which confirms that the simplified code is that variant.
+- **Tests**: `the_cheaper_curve_measures_the_own_and_the_largest_k` (e2e). Its own k equals a calibration of one k
+  without a fitted width. It makes no reader pass below the own k and refines at the largest. It makes under half
+  the passes of the full curve at the other k. On its queries it delivers each target at the own and the largest k,
+  and within 0.01 at the carried k. `the_one_price_curve_delivers_at_each_k` now runs `CalOpts::full()`. `cargo test
+  --release`: 150 + 4 passed (was 149 + 4).
+- **Unchanged**: the reader. A stored calibration answers as before; only how a new one is made changed. A curve's
+  own k now equals the calibration of one k made with the same `fit_width`.
+- **Caveat**: LAION image at k = 1 to 2 misses by up to 0.015 (k = 1, 0.9), better than the full curve's 0.048 but
+  still past the bar. The cause is as before: its example queries are corpus rows.
+
+**Live-stop implications** (from the live phase): none were built. Under the ruling, the cost reduction had to stay
+inside the up-front call. The carried refinement does what D2's deep reads would have done (fill the other k
+cheaply), without state between queries.
 
 ## What this does not cover
 

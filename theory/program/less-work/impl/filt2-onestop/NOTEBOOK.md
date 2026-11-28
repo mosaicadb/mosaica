@@ -132,6 +132,33 @@ numbers in `out/*.json`.
   the tilts and top-25; region-1 and cap-1 read 1.0 to 1.24. The sampled queries read 6 to 17 times today's rows at
   0.9. Not built: no rule is clean across the sets. Written up in RESULTS "Live stop".
 
+### Calibration cost (the owner's third phase; `calprof.py`, `costchk.py`, `costsum.py`, `truthcost.py`, `cost*.sh`)
+- Instrumented first: `Calibration::timing` (seconds and reader passes per phase, not stored) and `CalOpts` behind
+  `calibrate_with` / `calibrate_curve_with`, the bindings' `opts` string (commit 9494114 has every option tried).
+  Each options string: calprof.py (the calibration, single thread, saved as `cost-<kind>-<tag>`), then costchk.py
+  (the test queries at k 1, 2, 5, 20, 50, 200, 500, 1,000; "today" at the base curve's width), costsum.py the table
+  (`out/cost.md`), with today's stop re-fitted on the test queries from today2.py's sweep.
+- Timings vary +-10% between identical settings (own-k part 76 to 93 s on glove): other agents' light processes.
+  Reader passes are exact.
+- Profile: every search's last target dominates (0.99: glove 45 of 76 s, image 28 of 51, text 174 of 222). A width
+  search is 8 to 15 passes (0.5 steps from the last target's psi, then 5 bisections), a refinement 7 (24 at text
+  k = 1 0.99: gamma 5.1 -> 7.35, 562 s). Text's 0.99 pass is 9.6 s against image's 1.4 s: its queries need 3.4 times
+  the rows at 0.99 (152,515 against 44,675 a query at k = 10) at a wider psi.
+- warm starts hurt glove's own k (guess from the default line too high: the passes above the answer are the
+  expensive ones). bisect 3: 25% fewer own-k passes, rows +1 to 3%. Neither kept.
+- carry + line: other k cost nothing, but image over-reads at k >= 200 (1.30 to 1.37 of the base curve's rows, 1.02
+  of today's re-fitted at held-out k): the own k's refinement (0.39 at 0.99) is too much there (0.08 at k = 1,000).
+  Refining at k = 1 as well ("ends") re-ran text's 562 s and over-fitted it (k = 1 0.99 read 1.46 times today's). So:
+  refine at the largest k only ("high", on 200 queries), interpolate in ln k above the own k, carry the own k's below.
+- The width: read off the line at the other k it changes recall a little and rows not at all on glove; on text at
+  k = 1 it is wider than today's psi and the stop then needs a lower gamma (0.41 of today's rows at 0.99 instead of
+  1.46). At the own k the default line (no width search, "nowidth") costs 0 to 16% more rows at k = 10, within the bar.
+- Kept as the library default: nowidth + high + line + 200 queries (`CalOpts::default`); `CalOpts::full` the old one.
+  `calibrate_one_price` dropped `opts` for `measure_every_k` and `threads`, and `fit_width` now defaults to false.
+- threads=3: text 130 -> 45 s, image 34 -> 16 s, same calibration.
+- A cost_chain3 waiter hung: cost.sh waits while `pgrep -f queue2.sh` matches, and its parent's command line named
+  queue2.sh. Chains now run from script files.
+
 ### Machine
 - The container restarted at about 08:58 and killed every job: `make_synth.py` (mid-write: the test data was left
   with meta.json only), the LAION chain after its build, the LAION-text tilt set, two k-curve re-runs. Re-run through

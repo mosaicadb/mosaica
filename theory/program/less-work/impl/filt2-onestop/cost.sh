@@ -1,6 +1,7 @@
 #!/bin/bash
 # cost.sh NAME KIND OPTS... : calprof.py then costchk.py for each calibration options string (one at a time, through
-# heavy, single-threaded unless the options say threads=N). "base" is the library's default calibration.
+# heavy, single-threaded unless the options say threads=N). "base": the bindings' default; with the bindings of the
+# cost runs (commit 9494114) the curve as first built (every k measured). The options strings need those bindings.
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/home/user/liminal-data/venv/filt2/bin/python
 H=/home/user/liminal-data/heavy

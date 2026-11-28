@@ -2,14 +2,14 @@
 # held-out k (2, 5, 20, 50, 200, 500) and at the ends (1, 1,000): mean recall@k (truth2) and rows touched of the
 # library's reader at each target's dial, against the current calibration across k ("base"), and today's stop at the
 # base curve's width at that k (today's psi read off its curve: the reference the bar's rows are held to).
-#   python3 costchk.py <name> <kind> <tag>...  ->  W2/<name>/costchk_<kind>.json (merged with earlier runs)
+#   [KS=10,...] python3 costchk.py <name> <kind> <tag>...  ->  W2/<name>/costchk_<kind>.json (merged with earlier runs)
 import json, os, sys
 import numpy as np
 from common2 import W2, IDX, INDEX, TARGETS, log, query_sets, pad
 import pyliminal
 
 name, kind, tags = sys.argv[1], sys.argv[2], sys.argv[3:]
-KS = [1, 2, 5, 20, 50, 200, 500, 1000]
+KS = [int(x) for x in os.environ["KS"].split(",")] if "KS" in os.environ else [1, 2, 5, 20, 50, 200, 500, 1000]
 ix = pyliminal.Index(f"{IDX}/{INDEX[name]}", rebuild=False)
 ix.set_visible(None)
 Q = pad(query_sets(name)[kind]["test"][0], ix.dim)

@@ -6260,8 +6260,9 @@ fn the_one_price_curve_covers_any_k() {
     assert!(skewed > 0, "the guard decided on no query");
 }
 
-/// A calibration across k delivers its targets at every stored k on the queries it was made from: the stop at the
-/// gamma and width read off the curve for each target's dial (the reader itself, the clusters priced first grown).
+/// A calibration across k measured at every stored k (`CalOpts::full`) delivers its targets at each on the queries it
+/// was made from: the stop at the gamma and width read off the curve for each target's dial (the reader itself, the
+/// clusters priced first grown).
 #[test]
 fn the_one_price_curve_delivers_at_each_k() {
     let f = fixture();
@@ -6269,7 +6270,7 @@ fn the_one_price_curve_delivers_at_each_k() {
     let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
     let qs = cal_queries(ix, 60, 11);
     let targets = [0.8, 0.9, 0.99];
-    let cal = ad.calibrate_curve(ix, &qs, None, 10, &[1, 3, 30], &targets, "test", true, None).unwrap();
+    let cal = ad.calibrate_curve_with(ix, &qs, None, 10, &[1, 3, 30], &targets, "test", true, None, &adaptive::CalOpts::full()).unwrap();
     for p in &cal.curve {
         for &(r, g, _, _) in &cal.targets {
             let (gk, op) = cal.op_at(g, p.k as f64).unwrap();
@@ -6290,32 +6291,32 @@ fn the_one_price_curve_delivers_at_each_k() {
     }
 }
 
-/// The cheaper calibration across k (`Adaptive::calibrate_curve_with`, `CalOpts`): with the refinement carried and
-/// refined only at the ends, and the other k's width read off the own k's line, its own k is the calibration of one
-/// k, its reader passes at the other k are those of the ends' refinement alone, no fewer than the curve measured at
-/// every k's, and it delivers its targets at the refined ends and within the bar's 0.01 between them, on the queries
-/// it was made from.
+/// The library's calibration across k (`calibrate_curve`, `CalOpts::default`): its own k is the calibration of one k
+/// without a fitted width (the reader's default line, the widths stored at the refined gammas); it makes reader passes
+/// only at its own k and at the largest k (the refinement there; no width search), none below the own k, far fewer
+/// than the curve measured at every k (`CalOpts::full`); and on the queries it was made from it delivers its targets
+/// at the own k and at the refined largest k, and within the bar's 0.01 at the k it carried the refinement to.
 #[test]
-fn the_cheaper_curve_refines_at_the_ends_only() {
+fn the_cheaper_curve_measures_the_own_and_the_largest_k() {
     let f = fixture();
     let ix = &f.ix;
     let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
     let qs = cal_queries(ix, 60, 11);
     let targets = [0.8, 0.9, 0.99];
     let full = ad.calibrate_curve_with(ix, &qs, None, 10, &[1, 3, 30], &targets, "test", true, None, &adaptive::CalOpts::full()).unwrap();
-    let o = adaptive::CalOpts::default();
-    assert!(!o.refine_other && o.refine_low && o.refine_high && !o.width_other, "the library's default is the cheaper curve");
     let cheap = ad.calibrate_curve(ix, &qs, None, 10, &[1, 3, 30], &targets, "test", true, None).unwrap();
-    assert_eq!((&cheap.targets, &cheap.psi_today, &cheap.rules), (&full.targets, &full.psi_today, &full.rules), "the own k as before");
+    let one = ad.calibrate(ix, &qs, None, 10, &targets, "test", true, None, false).unwrap();
+    assert_eq!((&cheap.targets, &cheap.rules, cheap.op), (&one.targets, &one.rules, one.op), "the own k: one k's calibration");
+    let w = one.op.unwrap();
+    assert_eq!(cheap.psi_today, one.targets.iter().map(|t| w.width(t.1)).collect::<Vec<_>>());
     assert_eq!(cheap.curve.iter().map(|p| p.k).collect::<Vec<_>>(), vec![1, 3, 10, 30]);
     let passes = |c: &oneprice::Calibration, kq: usize| -> f64 {
         c.timing.iter().filter(|x| x.0.starts_with(&format!("k {kq} ")) && x.0.ends_with("passes")).map(|x| x.1).sum()
     };
-    assert_eq!(passes(&cheap, 3), 0.0, "k 3 carried: no reader pass");
-    for kq in [1, 30] {
-        assert!(passes(&cheap, kq) > 0.0, "k {kq}: refined");
-    }
-    assert!(passes(&cheap, 1) + passes(&cheap, 3) + passes(&cheap, 30) < passes(&full, 1) + passes(&full, 3) + passes(&full, 30));
+    assert_eq!(passes(&cheap, 1) + passes(&cheap, 3), 0.0, "below the own k the refinement is carried");
+    assert!(passes(&cheap, 30) > 0.0, "the largest k refined");
+    let (c, fu) = (passes(&cheap, 1) + passes(&cheap, 3) + passes(&cheap, 30), passes(&full, 1) + passes(&full, 3) + passes(&full, 30));
+    assert!(c < 0.5 * fu, "reader passes at the other k: {c} against {fu} measured at every k");
     for p in &cheap.curve {
         assert!(p.gammas.windows(2).all(|w| w[0] <= w[1]), "k {}: gamma rises with the target: {:?}", p.k, p.gammas);
         for &(r, g, _, _) in &cheap.targets {
@@ -6331,7 +6332,7 @@ fn the_cheaper_curve_refines_at_the_ends_only() {
                 rec += o.ents.iter().filter(|e| t[..p.k].iter().any(|x| x.1 == e.1)).count() as f64 / p.k as f64;
             }
             rec /= qs.len() as f64;
-            let slack = if p.k == 3 { 0.01 } else { 0.0 };
+            let slack = if p.k == 10 || p.k == 30 { 0.0 } else { 0.01 };
             assert!(rec >= r - slack - 1e-9, "k {} target {r}: gamma {gk} width {} delivers {rec}", p.k, op.width_psi);
         }
     }
