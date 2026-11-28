@@ -14,7 +14,7 @@
 //! |-----|------------------|------|--------------------------------------------------------------------------|
 //! | 0   | [`MEASURE_PRICED`] | 3  | approximate k-NN's path choice by `adaptive::Measured::priced` (reads timed as a query meets them, a group's set-up over its sharing), today's first `adaptive::Z_DIRECT` direct reads kept |
 //! | 1   | [`ONE_PRICE_OFF`]  | 4  | today's stop even where the index holds a usable one-price calibration (the stop runs by that calibration, not by a bit; this bit lets one opened index time both) |
-//! | 2   | [`CHEAP_OPEN`]     | 5  | the cheaper cluster open: group tables plus a per-row constant (`v2::cheap`) |
+//! | 2   | [`CHEAP_OPEN`]     | 5  | the cheaper cluster open: group tables plus a per-row constant (`v2::cheap`); set before the open |
 //! | 3   | [`ROUTING_LEVEL`]  | 6  | a stored routing level over the centres                                  |
 //! | 9   | [`HEAP_STREAM`]    | 6  | approximate k-NN's stream as the max-heap of every key it was before item 6 (`adaptive::HeapStream`), a timing arm only: the same order as the default `adaptive::TopStream` |
 //! | 8   | [`MEASURE_SHARE`]  | 3  | item 3's sharing alone: as `MEASURE_PRICED` but with today's timed constants (`adaptive::Measured::shared`); overrides bit 0 |
@@ -30,7 +30,9 @@ pub const MEASURE_PRICED: u64 = 1 << 0;
 /// Item 4: today's stop for approximate k-NN even where the index holds a usable one-price calibration (which, not a
 /// bit, turns the stop on: `adaptive::Adaptive::cal`). For timing both readers on one opened index.
 pub const ONE_PRICE_OFF: u64 = 1 << 1;
-/// Item 5: the cheaper cluster open.
+/// Item 5: the cheaper cluster open. Set it before the index is opened or built: its per-row constants (`v2::cheap`)
+/// are computed only with the switch on then, and an index opened with it off opens its clusters as before even if it
+/// is set later.
 pub const CHEAP_OPEN: u64 = 1 << 2;
 /// Item 6: a stored routing level over the centres.
 pub const ROUTING_LEVEL: u64 = 1 << 3;

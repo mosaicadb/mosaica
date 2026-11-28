@@ -1,7 +1,7 @@
 //! The cheap opening's acceptance on a real index (less-work item 5; referee-cheap-open §8, tests 3 to 5): the
 //! library's verify mode with the switch on, and the exact answers and rows per level with the switch on against off.
 //!
-//! `liminal --v2 --index DIR [--item-queries Q.npy] [--queries T.npy] --no-approx cheapcheck [--nq N] [--vcheck C]
+//! `liminal --v2 --index DIR --opts 4 [--item-queries Q.npy] [--queries T.npy] --no-approx cheapcheck [--nq N] [--vcheck C]
 //! [--cheap-built K]`: per query set (items, texts, and the three constructed sets of the referee's §6 on K clusters:
 //! a centre's direction, a corpus row, and a centre with its group's deterministic coordinates projected out, which
 //! makes the group's deterministic tables vanish up to the query's f16 rounding while alpha stays), N queries, each
@@ -100,7 +100,7 @@ pub fn run(c: &Ctx2) {
     let nq = arg_usize("--nq", 50);
     let nchk = arg_usize("--vcheck", 10);
     let kcl = arg_usize("--cheap-built", 50);
-    assert!(ix.cheap.is_some(), "the index has no cheap-open constants");
+    assert!(ix.cheap.is_some(), "the index has no cheap-open constants: open it with the switch on (--opts 4, opts::CHEAP_OPEN)");
     let con = constructed(ix, kcl);
     let sets: Vec<(&str, &[Vec<f32>])> = vec![("items", &c.items[..c.items.len().min(nq)]), ("texts", &c.texts[..c.texts.len().min(nq)]), ("centre", &con[0][..]), ("row", &con[1][..]), ("constructed", &con[2][..])];
     let plans = [("auto", c.plan), ("index", Plan { mode: PlanMode::Index, ..c.plan })];

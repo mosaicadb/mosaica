@@ -6457,7 +6457,9 @@ fn the_cheap_opening_is_sound_and_exact() {
         ("default", Plan::default()),
     ];
     for (vname, o) in &variants {
-        let (_, ix) = build(dir, o, &mut |_| {}).unwrap();
+        // the constants are made only with the switch on at the build
+        let (_, ix) = with_local(CHEAP_OPEN, || build(dir, o, &mut |_| {})).unwrap();
+        assert!(ix.cheap.is_some(), "{vname}: built with the switch on, but no constants");
         let nl = ix.meta.nl();
         let (mut qs, _) = exact_grid(&ix);
         qs.extend(fixture().queries.iter().cloned());

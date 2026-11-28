@@ -1450,7 +1450,8 @@ pub struct Index2 {
     /// stored vectors.
     pub wforms: Option<Arc<wrule::WForms>>,
     /// The cheap opening's per-row constants (`cheap`, switch `opts::CHEAP_OPEN`), computed when the index is opened or
-    /// built; None on an index whose rows changed since (`compact`), whose clusters then open as before.
+    /// built with the switch on; None with it off then, and on an index whose rows changed since (`compact`), whose
+    /// clusters then open as before.
     pub cheap: Option<Arc<cheap::Cheap>>,
 }
 
@@ -2701,9 +2702,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
     if let Some(d) = dir {
         store::save_rest(&ix, d);
     }
-    let ch = cheap::build(&ix);
-    log(format!("cheap-open constants {:.2}s, {:.0} MB", ch.secs, ch.bytes() as f64 / 1e6));
-    ix.cheap = Some(Arc::new(ch));
+    ix.cheap = cheap::when_on(&ix, log);
     let mut ek = [0usize; 4];
     for (key, _) in ix.esc.iter() {
         ek[match key.1 { 0 => 0, 1..=7 => 1, 8..=15 => 2, _ => 3 }] += 1;

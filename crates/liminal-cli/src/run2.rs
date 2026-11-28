@@ -513,6 +513,12 @@ pub fn setup2_at(tag: &str, dir: &str, flags: &str) -> Ctx2 {
     let oo = if main { open_options() } else { OpenOptions::default() };
     let topen = Timer::new();
     let mut lg = |s: String| out!("{s}");
+    // the runtime switches (`v2::opts`), process-wide, for every query this run makes; set before the open, which
+    // makes the cheap opening's constants only with its switch on (`opts::CHEAP_OPEN`)
+    if let Ok(m) = arg_str("--opts", "").parse::<u64>() {
+        liminal::v2::opts::set(m);
+        out!("[opts] runtime switch mask {m:#x}");
+    }
     let (mut p, mut ix) = if has("--in-memory") {
         build(dir, &build_options(), &mut lg).and_then(|(p, mut ix)| ix.set_ddec(oo.ddec).map(|_| (p, ix)))
     } else if has("--rebuild") {
@@ -522,11 +528,6 @@ pub fn setup2_at(tag: &str, dir: &str, flags: &str) -> Ctx2 {
     }
     .unwrap_or_else(|e| exit2(&e));
     let built_s = topen.s();
-    // the runtime switches (`v2::opts`), process-wide, for every query this run makes
-    if let Ok(m) = arg_str("--opts", "").parse::<u64>() {
-        liminal::v2::opts::set(m);
-        out!("[opts] runtime switch mask {m:#x}");
-    }
     if args().iter().any(|a| a == "--hash") {
         out!("[index] code hash {:016x}", ix.code_hash());
         out!("[index] store hash {:016x}", ix.store_hash());

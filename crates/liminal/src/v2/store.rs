@@ -980,10 +980,8 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
         Some(h) if h == ph => {}
         h => return Err(format!("{dir}: the plans this build derives (hash {ph}) are not the ones the index was built with ({}); rebuild the index", h.unwrap_or("none recorded"))),
     }
-    // the cheap opening's per-row constants (`v2::cheap`), from the opened codes and centres
-    let ch = super::cheap::build(&ix);
-    log(format!("[open] cheap-open constants {:.3}s, {:.0} MB", ch.secs, ch.bytes() as f64 / 1e6));
-    ix.cheap = Some(Arc::new(ch));
+    // the cheap opening's per-row constants (`v2::cheap`), from the opened codes and centres, with its switch on
+    ix.cheap = super::cheap::when_on(&ix, &mut |s| log(format!("[open] {s}")));
     log(format!("opened {dir} in {:.3}s: {nrows} rows, {k} clusters; when built: code hash {}, store hash {}", t.s(), v["code_hash"].as_str().unwrap_or("?"), v["store_hash"].as_str().unwrap_or("?")));
     Ok(ix)
 }
