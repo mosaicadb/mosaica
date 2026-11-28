@@ -1,6 +1,7 @@
 # Support-table anchors: a representative subset of the centres, plus anchors from known queries
 
-A proposal and an experiment to run, written 2026-11-28 from a discussion with Joe. Nothing here is built.
+A proposal written 2026-11-28 from a discussion with Joe. Nothing here is built. The experiment that tests it, and
+the value of the anchors in the first place, is [`PLAN.md`](PLAN.md).
 
 ## What the anchors do
 
@@ -55,36 +56,10 @@ unchanged and only work and time move.
 
 ## The experiment
 
-**Design:** paired, as study B. One partition per seed, three seeds, with the anchors written into the fit after
-k-means, so the arms differ only in their anchors.
-
-**Datasets:**
-- LAION at 9.65M (`laion-9.65m`, image and text queries): K about 3,107 under today's by-N rule, plus a run at
-  2,000 rows per cluster (K about 4,823) to cover K > 4,096.
-- glove-100 at 1.18M (in-distribution, 100 dimensions).
-- BioCLIP 768 (image and text queries).
-
-**Arms:**
-- **A0:** today's create default (1,024 k-means anchors).
-- **A1:** all centres (only where K ≤ 4,096).
-- **A2:** 1,024 snapped centres.
-- **A3:** A2 plus 256 query-sample anchors (LAION, BioCLIP).
-- **A4:** 256 snapped centres. This tests how few suffice.
-
-**Measures, per query and per type** (approximate k-NN at recall 0.9 / 0.95 / 0.99, exact k-NN at k = 10, threshold
-at 0.01% and 1%):
-- the anchor search's time (`Stats::anc_us`, profile);
-- clusters decided wholly in or out by the support bounds, and rows touched;
-- end-to-end time at the recall targets, with ratios against A0 per seed and their geometric mean;
-- for each query, 1 − q·a for its chosen anchor (how close the covering is), as a distribution per arm and query
-  kind;
-- under random-25% and region-25% filters as well as unfiltered, since the filtered anchor choice changes in A2.
-
-**What would settle it:**
-- A2 within ±2% of A0 on pruning, with the anchor search's time gone, makes the subset of centres the default.
-- A3 measurably better than A2 on out-of-distribution query kinds makes query anchors the default when a sample is
-  given.
-- A4 close to A2 says the default A can drop.
+Superseded by [`PLAN.md`](PLAN.md) (2026-11-28). This proposal's paired arms (today's 1,024 k-means anchors, all
+centres, 1,024 snapped centres, snapped centres plus query-sample anchors, 256 snapped centres) became its phase 3.
+The plan first asks what the support table is worth at all, from A = 0 upwards, and whether a fixed A holds as N
+grows. It does that with offline covering and counted phases before anything is timed.
 
 ## Pointers
 
