@@ -64,6 +64,9 @@ fn info_dict<'py>(py: Python<'py>, i: &AdaptiveInfo) -> PyResult<Bound<'py, pyo3
     // approximate k-NN: why today's stop answered instead of the one-price stop ("" when the stop ran): "no calibration",
     // "too few queries", "empty calibration", "visible set", "switched off"
     d.set_item("fallback", i.fallback)?;
+    // the one-price stop: the gamma it read with and the k it was read at (a calibration across k reads it off its curve)
+    d.set_item("gamma", i.gamma)?;
+    d.set_item("k_eff", i.k_eff)?;
     for (key, x) in [("cost", i.cost), ("direct_cost", i.direct_cost), ("index_cost", i.index_cost), ("sigma_cost", i.sigma_cost), ("scan_cost", i.scan_cost), ("delta", i.delta), ("rho", i.rho)] {
         d.set_item(key, x)?;
     }
@@ -366,12 +369,16 @@ impl Index {
     /// The calibration records how many queries made it; it becomes the active one (`name`), and is saved to the
     /// index directory when `save` ("default" is loaded at every open). It turns the stop on only when made from at
     /// least `min_queries()` queries; from fewer it is stored but queries keep today's stop. Returns it as a dict.
+    /// `ks` (e.g. `curve_ks()`): a calibration across k (`Adaptive::calibrate_curve`), at `k` and at each of `ks` (truth
+    /// then needs at least max(ks) ids a query); queries at any k from min(ks) to max(ks) then run the stop, the psi
+    /// argument staying the dial of `k` (`one_price_dial`) and the stop reading its gamma at the query's k off the
+    /// curve (`one_price_at`). Without `ks`, a calibration of one k: other k take today's stop ("other k").
     #[pyo3(signature = (queries, recalls=vec![0.9, 0.95, 0.99], k=10, truth=None, source="example queries".to_string(), save=true, refine=true, exclude=None,
-                        fit_width=true, name="default".to_string()))]
+                        fit_width=true, name="default".to_string(), ks=None))]
     #[allow(clippy::too_many_arguments)]
     fn calibrate_one_price<'py>(&mut self, py: Python<'py>, queries: PyReadonlyArray2<'py, f32>, recalls: Vec<f64>, k: usize, truth: Option<PyReadonlyArray2<'py, i64>>,
-                                source: String, save: bool, refine: bool, exclude: Option<PyReadonlyArray1<'py, i64>>, fit_width: bool, name: String)
-                                -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+                                source: String, save: bool, refine: bool, exclude: Option<PyReadonlyArray1<'py, i64>>, fit_width: bool, name: String,
+                                ks: Option<Vec<usize>>) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
         let ad = self.adaptive()?;
         let qa = queries.as_array();
         if qa.ncols() != self.ix.n() {
@@ -391,14 +398,17 @@ impl Index {
             }
             None => None,
         };
-        let tr: Option<Vec<Vec<u32>>> = truth.map(|t| t.as_array().rows().into_iter().map(|r| r.iter().take(k).map(|&e| e as u32).collect()).collect());
+        let kt = ks.as_ref().map_or(k, |v| v.iter().copied().chain([k]).max().unwrap_or(k));
+        let tr: Option<Vec<Vec<u32>>> = truth.map(|t| t.as_array().rows().into_iter().map(|r| r.iter().take(kt).map(|&e| e as u32).collect()).collect());
         if let Some(t) = &tr {
-            if t.len() != qs.len() || t.iter().any(|r| r.len() < k) {
-                return Err(PyValueError::new_err("truth needs a row of at least k ids per query"));
+            if t.len() != qs.len() || t.iter().any(|r| r.len() < kt) {
+                return Err(PyValueError::new_err(format!("truth needs a row of at least {kt} ids per query")));
             }
         }
-        let cal = py.detach(|| self.pool.install(|| ad.calibrate(&self.ix, &qs, tr.as_deref(), k, &recalls, &source, refine, ex.as_deref(), fit_width)))
-            .map_err(PyValueError::new_err)?;
+        let cal = py.detach(|| self.pool.install(|| match &ks {
+            Some(ks) => ad.calibrate_curve(&self.ix, &qs, tr.as_deref(), k, ks, &recalls, &source, refine, ex.as_deref()),
+            None => ad.calibrate(&self.ix, &qs, tr.as_deref(), k, &recalls, &source, refine, ex.as_deref(), fit_width),
+        })).map_err(PyValueError::new_err)?;
         if save {
             let path = std::path::Path::new(&self.dir).join(liminal::v2::oneprice::cal_file(&name));
             std::fs::write(&path, cal.to_json()).map_err(|e| PyValueError::new_err(format!("{}: {e}", path.display())))?;
@@ -444,6 +454,25 @@ impl Index {
     /// None. Pass gamma as psi to `knn_approx`.
     fn one_price_dial(&self, recall: f64) -> PyResult<Option<(f64, f64, usize, f64)>> {
         Ok(self.adaptive()?.cal.as_ref().and_then(|c| c.dial_rule(recall)))
+    }
+
+    /// The gamma and level width (psi) the active calibration's stop reads with at k `k` for the dial `psi` (a gamma of
+    /// the calibration's own k): `psi` itself and its width at the calibration's own k, else read off a calibration
+    /// across k's curve; None when no calibration is active or it covers no such k.
+    fn one_price_at(&self, psi: f64, k: f64) -> PyResult<Option<(f64, f64)>> {
+        Ok(self.adaptive()?.cal.as_ref().and_then(|c| {
+            if (k - c.k as f64).abs() < 1e-12 {
+                c.op.map(|o| (psi, o.width(psi)))
+            } else {
+                c.dial_at(psi, k).ok()
+            }
+        }))
+    }
+
+    /// The k a calibration across k stores by default (`calibrate_one_price(..., ks=...)`).
+    #[staticmethod]
+    fn curve_ks() -> Vec<usize> {
+        liminal::v2::oneprice::CURVE_KS.to_vec()
     }
 
     /// The approximate queries' measured constants (`adaptive::Measured`, microseconds), with the exact planner's rule
@@ -688,6 +717,8 @@ fn cal_dict<'py>(py: Python<'py>, cal: &liminal::v2::oneprice::Calibration, name
     d.set_item("source", cal.source.clone())?;
     d.set_item("queries", cal.queries)?;
     d.set_item("k", cal.k)?;
+    // a calibration across k: per stored k, (k, gammas, psis) a target each
+    d.set_item("curve", cal.curve.iter().map(|p| (p.k, p.gammas.clone(), p.psi_today.clone())).collect::<Vec<_>>())?;
     d.set_item("refined", cal.refined)?;
     d.set_item("usable", cal.usable().is_ok())?;
     d.set_item("unusable_because", cal.usable().err())?;
