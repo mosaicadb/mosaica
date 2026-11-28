@@ -317,6 +317,109 @@ its re-fitted psi):
   - top-25-like sets cannot be told from random ones. The stop meets their targets (today's stop at its unfiltered
     psi misses by up to 0.41), but at 1.02 to 1.6 times the rows of today's re-fitted psi on glove and text.
 
+## Live stop (the owner's second phase): replayed, not built
+
+**Question.** filt1's stage 2 and this study's per-query correction fitted the shift once. Does a stop that updates
+as it reads, like today's, reach the clustered sets while keeping the one-price order and pricing?
+
+**Answer.** Not cleanly. The in-query live stop (A, with B's local shift) meets region-25 at every target on LAION
+image and text, at the plain k = 10 dial with no per-set fitting: 0.63 to 0.78 of today's rows, modelled time 0.67 to
+0.93. But:
+- it fails glove's region-25 at 0.9 / 0.95 (1.09 / 1.32 times the rows);
+- it fails region-1 and cap-1 on all three query sets;
+- it over-reads the random and tilted 25% sets 1.2 to 2.5 times (it needs the effective k there, and with it, it
+  under-reads the regions);
+- its live moments break top-25 (0.60 to 0.90), as stage 2's did.
+
+The expected-miss budget (C) does not transfer from unfiltered queries. The across-query loop (D) as specified
+cannot steer, because its signal is too rare. A variant of D that uses a deep read of sampled queries as its truth
+(D2) does reach region-25 and the tilted sets, but it is direction 3 with cheaper truth and needs per-set state in
+the reader. Nothing was built; "visible set clustered" stays.
+
+**How** (`live.py`, `live_eval.py`, `dloop.py`, `live_sum.py`; `out/live.md`) [measured, replay: idealised reader as
+above, 200 test queries a set at k = 10, dials fitted on 200 unfiltered training queries at k = 10 (and 40)].
+- **Per query, one sequential run.** It reads the unread cluster of least live zeta next. After each read:
+  - delta-hat and rho-hat are the visible rows' z moments so far: global, or local to each unread cluster from the 8
+    read clusters of most similar centroid, shrunk to the global ones with 50 rows' weight (lead B);
+  - tau-hat is re-solved with the read first-priced clusters' exact counts above t and the unread ones' shifted model
+    terms, floored by the running k-th best (lead A);
+  - zeta = (tau - mu - delta sigma) / (rho sigma).
+- **One run gives every dial**, because the order does not depend on it:
+  - the stop at gamma (A) is the first step whose least unread zeta exceeds gamma;
+  - the expected-miss stop (C) is the first step where sum_unread n^vis Phi-bar((kth - mu - delta sigma) / (rho
+    sigma)) <= B k.
+- **Modelled time** counts 3.5 us a cluster, 0.03 us a row and the re-solves (40 bisection steps over the unread
+  first-priced clusters, 0.02 us a term); today's counts 0.3 us a sigma instead of the re-solves.
+
+Delivered (rows over today's at the set's psi / modelled time over today's) at 0.9 / 0.95 / 0.99; bold meets the bar.
+
+| set | A, local shift, k = 10 dial: glove | LAION image | LAION text |
+|---|---|---|---|
+| unfiltered | 0.918 (1.00 / 1.08) / **0.957 (0.90 / 0.94)** / **0.992 (0.81 / 0.82)** | 0.888 (1.06 / 1.18) / 0.946 (1.17 / 1.27) / 0.990 (1.04 / 1.09) | **0.891 (0.69 / 0.82)** / 0.938 (0.53 / 0.59) / **0.993 (0.49 / 0.51)** |
+| random-25 | 0.959 (2.20 / 2.47) / 0.987 (1.81 / 1.93) / 0.995 (1.33 / 1.37) | 0.936 (1.83 / 2.24) / 0.975 (1.96 / 2.26) / 0.991 (1.12 / 1.21) | 0.945 (1.36 / 1.81) / 0.971 (1.10 / 1.34) / 0.997 (0.95 / 1.02) |
+| region-25 | 0.944 (1.09 / 1.17) / 0.974 (1.32 / 1.36) / **0.983 (0.68 / 0.69)** | **0.892 (0.78 / 0.91)** / **0.946 (0.78 / 0.87)** / **0.984 (0.63 / 0.67)** | **0.913 (0.75 / 0.93)** / **0.957 (0.64 / 0.74)** / **0.991 (0.64 / 0.69)** |
+| region-1 | 0.968 (1.26 / 1.38) / 0.971 (1.13 / 1.28) / 0.973 (0.80 / 0.97) | 0.915 (1.04 / 1.21) / 0.977 (1.18 / 1.31) / 0.999 (1.27 / 1.37) | 0.966 (1.29 / 1.50) / 0.991 (1.24 / 1.41) / 1.000 (1.17 / 1.33) |
+| cap-1 | 0.982 (2.24 / 2.56) / 0.983 (1.56 / 1.76) / 0.984 (0.98 / 1.05) | 0.925 (1.45 / 1.41) / 0.967 (1.60 / 1.60) / 0.987 (1.14 / 1.19) | 0.949 (2.09 / 2.22) / 0.974 (1.93 / 1.94) / 0.993 (1.61 / 1.59) |
+| top-25 | 0.653 / 0.705 / 0.854 | 0.708 / 0.771 / 0.875 | 0.723 / 0.778 / 0.899 |
+| bottom-25 | 1.000 at 43 to 73 times | 1.000 at 6 to 8 times | 1.000 at 7 times |
+| tilt-1 (D 300) | 0.967 (2.38 / 2.65) / 0.985 (1.90 / 2.01) / 0.991 (1.24 / 1.26) | 0.947 (1.74 / 2.14) / 0.974 (1.72 / 2.01) / 0.991 (1.54 / 1.71) | 0.951 (1.52 / 2.00) / 0.976 (1.31 / 1.57) / 0.995 (0.99 / 1.07) |
+
+- **A, live tau-hat.**
+  - Unfiltered, the live stop reads more than the static one: glove 1.00 / 0.90 / 0.81 against the static 0.74 /
+    0.70 / 0.60, image 1.04 to 1.17 against 0.54 to 0.72. Once the k-th best floors tau-hat, the live zeta grows
+    more slowly than the static cut's, and the dial that meets the target on training reads further.
+  - At the k = 40 dial (the quarter sets' effective k) random-25 and the tilted sets come near par (0.64 to 1.16).
+    region-25 then misses (0.82 to 0.86 at 0.9), so no single dial serves both.
+- **B, local shift.** It changes rows by -0.07 to +0.08 against the global shift. On image region-25 at 0.9 it is
+  the difference between 0.884 and 0.892. region-25's visible rows shift smoothly, but not enough to matter in a
+  few reads: the read clusters are few and near one another.
+- **C, expected miss.** B fitted unfiltered at k = 10 (0.27 / 0.09 / 0.001 expected misses per k on glove)
+  over-reads random-25 1.1 to 2.2 times. It misses region-1 (0.69 to 0.81 at 0.9) and cap-1 (0.67 to 0.76). It
+  under-reads text at 0.99 even unfiltered (0.959). The budget does not carry across filters, so it saves no
+  calibration either.
+- **Live moments break top-25** (0.60 to 0.90; today's stop at its unfiltered psi 0.67 to 0.93, the same
+  mechanism). Its visible rows give delta-hat ~ +1.3 and a small rho-hat, and the modelled tail is too thin. The
+  static stop, which does not learn the shift, meets top-25. A live stop would need a guard on that side too.
+- **The per-set bound** (the live rule's dial fitted on each set's own test queries) is 0.75 to 0.98 of today's rows
+  on region-25 and 0.82 to 1.40 on region-1 and cap-1. The live order alone does not get the 1% correlated sets under
+  today's stop, even with the right dial.
+
+**D, gamma tuned across queries for a reused set.**
+- **As specified** (every 20th query reads 4 more clusters; the true neighbours they add drive a step on gamma toward
+  the rate the target gives unfiltered), the loop fails. Unfiltered, the gain rate at the target's gamma is
+  0.0007 to 0.04 neighbours a query, so 1 query in 20 sees a gain only every few hundred queries at 0.95 / 0.99. gamma
+  random-walks (to 7 to 52 on some sets: 15 times today's rows) or does not move. At 0.9 it does not find region-25's
+  gamma (image 2.69 -> 2.59, against 3.05 needed: recall 0.84). Its extra reads are cheap (0.1 to 9% of a query's).
+- **D2 (added).** A sampled query reads on to a deep reference dial (the curve's 0.99 gamma at k_eff + 1). Its proxy
+  recall at any gamma is 1 - (true items the deeper read adds) / k, so each sampled query gives a whole recall curve
+  instead of one rare event. The proxy is biased high by only 0.0004 to 0.0014 unfiltered, corrected for. Fitted on
+  200 sampled queries a set (5 draws):
+
+| set at 0.9 / 0.95 / 0.99: delivered [worst draw] (rows over today's) | glove | LAION image | LAION text |
+|---|---|---|---|
+| region-25 | **0.900 [0.893] (0.85)** / 0.953 (1.04) / **0.986 (0.82)** | **0.904 [0.888] (0.89)** / **0.942 (0.70)** / **0.985 (0.56)** | **0.902 (0.91)** / **0.949 (0.84)** / **0.989 (0.69)** |
+| region-1 | 0.911 (1.21) / 0.952 (1.20) / 0.992 (1.08) | 0.911 (1.21) / 0.948 (1.02) / **0.987 (0.93)** | 0.894 (1.03) / **0.947 (0.99)** / **0.988 (0.97)** |
+| cap-1 | 0.906 (1.18) / 0.949 (1.04) / **0.990 (0.97)** | 0.899 (1.24) / 0.947 (1.10) / **0.988 (0.89)** | 0.900 (1.24) / 0.947 (1.20) / 0.988 (1.11) |
+| tilt-1 | 0.905 (1.12) / **0.950 (0.85)** / **0.991 (0.85)** | **0.903 (0.94)** / **0.954 (0.91)** / **0.990 (0.72)** | **0.898 (0.83)** / **0.948 (0.80)** / **0.989 (0.69)** |
+| top-25 | 0.901 (1.05) / **0.951 (0.95)** / **0.989 (0.75)** | **0.908 (0.86)** / **0.951 (0.79)** / **0.991 (0.68)** | **0.902 (0.84)** / **0.949 (0.81)** / **0.988 (0.57)** |
+| bottom-25 | 0.903 (2.40) / ... | 0.874 (2.48) / ... | 0.848 (33) / ... |
+
+  - **Cost.** A sampled query reads 6 to 17 times today's rows at 0.9 and 1.1 to 2.6 times at 0.99. 200 of them cost
+    about as much as 1,300 to 3,400 queries' reading at 0.9, the same order as direction 3's 200 exact queries (an
+    exact query over a 25% set reads about 10 times today's rows).
+  - With 50 sampled queries the worst draws miss by up to 0.04.
+  - It reaches region-25, the tilted sets and top-25 within the bar but not region-1 / cap-1. Those are the static
+    rule's own limit: its per-set bound is 0.88 to 2.11 there.
+  - It is not built: it needs per-visible-set state carried across queries in the reader, a sampling policy and
+    deep reads, which is not a clean change. It is the most promising lead for correlated 25% sets.
+
+**What the live ideas mean for calibration cost.**
+- C's budget does not transfer across filters or k, so it would not remove stored points.
+- A needs a dial per k as the static stop does (its k = 10 and k = 40 dials differ by 0.3 to 0.5).
+- D2's deep-read proxy is the one that bears on cost. Truth for any k can be taken from a deep read of queries at
+  that k instead of exact queries and per-k refinement, so the curve could be filled in live, k by k, as queries at
+  other k arrive. That is the cost phase's idea 7 with live tuning.
+
 ## What this does not cover
 
 - One build seed; an idealised reader in the replays. The library numbers below are the built reader on the same

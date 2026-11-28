@@ -55,6 +55,22 @@ def at(gq, fq, rq, gamma, k, extra=0):
     return f0 / k, r0, (fq[T2_ - 1] - f0) / k if extra else 0.0, (rq[T2_ - 1] - r0) if extra else 0.0
 
 
+GRID = np.arange(0, 12, 0.02)
+
+
+def grid_mats(gq, fq, rq, k):
+    """Every query's recall and rows at every gamma of GRID (the reader's top-up to k rows included)."""
+    nq = len(gq)
+    RG, RR = np.zeros((nq, len(GRID))), np.zeros((nq, len(GRID)))
+    for i in range(nq):
+        T = np.searchsorted(gq[i], GRID, side="right")
+        tk = int(np.argmax(rq[i] >= k)) + 1 if (rq[i] >= k).any() else len(rq[i])
+        T = np.minimum(np.maximum(T, tk), len(gq[i]))
+        RG[i] = np.where(T > 0, fq[i][T - 1], 0) / k
+        RR[i] = np.where(T > 0, rq[i][T - 1], 0)
+    return RG, RR
+
+
 # the target gain rate, unfiltered training queries at k = 10
 k = 10
 Pt = rp.plan(St["MU_train"], St["SD_train"], St["RS_train"], nc, k, kap_of(k), m, f, 2.0)
@@ -64,6 +80,15 @@ for r in TARGETS:
     gm = curve[10][r]
     gstar[r] = float(np.mean([at(gq[i], fq[i], rq[i], gm, k, X)[2] for i in range(len(gq))]))
 log("target gain rate at the unfiltered gamma", gstar)
+# D2's proxy bias, unfiltered: proxy recall (against the deep reference read) minus true recall at each target's gamma
+DREF = 1.0
+bias = {}
+for r in TARGETS:
+    gm, gref0 = curve[10][r], curve[10][0.99] + DREF
+    pr_ = np.mean([1 - (at(gq[i], fq[i], rq[i], gref0, k)[0] - at(gq[i], fq[i], rq[i], gm, k)[0]) for i in range(len(gq))])
+    tr_ = np.mean([at(gq[i], fq[i], rq[i], gm, k)[0] for i in range(len(gq))])
+    bias[r] = float(pr_ - tr_)
+log("D2 proxy bias (unfiltered)", bias)
 res = dict(name=name, kind=kind, period=PERIOD, extra=X, eta=ETA, gstar=gstar, sets={})
 SETS = ["random-25", "random-1", "region-25", "region-1", "cap-1", "top-25", "bottom-25", "tilt-0.25", "tilt-0.5", "tilt-1"]
 rng = np.random.default_rng(3)
@@ -100,9 +125,30 @@ for fs in SETS:
         e = dict(start=gam_at(r, keff), final=float(fin), stage3=gt, settle_queries=settle,
                  recall_late=float(np.mean(rec[half:])), rows_late=float(np.mean(rows[half:])), rows_today=b,
                  extra_rows_per_query=extra_rows / len(order))
+        # D2: N sampled queries read on to a deep reference dial (the curve's 0.99 gamma at k_eff + DREF); each one's
+        # proxy recall at any gamma = 1 - (true items the deeper read adds) / k; gamma = the least whose mean proxy
+        # recall reaches the target plus the proxy's bias measured unfiltered (training queries, at their gamma)
+        gref = gam_at(0.99, keff) + DREF
+        RG, RR = grid_mats(gq, fq, rq, k)
+        ref = np.array([at(gq[i], fq[i], rq[i], gref, k) for i in range(nq)])     # recall, rows at the reference dial
+        for Nd in (50, 100, 200):
+            outs = []
+            for d in range(5):
+                idx = rng.choice(nq, Nd, replace=False)
+                proxy = 1 - (ref[idx, 0][:, None] - RG[idx])               # per sampled query and grid gamma
+                ok = np.flatnonzero((proxy.mean(0) >= r + bias[r] - 1e-12) & (GRID <= gref))
+                j = ok[0] if len(ok) else int(np.searchsorted(GRID, gref))
+                j = min(j, len(GRID) - 1)
+                outs.append(dict(gamma=float(GRID[j]), recall=float(RG[:, j].mean()), rows=float(RR[:, j].mean()), ref_rows=float(ref[idx, 1].mean())))
+            e[f"d2_{Nd}"] = dict(gamma=float(np.mean([o["gamma"] for o in outs])), recall=float(np.mean([o["recall"] for o in outs])),
+                                 worst=float(min(o["recall"] for o in outs)), rows=float(np.mean([o["rows"] for o in outs])),
+                                 ref_rows=float(np.mean([o["ref_rows"] for o in outs])))
         row[str(r)] = e
+        d2 = e["d2_200"]
         log(f"{fs:<10} {r}: gamma {e['start']:.2f} -> {fin:.2f} (stage 3 {gt:.2f}) settled after {settle} | late recall {e['recall_late']:.3f} "
-            f"rows/today {e['rows_late'] / b:.2f} | extra rows a query {e['extra_rows_per_query']:.0f} ({e['extra_rows_per_query'] / b:.3f} of today's)")
+            f"rows/today {e['rows_late'] / b:.2f} | extra rows a query {e['extra_rows_per_query']:.0f} ({e['extra_rows_per_query'] / b:.3f} of today's)"
+            f" || D2 200: gamma {d2['gamma']:.2f} recall {d2['recall']:.3f} (worst {d2['worst']:.3f}) rows/today {d2['rows'] / b:.2f}, a sampled query reads "
+            f"{d2['ref_rows'] / b:.1f} times today's; D2 50: {e['d2_50']['recall']:.3f} (worst {e['d2_50']['worst']:.3f}) {e['d2_50']['rows'] / b:.2f}")
     res["sets"][fs] = row
 json.dump(res, open(f"{HERE}/out/dloop_{name}_{kind}.json", "w"), indent=1)
 log("written")

@@ -51,7 +51,8 @@ for f in ("tilt-0.25", "tilt-0.5", "tilt-1"):
     vis_fixed[f] = v[perm]
 SETS = ["none", "random-25", "random-1", "region-25", "region-1", "cap-1", "top-25", "bottom-25", "tilt-0.25", "tilt-0.5", "tilt-1"]
 KAP = lambda keff: max(1.0, min(KAPPA0, KAPPA0 * 10 / keff))
-CAP_READS, ZCAP = 600, 9.0
+CAP_READS, ZCAP = 400, 7.0
+NCAND = 64         # the local shift is computed for the unread clusters of least global zeta only (the next read is among them)
 LAM = 50.0          # shrinkage of the local shift: rows' worth of the global estimate
 NB = 8              # read clusters of most similar centroid for the local shift
 
@@ -96,6 +97,7 @@ def run(s, vmask, truth_k, k, keff, mu, sd, rs):
         rec = dict(found=[], rows=[], minz=[], E=[], work=[])
         found = rows = 0
         lo0, hi0 = (mu - 10 * sd)[live].min(), (mu + 10 * sd)[live].max()
+        tau_prev = -np.inf
         for step in range(CAP_READS + 1):
             # the moments and shifts
             Nz = zn.sum()
@@ -105,11 +107,14 @@ def run(s, vmask, truth_k, k, keff, mu, sd, rs):
             else:
                 dg, rg = 0.0, 1.0
             U = np.flatnonzero(unread)
-            if shift == "glob" or Nz < 2:
-                dU, rU = np.full(len(U), dg), np.full(len(U), rg)
-            else:
+            dU, rU = np.full(len(U), dg), np.full(len(U), rg)
+            if shift == "loc" and Nz >= 2 and len(U):
+                # candidates: least zeta under the global shift (tau from the last step)
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    zg = (tau_prev - mu[U] - dg * sd[U]) / (rg * sd[U])
+                ci = np.argsort(np.where(np.isfinite(zg), zg, -np.inf))[:NCAND] if len(U) > NCAND else np.arange(len(U))
                 R = np.flatnonzero(zn > 0)
-                S = SIM[np.ix_(U, R)]
+                S = SIM[np.ix_(U[ci], R)]
                 if S.shape[1] > NB:
                     idx = np.argpartition(-S, NB - 1, axis=1)[:, :NB]
                     S = np.take_along_axis(S, idx, 1); RR = R[idx]
@@ -119,14 +124,16 @@ def run(s, vmask, truth_k, k, keff, mu, sd, rs):
                 m1 = (w * (zs[RR] / zn[RR])).sum(1)
                 m2 = (w * (zss[RR] / zn[RR])).sum(1)
                 W = w.sum(1)
-                dU = (m1 + LAM * dg) / (W + LAM)
+                dl = (m1 + LAM * dg) / (W + LAM)
                 e2 = (m2 + LAM * (rg * rg + dg * dg)) / (W + LAM)
-                rU = np.maximum(np.sqrt(np.maximum(e2 - dU * dU, 0.0)), 0.05)
+                dU[ci] = dl
+                rU[ci] = np.maximum(np.sqrt(np.maximum(e2 - dl * dl, 0.0)), 0.05)
             kth = top[0]
             # tau-hat: read first-priced clusters exact, unread first-priced modelled
             um = Mset[U]
             tau = tau_solve(read_m, mu[U[um]] + dU[um] * sd[U[um]], rU[um] * sd[U[um]], nv[U[um]].astype(float), kappa * k, lo0, hi0)
             tau = max(tau, kth)
+            tau_prev = tau
             if len(U):
                 with np.errstate(divide="ignore", invalid="ignore"):
                     zeta = (tau - mu[U] - dU * sd[U]) / (rU * sd[U])
