@@ -48,6 +48,9 @@ fn info_dict<'py>(py: Python<'py>, i: &AdaptiveInfo) -> PyResult<Bound<'py, pyo3
     }
     d.set_item("rekeys", i.rekeys)?;
     d.set_item("batched", i.batched)?;
+    // the clusters read (in order) and, for today's k-NN, those read straight into the direct batch
+    d.set_item("read", i.read.clone())?;
+    d.set_item("batch", i.batch.clone())?;
     // k-NN's index-path clusters whose survivors' gate decided, and those read through the randomised levels
     d.set_item("gated", i.gated)?;
     d.set_item("rand", i.rand)?;
@@ -237,20 +240,22 @@ impl Index {
         t.map_or(Ok(()), threshold_ok).map_err(PyValueError::new_err)?;
         let (ix, plan, vis) = (&self.ix, self.plan, self.vis.as_ref());
         let tm = std::time::Instant::now();
-        let (i, st) = py.detach(|| self.pool.install(|| match t {
+        let (i, st, ents) = py.detach(|| self.pool.install(|| match t {
             Some(t) => {
                 let (r, i) = ad.threshold(ix, q, t, vis, psi, plan);
-                (i, r.st)
+                (i, r.st, Vec::new())
             }
             None => {
                 let (r, i) = ad.knn(ix, q, k, vis, psi, plan);
-                (i, r.st)
+                (i, r.st, r.ents)
             }
         }));
         let ms = tm.elapsed().as_secs_f64() * 1e3;
         let d = info_dict(py, &i)?;
         if t.is_none() {
             d.set_item("past_det", st.enter.get(ix.meta.ndl()).copied().unwrap_or(0))?;
+            // the k-NN answer (as `knn_approx` returns it)
+            d.set_item("ids", ids(py, &ents, k))?;
         }
         d.set_item("touched", st.touched)?;
         d.set_item("full_reads", st.full_reads)?;
@@ -600,6 +605,16 @@ impl Index {
         let (mu, sg) = py.detach(|| self.pool.install(|| ad.centre_spreads(&self.ix, q)));
         let nc: Vec<i64> = self.ix.cl.iter().map(|c| (c.r1 - c.r0) as i64).collect();
         Ok((PyArray1::from_vec(py, mu), PyArray1::from_vec(py, sg), PyArray1::from_vec(py, nc)))
+    }
+
+    /// Read-only export for offline studies: for the query `q`, every cluster's cheap spread rad_c sqrt(q' C q / tr C)
+    /// (`Adaptive::stream_spreads`: the k-NN stream's and the one-price screen's stand-in for sigma_c), on
+    /// `centre_stats`' scale; length K.
+    fn stream_spreads<'py>(&self, py: Python<'py>, q: PyReadonlyArray1<'py, f32>) -> PyResult<Bound<'py, PyArray1<f64>>> {
+        let q = q.as_slice()?;
+        let ad = self.adaptive_args(q, None, 0.0)?;
+        let v = py.detach(|| self.pool.install(|| ad.stream_spreads(&self.ix, q)));
+        Ok(PyArray1::from_vec(py, v))
     }
 
     /// Read-only export: the cluster of every entity id (length `n`; -1 for an id no row holds).
