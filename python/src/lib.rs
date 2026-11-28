@@ -407,9 +407,6 @@ impl Index {
             None => None,
         };
         let ks = ks.unwrap_or_else(|| liminal::v2::oneprice::CURVE_KS.to_vec());
-        if ks.iter().all(|&x| x == k) {
-            return Err(PyValueError::new_err("ks needs at least one k besides k: the stop runs only by a calibration across k"));
-        }
         let kt = ks.iter().copied().chain([k]).max().unwrap_or(k);
         let tr: Option<Vec<Vec<u32>>> = truth.map(|t| t.as_array().rows().into_iter().map(|r| r.iter().take(kt).map(|&e| e as u32).collect()).collect());
         if let Some(t) = &tr {
@@ -702,11 +699,19 @@ impl Index {
     }
 }
 
-/// The one-price calibration stored under `name` in the index directory `dir`, if there is one.
+/// The one-price calibration stored under `name` in the index directory `dir`, if there is one. One that will never
+/// be used (`Calibration::usable`: an old file, no curve across k, one stored k, too few queries) is loaded with a
+/// warning on stderr, as the open's other messages.
 fn load_cal(dir: &str, name: &str) -> Result<Option<liminal::v2::oneprice::Calibration>, String> {
     let path = std::path::Path::new(dir).join(liminal::v2::oneprice::cal_file(name));
     match std::fs::read_to_string(&path) {
-        Ok(s) => liminal::v2::oneprice::Calibration::from_json(&s).map(Some).map_err(|e| format!("{}: {e}", path.display())),
+        Ok(s) => {
+            let cal = liminal::v2::oneprice::Calibration::from_json(&s).map_err(|e| format!("{}: {e}", path.display()))?;
+            if let Err(why) = cal.usable() {
+                eprintln!("[oneprice] warning: {} will never be used ({why}); approximate k-NN keeps today's stop", path.display());
+            }
+            Ok(Some(cal))
+        }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(format!("{}: {e}", path.display())),
     }
@@ -734,6 +739,7 @@ fn cal_dict<'py>(py: Python<'py>, cal: &liminal::v2::oneprice::Calibration, name
     // where the calibration's time went (phase, seconds or reader passes), when it was just made
     d.set_item("timing", cal.timing.clone())?;
     d.set_item("refined", cal.refined)?;
+    // the check approximate k-NN makes before any k (`Calibration::usable`)
     d.set_item("usable", cal.usable().is_ok())?;
     d.set_item("unusable_because", cal.usable().err())?;
     Ok(d)

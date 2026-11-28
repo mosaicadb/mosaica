@@ -396,6 +396,9 @@ impl Calibration {
                 curve.push(p);
             }
             curve.sort_by_key(|p| p.k);
+            if let Some(w) = curve.windows(2).find(|w| w[0].k == w[1].k) {
+                return Err(format!("the curve holds k {} twice", w[0].k));
+            }
         }
         Ok(Calibration { targets, rules, psi_today, source: v["source"].as_str().unwrap_or("").into(), queries: v["queries"].as_u64().unwrap_or(0) as usize,
                          k: v["k"].as_u64().unwrap_or(0) as usize,
@@ -421,8 +424,11 @@ impl Calibration {
         Ok((g, OnePrice { kappa: self.kappa_at(k), width_psi: w, width_slope: 0.0, width_offset: 0.0, ..self.op_for(dial) }))
     }
 
-    /// The k a calibration across k covers, first and last (None: a calibration of one k).
+    /// The k a calibration across k covers, first and last (None: fewer than two stored k, a calibration of one k).
     pub fn k_range(&self) -> Option<(usize, usize)> {
+        if self.curve.len() < 2 {
+            return None;
+        }
         Some((self.curve.first()?.k, self.curve.last()?.k))
     }
 
@@ -472,30 +478,30 @@ impl Calibration {
         self.dial_rule(recall).map(|x| (x.0, x.1))
     }
 
-    /// Whether the stop may run by this calibration: at least `MIN_QUERIES` example queries and a target; else why not.
+    /// Whether the stop may run by this calibration at some k: at least `MIN_QUERIES` example queries, a target, and
+    /// a curve across k ("no k stored" for a file written before calibrations stored their k; "no k range" for a
+    /// calibration of one k, never used); else why not.
     pub fn usable(&self) -> Result<(), &'static str> {
         if self.targets.is_empty() || self.op.is_none() {
             Err("empty calibration")
         } else if self.queries < MIN_QUERIES {
             Err("too few queries")
+        } else if self.k == 0 {
+            Err("no k stored")
+        } else if self.k_range().is_none() {
+            Err("no k range")
         } else {
             Ok(())
         }
     }
 
-    /// `usable` for a query at k = `kk`: the calibration is one across k (a calibration of one k is never used: "no k
-    /// range"; "no k stored" for a file written before its k was) and `kk` lies from its first stored k to its last
-    /// ("k out of range" outside: only that range was validated).
+    /// `usable` for a query at k = `kk`: `kk` lies from the first stored k to the last ("k out of range" outside: only
+    /// that range was validated).
     pub fn usable_at(&self, kk: usize) -> Result<(), &'static str> {
         self.usable()?;
-        if self.k == 0 {
-            Err("no k stored")
-        } else {
-            match self.k_range() {
-                None => Err("no k range"),
-                Some((lo, hi)) if kk >= lo && kk <= hi => Ok(()),
-                Some(_) => Err("k out of range"),
-            }
+        match self.k_range() {
+            Some((lo, hi)) if kk >= lo && kk <= hi => Ok(()),
+            _ => Err("k out of range"),
         }
     }
 
@@ -647,6 +653,26 @@ mod tests {
         let (g, op) = d.op_at(2.5, 40.0).unwrap();
         assert_eq!((g, op.width_psi), d.dial_at(2.5, 40.0).unwrap());
         assert_eq!((op.kappa, op.m, op.f, op.width_slope), (4.0, 8, 1.0, 0.0));
+    }
+
+    /// A curve of one stored k is a calibration of one k: no k range, never used; a curve holding a k twice is refused.
+    #[test]
+    fn a_one_point_curve_is_unusable_and_a_duplicate_k_refused() {
+        let c = Calibration { targets: vec![(0.9, 2.0, 16.0, 1.0), (0.95, 3.0, 16.0, 2.0)], rules: vec![(8, 1.0, 1.0, 1.0); 2], psi_today: vec![4.0, 5.0],
+                              source: "x".into(), queries: MIN_QUERIES, k: 10, warning: None, op: Some(OnePrice::default()), refined: true,
+                              curve: vec![KPoint { k: 10, gammas: vec![2.0, 3.0], psi_today: vec![4.0, 5.0] }], timing: Vec::new() };
+        let d = Calibration::from_json(&c.to_json()).unwrap();
+        assert_eq!(d.curve.len(), 1);
+        assert_eq!(d.k_range(), None);
+        assert_eq!(d.usable(), Err("no k range"));
+        assert_eq!(d.usable_at(10), Err("no k range"));
+        assert_eq!(d.dial_at(2.0, 10.0), Err("no k range"));
+        let mut two = c.clone();
+        two.curve.push(KPoint { k: 30, gammas: vec![1.5, 2.5], psi_today: vec![3.0, 4.0] });
+        assert_eq!(Calibration::from_json(&two.to_json()).unwrap().usable(), Ok(()));
+        two.curve[1].k = 10;
+        let e = Calibration::from_json(&two.to_json()).unwrap_err();
+        assert!(e.contains("k 10 twice"), "{e}");
     }
 
     /// The dispersion of a visible set over the clusters: 0 when every cluster holds exactly its share, about 1 for a

@@ -2202,6 +2202,8 @@ impl Adaptive {
             let g = if refine { self.refine_gamma(ix, qs, &all_ids, exclude, kk, r, g, &op, false, threads) } else { g };
             timing.push((format!("k {kk} refine {r}"), t.s()));
             timing.push((format!("k {kk} refine {r} passes"), cal_passes() - p0));
+            // kept rising with the target, as at every other k (the dial's place among the targets is one at every k)
+            let g = cal.targets.last().map_or(g, |t: &(f64, f64, f64, f64)| t.1.max(g));
             cal.targets.push((r, g, op.kappa, rows));
             cal.rules.push((op.m, op.f, sig, us));
         }
@@ -2300,6 +2302,9 @@ impl Adaptive {
         ks.dedup();
         if ks[0] == 0 {
             return Err("every k of a calibration across k is at least 1".into());
+        }
+        if ks.len() < 2 {
+            return Err("ks needs at least one k besides k: the stop runs only by a calibration across k".into());
         }
         let kmax = *ks.last().unwrap();
         let k = ix.k();
