@@ -49,8 +49,8 @@ for name, kind in RUNS:
         continue
     R = json.load(open(p))
     out += [f"## {name} {kind}: visible sets", "",
-            "| set @ k | target | today@set: psi, rows | stage 1 | k only | k_eff glob, grow 0 | k_eff glob, grow 2 | **k_eff glob, kappa scaled (reader)** | k_eff local | d2c glob | d2p glob | d2x glob | d3, 200 (worst) | d3, 500 | stage 3 (bound) | today unf psi |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+            "| set @ k | target | today@set: psi, rows | stage 1 | k only | k_eff glob, grow 0 | k_eff glob, grow 2 | **k_eff glob, kappa scaled (reader)** | reader with its guard (share handed to today's stop) | k_eff local | d2c glob | d2p glob | d2x glob | d3, 200 (worst) | d3, 500 | stage 3 (bound) | today unf psi |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for key, row in R["sets"].items():
         for tg in TARGETS:
             e = row["targets"][str(tg)]
@@ -58,10 +58,12 @@ for name, kind in RUNS:
             b = ts["rows"] if ts else None
             d3 = e.get("d3_200")
             out.append(f"| {key} | {tg} | " + (f"{ts['psi']:.2f}, {ts['rows']:,.0f}" if ts else "–") + " | "
-                       + " | ".join(cell(e.get(a), b, tg) for a in ("stage1", "k_only", "keff_glob_g0", "keff_glob_g2", "keff_glob_gk", "keff_loc_g2", "d2c_glob", "d2p_glob", "d2x_glob"))
+                       + " | ".join(cell(e.get(a), b, tg) for a in ("stage1", "k_only", "keff_glob_g0", "keff_glob_g2", "keff_glob_gk"))
+                       + (f" | {cell(e['guard'], b, tg)} [{e['guard']['handed']:.2f}]" if 'guard' in e else ' | –') + ' | '
+                       + " | ".join(cell(e.get(a), b, tg) for a in ("keff_loc_g2", "d2c_glob", "d2p_glob", "d2x_glob"))
                        + f" | {cell(d3, b, tg)} [{d3['worst']:.3f}] | {cell(e.get('d3_500'), b, tg)} | {cell(e.get('stage3'), b, tg)} | {unf(e.get('today_unf'), b)} |")
         out.append(f"| {key} | | share local p10/50/90 {row['share_loc']['10']:.2f} / {row['share_loc']['50']:.2f} / {row['share_loc']['90']:.2f}; no root grow 0 / 2: "
-                   f"{row['noroot']['grow0']:.2f} / {row['noroot']['grow2']:.2f}; visible {row['nvis']:,} | | | | | | | | | | | | | |")
+                   f"{row['noroot']['grow0']:.2f} / {row['noroot']['grow2']:.2f}; visible {row['nvis']:,} | | | | | | | | | | | | | | |")
     out.append("")
 for name, kind in RUNS:
     p = f"{HERE}/out/tilt_{name}_{kind}.json"
