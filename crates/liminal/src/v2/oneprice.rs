@@ -444,12 +444,9 @@ impl Calibration {
         if !(k >= lo as f64 && k <= hi as f64) {
             return Err("k out of range");
         }
-        let own = self.curve.iter().find(|p| p.k == self.k).ok_or("no k range")?;
+        let own = self.curve.iter().find(|p| p.k == self.k && !p.gammas.is_empty()).ok_or("no k range")?;
         let g = &own.gammas;
         let n = g.len();
-        if n == 0 {
-            return Err("empty calibration");
-        }
         let (i, t, off) = if dial <= g[0] {
             (0, 0.0, dial - g[0])
         } else if dial >= g[n - 1] {
@@ -474,16 +471,14 @@ impl Calibration {
     }
 
     /// Whether the stop may run by this calibration at some k: at least `MIN_QUERIES` example queries, a target, and
-    /// a curve across k ("no k stored" for a file written before calibrations stored their k; "no k range" for a
-    /// calibration of one k, never used); else why not.
+    /// a curve across k ("no k range": a calibration of one k, or a file written before calibrations stored their k;
+    /// never used); else why not.
     pub fn usable(&self) -> Result<(), &'static str> {
         if self.targets.is_empty() || self.op.is_none() {
             Err("empty calibration")
         } else if self.queries < MIN_QUERIES {
             Err("too few queries")
-        } else if self.k == 0 {
-            Err("no k stored")
-        } else if self.k_range().is_none() {
+        } else if self.k == 0 || self.k_range().is_none() {
             Err("no k range")
         } else {
             Ok(())

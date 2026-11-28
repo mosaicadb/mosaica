@@ -61,9 +61,9 @@ fn info_dict<'py>(py: Python<'py>, i: &AdaptiveInfo) -> PyResult<Bound<'py, pyo3
     d.set_item("cut", i.cut)?;
     d.set_item("tau_cyc", i.tau_cyc)?;
     d.set_item("query_cyc", i.query_cyc)?;
-    // approximate k-NN: why today's stop answered instead of the one-price stop ("" when the stop ran): "no calibration",
-    // "too few queries", "empty calibration", "visible set", "switched off", "no k range", "no k stored", "k out of range",
-    // "visible set clustered", "visible set sparse", "visible rows skewed"
+    // approximate k-NN: why today's stop answered instead of the one-price stop ("" when the stop ran; `AdaptiveInfo::
+    // fallback`): "switched off", "no calibration", "empty calibration", "too few queries", "no k range", "visible set
+    // clustered", "visible set sparse", "k out of range", "visible rows skewed"
     d.set_item("fallback", i.fallback)?;
     // the one-price stop: the gamma it read with and the k it was read at (a calibration across k reads it off its curve)
     d.set_item("gamma", i.gamma)?;

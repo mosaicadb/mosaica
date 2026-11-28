@@ -79,7 +79,7 @@ def sweep(Q, truth, nvis, k, setvis=None, exclude=None):
             out["sigmas"][j, qi] = e["spreads"]
             out["touched"][j, qi] = e["touched"]
             paths[e["path"]] = paths.get(e["path"], 0) + 1
-            assert e["fallback"] in ("switched off", "visible set"), e["fallback"]
+            assert e["fallback"] in ("switched off", "no calibration"), e["fallback"]
     return out, paths
 
 

@@ -971,14 +971,13 @@ pub struct AdaptiveInfo {
     pub tau_cyc: u64,
     pub query_cyc: u64,
     /// approximate k-NN only: why today's stop answered rather than the one-price stop ("" when the stop ran, or for an
-    /// exact query): "no calibration", "too few queries" (fewer than `oneprice::MIN_QUERIES`), "empty calibration",
-    /// "visible set" (no calibration, under a visible set), "switched off" (`opts::ONE_PRICE_OFF`), "no k range" (a
-    /// calibration of one k: never used), "no k stored" (a file written before calibrations stored their k), "k out
-    /// of range" (k, or the effective k under a visible set, outside the calibration's stored k: only that range was
-    /// validated),
+    /// exact query), in the order `Adaptive::knn` checks: "switched off" (`opts::ONE_PRICE_OFF`), "no calibration",
+    /// "empty calibration" (no target), "too few queries" (fewer than `oneprice::MIN_QUERIES`), "no k range" (no curve
+    /// across k: a calibration of one k, or a file written before calibrations stored their k; never used),
     /// "visible set clustered" (`oneprice::VIS_DISP_MAX`), "visible set sparse" (fewer than `oneprice::VIS_ROWS_MIN`
-    /// visible rows a cluster holding one, on average), "visible rows skewed" (the stop's guard handed the query
-    /// back after its first cluster, `oneprice::GUARD_DELTA`; `gamma` is then today's psi it ran at)
+    /// visible rows a cluster holding one, on average), "k out of range" (k, or the effective k under a visible set,
+    /// outside the calibration's stored k: only that range was validated), "visible rows skewed" (the stop's guard
+    /// handed the query back after its first cluster, `oneprice::GUARD_DELTA`)
     pub fallback: &'static str,
     /// the one-price stop: the gamma it read with and the k that gamma is read at (the query's k, or the calibration's
     /// own k where the psi argument is used as it is)
@@ -1428,71 +1427,84 @@ impl Adaptive {
     /// `opts::ONE_PRICE_OFF` (for timing both on one index).
     pub fn knn(&self, ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, psi: f64, plan: Plan) -> (KnnOut2, AdaptiveInfo) {
         let o = opts::get();
-        let why = if !psi.is_finite() {
-            ""
-        } else if o & opts::ONE_PRICE_OFF != 0 {
-            "switched off"
-        } else if let Some(v) = vis {
-            // a calibration across k runs the stop under a visible set spread over the clusters as a random draw is, at
-            // the effective k = k N / N_vis (its gamma and width read off the curve there)
-            match self.cal.as_ref().map(|c| (c, c.usable())) {
-                None => "visible set",
-                Some((_, Err(e))) => e,
-                Some((c, Ok(()))) if c.curve.is_empty() => "no k range",
-                Some((c, Ok(()))) => {
-                    let n: Vec<usize> = ix.cl.iter().map(|x| x.r1 - x.r0).collect();
-                    let cnt: Vec<usize> = v.cl_cnt.iter().map(|&x| x as usize).collect();
-                    let (nvis, disp) = super::oneprice::dispersion(&n, &cnt);
-                    let keff = kk as f64 * n.iter().sum::<usize>() as f64 / nvis.max(1) as f64;
-                    let held = cnt.iter().filter(|&&x| x > 0).count().max(1);
-                    if disp > super::oneprice::VIS_DISP_MAX {
-                        "visible set clustered"
-                    } else if (nvis as f64) < self.vis_rows_min * held as f64 {
-                        "visible set sparse"
-                    } else {
-                        match c.op_at(psi, keff) {
-                            Ok((g, op)) => {
-                                let (out, mut info) = self.knn_oneprice(ix, q, kk, g, plan, o & opts::MEASURE_PRICED != 0, &op, vis);
-                                (info.gamma, info.k_eff) = (g, keff);
-                                if info.path != "skewed" {
-                                    return (out, info);
-                                }
-                                // the guard handed the query back: today's stop at the psi the calibration found for the
-                                // same target at this k (its width there), the guard's reads counted in
-                                let w = c.op_at(psi, kk as f64).map_or(psi, |x| x.1.width_psi);
-                                let mode = if o & opts::MEASURE_SHARE != 0 { Pricing::Shared } else if o & opts::MEASURE_PRICED != 0 { Pricing::Priced } else { Pricing::Today };
-                                let (mut out2, mut info2) = self.knn_by(ix, q, kk, vis, w, plan, mode);
-                                out2.st.touched += out.st.touched;
-                                out2.st.full_reads += out.st.full_reads;
-                                out2.st.cyc[P_QUERY] += out.st.cyc[P_QUERY];
-                                info2.cost += info.cost + info.direct_cost + info.sigma_cost;
-                                (info2.fallback, info2.gamma, info2.k_eff) = ("visible rows skewed", w, keff);
-                                return (out2, info2);
-                            }
-                            Err(e) => e,
-                        }
-                    }
+        if !psi.is_finite() {
+            return self.today(ix, q, kk, vis, psi, plan, o, "");
+        }
+        let (g, op, keff) = match self.oneprice_route(ix, kk, vis, psi, o) {
+            Ok(x) => x,
+            Err(why) => return self.today(ix, q, kk, vis, psi, plan, o, why),
+        };
+        let (out, mut info, handed_back) = self.knn_oneprice(ix, q, kk, g, plan, o & opts::MEASURE_PRICED != 0, &op, vis);
+        (info.gamma, info.k_eff) = (g, keff);
+        if !handed_back {
+            return (out, info);
+        }
+        // the guard handed the query back: today's stop at the psi the calibration found for the same target at this k
+        // (its level width there), the guard's reads counted in
+        let (w, why) = match self.cal.as_ref().map(|c| c.op_at(psi, kk as f64)) {
+            Some(Ok((_, t))) => (t.width_psi, "visible rows skewed"),
+            // k itself below the stored k (only its effective k inside): no psi of today's is stored for it
+            Some(Err(e)) => (PSI, e),
+            None => (PSI, "no calibration"),
+        };
+        let (mut out2, mut info2) = self.today(ix, q, kk, vis, w, plan, o, why);
+        out2.st.touched += out.st.touched;
+        out2.st.full_reads += out.st.full_reads;
+        out2.st.cyc[P_QUERY] += out.st.cyc[P_QUERY];
+        info2.cost += info.direct_cost + info.sigma_cost;
+        (info2.gamma, info2.k_eff) = (w, keff);
+        (out2, info2)
+    }
+
+    /// Whether approximate k-NN at k = `kk` (finite `psi`) runs the one-price stop, checked in this order: the runtime
+    /// switch `opts::ONE_PRICE_OFF` ("switched off"), a calibration ("no calibration"), its `Calibration::usable`, the
+    /// effective k (k itself, or under a visible set k N / N_vis once the set is spread as a random draw, "visible set
+    /// clustered" past `oneprice::VIS_DISP_MAX`, and not sparse, "visible set sparse" under `vis_rows_min` visible rows
+    /// a cluster holding one), then the settings there (`Calibration::op_at`: "k out of range" outside the stored k).
+    /// Returns (gamma, settings, effective k), or why not.
+    fn oneprice_route(&self, ix: &Index2, kk: usize, vis: Option<&Vis2>, psi: f64, o: u64)
+                      -> Result<(f64, super::oneprice::OnePrice, f64), &'static str> {
+        if o & opts::ONE_PRICE_OFF != 0 {
+            return Err("switched off");
+        }
+        let c = self.cal.as_ref().ok_or("no calibration")?;
+        c.usable()?;
+        let keff = match vis {
+            None => kk as f64,
+            Some(v) => {
+                let n: Vec<usize> = ix.cl.iter().map(|x| x.r1 - x.r0).collect();
+                let cnt: Vec<usize> = v.cl_cnt.iter().map(|&x| x as usize).collect();
+                let (nvis, disp) = super::oneprice::dispersion(&n, &cnt);
+                let held = cnt.iter().filter(|&&x| x > 0).count().max(1);
+                if disp > super::oneprice::VIS_DISP_MAX {
+                    return Err("visible set clustered");
                 }
-            }
-        } else {
-            match &self.cal {
-                None => "no calibration",
-                Some(c) => match c.usable() {
-                    // the gamma and level width read off the curve at this k
-                    Ok(()) => match c.op_at(psi, kk as f64) {
-                        Ok((g, op)) => {
-                            let (out, mut info) = self.knn_oneprice(ix, q, kk, g, plan, o & opts::MEASURE_PRICED != 0, &op, None);
-                            (info.gamma, info.k_eff) = (g, kk as f64);
-                            return (out, info);
-                        }
-                        Err(e) => e,
-                    },
-                    Err(e) => e,
-                },
+                if (nvis as f64) < self.vis_rows_min * held as f64 {
+                    return Err("visible set sparse");
+                }
+                kk as f64 * n.iter().sum::<usize>() as f64 / nvis.max(1) as f64
             }
         };
-        let mode = if o & opts::MEASURE_SHARE != 0 { Pricing::Shared } else if o & opts::MEASURE_PRICED != 0 { Pricing::Priced } else { Pricing::Today };
-        let (out, mut info) = self.knn_by(ix, q, kk, vis, psi, plan, mode);
+        let (g, op) = c.op_at(psi, keff)?;
+        Ok((g, op, keff))
+    }
+
+    /// The constants today's stop prices its paths with under the runtime switches `o` (`opts::MEASURE_SHARE`,
+    /// `opts::MEASURE_PRICED`).
+    fn pricing(o: u64) -> Pricing {
+        if o & opts::MEASURE_SHARE != 0 {
+            Pricing::Shared
+        } else if o & opts::MEASURE_PRICED != 0 {
+            Pricing::Priced
+        } else {
+            Pricing::Today
+        }
+    }
+
+    /// Today's stop at `psi` (`knn_by`, priced as the switches `o` say), its info saying why it answered (`fallback`).
+    #[allow(clippy::too_many_arguments)]
+    fn today(&self, ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, psi: f64, plan: Plan, o: u64, why: &'static str) -> (KnnOut2, AdaptiveInfo) {
+        let (out, mut info) = self.knn_by(ix, q, kk, vis, psi, plan, Self::pricing(o));
         info.fallback = why;
         (out, info)
     }
@@ -1830,10 +1842,11 @@ impl Adaptive {
     /// larger reads more. Under a visible set `vis` (n_c in tau-hat a cluster's visible rows, clusters holding none
     /// never priced or read, the top-up counting visible rows) its first cluster is read directly and its visible
     /// rows' mean z (`info.delta`) taken; below `oneprice::GUARD_DELTA` over at least `GUARD_ROWS` rows it stops
-    /// there, returning no items and path "skewed" (`knn` then hands the query to today's stop).
+    /// there, returning no items, path "skewed" and the flag (the third value) true: `knn` then hands the query to
+    /// today's stop.
     #[allow(clippy::too_many_arguments)]
     pub fn knn_oneprice(&self, ix: &Index2, q: &[f32], kk: usize, gamma: f64, plan: Plan, priced: bool, op: &super::oneprice::OnePrice,
-                        vis: Option<&Vis2>) -> (KnnOut2, AdaptiveInfo) {
+                        vis: Option<&Vis2>) -> (KnnOut2, AdaptiveInfo, bool) {
         assert!(kk > 0, "approximate k-NN needs k of at least 1");
         assert!(gamma.is_finite(), "the one-price dial gamma is a finite number, not {gamma}");
         let tm = Timer::new();
@@ -1849,7 +1862,7 @@ impl Adaptive {
         let nall: usize = (0..k).map(nv_of).sum();
         if nall == 0 {
             info.path = "empty";
-            return (out(Vec::new(), Stats::new(nl)), info);
+            return (out(Vec::new(), Stats::new(nl)), info, false);
         }
         let pr = prep2(ix, q);
         let mut st = Stats::new(nl);
@@ -1857,7 +1870,7 @@ impl Adaptive {
             info.path = "scan";
             st.full_reads += nall as u64;
             st.touched += nall as u64;
-            return (out(scan_knn(ix, &pr.q16, &pr.q32, pr.qn, kk, vis), st), info);
+            return (out(scan_knn(ix, &pr.q16, &pr.q32, pr.qn, kk, vis), st), info, false);
         }
         let mut pr = pr.unit();
         let wpsi = op.width(gamma);
@@ -1923,7 +1936,7 @@ impl Adaptive {
             let direct = m.direct(nv, rows);
             // under a visible set, the guard (`oneprice::GUARD_ROWS`, `GUARD_DELTA`): the first cluster read directly, its
             // visible rows' mean z; far below 0, the visible rows sit low in their clusters and the query is handed back
-            // (path "skewed"; `knn` then runs today's stop)
+            // (`knn` then runs today's stop)
             if vis.is_some() && i == 0 {
                 let sg = pri.iter().find(|x| x.0 == ci).map_or(0.0, |x| x.1);
                 info.read.push(ci as u32);
@@ -1937,7 +1950,7 @@ impl Adaptive {
                 if zn >= super::oneprice::GUARD_ROWS && info.delta < super::oneprice::GUARD_DELTA {
                     info.path = "skewed";
                     let (_, st) = rd.finish();
-                    return (out(Vec::new(), st), info);
+                    return (out(Vec::new(), st), info, true);
                 }
                 continue;
             }
@@ -1998,7 +2011,7 @@ impl Adaptive {
         info.cost = info.direct_cost + info.index_cost + info.sigma_cost;
         let (ents, st) = rd.finish();
         info.query_cyc = tick() - t0;
-        (out(ents.into_iter().map(|(v, e)| (pr.from_w(v), e)).collect(), st), info)
+        (out(ents.into_iter().map(|(v, e)| (pr.from_w(v), e)).collect(), st), info, false)
     }
 
     /// The calibration's own k `kk` (`calibrate`): for each rule of kappa in `oneprice::KAPPAS`, m in `MS` and f in
