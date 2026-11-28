@@ -1409,9 +1409,8 @@ impl Adaptive {
                     if disp > super::oneprice::VIS_DISP_MAX {
                         "visible set clustered"
                     } else {
-                        match c.dial_at(psi, keff) {
-                            Ok((g, w)) => {
-                                let op = super::oneprice::OnePrice { width_psi: w, width_slope: 0.0, width_offset: 0.0, ..c.op_for(psi) };
+                        match c.op_at(psi, keff) {
+                            Ok((g, op)) => {
                                 let (out, mut info) = self.knn_oneprice_vis(ix, q, kk, g, plan, o & opts::MEASURE_PRICED != 0, &op, vis, true);
                                 (info.gamma, info.k_eff) = (g, keff);
                                 return (out, info);
@@ -1432,9 +1431,8 @@ impl Adaptive {
                     }
                     // a calibration across k: the gamma and level width read off its curve at this k, the clusters
                     // priced first grown to 2 kappa k rows
-                    Ok(()) => match c.dial_at(psi, kk as f64) {
-                        Ok((g, w)) => {
-                            let op = super::oneprice::OnePrice { width_psi: w, width_slope: 0.0, width_offset: 0.0, ..c.op_for(psi) };
+                    Ok(()) => match c.op_at(psi, kk as f64) {
+                        Ok((g, op)) => {
                             let (out, mut info) = self.knn_oneprice_vis(ix, q, kk, g, plan, o & opts::MEASURE_PRICED != 0, &op, None, true);
                             (info.gamma, info.k_eff) = (g, kk as f64);
                             return (out, info);
@@ -2134,7 +2132,9 @@ impl Adaptive {
     }
 
     /// The one-price calibration across k: `calibrate` at the calibration's own k `kk` (rule, gammas, fitted width),
-    /// then at every other k of `ks` (`oneprice::CURVE_KS` by default), with that rule and the clusters priced first
+    /// then at every other k of `ks` (`oneprice::CURVE_KS` by default) and at the knee of the kappa scaling (kappa `kk`,
+    /// when inside the range), with that rule, its kappa scaled down past the own k (`Calibration::kappa_at`), and the
+    /// clusters priced first
     /// grown to 2 kappa k rows (`oneprice_plan_at`): per target, today's reader's psi delivering it at that k on these
     /// queries (the level width the stop reads with there) and the least gamma whose idealised recall reaches it, raised
     /// with `refine` until the reader at that width delivers it (`refine_gamma`), kept rising with the target. The
@@ -2168,6 +2168,13 @@ impl Adaptive {
         let mut cal = self.calibrate(ix, qs, Some(&all), kk, targets, source, refine, exclude, true)?;
         let base = cal.op.unwrap_or(self.op);
         let (_, _, kappa, _) = cal.targets[0];
+        // the knee of kappa_at (kappa k where kappa reaches 1) is stored too when inside the range: gamma bends there,
+        // and the curve read between 100 and 300 without it missed k = 200 by up to 0.019 on LAION (kappa 16)
+        let knee = (kappa * kk as f64).round() as usize;
+        if knee > ks[0] && knee < kmax && !ks.contains(&knee) {
+            ks.push(knee);
+            ks.sort_unstable();
+        }
         let (m, f, _, _) = cal.rules[0];
         let rule = OnePrice { kappa, m, f, ..base };
         let rtargets: Vec<f64> = cal.targets.iter().map(|t| t.0).collect();
@@ -2185,6 +2192,8 @@ impl Adaptive {
         }).collect();
         let mut curve = vec![KPoint { k: kk, gammas: cal.targets.iter().map(|t| t.1).collect(), psi_today: cal.psi_today.clone() }];
         for &kq in ks.iter().filter(|&&x| x != kk) {
+            // the own rule with kappa scaled past the own k (`Calibration::kappa_at`)
+            let rule = OnePrice { kappa: cal.kappa_at(kq as f64), ..rule };
             let ids: Vec<Vec<u32>> = all.iter().map(|r| r[..kq].to_vec()).collect();
             let per: Vec<super::oneprice::CalQuery> = pre.iter().zip(&rows_of).map(|((pr, qm, sig), cls)| {
                 let mut found = vec![0f64; k];

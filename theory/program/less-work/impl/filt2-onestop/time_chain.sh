@@ -7,7 +7,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 LW=$HERE/../bench/lw.py
 PY=/home/user/liminal-data/venv/filt2/bin/python
 W=/home/user/liminal-data/work/filt2
-while pgrep -f "queue2.sh newbuild|queue.sh synth" > /dev/null; do sleep 30; done
+while pgrep -f "queue2.sh |queue.sh " > /dev/null; do sleep 30; done
 declare -A GRID=([item]="3:5.75:0.25" [image]="1.75:4.5:0.25" [text]="2.25:5:0.25")
 for r in "$@"; do
   IFS=: read -r n kind k set <<< "$r"

@@ -41,27 +41,33 @@ def curve_gamma(gk, ks, k, how):
 
 
 res = dict(name=name, kind=kind, rule=dict(kappa=kappa, m=m, f=f), ks={})
-for grow in (0.0, 2.0):
+# g0: m clusters priced first (as built); g2: grown to 2 kappa k rows; gk: grown, and kappa scaled down past
+# k = 10 so that kappa k stays at its k = 10 value (kappa(k) = clamp(kappa 10 / k, 1, kappa))
+VARIANTS = [("g0", 0.0, False), ("g2", 2.0, False), ("gk", 2.0, True)]
+kap_of = lambda k, scale: max(1.0, min(kappa, kappa * 10 / k)) if scale else kappa
+for tag, grow, scale in VARIANTS:
     gam = {}
     Ptr, Pte = {}, {}
-    for k in KGRID:
+    # with kappa scaled, also its knee kappa 10 (where kappa reaches 1), stored by the calibration ("s7k")
+    knee = int(round(kappa * 10))
+    for k in sorted(set(KGRID) | ({knee} if scale else set())):
         Nct = rp.found_of(T2["train_deep"], k, ecl, K)
-        Pt = rp.plan(St["MU_train"], St["SD_train"], St["RS_train"], nc, k, kappa, m, f, grow)
+        Pt = rp.plan(St["MU_train"], St["SD_train"], St["RS_train"], nc, k, kap_of(k, scale), m, f, grow)
         gam[k] = {r: rp.calibrate(Pt["g"], Nct, k, r) for r in TARGETS}
-        log("grow", grow, "k", k, "gamma", {r: round(g, 3) for r, g in gam[k].items()}, "no root (train)", float(np.mean(~np.isfinite(Pt["tau"]))))
+        log(tag, "k", k, "gamma", {r: round(g, 3) for r, g in gam[k].items()}, "no root (train)", float(np.mean(~np.isfinite(Pt["tau"]))))
     for k in KGRID:
         Nc = rp.found_of(T2["test_deep"], k, ecl, K)
-        P = rp.plan(St["MU_test"], St["SD_test"], St["RS_test"], nc, k, kappa, m, f, grow)
+        P = rp.plan(St["MU_test"], St["SD_test"], St["RS_test"], nc, k, kap_of(k, scale), m, f, grow)
         row = res["ks"].setdefault(str(k), {})
         for r in TARGETS:
             e = row.setdefault(str(r), {})
-            g = f"g{grow:g}"
+            g = tag
             e[f"{g}_own"] = dict(gamma=gam[k][r], **rp.deliver(P, gam[k][r], Nc, k))
-            for sname, ks in STORED.items():
+            for sname, ks in list(STORED.items()) + ([("s7k", sorted(set(STORED["s7"]) | {knee}))] if scale else []):
                 for how in ("near", "lin", "quad"):
                     gg = curve_gamma({kk: gam[kk][r] for kk in ks}, ks, k, how)
                     e[f"{g}_{sname}_{how}"] = dict(gamma=gg, **rp.deliver(P, gg, Nc, k))
-            if grow == 0.0:
+            if tag == "g0":
                 gt = rp.calibrate(P["g"], Nc, k, r)          # the test queries' own gamma (a bound)
                 e["g0_test"] = dict(gamma=gt, **rp.deliver(P, gt, Nc, k))
                 for kap in (1.0, 4.0, 16.0):
@@ -75,11 +81,11 @@ for grow in (0.0, 2.0):
                     e["today_set"] = TD.at("none", k, TD.psi_for("none", k, r))
                     e["today_k10psi"] = TD.at("none", k, TD.psi_for("none", 10, r, "train"))
             o = e[f"{g}_own"]; s = e[f"{g}_s4_lin"]; ts = e.get("today_set")
-            log(f"grow {grow} k {k:<4} {r}: own g {o['gamma']:.2f} rec {o['recall']:.3f} rows {o['rows']:.0f} | s4 lin g {s['gamma']:.2f} "
+            log(f"{tag} k {k:<4} {r}: own g {o['gamma']:.2f} rec {o['recall']:.3f} rows {o['rows']:.0f} | s4 lin g {s['gamma']:.2f} "
                 f"rec {s['recall']:.3f} rows {s['rows']:.0f} | quad {e[f'{g}_s4_quad']['recall']:.3f} near {e[f'{g}_s4_near']['recall']:.3f} "
                 f"| s3 lin {e[f'{g}_s3_lin']['recall']:.3f} quad {e[f'{g}_s3_quad']['recall']:.3f}"
                 + (f" | today@set psi {ts['psi']:.2f} rows {ts['rows']:.0f}" if ts else ""))
-    res[f"gamma_g{grow:g}"] = {str(k): v for k, v in gam.items()}
+    res[f"gamma_{tag}"] = {str(k): v for k, v in gam.items()}
 os.makedirs(f"{HERE}/out", exist_ok=True)
 json.dump(res, open(f"{HERE}/out/kcurve_{name}_{kind}.json", "w"), indent=1)
 log("written")

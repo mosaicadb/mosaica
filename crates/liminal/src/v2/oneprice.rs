@@ -270,9 +270,10 @@ pub struct KPoint {
     pub psi_today: Vec<f64>,
 }
 
-/// The k a calibration across k stores by default: gamma is close to linear in log k between them (replayed on glove,
-/// LAION image and text: piecewise linear in log k through these delivers every held-out k from 1 to 1,000 within 0.01
-/// of the k's own gamma; through 1, 10, 100, 1,000 alone it missed by up to 0.016 on LAION image; `impl/filt2-onestop`).
+/// The k a calibration across k stores by default (with the knee of `Calibration::kappa_at`): gamma is close to linear
+/// in log k between them. Replayed on glove, LAION image and text (`impl/filt2-onestop`): piecewise linear in log k
+/// through these delivered every held-out k (2, 5, 20, 50, 200, 500) within 0.01 of its target; through 1, 10, 100,
+/// 1,000 alone it missed by up to 0.016 on LAION image, and without the knee by up to 0.019 at k = 200.
 pub const CURVE_KS: [usize; 7] = [1, 3, 10, 30, 100, 300, 1000];
 
 /// How far past its last stored k a calibration across k still answers, at the last k's gamma and width (gamma falls
@@ -383,6 +384,25 @@ impl Calibration {
         Ok(Calibration { targets, rules, psi_today, source: v["source"].as_str().unwrap_or("").into(), queries: v["queries"].as_u64().unwrap_or(0) as usize,
                          k: v["k"].as_u64().unwrap_or(0) as usize,
                          warning: v["warning"].as_str().map(|s| s.to_string()), op, refined: v["refined"].as_bool().unwrap_or(false), curve })
+    }
+
+    /// A calibration across k's kappa at (effective) k: its own kappa up to its own k, then scaled down so that
+    /// kappa k stays at its own k's value, but not below 1 (replayed: at k 200 to 1,000 LAION image read 1.04 to 1.27
+    /// times today's rows at the own kappa 16, 0.74 to 0.99 at kappa 1).
+    pub fn kappa_at(&self, k: f64) -> f64 {
+        let k0 = self.targets.first().map_or(16.0, |t| t.2);
+        if self.k == 0 || k <= self.k as f64 {
+            k0
+        } else {
+            (k0 * self.k as f64 / k).clamp(k0.min(1.0), k0)
+        }
+    }
+
+    /// The gamma and settings the stop reads with at (effective) k `k` for the dial `dial` (a gamma of the own k) under
+    /// a calibration across k: `dial_at`'s gamma and width, `kappa_at`'s kappa, the own rule's m and f.
+    pub fn op_at(&self, dial: f64, k: f64) -> Result<(f64, OnePrice), &'static str> {
+        let (g, w) = self.dial_at(dial, k)?;
+        Ok((g, OnePrice { kappa: self.kappa_at(k), width_psi: w, width_slope: 0.0, width_offset: 0.0, ..self.op_for(dial) }))
     }
 
     /// The k a calibration across k covers, first and last (None: a calibration of one k).
@@ -605,6 +625,11 @@ mod tests {
         assert_eq!(d.usable_at(3), Ok(()));
         assert_eq!(d.usable_at(105), Ok(()));
         assert_eq!(d.usable_at(106), Err("k out of range"));
+        // kappa: the own one (16) up to the own k, then kappa k held at 160, not below 1
+        assert_eq!((d.kappa_at(1.0), d.kappa_at(10.0), d.kappa_at(40.0), d.kappa_at(100.0), d.kappa_at(1000.0)), (16.0, 16.0, 4.0, 1.6, 1.0));
+        let (g, op) = d.op_at(2.5, 40.0).unwrap();
+        assert_eq!((g, op.width_psi), d.dial_at(2.5, 40.0).unwrap());
+        assert_eq!((op.kappa, op.m, op.f, op.width_slope), (4.0, 8, 1.0, 0.0));
     }
 
     /// The dispersion of a visible set over the clusters: 0 when every cluster holds exactly its share, about 1 for a

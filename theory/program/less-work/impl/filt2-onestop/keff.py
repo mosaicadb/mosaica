@@ -43,13 +43,21 @@ for grow in (0.0, 2.0):
         Nct = rp.found_of(T2["train_deep"], kk, ecl, K)
         curve[grow][kk] = {r: rp.calibrate(Pt["g"], Nct, kk, r) for r in TARGETS}
     log("curve grow", grow, {kk: round(v[0.9], 2) for kk, v in curve[grow].items()})
+# the curve with kappa scaled past k = 10 (kcurve.py "gk": kappa(k) = clamp(kappa 10 / k, 1, kappa)), grown; key "k"
+kap_of = lambda k: max(1.0, min(kappa, kappa * 10 / k))
+curve["k"] = {}
+for kk in sorted({1, 3, 10, 30, 100, 300, 1000, int(round(kappa * 10))}):   # with the knee, as the calibration stores
+    Pt = rp.plan(MUt, SDt, RSt, nc, kk, kap_of(kk), m, f, 2.0)
+    curve["k"][kk] = {r: rp.calibrate(Pt["g"], rp.found_of(T2["train_deep"], kk, ecl, K), kk, r) for r in TARGETS}
+log("curve, kappa scaled", {kk: round(v[0.9], 2) for kk, v in curve["k"].items()})
 
 
 S7 = [1, 3, 10, 30, 100, 300, 1000]   # the k a calibration stores (kcurve.py "s7"); k_eff past 1,000 uses 1,000's
 
 
 def gam_at(grow, r, keff):
-    x = np.log(np.array(S7, float)); y = np.array([curve[grow][kk][r] for kk in S7])
+    ks = sorted(curve[grow])
+    x = np.log(np.array(ks, float)); y = np.array([curve[grow][kk][r] for kk in ks])
     return np.interp(np.log(np.maximum(keff, 1.0)), x, y)
 
 
@@ -103,6 +111,7 @@ for fs in SETS:
             plans[("d2c", 2.0)] = rp.plan(MU, SD, RS, nv, k, kappa, m, f, 2.0, vmx, sdc, NCt=nc)
             plans[("d2p", 2.0)] = rp.plan(MU, SD, RS, nv, k, kappa, m, f, 2.0, vmx, sdc, NCt=nc, screen_lib=True)
         P_tr = rp.plan(MUt, SDt, RSt, nv, k, kappa, m, f, 2.0)
+        plans[("libk", 2.0)] = rp.plan(MU, SD, RS, nv, k, kap_of(kg), m, f, 2.0, NCt=nc)
         row["share_loc"] = {str(p): float(np.percentile(plans[("lib", 2.0)]["share"], p)) for p in (10, 50, 90)}
         row["noroot"] = {f"grow{g:g}": float(np.mean(~np.isfinite(plans[("lib", g)]["tau"]))) for g in (0.0, 2.0)}
         for r in TARGETS:
@@ -115,6 +124,8 @@ for fs in SETS:
                 e[f"keff_glob_g{grow:g}"] = dict(gamma=g, **rp.deliver(P, g, Nc, k))
                 gl = gam_at(grow, r, k / np.maximum(P["share"], 1e-6))
                 e[f"keff_loc_g{grow:g}"] = dict(gamma=float(np.median(gl)), **rp.deliver(P, gl, Nc, k))
+            gk_ = float(gam_at("k", r, kg))
+            e["keff_glob_gk"] = dict(gamma=gk_, kappa=kap_of(kg), **rp.deliver(plans[("libk", 2.0)], gk_, Nc, k))
             for d2 in ("d2x", "d2c", "d2p"):
                 if (d2, 2.0) not in plans:
                     continue
@@ -154,7 +165,7 @@ for fs in SETS:
             ts = e.get("today_set")
             tr_ = ts["rows"] if ts else np.nan
             fmt = lambda a: f"{e[a]['recall']:.3f}/{e[a]['rows'] / tr_:.2f}" if a in e else "-"
-            log(f"{fs:<10} k {k:<3} {r}: today@set rows {tr_:.0f} | s1 {fmt('stage1')} glob0 {fmt('keff_glob_g0')} glob2 {fmt('keff_glob_g2')} "
+            log(f"{fs:<10} k {k:<3} {r}: today@set rows {tr_:.0f} | s1 {fmt('stage1')} glob0 {fmt('keff_glob_g0')} glob2 {fmt('keff_glob_g2')} globk {fmt('keff_glob_gk')} "
                 f"loc2 {fmt('keff_loc_g2')} d2x {fmt('d2x_glob')} d2xl {fmt('d2x_loc')} d2c {fmt('d2c_glob')} d2p {fmt('d2p_glob')} c2 {fmt('corr2')} c4 {fmt('corr4')} s3 {fmt('stage3')} d3_200 {fmt('d3_200')} "
                 f"d3w {e['d3_200']['worst']:.3f} unf {(e['today_unf']['recall'] if e.get('today_unf') else np.nan):.3f}")
         res["sets"][f"{fs}@{k}"] = row

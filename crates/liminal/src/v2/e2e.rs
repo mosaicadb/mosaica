@@ -6161,9 +6161,10 @@ fn the_one_price_curve_covers_any_k() {
             for kk in [1, 2, 3, 5, 20, 30] {
                 let (a, ia) = opts::with_local(0, || ad.knn(ix, q, kk, None, g, Plan::default()));
                 assert_eq!((ia.path, ia.fallback), ("oneprice", ""), "query {qi} target {r} k {kk}");
-                let (gk, w) = cal.dial_at(g, kk as f64).unwrap();
+                let (gk, op) = cal.op_at(g, kk as f64).unwrap();
                 assert_eq!((ia.gamma, ia.k_eff), (gk, kk as f64));
-                let op = oneprice::OnePrice { width_psi: w, width_slope: 0.0, width_offset: 0.0, ..cal.op_for(g) };
+                assert_eq!((gk, op.width_psi), cal.dial_at(g, kk as f64).unwrap());
+                assert_eq!(op.kappa, cal.kappa_at(kk as f64));
                 let (b, ib) = ad.knn_oneprice_vis(ix, q, kk, gk, Plan::default(), false, &op, None, true);
                 assert_eq!((&a.ents, &ia.read), (&b.ents, &ib.read), "query {qi} target {r} k {kk}");
                 assert_eq!(a.ents.len(), kk);
@@ -6196,8 +6197,7 @@ fn the_one_price_curve_covers_any_k() {
         let keff = 2.0 * ix.nrows as f64 / nvis as f64;
         assert_eq!((ia.path, ia.fallback), ("oneprice", ""), "query {qi}");
         assert!((ia.k_eff - keff).abs() < 1e-9);
-        let (gk, w) = cal.dial_at(g, keff).unwrap();
-        let op = oneprice::OnePrice { width_psi: w, width_slope: 0.0, width_offset: 0.0, ..cal.op_for(g) };
+        let (gk, op) = cal.op_at(g, keff).unwrap();
         let (b, ib) = ad.knn_oneprice_vis(ix, q, 2, gk, Plan::default(), false, &op, Some(&rnd), true);
         assert_eq!((&a.ents, &ia.read), (&b.ents, &ib.read), "query {qi}");
         assert_eq!(a.ents.len(), 2);
@@ -6225,8 +6225,7 @@ fn the_one_price_curve_delivers_at_each_k() {
     let cal = ad.calibrate_curve(ix, &qs, None, 10, &[1, 3, 30], &targets, "test", true, None).unwrap();
     for p in &cal.curve {
         for &(r, g, _, _) in &cal.targets {
-            let (gk, w) = cal.dial_at(g, p.k as f64).unwrap();
-            let op = oneprice::OnePrice { width_psi: w, width_slope: 0.0, width_offset: 0.0, ..cal.op_for(g) };
+            let (gk, op) = cal.op_at(g, p.k as f64).unwrap();
             let mut rec = 0.0;
             for q in &qs {
                 // the own k reads as a calibration of one k (its fitted width line, no growth)
