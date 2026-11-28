@@ -1229,10 +1229,11 @@ pub struct Adaptive {
     /// enter them (`KnnReader::gated`), at psi / c of its half-width, at most the certified width
     inv_c: Vec<f64>,
     ndl: usize,
-    /// the one-price stop's base settings (`knn_oneprice`; a calibration starts from them)
+    /// the base settings a calibration starts from (`calibrate`: the rules' widths, the width line); queries run by the
+    /// calibration's own settings (`Calibration::op_at`)
     pub op: super::oneprice::OnePrice,
-    /// the index's one-price calibration, if one is stored and loaded: approximate k-NN without a visible set runs the
-    /// stop by it when it is usable (`Calibration::usable`), else today's stop
+    /// the index's one-price calibration, if one is stored and loaded: approximate k-NN runs the stop by it where it is
+    /// usable and covers the query's k or effective k (`knn`), else today's stop
     pub cal: Option<super::oneprice::Calibration>,
     /// the fewest visible rows a cluster holding one must hold on average for the stop to run under a visible set
     /// (`oneprice::VIS_ROWS_MIN` by default)
@@ -1396,22 +1397,18 @@ impl Adaptive {
     /// the first `Z_DIRECT` window clusters today's prices read directly are still read directly, so that the order and
     /// the stop have their moments (delta, rho) from the rows they had before.
     ///
-    /// Where the index holds a usable one-price calibration (`cal`, `oneprice::Calibration::usable`), a query without
-    /// a visible set and with a finite psi runs the one-price stop instead (`knn_oneprice_op` at `Calibration::op_for`),
-    /// psi then being its dial gamma (`Calibration::dial` gives the gamma of a target recall). A calibration across k
-    /// (`Calibration::curve`) also takes any k it covers, the psi argument staying the dial of the calibration's own k:
-    /// the stop then reads at the gamma and level width the curve gives at the query's k (`Calibration::dial_at`), the
-    /// clusters priced first grown to 2 kappa k rows (`knn_oneprice_vis`); and under a visible set whose rows spread over
-    /// the clusters as a random draw does (`oneprice::dispersion` at most `oneprice::VIS_DISP_MAX`) and holds at least
-    /// `oneprice::VIS_ROWS_MIN` visible rows a cluster on average (fallback "visible set sparse" below), it reads the visible
-    /// rows at the effective k = k N / N_vis, with kappa at that k (`Calibration::op_at`); its first cluster is then read
-    /// directly and, where its visible rows score far below their cluster's centre (the guard, `oneprice::GUARD_DELTA`),
-    /// today's stop answers at the psi the calibration found for the same target at this k ("visible rows skewed").
-    /// Otherwise today's stop answers and the info's `fallback` says why: no
-    /// calibration, too few example queries, a k other than the calibration's (`Calibration::k`) or out of its curve's
-    /// range ("k out of range", also an effective k), a visible set (under a calibration of one k), a visible set
-    /// clustered (dispersion past `VIS_DISP_MAX`: the effective k does not hold there), or the runtime switch
-    /// `opts::ONE_PRICE_OFF` (for timing both on one index).
+    /// With a finite psi, where the index holds a usable one-price calibration across k (`cal`,
+    /// `oneprice::Calibration::usable`), the query runs the one-price stop instead (`knn_oneprice`), psi being the dial:
+    /// a gamma of the calibration's own k (`Calibration::dial_rule` gives a target recall's). Without a visible set it
+    /// runs at any k from the calibration's first stored k to its last, at the gamma and settings the curve gives there
+    /// (`Calibration::op_at`). Under a visible set it runs at the effective k = k N / N_vis when the visible rows spread
+    /// over the clusters as a random draw does (`oneprice::dispersion` at most `oneprice::VIS_DISP_MAX`) and are not
+    /// sparse (at least `vis_rows_min` visible rows a cluster holding one, on average); its first cluster is then read
+    /// directly and, where its visible rows score far below their cluster's centre (the guard,
+    /// `oneprice::GUARD_DELTA`), today's stop answers at the level width the curve gives for the same dial at k
+    /// ("visible rows skewed"). Everything else takes today's stop, the info's `fallback` saying why
+    /// (`oneprice_route`; `AdaptiveInfo::fallback`). Nothing is kept between queries, and exact queries (psi infinite)
+    /// never consult the calibration.
     pub fn knn(&self, ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, psi: f64, plan: Plan) -> (KnnOut2, AdaptiveInfo) {
         let o = opts::get();
         if !psi.is_finite() {
@@ -1735,18 +1732,17 @@ impl Adaptive {
         (out(ents.into_iter().map(|(v, e)| (pr.from_w(v), e)).collect(), st), info)
     }
 
-    /// The one-price stop's decision before any row is read, for the scaled query `pr` (`Prep2::unit`) with centre
-    /// scores `qm`, at expected rows `kappa` k above tau-hat (`op` its other settings): the clusters priced first,
-    /// the `op.m` of largest mu + 4 rad s (s the stream's scale, `stream_scale`; rad s is a cluster's spread were it
-    /// shaped as the clusters are on average), each with its sigma and coefficients; tau-hat over them
-    /// (`oneprice::tau_newton` from the k-th best mu + 4 sigma among them, to convergence); and rho, the geometric
-    /// mean of sigma / (rad s) over them, which scales the cheap spread of the clusters not priced.
-    /// Returns (priced clusters (cluster, sigma, coefficients), tau, its steps, rho, s, the solve's cycles), and adds to
-    /// `cyc` the cycles (`tick`) of the selection over every cluster and of the sigmas. Under a visible set `vis` a
-    /// cluster's n_c is its visible rows, and clusters holding none are left out. The clusters priced first are grown
-    /// (in decreasing mu + 4 rad s) past the `op.m` while their rows number less than 2 kappa k: without it a large k,
-    /// or a sparse visible set, leaves tau-hat without a root (rows of LAION image at k = 1,000: every query;
-    /// `impl/filt2-onestop`).
+    /// The one-price stop's decision before any row is read (the one plan, for queries and the calibration alike), for
+    /// the scaled query `pr` (`Prep2::unit`) with centre scores `qm`, at expected rows `kappa` k above tau-hat (`op` its
+    /// other settings): the clusters priced first, the `op.m` of largest mu + 4 rad s (s the stream's scale,
+    /// `stream_scale`; rad s is a cluster's spread were it shaped as the clusters are on average), grown in decreasing
+    /// mu + 4 rad s while their rows number less than 2 kappa k (else a large k, or a sparse visible set, leaves tau-hat
+    /// without a root: rows of LAION image at k = 1,000, every query; `impl/filt2-onestop`), each with its sigma and
+    /// coefficients; tau-hat over them (`oneprice::tau_newton` from the k-th best mu + 4 sigma among them, to
+    /// convergence); and rho, the geometric mean of sigma / (rad s) over them, which scales the cheap spread of the
+    /// clusters not priced. Under a visible set `vis` a cluster's n_c is its visible rows, and clusters holding none
+    /// are left out. Returns (priced clusters (cluster, sigma, coefficients), tau, its steps, rho, s, the solve's
+    /// cycles), and adds to `cyc` the cycles (`tick`) of the selection over every cluster and of the sigmas.
     #[allow(clippy::too_many_arguments)]
     #[allow(clippy::type_complexity)]
     pub(crate) fn oneprice_plan(&self, ix: &Index2, pr: &Prep2, qm: &[f64], kk: usize, kappa: f64, op: &super::oneprice::OnePrice, p: &mut [f32],
@@ -1816,16 +1812,17 @@ impl Adaptive {
         (pri, tau, steps, rho, s, tick() - tt)
     }
 
-    /// Approximate k-NN by the one-price stop (handover item 4; `knn` routes here, at the calibration's settings, for
-    /// queries without a visible set when the index holds a usable calibration): every cluster is decided before any row is read. The `op.m` clusters of largest
-    /// mu + 4 rad s are priced (sigma) and give tau-hat (`oneprice_plan`, kappa `op.kappa`); every other cluster with
-    /// mu + gamma f rho rad s >= tau (f = `op.f`: a margin on the cheap spread) is priced too; the read set is every
-    /// priced cluster with zeta = (tau - mu) / sigma <= gamma, read in increasing zeta, all of it (no stop once reading
-    /// starts). Should its rows be fewer than k, the clusters of largest mu + 4 rad s are added until they are not, so k
-    /// items are returned whenever k are visible. Each cluster is read directly or on the index path as today's reader
-    /// chooses (the measured constants; `priced`: `opts::MEASURE_PRICED`'s), the index path's level widths and
-    /// randomised levels at `op.width(gamma)`. `gamma` is the query's dial (the psi argument of `knn`), any finite number;
-    /// larger reads more. Under a visible set `vis` (n_c in tau-hat a cluster's visible rows, clusters holding none
+    /// Approximate k-NN by the one-price stop (handover item 4) at gamma with the settings `op` (`knn` routes here at
+    /// the calibration's gamma and settings for the query's k or effective k, `Calibration::op_at`; the calibration's
+    /// refinement runs it too): every cluster is decided before any row is read. The clusters of largest mu + 4 rad s
+    /// are priced (sigma) and give tau-hat (`oneprice_plan`: `op.m` of them, grown to 2 kappa k rows, kappa
+    /// `op.kappa`); every other cluster with mu + gamma f rho rad s >= tau (f = `op.f`: a margin on the cheap spread)
+    /// is priced too; the read set is every priced cluster with zeta = (tau - mu) / sigma <= gamma, read in increasing
+    /// zeta, all of it (no stop once reading starts). Should its rows be fewer than k, the clusters of largest
+    /// mu + 4 rad s are added until they are not, so k items are returned whenever k are visible. Each cluster is read
+    /// directly or on the index path as today's reader chooses (the measured constants; `priced`:
+    /// `opts::MEASURE_PRICED`'s), the index path's level widths and randomised levels at `op.width(gamma)`. `gamma` is
+    /// any finite number; larger reads more. Under a visible set `vis` (n_c in tau-hat a cluster's visible rows, clusters holding none
     /// never priced or read, the top-up counting visible rows) its first cluster is read directly and its visible
     /// rows' mean z (`info.delta`) taken; below `oneprice::GUARD_DELTA` over at least `GUARD_ROWS` rows it stops
     /// there, returning no items, path "skewed" and the flag (the third value) true: `knn` then hands the query to

@@ -201,9 +201,10 @@ impl Index {
     /// until k items are held). The stop is a heuristic: a cluster not yet priced may still have a key above the k-th
     /// best. Each cluster is read directly or on the index path, whichever the index's measured costs price lower.
     /// `psi` is the knob, a number of at least 0: larger reads more; 4.5 by
-    /// default, the recall it gives to be measured. Where the index holds a usable one-price calibration (from at
-    /// least 500 example queries; `calibrate_one_price`), queries without a visible set stop by it instead and `psi`
-    /// is its dial gamma: `one_price_dial(recall)` gives a target recall's. Returns k ids whenever k items are visible
+    /// default, the recall it gives to be measured. Where the index holds a usable one-price calibration across k
+    /// (`calibrate_one_price`) covering k (or, under a visible set spread as a random draw and not sparse, the
+    /// effective k = k N / N_vis), the query stops by it instead and `psi` is its dial gamma:
+    /// `one_price_dial(recall)` gives a target recall's. Returns k ids whenever k items are visible
     /// (-1 only where fewer are).
     #[pyo3(signature = (q, k, psi=PSI))]
     fn knn_approx<'py>(&self, py: Python<'py>, q: PyReadonlyArray1<'py, f32>, k: usize, psi: f64) -> PyResult<Bound<'py, PyArray1<i64>>> {
@@ -326,10 +327,12 @@ impl Index {
     /// units of k; 16), m (clusters priced first, over which tau-hat is solved; 16), f (the screen's margin; 1.15),
     /// width_slope and width_offset (the index path's level widths at psi = width_slope gamma + width_offset; 2 and
     /// -1.6), width_psi (the fixed width's psi when width_slope is 0; 4.5). These are the base a calibration starts from
-    /// (`calibrate_one_price`); queries run by the active calibration's own settings. Where the index holds a usable
-    /// calibration (`one_price_calibration`), approximate k-NN without a visible set runs the one-price stop and its
-    /// psi argument is the dial gamma (read every cluster with zeta = (tau - mu) / sigma <= gamma; `one_price_dial`
-    /// gives a target's gamma); otherwise today's stop answers (`explain_approx`'s "fallback" says why).
+    /// (`calibrate_one_price`: its rules' widths and its width line); queries never read them, but run by the active
+    /// calibration's settings at their k (`one_price_at`). Where the index holds a usable calibration across k
+    /// (`one_price_calibration`) covering the query's k, or under a visible set spread as a random draw and not sparse
+    /// its effective k, approximate k-NN runs the one-price stop and its psi argument is the dial gamma (read every
+    /// cluster with zeta = (tau - mu) / sigma <= gamma; `one_price_dial` gives a target's gamma); otherwise today's
+    /// stop answers (`explain_approx`'s "fallback" says why).
     #[getter]
     fn one_price<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
         let o = self.adaptive()?.op;
@@ -361,21 +364,21 @@ impl Index {
         Ok(())
     }
 
-    /// Calibrates the one-price stop on example queries `queries` (n x dim, the index's dimension; queries of the kind
-    /// that will be served): per target recall the rule (kappa, m, f, the least modelled cost) and its gamma, the least
-    /// whose idealised mean recall reaches the target, raised with `refine` until the reader itself delivers it on
-    /// these queries, at the reader's default width line (2 gamma - 1.6). `truth` (n x >= k entity ids): the true k nearest; None: found by the exact query. `exclude`: one
-    /// entity id per query not to count among the reader's answers (corpus rows used as queries: themselves).
-    /// The calibration records how many queries made it; it becomes the active one (`name`), and is saved to the
-    /// index directory when `save` ("default" is loaded at every open). It turns the stop on only when made from at
-    /// least `min_queries()` queries; from fewer it is stored but queries keep today's stop. Returns it as a dict.
-    /// The calibration is always one across k (`Adaptive::calibrate`), at `k` and at each of `ks` (default
-    /// `curve_ks()`: 1 to 1,000; truth then needs at least max(ks) ids a query); queries at any k from min(ks) to max(ks)
-    /// then run the stop, and any k outside that range takes today's stop ("k out of range"), the psi
-    /// argument staying the dial of `k` (`one_price_dial`) and the stop reading its gamma at the query's k off the
-    /// curve (`one_price_at`); it costs about a calibration of one k (the refinement carried from `k`, measured again
-    /// only at the largest k on 200 queries). `ks` must hold
-    /// at least one k besides `k` (a calibration of one k is never used). `threads`: the reader passes on that many threads.
+    /// Calibrates the one-price stop across k (`Adaptive::calibrate`) on example queries `queries` (n x dim, the
+    /// index's dimension; queries of the kind that will be served), at its own k `k` and at each of `ks` (default
+    /// `curve_ks()`: 1 to 1,000; `ks` must hold a k besides `k`). At `k`: per target recall (`recalls`) the rule
+    /// (kappa, m, f, the least modelled cost; one for all targets) and its gamma, the least whose idealised mean recall
+    /// reaches the target, at the reader's default width line (2 gamma - 1.6). At each other k: that rule and its
+    /// gammas there. With `refine` the gammas are raised until the reader itself delivers each target on these
+    /// queries, measured at `k` and at the largest k (on the first 200 queries) and carried to the rest. Queries at any
+    /// k from min(ks, k) to max(ks, k) then run the stop, the psi argument being a gamma of `k` (`one_price_dial`) read
+    /// at the query's k off the curve (`one_price_at`); any k outside takes today's stop ("k out of range").
+    /// `truth` (n x >= max(ks) entity ids): the true nearest; None: found by the exact query. `exclude`: one entity id
+    /// per query not to count among the reader's answers (corpus rows used as queries: themselves). The calibration
+    /// records how many queries made it; it becomes the active one (`name`), and is saved to the index directory when
+    /// `save` ("default" is loaded at every open). It turns the stop on only when made from at least `min_queries()`
+    /// queries; from fewer it is stored but queries keep today's stop. `threads`: the reader passes on that many
+    /// threads. Returns it as a dict.
     #[pyo3(signature = (queries, recalls=vec![0.9, 0.95, 0.99], k=10, truth=None, source="example queries".to_string(), save=true, refine=true, exclude=None,
                         name="default".to_string(), ks=None, threads=1))]
     #[allow(clippy::too_many_arguments)]
@@ -701,7 +704,7 @@ fn cal_dict<'py>(py: Python<'py>, cal: &liminal::v2::oneprice::Calibration, name
     d.set_item("targets", cal.targets.clone())?;
     // per target the rule chosen with its gamma and kappa: (m, f, sigmas a query, modelled cost in us)
     d.set_item("rules", cal.rules.clone())?;
-    // the level width fitted (today's psi at each target; the line width_slope gamma + width_offset, or width_psi)
+    // the level width's psi at each target at the own k, on the width line width_slope gamma + width_offset
     d.set_item("psi_today", cal.psi_today.clone())?;
     if let Some(o) = cal.op {
         d.set_item("width_slope", o.width_slope)?;

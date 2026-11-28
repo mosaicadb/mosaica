@@ -6029,9 +6029,10 @@ fn cal_queries(ix: &Index2, n: usize, seed: u64) -> Vec<Vec<f32>> {
     }).collect()
 }
 
-/// Without a calibration, with one from too few example queries, under a visible set or with `ONE_PRICE_OFF`,
-/// approximate k-NN is today's reader (the same answer and clusters as `knn_with`) and says why (`fallback`); with a
-/// usable calibration it is the one-price stop at the calibration's settings for the dial given.
+/// Without a calibration (with or without a visible set), with one from too few example queries, one without a curve
+/// across k, outside its stored k or with `ONE_PRICE_OFF`, approximate k-NN is today's reader (the same answer and
+/// clusters as `knn_with`) and says why (`fallback`); with a usable calibration it is the one-price stop at the
+/// settings the calibration gives for the dial at the query's k, the own k included.
 #[test]
 fn the_one_price_stop_runs_by_its_calibration() {
     let f = fixture();
@@ -6131,9 +6132,8 @@ fn the_one_price_calibration_delivers() {
 }
 
 /// A calibration across k (`Adaptive::calibrate`): it stores its own k's targets and every other k's gammas
-/// (rising with the target) and widths, survives JSON; at its own k a query reads as under a calibration of one k (the
-/// same answer and clusters); at any other k the curve covers, stored or not, the stop runs at the gamma and width the
-/// curve gives there (`knn_oneprice`) and returns k items; past the curve,
+/// (rising with the target) and widths, survives JSON; at any k the curve covers, stored or not, its own k among them,
+/// the stop runs at the gamma and width the curve gives there (`knn_oneprice`) and returns k items; past the curve,
 /// today's stop ("k out of range"); exact queries are untouched. Under a visible set spread as a random draw is, the
 /// stop runs at the effective k = k N / N_vis and answers only visible items; under whole clusters (a clustered set)
 /// and past the curve, today's stop, saying why.

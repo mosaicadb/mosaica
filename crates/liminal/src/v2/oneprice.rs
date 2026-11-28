@@ -1,7 +1,11 @@
 //! The one-price stop's arithmetic (the less-work handover, item 4; the reader is `adaptive::Adaptive::knn_oneprice`):
-//! the normal upper tail, the plug-in threshold tau-hat and the dial's calibration from example queries. Approximate
-//! k-NN runs the stop only where the index holds a calibration from at least `MIN_QUERIES` example queries
-//! (`Calibration::usable`); otherwise today's stop answers, and the query's info says why (`AdaptiveInfo::fallback`).
+//! the normal upper tail, the plug-in threshold tau-hat and the dial's calibration across k from example queries.
+//! Approximate k-NN runs the stop only by a calibration across k (at least two stored k) made from at least
+//! `MIN_QUERIES` example queries (`Calibration::usable`), and only for a k inside its stored range: any k without a
+//! visible set, and under a visible set spread as a random draw and not sparse, the effective k = k N / N_vis
+//! (`VIS_DISP_MAX`, `VIS_ROWS_MIN`, the guard `GUARD_DELTA`). Its settings at a k are read off the stored curve
+//! (`Calibration::op_at`). Everything else takes today's stop, and the query's info says why
+//! (`AdaptiveInfo::fallback`). Nothing is kept between queries.
 //!
 //! The rule (Theorem 6.2.4 of `theory/06-approximate.md` at the plug-in threshold): solve
 //! sum_c n_c Phi-bar((t - mu_c) / sigma_c) = kappa k for t over a set of clusters, then read every cluster with
@@ -128,16 +132,16 @@ pub fn tau_bisect(mu: &[f64], sg: &[f64], n: &[f64], target: f64, it: usize) -> 
 
 /// The one-price stop's settings. `kappa`: the expected rows above tau-hat in units of k (the handover's {1, 4, 16};
 /// 16 by default, the value training chose almost everywhere in the replay); `m`: the clusters the sum runs over and
-/// that are priced first, those of largest mu + 4 rad s (16); `f`: the screen's margin on the cheap spread
-/// (rad s scaled per query, see the reader) when deciding which further clusters get their sigma (1.15). The psi of the
-/// index path's level widths and randomised-level dial (`KnnReader::with_width`, `Adaptive::dial`), `width(gamma)`:
-/// `width_slope` gamma + `width_offset` (at least 0) when `width_slope` > 0, else `width_psi`. The default, 2 gamma - 1.6,
-/// is the line through today's reader's psi against the stop's gamma at the same recall (0.9 / 0.95 / 0.99) over glove,
-/// yahoo and LAION image and text at 1M (3 build seeds) and LAION image and text at 4.82M (84 points, rms 0.37 in psi;
-/// `impl/item4-onestop/width_default.py`), so the two read inside a cluster alike and differ in which clusters they
-/// read. A calibration with example queries fits the line to its index instead (`Adaptive::calibrate`). A fixed width
-/// does not do: 4.5 caps LAION image at recall 0.976. The dial
-/// gamma itself is the query's psi argument.
+/// that are priced first, those of largest mu + 4 rad s (16; grown to 2 kappa k rows, see the reader); `f`: the screen's
+/// margin on the cheap spread (rad s scaled per query, see the reader) when deciding which further clusters get their
+/// sigma (1.15). The psi of the index path's level widths and randomised-level dial (`KnnReader::with_width`,
+/// `Adaptive::dial`), `width(gamma)`: `width_slope` gamma + `width_offset` (at least 0) when `width_slope` > 0, else
+/// `width_psi`. The default, 2 gamma - 1.6, is the line through today's reader's psi against the stop's gamma at the
+/// same recall (0.9 / 0.95 / 0.99) over glove, yahoo and LAION image and text at 1M (3 build seeds) and LAION image and
+/// text at 4.82M (84 points, rms 0.37 in psi; `impl/item4-onestop/width_default.py`), so the two read inside a cluster
+/// alike and differ in which clusters they read; a calibration takes it as its width line (`Adaptive::calibrate`). A
+/// fixed width does not do: 4.5 caps LAION image at recall 0.976. A query reads with the settings its calibration gives
+/// at its k (`Calibration::op_at`: kappa, m, f and a fixed `width_psi`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct OnePrice {
     pub kappa: f64,
@@ -234,35 +238,38 @@ pub fn gamma_for(qs: &[CalQuery], k: usize, target: f64) -> Option<(f64, f64)> {
     None
 }
 
-/// A calibration: per target recall, the gamma and kappa chosen, the rows a training query reads there (idealised:
-/// whole clusters), and (`rules`, one a target) the rule's m and f chosen with them, the sigmas a query computes and its
-/// modelled cost; what the queries were, and a warning when they were corpus rows (out-of-distribution queries need
-/// their own sample: handover item 4, risk 3).
+/// A calibration across k (`Adaptive::calibrate`): at its own k, per target recall, the gamma and kappa chosen, the
+/// rows a training query reads there (idealised: whole clusters), and (`rules`, one a target, the same rule for all) the
+/// rule's m and f, the sigmas a query computes and its modelled cost; the curve of every stored k; what the queries
+/// were, and a warning when they were corpus rows (out-of-distribution queries need their own sample: handover item 4,
+/// risk 3).
 #[derive(Clone, Debug, Default)]
 pub struct Calibration {
     pub targets: Vec<(f64, f64, f64, f64)>, // (recall, gamma, kappa, rows)
     pub rules: Vec<(usize, f64, f64, f64)>, // (m, f, sigmas, cost in us)
-    /// per target, today's reader's psi delivering it on the calibration's queries (empty when the width was not fitted)
+    /// per target, the level width's psi at the own k: the width line (`op`) at the target's gamma
     pub psi_today: Vec<f64>,
     pub source: String,
     pub queries: usize,
-    /// the k the calibration was fitted at (0: not stored, from a file written before it was): its gammas deliver their
-    /// targets at this k only (recall@1 at a k = 10 calibration's 0.9 gamma was 0.62 to 0.71, `impl/filt1-onestop`),
-    /// so the stop runs only by a calibration across k (`curve`), within its stored k (`Calibration::usable_at`)
+    /// the calibration's own k: the psi argument of a query is a gamma of this k (the dial), placed among its targets'
+    /// gammas and read at the query's k off the curve (`op_at`). 0 in a file written before calibrations stored it
+    /// (never used)
     pub k: usize,
     pub warning: Option<String>,
+    /// the base settings the calibration was made with (its width line)
     pub op: Option<OnePrice>,
     /// whether each gamma was raised until the reader itself delivered its target on the training queries
     pub refined: bool,
-    /// a calibration across k (`Adaptive::calibrate`): the gammas and level widths of each stored k, in
-    /// increasing k, the calibration's own k among them; a query at any k from the first to the last runs the stop at
-    /// the gamma and width read off them (`dial_at`). Empty: a calibration of one k (`k`), as before the curve.
+    /// the gammas and level widths of each stored k, in increasing k, the own k among them; a query at any k from the
+    /// first to the last runs the stop at the gamma and width read off them (`op_at`). Fewer than two stored k: never
+    /// used (`usable`)
     pub curve: Vec<KPoint>,
 }
 
 /// One stored k of a calibration across k: per target (in the order of `Calibration::targets`) the gamma that
-/// delivers it at this k (idealised, then refined on the reader at this k) and today's reader's psi delivering it at
-/// this k (the level width the stop reads with there).
+/// delivers it at this k (idealised, plus the refinement: measured on the reader at the own and the largest k, carried
+/// to the others; kept rising with the target) and the level width's psi the stop reads with there (the width line at
+/// that gamma).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct KPoint {
     pub k: usize,
@@ -292,7 +299,7 @@ pub const VIS_DISP_MAX: f64 = 10.0;
 /// unpriced, where the stop pays a cluster's fixed cost; 64 is 4 r. Between 10 and 250 is untested.
 pub const VIS_ROWS_MIN: f64 = 64.0;
 
-/// The guard of the stop under a visible set (`Adaptive::knn_oneprice_vis`): it reads its first cluster directly and,
+/// The guard of the stop under a visible set (`Adaptive::knn_oneprice`): it reads its first cluster directly and,
 /// when at least `GUARD_ROWS` visible rows there have a mean z = (s - mu) / sigma below `GUARD_DELTA`, hands the query
 /// to today's stop. A set spread as a random draw can still hold, in every cluster, the rows that score low for the
 /// query (each cluster's lowest quarter: dispersion 0, the effective k delivering 0.71 to 0.94 for targets 0.9 to 0.99
@@ -353,7 +360,7 @@ impl Calibration {
         }).collect();
         let op = self.op.map(|o| serde_json::json!({"m": o.m, "f": o.f, "width_psi": o.width_psi, "width_slope": o.width_slope, "width_offset": o.width_offset}));
         let mut v = serde_json::json!({"targets": t, "source": self.source, "queries": self.queries, "k": self.k, "warning": self.warning, "rule": op, "refined": self.refined});
-        // a calibration of one k is written as before the curve
+        // no curve, no key (an old calibration of one k reads back as it was written)
         if !self.curve.is_empty() {
             v["curve"] = self.curve.iter().map(|p| serde_json::json!({"k": p.k, "gammas": p.gammas, "psi_today": p.psi_today})).collect();
         }
@@ -414,9 +421,10 @@ impl Calibration {
         }
     }
 
-    /// The gamma and settings the stop reads with at (effective) k `k` for the dial `dial` (a gamma of the own k) under
-    /// a calibration across k: `dial_at`'s gamma and width, `kappa_at`'s kappa, the rule's m and f (one rule for every
-    /// target). Err: "no k range" (a calibration of one k), "k out of range" (`k` outside the stored k).
+    /// The gamma and settings the stop reads with at (effective) k `k` for the dial `dial` (a gamma of the own k): the
+    /// one reader of a calibration's settings, the own k read as every other k. `dial_at`'s gamma and width,
+    /// `kappa_at`'s kappa, the rule's m and f (one rule for every target). Err: "no k range" (no curve across k),
+    /// "k out of range" (`k` outside the stored k).
     pub fn op_at(&self, dial: f64, k: f64) -> Result<(f64, OnePrice), &'static str> {
         let (g, w) = self.dial_at(dial, k)?;
         let base = self.op.unwrap_or_default();
@@ -435,7 +443,7 @@ impl Calibration {
     /// The gamma and the level width's psi the stop reads with for a query at (effective) k `k`, the dial being a
     /// gamma of the calibration's own k (`self.k`, the psi argument as `dial` gives it): the dial's place among the
     /// targets' gammas at the calibration's own k (piecewise linear between them; below the first or above the last,
-    /// its offset from that end, carried unchanged to gamma and times the fitted width line's slope to psi), the same
+    /// its offset from that end, carried unchanged to gamma and times the width line's slope to psi), the same
     /// place among each stored k's gammas and psis, then piecewise linear in ln k between the two stored k around `k`.
     /// Err: "no k range" (a calibration of one k), "k out of range" (`k` before the first stored k or past the last:
     /// only the stored range was validated, so nothing is extrapolated).
@@ -470,9 +478,10 @@ impl Calibration {
         Ok((gk + off, (pk + slope * off).max(0.0)))
     }
 
-    /// Whether the stop may run by this calibration at some k: at least `MIN_QUERIES` example queries, a target, and
-    /// a curve across k ("no k range": a calibration of one k, or a file written before calibrations stored their k;
-    /// never used); else why not.
+    /// Whether the stop may run by this calibration at all, before any k is looked at: a target ("empty calibration"),
+    /// at least `MIN_QUERIES` example queries ("too few queries"), and a curve of at least two stored k with the own k
+    /// stored ("no k range": a calibration of one k, or a file written before calibrations stored their k). Whether it
+    /// covers a query's k is `op_at`'s to say. A calibration that fails here is never used.
     pub fn usable(&self) -> Result<(), &'static str> {
         if self.targets.is_empty() || self.op.is_none() {
             Err("empty calibration")

@@ -209,6 +209,8 @@ Delivered (rows over today@set) at 0.9, k = 10 [measured, replay]; all targets i
 
 ## Library
 
+(As first built. The library has since been cleaned up: see "Cleanup" below, which corrects this section.)
+
 **What was built** (commit at the end; `crates/liminal/src/v2/oneprice.rs`, `adaptive.rs`, `python/src/lib.rs`):
 - **`Calibration::curve`.** Per stored k, a gamma and today's psi per target. It is written to the calibration JSON as
   `curve` only when present: a calibration of one k is byte-identical to before and behaves as before ("other k").
@@ -546,6 +548,32 @@ same, which confirms that the simplified code is that variant.
 **Live-stop implications** (from the live phase): none were built. Under the ruling, the cost reduction had to stay
 inside the up-front call. The carried refinement does what D2's deep reads would have done (fill the other k
 cheaply), without state between queries.
+
+## Cleanup
+
+The owner's settled design, as the library now has it (corrects "Library" above):
+- **No `K_SLACK`.** A k, or an effective k under a visible set, outside the stored range takes today's stop ("k out
+  of range"); nothing past the last stored k is read off the curve.
+- **No "other k", and the own k is not special.** A calibration of a single k (a curve of fewer than two stored k, or
+  a file without its k) is never used: fallback "no k range", and a warning when it is loaded. Every k in range,
+  the calibration's own included, reads by `Calibration::op_at` through the one reader `Adaptive::knn_oneprice`,
+  its first-priced clusters always grown to 2 kappa k rows; the calibration refines the own k on that same path. At
+  the own k answers can therefore differ slightly from the old single-k stop (owner's decision D1).
+- **`CalOpts` is gone** (and `calibrate_curve_with`, `measure_every_k`, `fit_width`, `Calibration::timing`). The one
+  public `Adaptive::calibrate(..., ks, ..., threads)` is the cheaper curve described under "Calibration cost": the
+  default width line at the own k, refined at the own and the largest k (the latter on 200 queries), carried to the
+  rest.
+- Fallback reasons: "switched off", "no calibration" (with or without a visible set; was also "visible set"),
+  "empty calibration", "too few queries", "no k range" (was also "no k stored"), "visible set clustered", "visible set
+  sparse", "k out of range", "visible rows skewed".
+- `AdaptiveInfo::batch` and `Index.stream_spreads` (study read-outs) are gone.
+
+Research scripts that no longer run against the cleaned-up bindings (not fixed): `filt2-onestop/calprof.py`
+(`fit_width`, `measure_every_k`, the `timing` key), `item4-onestop/calib.py` (`fit_width`),
+`filt1-onestop/export_f.py` and `filt2-onestop/check_part.py` (`stream_spreads`), `filt1-onestop/today_f.py` and
+`filt2-onestop/today2.py` (`explain_approx`'s "batch"). Already not running before the cleanup, since calibrations are
+always across k (truth must reach the largest stored k): `filt1-onestop/calib_f.py`, `filt2-onestop/calib2.py`,
+`item4-onestop/mincount.py`, `item7-patches/calib7.py` with their k = 10 truth.
 
 ## What this does not cover
 
