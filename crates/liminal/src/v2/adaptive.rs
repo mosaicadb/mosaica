@@ -1184,42 +1184,9 @@ pub enum Pricing {
     Shared,
 }
 
-/// How a calibration across k (`Adaptive::calibrate_curve_with`) spends its reader passes over the example queries.
-/// The default (`calibrate_curve`) is the cheaper calibration: the reader's default width line at the own k, the
-/// refinement measured at the own k and at the largest k (on 200 queries) and carried to every other k; `full` is the
-/// calibration across k as first built, today's psi searched and gamma refined at every stored k (about 6 to 14
-/// times the cost on glove and LAION, for no gain at the held-out k: RESULTS "Calibration cost").
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct CalOpts {
-    /// at the own k: search today's psi at each target and fit the width line to it (true; `calibrate`'s
-    /// `fit_width`), or keep the reader's default line (`OnePrice::default`, 2 gamma - 1.6), the refinement raising
-    /// gamma until the reader delivers at that width
-    pub width_own: bool,
-    /// at every other k: search today's psi and refine gamma there (true), or read the width off the own k's line at
-    /// that k's gamma and carry the refinement (false): the own k's (refined - idealised gamma) per target, and with
-    /// `refine_top` above the own k interpolated in ln k between the own k's and the largest k's, refined there on
-    /// the first `top_queries` example queries. The refinement shrinks as k grows; below the own k the own k's
-    /// suffices (refining at k = 1 itself over-fitted LAION text's 0.99 and read 1.46 times today's rows)
-    pub measure_other: bool,
-    pub refine_top: bool,
-    pub top_queries: usize,
-    /// threads for the reader passes (1: one)
-    pub threads: usize,
-}
-
-impl Default for CalOpts {
-    fn default() -> CalOpts {
-        CalOpts { width_own: false, measure_other: false, refine_top: true, top_queries: 200, threads: 1 }
-    }
-}
-
-impl CalOpts {
-    /// Every stored k measured: today's psi searched and gamma refined at each (the calibration across k as first
-    /// built).
-    pub fn full() -> CalOpts {
-        CalOpts { width_own: true, measure_other: true, refine_top: false, top_queries: usize::MAX, threads: 1 }
-    }
-}
+/// The example queries a calibration across k refines its largest k on (the first of them): a query's recall at a
+/// large k is a mean over many items, so 200 pin the mean to about +-0.001 (`impl/filt2-onestop`).
+const TOP_QUERIES: usize = 200;
 
 /// The least x (from `from`, by `step`, at most `steps` steps, then 5 bisection steps in the last) with `ok(x)`, `ok`
 /// rising in x; `from + steps step` when no x up to it is ok.
@@ -1241,13 +1208,6 @@ fn least_ok(ok: &dyn Fn(f64) -> bool, from: f64, step: f64, steps: usize) -> f64
         lo = hi;
     }
     lo
-}
-
-/// Reader passes over a calibration's example queries (`recall_of`), for `Calibration::timing`.
-static CAL_PASSES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
-fn cal_passes() -> f64 {
-    CAL_PASSES.load(std::sync::atomic::Ordering::Relaxed) as f64
 }
 
 /// The approximate queries' state for one index.
@@ -2092,14 +2052,14 @@ impl Adaptive {
     /// truth leaves it out, and so does the refinement, from k + 1 answers).
     #[allow(clippy::too_many_arguments)]
     pub fn calibrate(&self, ix: &Index2, qs: &[Vec<f32>], truth: Option<&[Vec<u32>]>, kk: usize, targets: &[f64], source: &str,
-                     refine: bool, exclude: Option<&[u32]>, fit_width: bool) -> Result<super::oneprice::Calibration, String> {
-        self.calibrate_threads(ix, qs, truth, kk, targets, source, refine, exclude, fit_width, 1).map(|x| x.0)
+                     refine: bool, exclude: Option<&[u32]>) -> Result<super::oneprice::Calibration, String> {
+        self.calibrate_threads(ix, qs, truth, kk, targets, source, refine, exclude, None).map(|x| x.0)
     }
 
-    /// `calibrate` with its reader passes on `threads` threads; also returns each target's idealised gamma.
+    /// `calibrate` with its reader passes on `pool` (None: this thread); also returns each target's idealised gamma.
     #[allow(clippy::too_many_arguments)]
     pub fn calibrate_threads(&self, ix: &Index2, qs: &[Vec<f32>], truth: Option<&[Vec<u32>]>, kk: usize, targets: &[f64], source: &str,
-                             refine: bool, exclude: Option<&[u32]>, fit_width: bool, threads: usize)
+                             refine: bool, exclude: Option<&[u32]>, pool: Option<&rayon::ThreadPool>)
                              -> Result<(super::oneprice::Calibration, Vec<f64>), String> {
         use super::oneprice::{cost_at, gamma_for, CalQuery, Calibration, OnePrice, FS, KAPPAS, MS};
         if qs.is_empty() {
@@ -2116,8 +2076,6 @@ impl Adaptive {
         // path's (the reader's level work and stored-vector reads sit between them: timed on LAION 1M at about 0.03 us a
         // row touched, against 0.073 and 0.004 for the two)
         let cost = self.cal_cost(ix);
-        let mut timing: Vec<(String, f64)> = Vec::new();
-        let t_rows = Timer::new();
         for (i, q) in qs.iter().enumerate() {
             if q.len() != ix.n() {
                 return Err(format!("training query {i} has {} values, the index {}", q.len(), ix.n()));
@@ -2139,8 +2097,6 @@ impl Adaptive {
                 per[j].push(cq);
             }
         }
-        timing.push((format!("k {kk} rows (truth, centre scores, every sigma, the plans of {} rules)", rules.len()), t_rows.s()));
-        let t_gamma = Timer::new();
         let mut cal = Calibration { source: source.into(), queries: qs.len(), k: kk, op: Some(self.op), ..Default::default() };
         let mut targets: Vec<f64> = targets.to_vec();
         targets.sort_by(f64::total_cmp);
@@ -2167,48 +2123,21 @@ impl Adaptive {
             let (us, rows, sig, g) = x.unwrap();
             (r, (us, rows, sig, g, rules[j]))
         }).collect();
-        // the level width: today's psi at each target on these queries, and the line through (idealised gamma, that psi),
-        // so that the stop reads inside a cluster as today's reader does at the same recall, whatever the index's size
-        timing.push((format!("k {kk} idealised gamma and the rule"), t_gamma.s()));
-        let mut width = self.op;
-        if fit_width {
-            // targets in increasing recall: each search starts at the psi of the one before
-            let mut psi0 = 0.0;
-            for &(r, _) in &chosen {
-                let (t, p0) = (Timer::new(), cal_passes());
-                let psi = self.today_psi(ix, qs, &all_ids, exclude, kk, r, psi0, threads);
-                timing.push((format!("k {kk} width {r}"), t.s()));
-                timing.push((format!("k {kk} width {r} passes"), cal_passes() - p0));
-                cal.psi_today.push(psi);
-                psi0 = psi;
-            }
-            let pts: Vec<(f64, f64)> = chosen.iter().zip(&cal.psi_today).map(|(&(_, b), &psi)| (b.3, psi)).collect();
-            let n = pts.len() as f64;
-            let (mg, mp) = (pts.iter().map(|x| x.0).sum::<f64>() / n, pts.iter().map(|x| x.1).sum::<f64>() / n);
-            let (sgp, sgg) = pts.iter().fold((0f64, 0f64), |(a, b), &(g, p)| (a + (g - mg) * (p - mp), b + (g - mg) * (g - mg)));
-            let slope = if sgg > 1e-12 { sgp / sgg } else { 0.0 };
-            if slope > 0.0 && slope.is_finite() {
-                (width.width_slope, width.width_offset) = (slope, mp - slope * mg);
-            } else {
-                (width.width_slope, width.width_offset, width.width_psi) = (0.0, 0.0, mp);
-            }
-        }
+        // the level width: the base settings' line (`OnePrice::width`), the refinement raising gamma until the reader
+        // delivers at it
+        let width = self.op;
         cal.op = Some(width);
         let mut ideal = Vec::new();
         for (r, (us, rows, sig, g, op)) in chosen {
             let op = OnePrice { width_psi: width.width_psi, width_slope: width.width_slope, width_offset: width.width_offset, ..op };
-            let (t, p0) = (Timer::new(), cal_passes());
             ideal.push(g);
-            let g = if refine { self.refine_gamma(ix, qs, &all_ids, exclude, kk, r, g, &op, false, threads) } else { g };
-            timing.push((format!("k {kk} refine {r}"), t.s()));
-            timing.push((format!("k {kk} refine {r} passes"), cal_passes() - p0));
+            let g = if refine { self.refine_gamma(ix, qs, &all_ids, exclude, kk, r, g, &op, false, pool) } else { g };
             // kept rising with the target, as at every other k (the dial's place among the targets is one at every k)
             let g = cal.targets.last().map_or(g, |t: &(f64, f64, f64, f64)| t.1.max(g));
             cal.targets.push((r, g, op.kappa, rows));
             cal.rules.push((op.m, op.f, sig, us));
         }
         cal.refined = refine;
-        cal.timing = timing;
         Ok((cal, ideal))
     }
 
@@ -2288,14 +2217,13 @@ impl Adaptive {
     #[allow(clippy::too_many_arguments)]
     pub fn calibrate_curve(&self, ix: &Index2, qs: &[Vec<f32>], truth: Option<&[Vec<u32>]>, kk: usize, ks: &[usize], targets: &[f64], source: &str,
                            refine: bool, exclude: Option<&[u32]>) -> Result<super::oneprice::Calibration, String> {
-        self.calibrate_curve_with(ix, qs, truth, kk, ks, targets, source, refine, exclude, &CalOpts::default())
+        self.calibrate_curve_with(ix, qs, truth, kk, ks, targets, source, refine, exclude, 1)
     }
 
-    /// `calibrate_curve` spending its reader passes as `o` says (`CalOpts`; `calibrate_curve` takes the default, the
-    /// cheaper calibration, `CalOpts::full()` measures every stored k).
+    /// `calibrate_curve` with its reader passes on `threads` threads (one pool for the whole calibration).
     #[allow(clippy::too_many_arguments)]
     pub fn calibrate_curve_with(&self, ix: &Index2, qs: &[Vec<f32>], truth: Option<&[Vec<u32>]>, kk: usize, ks: &[usize], targets: &[f64], source: &str,
-                                refine: bool, exclude: Option<&[u32]>, o: &CalOpts) -> Result<super::oneprice::Calibration, String> {
+                                refine: bool, exclude: Option<&[u32]>, threads: usize) -> Result<super::oneprice::Calibration, String> {
         use super::oneprice::{gamma_for, KPoint, OnePrice};
         let mut ks: Vec<usize> = ks.iter().copied().chain([kk]).collect();
         ks.sort_unstable();
@@ -2308,8 +2236,10 @@ impl Adaptive {
         }
         let kmax = *ks.last().unwrap();
         let k = ix.k();
+        // the reader passes' threads, one pool for the calibration
+        let pool = if threads > 1 { rayon::ThreadPoolBuilder::new().num_threads(threads).build().ok() } else { None };
+        let pool = pool.as_ref();
         // every query's true nearest to the largest k
-        let t_truth = Timer::new();
         let all: Vec<Vec<u32>> = match truth {
             Some(t) => {
                 if t.len() != qs.len() || t.iter().any(|r| r.len() < kmax) {
@@ -2319,14 +2249,10 @@ impl Adaptive {
             }
             None => qs.iter().map(|q| knn2(ix, q, kmax, None, Plan::default()).ents.iter().map(|x| x.1).collect()).collect(),
         };
-        let mut timing = vec![(format!("truth to k {kmax}"), t_truth.s())];
-        let (mut cal, own_ideal) = self.calibrate_threads(ix, qs, Some(&all), kk, targets, source, refine, exclude, o.width_own, o.threads)?;
-        if cal.psi_today.is_empty() {
-            // the own k's width not searched (`width_own` false): the default line's width at each refined gamma
-            let w = cal.op.unwrap_or(self.op);
-            cal.psi_today = cal.targets.iter().map(|t| w.width(t.1)).collect();
-        }
-        timing.append(&mut cal.timing);
+        let (mut cal, own_ideal) = self.calibrate_threads(ix, qs, Some(&all), kk, targets, source, refine, exclude, pool)?;
+        // the own k's widths: the width line at each refined gamma
+        let w = cal.op.unwrap_or(self.op);
+        cal.psi_today = cal.targets.iter().map(|t| w.width(t.1)).collect();
         let base = cal.op.unwrap_or(self.op);
         let (_, _, kappa, _) = cal.targets[0];
         // the knee of kappa_at (kappa k where kappa reaches 1) is stored too when inside the range: gamma bends there,
@@ -2344,7 +2270,6 @@ impl Adaptive {
         let cost = self.cal_cost(ix);
         let mut p = vec![0f32; self.st.r];
         // every query's centre scores and sigmas, shared by every k
-        let t_pre = Timer::new();
         let pre: Vec<(Prep2, Vec<f64>, Vec<f64>)> = qs.iter().map(|q| {
             let pr = prep2(ix, q).unit();
             let qm = self.centres.centre_scores(ix, &pr.q32);
@@ -2352,12 +2277,11 @@ impl Adaptive {
             let sig = (0..k).map(|c| self.sigma(ix, c, &pr.q32, qq, &mut p)).collect();
             (pr, qm, sig)
         }).collect();
-        timing.push(("centre scores and every sigma, shared by the other k".into(), t_pre.s()));
         let mut curve = vec![KPoint { k: kk, gammas: cal.targets.iter().map(|t| t.1).collect(), psi_today: cal.psi_today.clone() }];
-        // the refinement carried to the other k (`measure_other` false): the own k's per target (refined - idealised
-        // gamma), above the own k interpolated in ln k towards the largest k's when refined there (`refine_top`, done first)
+        // the refinement carried to the other k: the own k's per target (refined - idealised gamma), above the own k
+        // interpolated in ln k towards the largest k's (refined there first)
         let own_off: Vec<f64> = cal.targets.iter().zip(&own_ideal).map(|(t, i)| t.1 - i).collect();
-        let top = (refine && !o.measure_other && o.refine_top && kmax > kk).then_some(kmax);
+        let top = (refine && kmax > kk).then_some(kmax);
         let mut top_off: Option<Vec<f64>> = None;
         let carried = |top_off: &Option<Vec<f64>>, kq: usize, ti: usize| -> f64 {
             let v = match top_off {
@@ -2372,43 +2296,31 @@ impl Adaptive {
             // the own rule with kappa scaled past the own k (`Calibration::kappa_at`)
             let rule = OnePrice { kappa: cal.kappa_at(kq as f64), ..rule };
             let ids: Vec<Vec<u32>> = all.iter().map(|r| r[..kq].to_vec()).collect();
-            // the largest k refined on the first `top_queries` example queries
-            let ns = if Some(kq) == top { o.top_queries.min(qs.len()) } else { qs.len() };
+            // the largest k refined on the first `TOP_QUERIES` example queries
+            let ns = TOP_QUERIES.min(qs.len());
             let (qs_s, ids_s, ex_s) = (&qs[..ns], &ids[..ns], exclude.map(|e| &e[..ns]));
-            let t_rows = Timer::new();
             let per: Vec<super::oneprice::CalQuery> = pre.iter().zip(&rows_of).map(|((pr, qm, sig), cls)| {
                 let mut found = vec![0f64; k];
                 cls[..kq].iter().for_each(|&c| found[c] += 1.0);
                 self.cal_rows(ix, pr, qm, sig, &found, kq, std::slice::from_ref(&rule), &cost, true, &mut p).pop().unwrap()
             }).collect();
-            timing.push((format!("k {kq} rows and idealised gamma"), t_rows.s()));
             let (mut gammas, mut psis, mut koff) = (Vec::new(), Vec::new(), Vec::new());
             let mut psi0 = 0.0;
             for (ti, &r) in rtargets.iter().enumerate() {
                 let g = gamma_for(&per, kq, r).ok_or_else(|| format!("no gamma reaches mean recall {r} at k {kq} on these queries"))?.0;
-                let (t, p0) = (Timer::new(), cal_passes());
-                let psi = if o.measure_other {
-                    self.today_psi(ix, qs_s, ids_s, ex_s, kq, r, psi0, o.threads)
-                } else {
-                    // the own k's width line at this k's gamma (with the refinement carried to it)
-                    base.width(g + carried(&top_off, kq, ti)).max(psi0)
-                };
-                timing.push((format!("k {kq} width {r}"), t.s()));
-                timing.push((format!("k {kq} width {r} passes"), cal_passes() - p0));
+                // the own k's width line at this k's gamma (with the refinement carried to it)
+                let psi = base.width(g + carried(&top_off, kq, ti)).max(psi0);
                 psi0 = psi;
                 let op = OnePrice { width_psi: psi, width_slope: 0.0, width_offset: 0.0, ..rule };
-                let (t, p0) = (Timer::new(), cal_passes());
                 let gi = g;
                 let g = if !refine {
                     g
-                } else if o.measure_other || Some(kq) == top {
-                    self.refine_gamma(ix, qs_s, ids_s, ex_s, kq, r, g, &op, true, o.threads)
+                } else if Some(kq) == top {
+                    self.refine_gamma(ix, qs_s, ids_s, ex_s, kq, r, g, &op, true, pool)
                 } else {
                     g + carried(&top_off, kq, ti)
                 };
                 koff.push(g - gi);
-                timing.push((format!("k {kq} refine {r} (to {g:.3})"), t.s()));
-                timing.push((format!("k {kq} refine {r} passes"), cal_passes() - p0));
                 // kept rising with the target, so that the dial's place among the targets is one at every k
                 gammas.push(gammas.last().map_or(g, |&x: &f64| x.max(g)));
                 psis.push(psi);
@@ -2420,48 +2332,35 @@ impl Adaptive {
         }
         curve.sort_by_key(|p| p.k);
         cal.curve = curve;
-        cal.timing = timing;
         Ok(cal)
     }
 
     /// Mean recall@k of `run` (the answer to a query with k + 1 asked for when an entity is excluded) on the queries
-    /// `qs` with true ids `ids`, each query's `exclude` entity not counted.
-    fn recall_of(qs: &[Vec<f32>], ids: &[Vec<u32>], exclude: Option<&[u32]>, kk: usize, threads: usize, run: &(dyn Fn(&[f32], usize) -> KnnOut2 + Sync)) -> f64 {
-        CAL_PASSES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    /// `qs` with true ids `ids`, each query's `exclude` entity not counted; on `pool` when given.
+    fn recall_of(qs: &[Vec<f32>], ids: &[Vec<u32>], exclude: Option<&[u32]>, kk: usize, pool: Option<&rayon::ThreadPool>,
+                 run: &(dyn Fn(&[f32], usize) -> KnnOut2 + Sync)) -> f64 {
         let one = |i: usize| {
             let me = exclude.map(|x| x[i]);
             let o = run(&qs[i], kk + me.is_some() as usize);
             o.ents.iter().filter(|e| Some(e.1) != me).take(kk).filter(|e| ids[i].contains(&e.1)).count()
         };
-        let found: usize = if threads > 1 {
-            use rayon::prelude::*;
-            match rayon::ThreadPoolBuilder::new().num_threads(threads).build() {
-                Ok(pool) => pool.install(|| (0..qs.len()).into_par_iter().map(one).sum()),
-                Err(_) => (0..qs.len()).map(one).sum(),
+        let found: usize = match pool {
+            Some(pool) => {
+                use rayon::prelude::*;
+                pool.install(|| (0..qs.len()).into_par_iter().map(one).sum())
             }
-        } else {
-            (0..qs.len()).map(one).sum()
+            None => (0..qs.len()).map(one).sum(),
         };
         found as f64 / (qs.len() * kk) as f64
-    }
-
-    /// Today's reader's least psi (to 1/64) from `psi0` up delivering mean recall `target` on the queries (steps of 0.5,
-    /// then 5 bisection steps in the last); 16 when none up to it does.
-    #[allow(clippy::too_many_arguments)]
-    fn today_psi(&self, ix: &Index2, qs: &[Vec<f32>], ids: &[Vec<u32>], exclude: Option<&[u32]>, kk: usize, target: f64, psi0: f64,
-                 threads: usize) -> f64 {
-        let ok = |psi: f64| Self::recall_of(qs, ids, exclude, kk, threads, &|q, k| self.knn_by(ix, q, k, None, psi, Plan::default(), Pricing::Today).0) >= target - 1e-12;
-        let steps = ((16.0 - psi0) / 0.5).ceil().max(0.0) as usize;
-        least_ok(&ok, psi0, 0.5, steps)
     }
 
     /// The least gamma (to 1/256) from `g0` up at which the reader, with the settings `op`, delivers mean recall `target`
     /// on the queries `qs` with true ids `ids` (`calibrate`'s refinement); `g0` + 3 when none up to it does.
     #[allow(clippy::too_many_arguments)]
     fn refine_gamma(&self, ix: &Index2, qs: &[Vec<f32>], ids: &[Vec<u32>], exclude: Option<&[u32]>, kk: usize, target: f64, g0: f64, op: &super::oneprice::OnePrice,
-                    grow: bool, threads: usize) -> f64 {
+                    grow: bool, pool: Option<&rayon::ThreadPool>) -> f64 {
         let op = *op;
-        let ok = |g: f64| Self::recall_of(qs, ids, exclude, kk, threads, &|q, k| self.knn_oneprice_vis(ix, q, k, g, Plan::default(), false, &op, None, grow).0) >= target - 1e-12;
+        let ok = |g: f64| Self::recall_of(qs, ids, exclude, kk, pool, &|q, k| self.knn_oneprice_vis(ix, q, k, g, Plan::default(), false, &op, None, grow).0) >= target - 1e-12;
         least_ok(&ok, g0, 0.125, 24)
     }
 

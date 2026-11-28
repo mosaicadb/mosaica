@@ -6049,7 +6049,7 @@ fn the_one_price_stop_runs_by_its_calibration() {
     };
     check_fallback(&ad, 0, None, "no calibration");
     // a calibration from fewer than MIN_QUERIES example queries is kept but not used
-    let few = ad.calibrate(ix, &cal_queries(ix, 40, 3), None, 10, &[0.9, 0.95], "few", true, None, true).unwrap();
+    let few = ad.calibrate(ix, &cal_queries(ix, 40, 3), None, 10, &[0.9, 0.95], "few", true, None).unwrap();
     assert_eq!(few.queries, 40);
     assert_eq!(few.usable(), Err("too few queries"));
     ad.cal = Some(few);
@@ -6109,9 +6109,7 @@ fn the_one_price_calibration_delivers() {
     let mut ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
     let qs = cal_queries(ix, 60, 11);
     let targets = [0.8, 0.9, 0.99];
-    let cal = ad.calibrate(ix, &qs, None, 10, &targets, "test", true, None, true).unwrap();
-    assert_eq!(cal.psi_today.len(), 3);
-    assert!(cal.psi_today.windows(2).all(|w| w[0] <= w[1]), "today's psi rises with the target: {:?}", cal.psi_today);
+    let cal = ad.calibrate(ix, &qs, None, 10, &targets, "test", true, None).unwrap();
     let wop = cal.op.unwrap();
     assert_eq!(cal.targets.len(), 3);
     assert_eq!(cal.rules.len(), 3);
@@ -6267,41 +6265,8 @@ fn the_one_price_curve_covers_any_k() {
     assert!(skewed > 0, "the guard decided on no query");
 }
 
-/// A calibration across k measured at every stored k (`CalOpts::full`) delivers its targets at each on the queries it
-/// was made from: the stop at the gamma and width read off the curve for each target's dial (the reader itself, the
-/// clusters priced first grown).
-#[test]
-fn the_one_price_curve_delivers_at_each_k() {
-    let f = fixture();
-    let ix = &f.ix;
-    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
-    let qs = cal_queries(ix, 60, 11);
-    let targets = [0.8, 0.9, 0.99];
-    let cal = ad.calibrate_curve_with(ix, &qs, None, 10, &[1, 3, 30], &targets, "test", true, None, &adaptive::CalOpts::full()).unwrap();
-    for p in &cal.curve {
-        for &(r, g, _, _) in &cal.targets {
-            let (gk, op) = cal.op_at(g, p.k as f64).unwrap();
-            let mut rec = 0.0;
-            for q in &qs {
-                // the own k reads as a calibration of one k (its fitted width line, no growth)
-                let (o, _) = if p.k == cal.k {
-                    ad.knn_oneprice_op(ix, q, p.k, g, Plan::default(), false, &cal.op_for(g))
-                } else {
-                    ad.knn_oneprice_vis(ix, q, p.k, gk, Plan::default(), false, &op, None, true)
-                };
-                let t = truth(ix, q, None);
-                rec += o.ents.iter().filter(|e| t[..p.k].iter().any(|x| x.1 == e.1)).count() as f64 / p.k as f64;
-            }
-            rec /= qs.len() as f64;
-            assert!(rec >= r - 1e-9, "k {} target {r}: gamma {gk} width {} kappa {} delivers {rec}", p.k, op.width_psi, op.kappa);
-        }
-    }
-}
-
-/// The library's calibration across k (`calibrate_curve`, `CalOpts::default`): its own k is the calibration of one k
-/// without a fitted width (the reader's default line, the widths stored at the refined gammas); it makes reader passes
-/// only at its own k and at the largest k (the refinement there; no width search), none below the own k, far fewer
-/// than the curve measured at every k (`CalOpts::full`); and on the queries it was made from it delivers its targets
+/// The library's calibration across k (`calibrate_curve`): its own k is the calibration of one k (the reader's default
+/// width line, the widths stored at the refined gammas); and on the queries it was made from it delivers its targets
 /// at the own k and at the refined largest k, and within the bar's 0.01 at the k it carried the refinement to.
 #[test]
 fn the_cheaper_curve_measures_the_own_and_the_largest_k() {
@@ -6310,20 +6275,12 @@ fn the_cheaper_curve_measures_the_own_and_the_largest_k() {
     let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
     let qs = cal_queries(ix, 60, 11);
     let targets = [0.8, 0.9, 0.99];
-    let full = ad.calibrate_curve_with(ix, &qs, None, 10, &[1, 3, 30], &targets, "test", true, None, &adaptive::CalOpts::full()).unwrap();
     let cheap = ad.calibrate_curve(ix, &qs, None, 10, &[1, 3, 30], &targets, "test", true, None).unwrap();
-    let one = ad.calibrate(ix, &qs, None, 10, &targets, "test", true, None, false).unwrap();
+    let one = ad.calibrate(ix, &qs, None, 10, &targets, "test", true, None).unwrap();
     assert_eq!((&cheap.targets, &cheap.rules, cheap.op), (&one.targets, &one.rules, one.op), "the own k: one k's calibration");
     let w = one.op.unwrap();
     assert_eq!(cheap.psi_today, one.targets.iter().map(|t| w.width(t.1)).collect::<Vec<_>>());
     assert_eq!(cheap.curve.iter().map(|p| p.k).collect::<Vec<_>>(), vec![1, 3, 10, 30]);
-    let passes = |c: &oneprice::Calibration, kq: usize| -> f64 {
-        c.timing.iter().filter(|x| x.0.starts_with(&format!("k {kq} ")) && x.0.ends_with("passes")).map(|x| x.1).sum()
-    };
-    assert_eq!(passes(&cheap, 1) + passes(&cheap, 3), 0.0, "below the own k the refinement is carried");
-    assert!(passes(&cheap, 30) > 0.0, "the largest k refined");
-    let (c, fu) = (passes(&cheap, 1) + passes(&cheap, 3) + passes(&cheap, 30), passes(&full, 1) + passes(&full, 3) + passes(&full, 30));
-    assert!(c < 0.5 * fu, "reader passes at the other k: {c} against {fu} measured at every k");
     for p in &cheap.curve {
         assert!(p.gammas.windows(2).all(|w| w[0] <= w[1]), "k {}: gamma rises with the target: {:?}", p.k, p.gammas);
         for &(r, g, _, _) in &cheap.targets {

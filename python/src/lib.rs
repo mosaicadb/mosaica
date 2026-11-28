@@ -6,7 +6,7 @@ use pyo3::prelude::*;
 use roaring::RoaringBitmap;
 use liminal::index::Params;
 use std::sync::atomic::Ordering::Relaxed;
-use liminal::v2::adaptive::{measured_constants, Adaptive, AdaptiveInfo, CalOpts, PSI};
+use liminal::v2::adaptive::{measured_constants, Adaptive, AdaptiveInfo, PSI};
 use liminal::v2::q::{disk_constants, knn2, knn2_fast, prep2, query_ok, threshold2, threshold_ok, to_bitmap2, Approx, KnnOut2, Opts2, Plan, PlanMode, Vis2};
 use liminal::v2::{disk, open, saved_options, BuildOptions, Full2, Index2, OpenOptions};
 
@@ -364,9 +364,7 @@ impl Index {
     /// Calibrates the one-price stop on example queries `queries` (n x dim, the index's dimension; queries of the kind
     /// that will be served): per target recall the rule (kappa, m, f, the least modelled cost) and its gamma, the least
     /// whose idealised mean recall reaches the target, raised with `refine` until the reader itself delivers it on
-    /// these queries; with `fit_width` the level width fitted to this index (today's reader's psi at each target, a
-    /// line in gamma; about half the calibration's time, LAION text 222 s against 75 s without), else the reader's
-    /// default line (2 gamma - 1.6), which read 0 to 16% more rows at k = 10 on glove and LAION, within the bar. `truth` (n x >= k entity ids): the true k nearest; None: found by the exact query. `exclude`: one
+    /// these queries, at the reader's default width line (2 gamma - 1.6). `truth` (n x >= k entity ids): the true k nearest; None: found by the exact query. `exclude`: one
     /// entity id per query not to count among the reader's answers (corpus rows used as queries: themselves).
     /// The calibration records how many queries made it; it becomes the active one (`name`), and is saved to the
     /// index directory when `save` ("default" is loaded at every open). It turns the stop on only when made from at
@@ -375,18 +373,15 @@ impl Index {
     /// `curve_ks()`: 1 to 1,000; truth then needs at least max(ks) ids a query); queries at any k from min(ks) to max(ks)
     /// then run the stop, and any k outside that range takes today's stop ("k out of range"), the psi
     /// argument staying the dial of `k` (`one_price_dial`) and the stop reading its gamma at the query's k off the
-    /// curve (`one_price_at`); it costs about a calibration of one k (`adaptive::CalOpts::default`: the refinement
-    /// carried from `k`, measured again only at the largest k on 200 queries). `measure_every_k`: today's psi searched
-    /// and gamma refined at each stored k instead (`CalOpts::full`, 6 to 14 times the cost). `ks` must hold
+    /// curve (`one_price_at`); it costs about a calibration of one k (the refinement carried from `k`, measured again
+    /// only at the largest k on 200 queries). `ks` must hold
     /// at least one k besides `k` (a calibration of one k is never used). `threads`: the reader passes on that many threads.
     #[pyo3(signature = (queries, recalls=vec![0.9, 0.95, 0.99], k=10, truth=None, source="example queries".to_string(), save=true, refine=true, exclude=None,
-                        fit_width=false, name="default".to_string(), ks=None, measure_every_k=false, threads=1))]
+                        name="default".to_string(), ks=None, threads=1))]
     #[allow(clippy::too_many_arguments)]
     fn calibrate_one_price<'py>(&mut self, py: Python<'py>, queries: PyReadonlyArray2<'py, f32>, recalls: Vec<f64>, k: usize, truth: Option<PyReadonlyArray2<'py, i64>>,
-                                source: String, save: bool, refine: bool, exclude: Option<PyReadonlyArray1<'py, i64>>, fit_width: bool, name: String,
-                                ks: Option<Vec<usize>>, measure_every_k: bool, threads: usize) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
-        let base = if measure_every_k { CalOpts::full() } else { CalOpts::default() };
-        let o = CalOpts { width_own: fit_width, threads: threads.max(1), ..base };
+                                source: String, save: bool, refine: bool, exclude: Option<PyReadonlyArray1<'py, i64>>, name: String,
+                                ks: Option<Vec<usize>>, threads: usize) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
         let ad = self.adaptive()?;
         let qa = queries.as_array();
         if qa.ncols() != self.ix.n() {
@@ -414,7 +409,7 @@ impl Index {
                 return Err(PyValueError::new_err(format!("truth needs a row of at least {kt} ids per query")));
             }
         }
-        let cal = py.detach(|| self.pool.install(|| ad.calibrate_curve_with(&self.ix, &qs, tr.as_deref(), k, &ks, &recalls, &source, refine, ex.as_deref(), &o)))
+        let cal = py.detach(|| self.pool.install(|| ad.calibrate_curve_with(&self.ix, &qs, tr.as_deref(), k, &ks, &recalls, &source, refine, ex.as_deref(), threads.max(1))))
             .map_err(PyValueError::new_err)?;
         if save {
             let path = std::path::Path::new(&self.dir).join(liminal::v2::oneprice::cal_file(&name));
@@ -736,8 +731,6 @@ fn cal_dict<'py>(py: Python<'py>, cal: &liminal::v2::oneprice::Calibration, name
     d.set_item("k", cal.k)?;
     // a calibration across k: per stored k, (k, gammas, psis) a target each
     d.set_item("curve", cal.curve.iter().map(|p| (p.k, p.gammas.clone(), p.psi_today.clone())).collect::<Vec<_>>())?;
-    // where the calibration's time went (phase, seconds or reader passes), when it was just made
-    d.set_item("timing", cal.timing.clone())?;
     d.set_item("refined", cal.refined)?;
     // the check approximate k-NN makes before any k (`Calibration::usable`)
     d.set_item("usable", cal.usable().is_ok())?;
