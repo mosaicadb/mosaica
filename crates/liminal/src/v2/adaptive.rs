@@ -956,6 +956,9 @@ pub struct AdaptiveInfo {
     pub delta: f64,
     pub rho: f64,
     pub batched: usize,
+    /// k-NN's clusters read straight into the direct batch (`batched` of them), in order: with `read`, every cluster
+    /// the query read (a diagnostic for offline studies)
+    pub batch: Vec<u32>,
     /// k-NN's index-path clusters whose gate decided (rows past their deterministic levels), and of those, the ones
     /// read through the randomised levels (`KnnReader::gated`)
     pub gated: usize,
@@ -1292,6 +1295,17 @@ impl Adaptive {
         (qm.iter().map(|&x| x * s).collect(), sg)
     }
 
+    /// Every cluster's cheap spread rad_c sqrt(q' C q / tr C) (the k-NN stream's and the one-price screen's stand-in
+    /// for sigma_c, `stream_scale`) for the query `q`, on the scale of `centre_spreads` (read-only export for offline
+    /// studies).
+    pub fn stream_spreads(&self, ix: &Index2, q: &[f32]) -> Vec<f64> {
+        let pr = prep2(ix, q).unit();
+        let sc = 2f64.powi(pr.sh);
+        let mut p = vec![0f32; self.st.r];
+        let s = self.stream_scale(&pr.q32, &mut p);
+        (0..ix.k()).map(|ci| self.st.rad[ci] * s * sc).collect()
+    }
+
     /// Every cluster's key mu + psi sigma for the query `q` (for tests).
     #[cfg(test)]
     pub(crate) fn keys(&self, ix: &Index2, q: &[f32], psi: f64) -> Vec<f64> {
@@ -1502,6 +1516,7 @@ impl Adaptive {
                     if kth <= qm[ci] + (delta + psi * rho) * self.st.rad[ci] * s {
                         rd.visit(ci, KnnPath::Direct);
                         info.batched += 1;
+                        info.batch.push(ci as u32);
                     }
                     continue;
                 }
