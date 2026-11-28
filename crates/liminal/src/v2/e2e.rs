@@ -6054,21 +6054,27 @@ fn the_one_price_stop_runs_by_its_calibration() {
     assert_eq!(few.usable(), Err("too few queries"));
     ad.cal = Some(few);
     check_fallback(&ad, 0, None, "too few queries");
-    // enough
+    // enough, across k (the stop runs only by a calibration across k, within its stored k)
     let n = oneprice::MIN_QUERIES;
-    let cal = ad.calibrate(ix, &cal_queries(ix, n, 5), None, 10, &[0.9, 0.95, 0.99], "enough", true, None, true).unwrap();
+    let cal = ad.calibrate_curve(ix, &cal_queries(ix, n, 5), None, 10, &[1, 3, 30], &[0.9, 0.95, 0.99], "enough", true, None).unwrap();
     assert_eq!(cal.usable(), Ok(()));
     // stored and read back as the reader would load it
     let cal = oneprice::Calibration::from_json(&cal.to_json()).unwrap();
     assert_eq!(cal.queries, n);
     assert_eq!(cal.k, 10);
+    assert_eq!(cal.k_range(), Some((1, 30)));
+    // a calibration of one k (no curve) is never used, at its own k either, nor under a visible set
+    let vis = Vis2::new(ix, f.sets[1].1.as_ref().unwrap());
+    ad.cal = Some(oneprice::Calibration { curve: Vec::new(), ..cal.clone() });
+    check_fallback(&ad, 0, None, "no k range");
+    check_fallback(&ad, 0, Some(&vis), "no k range");
     ad.cal = Some(cal.clone());
-    // its gammas hold at its own k only: another k takes today's stop
-    for kk in [1, 100] {
+    // outside the stored k: today's stop, nothing extrapolated
+    for kk in [31, 100] {
         let g = cal.targets[0].1;
         let (a, ia) = opts::with_local(0, || ad.knn(ix, q, kk, None, g, Plan::default()));
         let (b, ib) = ad.knn_with(ix, q, kk, None, g, Plan::default(), false);
-        assert_eq!(ia.fallback, "other k");
+        assert_eq!(ia.fallback, "k out of range");
         assert_eq!((a.ents, ia.read), (b.ents, ib.read));
     }
     // a calibration stored before its k was
@@ -6087,9 +6093,10 @@ fn the_one_price_stop_runs_by_its_calibration() {
         let op = cal.op_for(g);
         assert_eq!((op.kappa, op.m, op.f), (cal.targets[i].2, cal.rules[i].0, cal.rules[i].1));
     }
-    // a visible set and the timing switch keep today's stop
-    let vis = Vis2::new(ix, f.sets[1].1.as_ref().unwrap());
+    // no calibration under a visible set, and the timing switch: today's stop
+    ad.cal = None;
     check_fallback(&ad, 0, Some(&vis), "visible set");
+    ad.cal = Some(cal.clone());
     check_fallback(&ad, opts::ONE_PRICE_OFF, None, "switched off");
 }
 
@@ -6169,8 +6176,8 @@ fn the_one_price_curve_covers_any_k() {
                 assert_eq!((&a.ents, &ia.read), (&b.ents, &ib.read), "query {qi} target {r} k {kk}");
                 assert_eq!(a.ents.len(), kk);
             }
-            // past the curve (and its slack, `oneprice::K_SLACK`): today's stop
-            for kk in [32, 100] {
+            // past the curve's last stored k: today's stop
+            for kk in [31, 100] {
                 let (a, ia) = opts::with_local(0, || ad.knn(ix, q, kk, None, g, Plan::default()));
                 let (b, ib) = ad.knn_with(ix, q, kk, None, g, Plan::default(), false);
                 assert_eq!(ia.fallback, "k out of range");

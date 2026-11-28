@@ -62,7 +62,8 @@ fn info_dict<'py>(py: Python<'py>, i: &AdaptiveInfo) -> PyResult<Bound<'py, pyo3
     d.set_item("tau_cyc", i.tau_cyc)?;
     d.set_item("query_cyc", i.query_cyc)?;
     // approximate k-NN: why today's stop answered instead of the one-price stop ("" when the stop ran): "no calibration",
-    // "too few queries", "empty calibration", "visible set", "switched off"
+    // "too few queries", "empty calibration", "visible set", "switched off", "no k range", "no k stored", "k out of range",
+    // "visible set clustered", "visible set sparse", "visible rows skewed"
     d.set_item("fallback", i.fallback)?;
     // the one-price stop: the gamma it read with and the k it was read at (a calibration across k reads it off its curve)
     d.set_item("gamma", i.gamma)?;
@@ -370,13 +371,14 @@ impl Index {
     /// The calibration records how many queries made it; it becomes the active one (`name`), and is saved to the
     /// index directory when `save` ("default" is loaded at every open). It turns the stop on only when made from at
     /// least `min_queries()` queries; from fewer it is stored but queries keep today's stop. Returns it as a dict.
-    /// `ks` (e.g. `curve_ks()`): a calibration across k (`Adaptive::calibrate_curve`), at `k` and at each of `ks` (truth
-    /// then needs at least max(ks) ids a query); queries at any k from min(ks) to max(ks) then run the stop, the psi
+    /// The calibration is always one across k (`Adaptive::calibrate_curve`), at `k` and at each of `ks` (default
+    /// `curve_ks()`: 1 to 1,000; truth then needs at least max(ks) ids a query); queries at any k from min(ks) to max(ks)
+    /// then run the stop, and any k outside that range takes today's stop ("k out of range"), the psi
     /// argument staying the dial of `k` (`one_price_dial`) and the stop reading its gamma at the query's k off the
     /// curve (`one_price_at`); it costs about a calibration of one k (`adaptive::CalOpts::default`: the refinement
     /// carried from `k`, measured again only at the largest k on 200 queries). `measure_every_k`: today's psi searched
-    /// and gamma refined at each stored k instead (`CalOpts::full`, 6 to 14 times the cost). Without `ks`, a
-    /// calibration of one k: other k take today's stop ("other k"). `threads`: the reader passes on that many threads.
+    /// and gamma refined at each stored k instead (`CalOpts::full`, 6 to 14 times the cost). `ks` must hold
+    /// at least one k besides `k` (a calibration of one k is never used). `threads`: the reader passes on that many threads.
     #[pyo3(signature = (queries, recalls=vec![0.9, 0.95, 0.99], k=10, truth=None, source="example queries".to_string(), save=true, refine=true, exclude=None,
                         fit_width=false, name="default".to_string(), ks=None, measure_every_k=false, threads=1))]
     #[allow(clippy::too_many_arguments)]
@@ -404,17 +406,19 @@ impl Index {
             }
             None => None,
         };
-        let kt = ks.as_ref().map_or(k, |v| v.iter().copied().chain([k]).max().unwrap_or(k));
+        let ks = ks.unwrap_or_else(|| liminal::v2::oneprice::CURVE_KS.to_vec());
+        if ks.iter().all(|&x| x == k) {
+            return Err(PyValueError::new_err("ks needs at least one k besides k: the stop runs only by a calibration across k"));
+        }
+        let kt = ks.iter().copied().chain([k]).max().unwrap_or(k);
         let tr: Option<Vec<Vec<u32>>> = truth.map(|t| t.as_array().rows().into_iter().map(|r| r.iter().take(kt).map(|&e| e as u32).collect()).collect());
         if let Some(t) = &tr {
             if t.len() != qs.len() || t.iter().any(|r| r.len() < kt) {
                 return Err(PyValueError::new_err(format!("truth needs a row of at least {kt} ids per query")));
             }
         }
-        let cal = py.detach(|| self.pool.install(|| match &ks {
-            Some(ks) => ad.calibrate_curve_with(&self.ix, &qs, tr.as_deref(), k, ks, &recalls, &source, refine, ex.as_deref(), &o),
-            None => ad.calibrate_threads(&self.ix, &qs, tr.as_deref(), k, &recalls, &source, refine, ex.as_deref(), fit_width, o.threads).map(|x| x.0),
-        })).map_err(PyValueError::new_err)?;
+        let cal = py.detach(|| self.pool.install(|| ad.calibrate_curve_with(&self.ix, &qs, tr.as_deref(), k, &ks, &recalls, &source, refine, ex.as_deref(), &o)))
+            .map_err(PyValueError::new_err)?;
         if save {
             let path = std::path::Path::new(&self.dir).join(liminal::v2::oneprice::cal_file(&name));
             std::fs::write(&path, cal.to_json()).map_err(|e| PyValueError::new_err(format!("{}: {e}", path.display())))?;

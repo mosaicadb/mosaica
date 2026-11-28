@@ -972,8 +972,10 @@ pub struct AdaptiveInfo {
     pub query_cyc: u64,
     /// approximate k-NN only: why today's stop answered rather than the one-price stop ("" when the stop ran, or for an
     /// exact query): "no calibration", "too few queries" (fewer than `oneprice::MIN_QUERIES`), "empty calibration",
-    /// "visible set" (filtered queries keep today's stop), "switched off" (`opts::ONE_PRICE_OFF`), "other k" (a
-    /// calibration of another k), "k out of range" (a calibration across k whose stored k do not reach this one),
+    /// "visible set" (no calibration, under a visible set), "switched off" (`opts::ONE_PRICE_OFF`), "no k range" (a
+    /// calibration of one k: never used), "no k stored" (a file written before calibrations stored their k), "k out
+    /// of range" (k, or the effective k under a visible set, outside the calibration's stored k: only that range was
+    /// validated),
     /// "visible set clustered" (`oneprice::VIS_DISP_MAX`), "visible set sparse" (fewer than `oneprice::VIS_ROWS_MIN`
     /// visible rows a cluster holding one, on average), "visible rows skewed" (the stop's guard handed the query
     /// back after its first cluster, `oneprice::GUARD_DELTA`; `gamma` is then today's psi it ran at)
@@ -1476,7 +1478,7 @@ impl Adaptive {
             match self.cal.as_ref().map(|c| (c, c.usable())) {
                 None => "visible set",
                 Some((_, Err(e))) => e,
-                Some((c, Ok(()))) if c.curve.is_empty() => "visible set",
+                Some((c, Ok(()))) if c.curve.is_empty() => "no k range",
                 Some((c, Ok(()))) => {
                     let n: Vec<usize> = ix.cl.iter().map(|x| x.r1 - x.r0).collect();
                     let cnt: Vec<usize> = v.cl_cnt.iter().map(|&x| x as usize).collect();

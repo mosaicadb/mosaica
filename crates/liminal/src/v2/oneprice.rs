@@ -248,7 +248,7 @@ pub struct Calibration {
     pub queries: usize,
     /// the k the calibration was fitted at (0: not stored, from a file written before it was): its gammas deliver their
     /// targets at this k only (recall@1 at a k = 10 calibration's 0.9 gamma was 0.62 to 0.71, `impl/filt1-onestop`),
-    /// so a query at any other k takes today's stop
+    /// so the stop runs only by a calibration across k (`curve`), within its stored k (`Calibration::usable_at`)
     pub k: usize,
     pub warning: Option<String>,
     pub op: Option<OnePrice>,
@@ -279,10 +279,6 @@ pub struct KPoint {
 /// 1,000 alone it missed by up to 0.016 on LAION image, and without the knee by up to 0.019 at k = 200.
 pub const CURVE_KS: [usize; 7] = [1, 3, 10, 30, 100, 300, 1000];
 
-/// How far past its last stored k a calibration across k still answers, at the last k's gamma and width (gamma falls
-/// as k grows, so that reads at least as much as the k's own would): a 1% visible set at k = 10 has an effective k
-/// just over 1,000 (1,000.01 on glove's random 1%).
-pub const K_SLACK: f64 = 1.05;
 
 /// The most a visible set's rows may be dispersed over the clusters (`dispersion`) for a calibration across k to run
 /// the stop under it, at the effective k = k N / N_vis. Replayed on glove and LAION (`impl/filt2-onestop`): a set drawn
@@ -435,14 +431,14 @@ impl Calibration {
     /// targets' gammas at the calibration's own k (piecewise linear between them; below the first or above the last,
     /// its offset from that end, carried unchanged to gamma and times the fitted width line's slope to psi), the same
     /// place among each stored k's gammas and psis, then piecewise linear in ln k between the two stored k around `k`.
-    /// Err: "other k" (a calibration of one k), "k out of range" (`k` before the first stored k or past the last).
+    /// Err: "no k range" (a calibration of one k), "k out of range" (`k` before the first stored k or past the last:
+    /// only the stored range was validated, so nothing is extrapolated).
     pub fn dial_at(&self, dial: f64, k: f64) -> Result<(f64, f64), &'static str> {
-        let (lo, hi) = self.k_range().ok_or("other k")?;
-        if !(k >= lo as f64 && k <= hi as f64 * K_SLACK) {
+        let (lo, hi) = self.k_range().ok_or("no k range")?;
+        if !(k >= lo as f64 && k <= hi as f64) {
             return Err("k out of range");
         }
-        let k = k.min(hi as f64);
-        let own = self.curve.iter().find(|p| p.k == self.k).ok_or("other k")?;
+        let own = self.curve.iter().find(|p| p.k == self.k).ok_or("no k range")?;
         let g = &own.gammas;
         let n = g.len();
         if n == 0 {
@@ -487,18 +483,17 @@ impl Calibration {
         }
     }
 
-    /// `usable` for a query at k = `kk`: also the k the calibration was fitted at (`Calibration::k`), or for a
-    /// calibration across k, any k from its first stored k to its last ("k out of range" beyond).
+    /// `usable` for a query at k = `kk`: the calibration is one across k (a calibration of one k is never used: "no k
+    /// range"; "no k stored" for a file written before its k was) and `kk` lies from its first stored k to its last
+    /// ("k out of range" outside: only that range was validated).
     pub fn usable_at(&self, kk: usize) -> Result<(), &'static str> {
         self.usable()?;
         if self.k == 0 {
             Err("no k stored")
-        } else if self.k == kk {
-            Ok(())
         } else {
             match self.k_range() {
-                None => Err("other k"),
-                Some((lo, hi)) if kk >= lo && kk as f64 <= hi as f64 * K_SLACK => Ok(()),
+                None => Err("no k range"),
+                Some((lo, hi)) if kk >= lo && kk <= hi => Ok(()),
                 Some(_) => Err("k out of range"),
             }
         }
@@ -611,10 +606,11 @@ mod tests {
         assert_eq!(d.rules, c.rules);
         assert_eq!(d.psi_today, c.psi_today);
         assert_eq!(d.dial(0.99), None);
-        assert_eq!(d.dial_at(2.0, 10.0), Err("other k"));
+        assert_eq!(d.dial_at(2.0, 10.0), Err("no k range"));
+        // a calibration of one k is never used, at its own k either
         let enough = Calibration { queries: MIN_QUERIES, ..d.clone() };
-        assert_eq!(enough.usable_at(10), Ok(()));
-        assert_eq!(enough.usable_at(1), Err("other k"));
+        assert_eq!(enough.usable_at(10), Err("no k range"));
+        assert_eq!(enough.usable_at(1), Err("no k range"));
     }
 
     /// A calibration across k: read back from JSON; at a stored k and a target's gamma, that k's gamma and psi; between
@@ -640,12 +636,12 @@ mod tests {
         // below the first target: the offset carried, psi by the width line's slope
         assert!(close(d.dial_at(1.5, 100.0).unwrap(), (0.5, 2.0)));
         assert_eq!(d.dial_at(2.0, 0.5), Err("k out of range"));
-        // up to K_SLACK past the last k: the last k's
-        assert!(close(d.dial_at(3.0, 104.0).unwrap(), (2.5, 4.0)));
-        assert_eq!(d.dial_at(2.0, 106.0), Err("k out of range"));
+        // nothing past the last stored k
+        assert_eq!(d.dial_at(2.0, 100.5), Err("k out of range"));
+        assert_eq!(d.usable_at(1), Ok(()));
         assert_eq!(d.usable_at(3), Ok(()));
-        assert_eq!(d.usable_at(105), Ok(()));
-        assert_eq!(d.usable_at(106), Err("k out of range"));
+        assert_eq!(d.usable_at(100), Ok(()));
+        assert_eq!(d.usable_at(101), Err("k out of range"));
         // kappa: the own one (16) up to the own k, then kappa k held at 160, not below 1
         assert_eq!((d.kappa_at(1.0), d.kappa_at(10.0), d.kappa_at(40.0), d.kappa_at(100.0), d.kappa_at(1000.0)), (16.0, 16.0, 4.0, 1.6, 1.0));
         let (g, op) = d.op_at(2.5, 40.0).unwrap();
