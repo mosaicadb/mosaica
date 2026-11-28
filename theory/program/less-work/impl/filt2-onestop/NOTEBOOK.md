@@ -1,0 +1,78 @@
+# filt2: the one-price stop across k and under visible sets: notebook
+
+What was run, in order, and the dead ends. Results: `RESULTS.md`; tables: `out/tables.md` (`tables2.py`), per-arm
+numbers in `out/*.json`.
+
+## 2026-11-28
+
+### Setup
+- Worktree fast-forwarded to `claude/youthful-babbage-fposcj` (82c9045: filt1 and the "other k" fallback); it had
+  been created at the merge base.
+- Own venv `/home/user/liminal-data/venv/filt2` (`--system-site-packages`), wheel in `wheels/filt2`, this worktree's
+  CLI. Every build, test, index build and long numpy step through `/home/user/liminal-data/heavy`.
+- Indexes rebuilt as filt1's (`build_idx2.sh`: fit.py `--basis dual --per-cluster by-n --seed 1000`, LAION with
+  `--query-sample qtrain_text.npy`): `filt2-glove-pcby-n-s0`, `filt2-laion-pcby-n-s0` (LAION: fit 394 s, encode
+  273 s). `check_part.py`: every entity in the same cluster as filt1's index, and mu_c, sigma_c, rad s on 20 test
+  queries equal to filt1's export to 1e-9, so filt1's work files (`work/filt1/<name>/stats_*`, `truth_*`, `vis_*`)
+  serve filt2's replays unchanged. The library's k = 10 calibration on glove reproduces filt1's exactly (kappa 1, m 16,
+  f 1.0; gamma 3.92 / 4.18 / 4.71).
+- yahoo left out: no prep on this machine (only the raw download), so not cheap.
+
+### Offline data (`truth2.py`, `tilt.py`)
+- `truth2.py`: unfiltered truth to depth 1,000 (test and training queries; agreement with filt1's top 100: 1.0 /
+  0.9999 / 0.9999), the training queries' visible top 100 under every set, each (query, cluster)'s visible-row
+  score mean and sd under every set (the oracle of direction 2), the trace ratio tr C_vis / tr C per cluster for the
+  fixed sets, and the 100 best visible scores among the 16 first clusters. 6 to 8 min a query set.
+- `tilt.py`: 25% sets between random and region: cluster c's share proportional to exp(alpha z_c), z_c the cluster
+  centroid's projection on one random direction (standardised), alpha 0.03 .. 1; dispersion 1.3 / 2.4 / 6.3 / 25 /
+  108 / 328 (glove), 1.4 / 2.1 / 6.0 / 26 / 108 / 301 (LAION).
+
+### Replays (`rp.py` the rule; `kcurve.py`, `keff.py`, `tiltrep.py`)
+- `rp.plan` generalises filt1's `replay_f.plan`: the first-priced set grown to 2 kappa k visible rows (`grow`), any
+  (mu, sigma) per (query, cluster) (direction 2), the screen on the library's mu (`screen_lib`), a per-query shift of
+  tau-hat (direction 3's correction).
+- First k-curve (glove): gamma is close to linear in log k (4.44 / 3.91 / 3.32 / 2.65 at k 1 / 10 / 100 / 1,000 for
+  0.9); piecewise linear through 1, 10, 100, 1,000 delivers every held-out k within 0.005; the nearest stored k misses
+  by up to 0.07. LAION image: without growth tau-hat has no root on 23% of queries at k = 500 and on all at 1,000
+  (kappa 16, m 8: 8 clusters of ~1,000 rows hold fewer than 16,000), so growth is required; with it the curve bends
+  (flatter past k 200) and 1, 10, 100, 1,000 missed held-out k by up to 0.016: the stored k became 1, 3, 10, 30, 100,
+  300, 1,000 (`s7`), held out 2, 5, 20, 50, 200, 500.
+- First filter replay (glove, k = 10, today's baselines from filt1's sweep): the effective k = k N / N_vis meets every
+  target on random-25 and random-1 at 0.80 to 0.99 of today's rows at the set's psi; it misses region-25 (0.854),
+  region-1 (0.851) and cap-1 (0.865) at 0.9; top-25 over-reads at 0.9 / 0.95; bottom-25 reads 14 to 56 times today's.
+  The visible centroid and trace ratio (d2c) fix region-25 on glove (0.901 / 0.950 / 0.991 at 0.82 / 0.94 / 0.80) but
+  not on LAION image (0.874 at 0.9).
+- Dispersion of each fixed set over the clusters (`oneprice::dispersion`): random 0.98 to 1.0, region-25 450 / 533,
+  region-1 380 / 439, cap-1 42 / 312, top/bottom-25 0 (glove / LAION). Hence the routing rule: a set spread as a random
+  draw goes to the stop, others keep today's stop. top/bottom-25 cannot be told from random by counts.
+- Added after the first LAION results: d2p (direction 2 with the screen on the library's mu, cheaper in a reader),
+  d2m for the in-cluster sets (their visible mean with the library's sigma: what d2c would see if such a set were
+  fixed), the per-query correction (`corr2`, `corr4`), and the tilted sets (`tiltrep.py`) to place the dispersion
+  threshold.
+
+### Today's stop swept (`today2.py`)
+- As filt1's `today_f.py` (psi 0 .. 12, the clusters read incl. the direct batch, idealised recall), over: every set
+  at k 10; unfiltered at k 1, 2, 5, 10, 20, 50, 100, 200, 500, 1,000; random-25, region-25, top-25, bottom-25 at k 1
+  and 100; the training queries at k 10 (the unfiltered psi of each target, what a user has today at any k).
+- The first version also swept the training queries at every k; at about 3 min a run and 37 runs a query set that was
+  ~2.5 h a query set, so it was stopped and restructured: training at k 10 only, k 3 dropped, the runs sharded over
+  three single-thread processes in one heavy command (`today_shards.sh`; within the lane's three cores).
+
+### Reader (uncommitted until tested; WIP commit b54d042)
+- `oneprice::Calibration::curve` (`KPoint`: k, a gamma and today's psi per target), written to JSON only when
+  present (a calibration of one k is byte-identical to before); `dial_at(dial, k)`: the dial's place among the own
+  k's target gammas, the same place on each stored k, piecewise linear in ln k; `K_SLACK` 1.05 past the last k
+  (a 1% set at k 10 has k_eff 1,000.01).
+- `Adaptive::calibrate_curve`: `calibrate` at the own k, then at each other k with that rule, the clusters priced
+  first grown (`oneprice_plan_at`), today's psi at that k (the level width) and gamma refined on the reader at that
+  width, kept rising with the target. `cal_rows` / `cal_cost` factored out of `calibrate` (same arithmetic).
+- `knn`: own k unfiltered exactly as before; any other k inside the curve: `knn_oneprice_vis` at the curve's gamma
+  and width with growth; a visible set with dispersion <= `VIS_DISP_MAX` (2): the same at k_eff = k N / N_vis over
+  the visible rows; else today's stop with `fallback` "k out of range" / "visible set clustered" / "visible set" (a
+  calibration of one k).
+- lw.py / worker.py: `--k`, `--vis`, `--truth` for counts and time (defaults unchanged, cache names unchanged).
+
+### Machine
+- The container restarted at about 08:58 and killed every job: `make_synth.py` (mid-write: the test data was left
+  with meta.json only), the LAION chain after its build, the LAION-text tilt set, two k-curve re-runs. Re-run through
+  `queue.sh` (one sequential runner, each step through heavy).

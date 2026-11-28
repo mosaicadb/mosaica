@@ -53,7 +53,31 @@ def gam_at(grow, r, keff):
     return np.interp(np.log(np.maximum(keff, 1.0)), x, y)
 
 
-res = dict(name=name, kind=kind, rule=dict(kappa=kappa, m=m, f=f), curve={str(g): {str(kk): v for kk, v in c.items()} for g, c in curve.items()}, sets={})
+# direction 3 per query (k = 10): tau-hat shifted by (observed - predicted) k-th best over the first j clusters read
+# (rp.shift_of), those j always read; gamma calibrated so on the unfiltered training queries, carried to an effective
+# k by the uncorrected curve's difference gamma(k_eff) - gamma(10)
+JC = [2, 4]
+gcorr = {}
+for j in JC:
+    sh = rp.shift_of(MUt, SDt, nc, Tr["train_J_none"], Tr["train_top_none"], j, 10)
+    Pt = rp.plan(MUt, SDt, RSt, nc, 10, kappa, m, f, 2.0, tau_shift=sh)
+    Pt["g"][np.arange(len(sh))[:, None], Tr["train_J_none"][:, :j]] = -np.inf
+    Nct = rp.found_of(T2["train_deep"], 10, ecl, K)
+    gcorr[j] = {r: rp.calibrate(Pt["g"], Nct, 10, r) for r in TARGETS}
+log("gamma with the per-query correction", gcorr)
+
+
+def corr_plan(fs, nv, j):
+    sh = rp.shift_of(MU, SD, nv, Tr[f"test_J_{fs}"], Tr[f"test_top_{fs}"], j, 10)
+    P = rp.plan(MU, SD, RS, nv, 10, kappa, m, f, 2.0, NCt=nc, tau_shift=sh)
+    J = Tr[f"test_J_{fs}"][:, :j]
+    live = np.broadcast_to(nv, MU.shape)[np.arange(len(sh))[:, None], J] > 0
+    gj = P["g"][np.arange(len(sh))[:, None], J]
+    P["g"][np.arange(len(sh))[:, None], J] = np.where(live, -np.inf, gj)
+    return P, sh
+
+
+res = dict(name=name, kind=kind, rule=dict(kappa=kappa, m=m, f=f), gamma_corr={str(j): v for j, v in gcorr.items()}, curve={str(g): {str(kk): v for kk, v in c.items()} for g, c in curve.items()}, sets={})
 for fs in SETS:
     nv = Tr[f"nvis_{fs}"].astype(np.float64)
     nvis = nv.sum()
@@ -102,6 +126,13 @@ for fs in SETS:
                 e[f"{d2}_k"] = dict(gamma=float(gam_at(2.0, r, k)), **rp.deliver(P, gam_at(2.0, r, k), Nc, k))
                 gt = rp.calibrate(P["g"], Nc, k, r)
                 e[f"{d2}_stage3"] = dict(gamma=gt, **rp.deliver(P, gt, Nc, k))
+            if k == 10:
+                for j in JC:
+                    Pc, sh = corr_plan(fs, nv, j)
+                    g = gcorr[j][r] + float(gam_at(2.0, r, kg) - gam_at(2.0, r, 10))
+                    e[f"corr{j}"] = dict(gamma=g, shift_med=float(np.median(sh)), **rp.deliver(Pc, g, Nc, k))
+                    gt = rp.calibrate(Pc["g"], Nc, k, r)
+                    e[f"corr{j}_stage3"] = dict(gamma=gt, **rp.deliver(Pc, gt, Nc, k))
             P = plans[("lib", 2.0)]
             gt = rp.calibrate(P["g"], Nc, k, r)
             e["stage3"] = dict(gamma=gt, **rp.deliver(P, gt, Nc, k))
@@ -124,7 +155,7 @@ for fs in SETS:
             tr_ = ts["rows"] if ts else np.nan
             fmt = lambda a: f"{e[a]['recall']:.3f}/{e[a]['rows'] / tr_:.2f}" if a in e else "-"
             log(f"{fs:<10} k {k:<3} {r}: today@set rows {tr_:.0f} | s1 {fmt('stage1')} glob0 {fmt('keff_glob_g0')} glob2 {fmt('keff_glob_g2')} "
-                f"loc2 {fmt('keff_loc_g2')} d2x {fmt('d2x_glob')} d2xl {fmt('d2x_loc')} d2c {fmt('d2c_glob')} d2p {fmt('d2p_glob')} s3 {fmt('stage3')} d3_200 {fmt('d3_200')} "
+                f"loc2 {fmt('keff_loc_g2')} d2x {fmt('d2x_glob')} d2xl {fmt('d2x_loc')} d2c {fmt('d2c_glob')} d2p {fmt('d2p_glob')} c2 {fmt('corr2')} c4 {fmt('corr4')} s3 {fmt('stage3')} d3_200 {fmt('d3_200')} "
                 f"d3w {e['d3_200']['worst']:.3f} unf {(e['today_unf']['recall'] if e.get('today_unf') else np.nan):.3f}")
         res["sets"][f"{fs}@{k}"] = row
 os.makedirs(f"{HERE}/out", exist_ok=True)

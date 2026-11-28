@@ -45,7 +45,22 @@ def tau_solve(mu, sg, n, target, it=70):
     return np.where(has, (lo + hi) / 2, -np.inf)
 
 
-def plan(MU, SD, RS, nv, k, kappa, m, f, grow=0.0, MUv=None, SDv=None, NCt=None, screen_lib=False):
+def shift_of(MU, SD, nv, J, top, j, k):
+    """Direction 3, per query: the observed k-th best visible score among the first j clusters read (J: their ids, top:
+    their 10 best visible scores each, filt1's truth.py) less the k-th best the normal model predicts over them
+    (sum n_c^vis Phi-bar((t - mu_c) / sigma_c) = k); 0 where they hold fewer than k visible rows."""
+    nq = MU.shape[0]
+    rows = np.arange(nq)[:, None]
+    Jj = J[:, :j]
+    nv2 = np.broadcast_to(nv, MU.shape)
+    t_pred = tau_solve(MU[rows, Jj], SD[rows, Jj], nv2[rows, Jj].astype(np.float64), float(k))
+    best = np.sort(top[:, :j].reshape(nq, -1), 1)[:, ::-1]
+    kth = best[:, k - 1] if k <= best.shape[1] else np.full(nq, -np.inf)
+    ok = np.isfinite(kth) & np.isfinite(t_pred)
+    return np.where(ok, kth - t_pred, 0.0)
+
+
+def plan(MU, SD, RS, nv, k, kappa, m, f, grow=0.0, MUv=None, SDv=None, NCt=None, screen_lib=False, tau_shift=None):
     """nv: visible rows per cluster (K,) or per query (nq, K). MUv, SDv: (mu, sigma) the tau-hat solve and the cut use
     instead of the library's (NaN where no visible row); screen_lib: the screen still with the library's mu (the reader
     then needs the visible rows' mu only for the clusters it prices). NCt: the clusters' total rows (K,), for the local
@@ -72,6 +87,8 @@ def plan(MU, SD, RS, nv, k, kappa, m, f, grow=0.0, MUv=None, SDv=None, NCt=None,
     muM, sgM = mu_c[rows, M], sg_c[rows, M]
     nM = np.where(inM, nv2[rows, M], 0.0)
     tau = tau_solve(muM, sgM, nM, kappa * k)
+    if tau_shift is not None:
+        tau = tau + tau_shift
     sdl, rsM = SD[rows, M], RS[rows, M]
     ok = inM & (sdl > 0) & (rsM > 0)
     lr = np.where(ok, np.log(np.where(ok, sdl / np.where(rsM > 0, rsM, 1), 1)), 0).sum(1)

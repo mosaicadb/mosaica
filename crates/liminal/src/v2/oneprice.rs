@@ -571,7 +571,9 @@ mod tests {
         assert_eq!(d.psi_today, c.psi_today);
         assert_eq!(d.dial(0.99), None);
         assert_eq!(d.dial_at(2.0, 10.0), Err("other k"));
-        assert_eq!(d.usable_at(1), Err("other k"));
+        let enough = Calibration { queries: MIN_QUERIES, ..d.clone() };
+        assert_eq!(enough.usable_at(10), Ok(()));
+        assert_eq!(enough.usable_at(1), Err("other k"));
     }
 
     /// A calibration across k: read back from JSON; at a stored k and a target's gamma, that k's gamma and psi; between
