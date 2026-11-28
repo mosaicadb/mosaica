@@ -281,11 +281,12 @@ pub const CURVE_KS: [usize; 7] = [1, 3, 10, 30, 100, 300, 1000];
 pub const K_SLACK: f64 = 1.05;
 
 /// The most a visible set's rows may be dispersed over the clusters (`dispersion`) for a calibration across k to run
-/// the stop under it, at the effective k = k N / N_vis: a set drawn at random, whatever its share, has a dispersion of
-/// about 1 (0.98 to 1.0 measured) and the effective k gave its targets there; sets clustered in space (300-centre
-/// regions, the 1% around one row) measured 42 to 530 and the effective k missed by up to 0.5 there
-/// (`impl/filt2-onestop`).
-pub const VIS_DISP_MAX: f64 = 2.0;
+/// the stop under it, at the effective k = k N / N_vis. Replayed on glove and LAION (`impl/filt2-onestop`): a set drawn
+/// at random, whatever its share, has a dispersion of about 1 (0.98 to 1.0) and the effective k met its targets there;
+/// so did 25% sets tilted smoothly across the space (a cluster's share exp(alpha z), dispersion 1.3 to 108); sets held
+/// in islands (300-centre regions: 380 to 530; the 1% around one row: 42 and 312) missed by up to 0.5. 10 stays a
+/// factor of 4 below the least dispersion that failed.
+pub const VIS_DISP_MAX: f64 = 10.0;
 
 /// A visible set's rows against a random draw of its share p over the clusters: the mean over clusters holding rows
 /// of (v_c - p n_c)^2 / (p (1 - p) n_c), v_c of the cluster's n_c rows visible (0 when every row is visible). Returns

@@ -13,6 +13,21 @@ ix = pyliminal.Index(f"{IDX}/{INDEX[name]}", rebuild=False)
 KS = [1, 2, 3, 5, 10, 20, 30, 50, 100, 200, 300, 500, 1000, 1200]
 res = {}
 for kind in kinds(name):
+    # unfiltered at the calibration's own k: the calibration across k answers exactly as the one of k = 10 alone
+    Q = pad(query_sets(name)[kind]["test"][0], ix.dim)
+    ix.set_visible(None)
+    pyliminal.set_opts(0)
+    same = {}
+    for r in TARGETS:
+        ix.use_one_price(kind)
+        g1 = ix.one_price_dial(r)[0]
+        a = [ix.knn_approx(q, 10, g1) for q in Q]
+        ix.use_one_price(f"{kind}-curve")
+        g2 = ix.one_price_dial(r)[0]
+        b = [ix.knn_approx(q, 10, g2) for q in Q]
+        same[str(r)] = dict(gamma_one=g1, gamma_curve=g2, identical=int(sum((x == y).all() for x, y in zip(a, b))), of=len(Q))
+        log(kind, r, "k 10 unfiltered, one-k against curve calibration:", same[str(r)])
+    res[f"{kind}|same_at_own_k"] = same
     cal = ix.use_one_price(f"{kind}-curve")
     psi_today = cal["psi_today"]
     Q = pad(query_sets(name)[kind]["test"][0], ix.dim)
