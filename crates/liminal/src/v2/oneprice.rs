@@ -254,6 +254,79 @@ pub struct Calibration {
     pub op: Option<OnePrice>,
     /// whether each gamma was raised until the reader itself delivered its target on the training queries
     pub refined: bool,
+    /// a calibration across k (`Adaptive::calibrate_curve`): the gammas and level widths of each stored k, in
+    /// increasing k, the calibration's own k among them; a query at any k from the first to the last runs the stop at
+    /// the gamma and width read off them (`dial_at`). Empty: a calibration of one k (`k`), as before the curve.
+    pub curve: Vec<KPoint>,
+    /// where the calibration's time went (phase, seconds; reader passes over the example queries are counted as
+    /// "... passes"): a diagnostic, not stored in the JSON
+    pub timing: Vec<(String, f64)>,
+}
+
+/// One stored k of a calibration across k: per target (in the order of `Calibration::targets`) the gamma that
+/// delivers it at this k (idealised, then refined on the reader at this k) and today's reader's psi delivering it at
+/// this k (the level width the stop reads with there).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct KPoint {
+    pub k: usize,
+    pub gammas: Vec<f64>,
+    pub psi_today: Vec<f64>,
+}
+
+/// The k a calibration across k stores by default (with the knee of `Calibration::kappa_at`): gamma is close to linear
+/// in log k between them. Replayed on glove, LAION image and text (`impl/filt2-onestop`): piecewise linear in log k
+/// through these delivered every held-out k (2, 5, 20, 50, 200, 500) within 0.01 of its target; through 1, 10, 100,
+/// 1,000 alone it missed by up to 0.016 on LAION image, and without the knee by up to 0.019 at k = 200.
+pub const CURVE_KS: [usize; 7] = [1, 3, 10, 30, 100, 300, 1000];
+
+/// How far past its last stored k a calibration across k still answers, at the last k's gamma and width (gamma falls
+/// as k grows, so that reads at least as much as the k's own would): a 1% visible set at k = 10 has an effective k
+/// just over 1,000 (1,000.01 on glove's random 1%).
+pub const K_SLACK: f64 = 1.05;
+
+/// The most a visible set's rows may be dispersed over the clusters (`dispersion`) for a calibration across k to run
+/// the stop under it, at the effective k = k N / N_vis. Replayed on glove and LAION (`impl/filt2-onestop`): a set drawn
+/// at random, whatever its share, has a dispersion of about 1 (0.98 to 1.0) and the effective k met its targets there;
+/// so did 25% sets tilted smoothly across the space (a cluster's share exp(alpha z), dispersion 1.3 to 108); sets held
+/// in islands (300-centre regions: 380 to 530; the 1% around one row: 42 and 312) missed by up to 0.5. 10 stays a
+/// factor of 4 below the least dispersion that failed.
+pub const VIS_DISP_MAX: f64 = 10.0;
+
+/// The fewest visible rows a cluster holding one must hold on average for a calibration across k to run the stop under
+/// a visible set. Timed on glove and LAION (`impl/filt2-onestop`): at 25% (250 to 300 visible rows a cluster) the stop
+/// took 0.75 to 1.02 of today's time; at 1% (about 10) it touched fewer rows but visited 5 to 14 times the clusters and
+/// took 1.10 to 2.07 of today's time. Today's stop reads a cluster of at most r (16) visible rows straight into a batch,
+/// unpriced, where the stop pays a cluster's fixed cost; 64 is 4 r. Between 10 and 250 is untested.
+pub const VIS_ROWS_MIN: f64 = 64.0;
+
+/// The guard of the stop under a visible set (`Adaptive::knn_oneprice_vis`): it reads its first cluster directly and,
+/// when at least `GUARD_ROWS` visible rows there have a mean z = (s - mu) / sigma below `GUARD_DELTA`, hands the query
+/// to today's stop. A set spread as a random draw can still hold, in every cluster, the rows that score low for the
+/// query (each cluster's lowest quarter: dispersion 0, the effective k delivering 0.71 to 0.94 for targets 0.9 to 0.99
+/// on LAION); there the first cluster's mean z is -0.9 to -1.6 (p5 to p95), against -0.12 to +0.11 for random 25% sets
+/// and +0.9 to +1.5 for the highest quarters (where the stop delivers). Under 30 rows (1% sets) the mean is too noisy
+/// (5 to 8% of random 1% queries fall below -0.5) and the guard does not decide.
+pub const GUARD_ROWS: f64 = 30.0;
+pub const GUARD_DELTA: f64 = -0.5;
+
+/// A visible set's rows against a random draw of its share p over the clusters: the mean over clusters holding rows
+/// of (v_c - p n_c)^2 / (p (1 - p) n_c), v_c of the cluster's n_c rows visible (0 when every row is visible). Returns
+/// (visible rows, dispersion).
+pub fn dispersion(n: &[usize], v: &[usize]) -> (usize, f64) {
+    let (nall, nvis): (usize, usize) = (n.iter().sum(), v.iter().sum());
+    let p = nvis as f64 / nall.max(1) as f64;
+    if nvis == 0 || p >= 1.0 {
+        return (nvis, 0.0);
+    }
+    let (mut s, mut live) = (0f64, 0usize);
+    for (&nc, &vc) in n.iter().zip(v) {
+        if nc > 0 {
+            let e = p * nc as f64;
+            s += (vc as f64 - e).powi(2) / (e * (1.0 - p));
+            live += 1;
+        }
+    }
+    (nvis, s / live.max(1) as f64)
 }
 
 /// The kappas a calibration chooses among.
@@ -286,7 +359,12 @@ impl Calibration {
                                "psi_today": self.psi_today.get(i)})
         }).collect();
         let op = self.op.map(|o| serde_json::json!({"m": o.m, "f": o.f, "width_psi": o.width_psi, "width_slope": o.width_slope, "width_offset": o.width_offset}));
-        serde_json::to_string_pretty(&serde_json::json!({"targets": t, "source": self.source, "queries": self.queries, "k": self.k, "warning": self.warning, "rule": op, "refined": self.refined})).unwrap()
+        let mut v = serde_json::json!({"targets": t, "source": self.source, "queries": self.queries, "k": self.k, "warning": self.warning, "rule": op, "refined": self.refined});
+        // a calibration of one k is written as before the curve
+        if !self.curve.is_empty() {
+            v["curve"] = self.curve.iter().map(|p| serde_json::json!({"k": p.k, "gammas": p.gammas, "psi_today": p.psi_today})).collect();
+        }
+        serde_json::to_string_pretty(&v).unwrap()
     }
 
     pub fn from_json(s: &str) -> Result<Calibration, String> {
@@ -309,9 +387,88 @@ impl Calibration {
             width_slope: o["width_slope"].as_f64().unwrap_or(0.0),
             width_offset: o["width_offset"].as_f64().unwrap_or(0.0),
         });
+        let mut curve = Vec::new();
+        if let Some(c) = v["curve"].as_array() {
+            let nums = |x: &serde_json::Value, key: &str| -> Result<Vec<f64>, String> {
+                x[key].as_array().ok_or_else(|| format!("a curve point has no {key}"))?.iter().map(|y| y.as_f64().ok_or_else(|| format!("a curve point's {key} holds a non-number"))).collect()
+            };
+            for x in c {
+                let p = KPoint { k: x["k"].as_u64().ok_or("a curve point has no k")? as usize, gammas: nums(x, "gammas")?, psi_today: nums(x, "psi_today")? };
+                if p.k == 0 || p.gammas.len() != targets.len() || p.psi_today.len() != targets.len() {
+                    return Err(format!("curve point at k {} does not hold one gamma and one psi a target", p.k));
+                }
+                curve.push(p);
+            }
+            curve.sort_by_key(|p| p.k);
+        }
         Ok(Calibration { targets, rules, psi_today, source: v["source"].as_str().unwrap_or("").into(), queries: v["queries"].as_u64().unwrap_or(0) as usize,
                          k: v["k"].as_u64().unwrap_or(0) as usize,
-                         warning: v["warning"].as_str().map(|s| s.to_string()), op, refined: v["refined"].as_bool().unwrap_or(false) })
+                         warning: v["warning"].as_str().map(|s| s.to_string()), op, refined: v["refined"].as_bool().unwrap_or(false), curve, timing: Vec::new() })
+    }
+
+    /// A calibration across k's kappa at (effective) k: its own kappa up to its own k, then scaled down so that
+    /// kappa k stays at its own k's value, but not below 1 (replayed: at k 200 to 1,000 LAION image read 1.04 to 1.27
+    /// times today's rows at the own kappa 16, 0.74 to 0.99 at kappa 1).
+    pub fn kappa_at(&self, k: f64) -> f64 {
+        let k0 = self.targets.first().map_or(16.0, |t| t.2);
+        if self.k == 0 || k <= self.k as f64 {
+            k0
+        } else {
+            (k0 * self.k as f64 / k).clamp(k0.min(1.0), k0)
+        }
+    }
+
+    /// The gamma and settings the stop reads with at (effective) k `k` for the dial `dial` (a gamma of the own k) under
+    /// a calibration across k: `dial_at`'s gamma and width, `kappa_at`'s kappa, the own rule's m and f.
+    pub fn op_at(&self, dial: f64, k: f64) -> Result<(f64, OnePrice), &'static str> {
+        let (g, w) = self.dial_at(dial, k)?;
+        Ok((g, OnePrice { kappa: self.kappa_at(k), width_psi: w, width_slope: 0.0, width_offset: 0.0, ..self.op_for(dial) }))
+    }
+
+    /// The k a calibration across k covers, first and last (None: a calibration of one k).
+    pub fn k_range(&self) -> Option<(usize, usize)> {
+        Some((self.curve.first()?.k, self.curve.last()?.k))
+    }
+
+    /// The gamma and the level width's psi the stop reads with for a query at (effective) k `k`, the dial being a
+    /// gamma of the calibration's own k (`self.k`, the psi argument as `dial` gives it): the dial's place among the
+    /// targets' gammas at the calibration's own k (piecewise linear between them; below the first or above the last,
+    /// its offset from that end, carried unchanged to gamma and times the fitted width line's slope to psi), the same
+    /// place among each stored k's gammas and psis, then piecewise linear in ln k between the two stored k around `k`.
+    /// Err: "other k" (a calibration of one k), "k out of range" (`k` before the first stored k or past the last).
+    pub fn dial_at(&self, dial: f64, k: f64) -> Result<(f64, f64), &'static str> {
+        let (lo, hi) = self.k_range().ok_or("other k")?;
+        if !(k >= lo as f64 && k <= hi as f64 * K_SLACK) {
+            return Err("k out of range");
+        }
+        let k = k.min(hi as f64);
+        let own = self.curve.iter().find(|p| p.k == self.k).ok_or("other k")?;
+        let g = &own.gammas;
+        let n = g.len();
+        if n == 0 {
+            return Err("empty calibration");
+        }
+        let (i, t, off) = if dial <= g[0] {
+            (0, 0.0, dial - g[0])
+        } else if dial >= g[n - 1] {
+            (n - 1, 0.0, dial - g[n - 1])
+        } else {
+            let i = (0..n - 1).find(|&i| dial <= g[i + 1]).unwrap();
+            let d = g[i + 1] - g[i];
+            (i, if d > 0.0 { (dial - g[i]) / d } else { 0.0 }, 0.0)
+        };
+        let at = |v: &[f64]| if i + 1 < n { v[i] + t * (v[i + 1] - v[i]) } else { v[i] };
+        let j = self.curve.partition_point(|p| (p.k as f64) < k).min(self.curve.len() - 1);
+        let (gk, pk) = if self.curve[j].k as f64 == k || j == 0 {
+            (at(&self.curve[j].gammas), at(&self.curve[j].psi_today))
+        } else {
+            let (a, b) = (&self.curve[j - 1], &self.curve[j]);
+            let w = (k / a.k as f64).ln() / (b.k as f64 / a.k as f64).ln();
+            let (ga, gb, pa, pb) = (at(&a.gammas), at(&b.gammas), at(&a.psi_today), at(&b.psi_today));
+            (ga + w * (gb - ga), pa + w * (pb - pa))
+        };
+        let slope = self.op.map_or(0.0, |o| o.width_slope);
+        Ok((gk + off, (pk + slope * off).max(0.0)))
     }
 
     /// The gamma and kappa for a target recall: the stored target's, or the next higher one's when it is not stored.
@@ -330,15 +487,20 @@ impl Calibration {
         }
     }
 
-    /// `usable` for a query at k = `kk`: also the k the calibration was fitted at (`Calibration::k`).
+    /// `usable` for a query at k = `kk`: also the k the calibration was fitted at (`Calibration::k`), or for a
+    /// calibration across k, any k from its first stored k to its last ("k out of range" beyond).
     pub fn usable_at(&self, kk: usize) -> Result<(), &'static str> {
         self.usable()?;
         if self.k == 0 {
             Err("no k stored")
-        } else if self.k != kk {
-            Err("other k")
-        } else {
+        } else if self.k == kk {
             Ok(())
+        } else {
+            match self.k_range() {
+                None => Err("other k"),
+                Some((lo, hi)) if kk >= lo && kk as f64 <= hi as f64 * K_SLACK => Ok(()),
+                Some(_) => Err("k out of range"),
+            }
         }
     }
 
@@ -438,7 +600,9 @@ mod tests {
         // every cluster priced first: 5 sigmas over 2 queries; read at gamma 2: 3 clusters at 2 us
         assert_eq!(cost_at(&qs, 2.0, 1.0), (2.5, (6.0 + 5.0) / 2.0));
         let c = Calibration { targets: vec![(0.9, 2.0, 16.0, 1.0), (0.95, 2.5, 4.0, 2.0)], rules: vec![(16, 1.15, 10.0, 100.0), (8, 1.0, 12.0, 120.0)],
-                              psi_today: vec![4.0, 5.0], source: "x".into(), queries: 2, k: 10, warning: None, op: Some(OnePrice::default()), refined: false };
+                              psi_today: vec![4.0, 5.0], source: "x".into(), queries: 2, k: 10, warning: None, op: Some(OnePrice::default()), refined: false,
+                              curve: Vec::new(), timing: Vec::new() };
+        assert!(!c.to_json().contains("curve"), "a calibration of one k is written as before");
         let d = Calibration::from_json(&c.to_json()).unwrap();
         assert_eq!(d.targets, c.targets);
         assert_eq!(d.k, 10);
@@ -447,5 +611,62 @@ mod tests {
         assert_eq!(d.rules, c.rules);
         assert_eq!(d.psi_today, c.psi_today);
         assert_eq!(d.dial(0.99), None);
+        assert_eq!(d.dial_at(2.0, 10.0), Err("other k"));
+        let enough = Calibration { queries: MIN_QUERIES, ..d.clone() };
+        assert_eq!(enough.usable_at(10), Ok(()));
+        assert_eq!(enough.usable_at(1), Err("other k"));
+    }
+
+    /// A calibration across k: read back from JSON; at a stored k and a target's gamma, that k's gamma and psi; between
+    /// stored k, linear in ln k; between targets, linear in the dial's place; past the targets, the offset carried; k
+    /// outside the stored k refused.
+    #[test]
+    fn the_curve_reads_gamma_at_any_k() {
+        let mut c = Calibration { targets: vec![(0.9, 2.0, 16.0, 1.0), (0.95, 3.0, 16.0, 2.0)], rules: vec![(8, 1.0, 1.0, 1.0); 2], psi_today: vec![4.0, 5.0],
+                                  source: "x".into(), queries: 600, k: 10, warning: None,
+                                  op: Some(OnePrice { width_slope: 2.0, width_offset: 0.0, ..OnePrice::default() }), refined: true, curve: Vec::new(),
+                                  timing: Vec::new() };
+        c.curve = vec![KPoint { k: 1, gammas: vec![3.0, 4.0], psi_today: vec![5.0, 6.0] }, KPoint { k: 10, gammas: vec![2.0, 3.0], psi_today: vec![4.0, 5.0] },
+                       KPoint { k: 100, gammas: vec![1.0, 2.5], psi_today: vec![3.0, 4.0] }];
+        let d = Calibration::from_json(&c.to_json()).unwrap();
+        assert_eq!(d.curve, c.curve);
+        assert_eq!(d.k_range(), Some((1, 100)));
+        let close = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-12 && (a.1 - b.1).abs() < 1e-12;
+        assert!(close(d.dial_at(2.0, 1.0).unwrap(), (3.0, 5.0)));
+        assert!(close(d.dial_at(3.0, 100.0).unwrap(), (2.5, 4.0)));
+        // halfway in ln k between 10 and 100, halfway between the targets
+        let (g, p) = d.dial_at(2.5, 10f64.powf(1.5)).unwrap();
+        assert!((g - 0.5 * (2.5 + 1.75)).abs() < 1e-12 && (p - 0.5 * (4.5 + 3.5)).abs() < 1e-12, "{g} {p}");
+        // below the first target: the offset carried, psi by the width line's slope
+        assert!(close(d.dial_at(1.5, 100.0).unwrap(), (0.5, 2.0)));
+        assert_eq!(d.dial_at(2.0, 0.5), Err("k out of range"));
+        // up to K_SLACK past the last k: the last k's
+        assert!(close(d.dial_at(3.0, 104.0).unwrap(), (2.5, 4.0)));
+        assert_eq!(d.dial_at(2.0, 106.0), Err("k out of range"));
+        assert_eq!(d.usable_at(3), Ok(()));
+        assert_eq!(d.usable_at(105), Ok(()));
+        assert_eq!(d.usable_at(106), Err("k out of range"));
+        // kappa: the own one (16) up to the own k, then kappa k held at 160, not below 1
+        assert_eq!((d.kappa_at(1.0), d.kappa_at(10.0), d.kappa_at(40.0), d.kappa_at(100.0), d.kappa_at(1000.0)), (16.0, 16.0, 4.0, 1.6, 1.0));
+        let (g, op) = d.op_at(2.5, 40.0).unwrap();
+        assert_eq!((g, op.width_psi), d.dial_at(2.5, 40.0).unwrap());
+        assert_eq!((op.kappa, op.m, op.f, op.width_slope), (4.0, 8, 1.0, 0.0));
+    }
+
+    /// The dispersion of a visible set over the clusters: 0 when every cluster holds exactly its share, about 1 for a
+    /// random draw, large for a set held in a quarter of the clusters.
+    #[test]
+    fn dispersion_tells_a_random_draw_from_a_clustered_set() {
+        let n = vec![200usize; 400];
+        let exact: Vec<usize> = n.iter().map(|&x| x / 4).collect();
+        assert_eq!(dispersion(&n, &exact), (20_000, 0.0));
+        let mut s = 3u64;
+        let draw: Vec<usize> = n.iter().map(|&x| (0..x).filter(|_| lcg(&mut s) < 0.25).count()).collect();
+        let (_, d) = dispersion(&n, &draw);
+        assert!((0.8..1.2).contains(&d), "a random draw: {d}");
+        let held: Vec<usize> = (0..400).map(|c| if c < 100 { 200 } else { 0 }).collect();
+        assert!(dispersion(&n, &held).1 > 100.0);
+        assert_eq!(dispersion(&n, &n).1, 0.0);
+        assert_eq!(dispersion(&n, &vec![0; 400]), (0, 0.0));
     }
 }

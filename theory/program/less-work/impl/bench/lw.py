@@ -51,6 +51,36 @@ def log(*a):
     print(time.strftime("%H:%M:%S"), *a, flush=True)
 
 
+# the run's query k, visible set and truth (counts / time `--k`, `--vis`, `--truth`, added for filt2): every arm's
+# queries ask for k items under the visible set (a .npy of entity ids; `{kind}` in a path is the query kind), and
+# counts take recall@k against the truth file (a .npy of ids, one row a query, at least k each). Defaults: k 10, no
+# visible set, the prep's truth (as before; cache names unchanged).
+RUN = dict(k=K, vis=None, truth=None)
+
+
+def run_args(kind, truth=False):
+    """The worker's extra arguments for this run and kind (none when the run is the default)."""
+    d = {}
+    if RUN["k"] != K:
+        d["k"] = RUN["k"]
+    if RUN["vis"]:
+        d["vis"] = RUN["vis"].replace("{kind}", kind)
+    if truth and RUN["truth"]:
+        d["truth"] = RUN["truth"].replace("{kind}", kind)
+    return d
+
+
+def run_tag(kind):
+    d = run_args(kind, True)
+    return "" if not d else "__r" + hashlib.sha1(repr(sorted(d.items())).encode()).hexdigest()[:8]
+
+
+def set_run(a):
+    RUN.update(k=a.k, vis=a.vis, truth=a.truth)
+    if (a.k != K or a.vis) and not a.truth:
+        sys.exit("--k other than 10 or --vis needs --truth (the queries' true ids under that k and visible set)")
+
+
 def pin_and_lock():
     """Re-execute under the timing lock, on core 3, one thread (counts, time and exact)."""
     if os.environ.get("LW_PINNED") == "1":
@@ -227,14 +257,14 @@ def counts_of(a, kind, nq=1000, force=False):
     import hashlib
     gtag = ("" if not a.grid else "__g" + hashlib.sha1(repr(a.grid).encode()).hexdigest()[:8]) + \
            ("" if not a.op else "__o" + hashlib.sha1(repr(sorted(a.op.items())).encode()).hexdigest()[:8])
-    path = os.path.join(COUNTS_DIR, f"{a.index}__m{a.mask}__{a.fp}__{kind}{gtag}.json")
+    path = os.path.join(COUNTS_DIR, f"{a.index}__m{a.mask}__{a.fp}__{kind}{gtag}{run_tag(kind)}.json")
     if os.path.exists(path) and not force:
         c = json.load(open(path))
         if c.get("nq") == nq:
             return c
     t = time.time()
     r = a.w("counts", path=a.path, mask=a.mask, op=a.op, data=a.data, kind=kind, nq=nq, grid=a.grid or GRID, up=[] if a.grid else UP,
-            down=[] if a.grid else DOWN)
+            down=[] if a.grid else DOWN, **run_args(kind, True))
     c = dict(index=a.path, mask=a.mask, fingerprint=a.fp, python=a.python, kind=kind, nq=r["nq"], rows=r["rows"],
              measured_costs=a.info["measured_costs"], K=a.info["clusters"], N=a.info["n"], s=round(time.time() - t, 1))
     json.dump(c, open(path, "w"), indent=1)
@@ -247,6 +277,7 @@ def counts_of(a, kind, nq=1000, force=False):
 
 def cmd_counts(a):
     pin_and_lock()
+    set_run(a)
     arms = [Arm(s) for s in a.arms]
     data = setup(arms)
     kinds = a.kinds.split(",") if a.kinds else kinds_of(data)
@@ -410,6 +441,7 @@ def run_passes(arms, slots, passes, tol, max_redo, warm):
 # ---------------------------------------------------------------- time
 def cmd_time(a):
     pin_and_lock()
+    set_run(a)
     import numpy as np
     arms = [Arm(s) for s in a.arms]
     data = setup(arms)
@@ -430,12 +462,12 @@ def cmd_time(a):
         psis[k] = sorted(s)
         log(f"{k}: timing psi {psis[k]}")
     page_in([arm.path for arm in arms])
-    slots = [(k, [((k, p), dict(kind=k, mode="approx", psi=p, nq=a.nq,
+    slots = [(k, [((k, p), dict(kind=k, mode="approx", psi=p, nq=a.nq, **run_args(k),
                                 **({"_arms": [lb for lb, s in own[k].items() if p in s]} if k in own else {})))
                   for p in psis[k]]) for k in kinds]
     store, kept, disc, ref = run_passes(arms, slots, a.passes, a.tol, a.max_redo,
-                                        lambda k: dict(kind=k, mode="approx", psi=4.5, n=200))
-    rec = dict(name=a.out, cmd="time", argv=sys.argv, arms=[arm.desc() | dict(fingerprint=arm.fp) for arm in arms], data=data,
+                                        lambda k: dict(kind=k, mode="approx", psi=4.5, n=200, **run_args(k)))
+    rec = dict(name=a.out, cmd="time", argv=sys.argv, run=dict(RUN), arms=[arm.desc() | dict(fingerprint=arm.fp) for arm in arms], data=data,
                kinds=kinds, psis={k: v for k, v in psis.items()}, nq=a.nq, passes=kept, discarded=disc, calib_ref=ref, tol=a.tol,
                complete=len(kept) >= a.passes,
                counts={f"{arm.label}|{k}": cnt[(arm.label, k)]["rows"] for arm in arms for k in kinds},
@@ -605,6 +637,10 @@ def main():
             s.add_argument("--passes", type=int, default=5)
             s.add_argument("--tol", type=float, default=0.05)
             s.add_argument("--max-redo", type=int, default=4)
+        if nm in ("counts", "time"):
+            s.add_argument("--k", type=int, default=K, help="the queries' k (default 10)")
+            s.add_argument("--vis", default=None, help="a visible set: .npy of entity ids ({kind}: the query kind)")
+            s.add_argument("--truth", default=None, help="true ids under --k / --vis: .npy, one row a query ({kind}: the query kind)")
         if nm == "time":
             s.add_argument("--nq", type=int, default=1000)
             s.add_argument("--psis", default="auto", help="auto (the grid points bracketing 0.9/0.95/0.99 for any arm), all, or a list")
