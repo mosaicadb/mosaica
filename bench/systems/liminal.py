@@ -114,21 +114,18 @@ class Liminal(System):
     disk = True
 
     def load(self):
-        """Opens the saved index (v2::open maps it; nothing is encoded) with the full vectors moved to a file of their
-        own in disk mode (params["disk"]: advice, read, willneed, direct_min, dontcache_min; the defaults are those of
-        ../threshold-db/REPORT_CAPPED.md's runs: random advice, io_uring reads priced by the planner, willneed, O_DIRECT
-        from 8 KiB)."""
+        """Opens the saved index (v2::open maps it; nothing is encoded) with its vectors read from their own file,
+        vectors.bin, in disk mode (params["disk"]: advice, read, willneed, direct_min, dontcache_min; the defaults are
+        those of ../threshold-db/REPORT_CAPPED.md's runs: random advice, io_uring reads priced by the planner,
+        willneed, O_DIRECT from 8 KiB). Until 2026-11-28 the vectors were first copied to a file of their own
+        (full_file)."""
         import pyliminal
         dk = dict(advice="random", read="uring", willneed=True, direct_min=8192, dontcache_min=None)
         dk.update(self.params.get("disk", {}))
         if dk["read"] == "uring" and not pyliminal.Index.uring_available():
             dk["read"] = "mmap"
         self.disk_opts = dk
-        full = os.path.join(self.work, "full.f16")
-        if os.path.exists(full):
-            os.remove(full)
-        self.ix = pyliminal.Index(os.path.join(self.work, "index"), core=self.core, full_file=full, **dk,
-                                  **self.index_opts())
+        self.ix = pyliminal.Index(os.path.join(self.work, "index"), core=self.core, disk=True, **dk, **self.index_opts())
         self.qbuf = np.zeros(self.ix.dim, np.float32)
         return dict(dk, full_resident=self.ix.full_resident())
 

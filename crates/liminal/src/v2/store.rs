@@ -972,6 +972,11 @@ fn check_partition(p: &Params, was: Option<XsId>, keep: bool, log: &mut dyn FnMu
     let man = format!("{}/manifest.json", p.partition);
     let holds = "the index holds its own vectors";
     let now = match XsId::of(&man) {
+        // create removes the partition once the index is saved (`v2::create`)
+        Err(_) if !std::path::Path::new(&p.partition).exists() => {
+            log(format!("the fit's partition {} is gone (create removes it once the index is saved); {holds}, opening it", p.partition));
+            return Ok(());
+        }
         Err(e) => {
             log(format!("WARNING: the fit's partition is missing or unreadable ({e}); {holds}, opening it"));
             return Ok(());

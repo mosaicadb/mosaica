@@ -2359,7 +2359,7 @@ fn a_fit_past_kk_max_without_anchors_builds_with_the_default_ones() {
     let dir = fit.to_str().unwrap();
     // the plain sub-Gaussian constant spares each build the exact-law constants' seconds
     let plain = BuildOptions { csg_plain: true, ..BuildOptions::default() };
-    let o = BuildOptions { per_cluster: PerCluster::Items(2), cert_time: 0.0, ..plain.clone() };
+    let o = BuildOptions { per_cluster: PerCluster::Items(2), cert_time: 0.0, keep_partition: true, ..plain.clone() };
     let (p, made) = create(vectors.to_str().unwrap(), dir, &o, &mut |_| {}).unwrap();
     let image = Anchors::default().image;
     assert!(p.meta.k > KK_MAX && made.k() == p.meta.k && made.nanch == image, "{} clusters, {} anchors", p.meta.k, made.nanch);
@@ -2495,7 +2495,7 @@ fn create_makes_the_index_the_steps_by_hand_make() {
     let vectors = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k/Xs.npy");
     let dir = tmp.join("index");
     let dir = dir.to_str().unwrap();
-    let o = BuildOptions { per_cluster: PerCluster::Items(125), cert_time: 0.0, ..BuildOptions::default() };
+    let o = BuildOptions { per_cluster: PerCluster::Items(125), cert_time: 0.0, keep_partition: true, ..BuildOptions::default() };
     let (_, made) = create(vectors, dir, &o, &mut |_| {}).unwrap();
     assert!(create(vectors, dir, &o, &mut |_| {}).map(|_| ()).unwrap_err().contains("not empty"));
     let (p, ix) = open(dir, &OpenOptions::default(), &mut |_| {}).unwrap();
@@ -2528,6 +2528,73 @@ fn create_makes_the_index_the_steps_by_hand_make() {
     }
     drop((made, ix, hand));
     std::fs::remove_dir_all(&tmp).unwrap();
+}
+
+/// By default `create` removes its partition and the fit's row lists into it once the index is saved, so the index's
+/// `vectors.bin` is the only copy of the vectors: the index opens as created, and a rebuild of the fit is refused.
+#[test]
+fn create_removes_its_partition_once_the_index_is_saved() {
+    let tmp = tmp_dir("createrm");
+    let vectors = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k/Xs.npy");
+    let dir = tmp.join("index");
+    let dir = dir.to_str().unwrap();
+    let o = BuildOptions { per_cluster: PerCluster::Items(125), cert_time: 0.0, ..BuildOptions::default() };
+    let (_, made) = create(vectors, dir, &o, &mut |_| {}).unwrap();
+    let names: Vec<String> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    assert!(!names.iter().any(|n| n == "partition" || n.starts_with("ord")), "{names:?}");
+    let mut lines = Vec::new();
+    let (_, ix) = open(dir, &OpenOptions::default(), &mut |s| lines.push(s)).unwrap();
+    assert!(!lines.iter().any(|l| l.contains("WARNING")), "{lines:?}");
+    assert_eq!(ix.store_hash(), made.store_hash());
+    let e = rebuild(dir, &BuildOptions::default(), &mut |_| {}).map(|_| ()).unwrap_err();
+    assert!(e.contains("is gone"), "{e}");
+    drop((made, ix));
+    std::fs::remove_dir_all(&tmp).unwrap();
+}
+
+/// The vectors of an opened index read from its own `vectors.bin` under the out-of-memory read policy (io_uring reads,
+/// every extent with O_DIRECT, priced by the planner), so no separate copy is needed: exact k-NN and threshold queries
+/// answer as brute force does, through the reader.
+#[test]
+fn the_index_vectors_read_with_o_direct_answer_as_brute_force() {
+    use std::sync::atomic::Ordering::Relaxed;
+    if !disk::uring_available() {
+        eprintln!("io_uring cannot be set up here; the test does nothing");
+        return;
+    }
+    let f = fixture();
+    let (_tmp, ix) = fit100("direct");
+    let rows = ix.own_rows().expect("an opened index's vectors are its own");
+    assert!(rows.file_path().is_some_and(|p| p.ends_with("vectors.bin")));
+    let pol = rows.policy().unwrap();
+    rows.advise("random").unwrap();
+    pol.uring.store(true, Relaxed);
+    pol.priced.store(true, Relaxed);
+    pol.direct_min.store(0, Relaxed);
+    let index = Plan { mode: PlanMode::Index, ..Plan::default() };
+    let before = disk::NREADS.load(Relaxed);
+    for (qi, q) in f.queries.iter().enumerate() {
+        for (sname, bm) in &f.sets {
+            let vis = bm.as_ref().map(|b| Vis2::new(&ix, b));
+            let t = truth(&ix, q, bm.as_ref());
+            // the vectors' pages dropped before each query (the truth read them all), so that its rows are read
+            for th in thresholds(&t) {
+                for plan in [Plan::default(), index] {
+                    rows.evict();
+                    let r = threshold2(&ix, &prep2(&ix, q), th, &Opts2 { vis: vis.as_ref(), verify: false, want_iv: false, plan });
+                    assert_eq!(to_bitmap2(&ix, &r.rows), answer(&t, th), "threshold, query {qi}, set {sname}, t {th}, {:?}", plan.mode);
+                }
+            }
+            for k in [1, 10, 100].into_iter().filter(|&k| k <= t.len()) {
+                for plan in [Plan::default(), index] {
+                    rows.evict();
+                    let out = knn2(&ix, q, k, vis.as_ref(), plan);
+                    assert_eq!(sub_values(&ix, &out.ents, q), top_values(&t, k), "k-NN, query {qi}, set {sname}, k {k}, {:?}", plan.mode);
+                }
+            }
+        }
+    }
+    assert!(disk::NREADS.load(Relaxed) > before, "no read went through the reader");
 }
 
 // ---------------- the adaptive approximate queries ----------------

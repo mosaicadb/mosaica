@@ -50,7 +50,7 @@ const VALUE_FLAGS: &[&str] = &[
     "--vcheck", "--vectors", "--vfilt", "--vis", "--vis-sets", "--vitem", "--vtext", "--what",
 ];
 const BOOL_FLAGS: &[&str] = &[
-    "--approx-filtered", "--cold", "--csg-plain", "--design-exact", "--flat", "--gtab", "--hash", "--in-memory", "--int", "--keep-index",
+    "--approx-filtered", "--cold", "--csg-plain", "--design-exact", "--flat", "--gtab", "--hash", "--in-memory", "--int", "--keep-index", "--keep-partition",
     "--no-all", "--no-approx", "--no-exact", "--nusort", "--prof", "--rebuild",
     "--skip-all", "--sweep", "--v2", "--willneed",
 ];
@@ -72,7 +72,7 @@ const CERT_MODES: &[(&str, &[&str])] = &[("certify-layout", &["--ds", "--lnd", "
 const PARTITION_FLAGS: &[&str] = &["--vectors", "--out", "--cells", "--cross", "--per-cluster", "--seed", "--sample-per-centre", "--cell-sample", "--niter"];
 const PARTITION_ONLY: &[&str] = &["--out", "--cells", "--cross", "--sample-per-centre", "--cell-sample", "--niter"];
 /// The flags `create` takes besides the build flags.
-const CREATE_FLAGS: &[&str] = &["--vectors", "--index", "--hash"];
+const CREATE_FLAGS: &[&str] = &["--vectors", "--index", "--hash", "--keep-partition"];
 
 /// Exits with a message naming any argument that `check_args_of` refuses.
 pub fn check_args() {
@@ -328,6 +328,8 @@ pub fn build_options() -> BuildOptions {
         // --cells and --cross)
         cells: d.cells,
         cross: d.cross,
+        // create removes its partition once the index is saved, unless --keep-partition
+        keep_partition: given("--keep-partition"),
         query_weight: d.query_weight,
         seed: arg_str("--seed", &d.seed.to_string()).parse().unwrap_or_else(|_| exit2("--seed N (a whole number)")),
         cert_time: parse("--cert-time", "SECONDS").unwrap_or(d.cert_time),

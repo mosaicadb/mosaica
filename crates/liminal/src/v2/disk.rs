@@ -155,30 +155,37 @@ impl Rows {
         if flen < 2 * len {
             return Err(format!("{path} holds {flen} bytes, fewer than the {} of its rows", 2 * len));
         }
-        let a = match advice {
-            "normal" => libc::MADV_NORMAL,
-            "random" => libc::MADV_RANDOM,
-            "sequential" => libc::MADV_SEQUENTIAL,
-            _ => return Err(format!("--full-advice is normal, random or sequential, not {advice}")),
-        };
         // an empty file cannot be mapped; map a page of zeros in its place
         let map = if flen == 0 {
             memmap2::MmapOptions::new().len(4096).map_anon().and_then(|m| m.make_read_only())
         } else {
             unsafe { memmap2::Mmap::map(&file) }
         }.map_err(|e| format!("cannot map {path}: {e}"))?;
-        unsafe {
-            if libc::madvise(map.as_ptr() as *mut libc::c_void, map.len(), a) != 0 {
-                return Err(format!("cannot advise the mapping of {path}: {}", std::io::Error::last_os_error()));
-            }
-        }
         let same = format!("/proc/self/fd/{}", file.as_raw_fd());
         let rfd = std::fs::File::open(&same).map_err(|e| format!("cannot open {path} again: {e}"))?;
         unsafe {
             libc::posix_fadvise(rfd.as_raw_fd(), 0, 0, libc::POSIX_FADV_RANDOM);
         }
         let dfd = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_DIRECT).open(&same).or_else(|_| std::fs::File::open(&same)).map_err(|e| format!("cannot open {path} again: {e}"))?;
-        Ok(Rows::Map { map, file, rfd, dfd, policy: ReadPolicy::default() })
+        let rows = Rows::Map { map, file, rfd, dfd, policy: ReadPolicy::default() };
+        rows.advise(advice).map_err(|e| format!("{path}: {e}"))?;
+        Ok(rows)
+    }
+
+    /// Advises the mapping of rows on file with `advice` (normal, random or sequential); nothing for rows in memory.
+    pub fn advise(&self, advice: &str) -> Result<(), String> {
+        let a = match advice {
+            "normal" => libc::MADV_NORMAL,
+            "random" => libc::MADV_RANDOM,
+            "sequential" => libc::MADV_SEQUENTIAL,
+            _ => return Err(format!("the advice is normal, random or sequential, not {advice}")),
+        };
+        if let Rows::Map { map, .. } = self {
+            if unsafe { libc::madvise(map.as_ptr() as *mut libc::c_void, map.len(), a) } != 0 {
+                return Err(format!("cannot advise the mapping: {}", std::io::Error::last_os_error()));
+            }
+        }
+        Ok(())
     }
 
     /// The first `len` f16 values of the rows as bytes.

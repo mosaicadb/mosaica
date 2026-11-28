@@ -38,6 +38,10 @@ pub struct BuildOptions {
     /// and `cross`; create only; the default one cell).
     pub cells: usize,
     pub cross: usize,
+    /// Keep the partition `create` made (create only). By default it is removed once the index is saved, with the
+    /// fit's row lists into it (`ord{c}.u32`): the index's `vectors.bin` is then the only copy of the vectors, and the
+    /// fit can no longer be re-encoded (`rebuild`); create the index again instead.
+    pub keep_partition: bool,
     /// How the fit groups the clusters (create only).
     pub groups: crate::fit::Groups,
     /// The fit's basis, "dual" (the default) or "pca" (create only).
@@ -93,6 +97,7 @@ impl Default for BuildOptions {
             per_cluster: PerCluster::ByN,
             cells: po.cells,
             cross: po.cross,
+            keep_partition: false,
             groups: f.groups,
             basis: f.basis,
             query_sample: None,
@@ -2633,6 +2638,7 @@ fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, 
     let ix = if p.xs_path.is_empty() {
         // the partition must be the one fitted (a partition written again into its directory is another), hold rows
         // of the fit's width, and give every fit row the entity the fit's perm.npy lists for it
+        partition_there(p, fit_dir)?;
         let now = crate::bucket::partition_id(&p.partition).map_err(|e| format!("{e}; then create the index again (liminal --vectors V --index DIR create) from its vectors"))?;
         if now != p.partition_id {
             return Err(format!("the partition {} changed since the fit (identity {} when fitted, {now} now); create the index again from its vectors (liminal --vectors V --index {fit_dir} create)", p.partition, if p.partition_id.is_empty() { "unrecorded" } else { &p.partition_id }));
@@ -2665,6 +2671,15 @@ fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, 
         w.check(ix.groups.len(), ix.k(), ix.meta.ndl(), ix.n()).map_err(|e| format!("the build made W2 forms it cannot use ({e}): a fault in the library, not in the fit; report it"))?;
     }
     Ok(ix)
+}
+
+/// An error when the fit `p` (in `dir`) reads its rows from a partition that is gone (`create` removes it once the
+/// index is saved, unless asked to keep it).
+fn partition_there(p: &Params, dir: &str) -> Result<(), String> {
+    if p.xs_path.is_empty() && !std::path::Path::new(&p.partition).exists() {
+        return Err(format!("the fit's partition {} is gone (create removes it once the index is saved, unless asked to keep it), so the fit cannot be encoded again; create the index again from its vectors (liminal --vectors V --index {dir} create)", p.partition));
+    }
+    Ok(())
 }
 
 /// The clusters a build encodes at once (`build2`): each block's W2 sums of u_t^2 are folded into their groups' and
@@ -2702,7 +2717,7 @@ pub fn build(dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result
 /// partition the vectors into `dir/partition` (`partition::partition`, in this process, at its defaults with the
 /// options' cluster size, cells, cross and seed), fit them into `dir` (`fit::fit`, with the support table's anchors),
 /// encode the fit and save the index in `dir/encoded` (`rebuild`, given the same anchors, so it refuses what a rebuild
-/// refuses).
+/// refuses); then remove the partition, unless `o.keep_partition` (`remove_partition`).
 /// `dir` must be missing or empty. Returns the index, with the parameters it was built from; `open` opens it again.
 pub fn create(vectors: &str, dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result<(Params, Index2), String> {
     match std::fs::read_dir(dir).map(|mut rd| rd.next().is_some()) {
@@ -2737,7 +2752,28 @@ pub fn create(vectors: &str, dir: &str, o: &BuildOptions, log: &mut dyn FnMut(St
     crate::fit::fit(dir, &part, &fo, &mut |s| log(format!("[fit] {s}")))?;
     log(format!("[create] fitted in {:.1}s", t.s()));
     // the fit wrote the anchors; those given go to the rebuild too, so a stated choice meets the rebuild's checks
-    rebuild(dir, o, log)
+    let made = rebuild(dir, o, log)?;
+    if !o.keep_partition {
+        // the index holds its own copy of the vectors (vectors.bin); a partition left behind is a warning, not an error
+        if let Err(e) = remove_partition(dir, &part) {
+            log(format!("[create] WARNING: {e}"));
+        }
+    }
+    Ok(made)
+}
+
+/// Remove the partition `part` that `create` made for the fit in `dir`, and the fit's row lists into its cells
+/// (`ord{c}.u32`): after the encode they are scratch, since the saved index holds its own vectors. An open then finds
+/// the partition gone (`store::check_partition`), and a rebuild of the fit is refused.
+fn remove_partition(dir: &str, part: &str) -> Result<(), String> {
+    std::fs::remove_dir_all(part).map_err(|e| format!("cannot remove the partition {part}: {e}"))?;
+    let ord = |name: &str| name.strip_prefix("ord").and_then(|r| r.strip_suffix(".u32")).is_some_and(|c| !c.is_empty() && c.bytes().all(|b| b.is_ascii_digit()));
+    for e in std::fs::read_dir(dir).map_err(|e| format!("cannot read {dir}: {e}"))?.flatten() {
+        if e.file_name().to_str().is_some_and(ord) {
+            std::fs::remove_file(e.path()).map_err(|x| format!("cannot remove {}: {x}", e.path().display()))?;
+        }
+    }
+    Ok(())
 }
 
 /// The index saved in the index directory `dir` (`dir/encoded`), opened without encoding anything, with the
@@ -2879,6 +2915,7 @@ fn rebuild_with(dir: &str, edir: &str, o: &BuildOptions, anchors: Option<Option<
     p.load_perm()?;
     let perm = Some((store::perm_hash(&p.perm), perm_id));
     log(format!("[build2] fit loaded; anon {:.0} MB", crate::util::anon_mb()));
+    partition_there(&p, dir)?;
     let xs = store::XsId::of(&p.vectors_id_path()).map_err(|e| format!("{e}; a rebuild reads the fit's vectors"))?;
     let key = store::build_key(&p, &prof, o);
     let design_c = design_constants(&p, o, log);

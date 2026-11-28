@@ -9,7 +9,7 @@ use liminal::index::Params;
 use std::sync::atomic::Ordering::Relaxed;
 use liminal::v2::adaptive::{measured_constants, Adaptive, AdaptiveInfo, PSI};
 use liminal::v2::q::{disk_constants, knn2, knn2_fast, prep2, query_ok, threshold2, threshold_ok, to_bitmap2, Approx, KnnOut2, Opts2, Plan, PlanMode, Vis2};
-use liminal::v2::{disk, open, saved_options, Anchors, BuildOptions, Full2, Index2, OpenOptions, PerCluster};
+use liminal::v2::{open, saved_options, Anchors, BuildOptions, Index2, OpenOptions, PerCluster};
 
 #[pyclass(module = "pyliminal")]
 struct Index {
@@ -84,28 +84,28 @@ impl Index {
     /// index, each rebuilding it; give each variant a directory of its own (`cp -al` of the fit).
     /// `ddec`: the deterministic levels that decide in threshold queries, as a bit mask (None: all).
     ///
-    /// Disk mode, for runs under a memory cap (as `crates/liminal-cli/src/run2.rs` `--full-file` and its options): `full_file` writes
-    /// the full vectors to a new file there (`Rows::to_file`: never inside a saved index's `encoded-*` directory, never
-    /// over the fit's vectors or a file this process maps) and maps it with `advice` (normal, random, sequential),
-    /// evicted from the page cache. `read` "uring" reads the rows the index path leaves with pread through io_uring (and
-    /// the planner prices those reads: its disk constants are read from the index directory's cache or timed once,
-    /// `disk_constants`), "mmap" through the mapping (not priced). `willneed` asks the kernel to start reading a batch's
-    /// pages before it is decided; `direct_min` (bytes; None: never) reads extents at least that large with O_DIRECT;
-    /// `dontcache_min` (bytes; None: never) reads extents from that size up to `direct_min` with RWF_DONTCACHE.
-    /// `priced` overrides whether the planner prices the reads. Without `full_file` an opened index reads its vectors
-    /// through the saved index's own mapping (normal advice, not priced).
+    /// Disk mode (`disk`), for runs under a memory cap (as `crates/liminal-cli/src/run2.rs` `--full-file` and its
+    /// options, but on the saved index's own `vectors.bin`, so no other copy is written): the vectors' mapping is
+    /// advised with `advice` (normal, random, sequential) and their pages evicted from the page cache. `read` "uring"
+    /// reads the rows the index path leaves with pread through io_uring (and the planner prices those reads: its disk
+    /// constants are read from the index directory's cache or timed once, `disk_constants`), "mmap" through the
+    /// mapping (not priced). `willneed` asks the kernel to start reading a batch's pages before it is decided;
+    /// `direct_min` (bytes; None: never) reads extents at least that large with O_DIRECT; `dontcache_min` (bytes; None:
+    /// never) reads extents from that size up to `direct_min` with RWF_DONTCACHE. `priced` overrides whether the
+    /// planner prices the reads. Without `disk` an opened index reads its vectors through its mapping (normal advice,
+    /// not priced).
     /// `rebuild`: when False, an index that is missing, saved with other options or stale (another fit or another build of
     /// the library) is an error instead of being re-encoded in place (the benchmark harness opens shared indexes so).
     /// `prices`: the exact planner's prices in memory, "measured" (the default: the constants above, read from the
     /// index directory's cache or timed there; the fixed ones, `adaptive::FIXED`, only when they could be neither read
     /// nor timed, which is logged) or "fixed" (`adaptive::FIXED`).
     #[new]
-    #[pyo3(signature = (dir, core=None, plan="auto", dlv=None, ddec=None, full_file=None, advice="random",
+    #[pyo3(signature = (dir, core=None, plan="auto", dlv=None, ddec=None, disk=false, advice="random",
                         read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, prices="measured",
                         rebuild=true))]
     #[allow(clippy::too_many_arguments)]
     fn new(py: Python<'_>, dir: String, core: Option<usize>, plan: &str, dlv: Option<Vec<usize>>, ddec: Option<u32>,
-           full_file: Option<String>, advice: &str, read: &str, willneed: bool, direct_min: Option<usize>, dontcache_min: Option<usize>,
+           disk: bool, advice: &str, read: &str, willneed: bool, direct_min: Option<usize>, dontcache_min: Option<usize>,
            priced: Option<bool>, prices: &str, rebuild: bool) -> PyResult<Index> {
         if read != "uring" && read != "mmap" {
             return Err(PyValueError::new_err(format!("read is uring or mmap, not {read:?}")));
@@ -115,7 +115,7 @@ impl Index {
             let o = BuildOptions { dlv: dlv_option(dlv), ..BuildOptions::default() };
             let mut log = |s: String| eprintln!("{s}");
             let same = saved_options(&dir).is_ok_and(|s| s.encoding_json() == o.encoding_json());
-            let (p, mut ix) = match same.then(|| open(&dir, &OpenOptions::default(), &mut log)) {
+            let (p, ix) = match same.then(|| open(&dir, &OpenOptions::default(), &mut log)) {
                 Some(Ok(x)) => x,
                 Some(Err(e)) if !rebuild => return Err(PyValueError::new_err(format!("rebuild=False and the index cannot be opened as saved: {e}"))),
                 None if !rebuild => return Err(PyValueError::new_err(format!("rebuild=False and no index with these options is saved in {dir}"))),
@@ -123,11 +123,11 @@ impl Index {
             };
             let mut plan = Plan { mode, ddec, ..Plan::default() };
             plan.check(&ix).map_err(PyValueError::new_err)?;
-            if let Some(ff) = &full_file {
-                let Full2::Real { rows } = &mut ix.full else { return Err(PyValueError::new_err("full_file needs stored vectors")) };
-                let rows = std::sync::Arc::get_mut(rows).ok_or_else(|| PyValueError::new_err("the full vectors are shared; cannot move them to a file"))?;
-                rows.to_file(ff, advice, &p.vector_files().iter().map(|s| s.as_str()).collect::<Vec<_>>()).map_err(PyValueError::new_err)?;
-                let pol = rows.policy().ok_or_else(|| PyValueError::new_err("the full vectors were not mapped from the file"))?;
+            if disk {
+                let rows = ix.own_rows().ok_or_else(|| PyValueError::new_err("disk mode needs the index's own stored vectors"))?;
+                let pol = rows.policy().ok_or_else(|| PyValueError::new_err("disk mode needs the vectors on file, not in memory"))?;
+                rows.advise(advice).map_err(PyValueError::new_err)?;
+                rows.evict();
                 pol.willneed.store(willneed, Relaxed);
                 pol.uring.store(read == "uring", Relaxed);
                 pol.priced.store(priced.unwrap_or(read == "uring"), Relaxed);
@@ -148,16 +148,19 @@ impl Index {
     /// the default, or "pca"), `query_sample` (a .npy of queries that shape the dual basis with the corpus) and
     /// `query_weight` (their weight, 0 to 0.5; 0.5 by default), the partition's `cells` and `cross` (1 and 1: one
     /// k-means over a sample of the whole set), `anchors` (the support table's anchors from the centre directions;
-    /// None: the library's default, 1,024) and `dlv` as for `Index`. The build runs on `threads` threads (None: every
-    /// core this process may use). `core`, `plan`, `ddec` and `prices` are the open's, as for `Index`.
+    /// None: the library's default, 1,024) and `dlv` as for `Index`. Once the index is saved the partition is removed,
+    /// so the index's `vectors.bin` is the only copy of the vectors, unless `keep_partition` (needed to re-encode the
+    /// fit, as `Index(dir, dlv=...)` with other levels does). The build runs on `threads` threads (None: every core
+    /// this process may use). `core`, `plan`, `ddec` and `prices` are the open's, as for `Index`.
     #[staticmethod]
     #[pyo3(signature = (vectors, dir, threads=None, core=None, plan="auto", dlv=None, ddec=None, prices="measured", per_cluster=None,
-                        groups=None, basis="dual", query_sample=None, query_weight=None, cells=None, cross=None, anchors=None))]
+                        groups=None, basis="dual", query_sample=None, query_weight=None, cells=None, cross=None, anchors=None,
+                        keep_partition=false))]
     #[allow(clippy::too_many_arguments)]
     fn create(py: Python<'_>, vectors: String, dir: String, threads: Option<usize>, core: Option<usize>, plan: &str, dlv: Option<Vec<usize>>,
               ddec: Option<u32>, prices: &str, per_cluster: Option<Bound<'_, PyAny>>, groups: Option<Bound<'_, PyAny>>, basis: &str,
-              query_sample: Option<String>, query_weight: Option<f64>, cells: Option<usize>, cross: Option<usize>, anchors: Option<usize>)
-              -> PyResult<Index> {
+              query_sample: Option<String>, query_weight: Option<f64>, cells: Option<usize>, cross: Option<usize>, anchors: Option<usize>,
+              keep_partition: bool) -> PyResult<Index> {
         let mode = plan_mode(plan, prices)?;
         let d = BuildOptions::default();
         let o = BuildOptions {
@@ -175,6 +178,7 @@ impl Index {
             cells: cells.unwrap_or(d.cells),
             cross: cross.unwrap_or(d.cross),
             anchors: anchors.map(|image| Anchors { image, ..Anchors::default() }),
+            keep_partition,
             dlv: dlv_option(dlv),
             ..d
         };
@@ -574,8 +578,8 @@ impl Index {
         Ok((cyc, hz))
     }
 
-    /// Drops the full vectors (when on file, from `full_file`) from this process's mappings and from the page cache;
-    /// the codes stay. Returns the bytes still resident afterwards.
+    /// Drops the full vectors (when on file) from this process's mappings and from the page cache; the codes stay.
+    /// Returns the bytes still resident afterwards.
     fn evict_full(&self) -> usize {
         match self.ix.own_rows() {
             Some(r) => {
@@ -602,13 +606,13 @@ impl Index {
     /// mapping (faults) are not counted here.
     #[staticmethod]
     fn io_counters() -> (u64, u64, u64) {
-        (disk::NREADS.load(Relaxed), disk::NBYTES.load(Relaxed), disk::WAIT_NS.load(Relaxed))
+        (liminal::v2::disk::NREADS.load(Relaxed), liminal::v2::disk::NBYTES.load(Relaxed), liminal::v2::disk::WAIT_NS.load(Relaxed))
     }
 
     /// Whether io_uring can be used here.
     #[staticmethod]
     fn uring_available() -> bool {
-        disk::uring_available()
+        liminal::v2::disk::uring_available()
     }
 
     /// Read-only export for offline studies (nothing on the query path changes): for the query `q`, every cluster's
