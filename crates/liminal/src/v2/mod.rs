@@ -225,10 +225,49 @@ pub struct OpenOptions {
     /// Open a saved index although the fit's vectors file, perm.npy or partition has changed length or modification
     /// time since it was built (the index holds its own vectors and row-to-entity map): a warning instead of an error.
     pub keep_index: bool,
+    /// The parts held in memory (`Index2::hold`: read in and locked); the others stay mapped, read from their files as
+    /// queries touch them, and the kernel keeps what it chooses. An error when a lock is refused (`store::lock`). Where
+    /// bytes live, never what a query reads: answers and work are the same under any choice.
+    pub hold: Vec<StoredPart>,
 }
 impl Default for OpenOptions {
     fn default() -> OpenOptions {
-        OpenOptions { ddec: u32::MAX, keep_index: false }
+        OpenOptions { ddec: u32::MAX, keep_index: false, hold: Vec::new() }
+    }
+}
+
+/// The parts of a saved index by when a query reads them, each a set of its mapped files (`Index2::hold`,
+/// `Index2::part_bytes`). The rest of an opened index is on the heap (`Index2::heap_bytes`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StoredPart {
+    /// What a query reads before any level, row by row or answer by answer: the 16-bit keys (`ahat.bin`: every row of
+    /// a cluster opened), the norm keys under the norm sort (`nukey.bin`), the row-to-entity map (`row_ent.bin`: every
+    /// answer, and approximate k-NN's sampling) and the entity-to-row map (`ent_row.bin`: a visible set made).
+    Keys,
+    /// The deterministic levels' codes and scalars (`code{l}.bin`, `scal{l}.bin` for l below `Meta2::ndl`).
+    Det,
+    /// The randomised levels' codes and scalars (the other levels' `code{l}.bin`, `scal{l}.bin`).
+    Rand,
+    /// The stored f16 vectors (`vectors.bin`).
+    Vectors,
+    /// The per-cluster tables an open maps: the support table's bounds (`hi.bin`, `lo.bin`, anchors x clusters) and
+    /// approximate k-NN's order state (`order_*.bin`).
+    Clusters,
+}
+impl StoredPart {
+    pub const ALL: [StoredPart; 5] = [StoredPart::Keys, StoredPart::Det, StoredPart::Rand, StoredPart::Vectors, StoredPart::Clusters];
+    pub fn name(self) -> &'static str {
+        match self {
+            StoredPart::Keys => "keys",
+            StoredPart::Det => "det",
+            StoredPart::Rand => "rand",
+            StoredPart::Vectors => "vectors",
+            StoredPart::Clusters => "clusters",
+        }
+    }
+    /// keys, det, rand, vectors or clusters.
+    pub fn parse(s: &str) -> Result<StoredPart, String> {
+        StoredPart::ALL.into_iter().find(|p| p.name() == s).ok_or(format!("a part is keys, det, rand, vectors or clusters, not {s:?}"))
     }
 }
 
@@ -1653,6 +1692,58 @@ impl Index2 {
         assert!(!self.ent_row.is_empty() || self.nrows == 0, "this index is compacted to a visible set and has no entity-to-row map; map entity ids through the index it was compacted from");
         self.ent_row[e as usize] as usize
     }
+    /// The mapped arrays of `part`, each with a name for messages.
+    fn part_arrays(&self, part: StoredPart) -> Vec<(String, &dyn store::Hold)> {
+        let ndl = self.meta.ndl();
+        let levels = |det: bool| -> Vec<(String, &dyn store::Hold)> {
+            (0..self.meta.nl()).filter(|&l| (l < ndl) == det).flat_map(|l| {
+                [(format!("level {l}'s codes"), &self.lcode[l] as &dyn store::Hold), (format!("level {l}'s scalars"), &self.lscal[l] as &dyn store::Hold)]
+            }).collect()
+        };
+        match part {
+            StoredPart::Keys => vec![("the keys".into(), &self.ahat as &dyn store::Hold), ("the norm keys".into(), &self.nukey), ("the row-to-entity map".into(), &self.row_ent), ("the entity-to-row map".into(), &self.ent_row)],
+            StoredPart::Det => levels(true),
+            StoredPart::Rand => levels(false),
+            StoredPart::Vectors => self.own_rows().map(|r| ("the stored vectors".to_string(), r as &dyn store::Hold)).into_iter().collect(),
+            StoredPart::Clusters => {
+                let mut v: Vec<(String, &dyn store::Hold)> = vec![("the support table's upper bounds".into(), &*self.hi), ("the support table's lower bounds".into(), &*self.lo)];
+                if let Some(o) = &self.order {
+                    v.extend([("the order state's radii".into(), &o.rad as &dyn store::Hold), ("the order state's variances".into(), &o.lam), ("the order state's scales".into(), &o.dsc), ("the order state's directions".into(), &o.dirs8)]);
+                }
+                v
+            }
+        }
+    }
+    /// Hold `parts` in memory: their mapped files read in and locked (`store::lock`); an error names the lock limit
+    /// when a lock is refused. Nothing a query reads changes, only where its bytes live.
+    pub fn hold(&self, parts: &[StoredPart]) -> Result<(), String> {
+        for &part in parts {
+            for (what, a) in self.part_arrays(part) {
+                a.hold(&what)?;
+            }
+        }
+        Ok(())
+    }
+    /// Each part's bytes (its mapped files, `StoredPart`) and whether all of them are held in memory.
+    pub fn part_bytes(&self) -> Vec<(StoredPart, usize, bool)> {
+        StoredPart::ALL.into_iter().map(|part| {
+            let a = self.part_arrays(part);
+            (part, a.iter().map(|x| x.1.bytes()).sum(), a.iter().all(|x| x.1.held()))
+        }).collect()
+    }
+    /// Bytes an opened index holds on the heap whatever is held: the arrays an open reads or computes (the cheap
+    /// opening's per-row constants, the escapes, the offsets, the per-cluster records and centre tables, the centres,
+    /// anchors and their products with the centres, the W2 forms, the rotations). An estimate from the arrays' lengths,
+    /// without the allocator's overhead.
+    pub fn heap_bytes(&self) -> usize {
+        let cheap = self.cheap.as_ref().map_or(0, |c| c.bytes() + c.boff.iter().map(|b| b.len() * 8).sum::<usize>() + c.ewv.len() * 8 + c.ap.iter().flatten().map(|a| a.len() * 8).sum::<usize>());
+        let offs: usize = self.coff.iter().chain(&self.soff).map(|o| o.len() * 8).sum();
+        let cl: usize = self.cl.iter().map(|c| std::mem::size_of::<Cl2>() + c.mhat.len() * 8 + c.mv32.len() * 4 + c.wmr.len() * 4).sum();
+        let ctab: usize = self.ctab.iter().flatten().map(|t| t.th.len() * 32 + t.tmax.len() * 2 + t.step.len() * 4 + t.off.len() * 8 + t.err.len() * 8).sum();
+        let wf = self.wforms.as_ref().map_or(0, |w| (w.h.len() + w.c.len()) * 4);
+        let rots: usize = self.rots32.p.iter().map(|r| r.len() * 4).sum();
+        cheap + self.esc.bytes() + offs + cl + ctab + wf + rots + self.centres32.len() * 4 + self.anchors.len() * 8 + self.anchors32.len() * 4 + self.apm.len() * 8
+    }
     /// Whether this index was compacted to a visible set (Index2::compact).
     pub fn compacted(&self) -> bool {
         self.ent_row.is_empty()
@@ -2840,6 +2931,7 @@ fn open_once(dir: &str, edir: &str, oo: &OpenOptions, log: &mut dyn FnMut(String
     let t_map = t.s();
     let mut ix = store::open(&p, &prof, &o, oo, design_c.as_deref(), &key, edir, &mut |s| log(format!("[open] {s}")))?;
     ix.set_ddec(oo.ddec)?;
+    ix.hold(&oo.hold)?;
     let t_open = t.s();
     set_repack(&mut ix, log);
     log(format!("[open] {:.3}s in all: fit read {t_fit:.3}s, key {:.3}s, index opened {:.3}s, repack timed {:.3}s; anon {:.0} MB", t.s(), t_key - t_fit, t_open - t_map, t.s() - t_open, crate::util::anon_mb()));

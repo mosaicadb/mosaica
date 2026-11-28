@@ -120,11 +120,13 @@ impl Fx {
 pub const LIB_FINGERPRINT: &str = env!("LIMINAL_LIB_FINGERPRINT");
 
 /// A per-row array: on the heap after a build (and for a compacted index, which copies its rows), mapped from its
-/// file once the index is saved and opened. It reads as a slice without a branch on where it is.
+/// file once the index is saved and opened. It reads as a slice without a branch on where it is. A mapped array can be
+/// held in memory (`hold`: its pages read in and locked), which changes where its bytes live, never what it reads.
 pub struct Arr<T: Plain> {
     ptr: *const T,
     len: usize,
     _keep: Keep<T>,
+    held: std::sync::atomic::AtomicBool,
 }
 #[allow(dead_code)] // held only so that the buffer or mapping lives as long as the array
 enum Keep<T> {
@@ -148,7 +150,7 @@ impl<T: Plain> Default for Arr<T> {
 }
 impl<T: Plain> From<Vec<T>> for Arr<T> {
     fn from(v: Vec<T>) -> Self {
-        Arr { ptr: v.as_ptr(), len: v.len(), _keep: Keep::Heap(v) }
+        Arr { ptr: v.as_ptr(), len: v.len(), _keep: Keep::Heap(v), held: Default::default() }
     }
 }
 impl<T: Plain> FromIterator<T> for Arr<T> {
@@ -169,8 +171,55 @@ impl<T: Plain> Arr<T> {
             return Ok(Arr::default());
         }
         let m = unsafe { memmap2::Mmap::map(&f).map_err(|e| format!("cannot map {path}: {e}"))? };
-        Ok(Arr { ptr: m.as_ptr() as *const T, len: len / std::mem::size_of::<T>(), _keep: Keep::Map(m) })
+        Ok(Arr { ptr: m.as_ptr() as *const T, len: len / std::mem::size_of::<T>(), _keep: Keep::Map(m), held: Default::default() })
     }
+}
+
+/// What can be held in memory: a mapped per-row array, or the stored vectors (`disk::Rows`).
+pub(crate) trait Hold {
+    /// Read the pages in and lock them (`mlock`), so the kernel never evicts them; `what` names it in an error.
+    fn hold(&self, what: &str) -> Result<(), String>;
+    fn held(&self) -> bool;
+    fn bytes(&self) -> usize;
+}
+
+impl<T: Plain> Hold for Arr<T> {
+    /// A mapped array is locked where it is mapped (mlock reads its pages in first). An empty array is held at once;
+    /// one on the heap (an index built in memory, or compacted) is refused: only a saved index's files are held.
+    fn hold(&self, what: &str) -> Result<(), String> {
+        use std::sync::atomic::Ordering::Relaxed;
+        if self.held.load(Relaxed) || self.len == 0 {
+            self.held.store(true, Relaxed);
+            return Ok(());
+        }
+        if matches!(self._keep, Keep::Heap(_)) {
+            return Err(format!("{what} is on the heap (an index built in memory or compacted); only a saved index's files are held"));
+        }
+        lock(self.ptr as *const u8, self.bytes(), what)?;
+        self.held.store(true, Relaxed);
+        Ok(())
+    }
+    fn held(&self) -> bool {
+        self.held.load(std::sync::atomic::Ordering::Relaxed)
+    }
+    fn bytes(&self) -> usize {
+        self.len * std::mem::size_of::<T>()
+    }
+}
+
+/// `mlock` of `bytes` bytes at `ptr` (pages a mapping holds, which it reads in first); an error names the limit when
+/// the lock is refused, and nothing falls back to leaving them unlocked.
+pub(crate) fn lock(ptr: *const u8, bytes: usize, what: &str) -> Result<(), String> {
+    if bytes == 0 || unsafe { libc::mlock(ptr as *const libc::c_void, bytes) } == 0 {
+        return Ok(());
+    }
+    let e = std::io::Error::last_os_error();
+    let mut rl = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+    unsafe { libc::getrlimit(libc::RLIMIT_MEMLOCK, &mut rl) };
+    let lim = |x: libc::rlim_t| if x == libc::RLIM_INFINITY { "unlimited".to_string() } else { format!("{x} bytes") };
+    let locked = std::fs::read_to_string("/proc/self/status").ok().and_then(|st| st.lines().find_map(|l| l.strip_prefix("VmLck:")).map(|v| v.trim().to_string())).unwrap_or("?".into());
+    Err(format!("cannot lock {what} in memory ({bytes} bytes): {e}. The lock limit RLIMIT_MEMLOCK (ulimit -l) is {} (hard limit {}), and this process has {locked} locked already; raise it (ulimit -l unlimited, or prlimit --memlock=unlimited --pid PID) or hold fewer parts",
+        lim(rl.rlim_cur), lim(rl.rlim_max)))
 }
 
 /// Write `v` to the new file `path` and sync it.
@@ -461,7 +510,7 @@ impl<T: Plain> Out<T> {
                     None => Arr::default(),
                     Some(m) => {
                         let m = m.make_read_only().unwrap_or_else(|e| panic!("cannot map {path} for reading: {e}"));
-                        Arr { ptr: m.as_ptr() as *const T, len: self.len, _keep: Keep::Map(m) }
+                        Arr { ptr: m.as_ptr() as *const T, len: self.len, _keep: Keep::Map(m), held: Default::default() }
                     }
                 }
             }

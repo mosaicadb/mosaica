@@ -59,7 +59,37 @@ pub enum Rows {
     Mem(super::F16Rows),
     // rfd: read with pread, no readahead; dfd: the same file opened with O_DIRECT (plainly where the file system does
     // not support it)
-    Map { map: memmap2::Mmap, file: std::fs::File, rfd: std::fs::File, dfd: std::fs::File, policy: ReadPolicy },
+    Map { map: memmap2::Mmap, file: std::fs::File, rfd: std::fs::File, dfd: std::fs::File, policy: ReadPolicy, held: AtomicBool },
+}
+
+impl super::store::Hold for Rows {
+    /// Rows on file are locked where they are mapped (mlock reads their pages in first; `evict` then leaves them);
+    /// rows in memory (an index built without saving) are refused: only a saved index's file is held.
+    fn hold(&self, what: &str) -> Result<(), String> {
+        match self {
+            Rows::Map { map, held, .. } => {
+                if !held.load(Ordering::Relaxed) {
+                    super::store::lock(map.as_ptr(), map.len(), what)?;
+                    held.store(true, Ordering::Relaxed);
+                }
+                Ok(())
+            }
+            Rows::Mem(v) if v.is_empty() => Ok(()),
+            Rows::Mem(_) => Err(format!("{what} are on the heap (an index built in memory); only a saved index's files are held")),
+        }
+    }
+    fn held(&self) -> bool {
+        match self {
+            Rows::Map { held, .. } => held.load(Ordering::Relaxed),
+            Rows::Mem(v) => v.is_empty(),
+        }
+    }
+    fn bytes(&self) -> usize {
+        match self {
+            Rows::Map { map, .. } => map.len(),
+            Rows::Mem(v) => v.len() * 2,
+        }
+    }
 }
 
 impl Default for Rows {
@@ -167,7 +197,7 @@ impl Rows {
             libc::posix_fadvise(rfd.as_raw_fd(), 0, 0, libc::POSIX_FADV_RANDOM);
         }
         let dfd = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_DIRECT).open(&same).or_else(|_| std::fs::File::open(&same)).map_err(|e| format!("cannot open {path} again: {e}"))?;
-        let rows = Rows::Map { map, file, rfd, dfd, policy: ReadPolicy::default() };
+        let rows = Rows::Map { map, file, rfd, dfd, policy: ReadPolicy::default(), held: AtomicBool::new(false) };
         rows.advise(advice).map_err(|e| format!("{path}: {e}"))?;
         Ok(rows)
     }

@@ -125,9 +125,12 @@ class Liminal(System):
         if dk["read"] == "uring" and not pyliminal.Index.uring_available():
             dk["read"] = "mmap"
         self.disk_opts = dk
-        self.ix = pyliminal.Index(os.path.join(self.work, "index"), core=self.core, disk=True, **dk, **self.index_opts())
+        # the parts held in memory (params["hold"]: keys, det, rand, vectors, clusters; unset, none: every part mapped)
+        self.ix = pyliminal.Index(os.path.join(self.work, "index"), core=self.core, disk=True, hold=self.params.get("hold"), **dk,
+                                  **self.index_opts())
         self.qbuf = np.zeros(self.ix.dim, np.float32)
-        return dict(dk, full_resident=self.ix.full_resident())
+        return dict(dk, full_resident=self.ix.full_resident(), hold=self.params.get("hold"),
+                    part_bytes={k: b for k, (b, _) in self.ix.part_bytes().items()})
 
     def index_opts(self):
         # the deterministic levels (`dlv`, cumulative bytes): None, the library's default (two, at 16 and 32 bytes);

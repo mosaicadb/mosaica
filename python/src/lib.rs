@@ -9,7 +9,7 @@ use liminal::index::Params;
 use std::sync::atomic::Ordering::Relaxed;
 use liminal::v2::adaptive::{measured_constants, Adaptive, AdaptiveInfo, PSI};
 use liminal::v2::q::{disk_constants, knn2, knn2_fast, prep2, query_ok, threshold2, threshold_ok, to_bitmap2, Approx, KnnOut2, Opts2, Plan, PlanMode, Vis2};
-use liminal::v2::{open, saved_options, Anchors, BuildOptions, Index2, OpenOptions, PerCluster};
+use liminal::v2::{open, saved_options, Anchors, BuildOptions, Index2, OpenOptions, PerCluster, StoredPart};
 
 #[pyclass(module = "pyliminal")]
 struct Index {
@@ -96,21 +96,27 @@ impl Index {
     /// not priced).
     /// `rebuild`: when False, an index that is missing, saved with other options or stale (another fit or another build of
     /// the library) is an error instead of being re-encoded in place (the benchmark harness opens shared indexes so).
+    /// `hold`: the parts held in memory, read in and locked (`OpenOptions::hold`, `v2::StoredPart`): any of "keys" (the
+    /// 16-bit keys, the norm keys and the row and entity maps), "det" (the deterministic levels), "rand" (the
+    /// randomised levels), "vectors" (the stored vectors) and "clusters" (the support table's bounds and the order
+    /// state); the others stay mapped. A lock the limit refuses (RLIMIT_MEMLOCK) is an error. Nothing a query reads
+    /// changes; `part_bytes` gives each part's bytes.
     /// `prices`: the exact planner's prices in memory, "measured" (the default: the constants above, read from the
     /// index directory's cache or timed there; the fixed ones, `adaptive::FIXED`, only when they could be neither read
     /// nor timed, which is logged) or "fixed" (`adaptive::FIXED`).
     #[new]
     #[pyo3(signature = (dir, core=None, plan="auto", dlv=None, ddec=None, disk=false, advice="random",
                         read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, prices="measured",
-                        rebuild=true))]
+                        rebuild=true, hold=None))]
     #[allow(clippy::too_many_arguments)]
     fn new(py: Python<'_>, dir: String, core: Option<usize>, plan: &str, dlv: Option<Vec<usize>>, ddec: Option<u32>,
            disk: bool, advice: &str, read: &str, willneed: bool, direct_min: Option<usize>, dontcache_min: Option<usize>,
-           priced: Option<bool>, prices: &str, rebuild: bool) -> PyResult<Index> {
+           priced: Option<bool>, prices: &str, rebuild: bool, hold: Option<Vec<String>>) -> PyResult<Index> {
         if read != "uring" && read != "mmap" {
             return Err(PyValueError::new_err(format!("read is uring or mmap, not {read:?}")));
         }
         let mode = plan_mode(plan, prices)?;
+        let hold: Vec<StoredPart> = hold.unwrap_or_default().iter().map(|s| StoredPart::parse(s)).collect::<Result<_, _>>().map_err(PyValueError::new_err)?;
         py.detach(|| {
             let o = BuildOptions { dlv: dlv_option(dlv), ..BuildOptions::default() };
             let mut log = |s: String| eprintln!("{s}");
@@ -121,6 +127,9 @@ impl Index {
                 None if !rebuild => return Err(PyValueError::new_err(format!("rebuild=False and no index with these options is saved in {dir}"))),
                 _ => liminal::v2::rebuild(&dir, &o, &mut log).map_err(PyValueError::new_err)?,
             };
+            // after the open (OpenOptions::hold's step), so that a refused lock is raised, never taken for an index
+            // that needs a rebuild
+            ix.hold(&hold).map_err(PyValueError::new_err)?;
             let mut plan = Plan { mode, ddec, ..Plan::default() };
             plan.check(&ix).map_err(PyValueError::new_err)?;
             if disk {
@@ -588,6 +597,18 @@ impl Index {
             }
             None => 0,
         }
+    }
+
+    /// Each part of the saved index (`hold`'s names) as (bytes, held): its mapped files' bytes and whether they are
+    /// held in memory; and "heap", what the open holds on the heap whatever is held (an estimate,
+    /// `Index2::heap_bytes`), always held.
+    fn part_bytes<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+        let d = pyo3::types::PyDict::new(py);
+        for (part, bytes, held) in self.ix.part_bytes() {
+            d.set_item(part.name(), (bytes, held))?;
+        }
+        d.set_item("heap", (self.ix.heap_bytes(), true))?;
+        Ok(d)
     }
 
     /// Bytes of the full vectors resident in the page cache (0 when they are in memory, not on file).

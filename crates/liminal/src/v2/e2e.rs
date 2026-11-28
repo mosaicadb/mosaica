@@ -2597,6 +2597,61 @@ fn the_index_vectors_read_with_o_direct_answer_as_brute_force() {
     assert!(disk::NREADS.load(Relaxed) > before, "no read went through the reader");
 }
 
+/// Holding parts in memory (`OpenOptions::hold`) changes where bytes live, never a query's answer or work: one saved
+/// index opened with nothing held, with the keys and deterministic levels, with those and the randomised levels, and
+/// with every part gives the same answers and counts for exact k-NN and threshold queries (the default plan and the
+/// index path) and approximate k-NN, unfiltered and under visible sets; and each part reports itself held exactly
+/// when asked.
+#[test]
+fn held_parts_change_no_answer_and_no_work() {
+    use StoredPart::*;
+    let f = fixture();
+    let (tmp, first) = fit100("held");
+    let dir = tmp.join("index");
+    let dir = dir.to_str().unwrap();
+    let holds: [&[StoredPart]; 4] = [&[], &[Keys, Det], &[Keys, Det, Rand], &StoredPart::ALL];
+    let ixs: Vec<Index2> = holds.iter().map(|&h| {
+        let (_, mut ix) = open(dir, &OpenOptions { hold: h.to_vec(), ..OpenOptions::default() }, &mut |_| {}).unwrap();
+        for (part, bytes, held) in ix.part_bytes() {
+            assert_eq!(held, h.contains(&part), "{part:?} ({bytes} bytes) held {held}, asked {h:?}");
+            assert!(bytes > 0 || part == Keys, "{part:?} has no bytes");
+        }
+        // timed at every open: the same thresholds for all, so that only residency differs
+        ix.repack = first.repack.clone();
+        ix
+    }).collect();
+    let index = Plan { mode: PlanMode::Index, ..Plan::default() };
+    for (qi, q) in f.queries.iter().enumerate() {
+        for (sname, bm) in &f.sets {
+            let t = truth(&ixs[0], q, bm.as_ref());
+            let runs: Vec<Vec<String>> = ixs.iter().map(|ix| {
+                let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+                let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+                let mut out = Vec::new();
+                for plan in [Plan::default(), index] {
+                    for th in thresholds(&t) {
+                        let r = threshold2(ix, &prep2(ix, q), th, &Opts2 { vis: vis.as_ref(), verify: false, want_iv: false, plan });
+                        out.push(format!("threshold {th} {:?}: {:?} {:?} {:?}", plan.mode, r.rows, r.st.enter, (r.st.touched, r.st.full_reads, r.st.clusters_open, r.st.blocks.clone(), r.idx_clusters, r.flat_items)));
+                    }
+                    for k in [1, 10, 100].into_iter().filter(|&k| k <= t.len()) {
+                        let r = knn2(ix, q, k, vis.as_ref(), plan);
+                        out.push(format!("k-NN {k} {:?}: {:?} {:?} {:?}", plan.mode, r.ents, r.st.enter, (r.st.touched, r.st.full_reads, r.st.clusters_open, r.st.blocks.clone())));
+                        let (r, i) = ad.knn(ix, q, k, vis.as_ref(), 2.0, plan);
+                        out.push(format!("approximate k-NN {k} {:?}: {:?} {:?} {:?} {:?}", plan.mode, r.ents, r.st.enter, (r.st.touched, r.st.full_reads, r.st.clusters_open, r.st.blocks.clone()), (i.path, &i.read, i.direct, i.index, i.groups, i.spreads, i.rekeys)));
+                    }
+                }
+                out
+            }).collect();
+            for (h, r) in holds.iter().zip(&runs).skip(1) {
+                for (a, b) in runs[0].iter().zip(r) {
+                    assert_eq!(a, b, "query {qi}, set {sname}: nothing held against {h:?}");
+                }
+            }
+        }
+    }
+    drop((first, ixs));
+}
+
 // ---------------- the adaptive approximate queries ----------------
 
 /// Constants for the approximate queries that do not depend on the machine (in the proportions LAION's measured ones

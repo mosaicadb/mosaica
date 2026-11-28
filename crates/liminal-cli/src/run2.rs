@@ -352,7 +352,7 @@ pub fn build_options() -> BuildOptions {
 
 /// The open options of the command line (`v2::OpenOptions`): `--ddec`, `--keep-index`.
 pub fn open_options() -> OpenOptions {
-    OpenOptions { ddec: parse_ddec(&arg_str("--ddec", "all")), keep_index: args().iter().any(|a| a == "--keep-index") }
+    OpenOptions { ddec: parse_ddec(&arg_str("--ddec", "all")), keep_index: args().iter().any(|a| a == "--keep-index"), ..OpenOptions::default() }
 }
 
 /// `liminal --vectors VECTORS.npy --index DIR create [build flags] [--hash]`: make the index directory DIR from the
