@@ -2593,11 +2593,78 @@ fn create_removes_its_partition_and_a_rebuild_reuses_the_index_vectors() {
             }
         }
     }
-    let e = rebuild(dir, &BuildOptions { nusort: true, ..BuildOptions::default() }, &mut |_| {}).map(|_| ()).unwrap_err();
-    assert!(e.contains("orders the rows otherwise"), "{e}");
-    assert_eq!(copies(), vec![ino], "after a refused rebuild");
-    open(dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+    // a refused rebuild leaves the index as it was: the same store, answering, and no scratch directory left
+    let scratch = || std::fs::read_dir(dir).unwrap().filter_map(|e| e.ok()?.file_name().into_string().ok()).filter(|n| n.starts_with(&format!("{ENCODED}.tmp-"))).collect::<Vec<_>>();
+    let was = open(dir, &OpenOptions::default(), &mut |_| {}).unwrap().1.store_hash();
+    let refused = |o: &BuildOptions, says: &str| {
+        let e = rebuild(dir, o, &mut |_| {}).map(|_| ()).unwrap_err();
+        assert!(e.contains(says), "{e}");
+        assert_eq!(copies(), vec![ino], "after a refused rebuild: {e}");
+        assert!(scratch().is_empty(), "a refused rebuild left {:?}", scratch());
+        let (_, ix) = open(dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+        assert_eq!(ix.store_hash(), was, "a refused rebuild changed the index: {e}");
+        let q = &f.queries[0];
+        assert_eq!(sub_values(&ix, &knn2(&ix, q, 10, None, Plan::default()).ents, q), top_values(&truth(&ix, q, None), 10));
+    };
+    // the norm sort orders the rows otherwise: refused before the encode
+    refused(&BuildOptions { nusort: true, ..BuildOptions::default() }, "sorted by key");
+    // the saved index on another file system (/dev/shm, where it is one), where the link is refused: an error, not a
+    // copy, and the scratch directory removed
+    let shm = std::path::Path::new("/dev/shm").join(format!("liminal-e2e-createrm-{}", std::process::id()));
+    let other_fs = std::fs::metadata("/dev/shm").is_ok_and(|m| m.dev() != std::fs::metadata(dir).unwrap().dev());
+    if other_fs {
+        let enc = format!("{dir}/{ENCODED}");
+        let ob = BuildOptions { dlv: Some(vec![8, 32]), ..BuildOptions::default() };
+        let _ = std::fs::remove_dir_all(&shm);
+        std::fs::create_dir_all(&shm).unwrap();
+        let moved = shm.join(ENCODED);
+        // a copy there, then the directory replaced by a link to it (a rename across file systems is refused)
+        std::fs::create_dir(&moved).unwrap();
+        for e in std::fs::read_dir(&enc).unwrap() {
+            let e = e.unwrap();
+            std::fs::copy(e.path(), moved.join(e.file_name())).unwrap();
+        }
+        std::fs::remove_dir_all(&enc).unwrap();
+        std::os::unix::fs::symlink(&moved, &enc).unwrap();
+        let was_ob = open(dir, &OpenOptions::default(), &mut |_| {}).unwrap().1.store_hash();
+        let e = rebuild(dir, &ob, &mut |_| {}).map(|_| ()).unwrap_err();
+        assert!(e.contains("cannot link") && e.contains("unchanged"), "{e}");
+        assert!(scratch().is_empty(), "a refused link left {:?}", scratch());
+        assert_eq!(open(dir, &OpenOptions::default(), &mut |_| {}).unwrap().1.store_hash(), was_ob);
+        std::fs::remove_dir_all(&shm).unwrap();
+    } else {
+        eprintln!("/dev/shm is not another file system here: the refused link is not tested");
+    }
     drop(made);
+    std::fs::remove_dir_all(&tmp).unwrap();
+}
+
+/// A partition whose cell files are deleted but whose manifest remains is gone as a removed one is
+/// (`Params::partition_gone`): an open notes it without a warning, and a rebuild reads the rows from the saved index's
+/// vectors.bin and links it.
+#[test]
+fn a_partition_without_its_cells_is_gone_for_open_and_rebuild() {
+    use std::os::unix::fs::MetadataExt;
+    let tmp = tmp_dir("cellsgone");
+    let vectors = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k/Xs.npy");
+    let dir = tmp.join("index");
+    let dir = dir.to_str().unwrap();
+    let o = BuildOptions { per_cluster: PerCluster::Items(125), cert_time: 0.0, keep_partition: true, ..BuildOptions::default() };
+    let (_, made) = create(vectors, dir, &o, &mut |_| {}).unwrap();
+    for e in std::fs::read_dir(format!("{dir}/partition")).unwrap() {
+        let e = e.unwrap();
+        if e.file_name().to_string_lossy().starts_with("cell") {
+            std::fs::remove_file(e.path()).unwrap();
+        }
+    }
+    let mut lines = Vec::new();
+    open(dir, &OpenOptions::default(), &mut |s| lines.push(s)).unwrap();
+    assert!(!lines.iter().any(|l| l.contains("WARNING")) && lines.iter().any(|l| l.contains("is gone")), "{lines:?}");
+    let vb = format!("{dir}/{ENCODED}/vectors.bin");
+    let ino = std::fs::metadata(&vb).unwrap().ino();
+    let (_, ix) = rebuild(dir, &BuildOptions::default(), &mut |_| {}).unwrap();
+    assert_eq!((ix.store_hash(), std::fs::metadata(&vb).unwrap().ino()), (made.store_hash(), ino));
+    drop((made, ix));
     std::fs::remove_dir_all(&tmp).unwrap();
 }
 

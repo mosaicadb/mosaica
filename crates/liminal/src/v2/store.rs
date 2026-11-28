@@ -545,13 +545,12 @@ impl OutRows {
         let ptr = map.as_mut().map_or(std::ptr::NonNull::dangling().as_ptr(), |m| m.as_mut_ptr() as *mut u16);
         OutRows { mem: F16Rows::default(), on: Some(OnFile { path, file, map }), ptr, len, linked: false }
     }
-    /// The new file `dir/name` as a hard link to `from`, a saved index's vectors.bin that already holds these `len`
-    /// values in this order (`v2::SavedRows`; the build checks the order once encoded): `put` writes nothing, so the
-    /// vectors are never copied.
-    pub fn linked(dir: &str, name: &str, from: &str, len: usize) -> OutRows {
+    /// The file `dir/name`, already a hard link to a saved index's vectors.bin that holds these `len` values in this
+    /// order (`v2::SavedRows::link_into`, before the build; the build checks the order once encoded): `put` writes
+    /// nothing, so the vectors are never copied.
+    pub fn linked(dir: &str, name: &str, len: usize) -> OutRows {
         let path = format!("{dir}/{name}");
-        std::fs::hard_link(from, &path).unwrap_or_else(|e| panic!("cannot link {from} as {path}: {e}"));
-        let file = std::fs::File::open(&path).unwrap_or_else(|e| panic!("cannot open {path}: {e}"));
+        let file = std::fs::File::open(&path).unwrap_or_else(|e| panic!("cannot open {path}, linked before the build: {e}"));
         OutRows { mem: F16Rows::default(), on: Some(OnFile { path, file, map: None }), ptr: std::ptr::NonNull::dangling().as_ptr(), len, linked: true }
     }
     /// Write `v` at `off` (checked against the array's length).
@@ -1033,12 +1032,13 @@ fn id_diff(was: &XsId, now: &XsId) -> String {
 fn check_partition(p: &Params, was: Option<XsId>, keep: bool, log: &mut dyn FnMut(String)) -> Result<(), String> {
     let man = format!("{}/manifest.json", p.partition);
     let holds = "the index holds its own vectors";
+    // create removes the partition once the index is saved (`v2::create`); its cells deleted, the manifest left, is
+    // the same (`Params::partition_gone`)
+    if p.partition_gone() {
+        log(format!("the fit's partition {} is gone, or its cell files are (create removes it once the index is saved); {holds}, opening it", p.partition));
+        return Ok(());
+    }
     let now = match XsId::of(&man) {
-        // create removes the partition once the index is saved (`v2::create`)
-        Err(_) if p.partition_gone() => {
-            log(format!("the fit's partition {} is gone (create removes it once the index is saved); {holds}, opening it", p.partition));
-            return Ok(());
-        }
         Err(e) => {
             log(format!("WARNING: the fit's partition is missing or unreadable ({e}); {holds}, opening it"));
             return Ok(());
@@ -1046,11 +1046,6 @@ fn check_partition(p: &Params, was: Option<XsId>, keep: bool, log: &mut dyn FnMu
         Ok(now) => now,
     };
     match crate::bucket::partition_id_missing(&p.partition) {
-        // the manifest is the fitted one, but cell files it lists are gone: as a missing partition
-        Ok((id, missing)) if id == p.partition_id && !missing.is_empty() => {
-            log(format!("WARNING: the fit's partition {} lacks {} of the files its manifest lists ({}{}); {holds}, opening it", p.partition, missing.len(), missing[..missing.len().min(3)].join(", "), if missing.len() > 3 { ", ..." } else { "" }));
-            Ok(())
-        }
         Ok((id, _)) if id == p.partition_id => {
             if let Some(was) = was.filter(|w| *w != now) {
                 log(format!("WARNING: the partition {} holds what was fitted, but its manifest.json is another file than when this index was built (length {} -> {}, modified {:?} -> {:?}{}{}: a copy, a move or a chmod); opening the index", p.partition, was.len, now.len, was.mtime, now.mtime, if id_diff(&was, &now).is_empty() { "" } else { ", another " }, id_diff(&was, &now)));

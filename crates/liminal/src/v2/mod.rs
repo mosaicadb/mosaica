@@ -1834,7 +1834,8 @@ pub trait Source2: Sync {
     }
 }
 
-/// The items of a fit whose rows are read through `FitRows`: its Xs.npy (`RealSource`), or its partition (`Buckets`).
+/// The items of a fit whose rows are read through `FitRows`: its Xs.npy (`RealSource`), its partition (`Buckets`), or,
+/// where the partition is gone, the saved index's vectors.bin (`SavedRows`).
 pub struct Real2<R: crate::bucket::FitRows> {
     pub src: R,
 }
@@ -1890,7 +1891,7 @@ impl<R: crate::bucket::FitRows> Real2<R> {
 /// (`Params::partition_gone`): fit row r is the index row of its entity (`perm.npy`, then `ent_row.bin`). They are the
 /// rows the partition held, the same f16 unit vectors zero-padded to n, since the build copies its source's rows into
 /// `vectors.bin` unchanged; only their order differs (the index's is by cluster, then key). A build into a new index
-/// links that file (`store::OutRows::linked`) and must keep its row order (`same_rows`).
+/// links that file (`link_into`, `store::OutRows::linked`) and must keep its row order (`same_rows`).
 pub struct SavedRows {
     rows: disk::Rows,
     n: usize,
@@ -1901,30 +1902,41 @@ pub struct SavedRows {
     path: String,
 }
 impl SavedRows {
-    /// The rows of the fit `p` (its perm.npy read) in the index saved in `edir`, which must be of this store format,
-    /// this fit's width and rows, and built from these entities (index.json's perm hash); else an error that says to
-    /// create the index again.
-    pub fn open(p: &Params, edir: &str) -> Result<SavedRows, String> {
+    /// The rows of the fit `p` (its perm.npy read) in the index saved in `edir`, for a build with the options `o`.
+    /// That index must be of this store format, this fit's width and rows, built from these entities
+    /// (`check_perm_hash`), and sorted as `o` sorts (the norm sort or not: another sort orders the rows otherwise, which
+    /// is refused here rather than after the encode); else an error that says to create the index again.
+    pub fn open(p: &Params, edir: &str, o: &BuildOptions) -> Result<SavedRows, String> {
         let again = format!("the fit's partition {} is gone (create removes it once the index is saved), so its rows are read from the saved index in {edir}", p.partition);
-        let json = format!("{edir}/index.json");
-        let v: serde_json::Value = std::fs::read(&json).map_err(|e| e.to_string()).and_then(|b| serde_json::from_slice(&b).map_err(|e| e.to_string()))
-            .map_err(|e| format!("{again}, but {json} cannot be read ({e}); create the index again from its vectors"))?;
+        let create = "create the index again from its vectors (or keep the partition when creating it)";
+        let v = index_json(edir).map_err(|e| format!("{again}, but {e}; {create}"))?;
         let (n, nrows) = (v["n"].as_u64().unwrap_or(0) as usize, v["nrows"].as_u64().unwrap_or(0) as usize);
         let rows = p.cstart[p.meta.k];
         if v["format"].as_u64() != Some(store::STORE_FORMAT) || n != p.meta.n || nrows != rows {
-            return Err(format!("{again}, but that index is of format {} with {nrows} rows of {n} dimensions, where this library reads format {} and the fit has {rows} rows of {}; create the index again from its vectors", v["format"], store::STORE_FORMAT, p.meta.n));
+            return Err(format!("{again}, but that index is of format {} with {nrows} rows of {n} dimensions, where this library reads format {} and the fit has {rows} rows of {}; {create}", v["format"], store::STORE_FORMAT, p.meta.n));
         }
-        let want = format!("{:016x}", store::perm_hash(&p.perm));
-        if v["perm"]["hash"].as_str() != Some(want.as_str()) {
-            return Err(format!("{again}, but that index was built from other entities than the fit's perm.npy lists (perm hash {} there, {want} now); create the index again from its vectors", v["perm"]["hash"]));
+        check_perm_hash(p, &v, edir).map_err(|e| format!("{again}, but {e}; {create}"))?;
+        let saved = BuildOptions::from_encoding_json(&v["options"]).map_err(|e| format!("{again}, but {e}; {create}"))?;
+        if saved.nusort != o.nusort {
+            return Err(format!("{again}, but that index's rows are sorted {}, and this rebuild sorts them {}, which would order them otherwise than its vectors.bin; {create}",
+                if saved.nusort { "by norm (the norm sort)" } else { "by key" }, if o.nusort { "by norm (the norm sort)" } else { "by key" }));
         }
-        let ent_row: Arr<u32> = Arr::map(&format!("{edir}/ent_row.bin"))?;
-        let of_fit: Vec<u32> = p.perm.par_iter().map(|&e| ent_row.get(e as usize).copied().filter(|&r| (r as usize) < nrows).unwrap_or(u32::MAX)).collect();
-        if of_fit.par_iter().any(|&r| r == u32::MAX) {
-            return Err(format!("{again}, but its entity-to-row map lacks entities the fit lists; create the index again from its vectors"));
+        let (ent_row, row_ent): (Arr<u32>, Arr<u32>) = (Arr::map(&format!("{edir}/ent_row.bin"))?, Arr::map(&format!("{edir}/row_ent.bin"))?);
+        // every fit row's entity has a row there, and that row is the entity's (O(rows), in parallel: small beside the
+        // encode)
+        let of_fit: Vec<u32> = p.perm.par_iter().map(|&e| ent_row.get(e as usize).copied().filter(|&r| (r as usize) < nrows && row_ent.get(r as usize) == Some(&(e as u32))).unwrap_or(u32::MAX)).collect();
+        if let Some(r) = of_fit.par_iter().position_any(|&x| x == u32::MAX) {
+            return Err(format!("{again}, but its row and entity maps do not hold fit row {r}'s entity {}; {create}", p.perm[r]));
         }
         let path = format!("{edir}/vectors.bin");
-        Ok(SavedRows { rows: disk::Rows::open(&path, nrows * n, "normal")?, n, of_fit, row_ent: Arr::map(&format!("{edir}/row_ent.bin"))?, path })
+        Ok(SavedRows { rows: disk::Rows::open(&path, nrows * n, "normal")?, n, of_fit, row_ent, path })
+    }
+    /// Link the saved vectors.bin into the new index's directory `dir` (before the build, which then writes none). An
+    /// error, and nothing copied instead, where the file system refuses the link (another file system, one without hard
+    /// links, protected_hardlinks): a copy would hold a second copy of the vectors.
+    fn link_into(&self, dir: &str, edir: &str) -> Result<(), String> {
+        let to = format!("{dir}/vectors.bin");
+        std::fs::hard_link(&self.path, &to).map_err(|e| format!("cannot link {} into the new index as {to} ({e}): a rebuild of a fit whose partition is gone shares the saved index's vectors rather than copy them, so the new index must be on the same file system as {edir}, one that allows hard links; nothing was copied, and the index saved in {edir} is unchanged", self.path))
     }
     /// An error unless the index `ix` built from these rows has them in the saved index's order, the order of the
     /// `vectors.bin` it links.
@@ -2490,7 +2502,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
     let nukey = store::Out::<u16>::new(dir, "nukey.bin", if nusort { nrows } else { 0 });
     // rows read from a saved index's vectors.bin are linked into the new one, not written again
     let vecs = match (dir, src.saved_file()) {
-        (Some(d), Some(from)) if real => store::OutRows::linked(d, "vectors.bin", from, nrows * n),
+        (Some(d), Some(_)) if real => store::OutRows::linked(d, "vectors.bin", nrows * n),
         _ => store::OutRows::new(dir, "vectors.bin", if real { nrows * n } else { 0 }),
     };
     let ext = store::Out::<u32>::new(None, "", if real { 0 } else { nrows });
@@ -2807,7 +2819,10 @@ fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, 
     let rows = p.cstart[p.meta.k];
     let ix = if p.partition_gone() {
         let Some(edir) = saved else { return Err(partition_gone_message(p, fit_dir)) };
-        let src = SavedRows::open(p, edir)?;
+        let src = SavedRows::open(p, edir, o)?;
+        if let Some(d) = dir {
+            src.link_into(d, edir)?;
+        }
         lg(format!("the partition {} is gone: the rows are read from {} and that file is linked into the new index, not copied", p.partition, src.path));
         let real = Real2 { src };
         let ix = build2(p, prof, &real, full, o, design_c, dir, &mut lg);
@@ -2974,13 +2989,23 @@ pub fn saved_options(dir: &str) -> Result<BuildOptions, String> {
 /// reads none), checked against the hash the index saved in `edir` recorded when it was built (index.json "perm"):
 /// O(rows), never part of an open. An error, and `p.perm` left empty, when they differ.
 pub fn load_perm_checked(p: &mut Params, edir: &str) -> Result<(), String> {
-    let json = format!("{edir}/index.json");
-    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&json).map_err(|e| format!("cannot read {json}: {e}"))?).map_err(|e| format!("{json}: {e}"))?;
-    let want = v["perm"]["hash"].as_str().ok_or(format!("{json} records no hash of the fit's perm.npy; rebuild the index"))?.to_string();
+    let v = index_json(edir)?;
     p.load_perm()?;
+    check_perm_hash(p, &v, edir).inspect_err(|_| p.perm = Vec::new())
+}
+
+/// The index.json of the index saved in `edir`, parsed.
+fn index_json(edir: &str) -> Result<serde_json::Value, String> {
+    let json = format!("{edir}/index.json");
+    serde_json::from_slice(&std::fs::read(&json).map_err(|e| format!("cannot read {json}: {e}"))?).map_err(|e| format!("{json}: {e}"))
+}
+
+/// An error unless the fit's entities (`p.perm`, read) hash as those the index in `edir` (its index.json `v`) was built
+/// from.
+fn check_perm_hash(p: &Params, v: &serde_json::Value, edir: &str) -> Result<(), String> {
+    let want = v["perm"]["hash"].as_str().ok_or(format!("{edir}/index.json records no hash of the fit's perm.npy; rebuild the index"))?;
     let got = format!("{:016x}", store::perm_hash(&p.perm));
     if got != want {
-        p.perm = Vec::new();
         return Err(format!("{}: its entities (hash {got}) are not those the index in {edir} was built from ({want}); refit and --rebuild", p.perm_path));
     }
     Ok(())
