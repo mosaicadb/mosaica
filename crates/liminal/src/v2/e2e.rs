@@ -6191,6 +6191,15 @@ fn the_one_price_curve_covers_any_k() {
     assert!(disp <= oneprice::VIS_DISP_MAX, "a random draw spreads as one: {disp}");
     assert!(oneprice::dispersion(&n, &cnt(&clu)).1 > oneprice::VIS_DISP_MAX, "whole clusters are clustered");
     let g = cal.targets[0].1;
+    // synth4k's ~125-row clusters hold about 12 rows of the random 10% set: sparse (`oneprice::VIS_ROWS_MIN`), today's
+    // stop; the rest of the test lowers the threshold to run the stop on these sets
+    for q in &f.queries {
+        let (a, ia) = opts::with_local(0, || ad.knn(ix, q, 2, Some(&rnd), g, Plan::default()));
+        let (b, ib) = ad.knn_with(ix, q, 2, Some(&rnd), g, Plan::default(), false);
+        assert_eq!(ia.fallback, "visible set sparse");
+        assert_eq!((a.ents, ia.read), (b.ents, ib.read));
+    }
+    ad.vis_rows_min = 0.0;
     let mut skewed = 0;
     for (qi, q) in f.queries.iter().enumerate() {
         // the random 10% set at k 2: effective k about 20, inside the curve

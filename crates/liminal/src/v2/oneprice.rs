@@ -289,6 +289,13 @@ pub const K_SLACK: f64 = 1.05;
 /// factor of 4 below the least dispersion that failed.
 pub const VIS_DISP_MAX: f64 = 10.0;
 
+/// The fewest visible rows a cluster holding one must hold on average for a calibration across k to run the stop under
+/// a visible set. Timed on glove and LAION (`impl/filt2-onestop`): at 25% (250 to 300 visible rows a cluster) the stop
+/// took 0.75 to 1.02 of today's time; at 1% (about 10) it touched fewer rows but visited 5 to 14 times the clusters and
+/// took 1.10 to 2.07 of today's time. Today's stop reads a cluster of at most r (16) visible rows straight into a batch,
+/// unpriced, where the stop pays a cluster's fixed cost; 64 is 4 r. Between 10 and 250 is untested.
+pub const VIS_ROWS_MIN: f64 = 64.0;
+
 /// The guard of the stop under a visible set (`Adaptive::knn_oneprice_vis`): it reads its first cluster directly and,
 /// when at least `GUARD_ROWS` visible rows there have a mean z = (s - mu) / sigma below `GUARD_DELTA`, hands the query
 /// to today's stop. A set spread as a random draw can still hold, in every cluster, the rows that score low for the

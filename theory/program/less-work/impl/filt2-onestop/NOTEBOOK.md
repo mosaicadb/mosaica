@@ -102,6 +102,22 @@ numbers in `out/*.json`.
 - **Library calibration** (`calib_curve.py`, glove): k = 10 alone 72 s, 964 bytes; across k (7 stored) 591 s, 2,485
   bytes. Its gammas per k match the replay's idealised ones to 0.01.
 
+- LAION calibrations: image k = 10 alone 37 s / across k 417 s; text 197 s / 3,455 s (single thread; the k = 1 and
+  0.99 refinement raised gamma from 5.15 to 7.35 at a width of 13.4, and k = 300 / 1,000 reader passes are long).
+- `check_lib.py`: the reader at each target's dial. glove and text meet every target at every k; image k = 1 to 5
+  falls short (0.852 to 0.887 for 0.9) — its example queries are corpus rows (item 4's risk 3), the gap widening as k
+  falls (-0.012 at k = 10). Own-k answers identical to the one-k calibration on 1,000 / 1,000 queries, every set.
+- Timings (`time_chain.sh`, `timesum.py` -> `out/timing.md`). The first attempt failed in a minute: the arm string
+  had `%cal=...` before `#grid` (lw.py reads `INDEX#GRID%OP`), so the grid was taken into the calibration's name.
+  Fixed and re-run: 15 runs in 63 min, then `lw.py exact` (identical 200 / 200, time 0.991 to 1.007).
+- **random-1 timed slower (1.10 to 2.07) though it touches fewer rows**: it visits 5 to 14 times today's clusters of
+  ~10 visible rows, which today's stop batches unpriced. Added `VIS_ROWS_MIN` (64 mean visible rows a cluster
+  holding one; field `Adaptive::vis_rows_min`), fallback "visible set sparse". e2e test: the fixture's random 10%
+  (~12 rows a cluster) now falls back; the test lowers the field to run the stop and the guard on synth4k. Rebuilt
+  (fingerprint d931bb56ddd31bad), re-encoded both indexes, `cargo test --release` 149 + 4 passed; on glove's real
+  index random-25 runs the stop, random-1 "visible set sparse", region-25 "visible set clustered" (50 / 50 each). The
+  unfiltered and random-25 timings stand: their code path did not change.
+
 ### Machine
 - The container restarted at about 08:58 and killed every job: `make_synth.py` (mid-write: the test data was left
   with meta.json only), the LAION chain after its build, the LAION-text tilt set, two k-curve re-runs. Re-run through

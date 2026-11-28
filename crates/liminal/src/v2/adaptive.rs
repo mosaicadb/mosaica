@@ -974,7 +974,8 @@ pub struct AdaptiveInfo {
     /// exact query): "no calibration", "too few queries" (fewer than `oneprice::MIN_QUERIES`), "empty calibration",
     /// "visible set" (filtered queries keep today's stop), "switched off" (`opts::ONE_PRICE_OFF`), "other k" (a
     /// calibration of another k), "k out of range" (a calibration across k whose stored k do not reach this one),
-    /// "visible set clustered" (`oneprice::VIS_DISP_MAX`), "visible rows skewed" (the stop's guard handed the query
+    /// "visible set clustered" (`oneprice::VIS_DISP_MAX`), "visible set sparse" (fewer than `oneprice::VIS_ROWS_MIN`
+    /// visible rows a cluster holding one, on average), "visible rows skewed" (the stop's guard handed the query
     /// back after its first cluster, `oneprice::GUARD_DELTA`; `gamma` is then today's psi it ran at)
     pub fallback: &'static str,
     /// the one-price stop: the gamma it read with and the k that gamma is read at (the query's k, or the calibration's
@@ -1208,6 +1209,9 @@ pub struct Adaptive {
     /// the index's one-price calibration, if one is stored and loaded: approximate k-NN without a visible set runs the
     /// stop by it when it is usable (`Calibration::usable`), else today's stop
     pub cal: Option<super::oneprice::Calibration>,
+    /// the fewest visible rows a cluster holding one must hold on average for the stop to run under a visible set
+    /// (`oneprice::VIS_ROWS_MIN` by default)
+    pub vis_rows_min: f64,
 }
 
 /// Per cluster, the path a threshold query reads it on and its cost, as k-NN prices it: the index path at the rows
@@ -1269,7 +1273,7 @@ impl Adaptive {
         let low = (0..ix.k()).map(|c| st.lam[c * r..(c + 1) * r].iter().fold(rest[c], |a, &l| a.min(l as f64)) * (1.0 - 1e-9)).collect();
         let sizes: Vec<usize> = ix.cl.iter().map(|c| c.r1 - c.r0).collect();
         let pooled = super::order::Pooled::new(&st, &sizes, ix.n());
-        Ok(Adaptive { m, mp: m.priced(), ms: m.shared(), centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c: inv_c_of(ix), ndl: ix.meta.ndl(), op: Default::default(), cal: None })
+        Ok(Adaptive { m, mp: m.priced(), ms: m.shared(), centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c: inv_c_of(ix), ndl: ix.meta.ndl(), op: Default::default(), cal: None, vis_rows_min: super::oneprice::VIS_ROWS_MIN })
     }
 
     /// Each level's factor on its half-width for a query at psi (`Prep2::dial`): 1 at a deterministic level (k-NN sets
@@ -1384,7 +1388,8 @@ impl Adaptive {
     /// (`Calibration::curve`) also takes any k it covers, the psi argument staying the dial of the calibration's own k:
     /// the stop then reads at the gamma and level width the curve gives at the query's k (`Calibration::dial_at`), the
     /// clusters priced first grown to 2 kappa k rows (`knn_oneprice_vis`); and under a visible set whose rows spread over
-    /// the clusters as a random draw does (`oneprice::dispersion` at most `oneprice::VIS_DISP_MAX`), it reads the visible
+    /// the clusters as a random draw does (`oneprice::dispersion` at most `oneprice::VIS_DISP_MAX`) and holds at least
+    /// `oneprice::VIS_ROWS_MIN` visible rows a cluster on average (fallback "visible set sparse" below), it reads the visible
     /// rows at the effective k = k N / N_vis, with kappa at that k (`Calibration::op_at`); its first cluster is then read
     /// directly and, where its visible rows score far below their cluster's centre (the guard, `oneprice::GUARD_DELTA`),
     /// today's stop answers at the psi the calibration found for the same target at this k ("visible rows skewed").
@@ -1411,8 +1416,11 @@ impl Adaptive {
                     let cnt: Vec<usize> = v.cl_cnt.iter().map(|&x| x as usize).collect();
                     let (nvis, disp) = super::oneprice::dispersion(&n, &cnt);
                     let keff = kk as f64 * n.iter().sum::<usize>() as f64 / nvis.max(1) as f64;
+                    let held = cnt.iter().filter(|&&x| x > 0).count().max(1);
                     if disp > super::oneprice::VIS_DISP_MAX {
                         "visible set clustered"
+                    } else if (nvis as f64) < self.vis_rows_min * held as f64 {
+                        "visible set sparse"
                     } else {
                         match c.op_at(psi, keff) {
                             Ok((g, op)) => {

@@ -20,13 +20,17 @@ the stop to filtered queries without a calibration per filter?
    their rows spread over the clusters and keep today's stop.
 3. **The reader is changed** (commit at the end; switch: the calibration itself). A calibration across k
    (`calibrate_one_price(..., ks=curve_ks())`) turns on:
-   - the stop at any k from 1 to 1,000 (5% slack at the top);
-   - the stop under a visible set whose dispersion over the clusters is at most 10, at the effective k;
-   - a guard that sends a query to today's stop when the visible rows of its first cluster sit far below their
+   - **the stop at any k from 1 to 1,000** (5% slack at the top). Timed at 0.47 to 1.02 of today's time at its
+     re-fitted psi (k 1, 50, 100);
+   - **the stop under a visible set at the effective k**, when the set's dispersion over the clusters is at most 10
+     and it holds at least 64 visible rows a cluster on average. random-25 at k = 10 timed at 0.75 to 1.02;
+   - **a guard** that sends a query to today's stop when the visible rows of its first cluster sit far below their
      cluster's centre.
 
-   Everything else keeps today's stop with a `fallback` reason. A calibration of one k behaves exactly as before.
-   Timing: see "Library" below.
+   Everything else keeps today's stop with a `fallback` reason. 1% sets were timed 1.10 to 2.07 times slower, though
+   they touch fewer rows, hence the 64-row condition. A calibration of one k behaves exactly as before. LAION image at
+   k = 1 to 5 falls short of its targets at the dial (0.85 to 0.89 for 0.9) because its example queries are corpus rows.
+   Its calibration's cost is the open issue: 7 to 17.5 times the k = 10 calibration (58 min on LAION text).
 4. **Directions 2 and 3 were not built.** Per-cluster visible-row statistics fix region-25 on glove but not on LAION.
    Per-set gamma from 200 example queries works on some correlated sets but costs a calibration per filter. The
    per-query tau correction failed.
@@ -153,7 +157,7 @@ Reader's rule at k = 10 [measured, replay]: delivered (rows over today@set) at 0
 | set | glove | LAION image | LAION text | today unf (glove / image / text at 0.9) |
 |---|---|---|---|---|
 | random-25 (stop) | **0.900 (1.00)** / **0.952 (0.81)** / **0.991 (0.81)** | **0.892 (0.81)** / **0.945 (0.75)** / **0.990 (0.61)** | **0.904 (0.92)** / **0.950 (0.80)** / **0.990 (0.71)** | 0.949 (2.32) / 0.946 (1.77) / 0.936 (1.68) |
-| random-1 (stop) | **0.895 (0.93)** / **0.948 (0.85)** / **0.989 (0.88)** | **0.893 (0.41)** / **0.944 (0.60)** / **0.989 (0.72)** | **0.897 (0.74)** / **0.949 (0.76)** / **0.991 (0.79)** | 0.992 (3.79) / 0.988 (2.44) / 0.990 (4.34) |
+| random-1 (today, "sparse"; the stop replayed: rows pass, time failed) | **0.895 (0.93)** / **0.948 (0.85)** / **0.989 (0.88)** | **0.893 (0.41)** / **0.944 (0.60)** / **0.989 (0.72)** | **0.897 (0.74)** / **0.949 (0.76)** / **0.991 (0.79)** | 0.992 (3.79) / 0.988 (2.44) / 0.990 (4.34) |
 | top-25 (stop) | 0.926 (1.44) / 0.965 (1.20) / **0.994 (0.99)** | **0.913 (0.93)** / **0.956 (0.86)** / **0.994 (0.80)** | 0.919 (1.02) / **0.960 (0.99)** / **0.992 (0.72)** | 0.670 (0.17) / 0.784 (0.42) / 0.742 (0.26) |
 | bottom-25 (guard: today) | 1.000 (46.7) / 1.000 (54.1) / 1.000 (83.5) | 1.000 (8.45) / 1.000 (9.87) / 1.000 (10.8) | (as today unf) | 1.000 (46.2) / 1.000 (8.09) / 0.998 (10.2) |
 | region-25 (today) | – | – | – | 0.916 (1.14) / 0.877 (0.79) / 0.888 (0.88) |
@@ -193,6 +197,125 @@ Delivered (rows over today@set) at 0.9, k = 10 [measured, replay]; all targets i
   work. LAION image random-1 at k = 10 reads 20 times today's rows without it and 0.41 to 0.72 with it.
 - **Direction 5 (hybrids).** The guard above is the built one. The intermediate dispersions between 10 and 42 are
   untested on sets held in islands.
+
+## Library
+
+**What was built** (commit at the end; `crates/liminal/src/v2/oneprice.rs`, `adaptive.rs`, `python/src/lib.rs`):
+- **`Calibration::curve`.** Per stored k, a gamma and today's psi per target. It is written to the calibration JSON as
+  `curve` only when present: a calibration of one k is byte-identical to before and behaves as before ("other k").
+  - `dial_at` gives the gamma and level width for a dial (the psi argument, a gamma of the calibration's own k) at
+    any k inside the stored range, plus 5% slack (`K_SLACK`). It is piecewise linear between the targets and in ln k
+    between stored k.
+  - `kappa_at` holds kappa k at its own-k value past the own k, with kappa >= 1. `op_at` gives the full settings.
+- **`Adaptive::calibrate_curve`** (Python `calibrate_one_price(..., ks=Index.curve_ks())`) runs `calibrate` at the
+  own k, then at 1, 3, 30, 100, 300, 1,000 and the kappa knee. Each k uses the own rule with `kappa_at`, today's psi at
+  that k (the width) and gamma refined on the reader at that width.
+- **`knn_oneprice_vis`**: the stop over a visible set's rows, with the first-priced clusters grown to 2 kappa k rows
+  (direction 4) and the guard (direction 5). `knn_oneprice_op` is unchanged: it is `knn_oneprice_vis` without either.
+- **`knn` routing.**
+  - At the own k, unfiltered: as before.
+  - Any other k in range: the curve.
+  - Under a visible set with `dispersion` <= 10 (`VIS_DISP_MAX`) and at least 64 visible rows a cluster holding one
+    (`VIS_ROWS_MIN`, the field `Adaptive::vis_rows_min`): the curve at k_eff = k N / N_vis, with the guard.
+  - Otherwise today's stop, with `fallback`:
+    - "k out of range": k, or k_eff, outside the curve;
+    - "visible set clustered": dispersion over 10;
+    - "visible set sparse": under 64 rows a cluster;
+    - "visible rows skewed": the guard decided;
+    - "visible set": a calibration of one k;
+    - "other k", "no k stored", "no calibration", "too few queries", "switched off" as before.
+- `AdaptiveInfo::gamma`, `k_eff`, Python `one_price_at(psi, k)` and `Index.curve_ks()` are read-outs.
+- lw.py / worker.py: `--k`, `--vis`, `--truth` for counts and time.
+
+**Checks.**
+- `cargo test --release` through heavy: 149 + 4 passed, 0 failed, 18 ignored (was 145 + 4). The new tests:
+  - `the_one_price_curve_covers_any_k` (e2e): own k identical to a calibration of one k; held-out k on the curve;
+    past the range today's; exact queries untouched; random set at the effective k; clustered set today's; the guard;
+  - `the_one_price_curve_delivers_at_each_k` (e2e);
+  - `the_curve_reads_gamma_at_any_k` (unit): JSON, interpolation, slack, kappa;
+  - `dispersion_tells_a_random_draw_from_a_clustered_set` (unit).
+- **Unchanged answers.** At the own k unfiltered, the calibration across k answers exactly as the one of k = 10 alone
+  on the real indexes: 1,000 / 1,000 test queries identical at each target on glove, LAION image and text
+  (`check_lib.py`). Exact queries take the same path as before (psi infinite is routed before any calibration; e2e).
+
+**Calibration cost** [measured, this machine, one thread, 1,000 example queries with their 1,000 true nearest]:
+
+| query set | k = 10 alone: time, stored | across k: stored k, time, stored |
+|---|---|---|
+| glove | 72 s, 964 B | 7 (1 .. 1,000), 591 s (8.2 times), 2,485 B |
+| LAION image | 37 s, 976 B | 8 (with the knee 160), 417 s (11 times), 2,700 B |
+| LAION text | 197 s, 975 B | 8, 3,455 s (17.5 times), 2,713 B |
+
+Most of the cost is the refinement and today's psi at k = 300 and 1,000, where every reader pass reads 10 to 30 times
+more. The example queries need their 1,000 true nearest (an exact query each, or a supplied truth).
+
+**What the library's reader delivers** [measured, library, the test queries, each target's dial as `one_price_dial`
+gives it] (`out/check_lib_*.json`):
+- **glove**: at every k from 1 to 1,000, 0.899 to 0.906 / 0.948 to 0.953 / 0.989 to 0.991. Rows touched are 0.28 to
+  0.87 of today's stop at its k = 10 psi for k >= 10 (LAION image 0.25 to 0.80, text 0.29 to 0.71), where today's stop
+  over-delivers. At k = 1 to 5, today's stop at that psi delivers only 0.78 to 0.87 for a target of 0.9.
+  Under random-25 and random-1 at k = 10, and random-25 at k = 100: within 0.004 of every target. Under random-25 at
+  k = 1: 0.886 at 0.9.
+- **LAION text** (example queries of the served kind): at every k, 0.899 to 0.911 / 0.948 to 0.959 / 0.988 to 0.996.
+  Under random-25 (k 1, 10, 100) and random-1: 0.897 to 0.910 / 0.948 to 0.955 / 0.988 to 0.991.
+- **LAION image** (example queries are corpus rows, easier than held-out images): k >= 10, 0.888 to 0.898 / 0.940 to
+  0.949 / 0.989 to 0.990, item 4's corpus-row gap. At k = 1 to 5 the gap widens: 0.852 to 0.887 / 0.923 to 0.943 /
+  0.982 to 0.993, short of the bar at 0.9 and 0.95. Today's stop at its k = 10 psi delivers 0.773 at k = 1. Under
+  random-25 and random-1 at k = 10 and 100: 0.895 to 0.896 / 0.945 to 0.948 / 0.989 to 0.990.
+- **Clustered sets** (region-25, region-1, cap-1) all fall back ("visible set clustered") and get today's stop.
+
+**Time** [measured, library; `lw.py time` extended with `--k` / `--vis` / `--truth`]. Today's stop (`ONE_PRICE_OFF`)
+and the stop under the calibration across k were timed interleaved on one opened index, core 3, 5 passes kept (0 to 2
+discarded, tolerance 20%), 300 queries a slot. Each arm is interpolated to the target recall on all 1,000 test
+queries' counts, so today's stop is at its psi re-fitted for that k and set. The table gives time over today's
+[per-pass range], then rows touched over today's (`out/timing.md`).
+
+| query set | condition | 0.9 | 0.95 | 0.99 |
+|---|---|---|---|---|
+| glove | k = 1 | **0.76** [0.71, 0.91], 0.69 | **0.62** [0.51, 0.79], 0.57 | **0.47** [0.45, 0.51], 0.46 |
+| glove | k = 50 (held out) | 1.00 [0.86, 1.12], 0.97 | **0.87** [0.75, 0.95], 0.87 | **0.83** [0.72, 0.94], 0.81 |
+| glove | k = 100 | **0.94** [0.87, 1.00], 0.96 | **0.91** [0.87, 0.97], 0.89 | **0.83** [0.78, 0.91], 0.81 |
+| glove | random-25, k = 10 | 1.02 [0.88, 1.13], 1.03 | **0.95** [0.76, 1.04], 0.90 | **0.88** [0.72, 0.99], 0.80 |
+| glove | random-1, k = 10 | 1.13 [0.91, 1.41], 0.99 | 1.10 [0.90, 1.20], 0.95 | 1.10 [0.93, 1.28], 0.95 |
+| LAION image | k = 1 (recall short, see above) | 0.85 [0.81, 0.92], 0.65 | 0.87 [0.74, 0.91], 0.69 | not bracketed |
+| LAION image | k = 50 (held out) | **0.99** [0.91, 1.10], 0.94 | **0.92** [0.77, 0.97], 0.87 | **0.80** [0.73, 0.88], 0.69 |
+| LAION image | k = 100 | **0.95** [0.87, 1.03], 0.95 | **0.94** [0.82, 0.98], 0.88 | **0.84** [0.67, 0.99], 0.71 |
+| LAION image | random-25, k = 10 | **0.99** [0.93, 1.20], 0.89 | **0.93** [0.80, 1.07], 0.82 | **0.75** [0.69, 0.87], 0.62 |
+| LAION image | random-1, k = 10 | 1.16 [0.92, 1.56], 0.44 | 1.21 [0.79, 1.37], 0.67 | 1.42 [1.23, 1.71], 0.81 |
+| LAION text | k = 1 | **0.91** [0.71, 1.04], 0.83 | 1.00 [0.86, 1.16], 0.77 | **0.72** [0.70, 0.81], 0.55 |
+| LAION text | k = 50 (held out) | **0.92** [0.70, 1.02], 0.75 | **0.91** [0.80, 1.13], 0.68 | **0.71** [0.67, 0.77], 0.49 |
+| LAION text | k = 100 | **0.92** [0.81, 1.05], 0.76 | **0.87** [0.70, 1.04], 0.70 | **0.75** [0.65, 0.79], 0.53 |
+| LAION text | random-25, k = 10 | **0.98** [0.90, 1.49], 0.88 | **0.93** [0.78, 1.21], 0.82 | **0.85** [0.79, 1.12], 0.75 |
+| LAION text | random-1, k = 10 | 2.07 [1.84, 2.10], 0.78 | 1.84 [1.71, 1.94], 0.77 | 1.75 [1.58, 1.86], 0.82 |
+
+- **Across k the stop is faster at every k timed**: 0.47 to 0.95 of today's time, with three cells at par (1.00 to
+  1.02, per-pass ranges either side of 1). The win grows with the target and away from k = 10.
+- **random-25 is at par to faster**: 0.75 to 1.02.
+- **random-1 is slower, 1.10 to 2.07, though it touches fewer rows.** At k_eff ~1,000 the stop visits 5 to 14 times
+  today's clusters, each holding about 10 visible rows. Today's stop reads such clusters straight into a batch,
+  unpriced; the stop pays each cluster's fixed cost and prices it. The replay counted rows only and could not see
+  this. **Hence a third routing condition** (`oneprice::VIS_ROWS_MIN` = 64 mean visible rows a cluster holding one,
+  fallback "visible set sparse"). 25% sets hold 250 to 300 and pass; 1% sets hold about 10 and keep today's stop. In
+  between is untested.
+- **Exact modes** (`lw.py exact`, glove, the stop's calibration active against `ONE_PRICE_OFF`): knn10, thr10 and
+  thr100 identical on 200 / 200 queries; time 1.007 / 0.995 / 0.991.
+- The stop arm's grid was the dial at the own k (`#3:5.75`, `#1.75:4.5`, `#2.25:5`). At LAION image k = 1 the stop
+  needs a dial above 4.5 for 0.99, outside the grid.
+
+**Which conditions clear the bar** (delivered >= target - 0.01 at the calibrated dial, and time and rows <= today's at
+its re-fitted psi):
+- **Unfiltered, any k (curve):**
+  - glove: all k timed.
+  - LAION text: all k timed, k = 1 at 0.95 at par.
+  - LAION image: k >= 10 (within the corpus-row gap). k = 1 to 5 deliver 0.85 to 0.89 for 0.9: faster than today at
+    equal recall, but short of the target at its dial.
+- **random-25 at k = 10:** every target on LAION image and text. glove at 0.95 and 0.99; at 0.9 it is at par (1.02).
+- **Not routed:**
+  - random-1: slower; "visible set sparse".
+  - Clustered sets: "visible set clustered".
+  - bottom-25-like sets: the guard sends them to today's stop.
+  - top-25-like sets cannot be told from random ones. The stop meets their targets (today's stop at its unfiltered
+    psi misses by up to 0.41), but at 1.02 to 1.6 times the rows of today's re-fitted psi on glove and text.
 
 ## What this does not cover
 

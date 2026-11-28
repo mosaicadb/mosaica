@@ -13,7 +13,7 @@ for r in "$@"; do
   IFS=: read -r n kind k set <<< "$r"
   IDX=filt2-$n-pcby-n-s0
   VIS=""; [ "$set" != none ] && VIS="--vis $W/$n/lw/vis_$set.npy"
-  python3 $LW time "today=$IDX+ONE_PRICE_OFF@$PY" "stop=$IDX%cal=$kind-curve#${GRID[$kind]}@$PY" --kinds $kind --k $k $VIS \
+  python3 $LW time "today=$IDX+ONE_PRICE_OFF@$PY" "stop=$IDX#${GRID[$kind]}%cal=$kind-curve@$PY" --kinds $kind --k $k $VIS \
     --truth "$W/$n/lw/truth_${set}_{kind}.npy" --out filt2_${n}_${kind}_k${k}_$set --passes 5 --tol 0.2 --max-redo 6 --nq 300 \
     > $W/time_${n}_${kind}_k${k}_$set.log 2>&1
   echo "$(date +%H:%M:%S) time $r exit $?" >> $W/time.log
