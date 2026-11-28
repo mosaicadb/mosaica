@@ -2658,7 +2658,7 @@ fn held_parts_change_no_answer_and_no_work() {
     let (tmp, first) = fit100("held");
     let dir = tmp.join("index");
     let dir = dir.to_str().unwrap();
-    let holds: [&[StoredPart]; 4] = [&[], &[Keys, Det], &[Keys, Det, Rand], &StoredPart::ALL];
+    let holds: [&[StoredPart]; 4] = [&[], &[Keys, Det], &[Keys, Maps, Det, Rand], &StoredPart::ALL];
     let ixs: Vec<Index2> = holds.iter().map(|&h| {
         let (_, mut ix) = open(dir, &OpenOptions { hold: h.to_vec(), ..OpenOptions::default() }, &mut |_| {}).unwrap();
         for (part, bytes, held) in ix.part_bytes() {

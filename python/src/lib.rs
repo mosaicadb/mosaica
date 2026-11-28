@@ -97,7 +97,7 @@ impl Index {
     /// `rebuild`: when False, an index that is missing, saved with other options or stale (another fit or another build of
     /// the library) is an error instead of being re-encoded in place (the benchmark harness opens shared indexes so).
     /// `hold`: the parts held in memory, read in and locked (`OpenOptions::hold`, `v2::StoredPart`): any of "keys" (the
-    /// 16-bit keys, the norm keys and the row and entity maps), "det" (the deterministic levels), "rand" (the
+    /// 16-bit keys and the norm keys), "maps" (the row-to-entity and entity-to-row maps), "det" (the deterministic levels), "rand" (the
     /// randomised levels), "vectors" (the stored vectors) and "clusters" (the support table's bounds and the order
     /// state); the others stay mapped. A lock the limit refuses (RLIMIT_MEMLOCK) is an error. Nothing a query reads
     /// changes; `part_bytes` gives each part's bytes.

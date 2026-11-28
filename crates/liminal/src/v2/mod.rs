@@ -241,10 +241,12 @@ impl Default for OpenOptions {
 /// `Index2::part_bytes`). The rest of an opened index is on the heap (`Index2::heap_bytes`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StoredPart {
-    /// What a query reads before any level, row by row or answer by answer: the 16-bit keys (`ahat.bin`: every row of
-    /// a cluster opened), the norm keys under the norm sort (`nukey.bin`), the row-to-entity map (`row_ent.bin`: every
-    /// answer, and approximate k-NN's sampling) and the entity-to-row map (`ent_row.bin`: a visible set made).
+    /// What a query reads before any level, for every row of a cluster it opens: the 16-bit keys (`ahat.bin`) and the
+    /// norm keys under the norm sort (`nukey.bin`).
     Keys,
+    /// The row and entity maps: row-to-entity (`row_ent.bin`, read for answers and ties, and by approximate k-NN's
+    /// sampling) and entity-to-row (`ent_row.bin`, read when a visible set is made).
+    Maps,
     /// The deterministic levels' codes and scalars (`code{l}.bin`, `scal{l}.bin` for l below `Meta2::ndl`).
     Det,
     /// The randomised levels' codes and scalars (the other levels' `code{l}.bin`, `scal{l}.bin`).
@@ -256,19 +258,20 @@ pub enum StoredPart {
     Clusters,
 }
 impl StoredPart {
-    pub const ALL: [StoredPart; 5] = [StoredPart::Keys, StoredPart::Det, StoredPart::Rand, StoredPart::Vectors, StoredPart::Clusters];
+    pub const ALL: [StoredPart; 6] = [StoredPart::Keys, StoredPart::Maps, StoredPart::Det, StoredPart::Rand, StoredPart::Vectors, StoredPart::Clusters];
     pub fn name(self) -> &'static str {
         match self {
             StoredPart::Keys => "keys",
+            StoredPart::Maps => "maps",
             StoredPart::Det => "det",
             StoredPart::Rand => "rand",
             StoredPart::Vectors => "vectors",
             StoredPart::Clusters => "clusters",
         }
     }
-    /// keys, det, rand, vectors or clusters.
+    /// keys, maps, det, rand, vectors or clusters.
     pub fn parse(s: &str) -> Result<StoredPart, String> {
-        StoredPart::ALL.into_iter().find(|p| p.name() == s).ok_or(format!("a part is keys, det, rand, vectors or clusters, not {s:?}"))
+        StoredPart::ALL.into_iter().find(|p| p.name() == s).ok_or(format!("a part is keys, maps, det, rand, vectors or clusters, not {s:?}"))
     }
 }
 
@@ -1702,7 +1705,8 @@ impl Index2 {
             }).collect()
         };
         match part {
-            StoredPart::Keys => vec![("the keys".into(), &self.ahat as &dyn store::Hold), ("the norm keys".into(), &self.nukey), ("the row-to-entity map".into(), &self.row_ent), ("the entity-to-row map".into(), &self.ent_row)],
+            StoredPart::Keys => vec![("the keys".into(), &self.ahat as &dyn store::Hold), ("the norm keys".into(), &self.nukey)],
+            StoredPart::Maps => vec![("the row-to-entity map".into(), &self.row_ent as &dyn store::Hold), ("the entity-to-row map".into(), &self.ent_row)],
             StoredPart::Det => levels(true),
             StoredPart::Rand => levels(false),
             StoredPart::Vectors => self.own_rows().map(|r| ("the stored vectors".to_string(), r as &dyn store::Hold)).into_iter().collect(),
