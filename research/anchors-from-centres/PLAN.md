@@ -101,15 +101,59 @@ every cluster. At 10⁹ that pass reads K·n values, 65 MB of f32 centres at n =
 (`research/visit-order/PLAN.md`) already expects to pre-filter the cluster space there. Once it does, the anchor
 subset's q·m is A·n of extra work again, as today's f32 ranking is. Phase 3 should record which regime each run is in.
 
+## Precision: anchors, the table and the centres
+
+Joe asked whether the anchors, and the centres, could be held in f16 or int8, or read with the deterministic and
+randomised bounds the rows use. The bound above uses four numbers, and each has its own answer:
+
+1. **Choosing the anchor.** Any anchor gives a sound bound. Only the chosen anchor's β = q·p̂ enters it, and that only
+   through ρ_⊥ ≥ ‖q − βp̂‖, computed once per query. So the ranking of the anchors can be as coarse as we like (f16,
+   int8, fewer bits). The only cost is the angle lost when the coarse ranking picks a worse anchor. The f64 recheck of
+   the near-ties in `Prep2::anc_among` buys at most that angle. Phase 0 measures it (`covering.py`: θ to the anchor
+   chosen from f16 and int8 copies).
+2. **The stored extremes, `hi` and `lo`.** They can be rounded outward to any grid, at a cost of β times the step:
+   - **On a fixed grid** of 2/255 over [−1, 1], the step is about 0.008, the size of the margins that matter.
+   - **As deficits.** cap_c(p̂) is computable at query time from p̂·m̂ and the key range, so the table can store the
+     deficit D_c(p̂) = cap_c(p̂) − hi_c(p̂) as a fraction of the band's width w_c(p̂), rounded down. The loss is then
+     at most w_c/255 per bound, and the table is 2 bytes per (anchor, cluster) for `hi` and `lo`, plus p̂·m̂.
+   - **Measured in phase 1:** arms `S@q8` (deficits) and `S@abs8` (fixed grid).
+3. **p̂·m̂ (`apm`, f64 today).** With centre anchors it is the centres' Gram matrix, m̂_a·m̂_c. f32 with its error
+   carried into q_⊥·m̂ would do, so `hi`, `lo` and `apm` would take 6·A·K bytes in place of 16·A·K.
+4. **q·m̂ for every cluster.** Both bounds use it: the centre's directly, the table's through q_⊥·m̂ = q·m̂ − β p̂·m̂.
+   This is the one that scales: K·n per query, 65 MB of f32 centres at 10⁹ rows and n = 512.
+   - **Certified interval.** A coded centre gives q·m̂ only to within a certified interval: |q·m̂ − q·m̂_b| ≤ ‖m̂ − m̂_b‖
+     for a unit q. Both bounds stay sound if they take their worst case over the interval. For a row with key a, that
+     worst case is closed-form: the upper bound is largest at q·m̂ = a/R, the lower smallest at −a/R, each clipped to
+     the interval (and likewise for q_⊥·m̂ with ρ_⊥ in place of 1).
+   - **Refinement.** A cluster the coarse bound already decides needs no exact q·m̂. Only the clusters it leaves open
+     do, and refining those recovers exactly the exact-centre decisions. So the share of clusters left open at b bits
+     is the share of centres a two-stage read must take at full precision.
+   - **Measured in phase 1:** arms `none#c8`, `none#c4` and `S#c8`, `S#c4`, centres coded at 8 and 4 bits a coordinate
+     with one scale each.
+   - **This is the rows' ladder applied to the centres.** The deterministic levels give exactly such certified
+     intervals, block by block, so centres could be read as the rows are, stopping per cluster once the cluster is
+     decided. The randomised levels would make the cluster cut hold with probability 1 − ε per cluster, with a union
+     over the clusters a query decides: the same accounting as the rows (`research/eps0-deterministic/`), but over
+     K ≈ √N clusters rather than N rows. Deterministic levels come first. A cascade over the centres belongs with the
+     visit-order plan's pre-filtering of the cluster space (`research/visit-order/PLAN.md`). This study only counts
+     how much a coarse first read would leave.
+
 ## Phases
 
 ### Phase 0: covering (offline, no index)
 
-**Inputs:** for each dataset, a fit's centres and the query sets of the suite (`bench/datasets.py`):
+**Inputs:** for each dataset, a fit's centres and its queries (`prep.py`, `fit.py`):
 
-- `laion-9.65m` image and text queries;
-- `bioclip2-768` image and text queries;
-- `glove-100-angular` (in-distribution only).
+- LAION, the scale-size suite's population (`laion-p10-*`: 0.48M in 0.96M in 1.93M in 4.82M in 9.65M rows, chosen as
+  `bench/prep_scale.py` chooses them): 500 text queries (out of distribution) and 500 image queries of part 10
+  (in distribution, outside the corpus);
+- `arxiv-nomic-768-normalized` (VIBE; 768 dimensions, in distribution): the high-dimensional in-distribution set;
+- `glove-100-angular`: 100 dimensions, a test of the pipeline and a low-dimensional contrast only. It is not
+  representative of the embeddings the index is for, and nothing is concluded from it alone;
+- `bioclip2-768` image and text queries, if its text prompts can be encoded here (they need the BioCLIP-2 text tower;
+  `research/text-queries/`).
+
+The fits are spherical k-means (faiss) at study B's rule, not the library's fit (`fit.py` says how they differ).
 
 **Anchor sets,** for A ∈ {16, 64, 256, 1,024, 4,096, K} where A ≤ K:
 
@@ -157,8 +201,8 @@ A\*.
 
 **Inputs:**
 
-- nested random subsamples of `laion-9.65m` at 0.6, 1.2, 2.4, 4.8 and 9.65M rows, each with its own fit at study B's
-  rule (S = max(1,500, √N));
+- the nested LAION sizes (0.48, 0.96, 1.93, 4.82 and 9.65M rows), each with its own fit at study B's rule
+  (S = max(1,500, √N));
 - the same at fixed S = 1,500, which separates growth in N from growth in cluster size.
 
 **Arms:** A ∈ {64, 256, 1,024}, plus all centres where K ≤ 4,096. Phase 1's measures at each size.
