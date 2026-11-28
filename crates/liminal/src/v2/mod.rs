@@ -34,12 +34,18 @@ pub mod wrule;
 pub struct BuildOptions {
     /// Items per cluster on average, the partition's `--per-cluster` (create only; the default the rule by N).
     pub per_cluster: PerCluster,
+    /// The partition's coarse cells and the cells each row is checked against (`partition::PartitionOptions` `cells`
+    /// and `cross`; create only; the default one cell).
+    pub cells: usize,
+    pub cross: usize,
     /// How the fit groups the clusters (create only).
     pub groups: crate::fit::Groups,
     /// The fit's basis, "dual" (the default) or "pca" (create only).
     pub basis: String,
     /// Queries that shape the dual basis's Sigma_Q with the corpus items (create only).
     pub query_sample: Option<String>,
+    /// The query sample's weight in Sigma_Q, 0 to 0.5 (`fit::FitOptions::query_weight`; create only).
+    pub query_weight: f64,
     /// The seed of the partition, the fit and the anchors.
     pub seed: u64,
     /// Seconds the fit may take to certify the randomised levels' constant when the shipped table has none for its
@@ -82,11 +88,15 @@ pub struct BuildOptions {
 impl Default for BuildOptions {
     fn default() -> BuildOptions {
         let f = crate::fit::FitOptions::default();
+        let po = crate::partition::PartitionOptions::default();
         BuildOptions {
             per_cluster: PerCluster::ByN,
+            cells: po.cells,
+            cross: po.cross,
             groups: f.groups,
             basis: f.basis,
             query_sample: None,
+            query_weight: f.query_weight,
             seed: f.seed,
             cert_time: f.cert_time,
             anchors: None,
@@ -2690,8 +2700,9 @@ pub fn build(dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result
 
 /// Make the index directory `dir` from the vectors file `vectors` (N x n0 npy, f16, f32 or f64; row i is entity i):
 /// partition the vectors into `dir/partition` (`partition::partition`, in this process, at its defaults with the
-/// options' cluster size and seed), fit them into `dir` (`fit::fit`, with the support table's anchors), encode the fit
-/// and save the index in `dir/encoded` (`rebuild`, given the same anchors, so it refuses what a rebuild refuses).
+/// options' cluster size, cells, cross and seed), fit them into `dir` (`fit::fit`, with the support table's anchors),
+/// encode the fit and save the index in `dir/encoded` (`rebuild`, given the same anchors, so it refuses what a rebuild
+/// refuses).
 /// `dir` must be missing or empty. Returns the index, with the parameters it was built from; `open` opens it again.
 pub fn create(vectors: &str, dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result<(Params, Index2), String> {
     match std::fs::read_dir(dir).map(|mut rd| rd.next().is_some()) {
@@ -2707,7 +2718,7 @@ pub fn create(vectors: &str, dir: &str, o: &BuildOptions, log: &mut dyn FnMut(St
     let t = Timer::new();
     // the partition (partition::partition, in this process), as tools/partition.py makes it at its defaults
     let part = format!("{dir}/partition");
-    let po = crate::partition::PartitionOptions { per_cluster: o.per_cluster, seed: o.seed, ..Default::default() };
+    let po = crate::partition::PartitionOptions { per_cluster: o.per_cluster, cells: o.cells, cross: o.cross, seed: o.seed, ..Default::default() };
     log(format!("[create] partition {vectors} into {part}"));
     crate::partition::partition(vectors, &part, &po, &mut |s| log(format!("[partition] {s}")))?;
     log(format!("[create] partitioned in {:.1}s", t.s()));
@@ -2715,6 +2726,7 @@ pub fn create(vectors: &str, dir: &str, o: &BuildOptions, log: &mut dyn FnMut(St
     let fo = crate::fit::FitOptions {
         basis: o.basis.clone(),
         query_sample: o.query_sample.clone(),
+        query_weight: o.query_weight,
         seed: o.seed,
         cert_time: o.cert_time,
         image: a.image,

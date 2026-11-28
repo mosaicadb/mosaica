@@ -94,6 +94,9 @@ pub struct FitOptions {
     pub basis: String,
     /// Queries that shape Sigma_Q with the corpus items (the dual basis only).
     pub query_sample: Option<String>,
+    /// With a query sample: the queries' weight W in Sigma_Q = (1 - W) S / tr S + W St / tr St, 0 to 0.5 (tools/fit.py
+    /// `--query-weight`; 0.5 by default).
+    pub query_weight: f64,
     pub seed: u64,
     /// Seconds the fit may take to certify the randomised levels' constant when the shipped table has none for its
     /// layout (`certify::certify_layout`; 0: not certified, not even from the table; the build then uses the larger
@@ -109,7 +112,7 @@ pub struct FitOptions {
 }
 impl Default for FitOptions {
     fn default() -> FitOptions {
-        FitOptions { basis: "dual".into(), query_sample: None, seed: 20261112, cert_time: 600.0, image: 1024, text_anchors: None, text_count: 256, groups: Groups::ByN }
+        FitOptions { basis: "dual".into(), query_sample: None, query_weight: 0.5, seed: 20261112, cert_time: 600.0, image: 1024, text_anchors: None, text_count: 256, groups: Groups::ByN }
     }
 }
 
@@ -436,6 +439,10 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
     if sample.is_some() && basis != "dual" {
         return Err("a query sample shapes Sigma_Q, which only the dual basis uses".into());
     }
+    let qw = o.query_weight;
+    if !(0.0..=0.5).contains(&qw) {
+        return Err(format!("the query weight is {qw}; give a weight from 0 to 0.5"));
+    }
     let (seed, cert_time) = (o.seed, o.cert_time);
     std::fs::create_dir_all(out).map_err(|e| format!("cannot create {out}: {e}"))?;
     // meta.json is written last: until then the directory is not a fit (an earlier fit's is removed first)
@@ -636,8 +643,8 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
                 }
                 let st = offset_cov(&qs2, &mh, n, &w, &mut rq);
                 let (ts, tt) = (trace(&sq, n), trace(&st, n));
-                sq.iter_mut().zip(&st).for_each(|(a, &b)| *a = 0.5 * (*a / ts + b / tt));
-                log(&t, format!("Sigma_Q: 3000 corpus items and {} queries from {path}", q.shape[0]));
+                sq.iter_mut().zip(&st).for_each(|(a, &b)| *a = (1.0 - qw) * (*a / ts) + qw * (b / tt));
+                log(&t, format!("Sigma_Q: 3000 corpus items and {} queries from {path}, query weight {qw}", q.shape[0]));
                 format!("corpus items + queries {}", std::fs::canonicalize(path).map_or(path.clone(), |p| p.display().to_string()))
             }
         };
@@ -725,7 +732,7 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
         rows.concat()
     };
     let pq = sample_rows(&mut rng, 5000);
-    let fitj;
+    let mut fitj;
     let prof: Vec<f64> = if basis == "pca" {
         let qi = profile(&pq, &|g| vb[g * n * n..(g + 1) * n * n].iter().map(|&x| x as f64).collect());
         fitj = serde_json::json!({"basis": "pca", "profile": "h25"});
@@ -738,6 +745,10 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
         let mut r2g = ChaCha8Rng::seed_from_u64(seed + 2);
         let pq2 = sample_rows(&mut r2g, 5000);
         fitj = serde_json::json!({"basis": "dual", "profile": "qi", "ridge": RIDGE, "sigma_q": sigma_q_desc, "cond_max": cond_max});
+        // as tools/fit.py records it: only with a query sample
+        if sample.is_some() {
+            fitj["query_weight"] = serde_json::json!(qw);
+        }
         profile(&pq2, &|g| int8_basis64(&vb[g * n * n..(g + 1) * n * n], n))
     };
     let _ = pq;

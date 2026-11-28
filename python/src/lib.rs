@@ -1,5 +1,6 @@
-//! Python bindings over the fast-scan index for ANN-Benchmarks, VIBE and `bench`: open a directory written by
-//! `crates/liminal/tools/fit.py` and answer k-NN queries (exact or approximate) and threshold queries one at a time, on one thread.
+//! Python bindings over the fast-scan index for ANN-Benchmarks, VIBE and `bench`: make an index from a vectors file
+//! (`Index.create`, `v2::create`), or open a directory written by `crates/liminal/tools/fit.py` (`Index`), and answer
+//! k-NN queries (exact or approximate) and threshold queries one at a time, on one thread.
 use numpy::{PyArray1, PyReadonlyArray1, PyReadonlyArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,7 +9,7 @@ use liminal::index::Params;
 use std::sync::atomic::Ordering::Relaxed;
 use liminal::v2::adaptive::{measured_constants, Adaptive, AdaptiveInfo, PSI};
 use liminal::v2::q::{disk_constants, knn2, knn2_fast, prep2, query_ok, threshold2, threshold_ok, to_bitmap2, Approx, KnnOut2, Opts2, Plan, PlanMode, Vis2};
-use liminal::v2::{disk, open, saved_options, BuildOptions, Full2, Index2, OpenOptions};
+use liminal::v2::{disk, open, saved_options, Anchors, BuildOptions, Full2, Index2, OpenOptions, PerCluster};
 
 #[pyclass(module = "pyliminal")]
 struct Index {
@@ -106,26 +107,12 @@ impl Index {
     fn new(py: Python<'_>, dir: String, core: Option<usize>, plan: &str, dlv: Option<Vec<usize>>, ddec: Option<u32>,
            full_file: Option<String>, advice: &str, read: &str, willneed: bool, direct_min: Option<usize>, dontcache_min: Option<usize>,
            priced: Option<bool>, prices: &str, rebuild: bool) -> PyResult<Index> {
-        if prices != "fixed" && prices != "measured" {
-            return Err(PyValueError::new_err(format!("prices is measured or fixed, not {prices:?}")));
-        }
         if read != "uring" && read != "mmap" {
             return Err(PyValueError::new_err(format!("read is uring or mmap, not {read:?}")));
         }
-        let mode = match plan {
-            "auto" => PlanMode::Auto,
-            "index" => PlanMode::Index,
-            "flat" => PlanMode::Flat,
-            "scan" => PlanMode::Scan,
-            _ => return Err(PyValueError::new_err(format!("plan is auto, index, flat or scan, not {plan:?}"))),
-        };
+        let mode = plan_mode(plan, prices)?;
         py.detach(|| {
-            let dlv = match dlv {
-                None => BuildOptions::default().dlv,
-                Some(v) if v.is_empty() => None,
-                v => v,
-            };
-            let o = BuildOptions { dlv, ..BuildOptions::default() };
+            let o = BuildOptions { dlv: dlv_option(dlv), ..BuildOptions::default() };
             let mut log = |s: String| eprintln!("{s}");
             let same = saved_options(&dir).is_ok_and(|s| s.encoding_json() == o.encoding_json());
             let (p, mut ix) = match same.then(|| open(&dir, &OpenOptions::default(), &mut log)) {
@@ -150,24 +137,54 @@ impl Index {
                     plan = disk_constants(&ix, plan, &dir, &mut log);
                 }
             }
-            let approx = Approx::spread(&ix);
-            let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().map_err(|e| PyValueError::new_err(e.to_string()))?;
-            if let Some(cpu) = core {
-                pool.install(|| liminal::util::pin(cpu));
-            }
-            let measured = pool.install(|| measured_constants(&ix, &dir, &mut log));
-            if prices == "measured" {
-                match &measured {
-                    Ok(m) => plan.cost = Some(*m),
-                    Err(e) => log(format!("[plan] the exact planner prices with the fixed constants: no measured ones ({e})")),
-                }
-            }
-            let mut adaptive = measured.and_then(|m| Adaptive::new(&ix, m));
-            // the index's stored one-price calibration ("default"), which turns the stop on where it is usable
-            if let Ok(ad) = adaptive.as_mut() {
-                ad.cal = load_cal(&dir, "default").map_err(|e| log(format!("[oneprice] {e}"))).ok().flatten();
-            }
-            Ok(Index { _p: p, ix, plan, approx, vis: None, pool, adaptive, dir: dir.clone() })
+            Index::ready(p, ix, plan, dir, core, prices, &mut log)
+        })
+    }
+
+    /// Make the index directory `dir` (missing or empty) from the vectors in `vectors` (an N x d .npy of float16, 32
+    /// or 64; row i is entity i) and open it (`v2::create`: the partition, the fit and the encoding, all in Rust;
+    /// `Index(dir)` opens it again). The build options: `per_cluster` (items per cluster on average, or "by-n", the
+    /// default: max(1000, isqrt(N))), `groups` ("by-n", the default, "by-n-v1", "by-k8" or a number), `basis` ("dual",
+    /// the default, or "pca"), `query_sample` (a .npy of queries that shape the dual basis with the corpus) and
+    /// `query_weight` (their weight, 0 to 0.5; 0.5 by default), the partition's `cells` and `cross` (1 and 1: one
+    /// k-means over a sample of the whole set), `anchors` (the support table's anchors from the centre directions;
+    /// None: the library's default, 1,024) and `dlv` as for `Index`. The build runs on `threads` threads (None: every
+    /// core this process may use). `core`, `plan`, `ddec` and `prices` are the open's, as for `Index`.
+    #[staticmethod]
+    #[pyo3(signature = (vectors, dir, threads=None, core=None, plan="auto", dlv=None, ddec=None, prices="measured", per_cluster=None,
+                        groups=None, basis="dual", query_sample=None, query_weight=None, cells=None, cross=None, anchors=None))]
+    #[allow(clippy::too_many_arguments)]
+    fn create(py: Python<'_>, vectors: String, dir: String, threads: Option<usize>, core: Option<usize>, plan: &str, dlv: Option<Vec<usize>>,
+              ddec: Option<u32>, prices: &str, per_cluster: Option<Bound<'_, PyAny>>, groups: Option<Bound<'_, PyAny>>, basis: &str,
+              query_sample: Option<String>, query_weight: Option<f64>, cells: Option<usize>, cross: Option<usize>, anchors: Option<usize>)
+              -> PyResult<Index> {
+        let mode = plan_mode(plan, prices)?;
+        let d = BuildOptions::default();
+        let o = BuildOptions {
+            per_cluster: match per_cluster {
+                Some(x) => PerCluster::parse(&x.str()?.to_string()).map_err(PyValueError::new_err)?,
+                None => d.per_cluster,
+            },
+            groups: match groups {
+                Some(x) => liminal::fit::Groups::parse(&x.str()?.to_string()).map_err(PyValueError::new_err)?,
+                None => d.groups,
+            },
+            basis: basis.to_string(),
+            query_sample,
+            query_weight: query_weight.unwrap_or(d.query_weight),
+            cells: cells.unwrap_or(d.cells),
+            cross: cross.unwrap_or(d.cross),
+            anchors: anchors.map(|image| Anchors { image, ..Anchors::default() }),
+            dlv: dlv_option(dlv),
+            ..d
+        };
+        py.detach(|| {
+            let mut log = |s: String| eprintln!("{s}");
+            let build = rayon::ThreadPoolBuilder::new().num_threads(threads.unwrap_or(0)).build().map_err(|e| PyValueError::new_err(e.to_string()))?;
+            let (p, ix) = build.install(|| liminal::v2::create(&vectors, &dir, &o, &mut log)).map_err(PyValueError::new_err)?;
+            let plan = Plan { mode, ddec, ..Plan::default() };
+            plan.check(&ix).map_err(PyValueError::new_err)?;
+            Index::ready(p, ix, plan, dir, core, prices, &mut log)
         })
     }
 
@@ -634,6 +651,30 @@ impl Index {
 }
 
 impl Index {
+    /// The opened or built index made ready for queries: the one-thread pool (pinned to `core` when given), the
+    /// approximate queries' measured constants (read from the directory's cache or timed there), the exact planner's
+    /// prices (`prices`) and the stored one-price calibration.
+    fn ready(p: Params, ix: Index2, mut plan: Plan, dir: String, core: Option<usize>, prices: &str, log: &mut (dyn FnMut(String) + Send)) -> PyResult<Index> {
+        let approx = Approx::spread(&ix);
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().map_err(|e| PyValueError::new_err(e.to_string()))?;
+        if let Some(cpu) = core {
+            pool.install(|| liminal::util::pin(cpu));
+        }
+        let measured = pool.install(|| measured_constants(&ix, &dir, log));
+        if prices == "measured" {
+            match &measured {
+                Ok(m) => plan.cost = Some(*m),
+                Err(e) => log(format!("[plan] the exact planner prices with the fixed constants: no measured ones ({e})")),
+            }
+        }
+        let mut adaptive = measured.and_then(|m| Adaptive::new(&ix, m));
+        // the index's stored one-price calibration ("default"), which turns the stop on where it is usable
+        if let Ok(ad) = adaptive.as_mut() {
+            ad.cal = load_cal(&dir, "default").map_err(|e| log(format!("[oneprice] {e}"))).ok().flatten();
+        }
+        Ok(Index { _p: p, ix, plan, approx, vis: None, pool, adaptive, dir })
+    }
+
     /// The approximate queries' state, or why they cannot run.
     fn adaptive(&self) -> PyResult<&Adaptive> {
         self.adaptive.as_ref().map_err(|e| PyValueError::new_err(e.clone()))
@@ -679,6 +720,30 @@ fn cal_dict<'py>(py: Python<'py>, cal: &liminal::v2::oneprice::Calibration, name
     d.set_item("usable", cal.usable().is_ok())?;
     d.set_item("unusable_because", cal.usable().err())?;
     Ok(d)
+}
+
+/// The plan mode named `plan`, after checking `prices`.
+fn plan_mode(plan: &str, prices: &str) -> PyResult<PlanMode> {
+    if prices != "fixed" && prices != "measured" {
+        return Err(PyValueError::new_err(format!("prices is measured or fixed, not {prices:?}")));
+    }
+    match plan {
+        "auto" => Ok(PlanMode::Auto),
+        "index" => Ok(PlanMode::Index),
+        "flat" => Ok(PlanMode::Flat),
+        "scan" => Ok(PlanMode::Scan),
+        _ => Err(PyValueError::new_err(format!("plan is auto, index, flat or scan, not {plan:?}"))),
+    }
+}
+
+/// The deterministic levels as the bindings take them: None the library's default (`BuildOptions::default()`), []
+/// the fit's six levels.
+fn dlv_option(dlv: Option<Vec<usize>>) -> Option<Vec<usize>> {
+    match dlv {
+        None => BuildOptions::default().dlv,
+        Some(v) if v.is_empty() => None,
+        v => v,
+    }
 }
 
 fn ids<'py>(py: Python<'py>, ents: &[(f64, u32)], k: usize) -> Bound<'py, PyArray1<i64>> {

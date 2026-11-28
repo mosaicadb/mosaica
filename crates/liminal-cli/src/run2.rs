@@ -324,6 +324,11 @@ pub fn build_options() -> BuildOptions {
         groups: if given("--groups") { crate::liminal_fit::Groups::parse(&arg_str("--groups", "")).unwrap_or_else(|e| exit2(&format!("--groups: {e}"))) } else { d.groups },
         basis: arg_str("--basis", &d.basis),
         query_sample: Some(arg_str("--query-sample", "")).filter(|s| !s.is_empty()),
+        // the partition's cells and cross, and the query sample's weight: the defaults (partition alone takes
+        // --cells and --cross)
+        cells: d.cells,
+        cross: d.cross,
+        query_weight: d.query_weight,
         seed: arg_str("--seed", &d.seed.to_string()).parse().unwrap_or_else(|_| exit2("--seed N (a whole number)")),
         cert_time: parse("--cert-time", "SECONDS").unwrap_or(d.cert_time),
         anchors,

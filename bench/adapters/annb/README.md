@@ -52,11 +52,10 @@ The image compiles with `-C target-cpu=native`, so build it on the machine that 
 
 ## How the index is run
 
-- **Build** (`fit`): `crates/liminal/tools/fit.py --basis dual` on the training vectors (the basis design/system.md measures and `fit.py`'s
-  default; the build argument `basis: pca` selects pca), then `pyliminal.Index` on its output (encoding;
-  nothing is fitted on queries). The bindings open the index saved in the fit when it was built with the same
-options, else encode the fit and save the index there (`v2::rebuild`; about 1.8 GB at 1M items, in the work directory, removed at exit), so the queries run on the index
-mapped from its files, as `v2::open` gives it. The exact planner prices its paths with the constants the bindings time once per machine and index (cached in the
+- **Build** (`fit`): `pyliminal.Index.create` on the training vectors (`v2::create`: the partition, the fit with the
+  dual basis, the one design/system.md measures and the default, and the encoding, all in Rust; the build argument
+  `basis: pca` selects pca; nothing is fitted on queries). It saves the index in the work directory (removed at exit),
+  so the queries run on the index mapped from its files, as `v2::open` gives it. The exact planner prices its paths with the constants the bindings time once per machine and index (cached in the
 index directory; `adaptive::FIXED` where none could be timed). Without a `dlv` build argument the bindings build the library's default deterministic
   levels (two, at 16 and 32 B); `dlv: fit` builds the fit's six (4 / 8 / 12 / 16 / 24 / 32 B), the default of the runs
   before the library's defaults changed. One directory holds one index, so two builds with different `dlv` on one fit replace each other's saved
@@ -70,8 +69,7 @@ index directory; `adaptive::FIXED` where none could be timed). Without a `dlv` b
 - **liminal-nprobe**: the legacy arm, kept for comparison: `knn2_fast` over the first `nprobe` clusters (1 to 512) of
   the `spread` order. Its per-level dial (`eps`) was taken out with the fitted orders.
 - **liminal-approx-lc**: as liminal-nprobe on research/levels-clusters' candidate builds (REPORT_BUILD.md, "the
-  levels-clusters defaults"): A, clusters by N (build argument `clusters: by-n`, `fit.py --per-cluster by-n --groups
-  by-n`); B, two deterministic levels (`dlv: "16.32"`); C, both. Not in `run.sh`'s default list; add it with `ALGOS`.
+  levels-clusters defaults"): A, clusters by N (build argument `clusters: by-n`: the cluster size and groups by N); B, two deterministic levels (`dlv: "16.32"`); C, both. Not in `run.sh`'s default list; add it with `ALGOS`.
 - Each query is one call from Python, which adds a few microseconds to each query. This is small at the speeds measured
   here, but matters above about 10,000 QPS.
 

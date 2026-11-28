@@ -139,12 +139,14 @@ Add it to `datasets.py` (source `vibe` or `annb` take the public HDF5 files; ano
 ## Systems: versions and forms
 
 - **liminal**: the working tree's `crates/liminal/` through `python` (built with `-C target-cpu=native`), built as
-  `bench/adapters/annb/liminal/module.py` does: `crates/liminal/tools/fit.py --basis dual` (with `--query-sample` from the learn sample on
-  out-of-distribution sets), then `pyliminal.Index` (planner `auto`) with the library's default build: clusters and
-  groups by N, two deterministic levels at 16 and 32 bytes (the parameter `dlv`; `dlv=[]` builds the fit's six). Exact k-NN is `knn`, the threshold query the
+  `bench/adapters/annb/liminal/module.py` does: `pyliminal.Index.create` (`v2::create`: the partition, the dual-basis fit,
+  with the learn sample as its query sample on out-of-distribution sets, and the encoding, all in Rust; planner `auto`)
+  with the library's default build: clusters and groups by N, one partition cell, the default 1,024 support-table
+  anchors, two deterministic levels at 16 and 32 bytes (the parameter `dlv`; `dlv=[]` builds the fit's six). Before
+  2026-11-28 the build ran `tools/fit.py` and then `pyliminal.Index`. Exact k-NN is `knn`, the threshold query the
   bindings' `threshold` (`threshold2` through the planner, entity ids), approximate `knn_approx` (psi 3.5, 4.5, 6 in
   the quick suite), all under `set_visible`. With the parameter `fit_from` (the `compare` suite: `fit`) the index is
-  built from a fit made beforehand under `DATA/fit/<dataset>` instead of running `fit.py`.
+  built from a fit made beforehand under `DATA/fit/<dataset>` instead of creating one.
 - **faiss-flat**: pip `faiss-cpu` 1.16.0. `search` and `range_search` on `IndexFlatIP`; under a visible set through
   `IDSelectorBitmap` (`idselector`) and over a compacted `IndexFlatIP` of the visible rows (`compacted`, built when the
   set is set).
