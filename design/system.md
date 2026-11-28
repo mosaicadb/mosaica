@@ -248,7 +248,9 @@ k-th best. **One-price stop.** Where the index stores a calibration made from at
 least 500 example queries (`Index.calibrate_one_price`; `v2::oneprice`), k-NN stops by it instead: a plug-in k-th
 score τ̂ is solved from the normal tails of the clusters priced first, and the query reads every cluster with
 (τ̂ − μ_c)/σ_c ≤ γ, one γ per target recall chosen on the example queries along with the in-cluster width. Without a
-usable calibration, or with a visible set, the stop above answers and the query's info says why (`fallback`).
+usable calibration, at a k other than the one it was fitted at, or with a visible set, the stop above answers and the
+query's info says why (`fallback`). Under visible sets the calibrated γ over-reads (it is 0.3–0.5 too high on a
+quarter of the rows) and no stage of the stop was kept (`theory/program/less-work/impl/filt1-onestop/RESULTS.md`).
 Measured at recall 0.95 it took 0.78–0.95 of the other stop's time, 0.60–0.84 at 0.99
 (`theory/program/less-work/impl/item4-onestop/RESULTS.md`). Each cluster is read directly from its stored vectors or on the index path, whichever the cost constants
 timed at open price lower. On the index path the deterministic levels read at a width predicted from the stored forms,

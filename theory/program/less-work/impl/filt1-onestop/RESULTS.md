@@ -210,3 +210,10 @@ rows). Today's stop at its k = 10 ψ also falls short at k = 1, but less: 0.79 t
 - The LAION sets are regenerated on a corpus the suite never prepared.
 - Stage 3's "γ per set" is set on the test queries (a bound). The per-share variant carries a test-set γ, not one
   fitted on thinned training queries.
+
+## Follow-up on the branch
+
+The k problem above is fixed in the reader: a calibration now stores the k it was fitted at (`Calibration::k`, in its
+JSON as `k`), and a query at any other k takes today's stop with `fallback` "other k" ("no k stored" for a file written
+before the field). Test: `the_one_price_stop_runs_by_its_calibration`. Per-k calibration and the no-root case are not
+yet done.

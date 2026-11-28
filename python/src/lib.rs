@@ -687,6 +687,7 @@ fn cal_dict<'py>(py: Python<'py>, cal: &liminal::v2::oneprice::Calibration, name
     }
     d.set_item("source", cal.source.clone())?;
     d.set_item("queries", cal.queries)?;
+    d.set_item("k", cal.k)?;
     d.set_item("refined", cal.refined)?;
     d.set_item("usable", cal.usable().is_ok())?;
     d.set_item("unusable_because", cal.usable().err())?;

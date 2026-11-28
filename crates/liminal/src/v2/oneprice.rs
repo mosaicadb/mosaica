@@ -246,6 +246,10 @@ pub struct Calibration {
     pub psi_today: Vec<f64>,
     pub source: String,
     pub queries: usize,
+    /// the k the calibration was fitted at (0: not stored, from a file written before it was): its gammas deliver their
+    /// targets at this k only (recall@1 at a k = 10 calibration's 0.9 gamma was 0.62 to 0.71, `impl/filt1-onestop`),
+    /// so a query at any other k takes today's stop
+    pub k: usize,
     pub warning: Option<String>,
     pub op: Option<OnePrice>,
     /// whether each gamma was raised until the reader itself delivered its target on the training queries
@@ -282,7 +286,7 @@ impl Calibration {
                                "psi_today": self.psi_today.get(i)})
         }).collect();
         let op = self.op.map(|o| serde_json::json!({"m": o.m, "f": o.f, "width_psi": o.width_psi, "width_slope": o.width_slope, "width_offset": o.width_offset}));
-        serde_json::to_string_pretty(&serde_json::json!({"targets": t, "source": self.source, "queries": self.queries, "warning": self.warning, "rule": op, "refined": self.refined})).unwrap()
+        serde_json::to_string_pretty(&serde_json::json!({"targets": t, "source": self.source, "queries": self.queries, "k": self.k, "warning": self.warning, "rule": op, "refined": self.refined})).unwrap()
     }
 
     pub fn from_json(s: &str) -> Result<Calibration, String> {
@@ -306,6 +310,7 @@ impl Calibration {
             width_offset: o["width_offset"].as_f64().unwrap_or(0.0),
         });
         Ok(Calibration { targets, rules, psi_today, source: v["source"].as_str().unwrap_or("").into(), queries: v["queries"].as_u64().unwrap_or(0) as usize,
+                         k: v["k"].as_u64().unwrap_or(0) as usize,
                          warning: v["warning"].as_str().map(|s| s.to_string()), op, refined: v["refined"].as_bool().unwrap_or(false) })
     }
 
@@ -320,6 +325,18 @@ impl Calibration {
             Err("empty calibration")
         } else if self.queries < MIN_QUERIES {
             Err("too few queries")
+        } else {
+            Ok(())
+        }
+    }
+
+    /// `usable` for a query at k = `kk`: also the k the calibration was fitted at (`Calibration::k`).
+    pub fn usable_at(&self, kk: usize) -> Result<(), &'static str> {
+        self.usable()?;
+        if self.k == 0 {
+            Err("no k stored")
+        } else if self.k != kk {
+            Err("other k")
         } else {
             Ok(())
         }
@@ -421,9 +438,10 @@ mod tests {
         // every cluster priced first: 5 sigmas over 2 queries; read at gamma 2: 3 clusters at 2 us
         assert_eq!(cost_at(&qs, 2.0, 1.0), (2.5, (6.0 + 5.0) / 2.0));
         let c = Calibration { targets: vec![(0.9, 2.0, 16.0, 1.0), (0.95, 2.5, 4.0, 2.0)], rules: vec![(16, 1.15, 10.0, 100.0), (8, 1.0, 12.0, 120.0)],
-                              psi_today: vec![4.0, 5.0], source: "x".into(), queries: 2, warning: None, op: Some(OnePrice::default()), refined: false };
+                              psi_today: vec![4.0, 5.0], source: "x".into(), queries: 2, k: 10, warning: None, op: Some(OnePrice::default()), refined: false };
         let d = Calibration::from_json(&c.to_json()).unwrap();
         assert_eq!(d.targets, c.targets);
+        assert_eq!(d.k, 10);
         assert_eq!(d.dial(0.93), Some((2.5, 4.0)));
         assert_eq!(d.dial_rule(0.93), Some((2.5, 4.0, 8, 1.0)));
         assert_eq!(d.rules, c.rules);

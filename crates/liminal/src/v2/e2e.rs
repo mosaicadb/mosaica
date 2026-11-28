@@ -6061,7 +6061,20 @@ fn the_one_price_stop_runs_by_its_calibration() {
     // stored and read back as the reader would load it
     let cal = oneprice::Calibration::from_json(&cal.to_json()).unwrap();
     assert_eq!(cal.queries, n);
+    assert_eq!(cal.k, 10);
     ad.cal = Some(cal.clone());
+    // its gammas hold at its own k only: another k takes today's stop
+    for kk in [1, 100] {
+        let g = cal.targets[0].1;
+        let (a, ia) = opts::with_local(0, || ad.knn(ix, q, kk, None, g, Plan::default()));
+        let (b, ib) = ad.knn_with(ix, q, kk, None, g, Plan::default(), false);
+        assert_eq!(ia.fallback, "other k");
+        assert_eq!((a.ents, ia.read), (b.ents, ib.read));
+    }
+    // a calibration stored before its k was
+    let mut old = cal.clone();
+    old.k = 0;
+    assert_eq!(old.usable_at(10), Err("no k stored"));
     for &(r, g, _, _) in &cal.targets {
         let (a, ia) = opts::with_local(0, || ad.knn(ix, q, 10, None, g, Plan::default()));
         let (b, ib) = ad.knn_oneprice_op(ix, q, 10, g, Plan::default(), false, &cal.op_for(g));

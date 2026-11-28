@@ -1374,8 +1374,8 @@ impl Adaptive {
     /// Where the index holds a usable one-price calibration (`cal`, `oneprice::Calibration::usable`), a query without
     /// a visible set and with a finite psi runs the one-price stop instead (`knn_oneprice_op` at `Calibration::op_for`),
     /// psi then being its dial gamma (`Calibration::dial` gives the gamma of a target recall). Otherwise today's stop
-    /// answers and the info's `fallback` says why: no calibration, too few example queries, a visible set (the stop is
-    /// untested under filters), or the runtime switch `opts::ONE_PRICE_OFF` (for timing both on one index).
+    /// answers and the info's `fallback` says why: no calibration, too few example queries, a k other than the
+    /// calibration's (`Calibration::k`), a visible set (the stop is untested under filters), or the runtime switch `opts::ONE_PRICE_OFF` (for timing both on one index).
     pub fn knn(&self, ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, psi: f64, plan: Plan) -> (KnnOut2, AdaptiveInfo) {
         let o = opts::get();
         let why = if !psi.is_finite() {
@@ -1387,7 +1387,7 @@ impl Adaptive {
         } else {
             match &self.cal {
                 None => "no calibration",
-                Some(c) => match c.usable() {
+                Some(c) => match c.usable_at(kk) {
                     Ok(()) => return self.knn_oneprice_op(ix, q, kk, psi, plan, o & opts::MEASURE_PRICED != 0, &c.op_for(psi)),
                     Err(e) => e,
                 },
@@ -1967,7 +1967,7 @@ impl Adaptive {
                 per[j].push(cq);
             }
         }
-        let mut cal = Calibration { source: source.into(), queries: qs.len(), op: Some(self.op), ..Default::default() };
+        let mut cal = Calibration { source: source.into(), queries: qs.len(), k: kk, op: Some(self.op), ..Default::default() };
         let mut targets: Vec<f64> = targets.to_vec();
         targets.sort_by(f64::total_cmp);
         // one rule for every target (so that gamma rises with the recall it gives and is one dial): the rule of least
