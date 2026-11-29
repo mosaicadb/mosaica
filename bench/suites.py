@@ -365,8 +365,9 @@ FILTER_LADDER_10M = dict(
 )
 
 # Smoke checks of the disk systems on small prepared sets (not benchmarks): approximate k-NN at k 10, unfiltered and
-# under random 1% and 25% visible sets, uncapped (the run stage) and on the cap axis at one cap (half of N x d x 4
-# bytes), each with its default in-memory part (DiskANN's PQ by pq_fraction, NemoANN's 32 bytes, Qdrant's int8).
+# under random 1% and 25% visible sets, uncapped (the run stage) and on the cap axis at two caps (all and a quarter
+# of N x d x 4 bytes: one each system should fit under, one some should not), each with its default in-memory part
+# (DiskANN's PQ by pq_fraction, NemoANN's 32 bytes, Qdrant's int8).
 DISK_TEST_DATASETS = ["glove-100-angular", "yahoo-minilm-384-normalized"]
 DISK_TEST_APPROX = dict(standard=["faiss-ivf-disk"], frontier=["diskann", "nemoann"], database=["qdrant"])
 DISK_TEST = dict(
@@ -377,7 +378,7 @@ DISK_TEST = dict(
     approx_unfiltered=True,
     systems=dict(exact={}, threshold={}, approx=DISK_TEST_APPROX),
     params=SYSTEM_PARAMS, only={}, overrides={}, public=dict(datasets={"vibe": [], "annb": []}),
-    caps=dict(datasets=DISK_TEST_DATASETS, fractions=[0.5], systems=dict(exact={}, threshold={}, approx=DISK_TEST_APPROX),
+    caps=dict(datasets=DISK_TEST_DATASETS, fractions=[1.0, 0.25], systems=dict(exact={}, threshold={}, approx=DISK_TEST_APPROX),
               types=dict(exact=dict(k=[10]), threshold=dict(shares=[1e-2]), approx=dict(k=[10])),
               filters=["none", "random-1", "random-25"],
               filtered=dict(exact=dict(k=[10]), threshold=dict(shares=[1e-2]), approx=dict(k=[10])),

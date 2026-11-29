@@ -165,7 +165,6 @@ class Qdrant(System):
         if os.path.exists(self.work):
             shutil.rmtree(self.work)
         os.makedirs(self.work)
-        p, N, d = self.params, self.prep.N, self.prep.d
         q = self.quantization()
         self._start(None, threads)  # this process's cores: the build cores
         try:
@@ -214,8 +213,8 @@ class Qdrant(System):
             try:
                 for i in chunk:
                     j = min(i + B, N)
-                    pay = [{"vis": [n for b, n in enumerate(names) if int(m) >> b & 1]} if m else {}
-                           for m in mask[i:j]]
+                    pay = [{"vis": [n for b, n in enumerate(names) if int(bits) >> b & 1]} if bits else {}
+                           for bits in mask[i:j]]
                     s._req("PUT", f"/collections/{COLL}/points?wait=true",
                            {"batch": {"ids": np.arange(i, j), "vectors": np.asarray(X[i:j], dtype=np.float32),
                                       "payloads": pay}})

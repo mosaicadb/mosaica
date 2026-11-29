@@ -69,8 +69,9 @@ Both are plain dicts in `suites.py`; `params` there holds each system's build an
 - `public.py`: the public suites' driver (below).
 - `capmem.py`: the optional memory cap (cgroup v1 and v2) and its evidence; `prep_scale.py`: the LAION scale suites'
   prep; `machine.py`: the machine record a run keeps with its results.
-- `systems/`: one adapter per system (`base.py` has the interface). `install/`: builds of PDX-BOND, ACORN and DiskANN;
-  `native/`: the ACORN and DiskANN drivers, and the header that builds DiskANN against OpenBLAS. `bioclip/`: the
+- `systems/`: one adapter per system (`base.py` has the interface). `install/`: builds of PDX-BOND, ACORN, DiskANN
+  and NemoANN, Qdrant's release binary, and `userdeps.sh` (the native builds' Ubuntu libraries unpacked without root,
+  for `DEPS=`); `native/`: the ACORN, DiskANN and NemoANN drivers, and the header that builds DiskANN against OpenBLAS. `bioclip/`: the
   BioCLIP-2 fetch and prep. `adapters/`: LIMINAL as an algorithm in ANN-Benchmarks (`annb/`) and VIBE (`vibe/`).
 
 ## Running it
@@ -88,6 +89,9 @@ python3 -I bench/run.py quick --datasets yahoo-minilm-384-normalized --systems l
     --types exact,threshold --filters none,random-1
 python3 -I bench/run.py quick --stages public --vibe ~/vibe --annb ~/ann-benchmarks
 bash bench/install/diskann.sh ~/src/diskann  # then export DISKANN_BENCH=~/src/diskann/diskann_bench
+bash bench/install/nemoann.sh ~/src/nemoann  # then export NEMOANN_DIR=~/src/nemoann
+bash bench/install/qdrant.sh ~/src/qdrant    # then export QDRANT_BIN=~/src/qdrant/qdrant
+# (without root: bash bench/install/userdeps.sh ~/src/deps, then DEPS=~/src/deps before diskann.sh and nemoann.sh)
 python3 -I bench/run.py quick --stages prep,cap,report      # optional: the synthetic cap axis (see below)
 python3 -I bench/run.py scale-test                           # the scale path on 200k / 500k / 1M (2 GB download)
 python3 -I bench/run.py scale --download /big/disk/laion     # 10M / 40M / 100M (see the table below)
@@ -274,17 +278,66 @@ whole file per query once the file no longer fits the cache, 5 queries once).
   `--willneed`, `--direct-min` and `--dontcache-min`.
 - **faiss-flat-mmap**: `IndexFlatIP` written to a file and opened with `IO_FLAG_MMAP_IFC` (the scan baseline).
 - **faiss-ivf-disk**: IVF4096 (fewer lists below 1M vectors) with QT_fp16 codes and `OnDiskInvertedLists`, the earlier
-  `threshold-db/capped/faiss_capped.py`; approximate, nprobe 16, 64, 256.
+  `threshold-db/capped/faiss_capped.py`; approximate, nprobe 16, 64, 256; under a visible set through
+  `IDSelectorBitmap` in `SearchParametersIVF`, as faiss HNSW.
 - **diskann**: DiskANN's SSD index (microsoft/DiskANN C++ 0.7.0 through `native/diskann_bench.cpp`; R 64, L 100,
   Linux AIO with O_DIRECT, no node cache), approximate and unfiltered (it takes no query-time visible set), search list
   20, 50, 100, 200, beam width 2. Its PQ codes are the part that must stay in memory; one index per dataset is built with
   a PQ budget of 5% of the dataset's size (half the 10% cap), so it fits every cap; the budget is recorded with the
-  build (`caps/builds.csv`). The diskannpy wheel wraps the same release but times through Python and has no wheel for
-  newer Pythons, so the C++ library is built directly (`install/diskann.sh`, against OpenBLAS: DiskANN's CMake insists
-  on Intel MKL, 2.2 GB, for four BLAS/LAPACK calls). One change was needed: with one search thread, `load()` deadlocks
-  in 0.7.0 (it holds the only I/O context while reading the medoids), so the server opens two contexts.
+  build (`caps/builds.csv`). For a memory tier the PQ size comes instead from `budget_gb` (the tier's total, less
+  `reserve_gb`, default 0.3 GB, for the runner and the driver), or is given as `pq_bytes`. The diskannpy wheel wraps the
+  same release but times through Python and has no wheel for newer Pythons, so the C++ library is built directly
+  (`install/diskann.sh`, against OpenBLAS: DiskANN's CMake insists on Intel MKL, 2.2 GB, for four BLAS/LAPACK calls).
+  One change was needed: with one search thread, `load()` deadlocks in 0.7.0 (it holds the only I/O context while
+  reading the medoids), so the server opens two contexts.
+- **nemoann**: NemoANN (github.com/GyuyeongKim/NemoANN-public at da369fe, a modified PipeANN; `install/nemoann.sh` with
+  `install/nemoann.patch`, served by `native/nemoann_bench.cpp`), approximate, unfiltered and under any visible set.
+  Each visible set the prep holds is a label, the rows' memberships a `.spmat` label file, and a filtered query names
+  its set's label: NemoANN checks the label in memory before each read and moves through a failing node with its
+  in-memory neighbour list ("graph tunneling"). The build is the authors' (`prepare.sh`): a Vamana disk index (R 96,
+  build list 128, 32-byte PQ), a navigation graph over a 1% sample, and the neighbour store (R_max 32). In memory: the PQ
+  codes, the neighbour store, the navigation graph, the labels and two row maps; on disk, read with io_uring
+  (O_DIRECT): the graph and the f32 vectors. With `budget_gb` the PQ size is what the budget leaves after the rest
+  ("does not fit" below a byte a vector). Search list L from the grid, beam width 32, mem_L 10, as the paper; one search
+  thread on the timing core, and its io_uring polling thread (SQPOLL) pinned to another physical core (`aux_core`,
+  `$SUITE_AUX_CORE`, else the first build core): left alone the poller inherits the search thread's single-core
+  affinity and the two contend for it (on glove-100, 47 ms a query instead of 1.1). The patch adds that pinning
+  (`NEMO_SQPOLL_CPU`, `IORING_SETUP_SQ_AFF`) and reads the neighbour store into anonymous memory, where upstream maps
+  its file, so that a memory cgroup cannot drop it as page cache. With `index_from="diskann"` NemoANN uses the
+  DiskANN 0.7 index already built in the sibling work directory (DiskANN's disk layout is NemoANN's, read as it is)
+  and writes only its own PQ codes, navigation graph, labels and neighbour store; DiskANN's own PQ pivots differ from
+  NemoANN's by one section (an identity dimension order NemoANN still reads), so its codes are rebuilt rather than
+  converted. The search call's own time is reported, with its SSD reads, the bytes they read and the nodes tunnelled.
+- **qdrant**: Qdrant's server (v1.20.2, the static musl release binary, `install/qdrant.sh`), started by the adapter
+  as a child process, so inside the cap's cgroup, with its storage in the work directory, configured as its documents
+  set it up for data larger than memory: vectors on disk as float16, the HNSW graph on disk (m 16, ef_construct 100),
+  quantised vectors held in RAM (`always_ram`: int8 scalar, quantile 0.99; with `budget_gb`, binary where the int8 copy
+  does not fit), and searches rescored from the vectors on disk (oversampling 2). Inner product. Each visible set is a
+  value of an indexed keyword payload field, created before the graph so that Qdrant adds its per-value links, and a
+  filtered query matches it. Build: the server on the build cores, the rows uploaded over REST with indexing off, then
+  indexing on until the collection is green (upload and indexing times and the storage's size go to `builds.csv`).
+  Queries: the server restarted pinned to the timing core with one search thread and one HTTP worker, one indexed
+  segment searched (Qdrant keeps an empty appendable segment beside it, which the build's segment count includes);
+  each query's time is the server's own `time` (the handler's, without the client round trip), and the request's
+  hardware counters go to the query stats. The adapter needs no client package (orjson, if installed, speeds the
+  upload).
 - **pgvector** (full suite): the adapter is defined; under a cap its server must run inside the group (restart the
   postmaster from the capped process, with `shared_buffers` under the cap). Not run here.
+
+**A memory tier's budget.** The out-of-memory evaluation (`scale-eval/PLAN.md`) gives every system one total memory
+budget. The disk systems take it as the parameter `budget_gb` and size the part they hold to it, after `reserve_gb`
+(default 0.3 GB) for the runner and the driver: DiskANN its PQ codes (up to d bytes a vector), NemoANN its PQ codes
+after its neighbour store, labels, navigation graph and row maps (up to min(d, 256) bytes), Qdrant its quantisation
+(int8 where N x d bytes fit, else binary); a budget below a system's floor is "does not fit" at the build. The budget
+sizes the build, so each tier is a build of its own; DiskANN's and NemoANN's PQ codes can be rebuilt without the graph
+(`diskann_bench pq`, `nemoann_bench pq`). The cap the run sets is still `--cap`, a fraction of N x d x 4 bytes. NemoANN
+and Qdrant hold their parts in anonymous memory (NemoANN's PQ codes, neighbour store and labels; Qdrant's quantised
+vectors) and read the rest with O_DIRECT (NemoANN) or through the page cache (Qdrant's mapped vectors and graph), so
+under a cap Qdrant's reads compete for the page cache as liminal's do, and NemoANN's, like DiskANN's, do not.
+
+`disk-test` is a smoke suite for these four systems on two small prepared sets (glove-100-angular, yahoo-minilm-384),
+approximate k-NN unfiltered and under random 1% and 25% visible sets, uncapped and capped at all and a quarter of
+N x d x 4 bytes. Its rows are checks that the adapters work, not results.
 
 ## The LAION scale suite (`scale`, `scale-test`)
 
