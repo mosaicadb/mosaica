@@ -11,8 +11,9 @@
 # by Qdrant's planner). Unfiltered queries have no filter.
 #
 # Quantisation (the part held in memory), params["quantization"]: "int8" (scalar, quantile 0.99), "binary", "none",
-# or "auto" (the default): given a tier's budget (params["budget_gb"], base.budget_bytes), int8 where N x d bytes fit
-# in it, else binary where N x d / 8 do, else "does not fit"; with no budget, int8. Searches rescore with
+# or "auto" (the default): given a tier's budget (params["budget_gb"], base.budget_bytes), int8 where the measured model
+# of what the server holds with int8 codes (MEM_*) fits in it, else binary where that fits, else "does not fit"; with
+# no budget, int8. Searches rescore with
 # params oversampling (grid, default 2) from the vectors on disk.
 #
 # The server runs as this process's child, so under a cap (runsys.py --cap) it is inside the run's memory cgroup.
@@ -34,7 +35,9 @@ import time
 
 import numpy as np
 
-from .base import System, Unavailable, budget_bytes, prep_filters
+from capmem import proc_status_kb
+
+from .base import System, Unavailable, budget_bytes, prep_filters, spawn, stop
 
 try:
     import orjson
@@ -56,20 +59,11 @@ def _free_port():
         return s.getsockname()[1]
 
 
-def _status_kb(pid, field):
-    try:
-        for l in open(f"/proc/{pid}/status"):
-            if l.startswith(field + ":"):
-                return int(l.split()[1])
-    except OSError:
-        pass
-    return 0
-
-
 class Qdrant(System):
     name = "qdrant"
     types = ("approx",)
     disk = True
+    budgeted = True
 
     def _bin(self):
         b = self.params.get("bin") or os.environ.get("QDRANT_BIN") or shutil.which("qdrant")
@@ -91,23 +85,37 @@ class Qdrant(System):
                    QDRANT__TELEMETRY_DISABLED="true", QDRANT__LOG_LEVEL="WARN")
         if search_threads == 1:
             env["QDRANT__SERVICE__MAX_WORKERS"] = "1"
-        cmd = [self._bin()]
-        if cores is not None:
-            cmd = ["taskset", "-c", str(cores)] + cmd
         self.log = open(os.path.join(self.work, "qdrant.log"), "ab")
-        self.srv = subprocess.Popen(cmd, cwd=self.work, stdout=self.log, stderr=subprocess.STDOUT,
-                                    stdin=subprocess.DEVNULL, env=env)
+        # killed with the runner (base.spawn), so that no server outlives its run
+        self.srv = spawn([self._bin()], cores, cwd=self.work, stdout=self.log, stderr=subprocess.STDOUT,
+                         stdin=subprocess.DEVNULL, env=env)
         self.conn = None
         for _ in range(600):
-            if self.srv.poll() is not None:
-                raise Unavailable(f"qdrant stopped at start ({self.srv.returncode}); see {self.log.name}")
+            self._alive("at start")
             try:
                 if self._req("GET", "/readyz", raw=True):
                     break
             except (http.client.HTTPException, OSError):
-                time.sleep(0.1)
+                pass
+            time.sleep(0.1)
         else:
             raise Unavailable("qdrant did not start in a minute")
+
+    def _alive(self, when):
+        if self.srv.poll() is not None:
+            raise Unavailable(f"qdrant stopped {when} (exit {self.srv.returncode}); see {self.log.name}")
+
+    def _wait(self, ok, what, timeout):
+        """Polls the collection until ok(its info), the server alive, for at most `timeout` s."""
+        t0 = time.time()
+        while True:
+            r = self._req("GET", f"/collections/{COLL}")["result"]
+            if ok(r):
+                return r
+            self._alive(what)
+            if time.time() - t0 > timeout:
+                raise Unavailable(f"qdrant: {what} not done after {timeout} s (status {r.get('status')})")
+            time.sleep(0.5)
 
     def _req(self, method, path, body=None, raw=False):
         """One REST request on a kept connection (reopened once if the server closed it)."""
@@ -136,29 +144,35 @@ class Qdrant(System):
         if getattr(self, "srv", None) is not None:
             if self.conn is not None:
                 self.conn.close()
-            self.srv.terminate()
-            try:
-                self.srv.wait(timeout=120)
-            except subprocess.TimeoutExpired:
-                self.srv.kill()
-                self.srv.wait()
+            stop(self.srv, timeout=120)  # terminated (it has no stdin to close), killed after 2 minutes
             self.srv = None
             self.log.close()
 
     # ---- build ----
+    # the server's anonymous memory once settled, measured (bench/README.md, "A memory tier's budget"): a fixed part,
+    # a part a row (its id tracker, payload index, graph bookkeeping and the allocator's share), and each byte of a
+    # row's quantised vector
+    MEM_FIXED = 20e6
+    MEM_ROW = 158.0
+    MEM_CODE = 1.16
+
+    def model_bytes(self, q):
+        N, d = self.prep.N, self.prep.d
+        code = {"int8": d, "binary": -(-d // 8), "none": 0}[q]
+        return self.MEM_FIXED + N * (self.MEM_ROW + self.MEM_CODE * code)
+
     def quantization(self):
         q = self.params.get("quantization", "auto")
-        N, d = self.prep.N, self.prep.d
-        if q == "auto":
-            b = budget_bytes(self.params)
-            if b is None or N * d <= b:
-                q = "int8"
-            elif N * d / 8 <= b:
-                q = "binary"
-            else:
-                raise Unavailable(f"does not fit: binary quantisation needs {N * d / 8e9:.2f} GB, over the budget of "
-                                  f"{self.params['budget_gb']} GB less its reserve ({b / 1e9:.2f} GB)")
-        return q
+        if q != "auto":
+            return q
+        b = budget_bytes(self.params)
+        if b is None or self.model_bytes("int8") <= b:
+            return "int8"
+        if self.model_bytes("binary") <= b:
+            return "binary"
+        floor = self.model_bytes("binary") + float(self.params["budget_gb"]) * 1e9 - b
+        raise Unavailable(f"does not fit: a budget of {self.params['budget_gb']} GB is below Qdrant's floor of "
+                          f"{floor / 1e9:.2f} GB (binary quantisation and the reserve, by the measured model)")
 
     def build(self, threads):
         self._bin()
@@ -169,6 +183,12 @@ class Qdrant(System):
         self._start(None, threads)  # this process's cores: the build cores
         try:
             info = self._build(threads, q)
+            # opened once more and closed: the first opening after the upload replays its write-ahead log, holding
+            # about twice the anonymous memory of later openings (yahoo-minilm-384, binary: 253 MiB, then 136), so the
+            # build ends with that done and the runs open a settled collection
+            self._stop()
+            self._start(None, threads)
+            self._wait(lambda r: r["status"] in ("green", "grey"), "reopening the collection", 3600)
         finally:
             self._stop()
         info["disk_bytes"] = self.index_bytes()
@@ -235,18 +255,14 @@ class Qdrant(System):
         # indexing on; done when the collection is green, the optimiser idle and every vector indexed
         t = time.time()
         self._req("PATCH", f"/collections/{COLL}", {"optimizers_config": {"indexing_threshold": 1}})
-        while True:
-            r = self._req("GET", f"/collections/{COLL}")["result"]
-            if (r["status"] == "green" and r.get("optimizer_status") == "ok" and r.get("points_count") == N
-                    and r.get("indexed_vectors_count", 0) >= N):
-                break
-            if self.srv.poll() is not None:
-                raise Unavailable(f"qdrant stopped while indexing ({self.srv.returncode})")
-            time.sleep(1)
+        r = self._wait(lambda r: r["status"] == "green" and r.get("optimizer_status") == "ok"
+                       and r.get("points_count") == N and r.get("indexed_vectors_count", 0) >= N,
+                       "indexing", p.get("index_timeout_h", 48) * 3600)
         index_s = time.time() - t
-        return dict(quantization=q, m=m, ef_construct=p.get("ef_construct", 100), segments=r.get("segments_count"),
+        return dict(quantization=q, model_bytes=int(self.model_bytes(q)), m=m, ef_construct=p.get("ef_construct", 100),
+                    segments=r.get("segments_count"),
                     upload_s=round(upload_s, 1), index_s=round(index_s, 1),
-                    server_rss_after_build_kb=_status_kb(self.srv.pid, "VmRSS"),
+                    server_rss_after_build_kb=proc_status_kb("VmRSS", self.srv.pid),
                     **{k: p[k] for k in ("budget_gb", "reserve_gb") if k in p})
 
     # ---- queries ----
@@ -256,8 +272,8 @@ class Qdrant(System):
         # wait for the collection to load (green, or grey: optimisations Qdrant would start only on the next update,
         # such as the empty segment it adds on opening, so none runs on the timing core while the queries do), then
         # one search, so that it is set up before a cap is set
-        while self._req("GET", f"/collections/{COLL}")["result"]["status"] not in ("green", "grey"):
-            time.sleep(0.2)
+        self._wait(lambda r: r["status"] in ("green", "grey"), "opening the collection",
+                   self.params.get("open_timeout_s", 3600))
         self.vis_name = None
         self.qi = 0
         self.approx(np.asarray(self.prep.queries()[0], dtype=np.float32), 1, dict(ef=16))
@@ -266,23 +282,20 @@ class Qdrant(System):
         # 404 MiB anonymous at once, 271 MiB 20 s later, in steps up to 5 s apart): wait until it holds steady (no
         # drop of 1% in 10 s, jemalloc's decay time; at most params settle_s, 90), so that a cap is set against what it
         # holds, not what it held while loading
-        t0, last, since = time.time(), _status_kb(self.srv.pid, "RssAnon"), time.time()
+        t0, last, since = time.time(), proc_status_kb("RssAnon", self.srv.pid), time.time()
         while time.time() - t0 < self.params.get("settle_s", 90) and time.time() - since < 10:
             time.sleep(0.5)
-            now = _status_kb(self.srv.pid, "RssAnon")
+            now = proc_status_kb("RssAnon", self.srv.pid)
             if now < last * 0.99:
                 last, since = now, time.time()
-        info.update(settle_s=round(time.time() - t0, 1), server_rss_kb=_status_kb(self.srv.pid, "VmRSS"),
-                    server_anon_kb=_status_kb(self.srv.pid, "RssAnon"),
-                    server_file_kb=_status_kb(self.srv.pid, "RssFile"))
+        info.update(settle_s=round(time.time() - t0, 1), server_rss_kb=proc_status_kb("VmRSS", self.srv.pid),
+                    server_anon_kb=proc_status_kb("RssAnon", self.srv.pid),
+                    server_file_kb=proc_status_kb("RssFile", self.srv.pid))
         return info
 
     def single_thread(self):
         if getattr(self, "srv", None) is None:
             self.load()
-
-    def io_pids(self):
-        return [os.getpid()] + ([self.srv.pid] if getattr(self, "srv", None) else [])
 
     def index_bytes(self):
         return sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(os.path.join(self.work, "storage"))

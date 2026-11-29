@@ -301,7 +301,7 @@ class FaissIVFDisk(FaissBase):
     ../threshold-db/capped/faiss_capped.py: IVF-SQ QT_fp16 (params storage "f32": IVF-Flat), nlist 4096 at a million
     vectors and more (else the power of two nearest 4 sqrt(N)), trained on 200,000 rows. Approximate k-NN at the
     grid's nprobe; a visible set through IDSelectorBitmap. Opened without IO_FLAG_MMAP (on top of the on-disk lists it
-    crashed the first search in faiss 1.16.0); the lists are mapped all the same."""
+    crashed the first search in faiss 1.16.0); the lists are mapped all the same, with MADV_RANDOM (advise())."""
     name = "faiss-ivf-disk"
     types = ("approx",)
     disk = True
@@ -342,7 +342,23 @@ class FaissIVFDisk(FaissBase):
             self.ix = self.faiss.read_index(self.path())
         finally:
             os.chdir(cwd)
-        return dict(nlist=self.ix.nlist)
+        return dict(nlist=self.ix.nlist, advice=self.advise())
+
+    def advise(self):
+        """madvise on the mapped lists (params advice, "random" by default): faiss maps them with the kernel's default
+        readahead, which under a tight cap reads far more than the probed lists (on glove-100 at a 113 MiB cap, 24 GB
+        for 10 queries at nprobe 64); MADV_RANDOM reads the pages a probe touches. "normal" keeps faiss's default."""
+        adv = self.params.get("advice", "random")
+        if adv == "normal":
+            return adv
+        import ctypes
+        od = self.faiss.downcast_InvertedLists(self.ix.invlists)
+        addr = self.faiss.rev_swig_ptr(od.ptr, od.totsize).ctypes.data
+        libc = ctypes.CDLL(None, use_errno=True)
+        libc.madvise.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+        if libc.madvise(addr, od.totsize, {"random": 1, "sequential": 2, "willneed": 3}[adv]) != 0:
+            raise OSError(ctypes.get_errno(), "madvise on faiss's on-disk lists")
+        return adv
 
     def index_bytes(self):
         return sum(os.path.getsize(os.path.join(self.work, f)) for f in os.listdir(self.work))

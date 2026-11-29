@@ -118,7 +118,9 @@ search call's own time, as in the earlier `threshold-db/ann.py`.
 Exactness: `check.py` compares every exact answer with the f64 truth. An item that differs is within the rounding
 allowance when |s - t| is at most what rounding the stored vectors and the query can move its similarity (f16 systems,
 i.e. liminal: 2^-11 on each; f32 systems: 2^-24 on each plus an f32 accumulation bound of n 2^-24 sum_i |q_i x_i|). The
-approximate runs report recall against the same truth (the k nearest visible items).
+approximate runs report recall against the same truth (the k nearest visible items). Every dumped answer, approximate
+ones included, is also checked against its visible set: `outside_visible` in `check.csv` counts returned ids outside
+it, and the report marks a cell with any as WRONG.
 
 ## The public suites (`--stages public`)
 
@@ -287,7 +289,9 @@ whole file per query once the file no longer fits the cache, 5 queries once).
   20, 50, 100, 200, beam width 2. Its PQ codes are the part that must stay in memory; one index per dataset is built with
   a PQ budget of 5% of the dataset's size (half the 10% cap), so it fits every cap; the budget is recorded with the
   build (`caps/builds.csv`). For a memory tier the PQ size comes instead from `budget_gb` (the tier's total, less
-  `reserve_gb`, default 0.3 GB, for the runner and the driver), or is given as `pq_bytes`. The diskannpy wheel wraps the
+  `reserve_gb`, default 0.3 GB, for the runner), by the measured model below, or is given as `pq_bytes`; what the
+  budget leaves beyond the codes fills DiskANN's node cache (breadth first from the medoid, at most 10% of the nodes,
+  `node_cache`). The diskannpy wheel wraps the
   same release but times through Python and has no wheel for newer Pythons, so the C++ library is built directly
   (`install/diskann.sh`, against OpenBLAS: DiskANN's CMake insists on Intel MKL, 2.2 GB, for four BLAS/LAPACK calls).
   One change was needed: with one search thread, `load()` deadlocks in 0.7.0 (it holds the only I/O context while
@@ -303,7 +307,8 @@ whole file per query once the file no longer fits the cache, 5 queries once).
   ("does not fit" below a byte a vector). Search list L from the grid, beam width 32, mem_L 10, as the paper; one search
   thread on the timing core, and its io_uring polling thread (SQPOLL) pinned to another physical core (`aux_core`,
   `$SUITE_AUX_CORE`, else the first build core): left alone the poller inherits the search thread's single-core
-  affinity and the two contend for it (on glove-100, 47 ms a query instead of 1.1). The patch adds that pinning
+  affinity and the two contend for it (on glove-100, 47 ms a query instead of 1.1). So NemoANN's queries use two
+  cores where every other system's use one: its times are one query in flight, but not one core's work. The patch adds that pinning
   (`NEMO_SQPOLL_CPU`, `IORING_SETUP_SQ_AFF`) and reads the neighbour store into anonymous memory, where upstream maps
   its file, so that a memory cgroup cannot drop it as page cache. With `index_from="diskann"` NemoANN uses the
   DiskANN 0.7 index already built in the sibling work directory (DiskANN's disk layout is NemoANN's, read as it is)
@@ -327,20 +332,53 @@ whole file per query once the file no longer fits the cache, 5 queries once).
   postmaster from the capped process, with `shared_buffers` under the cap). Not run here.
 
 **A memory tier's budget.** The out-of-memory evaluation (`scale-eval/PLAN.md`) gives every system one total memory
-budget. The disk systems take it as the parameter `budget_gb` and size the part they hold to it, after `reserve_gb`
-(default 0.3 GB) for the runner and the driver: DiskANN its PQ codes (up to d bytes a vector), NemoANN its PQ codes
-after its neighbour store, labels, navigation graph and row maps (up to min(d, 256) bytes), Qdrant its quantisation
-(int8 where N x d bytes fit, else binary); a budget below a system's floor is "does not fit" at the build. The budget
-sizes the build, so each tier is a build of its own, but DiskANN and NemoANN keep their graph: a kept index (the cap
-axis keeps its build; elsewhere `--keep-work`) of the same corpus and graph parameters is reused, and only its PQ codes
+budget. `--cap` (runsys.py, and `--caps` in run.py) takes it as an absolute size (`2.5GiB`, `800MiB`, `3G`) as well as
+a fraction of N x d x 4 bytes, and run.py gives an absolute cap to the systems that size themselves to a budget
+(`budgeted`: DiskANN, NemoANN, Qdrant) as `--budget`, their parameter `budget_gb`, building each such system for that
+cap before running under it. Each sizes what it holds by a model of its driver's anonymous memory, measured on
+glove-100 (1.18M rows, 100 dimensions) and yahoo-minilm-384 (0.68M, 384) after loading and 20 queries per filter at
+the grid's largest setting, after `reserve_gb` (default 0.3 GB) for the runner:
+
+| system | fixed | a row | each code byte a row | other | measured points (driver's anonymous memory, MB) |
+|---|---|---|---|---|---|
+| DiskANN | 15 MB | 0 | 1.0 | a cached node: its vector (to 8 floats) + 4 (R + 1) + 400 B | glove PQ 16 / 64: 25.8 / 82.7; with PQ 100 and 118,351 nodes: 233.4; yahoo PQ 16 / 64: 18.1 / 50.7; PQ 384 and 67,730 nodes: 414.4 |
+| NemoANN | 65 MB | 202 B (+ 4 (R_max - 32)) | 1.05 | 0.052 B a dimension a row (the navigation sample), 12 B a label entry | glove PQ 16 / 32 / 100: 326.9 / 316.5 / 415.0; yahoo PQ 16 / 32 / 64: 200.7 / 215.8 / 245.7 |
+| Qdrant | 20 MB | 158 B | 1.16 (d bytes int8, d / 8 binary) | | glove int8 / binary: 318.8 / 200.0; yahoo int8 / binary: 394.6 / 139.8 (settled: 10 s without a 1% drop) |
+
+The fixed and per-row parts are fitted to these points and then raised until the model is above every one (by 8 to 27
+MB for DiskANN, 10 to 41 MB for NemoANN, 25 to 34 MB for Qdrant). NemoANN's 202 B a row is its neighbour store (132 B at
+R_max 32), its row maps (8 B), and what its loads leave with the allocator (tcmalloc keeps the temporary copies); its
+model is about 60 B a row above the first one this branch had, which the review found short by 58-65 B. Checked by
+building each system for a budget that picks a given size and capping its run 60 MB above the model's prediction for
+that size (the runner holds about 20-30 MB): DiskANN glove PQ 32 (cap 108 MiB, the group's anonymous memory at the
+end 63 MiB), yahoo PQ 100 (137, 92); NemoANN glove PQ 24 (389, 346), yahoo PQ 48 (299, 253); Qdrant glove int8 (386,
+325), yahoo binary (214, 155). Every one ran its cells under the cap. Qdrant's first opening after an upload replays
+its write-ahead log and holds about twice its later anonymous memory (yahoo binary: 253 MiB, then 136), so its build
+ends by opening the collection once more.
+
+A budget below a system's floor (its model at the smallest codes, with the reserve) is "does not fit" at the build.
+The budget sizes the build, so each tier is a build of its own, but DiskANN and NemoANN keep their graph: a kept index
+(the cap axis keeps its build; elsewhere `--keep-work`) of the same corpus and graph is reused, and only its PQ codes
 are rewritten for another size (`diskann_bench pq`, `nemoann_bench pq`; on glove-100, 34 to 93 s against DiskANN's
-276 s build, and 12 to 38 s against NemoANN's 908 s). Qdrant rebuilds. The cap the run sets is still `--cap`, a
-fraction of N x d x 4 bytes. NemoANN and Qdrant hold their parts in anonymous memory (NemoANN its PQ codes, neighbour
-store, labels and navigation graph; Qdrant its quantised vectors among about 270 MiB on glove-100, where the int8
-codes are 113 MiB) and read the rest with O_DIRECT (NemoANN) or through the page cache (Qdrant's mapped vectors and
-graph), so under a cap Qdrant's reads compete for the page cache as liminal's do, and NemoANN's, like DiskANN's, do
-not. Qdrant's allocator gives back what opening the collection used only over some seconds (on glove-100, 404 MiB
-anonymous at once, 271 MiB 20 s later), so its adapter waits for that to settle before the cap is set.
+276 s build, and 12 to 38 s against NemoANN's 908 s). NemoANN's reuse is keyed on the graph it reads, so on DiskANN's
+graph (`index_from`) a rebuilt DiskANN index (another size or time) makes NemoANN rebuild its neighbour store and
+navigation graph. Qdrant rebuilds. NemoANN and Qdrant hold their parts in anonymous memory and read the rest with
+O_DIRECT (NemoANN) or through the page cache (Qdrant's mapped vectors and graph), so under a cap Qdrant's reads
+compete for the page cache as liminal's do, and NemoANN's, like DiskANN's, do not. Qdrant's allocator gives back what
+opening the collection used only over some seconds (on glove-100, 404 MiB anonymous at once, 271 MiB 20 s later), so
+its adapter waits for that to settle before the cap is set.
+
+**A server under a cap.** The servers (DiskANN's, NemoANN's, ACORN's drivers, Qdrant) are children of the runner, so
+in its cgroup, and die with it (`PR_SET_PDEATHSIG`); closing one waits a minute (Qdrant two) and then kills it. The
+OOM killer usually stops the server, the largest process, rather than the runner: the runner then sees its server
+gone, finds the group's OOM-kill count risen (`memory.events`, v1 `memory.oom_control`), records "does not fit" (in
+`caps/status.csv`, or in `builds.csv` for a build under a suite's `mem_max`) and exits with 3.
+
+**faiss IVF on disk** maps its lists with the kernel's default readahead, which under a tight cap read far more than
+the probed lists (glove-100 at a 113 MiB cap, 10 queries unfiltered at nprobe 16, 64 and 256: 0.6, 24 and 129 GB read, a median of
+2.6, 703 and 2,776 ms a query); the adapter now advises random access (`MADV_RANDOM`, the parameter `advice`;
+"normal" restores the old behaviour) on the mapped lists, and the same cells read 13, 41 and 115 MiB at 1.7, 5.3 and
+14 ms. Its committed capped rows were taken without the advice and are not rerun.
 
 `disk-test` is a smoke suite for these four systems on two small prepared sets (glove-100-angular, yahoo-minilm-384),
 approximate k-NN unfiltered and under random 1% and 25% visible sets, uncapped and capped at all and a quarter of
@@ -494,7 +532,10 @@ builds on cores 0-7. Each system's process runs under `systemd-run --user --scop
 corpus a build reads, about 1 GiB per million rows), the index's size, and in `detail` the process's memory after the
 build: `rss_after_build_gib` (VmRSS), `anon_after_build_gib` (RssAnon) and `held_after_build_gib` (anonymous memory
 plus the resident pages of files mapped from the system's work directory, such as liminal's saved index: what the index
-holds in memory, without the mapped corpus).
+holds in memory, without the mapped corpus). `held_after_queries_gib`, added after the queries, counts in the same way
+the servers a system drives (ACORN's, DiskANN's, NemoANN's and Qdrant's processes) beside the runner, since
+bench/scale-adapters (2026-11-29); before it, the server's memory was left out, so ACORN's and DiskANN's committed rows
+miss their index (ACORN's whole graph, DiskANN's PQ codes) and are not comparable with later ones. They are not rerun.
 
 Results: `results/scale-size/` (2026-11-23, a Ryzen 9 5900X under WSL2, 47 GiB, AVX2; the bindings and library at
 liminal ce07b42). Every cell is from one run, except that liminal ran at every size again on its reopened index (and

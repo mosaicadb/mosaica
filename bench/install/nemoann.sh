@@ -44,7 +44,10 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBLA_VENDOR=OpenBLAS \
   -DCMAKE_CXX_FLAGS="$CFLAGS" -DCMAKE_EXE_LINKER_FLAGS="$LFLAGS"
 cmake --build build -j"$JOBS"
 # the driver, against the library the build made (the same flags as its CMakeLists.txt)
+# (ADDITIONAL_DEFINITIONS, which NemoANN's CMakeLists.txt adds to the library, goes to the driver too: the two must
+# agree on the structures they share)
 g++ -std=c++17 -O3 -march=native -mtune=native -fopenmp -DNDEBUG -DBG_IO_THREAD -DOVERLAP_INIT \
+  ${ADDITIONAL_DEFINITIONS:-} \
   $(grep -q USE_AVX2 build/src/CMakeFiles/nemoann.dir/flags.make 2>/dev/null && echo -DUSE_AVX2) \
   -Iinclude -Iinclude/tsl/include -Ithird_party/liburing/src/include ${INC[@]+"${INC[@]}"} \
   "$NATIVE/nemoann_bench.cpp" build/src/libnemoann.a -o nemoann_bench \

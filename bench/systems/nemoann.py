@@ -18,7 +18,8 @@
 # anonymous memory, where upstream maps it), the navigation graph, the labels, and two row maps (8 bytes a row). The
 # graph and the full f32 vectors stay on disk, read with io_uring (O_DIRECT). PQ size: params["pq_bytes"] (default
 # 32, as the authors), or, given a tier's budget (params["budget_gb"], base.budget_bytes), what remains of it after
-# the rest, up to min(d, 256); "does not fit" when less than a byte a vector remains.
+# the rest by the measured model below (MEM_*), up to min(d, 256); "does not fit" when less than a byte a vector
+# remains.
 #
 # One search thread, pinned to the timing core; its io_uring ring's kernel polling thread (SQPOLL) is pinned to
 # base.aux_core (another physical core, by default the first build core), since a poller sharing the search thread's
@@ -26,18 +27,26 @@
 # Approximate k-NN over the grid's search list L; the time is the search call's own, as diskann_bench reports.
 import json
 import os
-import shutil
 import subprocess
 
 import numpy as np
 
-from .base import System, Unavailable, aux_core, budget_bytes, prep_filters, write_f32_bin
+from .base import PipeServer, Unavailable, aux_core, budget_bytes, check_disk, prep_filters, write_f32_bin
 
 
-class NemoANN(System):
+class NemoANN(PipeServer):
     name = "nemoann"
     types = ("approx",)
-    disk = True
+    nstats = 6
+    budgeted = True
+    # the driver's anonymous memory, measured (bench/README.md, "A memory tier's budget"): a fixed part, a part a row
+    # (the neighbour store at R_max 32, the row maps, what the loads leave with the allocator), each PQ byte a row,
+    # each dimension a row (the navigation graph's 1% sample) and each label entry
+    MEM_FIXED = 65e6
+    MEM_ROW = 202.0
+    MEM_PQ = 1.05
+    MEM_D = 0.052
+    MEM_LABEL = 12.0
 
     def _dir(self):
         d = self.params.get("dir") or os.environ.get("NEMOANN_DIR")
@@ -83,21 +92,43 @@ class NemoANN(System):
             f.write(np.ones(len(idx), "<f4").tobytes())
         return {n: i for i, n in enumerate(names)}, len(idx)
 
+    def model_bytes(self, pq, nnz):
+        """What the driver is expected to hold with `pq` code bytes a vector and `nnz` label entries (R_max 32; the
+        neighbour store's share scales with R_max + 1)."""
+        N, d = self.prep.N, self.prep.d
+        row = self.MEM_ROW + 4 * (self.params.get("R_max", 32) - 32)
+        return self.MEM_FIXED + N * (row + self.MEM_PQ * pq + self.MEM_D * d) + self.MEM_LABEL * nnz
+
     def pq_bytes(self, nnz):
         """The PQ code size: explicit, or what a tier's budget leaves after the rest of what NemoANN holds."""
         N, d = self.prep.N, self.prep.d
         b = budget_bytes(self.params)
         if b is None:
             return min(int(self.params.get("pq_bytes", 32)), d, 256)
-        r_max = self.params.get("R_max", 32)
-        nav = 0.01 * N * (4 * d + 4 * (self.params.get("nav_R", 32) + 1) + 8)  # the 1% graph with its vectors
-        rest = N * (4 * (r_max + 1) + 8 + 8) + 4 * nnz + nav  # neighbour store, row maps, labels, navigation graph
-        pq = int((b - rest) // N)
+        pq = int((b - self.model_bytes(0, nnz)) // (N * self.MEM_PQ))
         if pq < 1:
-            floor = (rest + N) / 1e9 + float(self.params["budget_gb"]) - b / 1e9
+            floor = self.model_bytes(1, nnz) + float(self.params["budget_gb"]) * 1e9 - b
             raise Unavailable(f"does not fit: a budget of {self.params['budget_gb']} GB is below NemoANN's floor of "
-                              f"{floor:.2f} GB (neighbour store, labels, navigation graph, 1-byte codes, the reserve)")
+                              f"{floor / 1e9:.2f} GB (neighbour store, labels, navigation graph, 1-byte codes, the "
+                              "reserve, by the measured model)")
         return min(pq, d, 256)
+
+    def graph_identity(self):
+        """What identifies the disk index NemoANN reads: its own build's parameters, or, on DiskANN's graph, DiskANN's
+        graph parameters with the index file's size and modification time (a DiskANN rebuild changes them, and the
+        neighbour store and navigation graph must then be rebuilt too)."""
+        p = self.params
+        if p.get("index_from") != "diskann":
+            return dict(R=p.get("R", 96), L=p.get("L", 128))
+        src = os.path.join(os.path.dirname(self.work), "diskann")
+        dj, di = os.path.join(src, "build.json"), os.path.join(src, "disk_disk.index")
+        if not os.path.exists(di) or not os.path.exists(dj):
+            raise Unavailable(f"index_from diskann: no DiskANN index in {src} (build it first; runsys keeps it for "
+                              "NemoANN, and the cap axis keeps its build)")
+        st = os.stat(di)
+        g = json.load(open(dj))
+        return dict(index_from="diskann", R=g.get("R"), L=g.get("L"), graph=g.get("graph"), size=st.st_size,
+                    mtime_ns=st.st_mtime_ns)
 
     def build(self, threads):
         self._dir()
@@ -108,49 +139,48 @@ class NemoANN(System):
         binf = os.path.join(self.work, "corpus32.bin")
         R, L = p.get("R", 96), p.get("L", 128)
         # the build is long (a quarter of an hour at 1.2M rows on 4 cores): an index kept from an earlier run with
-        # --keep-work, for the same corpus and parameters, is reused, as ACORN's is
-        tag = dict(N=N, d=d, R=R, L=L, pq_bytes=pq, R_max=p.get("R_max", 32), index_from=p.get("index_from"),
+        # --keep-work, for the same corpus, graph and parameters, is reused, as ACORN's is
+        graph = self.graph_identity()
+        tag = dict(N=N, d=d, graph=graph, pq_bytes=pq, R_max=p.get("R_max", 32),
                    nav=[p.get("nav_sample", 0.01), p.get("nav_R", 32), p.get("nav_L", 64)], labels=labels)
         bj = os.path.join(self.work, "build.json")
         old = json.load(open(bj)) if os.path.exists(bj) else {}
         if old.get("tag") == tag:
             return dict(old, reused=True)
         info = dict(pq_bytes=pq, R_max=p.get("R_max", 32), labels=labels, label_entries=nnz, tag=tag,
+                    R=graph["R"], L=graph["L"], index_from=p.get("index_from"),
+                    model_bytes=int(self.model_bytes(pq, nnz)),
                     **{k: p[k] for k in ("budget_gb", "reserve_gb") if k in p})
-        # the same index with another PQ size (a memory tier's): the PQ codes alone are rewritten
-        if {k: v for k, v in old.get("tag", {}).items() if k != "pq_bytes"} == \
-                {k: v for k, v in tag.items() if k != "pq_bytes"}:
+        same_index = {k: v for k, v in old.get("tag", {}).items() if k != "pq_bytes"} == \
+            {k: v for k, v in tag.items() if k != "pq_bytes"}
+        # no build.json while the index changes, so that a failed build or PQ rewrite leaves none naming the old codes
+        if os.path.exists(bj):
+            os.remove(bj)
+        if same_index:
+            # the same index with another PQ size (a memory tier's): the PQ codes alone are rewritten
             write_f32_bin(self.prep, binf)
             self._run([self._tool("nemoann_bench"), "pq", self.prefix(), binf, str(pq)], "PQ build")
             os.remove(binf)
-            info.update({k: old[k] for k in ("R", "L", "index_from") if k in old}, pq_only=True)
             with open(bj, "w") as f:
-                json.dump(info, f)
-            return info
+                json.dump(dict(info, pq_only=True), f)
+            return dict(info, pq_only=True)
         if p.get("index_from") == "diskann":
-            src = os.path.join(os.path.dirname(self.work), "diskann")
-            dj = os.path.join(src, "build.json")
-            if not os.path.exists(os.path.join(src, "disk_disk.index")) or not os.path.exists(dj):
-                raise Unavailable(f"index_from diskann: no DiskANN index in {src} (build it first, kept with "
-                                  "--cap build)")
             dst = self.prefix() + "_disk.index"
             if os.path.lexists(dst):
                 os.remove(dst)
-            os.symlink(os.path.join(src, "disk_disk.index"), dst)
-            info.update(index_from="diskann", **{k: v for k, v in json.load(open(dj)).items() if k in ("R", "L")})
+            os.symlink(os.path.join(os.path.dirname(self.work), "diskann", "disk_disk.index"), dst)
+            check_disk(self.work, N * d * 4, [binf])
             write_f32_bin(self.prep, binf)
             self._run([self._tool("nemoann_bench"), "pq", self.prefix(), binf, str(pq)], "PQ build")
         else:
             node = d * 4 + 4 * (R + 1)
-            need = N * d * 4 + N * (4096 if node > 2048 else node) * 1.05
-            free = shutil.disk_usage(self.work).free + (os.path.getsize(binf) if os.path.exists(binf) else 0)
-            if need > free:
-                raise Unavailable(f"does not fit on disk: the build needs about {need / 1e9:.1f} GB, "
-                                  f"{free / 1e9:.1f} GB free")
+            dst = self.prefix() + "_disk.index"
+            if os.path.islink(dst):
+                os.remove(dst)
+            check_disk(self.work, N * d * 4 + N * (4096 if node > 2048 else node) * 1.05, [binf, dst])
             write_f32_bin(self.prep, binf)
             self._run([self._tool("build_disk_index"), "float", binf, self.prefix(), str(R), str(L), str(pq),
                        str(p.get("build_ram_gb", 8)), str(threads), "l2", "pq"], "disk index build")
-            info.update(R=R, L=L)
         # the navigation graph: a Vamana graph over a 1% sample, as prepare.sh builds it
         self._run([self._tool("utils/gen_random_slice"), "float", binf, self.prefix() + "_sample",
                    str(p.get("nav_sample", 0.01))], "navigation sample")
@@ -174,19 +204,13 @@ class NemoANN(System):
         info = json.load(open(os.path.join(self.work, "build.json")))
         self.labels = info["labels"]
         p = self.params
-        cmd = [self._tool("nemoann_bench"), "serve", self.prefix(), self.prep.f("queries.npy"), self.labels_path(),
-               str(info["R_max"]), str(p.get("mem_L", 10))]
-        if self.core is not None:
-            cmd = ["taskset", "-c", str(self.core)] + cmd
-        env = dict(os.environ, OMP_NUM_THREADS="1")
         self.sq_core = aux_core(p, self.core, self.cores)
         if self.core is not None and self.sq_core is None:
             raise Unavailable(f"no core for NemoANN's io_uring poller apart from the timing core {self.core} and its "
                               "sibling: give params aux_core or $SUITE_AUX_CORE")
-        if self.sq_core is not None:
-            env["NEMO_SQPOLL_CPU"] = str(self.sq_core)
-        self.srv = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                    env=env)
+        self._serve([self._tool("nemoann_bench"), "serve", self.prefix(), self.prep.f("queries.npy"),
+                     self.labels_path(), str(info["R_max"]), str(p.get("mem_L", 10))],
+                    {} if self.sq_core is None else dict(NEMO_SQPOLL_CPU=str(self.sq_core)))
         self.label = -1
         # one search before returning, so that the index and its ring are set up (in this process's cgroup) before a
         # cap is set
@@ -209,16 +233,6 @@ class NemoANN(System):
                                                            m[10:15])})
         return out
 
-    def io_pids(self):
-        return [os.getpid()] + ([self.srv.pid] if getattr(self, "srv", None) else [])
-
-    def single_thread(self):
-        if getattr(self, "srv", None) is None:
-            self.load()
-
-    def index_bytes(self):
-        return sum(os.path.getsize(os.path.join(self.work, f)) for f in os.listdir(self.work))
-
     def set_visible(self, ids, name=None):
         self.vis = ids
         if ids is None:
@@ -229,26 +243,9 @@ class NemoANN(System):
         self.label = self.labels[name]
 
     def approx(self, q, k, p):
-        self.srv.stdin.write(f"q {self.qi} {k} {max(p['L'], k)} {p.get('W', 32)} {self.label}\n".encode())
-        self.srv.stdin.flush()
-        head = self.srv.stdout.read(16)
-        if len(head) < 16:
-            raise RuntimeError("nemoann_bench stopped")
-        self.own_ms = float(np.frombuffer(head[:8], np.float64)[0])
-        n = int(np.frombuffer(head[8:], np.int64)[0])
-        ids = np.frombuffer(self.srv.stdout.read(8 * n), np.int64)
-        st = np.frombuffer(self.srv.stdout.read(48), np.float64)
+        ids, st = self._ask(f"q {self.qi} {k} {max(p['L'], k)} {p.get('W', 32)} {self.label}\n")
         # NemoANN's own counters for this search: SSD reads and their bytes, nodes tunnelled through, PQ distances,
         # the time polling I/O and tunnelling (us)
         self.qstats = dict(reads=int(st[0]), read_kb=round(float(st[1]) / 1024, 1), tunnels=int(st[2]),
                            cmps=int(st[3]), io_us=round(float(st[4]), 1), tunnel_us=round(float(st[5]), 1))
         return ids
-
-    def query_stats(self):
-        return getattr(self, "qstats", None)
-
-    def close(self):
-        if getattr(self, "srv", None):
-            self.srv.stdin.close()
-            self.srv.wait()
-            self.srv = None

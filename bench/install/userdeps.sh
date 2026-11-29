@@ -2,8 +2,8 @@
 # The native systems' build libraries without root: Ubuntu's packages (the ones diskann.sh and nemoann.sh name for
 # apt) downloaded with `apt-get download` and unpacked into PREFIX, for a machine where apt-get install is not
 # allowed. The install scripts take DEPS=PREFIX and then compile and link against PREFIX/usr, with an RPATH (which also
-# serves the libraries' own dependencies), so the binaries run without LD_LIBRARY_PATH. Ubuntu 22.04 package names;
-# other releases may name boost differently.
+# serves the libraries' own dependencies), so the binaries run without LD_LIBRARY_PATH. It assumes Ubuntu 22.04
+# (jammy): the package names below are jammy's, and another release names boost and some libraries differently.
 # usage: bash bench/install/userdeps.sh PREFIX
 set -euo pipefail
 PREFIX=$(mkdir -p "$1" && cd "$1" && pwd)

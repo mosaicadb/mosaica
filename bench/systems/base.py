@@ -16,10 +16,16 @@
 # A system that keeps its data in anonymous memory (`disk = False`) is built inside each capped process and the cap set
 # after, so a cap below what it holds is refused: it does not fit. `filters = False`: the system takes no visible set; `unfiltered = False`: it runs the
 # filtered cells only.
+import ctypes
 import os
+import shutil
+import signal
+import subprocess
 import time
 
 import numpy as np
+
+import capmem
 
 
 class Unavailable(Exception):
@@ -33,6 +39,8 @@ class System:
     disk = False
     filters = True
     unfiltered = True
+    # sizes what it holds in memory to params["budget_gb"] (runsys.py --budget; a memory tier's total)
+    budgeted = False
     # the Python that runs this system ("" this one); e.g. DiskANN's own venv
     python_env = ""
 
@@ -66,22 +74,14 @@ class System:
         return None
 
     def io_pids(self):
-        """The processes whose storage reads count as this system's (a server it drives, too)."""
-        return [os.getpid()]
+        """The processes whose storage reads count as this system's: this one and the server it drives (self.srv)."""
+        return [os.getpid()] + ([self.srv.pid] if getattr(self, "srv", None) else [])
 
     def server_kib(self):
-        """The resident memory (VmRSS, kB) of the servers this system drives (its io_pids other than this process),
-        added to what the run records as held."""
-        tot = 0
-        for pid in self.io_pids():
-            if pid != os.getpid():
-                try:
-                    for l in open(f"/proc/{pid}/status"):
-                        if l.startswith("VmRSS:"):
-                            tot += int(l.split()[1])
-                except OSError:
-                    pass
-        return tot
+        """What the servers this system drives (its io_pids other than this process) hold for its index, counted as
+        the runner's own is (capmem.held_kib: anonymous memory and the pages mapped from the work directory, not the
+        binary), added to what the run records as held."""
+        return sum(capmem.held_kib(self.work, pid) for pid in self.io_pids() if pid != os.getpid())
 
     def evict_cold(self, cg):
         cg.reclaim()
@@ -121,6 +121,88 @@ class System:
 
     def close(self):
         pass
+
+
+def _die_with_parent():
+    """In a server's child process before exec: the kernel kills it when the runner that started it exits (by an
+    error or a kill), so that no server outlives its run (PR_SET_PDEATHSIG; it survives taskset's exec)."""
+    ctypes.CDLL(None, use_errno=True).prctl(1, signal.SIGKILL, 0, 0, 0)  # PR_SET_PDEATHSIG
+
+
+def spawn(cmd, core=None, **kw):
+    """Starts a server the system drives: pinned to `core` with taskset when given, killed with its runner."""
+    if core is not None:
+        cmd = ["taskset", "-c", str(core)] + list(cmd)
+    return subprocess.Popen(cmd, preexec_fn=_die_with_parent, **kw)
+
+
+def stop(proc, timeout=60):
+    """Stops a server: waits for it to exit (its stdin closed, or terminated), then kills it after `timeout` s."""
+    if proc is None:
+        return
+    if proc.stdin:
+        try:
+            proc.stdin.close()
+        except OSError:
+            pass
+    else:
+        proc.terminate()
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+
+
+def check_disk(work, need, reuse=()):
+    """Refuses a build that would fill the disk: `need` bytes against what is free where `work` lives, counting the
+    files in `reuse` (written ahead, or replaced by the build) as free."""
+    free = shutil.disk_usage(work).free + sum(os.path.getsize(f) for f in reuse if os.path.exists(f))
+    if need > free:
+        raise Unavailable(f"does not fit on disk: the build needs about {need / 1e9:.1f} GB, {free / 1e9:.1f} GB free")
+
+
+class PipeServer(System):
+    """A system served by a native driver over a pipe (diskann_bench, nemoann_bench): one command line per query on
+    its stdin, and in binary on its stdout the search call's own time (ms, f64), the id count (i64), the ids (i64)
+    and `nstats` f64 of the driver's counters. The driver is started by load() (inside a cap's group), pinned to the
+    timing core, and dies with the runner."""
+    disk = True
+    nstats = 0
+
+    def _serve(self, cmd, env=None):
+        self.srv = spawn(cmd, self.core, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                         env=dict(os.environ, OMP_NUM_THREADS="1", **(env or {})))
+
+    def _ask(self, line):
+        """Sends one query line; returns (ids, the driver's counters) and sets own_ms."""
+        self.srv.stdin.write(line.encode())
+        self.srv.stdin.flush()
+        head = self.srv.stdout.read(16)
+        if len(head) < 16:
+            try:
+                rc = self.srv.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                rc = None
+            raise RuntimeError(f"{self.name}: its driver stopped (exit {rc}{', SIGKILL' if rc == -9 else ''})")
+        self.own_ms = float(np.frombuffer(head[:8], np.float64)[0])
+        n = int(np.frombuffer(head[8:], np.int64)[0])
+        ids = np.frombuffer(self.srv.stdout.read(8 * n), np.int64)
+        return ids, np.frombuffer(self.srv.stdout.read(8 * self.nstats), np.float64)
+
+    def single_thread(self):
+        if getattr(self, "srv", None) is None:
+            self.load()
+
+    def index_bytes(self):
+        return sum(os.path.getsize(os.path.join(self.work, f)) for f in os.listdir(self.work))
+
+    def query_stats(self):
+        return getattr(self, "qstats", None)
+
+    def close(self):
+        stop(getattr(self, "srv", None))
+        self.srv = None
 
 
 def pin_thread(core):

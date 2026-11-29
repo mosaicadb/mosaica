@@ -10,9 +10,10 @@
 # one build of a system with several (ann_libs.Multi), so that each build can run in a process of its own.
 #
 # The memory-cap axis (--cap; the suite's `caps`): `build` builds a disk system and keeps its index in the work
-# directory (uncapped, several threads). `uncapped` or a fraction of the dataset's size (N x d x 4 bytes) then runs the
-# cap axis's cells in a process that first moves into a memory cgroup of its own (capmem.py), opens the kept index
-# (load), drops the system's files from the page cache, sets the limit (none for `uncapped`) with no swap, and runs.
+# directory (uncapped, several threads). `uncapped`, a fraction of the dataset's size (N x d x 4 bytes) or an absolute
+# size (2.5GiB: a memory tier's budget, capmem.parse_cap) then runs the cap axis's cells in a process that first moves
+# into a memory cgroup of its own (capmem.py), opens the kept index (load), drops the system's files from the page
+# cache, sets the limit (none for `uncapped`) with no swap, and runs.
 # Each cell first times one cold query (query 0 once, after evict_cold: the full vectors or the page cache dropped, the
 # codes or the graph kept), then the warm repetitions; after each cell the cgroup's counters are logged. Rows go to
 # results/<suite>/<dataset>/caps/<system>.cap-<label>.csv, the counters to <system>.cap-<label>.mem.csv, and the run's
@@ -59,34 +60,17 @@ def log(*a):
 def peak_rss_kib():
     """This process's peak RSS since it started (VmHWM). getrusage's ru_maxrss is not used: after a fork and exec it
     starts from the parent's RSS at the fork, so a runner forked from a large process reported the parent's."""
-    for l in open("/proc/self/status"):
-        if l.startswith("VmHWM:"):
-            return int(l.split()[1])
-    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return capmem.proc_status_kb("VmHWM") or resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
 
 
 def rss_kib(field="VmRSS"):
     """This process's resident memory now: VmRSS, or RssAnon (without mapped files, such as the corpus)."""
-    for l in open("/proc/self/status"):
-        if l.startswith(field + ":"):
-            return int(l.split()[1])
-    return 0
+    return capmem.proc_status_kb(field)
 
 
 def held_kib(work):
-    """The memory the process holds for its index: anonymous memory plus the resident pages of files mapped from the
-    system's work directory (liminal maps its saved index); the mapped corpus and other inputs are left out."""
-    tot, mine = 0, False
-    work = os.path.realpath(work) + os.sep
-    for l in open("/proc/self/smaps"):
-        f = l.split()
-        if not f:
-            continue
-        if not f[0].endswith(":"):  # a mapping's header: address perms offset dev inode [path]
-            mine = len(f) >= 6 and os.path.realpath(f[5]).startswith(work)
-        elif f[0] == "Rss:" and mine:
-            tot += int(f[1])
-    return rss_kib("RssAnon") + tot
+    """What this process holds for its index (capmem.held_kib)."""
+    return capmem.held_kib(work)
 
 
 def merge_csv(path, cols, rows, drop):
@@ -117,8 +101,11 @@ def main():
     ap.add_argument("--reps", type=int, default=0, help="repetitions per (query, parameter); 0: the suite's")
     ap.add_argument("--build-threads", type=int, default=0, help="0: the cores this process may use")
     ap.add_argument("--keep-work", action="store_true", help="keep the work directory (indexes) after the run")
-    ap.add_argument("--cap", default="", help="build | uncapped | a fraction of the dataset's size (the cap axis)")
+    ap.add_argument("--cap", default="", help="build | uncapped | a fraction of the dataset's size (N x d x 4 bytes) "
+                    "| an absolute size such as 2.5GiB (a memory tier's budget): the cap axis")
     ap.add_argument("--setting", default="", help="a system with several builds: build and run this one only")
+    ap.add_argument("--budget", default="", help="a memory tier's total budget (2.5GiB, or a fraction of N x d x 4 "
+                    "bytes) for a system that sizes what it holds to one (budgeted): its params' budget_gb")
     a = ap.parse_args()
     data = data_dir(a.data)
     suite = S.SUITES[a.suite]
@@ -127,6 +114,8 @@ def main():
     cap = bool(a.cap)
     cls = REGISTRY[sname]
     params = suite["params"].get(sname, {})
+    if a.budget and cls.budgeted:
+        params = dict(params, budget_gb=capmem.parse_cap(a.budget, prep.dataset_bytes())[0] / 1e9)
     if a.setting:
         params = dict(params, builds=[b for b in params["builds"] if cls.label(b) == a.setting])
         if not params["builds"]:
@@ -153,25 +142,55 @@ def main():
     sysobj = cls(prep, work, params, core=a.core)
     threads = a.build_threads or len(os.sched_getaffinity(0))
     os.makedirs(results_dir(a.suite, ds), exist_ok=True)
-    keep = a.keep_work or a.cap not in ("",)
+    # a system another builds on (NemoANN's index_from: DiskANN's graph) keeps its work directory for it; the
+    # dependent removes it after its own run
+    dependents = [s for _, s in S.systems_for(suite, ds, "approx", cap=cap)
+                  if suite["params"].get(s, {}).get("index_from") == sname]
+    keep = a.keep_work or a.cap not in ("",) or bool(dependents)
+    if dependents and not (a.keep_work or a.cap):
+        log(f"{sname}: keeping {work} for {', '.join(dependents)}, which builds on it")
     cg = None
+    phase = "build"
+    oom0 = capmem.oom_kills()
     try:
-        if a.cap in ("", "build"):
-            if not build(a, ds, sname, sysobj, threads, "builds.csv" if not a.cap else "caps/builds.csv"):
-                return
-            if a.cap == "build":
-                return
-        else:
-            cg = enter_cap(a, ds, sname, sysobj, prep)
-            if cg is None:
-                return
-        run(a, suite, ds, sname, prep, cls, sysobj, plan, reps, data, cg)
+        try:
+            if a.cap in ("", "build"):
+                if not build(a, ds, sname, sysobj, threads, "builds.csv" if not a.cap else "caps/builds.csv"):
+                    return
+                if a.cap == "build":
+                    return
+            else:
+                cg = enter_cap(a, ds, sname, sysobj, prep)
+                if cg is None:
+                    return
+                oom0 = capmem.oom_kills()  # the capped group's own count (v1 makes a group of its own)
+            phase = "run"
+            run(a, suite, ds, sname, prep, cls, sysobj, plan, reps, data, cg)
+        except Exception as e:
+            # the OOM killer stopped a process of this group (the largest is often a server the system drives, not
+            # this runner, which then sees its server gone): "does not fit", as run.py records a runner it kills
+            oom = capmem.oom_kills()
+            if oom is None or oom0 is None or oom <= oom0:
+                raise
+            why = (f"the OOM killer stopped a process of the run's group during the {phase} "
+                   f"({type(e).__name__}: {str(e)[:300]})")
+            log(f"{sname} does not fit: {why}")
+            if cg is not None:
+                status(a, ds, sname, cg.limit or 0, "does not fit", why)
+            else:
+                merge_csv(os.path.join(results_dir(a.suite, ds), "caps/builds.csv" if a.cap else "builds.csv"),
+                          BUILD_COLS, [dict(system=sname, status="does not fit", detail=why,
+                                            setting=getattr(a, "setting", ""))],
+                          lambda r: r["system"] == sname and r.get("setting", "") == getattr(a, "setting", ""))
+            sys.exit(3)
     finally:
         sysobj.close()
         if cg is not None:
             cg.leave()
         if not keep:
             shutil.rmtree(work, ignore_errors=True)
+            if params.get("index_from") and phase == "run":
+                shutil.rmtree(work_dir(data, ds, params["index_from"]), ignore_errors=True)
 
 
 DIFF_COLS = ["dataset", "system", "filter", "k", "query", "id", "side", "s", "t", "s_minus_t", "allowance",
@@ -237,7 +256,7 @@ def stats_of(sysobj, s0, s1):
 
 
 def cap_label(c):
-    return "uncapped" if c == "uncapped" else f"{float(c) * 100:g}"
+    return capmem.parse_cap(c, 0)[1]
 
 
 def status(a, ds, sname, nbytes, st, detail=""):
@@ -251,11 +270,16 @@ def build(a, ds, sname, sysobj, threads, fname):
     setting = getattr(a, "setting", "")
     same = lambda r: r["system"] == sname and r.get("setting", "") == setting
     t = time.time()
+    oom0 = capmem.oom_kills()
     try:
         extra = sysobj.build(threads) or {}
     except Unavailable as e:
         log(f"{sname} unavailable: {e}")
         st = "does not fit" if str(e).startswith("does not fit") else "unavailable"
+        oom = capmem.oom_kills()
+        if oom is not None and oom0 is not None and oom > oom0:
+            # a build tool or server the OOM killer stopped (under a suite's mem_max): it does not fit
+            st, e = "does not fit", f"the OOM killer stopped a process of the build's group: {e}"
         path = os.path.join(rdir, fname)
         prev = [r for r in (csv.DictReader(open(path)) if os.path.exists(path) else []) if same(r)]
         if st == "unavailable" and prev and prev[0]["status"] == "ok":
@@ -281,7 +305,7 @@ def build(a, ds, sname, sysobj, threads, fname):
 def enter_cap(a, ds, sname, sysobj, prep):
     """Moves into a cgroup, opens the kept index, drops its files from the page cache and sets the cap. None (and a
     status row) when it does not fit."""
-    nbytes = 0 if a.cap == "uncapped" else int(round(float(a.cap) * prep.dataset_bytes()))
+    nbytes = capmem.parse_cap(a.cap, prep.dataset_bytes())[0]
     cg = capmem.Cgroup().enter()
     log(f"{sname} on {ds}: in {cg.dir} (cgroup v{cg.v}); {cg.report()}")
     try:

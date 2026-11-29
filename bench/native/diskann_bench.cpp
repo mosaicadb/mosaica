@@ -6,9 +6,9 @@
 //       build list L, PQ codes sized to SEARCH_RAM_GB in memory at search time, or PQ_BYTES a vector when given.
 //   diskann_bench pq CORPUS.bin PREFIX PQ_BYTES
 //       rewrites the index's PQ codes at PQ_BYTES a vector, leaving the graph and the disk index as they are.
-//   diskann_bench serve PREFIX QUERIES.npy
+//   diskann_bench serve PREFIX QUERIES.npy [CACHE_NODES]
 //       loads the index (PQ codes and the medoids in memory, the graph and the full vectors read from the file with
-//       Linux AIO, no node cache) and reads commands on stdin, one per line:
+//       Linux AIO; a node cache of CACHE_NODES nodes when given) and reads commands on stdin, one per line:
 //         q QI K L BEAM           the K nearest to query QI (QUERIES.npy holds f64 rows), search list L, beam width
 //                                 BEAM
 //       and answers each with the search time in ms (f64), the id count (i64) and the ids (i64), in binary, as
@@ -98,7 +98,7 @@ int main(int argc, char** argv) {
                                                 diskann::Metric::L2, p_val, std::atoi(argv[4]), false);
         return 0;
     }
-    if (cmd == "serve" && argc == 4) {
+    if (cmd == "serve" && (argc == 4 || argc == 5)) {
         // the answers go to the original stdout; everything DiskANN prints (to stdout too) goes to stderr
         FILE* out = fdopen(dup(1), "wb");
         dup2(2, 1);
@@ -107,6 +107,14 @@ int main(int argc, char** argv) {
         // two I/O contexts although one thread searches: with one, load() deadlocks in 0.7.0
         // (use_medoids_data_as_centroids holds the only context while read_nodes waits for one)
         if (ix->load(2, argv[2]) != 0) throw std::runtime_error("cannot load the index");
+        // a node cache of CACHE_NODES nodes (their vectors and neighbour lists in memory), filled breadth first from
+        // the medoid as DiskANN's own search tool does; DiskANN caps it at 10% of the nodes
+        if (argc == 5 && std::atoll(argv[4]) > 0) {
+            std::vector<uint32_t> nodes;
+            ix->cache_bfs_levels(std::atoll(argv[4]), nodes);
+            ix->load_cache_list(nodes);
+            fprintf(stderr, "diskann: cached %zu nodes\n", nodes.size());
+        }
         size_t nq, d;
         auto q = npy_f64_rows(argv[3], nq, d);
         size_t ad = ix->get_data_dim();
@@ -146,6 +154,6 @@ int main(int argc, char** argv) {
     }
     fprintf(stderr, "usage: diskann_bench build CORPUS.bin PREFIX R L SEARCH_RAM_GB BUILD_RAM_GB THREADS [PQ_BYTES] | "
                     "pq CORPUS.bin PREFIX PQ_BYTES | "
-                    "serve PREFIX QUERIES.npy\n");
+                    "serve PREFIX QUERIES.npy [CACHE_NODES]\n");
     return 2;
 }
