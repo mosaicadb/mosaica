@@ -88,8 +88,13 @@ re-encodes the fit as it is): `--per-cluster by-n|M` (items per cluster; default
 least about 50,000 items a group; by-n-v1, the earlier default: round(N / (0.5 n²))), `--basis dual|pca` (default dual), `--query-sample QUERIES.npy`,
 `--cert-time SECONDS` (the time the fit may spend certifying a layout the table lacks; default 600; 0: no certificate,
 the build then uses larger closed-form constants). The support table's anchors, to `create` or a rebuild (which builds with them and writes them
-into the fit as it installs the index): `--anchors A` (from the centres; default 1,024), `--text-anchors PROMPTS.npy`,
-`--text-count C`. The encoding: `--dlv B,B,...|fit` (the deterministic levels; default 16,32, two levels; `fit`: the
+into the fit as it installs the index): `--anchors A` (a subset of about A centres, chosen by k-means of their
+directions and snapped to the nearest centre; default every centre up to 4,096 clusters, else 1,024), `--text-anchors
+PROMPTS.npy`, `--text-count C`. `--no-table` builds no support table and no anchors. The table pays in exact k-NN on
+in-distribution queries (about a fifth of their time, through its range bound); timed, threshold and approximate
+queries showed no gain beyond noise. So `--no-table` suits an index that will never serve exact k-NN: it saves the
+table's 16 bytes per anchor and cluster, its build (about 12% of the encode at 1.93M) and the anchor search
+(`research/anchors-from-centres/REPORT.md`). The encoding: `--dlv B,B,...|fit` (the deterministic levels; default 16,32, two levels; `fit`: the
 fit's six, 4 / 8 / 12 / 16 / 24 / 32 B), `--rlv B,B,...`, `--profile P.npy`, `--cal-items N`, `--nguar N`, `--nusort`,
 `--design-exact`, `--csg-plain`, `--clusters K` (the first K clusters only). `--seed S` seeds the partition, the fit
 and the anchors: `create` uses it throughout, and a rebuild or a build in memory (`--in-memory`) when it makes anchors,

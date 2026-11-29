@@ -1290,9 +1290,10 @@ fn anchors_as_many_as_the_clusters_are_not_taken_for_the_centres() {
     for q in &f.queries {
         let q64: Vec<f64> = query_f16(q).1.iter().map(|&x| x as f64).collect();
         let best = (0..k).map(|a| (dot64(&q64, &ix.anchors[a * n..(a + 1) * n]), a)).fold((f64::NEG_INFINITY, 0), |b, x| if x.0 > b.0 { x } else { b }).1;
-        // the anchor of a query given q.m of every cluster, and of a query over one cluster: the nearest of all anchors
+        // the anchor of a query given q.m of every cluster: the nearest of all anchors; of a query over one cluster:
+        // that cluster's own anchor, since these anchors are centres (`Index2::cl_anc`; cluster 0's is anchor k - 1)
         assert_eq!(prep2(&ix, q).anc(&ix).a, best);
-        assert_eq!(prep2(&ix, q).anc_among(&ix, Some(&[0])).a, best);
+        assert_eq!(prep2(&ix, q).anc_among(&ix, Some(&[0])).a, k - 1);
         // (on the centres' index the shortcuts are taken: one cluster's anchor is its own)
         assert_eq!(prep2(&base, q).anc_among(&base, Some(&[3])).a, 3);
         let pr = prep2(&ix, q);
@@ -1674,6 +1675,48 @@ fn with_no_table_every_answer_is_exact_and_the_cut_is_the_centres() {
     let with_anchors = BuildOptions { anchors: Some(Anchors::default()), ..o.clone() };
     assert!(rebuild_in(dir, tmp.join("a").to_str().unwrap(), &with_anchors, &mut |_| {}).err().unwrap().contains("no support table"));
     assert!(build(dir, &BuildOptions { nusort: true, ..o.clone() }, &mut |_| {}).err().unwrap().contains("norm sort"));
+}
+
+/// The default anchors are centres: a rebuild with fewer anchors than clusters writes centre directions only (k-means of
+/// the directions snapped to the nearest centre), each mapped to its cluster (`Index2::cl_anc`, also after an open);
+/// a query over some clusters takes its anchor among theirs where one is an anchor (else among all), and threshold and
+/// k-NN answers equal brute force.
+#[test]
+fn default_anchors_are_centres_searched_among_the_clusters_visited() {
+    let tmp = tmp_dir("ancsub");
+    let fit = tmp.join("fit");
+    store::tests::copy_fit(&fit);
+    let dir = fit.to_str().unwrap();
+    let o = BuildOptions { anchors: Some(Anchors { image: 8, text: None, text_count: 0 }), ..BuildOptions::default() };
+    let (_, built) = rebuild(dir, &o, &mut |_| {}).unwrap();
+    let (_, ix) = open(dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+    let k = ix.k();
+    assert!(!ix.anc_centres && ix.nanch >= 2 && ix.nanch <= 8);
+    assert_eq!(&ix.cl_anc[..], &built.cl_anc[..]);
+    let mapped: Vec<usize> = (0..k).filter(|&c| ix.cl_anc[c] != u32::MAX).collect();
+    assert_eq!(mapped.len(), ix.nanch, "every anchor is a centre");
+    for &c in &mapped {
+        let a = ix.cl_anc[c] as usize;
+        let d: f64 = ix.anchors[a * ix.n()..(a + 1) * ix.n()].iter().zip(ix.cl[c].mhat.iter()).map(|(x, y)| x * y).sum();
+        assert!(d >= 1.0 - 1e-9, "anchor {a} is not cluster {c}'s direction ({d})");
+    }
+    let other = (0..k).find(|c| ix.cl_anc[*c] == u32::MAX).unwrap();
+    let f = fixture();
+    for q in &f.queries {
+        assert_eq!(prep2(&ix, q).anc_among(&ix, Some(&[mapped[0]])).a, ix.cl_anc[mapped[0]] as usize);
+        assert_eq!(prep2(&ix, q).anc_among(&ix, Some(&[other])).a, prep2(&ix, q).anc(&ix).a, "no anchor among them: all");
+        let pr = prep2(&ix, q);
+        let t = truth(&ix, q, None);
+        for th in thresholds(&t) {
+            for (pname, plan) in plans() {
+                let r = threshold2(&ix, &pr, th, &Opts2 { vis: None, verify: false, want_iv: false, plan });
+                assert_eq!(to_bitmap2(&ix, &r.rows), answer(&t, th), "plan {pname}, t {th}");
+            }
+        }
+        for (pname, plan) in plans() {
+            assert_eq!(sub_values(&ix, &knn2(&ix, q, 10, None, plan).ents, q), top_values(&t, 10), "plan {pname}");
+        }
+    }
 }
 
 /// The timing arms that turn off one use of the support table (`opts::TABLE_NO_CUT`, `TABLE_NO_RANGE`, `TABLE_NO_SEED`,

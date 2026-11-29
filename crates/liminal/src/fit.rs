@@ -882,7 +882,9 @@ pub fn save_anchors(dir: &str, n: usize, k: usize, centres: &[f32], anchors: &[f
     replace_files(&[(format!("{dir}/anchors.npy"), Some(npy)), (format!("{dir}/anchors.json"), Some(j.to_string().into_bytes()))]).map_err(|e| format!("the fit's anchors: {e}"))
 }
 
-/// The anchors of `write_anchors` (A x n, unit, f64) from the centres (K x n) and the prompts (rows of w <= n values,
+/// The anchors of `write_anchors` (A x n, unit, f64) from the centres (K x n), as centre directions (a subset of
+/// about `image` of them, chosen by k-means of the directions and snapped to the nearest centre, when `image` < K), and
+/// the prompts (rows of w <= n values,
 /// zero-padded to n); None when they are exactly the centres. `image` = 0, or `ntext` = 0 or no prompts, leaves out
 /// that set; at least one anchor must remain.
 fn anchors_of(centres: &[f32], n: usize, k: usize, image: usize, text: Option<(&[f32], usize)>, ntext: usize, seed: u64) -> Result<Option<Vec<f64>>, String> {
@@ -901,7 +903,18 @@ fn anchors_of(centres: &[f32], n: usize, k: usize, image: usize, text: Option<(&
     } else if image >= k {
         (0..k).flat_map(|c| unit64(&centres[c * n..(c + 1) * n])).collect()
     } else {
-        kmeans(&dirs, n, image, &mut rng, 25).chunks(n).flat_map(unit64).collect()
+        // k-means of the centre directions, each mean snapped to its nearest centre (duplicates dropped, so there can be
+        // fewer than `image`): the anchors are then centres, which the anchor search ranks among the clusters a query
+        // visits (`v2::Index2::cl_anc`) instead of over every anchor (research/anchors-from-centres: 1,024 k-means
+        // anchors cost 20 to 35% of a fast approximate query in that search, and gained nothing over centres)
+        let means = kmeans(&dirs, n, image, &mut rng, 25);
+        let mut pick: Vec<usize> = means.chunks(n).map(|m| {
+            (0..k).map(|c| (c, dirs[c * n..(c + 1) * n].iter().zip(m).map(|(&x, &y)| x as f64 * y as f64).sum::<f64>()))
+                .fold((0, f64::NEG_INFINITY), |b, x| if x.1 > b.1 { x } else { b }).0
+        }).collect();
+        pick.sort_unstable();
+        pick.dedup();
+        pick.iter().flat_map(|&c| unit64(&centres[c * n..(c + 1) * n])).collect()
     };
     if let Some((v, w)) = text {
         let rows: Vec<f32> = v.chunks(w).flat_map(|r| {

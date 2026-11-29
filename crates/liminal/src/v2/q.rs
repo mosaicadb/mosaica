@@ -247,14 +247,15 @@ impl Prep2 {
                 let _ = self.anc32.set(Vec::new());
                 return anc_of(self.qn, n, 0, 0.0);
             }
+            // among the clusters given, the anchors that are their centres (`Index2::cl_anc`: every centre, or the
+            // default subset); all anchors when none of them is one, or with no clusters given
+            let among_anc: Vec<usize> = among.map_or(Vec::new(), |c| c.iter().filter_map(|&ci| ix.cl_anc.get(ci).copied().filter(|&a| a != u32::MAX).map(|a| a as usize)).collect());
             let all: Vec<usize>;
-            let centres = ix.anc_centres && ix.nanch == ix.k();
-            let cand: &[usize] = match among.filter(|_| centres) {
-                Some(c) if !c.is_empty() => c,
-                _ => {
-                    all = (0..ix.nanch).collect();
-                    &all
-                }
+            let cand: &[usize] = if !among_anc.is_empty() {
+                &among_anc
+            } else {
+                all = (0..ix.nanch).collect();
+                &all
             };
             let mut s32 = vec![f32::NAN; ix.nanch];
             for &a in cand {

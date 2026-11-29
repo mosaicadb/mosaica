@@ -873,6 +873,7 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
     let wforms = super::wrule::WForms { r, h: wg.to_vec(), c: wc.to_vec() };
     wforms.check(groups.len(), k, meta.ndl(), n).map_err(|e| damaged(&e))?;
     let apm = anchor_mhat(&anchors, &cl, n);
+    let apm_v = apm.clone();
     let mut ix = Index2 {
         order,
         nukey,
@@ -893,6 +894,7 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
         lo: Arc::new(lo),
         nanch,
         anc_centres,
+        cl_anc: Arc::new(super::anchor_clusters(&apm_v, nanch, k)),
         ahat,
         row_ent,
         ent_row,

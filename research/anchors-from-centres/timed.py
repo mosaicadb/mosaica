@@ -35,20 +35,28 @@ def main():
     ap.add_argument("--nq", type=int, default=100, help="queries per kind")
     ap.add_argument("--vectors", default="", help="the fit's source vectors, when the fit holds no Xs.npy")
     ap.add_argument("--rows", default="", help="the fit's --rows, with --vectors")
+    ap.add_argument("--arms", default="", help="NAME=OPTS,...: arms to run in place of the default three, OPTS empty, "
+                    "anchors:A or no_table (an arm whose directory exists keeps its index and anchors)")
     a = ap.parse_args()
     import pyliminal
+    global ARMS
+    if a.arms:
+        ARMS = {}
+        for spec in a.arms.split(","):
+            name, _, o = spec.partition("=")
+            ARMS[name] = {} if not o else dict(no_table=True) if o == "no_table" else dict(anchors=int(o.split(":")[1]))
     os.makedirs(a.work, exist_ok=True)
     out = {"arms": {}, "build": {}}
     # build each arm once (encode on every core), then reopen as saved for the timing
     for arm, kw in ARMS.items():
         d = os.path.join(a.work, arm)
-        if not os.path.exists(os.path.join(d, "encoded")):
-            shutil.rmtree(d, ignore_errors=True)
+        if not os.path.exists(d):
             subprocess.run(["cp", "-al", a.fit, d], check=True)
-            t = time.time()
-            ix = pyliminal.Index(d, **kw)
-            out["build"][arm] = dict(encode_s=round(time.time() - t, 1))
-            del ix
+        # opens the saved index, or encodes it again when missing or stale (another build of the library)
+        t = time.time()
+        ix = pyliminal.Index(d, **kw)
+        out["build"][arm] = dict(open_or_encode_s=round(time.time() - t, 1))
+        del ix
         js = json.load(open(os.path.join(d, "encoded", "index.json")))
         sz = sum(os.path.getsize(os.path.join(dp, f)) for dp, _, fs in os.walk(os.path.join(d, "encoded")) for f in fs)
         out["build"].setdefault(arm, {}).update(nanch=js.get("nanch"), encoded_bytes=sz)
@@ -88,7 +96,7 @@ def main():
     recall = {arm: {p: [] for p in PSI} for arm in ARMS}
     names = list(ARMS)
     for r in range(a.rounds):
-        order = names[r % 3:] + names[:r % 3]
+        order = names[r % len(names):] + names[:r % len(names)]
         for arm in order:
             ix = pyliminal.Index(os.path.join(a.work, arm), rebuild=False, core=a.core, **ARMS[arm])
             for i in range(nq):  # warm the query path once

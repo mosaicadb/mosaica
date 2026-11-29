@@ -67,9 +67,11 @@ pub struct BuildOptions {
     /// Sort each cluster's rows by their residual norm (the norm sort) instead of by key.
     pub nusort: bool,
     /// Build no support table: no anchors, and every cluster cut and sorted range from its centre's bound alone (chapter
-    /// 1, Lemma 1.7.2 (i)). The query then takes beta = 0, so the table's bound (ii) is bound (i) again. For measuring
-    /// what the table is worth (research/anchors-from-centres, phase 3); saves the table (16 bytes per anchor and
-    /// cluster) and the build's product of every row with every anchor.
+    /// 1, Lemma 1.7.2 (i)). The query then takes beta = 0, so the table's bound (ii) is bound (i) again. Saves the table
+    /// (16 bytes per anchor and cluster), the build's product of every row with every anchor, and the anchor search.
+    /// The table pays in exact k-NN on in-distribution queries (about a fifth of their time, through bound (ii)); timed,
+    /// threshold and approximate queries gained nothing beyond noise (research/anchors-from-centres). So this suits an
+    /// index that will never serve exact k-NN.
     pub no_table: bool,
     /// N in the randomised levels' budget, in place of the row count rounded up to a power of two.
     pub nguar: Option<f64>,
@@ -193,8 +195,9 @@ impl PerCluster {
     }
 }
 
-/// The support table's anchors (`fit::write_anchors`): `image` from the centre directions, `text_count` from the
-/// prompts in `text` (rows of the vectors' dimension or fewer).
+/// The support table's anchors (`fit::write_anchors`): about `image` of the centres (k-means of their directions,
+/// snapped to the nearest centre; all of them when `image` >= K), and `text_count` from the prompts in `text` (rows of
+/// the vectors' dimension or fewer).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Anchors {
     pub image: usize,
@@ -1383,6 +1386,10 @@ pub struct Index2 {
     /// anchors.npy): the planner may then find a query's anchor among the clusters it visits, or from its q.m. With
     /// other anchors their count can equal K by coincidence, so this is recorded, not inferred from the count.
     pub anc_centres: bool,
+    /// k: the anchor that is cluster c's centre direction (`anchor_clusters`), u32::MAX for a cluster that is not one;
+    /// empty with no table. Lets the anchor search run among the clusters a query visits whenever the anchors are
+    /// centres (all of them, or the default subset past `KK_MAX`), at no cost beyond those clusters.
+    pub cl_anc: Arc<Vec<u32>>,
     // the per-row arrays: on the heap after a build, mapped from the files of a saved index after an open
     pub ahat: Arr<i16>,
     pub row_ent: Arr<u32>,
@@ -1409,6 +1416,24 @@ pub struct Index2 {
     /// The cheap opening's per-row constants (`cheap`, switch `opts::CHEAP_OPEN`), computed when the index is opened or
     /// built; None on an index whose rows changed since (`compact`), whose clusters then open as before.
     pub cheap: Option<Arc<cheap::Cheap>>,
+}
+
+/// For each cluster, the anchor that is its centre direction (`Index2::cl_anc`): the anchor a whose a . mhat_c is 1 to
+/// within 1e-9 (an anchor made from a centre is that centre's direction as the index computes it, so its product is 1
+/// to rounding); u32::MAX for the others. Empty with no anchors.
+pub fn anchor_clusters(apm: &[f64], nanch: usize, k: usize) -> Vec<u32> {
+    if nanch == 0 {
+        return Vec::new();
+    }
+    let mut out = vec![u32::MAX; k];
+    for a in 0..nanch {
+        let row = &apm[a * k..(a + 1) * k];
+        let (c, v) = row.iter().enumerate().fold((0, f64::NEG_INFINITY), |b, (c, &v)| if v > b.1 { (c, v) } else { b });
+        if v >= 1.0 - 1e-9 && out[c] == u32::MAX {
+            out[c] = a as u32;
+        }
+    }
+    out
 }
 
 /// anchor . mhat for every (anchor, cluster), nanch x k (`Index2::apm`).
@@ -1612,6 +1637,7 @@ impl Index2 {
             lo: self.lo.clone(),
             nanch: self.nanch,
             anc_centres: self.anc_centres,
+            cl_anc: self.cl_anc.clone(),
             ahat: ahat.into(),
             row_ent: rows.iter().map(|&r| self.row_ent[r as usize]).collect(),
             ent_row: Arr::default(),
@@ -2485,6 +2511,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         gp.levels.iter().map(|lp| kern::centre_tab(&wm, lp, &et)).collect()
     }).collect();
     let apm = anchor_mhat(&anchors, &cl, n);
+    let cl_anc = anchor_clusters(&apm, nanch, k);
     let mut ix = Index2 {
         order,
         nukey: nukey.finish(),
@@ -2507,6 +2534,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         nent: maxent + 1,
         nanch,
         anc_centres,
+        cl_anc: Arc::new(cl_anc),
         ahat: ahat.finish(),
         row_ent,
         ent_row: ent_row.finish(),
