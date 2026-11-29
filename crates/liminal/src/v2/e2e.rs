@@ -7129,6 +7129,55 @@ fn clusters_past_65536_rows_answer_exactly() {
     std::fs::remove_dir_all(&tmp).unwrap();
 }
 
+/// The fixture's index with the centres' own code (`ccode`) at 16 bytes a centre, built once.
+fn coded() -> &'static Index2 {
+    static C: OnceLock<Index2> = OnceLock::new();
+    C.get_or_init(|| {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+        build(dir, &BuildOptions { centre_code: Some(16), ..BuildOptions::default() }, &mut |_| {}).unwrap().1
+    })
+}
+
+/// An index built with the centres' code saves it and opens it as built (its file, its options in index.json); an
+/// index of the same fit without it has no file and no code, and an index.json that records no such option (one
+/// saved before it existed) reads as none.
+#[test]
+fn the_centre_code_is_saved_and_opened() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let tmp = tmp_dir("ccode");
+    let o = BuildOptions { centre_code: Some(16), ..BuildOptions::default() };
+    let edir = tmp.join("coded");
+    let edir = edir.to_str().unwrap();
+    let (_, built) = rebuild_in(dir, edir, &o, &mut |_| {}).unwrap();
+    let (_, opened) = open_in(dir, edir, &OpenOptions::default(), &mut |_| {}).unwrap();
+    let (a, b) = (built.ccode.as_ref().unwrap(), opened.ccode.as_ref().unwrap());
+    assert_eq!(a.to_bytes(), b.to_bytes());
+    assert_eq!(a.to_bytes(), coded().ccode.as_ref().unwrap().to_bytes(), "the saved build codes as the build in memory");
+    assert_eq!(opened.store_hash(), built.store_hash());
+    assert!(std::path::Path::new(&format!("{edir}/{}", ccode::FILE)).exists());
+    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{edir}/index.json")).unwrap()).unwrap();
+    assert_eq!(v["options"]["centre_code"], 16);
+    // its file gone, the index is refused with a message to rebuild
+    let (path, keep) = (format!("{edir}/{}", ccode::FILE), format!("{edir}/{}.kept", ccode::FILE));
+    std::fs::rename(&path, &keep).unwrap();
+    let e = open_in(dir, edir, &OpenOptions::default(), &mut |_| {}).map(|_| ()).unwrap_err();
+    assert!(e.contains(ccode::FILE) && e.contains("rebuild"), "{e}");
+    std::fs::rename(&keep, &path).unwrap();
+    // without the option: no file, no code
+    let plain = tmp.join("plain");
+    let plain = plain.to_str().unwrap();
+    let (_, p) = rebuild_in(dir, plain, &BuildOptions::default(), &mut |_| {}).unwrap();
+    assert!(p.ccode.is_none() && !std::path::Path::new(&format!("{plain}/{}", ccode::FILE)).exists());
+    let (_, p) = open_in(dir, plain, &OpenOptions::default(), &mut |_| {}).unwrap();
+    assert!(p.ccode.is_none());
+    assert_ne!(p.plan_hash(), built.plan_hash(), "the code is in the plan hash (and so the constants' key)");
+    // options recorded before the option existed
+    let mut old = BuildOptions::default().encoding_json();
+    old.as_object_mut().unwrap().remove("centre_code");
+    assert_eq!(BuildOptions::from_encoding_json(&old).unwrap().centre_code, None);
+    std::fs::remove_dir_all(&tmp).unwrap();
+}
+
 /// Profile of the approximate k-NN's centre order on a saved index (research/centre-scan-profile): not a test of the
 /// fixture. Run by hand, single thread, pinned:
 /// CS_INDEX=<index dir> CS_PREP=<prep dir> CS_OUT=<csv> cargo test --release -p liminal --lib centre_scan_profile -- --ignored --nocapture

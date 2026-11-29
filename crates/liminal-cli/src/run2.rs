@@ -39,7 +39,7 @@ pub struct Ctx2 {
 /// so that a removed or misspelt flag cannot be ignored silently, and so is a flag given where it would do nothing
 /// (`check_args_of`). (`--int` and `--gtab` restate the default.)
 const VALUE_FLAGS: &[&str] = &[
-    "--anchors", "--b", "--basis", "--bfracs", "--c", "--cal-items", "--cheap-built", "--opts", "--cell-sample", "--cells", "--cert-time", "--cap", "--cap-ms", "--clusters", "--cmp-order",
+    "--anchors", "--b", "--basis", "--bfracs", "--c", "--cal-items", "--centre-code", "--cheap-built", "--opts", "--cell-sample", "--cells", "--cert-time", "--cap", "--cap-ms", "--clusters", "--cmp-order",
     "--cmp-vis", "--cmp-what", "--core", "--cross", "--d", "--ddec", "--dims", "--ds", "--dial", "--dial-eps", "--dial-from", "--dial-k-max", "--direct-min", "--dlv",
     "--dontcache-min", "--dump", "--filters", "--flags", "--fnq", "--full-advice", "--full-file", "--full-read",
     "--groups", "--index", "--index-b", "--index-c", "--index-d", "--item-queries", "--k", "--knn", "--knn-k", "--ks",
@@ -62,7 +62,7 @@ const MODES: &[&str] = &[
 /// `--in-memory`.
 const BUILD_FLAGS: &[&str] = &[
     "--per-cluster", "--cells", "--cross", "--groups", "--basis", "--query-sample", "--query-weight", "--seed", "--cert-time", "--anchors", "--text-anchors", "--text-count",
-    "--profile", "--clusters", "--rlv", "--dlv", "--design-exact", "--nusort", "--nguar", "--csg-plain", "--cal-items",
+    "--profile", "--clusters", "--rlv", "--dlv", "--design-exact", "--nusort", "--nguar", "--csg-plain", "--cal-items", "--centre-code",
 ];
 /// Of those, the ones that make the partition and the fit: `create` only (a rebuild re-encodes the fit as it is).
 const FIT_FLAGS: &[&str] = &["--per-cluster", "--cells", "--cross", "--groups", "--basis", "--query-sample", "--query-weight", "--cert-time"];
@@ -347,6 +347,8 @@ pub fn build_options() -> BuildOptions {
         nguar: parse("--nguar", "N (items the guarantee covers)"),
         csg_plain: given("--csg-plain"),
         cal_items: arg_usize("--cal-items", d.cal_items),
+        // the centres' own code at this many bytes a centre (v2::ccode); none by default
+        centre_code: given("--centre-code").then(|| arg_usize("--centre-code", 0)),
         // glibc's mmap threshold fixed for the build: only in a run that builds and then runs no experiment (the
         // setting stays for the rest of the process)
         tune_malloc: !MODES.iter().any(|m| *m != "create" && has_mode(m)),

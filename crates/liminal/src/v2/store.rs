@@ -7,7 +7,8 @@
 //! `clusters.bin` (the per-cluster records and centre tables), `anchors.bin`, `hi.bin` and `lo.bin` (the support
 //! table), `order_rad.bin`, `order_lam.bin`, `order_dsc.bin` and `order_dirs.bin` (the approximate mode's cluster-order
 //! state, `order::OrderState`), `wrule_h.bin` and `wrule_c.bin` (the W2 forms, the approximate k-NN's level width's
-//! stored tau, `wrule::WForms`), and `index.json` (sizes, the per-group calibration, constants and basis defect, the
+//! stored tau, `wrule::WForms`), `centre_code.bin` (the centres' own code, `ccode`, only in an index built with
+//! `BuildOptions::centre_code`), and `index.json` (sizes, the per-group calibration, constants and basis defect, the
 //! number of directions the order state holds per cluster, the build options that decide the encoding, and the key
 //! of the fit and those options it was built from).
 //!
@@ -243,20 +244,20 @@ fn sync_dir(dir: &str) {
 
 /// A byte buffer of length-prefixed arrays and plain values.
 #[derive(Default)]
-struct Wr(Vec<u8>);
+pub(crate) struct Wr(pub(crate) Vec<u8>);
 impl Wr {
-    fn put<T: Plain>(&mut self, x: T) {
+    pub(crate) fn put<T: Plain>(&mut self, x: T) {
         self.0.extend_from_slice(bytes(std::slice::from_ref(&x)));
     }
-    fn arr<T: Plain>(&mut self, v: &[T]) {
+    pub(crate) fn arr<T: Plain>(&mut self, v: &[T]) {
         self.put(v.len() as u64);
         self.0.extend_from_slice(bytes(v));
     }
 }
 const SHORT: &str = "clusters.bin ends inside a record; rebuild the index";
-struct Rd<'a>(&'a [u8]);
+pub(crate) struct Rd<'a>(pub(crate) &'a [u8]);
 impl Rd<'_> {
-    fn get<T: Plain>(&mut self) -> Result<T, String> {
+    pub(crate) fn get<T: Plain>(&mut self) -> Result<T, String> {
         let s = std::mem::size_of::<T>();
         if self.0.len() < s {
             return Err(SHORT.into());
@@ -265,7 +266,7 @@ impl Rd<'_> {
         self.0 = &self.0[s..];
         Ok(x)
     }
-    fn arr<T: Plain>(&mut self) -> Result<Vec<T>, String> {
+    pub(crate) fn arr<T: Plain>(&mut self) -> Result<Vec<T>, String> {
         let len = self.get::<u64>()? as usize;
         let s = len.checked_mul(std::mem::size_of::<T>()).filter(|&s| s <= self.0.len()).ok_or(SHORT)?;
         let mut v = Vec::<T>::with_capacity(len);
@@ -606,6 +607,10 @@ pub fn save_rest(ix: &Index2, dir: &str) {
         write_file(&f(super::wrule::FILES[0]), &w.h);
         write_file(&f(super::wrule::FILES[1]), &w.c);
     }
+    // only an index built with the code has its file (an open reads it when its options name the code)
+    if let Some(c) = &ix.ccode {
+        write_file(&f(super::ccode::FILE), &c.to_bytes());
+    }
     index_json(ix, dir, None);
 }
 
@@ -825,6 +830,11 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
     let gone = |e: String| if e.contains("rebuild") { ours(e) } else { format!("{}; rebuild the index", ours(e)) };
     let (orad, olam, odsc, odirs): (Arr<f64>, Arr<f32>, Arr<f32>, Arr<i8>) = (Arr::map(&orad).map_err(gone)?, Arr::map(&olam).map_err(gone)?, Arr::map(&odsc).map_err(gone)?, Arr::map(&odirs).map_err(gone)?);
     let (wg, wc): (Arr<f32>, Arr<f32>) = (Arr::map(&f(super::wrule::FILES[0])).map_err(gone)?, Arr::map(&f(super::wrule::FILES[1])).map_err(gone)?);
+    // the centres' code, when the index was built with it (its options say so, and the key covers them)
+    let cbytes = match o.centre_code {
+        None => None,
+        Some(_) => Some(std::fs::read(f(super::ccode::FILE)).map_err(|e| format!("cannot read {dir}/{}: {e}; rebuild the index", super::ccode::FILE))?),
+    };
     drop(dfd);
     drop(lock);
     // the fit's vectors (its Xs.npy, or its partition) and its perm.npy, as they were when the index was built: by
@@ -940,6 +950,16 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
     let wforms = super::wrule::WForms { r, h: wg.to_vec(), c: wc.to_vec() };
     wforms.check(groups.len(), k, meta.ndl(), n).map_err(|e| damaged(&e))?;
     let apm = anchor_mhat(&anchors, &cl, n);
+    let ccode = match cbytes {
+        None => None,
+        Some(b) => {
+            let cc = super::ccode::CentreCode::from_bytes(&b, &codes, k, n).map_err(|e| format!("{dir}/{e}"))?;
+            if Some(cc.bytes) != o.centre_code {
+                return Err(damaged(&format!("{} holds a code of {} bytes a centre, the options {:?}", super::ccode::FILE, cc.bytes, o.centre_code)));
+            }
+            Some(Arc::new(cc))
+        }
+    };
     let mut ix = Index2 {
         order,
         nukey,
@@ -975,6 +995,7 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
         nent,
         wforms: Some(Arc::new(wforms)),
         cheap: None,
+        ccode,
     };
     // what this open derived again (plans, codebooks, rotations, centres; with this library and its dependencies) must
     // be what the build derived; the f64 rotations, hashed here, are dropped (the queries read their f32 copy)
@@ -1131,6 +1152,12 @@ pub fn build_key_with(p: &Params, prof: &[f64], o: &BuildOptions, lib: &str) -> 
         Some(x) => h.pod(&[1.0, x]),
         None => h.u64(0),
     }
+    // the centres' code (`ccode`), only where it is built, so that the keys of indexes without it are as before
+    if let Some(b) = o.centre_code {
+        h.str("centre code");
+        h.u64(b as u64);
+        h.u64(super::ccode::P_CAP as u64);
+    }
     format!("{:016x}", h.finish())
 }
 
@@ -1223,6 +1250,12 @@ impl Index2 {
         h.pod(&self.centres32.iter().map(|&x| x as f64).collect::<Vec<f64>>());
         rots.iter().for_each(|r| h.pod(r));
         h.u64(self.anc_centres as u64);
+        // the centres' code, all of it (its plan and its codes; a few hundred bytes a cluster): only where there is one,
+        // so that an index without it hashes as before
+        if let Some(c) = &self.ccode {
+            h.str("centre code");
+            h.bytes(&c.to_bytes());
+        }
         h.finish()
     }
 

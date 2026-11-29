@@ -351,7 +351,6 @@ fn mat(a: &[f64], n: usize) -> Mat<f64> {
     Mat::from_fn(n, n, |i, j| a[i * n + j])
 }
 
-/// Eigenvalues and eigenvectors (columns, row-major n x n) of a symmetric matrix, largest first.
 /// The singular values of `a`, computed sequentially (Par::Seq) for the reason `eigh_desc` gives.
 fn singular_values(a: &Mat<f64>) -> Result<Vec<f64>, String> {
     use faer::linalg::svd::{svd, svd_scratch, ComputeSvdVectors};
@@ -363,7 +362,8 @@ fn singular_values(a: &Mat<f64>) -> Result<Vec<f64>, String> {
     Ok(s.column_vector().iter().copied().collect())
 }
 
-fn eigh_desc(a: &[f64], n: usize) -> Result<(Vec<f64>, Vec<f64>), String> {
+/// Eigenvalues and eigenvectors (columns, row-major n x n) of a symmetric matrix, largest first.
+pub(crate) fn eigh_desc(a: &[f64], n: usize) -> Result<(Vec<f64>, Vec<f64>), String> {
     if a.iter().any(|x| !x.is_finite()) {
         return Err("a covariance has a non-finite entry (non-finite vectors?)".into());
     }

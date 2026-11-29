@@ -13,6 +13,7 @@
 //!
 //! The basis of each group is stored in int8 (one scale per basis vector). The encoder codes z = V_q^-1 r, so
 //! q.r = (V_q^T q).z + q.eps with |eps| <= e_inv |r|, and V_q^T q is computed exactly in integers.
+pub mod ccode;
 pub mod cheap;
 pub mod disk;
 #[cfg(test)]
@@ -89,6 +90,11 @@ pub struct BuildOptions {
     /// nothing but build (the liminal binary does, for a create or a rebuild run with no experiment). Not part of the
     /// key: it does not change what is built.
     pub tune_malloc: bool,
+    /// Code the clusters' centres with the index's own nested code at this many bytes a centre (`ccode`; even, 2 to
+    /// 128): approximate k-NN then orders the clusters by the code and scores exactly only the clusters whose
+    /// widened key reaches its stream, and the exact queries settle a cluster's cut from the code's certified
+    /// interval where they can. None (the default): no code, the centres scored as before.
+    pub centre_code: Option<usize>,
 }
 impl Default for BuildOptions {
     fn default() -> BuildOptions {
@@ -116,6 +122,7 @@ impl Default for BuildOptions {
             csg_plain: false,
             cal_items: CAL_ITEMS,
             tune_malloc: false,
+            centre_code: None,
         }
     }
 }
@@ -127,6 +134,7 @@ impl BuildOptions {
         serde_json::json!({
             "profile": profile, "clusters": self.clusters, "rlv": self.rlv, "dlv": self.dlv, "design_exact": self.design_exact,
             "nusort": self.nusort, "nguar": self.nguar, "csg_plain": self.csg_plain, "cal_items": self.cal_items,
+            "centre_code": self.centre_code,
         })
     }
     /// The options `encoding_json` recorded (the others at their defaults).
@@ -164,6 +172,11 @@ impl BuildOptions {
             },
             csg_plain: flag("csg_plain")?,
             cal_items: us(&v["cal_items"]).ok_or(bad("cal_items"))?,
+            // absent from an index saved before the option: no code
+            centre_code: match &v["centre_code"] {
+                Value::Null => None,
+                x => Some(us(x).ok_or(bad("centre_code"))?),
+            },
             ..BuildOptions::default()
         })
     }
@@ -432,6 +445,57 @@ pub fn det_alloc_tree(lam: &[f64], q: &[f64], t: &DetTab, dlv: &[usize]) -> (Vec
         states.push(st.clone());
     }
     (moves, states)
+}
+
+/// The deterministic levels' weights and norm predictions for coordinates of variances `lam` under the profile `pq`
+/// in the allocation's states (`det_alloc_tree`) of each level: D_l^4 = lam g_l / pq (g_l the coordinate's
+/// distortion at level l, 1 with no bits) and pconst_l = sqrt(sum lam g_l / D_l^2 / lamsum), the expected weighted
+/// error norm of an item of unit scale (the encoder's prediction of its stored norm, `encode_det`). A group's
+/// (`GroupPlan2::new`), and the centres' code's with the rest of their space as one more coordinate (`ccode`).
+pub fn det_weights(lam: &[f64], pq: &[f64], states: &[Vec<(u8, u8)>], dt_: &DetTab, lamsum: f64) -> (Vec<Vec<f32>>, Vec<f32>) {
+    let n = lam.len();
+    let gc = |l: usize, c: usize| -> f64 {
+        let s = states[l][c];
+        dt_.d[s.0 as usize][s.1 as usize]
+    };
+    let d: Vec<Vec<f32>> = (0..states.len()).map(|l| (0..n).map(|c| (((lam[c] * gc(l, c) + 1e-10) / (pq[c] + 1e-10)).powf(0.25)) as f32).collect()).collect();
+    let pconst = (0..states.len()).map(|l| {
+        let mut s = 0.0;
+        for c in 0..n {
+            let dd = d[l][c] as f64;
+            s += lam[c] * gc(l, c) / (dd * dd);
+        }
+        (s / lamsum).sqrt() as f32
+    }).collect();
+    (d, pconst)
+}
+
+/// The deterministic levels' plans from the allocation's moves (`det_alloc_tree`): each level's new fields (a tree
+/// field's step from its earlier depth, a residual stage's +-delta) packed into 4-bit units, their codebooks in `et`.
+/// A group's (`GroupPlan2::new`) and the centres' code's (`ccode`).
+pub fn det_levels(moves: &[Vec<Move>], dt_: &DetTab, et: &mut ExpTab) -> Vec<LevelPlan> {
+    moves.iter().map(|mv| {
+        let fv: Vec<(Field, [f32; 16])> = mv.iter().map(|mv| match *mv {
+            Move::Tree { c, from, to } => {
+                let mut exp = [0f32; 16];
+                for i in 0..1usize << to {
+                    exp[i] = dt_.cent[to as usize][i] - dt_.cent[from as usize][i >> (to - from)];
+                }
+                (Field { widx: c as u16, nb: to, unit: 0, off: 0, kind: FK::Tree { to }, eid: 0 }, exp)
+            }
+            Move::Resid { c, j, r } => {
+                let dl = dt_.delta[j as usize][r as usize];
+                let mut exp = [0f32; 16];
+                exp[0] = -dl;
+                exp[1] = dl;
+                (Field { widx: c as u16, nb: 1, unit: 0, off: 0, kind: FK::Resid, eid: 0 }, exp)
+            }
+        }).collect();
+        let (fields, vals): (Vec<Field>, Vec<[f32; 16]>) = fv.into_iter().unzip();
+        let part = Part::pack(None, fields, vals, et);
+        let units = part.units();
+        LevelPlan { parts: vec![part], units, srows: 1 }
+    }).collect()
 }
 
 // ---------------- the randomised code ----------------
@@ -765,13 +829,18 @@ fn gauss_jordan_inverse(a: &[f64], n: usize) -> Vec<f64> {
 
 /// The int8 basis: one scale per basis vector (column); row c of `v8t` is basis vector c in int8, `vsc[c]` its scale.
 pub fn int8_basis(v: &[f32], n: usize) -> (Vec<i8>, Vec<f64>) {
-    let mut vsc = vec![0f64; n];
-    let mut v8t = vec![0i8; n * n];
-    for c in 0..n {
-        let mx = (0..n).map(|i| (v[i * n + c] as f64).abs()).fold(0.0, f64::max);
+    int8_basis_cols(v, n, n)
+}
+
+/// `int8_basis` of the m basis vectors that are the columns of `v` (n x m, row-major): m rows of n int8 values.
+pub fn int8_basis_cols(v: &[f32], n: usize, m: usize) -> (Vec<i8>, Vec<f64>) {
+    let mut vsc = vec![0f64; m];
+    let mut v8t = vec![0i8; m * n];
+    for c in 0..m {
+        let mx = (0..n).map(|i| (v[i * m + c] as f64).abs()).fold(0.0, f64::max);
         vsc[c] = mx / 127.0;
         for i in 0..n {
-            v8t[c * n + i] = (v[i * n + c] as f64 / vsc[c]).round().clamp(-127.0, 127.0) as i8;
+            v8t[c * n + i] = (v[i * m + c] as f64 / vsc[c]).round().clamp(-127.0, 127.0) as i8;
         }
     }
     (v8t, vsc)
@@ -856,16 +925,9 @@ impl GroupPlan2 {
             let s = states[l][c];
             dt_.d[s.0 as usize][s.1 as usize]
         };
-        let d: Vec<Vec<f32>> = (0..ndl).map(|l| (0..n).map(|c| (((lam[c] * gc(l, c) + 1e-10) / (pq[c] + 1e-10)).powf(0.25)) as f32).collect()).collect();
+        let (d, pc) = det_weights(lam, pq, &states, dt_, lamsum as f64);
         let mut pconst = [0f32; NDL_MAX];
-        for l in 0..ndl {
-            let mut s = 0.0;
-            for c in 0..n {
-                let dd = d[l][c] as f64;
-                s += lam[c] * gc(l, c) / (dd * dd);
-            }
-            pconst[l] = (s / lamsum as f64).sqrt() as f32;
-        }
+        pconst[..ndl].copy_from_slice(&pc);
         // randomised design on the fitted final distortion
         let lres: Vec<f64> = (0..n).map(|c| lam[c] * gc(ndl - 1, c)).collect();
         let dt: Vec<f32> = (0..n).map(|c| (((lres[c] + 1e-10) / (pq[c] + 1e-10)).powf(0.25)) as f32).collect();
@@ -897,29 +959,7 @@ impl GroupPlan2 {
             ypredw[j] = (s.max(1e-30) / lamsum as f64).sqrt() as f32;
         }
         // levels: deterministic parts
-        let mut levels = Vec::new();
-        for l in 0..ndl {
-            let fv: Vec<(Field, [f32; 16])> = moves[l].iter().map(|mv| match *mv {
-                Move::Tree { c, from, to } => {
-                    let mut exp = [0f32; 16];
-                    for i in 0..1usize << to {
-                        exp[i] = dt_.cent[to as usize][i] - dt_.cent[from as usize][i >> (to - from)];
-                    }
-                    (Field { widx: c as u16, nb: to, unit: 0, off: 0, kind: FK::Tree { to }, eid: 0 }, exp)
-                }
-                Move::Resid { c, j, r } => {
-                    let dl = dt_.delta[j as usize][r as usize];
-                    let mut exp = [0f32; 16];
-                    exp[0] = -dl;
-                    exp[1] = dl;
-                    (Field { widx: c as u16, nb: 1, unit: 0, off: 0, kind: FK::Resid, eid: 0 }, exp)
-                }
-            }).collect();
-            let (fields, vals): (Vec<Field>, Vec<[f32; 16]>) = fv.into_iter().unzip();
-            let part = Part::pack(None, fields, vals, et);
-            let units = part.units();
-            levels.push(LevelPlan { parts: vec![part], units, srows: 1 });
-        }
+        let mut levels = det_levels(&moves, dt_, et);
         let mut thchg = vec![Vec::new(); nr];
         let mut rdepth = vec![vec![0u8; n]; nr];
         for lr in 0..nr {
@@ -1453,6 +1493,8 @@ pub struct Index2 {
     /// built with the switch on; None with it off then, and on an index whose rows changed since (`compact`), whose
     /// clusters then open as before.
     pub cheap: Option<Arc<cheap::Cheap>>,
+    /// The centres' own code (`BuildOptions::centre_code`, `ccode`; a compaction shares its parent's); None without it.
+    pub ccode: Option<Arc<ccode::CentreCode>>,
 }
 
 /// anchor . mhat for every (anchor, cluster), nanch x k (`Index2::apm`).
@@ -1676,6 +1718,7 @@ impl Index2 {
             wforms: self.wforms.clone(),
             // the constants are per row of the clusters as encoded: a compaction has none (its clusters open as before)
             cheap: None,
+            ccode: self.ccode.clone(),
         }
     }
     /// Bytes this index holds of its own (codes, scalars, keys, ids, escapes and its own vectors), not the parts it
@@ -1995,6 +2038,95 @@ fn roundup_abs(v: f64, steps: f64, floor_log: f64) -> f64 {
     r
 }
 
+/// What the deterministic levels' encoder reads of a plan: the levels (the deterministic ones first), the
+/// coordinates' scales sig = sqrt(lam), and per deterministic level the weights D_l, the norm prediction pconst_l and
+/// the stored norm's grid (kmin_l, ntab_l); the tree tables and the fields' codebooks. A group's (`GroupPlan2::det_coder`)
+/// or the centres' code's (`ccode`).
+pub struct DetCoder<'a> {
+    pub levels: &'a [LevelPlan],
+    pub sig: &'a [f32],
+    pub d: &'a [Vec<f32>],
+    pub pconst: &'a [f32],
+    pub kmin: &'a [i32],
+    pub ntab: &'a [[f32; 16]],
+    pub codes: &'a DetTab,
+    pub et: &'a ExpTab,
+}
+
+impl GroupPlan2 {
+    /// The group's plan as the deterministic levels' encoder reads it.
+    pub fn det_coder<'a>(&'a self, codes: &'a DetTab, et: &'a ExpTab) -> DetCoder<'a> {
+        DetCoder { levels: &self.levels, sig: &self.sig, d: &self.d, pconst: &self.pconst, kmin: &self.kmin, ntab: &self.ntab, codes, et }
+    }
+}
+
+/// One item's deterministic levels (`dc.d.len()` of them), item `i` of its block layout: z its coordinates (each
+/// coordinate c coded as z_c / (sig_c s), s = `s32` the item scale), each level's fields chosen and packed into `lc[l]`
+/// (`setnib`), its weighted error norm |(z - s sig val) / D_l| stored as a 4-bit code on the level's grid in `ls[l]`,
+/// rounded up, or escaped to `esc` as (level, 0, i, value) when off the grid. `val` (decoded values, normalised) and
+/// `uvec` are scratch of z's length, `val` left holding the item's decoded values after the last level. With `kpool`
+/// (calibration) each level's raw grid position is pushed instead and no norm code is written; `w2` takes each level's
+/// weighted error vector (`wrule::Sums`).
+#[allow(clippy::too_many_arguments)]
+pub fn encode_det(dc: &DetCoder, z: &[f64], s32: f32, i: usize, val: &mut [f64], uvec: &mut [f64], lc: &mut [Vec<u8>], ls: &mut [Vec<u8>], esc: &mut Vec<(u8, u8, u32, f32)>,
+                  mut kpool: Option<&mut [Vec<f64>]>, mut w2: Option<&mut wrule::Sums>) {
+    let n = z.len();
+    let s = s32 as f64;
+    val.iter_mut().for_each(|v| *v = 0.0);
+    for l in 0..dc.d.len() {
+        let lp = &dc.levels[l];
+        for f in &lp.parts[0].fields {
+            let c = f.widx as usize;
+            let u = z[c] / (dc.sig[c] as f64 * s);
+            let code = match f.kind {
+                FK::Tree { to, .. } => dc.codes.index(to as usize, u),
+                _ => (u - val[c] >= 0.0) as usize,
+            };
+            val[c] += dc.et.e[f.eid as usize][code << f.off] as f64;
+            setnib(&mut lc[l], lp.units, i, f.unit as usize, (code << f.off) as u8);
+        }
+        let mut rho2 = 0.0;
+        let mut usq = w2.as_deref_mut().map(|w| w.usq_mut(l));
+        for c in 0..n {
+            let e = z[c] - s * dc.sig[c] as f64 * val[c];
+            let q = e / dc.d[l][c] as f64;
+            uvec[c] = q;
+            rho2 += q * q;
+            if let Some(u) = usq.as_deref_mut() {
+                u[c] += q * q;
+            }
+        }
+        if let Some(w) = w2.as_deref_mut() {
+            w.add(l, uvec);
+        }
+        let rho = rho2.sqrt();
+        let need = rho * (1.0 + 1e-6) + 1e-12;
+        let pred = dc.pconst[l] * s32;
+        let kraw = ((rho.max(1e-30) / pred as f64).log2() * 16.0).ceil();
+        if let Some(kp) = kpool.as_deref_mut() {
+            kp[l].push(kraw);
+            continue;
+        }
+        let k = (kraw.max(-1e6) as i64 - dc.kmin[l] as i64) as i32;
+        let mut code = 15usize;
+        if k <= OFF[14] {
+            let mut cc = OFF.iter().position(|&o| o >= k).unwrap();
+            while cc < 15 && ((pred * dc.ntab[l][cc]) as f64) < need {
+                cc += 1;
+            }
+            code = cc;
+        }
+        if code == 15 {
+            let mut v = roundup_abs(need, 16.0, -60.0) as f32;
+            while (v as f64) < need {
+                v *= 1.0001;
+            }
+            esc.push((l as u8, 0, i as u32, v));
+        }
+        setnib(&mut ls[l], 1, i, 0, code as u8);
+    }
+}
+
 /// Cluster `it` encoded; `w2`, when given, takes each row's error vector at each deterministic level (`wrule::Sums`).
 #[allow(clippy::too_many_arguments)]
 fn encode_cluster(it: Items2, gp: &GroupPlan2, codes: &DetTab, et: &ExpTab, meta: &Meta2, rots: &[Vec<f64>], mn32: f32, calib: bool, mut w2: Option<&mut wrule::Sums>) -> ClusterCode2 {
@@ -2017,62 +2149,11 @@ fn encode_cluster(it: Items2, gp: &GroupPlan2, codes: &DetTab, et: &ExpTab, meta
     let mut wmat = vec![0f64; nc * n];
     let mut val = vec![0f64; n];
     let mut uvec = vec![0f64; n];
+    let dc = gp.det_coder(codes, et);
     for i in 0..nc {
         let z = &it.z[i * n..(i + 1) * n];
         let s = svec[i] as f64;
-        val.iter_mut().for_each(|v| *v = 0.0);
-        for l in 0..ndl {
-            let lp = &gp.levels[l];
-            for f in &lp.parts[0].fields {
-                let c = f.widx as usize;
-                let u = z[c] / (gp.sig[c] as f64 * s);
-                let code = match f.kind {
-                    FK::Tree { to, .. } => codes.index(to as usize, u),
-                    _ => (u - val[c] >= 0.0) as usize,
-                };
-                val[c] += et.e[f.eid as usize][code << f.off] as f64;
-                setnib(&mut lc[l], lp.units, i, f.unit as usize, (code << f.off) as u8);
-            }
-            let mut rho2 = 0.0;
-            let mut usq = w2.as_deref_mut().map(|w| w.usq_mut(l));
-            for c in 0..n {
-                let e = z[c] - s * gp.sig[c] as f64 * val[c];
-                let q = e / gp.d[l][c] as f64;
-                uvec[c] = q;
-                rho2 += q * q;
-                if let Some(u) = usq.as_deref_mut() {
-                    u[c] += q * q;
-                }
-            }
-            if let Some(w) = w2.as_deref_mut() {
-                w.add(l, &uvec);
-            }
-            let rho = rho2.sqrt();
-            let need = rho * (1.0 + 1e-6) + 1e-12;
-            let pred = gp.pconst[l] * svec[i];
-            let kraw = ((rho.max(1e-30) / pred as f64).log2() * 16.0).ceil();
-            if let Some(cal) = cal.as_mut() {
-                cal.kpool[l].push(kraw);
-                continue;
-            }
-            let k = (kraw.max(-1e6) as i64 - gp.kmin[l] as i64) as i32;
-            let mut code = 15usize;
-            if k <= OFF[14] {
-                let mut cc = OFF.iter().position(|&o| o >= k).unwrap();
-                while cc < 15 && ((pred * gp.ntab[l][cc]) as f64) < need {
-                    cc += 1;
-                }
-                code = cc;
-            }
-            if code == 15 {
-                let mut v = roundup_abs(need, 16.0, -60.0) as f32;
-                while (v as f64) < need {
-                    v *= 1.0001;
-                }
-                esc.push((l as u8, 0, i as u32, v));
-            }
-            setnib(&mut ls[l], 1, i, 0, code as u8);
-        }
+        encode_det(&dc, z, svec[i], i, &mut val, &mut uvec, &mut lc, &mut ls, &mut esc, cal.as_mut().map(|c| c.kpool.as_mut_slice()), w2.as_deref_mut());
         for pp in 0..n {
             let k = gp.ridx[pp] as usize;
             let e = z[k] - s * gp.sig[k] as f64 * val[k];
@@ -2676,6 +2757,13 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         gp.levels.iter().map(|lp| kern::centre_tab(&wm, lp, &et)).collect()
     }).collect();
     let apm = anchor_mhat(&anchors, &cl, n);
+    // the centres' own code, from the centres as the index stores them, weighted by their clusters' rows
+    let ccode = o.centre_code.map(|b| {
+        let tc = Timer::new();
+        let cc = ccode::CentreCode::build(&p.centres[..k * n], &sizes, n, b, ccode::P_CAP, &codes).unwrap_or_else(|e| panic!("{e}"));
+        log(format!("centre code: {b} bytes a centre over {} principal directions, {} escapes, {:.1}s", cc.p, cc.esc.len(), tc.s()));
+        Arc::new(cc)
+    });
     let mut ix = Index2 {
         order,
         nukey: nukey.finish(),
@@ -2711,6 +2799,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         nrows,
         wforms: None,
         cheap: None,
+        ccode,
     };
     ix.plan_h = ix.plan_hash_with(&rots);
     drop(rots);
