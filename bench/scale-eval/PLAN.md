@@ -192,7 +192,10 @@ and do not fix it for this evaluation.
 
 These are recorded here, and are not work for this plan:
 
-- A cluster holds at most 65,536 rows (16-bit row positions); under the by-N size rule that is reached at about 170M.
+- ~~A cluster holds at most 65,536 rows~~: checked 2026-11-29 (branch scale/cluster), there is no such limit. Positions
+  inside a cluster are 32-bit everywhere in the library (the 16-bit positions were the sub-clustered prototype's of
+  2026-11-15, never adopted); clusters of up to 2^31 rows are indexed. A test and 1M-row runs with clusters past
+  65,536 rows check it.
 - Groups have no cap by N yet.
 - More than 4,096 clusters need anchors, which the build supplies by default.
 
@@ -253,7 +256,8 @@ The same scripts then go to EC2.
 
 - **200M with competitors, on this machine.** The disk holds it with one index at a time: 38 GB of f16 corpus, LIMINAL
   ~60 GB, NemoANN's index ~165 GB. NemoANN's measured in-memory floor is ~40 GB of the 47 GB (very tight beside the runner). It is also the first size past
-  the 65,536-row cluster limit (reached at about 170M), so that limit gets fixed here, inside the plan.
+  the size where clusters pass 65,536 rows (about 170M); that was thought a limit and was checked not to be one
+  ("Limits past 50M").
 - **1B as LIMINAL alone, on this machine.** It proves the build at scale; the competitors' 1B runs go to EC2.
   - Only LIMINAL fits. NemoANN's Deep-1B index is ~820 GB and its in-memory part ~155 GB. The mapped faiss scan reads
     192 GB a query.
@@ -264,7 +268,7 @@ The same scripts then go to EC2.
   - It needs the vectors on disk once for the whole build: the download streams f32 straight into the partition's f16
     cell files, and those files become the index's vector store. Disk then needs ~192 GB plus the codes. Today's
     corpus, partition and `vectors.bin` copies would need ~600 GB.
-  - Clusters average ~31,600 rows at 1B, so the 16-bit position limit must be gone.
+  - Clusters average ~31,600 rows at 1B; there is no 16-bit position limit ("Limits past 50M").
   - Truth: the two-pass binned truth (`bench/scale_truth.py`), cross-checked unfiltered against big-ann-benchmarks'
     published ground truth (L2 on unit vectors ranks as cosine does). Two things are owed before 1B (found by the prep
     agent, 2026-11-29): the truth reads a 192 GB `corpus16.npy` today, which with LIMINAL's vectors would not fit, so

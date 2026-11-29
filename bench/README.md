@@ -466,9 +466,9 @@ capped runs built in memory, then moved the vectors to a file).
 
 - Cluster size: max(1000, isqrt(N)) items per cluster by default (`--per-cluster by-n`), so about 3,160 clusters at
   10M and 10,000 at 100M; untested above 10M.
-- The approximate mode stores row positions within a cluster as u16: clusters over 65,536 rows overflow. The largest
-  cluster is 4 to 5 times the mean, so under the default rule some clusters pass 65,536 rows from about 170M to 270M
-  items (13,100 to 16,400 per cluster on average).
+- Rows per cluster: positions inside a cluster are 32-bit (checked 2026-11-29; an earlier note here of 16-bit
+  positions described the sub-clustered prototype, not the library). Under the default rule the largest clusters
+  pass 65,536 rows from about 170M items; that is tested, not a limit.
 - `fit.py` fits its k-means on a 200,000-row sample, whatever N.
 - Build memory above 3M is unmeasured (`research/native-prototype/REPORT_SCALING.md` stops there).
 
