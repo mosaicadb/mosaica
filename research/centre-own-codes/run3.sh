@@ -14,14 +14,21 @@ BUILD_CORES=${BUILD_CORES:-2-11}
 CORE=${CORE:-6}
 mkdir -p "$OUT"
 export OMP_NUM_THREADS=1
+# the slot's hard limit: everything stops by 70 minutes from here (LIMIT_S), leaving a minute to report
+START=$(date +%s)
+LIMIT_S=${LIMIT_S:-4200}
 date; free -g | head -2; uptime
 # 1. the index, rebuilt with the default options (the library changed, so the one saved before is stale)
-( cd "$WORK" && /usr/bin/time -v env RAYON_NUM_THREADS=10 taskset -c "$BUILD_CORES" "$BIN" --v2 --index index --rebuild ) > "$OUT/build.log" 2>&1
+( cd "$WORK" && timeout --signal=TERM "$LIMIT_S" /usr/bin/time -v env RAYON_NUM_THREADS=10 taskset -c "$BUILD_CORES" "$BIN" --v2 --index index --rebuild ) > "$OUT/build.log" 2>&1
 date
 # 2. the calibrations (10 threads on the build cores), then the timings on one core: the test process runs on the
 #    build cores while it calibrates and pins itself to CORE before it times (taskset on its own pid)
-env RAYON_NUM_THREADS=1 CC_INDEX="$WORK/index" CC_PREP="$PREP" CC_OUT="$OUT/paths" CC_REPS=3 CC_VIS=random-25 \
+LEFT=$(( LIMIT_S - 60 - ($(date +%s) - START) ))
+timeout --signal=TERM "$LEFT" env RAYON_NUM_THREADS=1 CC_INDEX="$WORK/index" CC_PREP="$PREP" CC_OUT="$OUT/paths" CC_REPS=3 CC_VIS=random-25 \
   CC_CAL_N=600 CC_CAL_THREADS=10 CC_CAL_SHARED=${CAL_SHARED:-0} CC_THR_NQ=${THR_NQ:-40} CC_THR_PSI=${THR_PSI:-1.5,2,2.5,3,4} CC_PIN="$CORE" \
   CC_OP_OFF=-3,-2,-1.5,-1,-0.5,0,0.5,1,1.5 CC_KNN_PSI=1.5,4.5,5.5,6.5 \
-  taskset -c "$BUILD_CORES" "$TEST" centre_code_paths --ignored --nocapture > "$OUT/paths.log" 2>&1
+  taskset -c "$BUILD_CORES" "$TEST" centre_code_paths --ignored --nocapture > "$OUT/paths.log" 2>&1 || echo "the runs stopped (status $?): see $OUT/paths.log"
 date
+# each arm's calibration time, and whether the two calibrations are the same
+grep -E 'calibrat' "$OUT/paths.log" || true
+if cmp -s "$OUT/paths.cal-today.json" "$OUT/paths.cal-code.json"; then echo "the two calibrations are identical"; else echo "the two calibrations differ"; fi
