@@ -366,6 +366,8 @@ only grow on insert and stay valid after delete.
 - At a fixed A of 256 or fewer it levels off past about 5M rows.
 - Remark 1.7.6 splits the table's gain into the angle to the anchor and the clusters' deficit. Neither changes with N,
   so the growth is not yet explained.
+- Those first-pass rows are cheap ones for the per-row read: at 9.65M the table saves about 2.5% of the ladder's
+  coordinates while deciding a quarter of the rows the range leaves (§1.7, Measured).
 
 **Consequence for 10⁹ rows.** [conjecture] The extrapolations below, which take the table with K anchors, are
 optimistic by the difference between A = K and an affordable A. At 8 bits a value, A = K would take about 6 GB at 10⁹

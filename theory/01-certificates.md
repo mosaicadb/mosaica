@@ -1754,8 +1754,17 @@ support table matters, and the norm sort does at least as well as the table, in 
     0.2% for bound (i) alone.
 
   These measurements speak against the conjecture above. At 9.65M, 16 to 64 anchors capture under half of what every
-  centre gives, and value still grows with A at every size tried. Whether these first-pass rows become time is open:
-  study B found 1,024 anchors and every centre within ±3% end to end at 9.65M (`research/leaves/REPORT.md`, "Anchors").
+  centre gives, and value still grows with A at every size tried.
+- **What those rows save in the per-row read** (same report, phase 2b; the block ladder of chapter 4, §4.4, exact local
+  PCA coordinates standing in for coded bytes; 0 violations in 57 billion checks).
+  - At 9.65M, with every centre as an anchor, the table decides 26% of the first pass's undecided rows at k = 10.
+  - But it saves only 2.5% of the coordinates the ladder reads (2.1% at k = 100): those rows would have read 2.3
+    coordinates each, against 23.5 for the average row the range leaves.
+  - 1,024 anchors save 1.4%. The saving is flat from 4.82M, and two fits of the 9.65M rows agree to a tenth of a point.
+
+  So the table's first-pass value overstates its value to the query roughly tenfold. Study B found 1,024 anchors and
+  every centre within ±3% end to end at 9.65M (`research/leaves/REPORT.md`, "Anchors"), which this fits. A timed
+  comparison against no table (`BuildOptions::no_table`) is built and not yet run.
 - Sorting by the norm of Proposition 1.7.5 left 61.1 / 70.8 / 85.7 / 97.0% of rows for OOD queries (text prompts) and
   13.3 / 22.1 / 47.0 / 83.8% for item queries (in the corpus) under the data-only fit, with nothing read per row
   and no table (`research/groupings/REPORT.md` §3.3, numpy, exact coordinates).
