@@ -44,6 +44,7 @@ def main():
     ap.add_argument("--sets", default=".*")
     ap.add_argument("--q8", default="^$")
     ap.add_argument("--batch", type=int, default=0)
+    ap.add_argument("--kinds", default="", help="only these query kinds (comma-separated)")
     ap.add_argument("--cbits", default="", help="centre code widths, e.g. 8,4: q.mhat known only to an interval")
     a = ap.parse_args()
     t0 = time.time()
@@ -92,7 +93,8 @@ def main():
 
     Q, kinds = C.queries(a.ds)
     kinds = np.array([str(k) for k in kinds])
-    pick = np.concatenate([np.flatnonzero(kinds == k)[:a.nq] for k in sorted(set(kinds))])
+    want = sorted(set(kinds)) if not a.kinds else a.kinds.split(",")
+    pick = np.concatenate([np.flatnonzero(kinds == k)[:a.nq] for k in want])
     Q, kinds = Q[pick], kinds[pick]
     nq = len(Q)
     tnames = [f"k{k}" for k in KS] + [f"share{s:g}" for s in SHARES]
