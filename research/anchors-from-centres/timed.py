@@ -139,6 +139,26 @@ def main():
             for k in out["kinds"]:
                 res[f"approx:{p}"][k]["recall"] = round(float(rc[kinds == k].mean()), 4)
         out["arms"][arm] = res
+    # bootstrap 95% intervals over queries for each arm's ratio to "centres", and an A/A check: the first half of the
+    # rounds against the second half of "centres" itself
+    rng = np.random.default_rng(0)
+    for key in times["centres"]:
+        base = times["centres"][key]
+        for k in out["kinds"]:
+            m = kinds == k
+            h = a.rounds // 2
+            for arm, T in [(x, times[x][key]) for x in names if x != "centres"] + [("centres-AA", None)]:
+                if T is None:
+                    lr = np.log(np.nanmedian(base[:h, m], 0)) - np.log(np.nanmedian(base[h:, m], 0))
+                else:
+                    lr = np.log(np.nanmedian(T[:, m], 0)) - np.log(np.nanmedian(base[:, m], 0))
+                lr = lr[np.isfinite(lr)]
+                if not len(lr):
+                    continue
+                bs = [np.exp(rng.choice(lr, len(lr)).mean()) for _ in range(2000)]
+                out["arms"].setdefault(arm, {}).setdefault(key, {}).setdefault(k, {})["ratio_ci95"] = [
+                    round(float(np.exp(lr.mean())), 4), round(float(np.percentile(bs, 2.5)), 4), round(float(np.percentile(bs, 97.5)), 4)]
+    np.savez(os.path.join(a.work, "timed_raw.npz"), kinds=kinds, **{f"{arm}|{key}": T for arm in names for key, T in times[arm].items()})
     json.dump(out, open(os.path.join(a.work, "timed.json"), "w"), indent=1)
     print(json.dumps(out["arms"], indent=1))
 
