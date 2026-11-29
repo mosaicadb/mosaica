@@ -30,7 +30,8 @@ import scaling  # noqa: E402  (kmeans, curve, at_targets, PSI)
 
 PREP = "/home/joe/code/vexact-data/suite/prep"
 FIT = "/home/joe/code/vexact-data/suite/fit"
-CACHE = os.environ.get("CC_CACHE", "/tmp/claude-1000/-home-joe-code-liminal-main/4a18166b-699a-44d5-9fff-73861c368bc6/scratchpad/cc")
+# per-partition caches (.npz, up to a few hundred MB each); $CC_CACHE, else a directory under $TMPDIR
+CACHE = os.environ.get("CC_CACHE") or os.path.join(os.environ.get("TMPDIR", "/tmp"), "centre-codes-cache")
 NAMES = dict(glove="glove-100-angular", yahoo="yahoo-minilm-384-normalized", laion="laion-clip-512-normalized",
              sift="sift-128-euclidean")
 GLOVE_TEST = os.path.join(CACHE, "glove_test3000.npy")  # ANN-Benchmarks test[:3000], extracted once with h5py

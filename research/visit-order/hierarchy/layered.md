@@ -172,7 +172,7 @@ the rows, but only as K^(−γ), and section 7 weighs what they cost.
 | under | sub-clusters, rows contiguous (layout (c) of `subclusters.md`) | sub-centres of the clusters read + the rows of the sub-clusters kept | rows reordered; n bytes per sub-cluster | **rule 2, from 8M rows, with 2,000-row leaves** (8.2). The only candidate that changes the exponent (rows ∝ N^η). It costs the exact queries 5 to 17% as built, as built at 1M with 125-row leaves. **Section 7 makes it the rule from 8M rows on, with leaves of 2,000 rows** |
 | under | sub-clusters as labels (masked) | a label pass over the cluster + the rows kept | 1 B a row + sub-centres | **rejected**: per row it costs what a 4 B first level costs, and needs k-means per cluster and a gather |
 | under | key ranges as sub-clusters | | none | **rejected** (`subclusters.md`: not coherent in space) |
-| non-tree | product codes, or the index's own level code, over the centres | 16 B a centre | a code per centre | the principled form of the sketch (the same rule one level up); to build only if the sketch's numbers at a real K justify it |
+| non-tree | product codes, or the index's own level code, over the centres | 16 B a centre | a code per centre | the principled form of the sketch (the same rule one level up); to build only if the sketch's numbers at a real K justify it. **Not built** (`../../centre-codes/REPORT.md`, 29 November 2026): on LAION 9.65M (K = 3,107) and replay A (K = 674 to 4,734) the index's own code ranks centres better at equal bytes but lands within about ±15% of the sketch in modelled time; 4- and 8-bit PQ as built are slower. It would be reopened by a flat fast-scan rate below about 0.09 ns per code byte |
 
 ## 4. The recommended design: one rule at every level
 

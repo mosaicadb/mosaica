@@ -6,30 +6,43 @@ repository [modelled]. Nothing was timed, because the machine was busy preparing
 
 ## The short answer
 
-No code over the centres beats the sketch by enough to be worth building at these K. On the real fit of LAION 9.65M
-(K = 3,107, 1,000 image and text queries), the index's own nested scalar code at 16 B a centre costs 15.7 µs a query
-in the centre stage against the sketch's 16.2 µs (r = 32), which is 3% less at the low rates and 10% less at the high
-ones. When the survivors must hold 99.9% of the clusters the exact order reads, rather than 99%, the sketch at r = 64
-wins instead (26.7 µs against 27.8). Across the replay-A partitions (glove, yahoo, LAION text and sift, K = 674 to
-4,734), the best setting of our code lands between 10% cheaper and 16% dearer than the best sketch. Product
-quantisation does worse. With 16 codewords per sub-block (pq4) it costs 7 to 31% more than the sketch, except on
-yahoo, where it is 6 to 12% cheaper. With 256 codewords (pq8) it costs 1.7 to 3.1 times the sketch, because its
-256·n table build and byte-table scan alone cost more than the sketch's whole stage.
+No code over the centres clearly beats the sketch. Under modelled rates that lean towards the sketch (see
+Simplifications), the best setting of the index's own nested scalar code lands within about ±15% of the best sketch
+in every cell, sometimes ahead and sometimes behind, so on this evidence it is not worth building. On the real fit of
+LAION 9.65M (K = 3,107, 1,000 image and text queries) it costs 15.7 µs a query in the centre stage at 16 B a centre,
+against the sketch's 16.2 µs at r = 32: 3% less at the low rates and 10% less at the high ones. When the survivors
+must hold 99.9% of the clusters the exact order reads, rather than 99%, the sketch at r = 64 is ahead instead
+(26.7 µs against 27.8). Over all 22 cells (11 partitions or query kinds, two criteria) our code ranges from 9% cheaper
+to 16% dearer than the best sketch, and it is cheaper in 6: LAION 9.65M with all queries at 99%, its image queries at
+99.9%, LAION text at K = 4,002 at 99%, both yahoo cells at K = 2,698 and yahoo at K = 674 at 99.9% [modelled].
 
-The codes do rank the centres better at equal bytes. At 32 B our code needs 0.25 to 0.6 of the full scores that the
-sketch at r = 32 needs, and at 64 B it needs 0.35 to 0.7 of those at r = 64 (sift excepted, where 64 principal
-coordinates already hold 99% of the variance) [measured]. They lose that advantage in time for two reasons. A nibble
-of fast-scan costs 2 to 2.5 times what an int8 byte costs in the dot product (0.108 to 0.22 ns against 0.043 to
-0.112 ns a byte). And our code spreads its bits over many principal directions (39 to 250 on LAION 9.65M), so the
-query must be projected onto all of them. Our code beats the best sketch only if a fast-scan kernel runs at 0.04 to 0.15 ns per code byte,
-overhead included, depending on the data and the criterion (0.10 to 0.12 on LAION 9.65M). The cheapest rate the repository has measured is 0.108 ns. If fast-scan
-matched the int8 rate, our code would be 11 to 25% cheaper than the sketch at 99.9% on ten of the eleven rows below,
-and level on LAION text at K = 1,000 [modelled]. Even that is a few
-microseconds a query at K = 3,107: an oracle first stage would cost about 4 µs there, against the sketch's 16 µs.
+The product quantisers as I built them do worse in time. With 16 codewords per sub-block (pq4) the cheapest variant
+costs 7 to 31% more than the sketch, except on yahoo, where it is 5 to 11% cheaper. With 256 codewords (pq8) it costs
+1.6 to 3.2 times the sketch, because its 256·n table build and byte-table scan alone cost more than the sketch's whole
+stage. In ranking, pq4 in the principal basis often needs fewer survivors than our code (section "Our code against
+product quantisation"). It loses on time mainly because that variant is charged a full n × n rotation of the query.
+A PQ over the top principal directions only was not tried.
 
-My recommendation: keep the sketch (rule 3) and do not build the parked code (layered.md section 3, last row). Two
-things would reopen it: a measured fast-scan rate below about 0.09 ns per code byte, or K far above 5,000, where the
-first-stage scan rather than the survivors dominates.
+At equal bytes our code ranks the centres better than the sketch: at 32 B it needs 0.25 to 0.6 of the full scores
+the sketch needs at r = 32, and at 64 B 0.35 to 0.7 of those at r = 64 (sift excepted, where 64 principal coordinates
+already hold 99% of the variance) [measured]. Two things take that advantage back in time. First, a byte of 4-bit
+code costs 2 to 2.5 times an int8 byte in the dot product (0.108 to 0.22 ns against 0.043 to 0.112 ns). Second, our
+code spreads its bits over many principal directions (39 to 250 on LAION 9.65M with the isotropic allocation, 29 to
+250 with the profiles, and a projection depth up to 508), so the query must be projected onto all of them.
+
+The answer turns on the fast-scan rate. Our code ties the best sketch at a fast-scan rate of 0.09 to 0.12 ns per code
+byte on LAION 9.65M, and 0.04 to 0.15 over all cells (`results/tables.md`, break-even table). The cheapest rate the
+repository has measured, 0.108 ns, includes IVF per-list overhead that a flat scan of the centres would not pay. If
+fast-scan matched the int8 rate, our code would be 11 to 25% cheaper than the sketch at 99.9% on ten of the eleven
+rows below, and level on LAION text at K = 1,000 [modelled]. Even then the stake is a few microseconds a query at
+K = 3,107. A first stage that knew the exact order would cost about 4 µs there at the low rates, or about 10 µs at
+the high assumed selection rate [modelled, selection assumed], against the sketch's 16 µs.
+
+My recommendation: keep the sketch (rule 3) and do not build the parked code (layered.md section 3, last row) on
+this evidence. Two things would reopen it. The first is a measured flat fast-scan rate below about 0.09 ns per code
+byte. That would put our code ahead in most cells at K ≥ 2,700, though not on glove (which needs 0.067 to 0.088),
+sift at K = 997 (0.073 to 0.078), LAION text at K = 1,000 (0.036 at 99.9%) or LAION 9.65M's text queries at 99.9%
+(0.087). The second is K far above 5,000, where the first-stage scan rather than the survivors dominates.
 
 ## Headline table
 
@@ -54,7 +67,7 @@ then the cost of the cheapest setting of that family at the 99.9% criterion. The
 
 With a nibble priced like an int8 byte (0.043 ns, a sensitivity rather than a measurement), the best of our code at
 99.9% falls to 21.4 µs on LAION 9.65M, 29.3 on LAION text at K = 4,002, 9.7 on yahoo at 2,698 and 14.4 on glove at
-4,734. The sketch's figures do not move, since it reads no nibbles (`results/tables.md`, last table).
+4,734. The sketch's figures do not move, since it reads no nibbles (`results/tables.md`, sensitivity table).
 
 ## The question and the criterion
 
@@ -133,42 +146,56 @@ text queries.
 **Where the time goes.** The sketch at r = 32 on LAION 9.65M spends its 16.2 µs as follows: 4.3 µs on the K·32
 int8 bytes, 0.7 µs projecting the query onto 32 directions, 3.1 µs selecting over K keys (an assumed rate) and 8.1 µs
 re-scoring 395 survivors on their remaining 480 coordinates. A first stage that knew the exact order would still pay
-for the selection and for about 39 full scores, roughly 4 µs. Only the 12 µs above that is in play, and a better
-code can win it only by cutting survivors faster than it adds scan cost. Our code at 16 B halves the survivors
+for the selection and for about 39 full scores, roughly 4 µs at the low rates [modelled, selection assumed; 3.1 µs
+of it is the assumed 1 ns a centre, and at the high assumed 3 ns it is about 10 µs]. So at most about 6 to 12 µs
+lies above that floor, and a better code can win it only by cutting survivors faster than it adds scan cost. Our
+code at 16 B needs 0.64 of the sketch's survivors
 (254 against 395) but scans 50 KB of nibbles at 0.108 ns a byte, which costs 5.4 µs against the sketch's 4.3 µs for
 99 KB of int8. It also projects the query onto 75 directions rather than 32.
 
-**Our code against product quantisation, on real centres.** Codes and NOTEBOOK entry 4 found that on uniform
-directions a 16-codeword product codebook is 15 to 17% narrower than our code below one bit a position. The centres
-do not show that. At 8 B a centre (0.125 to 0.64 bits a coordinate) the two codes, both in the principal basis, have
-the same score error within 6%, except on sift, where ours is 19% lower. From 16 B on, our code's error runs from 5%
-higher to 48% lower on LAION, yahoo and glove, the gap growing with the bytes, and 44 to 94% lower on sift
-[measured, `err_rel` in the JSON files]. The reason is the spectrum. The centres' variance falls
+**Our code against product quantisation, on real centres.** The codes notebook
+(`theory/program/codes/NOTEBOOK.md` entry 4, line 132) found that on uniform
+directions a 16-codeword product codebook is 15 to 17% narrower than our code below one bit a position. On the centres the score errors do not show it. At 8 B a centre (0.125 to 0.64 bits a coordinate) the two
+codes, both in the principal basis, have the same score error within 7%, except on sift, where ours is 19% lower.
+From 16 B on, our code's error runs from 5% higher to 37% lower on LAION, yahoo and glove with all queries pooled,
+the gap growing with the bytes, and 44 to 94% lower on sift [measured, `err_rel` in the JSON files]. The largest
+gap outside sift, 48%, is LAION 9.65M's image queries at 64 B (isotropic allocation against PQ in the principal
+basis).
+
+Lower error did not mean fewer survivors. The survivor counts D, set beside the errors, often favour pq4. On LAION
+9.65M with all queries pq4 needs 389, 230, 136 and 87 survivors at 8, 16, 32 and 64 B, against 448, 254, 141 and 90
+for our code. It also needs fewer on LAION 9.65M's text queries and on LAION text 1M at every size and both K, and
+on yahoo from 8 to 32 B. Our code needs fewer only on glove from 16 B, on sift from 16 B (and level at 8 B), and on
+LAION 9.65M's image queries at 32 and 64 B. A mean-square error over all centres says little about the order of
+the few near the top. Where our code's error is lower, the reason is the spectrum. The centres' variance falls
 steeply across the principal directions: 32 directions hold 56 to 74% of it on LAION, yahoo and glove and 95 to 97% on
 sift. Our greedy allocation follows that fall coordinate by coordinate, whereas a product code gives every
 sub-block the same 16 codewords. Run on the raw coordinates instead, PQ avoids projecting the query but has 1.1 to 3.3
 times the error up to 32 B; only at 64 B on glove and sift, where a sub-block holds one or two coordinates, is
-the raw version the better one. Run in the principal basis, it must rotate the query through the full n × n basis, which costs about
-n centre scores and dominates its time.
+the raw version the better one. Run in the principal basis, as built here, it rotates the query through the full n × n basis, which costs about
+n centre scores (11.3 µs on LAION 9.65M) and dominates its time. A PQ over only the top principal directions,
+charged p·n as our code is, would avoid most of that cost. I did not try one.
 
 **pq8.** Training 256 codewords per sub-block on the K centres themselves fits them closely, so at 8 B its
 ranking is the best of the four families on every set but sift. The brief's charge, 256·n multiply-adds per query for the
 tables, is 5.6 µs on LAION 9.65M, about 256 centre scores. The byte-table scan at 0.58 ns a byte then costs 14 µs for
 8 B a centre. Together they exceed the sketch's whole stage at every K tested.
 
-**Image and text queries.** On LAION 9.65M, text queries (out of distribution) need 3 to 5 times the survivors of
-image queries under every code. Text queries also make the sketch prefer r = 64 to r = 32, a 10% gain at 99% and 15%
+**Image and text queries.** On LAION 9.65M, text queries (out of distribution) need 3 to 7 times the survivors of
+image queries under every code. Text queries also make the sketch prefer r = 64 to r = 32, a 9% gain at 99% and 15%
 at 99.9%. The order of the families is the same for both kinds of query.
 
 **Profiles.** Weighting the allocation by a profile, either corpus rows as pseudo-queries (`data`) or 4,000 held-out
-learn rows (`qs`), lowered the score error by 19 to 24% on LAION 9.65M at 8 to 32 B. It did not lower D: the
-isotropic allocation (`iso`) needed 8 to 22% fewer survivors. On the other sets neither allocation was consistently
+learn rows (`qs`), lowered the score error by 19 to 24% on LAION 9.65M at 8 to 32 B with all queries pooled. On the text
+queries alone it raised the error. It did not lower D: the isotropic allocation (`iso`) needed 11 to 22% fewer
+survivors at 8 to 32 B. On the other sets neither allocation was consistently
 ahead. The error measured is the mean square over all centres, and the ranking depends only on
 the centres near the top, which explains why the two measures disagree. A profile is no reason to prefer the code.
 
 **For your attention: the 99% criterion costs rows.** Across all settings and partitions, reading only the D
 survivors (99%) raises the rows read to recall 0.95 by a median of 1.5%, and by 6% at the 90th percentile. At 99.9%
-the median rise is 0.1%, the 90th percentile 0.7% and the largest 2.8% [measured]. On LAION 9.65M unfiltered, the sketch's 3.5% extra rows at
+the median rise is 0.09%, the 90th percentile 0.7% and the largest 2.8% [measured; 261 settings, all queries, the
+float sketches left out: `results/tables.md`, last table]. On LAION 9.65M unfiltered, the sketch's 3.5% extra rows at
 99% come to about 4,400 rows, roughly 100 µs at 22 ns a row (`theory.md` section 1), against 14.6 µs more centre
 stage for the 99.9% depth. Unfiltered, the depth the rule aims at matters more than the code. Under sparse visible
 sets the rows read shrink while the centre stage does not, and the balance tips back towards 99%. The library's
@@ -181,8 +208,8 @@ two it behaves like. This does not change the answer above, since every family m
   query's scores over the cluster's rows and the cluster's share of the true top 10. On LAION 9.65M it streams the
   fit's `Xs.npy` (f16, 9.9 GB) in 65,536-row blocks with `pread` and drops each block from the page cache after
   use, keeping resident memory near 1.6 GB. The top 10 it finds agree with the suite's ground truth on 99.8% of
-  test-query answers (ties of the f16 copy). The stored int8 centres differ from the exact means by at most
-  5.9·10⁻³ in any score. The other datasets use replay A's partitions: `scaling.kmeans` (faiss, 10 iterations, at
+  test-query answers (ties of the f16 copy). On the 100 test queries the stored int8 centres differ from
+  the exact means by at most 5.9·10⁻³ in any score. The other datasets use replay A's partitions: `scaling.kmeans` (faiss, 10 iterations, at
   most 128 points a centroid, seed 12) over the full corpus at S = 250 and 1,000 rows a cluster.
 - **Queries.** There are 1,000 per partition. LAION 9.65M uses its 100 test queries (50 image, 50 text) plus 450
   image and 450 text rows of the learn sample, split by the modality gap (a learn row is an image when it lies
@@ -231,15 +258,21 @@ two it behaves like. This does not change the answer above, since every family m
   threshold rule decides per query.
 - **sift is angular.** The suite's copy is unit-normalised, so sift ran as angular, where scaling.py had run it as
   L2. Its sketch numbers still match the table's.
-- **Short rows are priced linearly.** On glove (n = 100) and sift (n = 128) the int8 rate is scaled down by n, which
-  probably understates the per-centre overhead of short rows. That favours the full scan and the sketch there.
+- **Short rows are priced linearly, which leans towards the sketch.** Every int8 row is priced at the per-byte rate
+  of a full 512- or 768-byte centre dot, with no fixed cost per centre. That makes the sketch's 16- to 64-byte
+  first stage cheap: the model scores a 100-dimension int8 centre in 4.3 ns, where
+  `research/design-studies/clusters/REPORT.txt` (lines 19 and 20) measured about 10 ns per 100-dimension centre
+  score. The same holds for the full scan on glove (n = 100) and sift (n = 128).
+- **The fast-scan rate includes overhead a flat scan would not pay.** The low nibble rate (0.108 ns a byte) comes
+  from faiss IVF-PQ times, including per-list overhead. A flat scan of K centres would pay less. Both this and the
+  item above favour the sketch over the 4-bit codes, so the codes' modelled times are pessimistic, if anything.
 
 ## Rates used
 
 | what | low | high | source |
 |---|---|---|---|
 | an int8 byte in a centre dot, also every multiply-add of a projection or table build | 0.043 ns (22 ns for an int8 centre at d = 512) | 0.112 ns (86 ns for an int8 centre dot, n = 768) | `research/visit-order/hierarchy/theory.md` section 1 (line 90); `research/design-review/REPORT.md` table 1.1 (line 40) |
-| a byte of 4-bit fast-scan code | 0.108 ns (2.7 ns per 25-byte code with per-list overhead, faiss IVF-PQ fast scan) | 0.219 ns (7.0 ns per 32-byte nibble-table code) | `research/design-studies/clusters/REPORT.txt` (line 17); `research/design-review/REPORT.md` table 1.1 |
+| a byte of 4-bit fast-scan code | 0.108 ns (2.7 ns per 25-byte code with per-list overhead, faiss IVF-PQ fast scan) | 0.219 ns (7.0 ns per 32-byte nibble-table code) | `research/design-studies/clusters/REPORT.txt` (line 19); `research/design-review/REPORT.md` table 1.1 |
 | a byte of 8-bit byte-table code (pq8) | 0.575 ns (18.4 ns per 32-byte code) | 0.863 ns (× 1.5 for tables past L1: assumed) | `research/design-review/REPORT.md` table 1.1 |
 | selecting over K first-stage keys | 1 ns a centre | 3 ns a centre | no measurement; assumed |
 | a row of the cascade (only for the rows-read remark) | 22 ns | - | `research/visit-order/hierarchy/theory.md` section 1 |
@@ -252,16 +285,20 @@ two it behaves like. This does not change the answer above, since every family m
   larger share of the query, but the comparison between first stages should hold, since D/K does not depend on how
   much of each cluster is visible.
 - deep-10m has no fit, and its prep was still being written (`corpus16.npy.part`), so it is not included.
-- I tried no other PQ designs: no OPQ rotation, no unequal sub-blocks sized by variance, no additive or residual
-  quantisers. A PQ with sub-blocks sized by variance would come closer to our code.
+- I tried no other PQ designs: no PQ over only the top principal directions (charged p·n like our code, which
+  would remove most of the rotation that makes the principal-basis pq4 slow), no OPQ rotation, no unequal sub-blocks
+  sized by variance, no additive or residual quantisers. pq4 already ranks as well as our code or better on several
+  sets, so a top-directions PQ is the design most likely to change the verdict among the codes.
 - I did not combine a code with the sketch (an int8 prefix plus a code on the next coordinates), nor with the
   library's per-query spread threshold.
 
 ## Files
 
-- `stats.py`: per-partition statistics (cached as `.npz` in a scratch directory, not committed).
+- `stats.py`: per-partition statistics (cached as `.npz` in `$CC_CACHE`, default a directory under `$TMPDIR`; not
+  committed).
 - `codes.py`: the first stages and the price model.
 - `evaluate.py`: the criterion, writing `results/<name>.json`.
-- `tables.py`: `results/tables.md` (every setting) and `results/compact.md` (the tables above).
-- `run.sh`: the whole study.
+- `tables.py`: `results/tables.md` (every setting, the rate sensitivity, the break-even fast-scan rates and the
+  rows-read spread) and `results/compact.md` (the tables above).
+- `run.sh`: the whole study (`PYTHON=... sh run.sh`; the Python needs numpy 2 and faiss).
 - `logs/`: the runs.

@@ -459,3 +459,26 @@ Exact order (stored int8 centres, key mu + 3 sigma): m = 14.0 clusters and 14,42
 | laion-S1000 | 1,000 | 22.0 | 7.2 (r=32) / 10.1 (r=64) / 10.1 (r=64) | 7.6 (16 B/iso) / 11.4 (16 B/iso) / 10.3 (32 B/data) | 8.8 (32 B) / 12.8 (32 B) / 9.5 (64 B) | 15.1 (8 B) / 18.4 (8 B) / 18.4 (8 B) |
 | sift-S1000 | 997 | 5.5 | 2.4 (r=16) / 2.7 (r=16) / 2.7 (r=16) | 2.7 (8 B/iso) / 3.0 (8 B/iso) / 2.4 (16 B/iso) | 2.9 (8 B) / 3.5 (8 B) / 3.0 (8 B) | 7.5 (8 B) / 7.9 (8 B) / 7.9 (8 B) |
 | yahoo-S1000 | 674 | 11.1 | 2.8 (r=16) / 3.6 (r=32) / 3.6 (r=32) | 2.8 (8 B/data) / 3.6 (8 B/data) / 3.2 (8 B/data) | 2.6 (8 B) / 3.4 (16 B) / 2.7 (32 B) | 8.7 (8 B) / 9.1 (8 B) / 9.1 (8 B) |
+
+### Break-even fast-scan rate: ns per byte of 4-bit code at which our best setting ties the best sketch (all other rates low)
+
+| data | K | 99% | 99.9% |
+|---|---|---|---|
+| laion965 | 3,107 | 0.118 (16 B (iso)) | 0.097 (32 B (iso)) |
+| laion965, image queries | 3,107 | 0.108 (8 B (qs)) | 0.114 (16 B (iso)) |
+| laion965, text queries | 3,107 | 0.101 (16 B (iso)) | 0.087 (32 B (iso)) |
+| glove-S250 | 4,734 | 0.087 (8 B (iso)) | 0.088 (16 B (iso)) |
+| laion-S250 | 4,002 | 0.114 (16 B (iso)) | 0.094 (32 B (iso)) |
+| sift-S250 | 3,988 | 0.092 (8 B (qs)) | 0.097 (8 B (qs)) |
+| yahoo-S250 | 2,698 | 0.149 (8 B (iso)) | 0.119 (16 B (iso)) |
+| glove-S1000 | 1,184 | 0.070 (16 B (data)) | 0.067 (16 B (data)) |
+| laion-S1000 | 1,000 | 0.081 (16 B (iso)) | 0.036 (32 B (data)) |
+| sift-S1000 | 997 | 0.073 (8 B (iso)) | 0.078 (8 B (iso)) |
+| yahoo-S1000 | 674 | 0.097 (8 B (data)) | 0.114 (8 B (data)) |
+
+### Rows read to recall 0.95 through the survivors, against the exact order (every setting, every partition, all queries)
+
+| depth | settings | median | 90th percentile | largest |
+|---|---|---|---|---|
+| 99% | 261 | 1.0152 | 1.0591 | 1.1641 |
+| 99.9% | 261 | 1.0009 | 1.0070 | 1.0275 |

@@ -92,6 +92,8 @@ def main():
             cells.append(f"{r['label']}: {us(a['ns_low'])} - {us(a['ns_high'])} (D/K {a['share']:.2f})")
         print(f"| {title} | {K:,} | {us(fl)} - {us(fh)} | " + " | ".join(cells) + " |")
     sensitivity(heads)
+    breakeven(heads)
+    rows_spread(sys.argv[1:])
 
 
 
@@ -152,6 +154,54 @@ def compact(paths):
                     cells.append(cell(min(cand, key=lambda r: codes.price(total(r, n), 0))))
                 lab = f"{R['K']:,}" + ("" if sname == "all" else f" ({sname})")
                 print(f"| {lab} | {us(full['0.95']['ns_low'])} - {us(full['0.95']['ns_high'])} | {cell(sk)} | " + " | ".join(cells) + " |")
+
+
+def breakeven(heads):
+    """The fast-scan rate per code byte at which the cheapest setting of our code costs what the cheapest sketch costs
+    (low rates otherwise), at the 99% and 99.9% depths: below it our code wins."""
+    print("\n### Break-even fast-scan rate: ns per byte of 4-bit code at which our best setting ties the best sketch "
+          "(all other rates low)\n")
+    print("| data | K | 99% | 99.9% |")
+    print("|---|---|---|---|")
+    for title, K, fl, fh, best, n, rows in heads:
+        cells = []
+        for dep in ("D", "D999"):
+            sk = min(codes.price(total(r, n, depth=dep), 0) for r in rows
+                     if r["label"].startswith("sketch") and "(float)" not in r["label"])
+            x, lab = 0.0, "-"
+            for r in rows:
+                if not r["label"].startswith("ours"):
+                    continue
+                t = total(r, n, depth=dep)
+                nb = t.pop("nib_bytes")
+                v = (sk - codes.price(t, 0)) / nb
+                if v > x:
+                    x, lab = v, r["label"].replace("ours ", "")
+            cells.append(f"{x:.3f} ({lab})")
+        print(f"| {title} | {K:,} | " + " | ".join(cells) + " |")
+
+
+def rows_spread(paths):
+    """Rows read to recall 0.95 through the survivors, against the exact order: the spread over every first stage
+    (int8 and float sketches left out) and every partition, all queries."""
+    import statistics
+    r99, r999 = [], []
+    for path in paths:
+        R = json.load(open(path))
+        for row in R["subsets"]["all"]["rows"]:
+            if row["label"].startswith("int8") or "(float)" in row["label"]:
+                continue
+            a = row["0.95"]
+            if a["rows_ratio"] is not None:
+                r99.append(a["rows_ratio"])
+            if a.get("rows_ratio999") is not None:
+                r999.append(a["rows_ratio999"])
+    print("\n### Rows read to recall 0.95 through the survivors, against the exact order (every setting, every partition, all queries)\n")
+    print("| depth | settings | median | 90th percentile | largest |")
+    print("|---|---|---|---|---|")
+    for name, v in (("99%", r99), ("99.9%", r999)):
+        q = statistics.quantiles(v, n=10)
+        print(f"| {name} | {len(v)} | {statistics.median(v):.4f} | {q[8]:.4f} | {max(v):.4f} |")
 
 
 if __name__ == "__main__":
