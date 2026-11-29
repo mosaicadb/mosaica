@@ -1450,8 +1450,9 @@ fn a_partition_is_known_by_its_content() {
     let e = rebuild_in(fit, edir, &o, &mut |_| {}).map(|_| ()).unwrap_err();
     assert!(e.contains("cell1.cl") && e.contains("bytes"), "{e}");
     assert!(open_in(fit, edir, &OpenOptions::default(), &mut |_| {}).map(|_| ()).unwrap_err().contains("cell1.cl"));
-    // listed cell files deleted: still refused while another listed file has another length; alone, a warning at the
-    // open (as a missing partition: the index holds its own vectors) and an error at the rebuild, which reads them
+    // listed cell files deleted: still refused while another listed file has another length; alone, the partition is
+    // gone (`Params::partition_gone`): the open notes it, and a rebuild reads the rows from the saved index's
+    // vectors.bin and builds the same index
     std::fs::remove_file(pdir.join("cell0.f16")).unwrap();
     assert!(open_in(fit, edir, &OpenOptions::default(), &mut |_| {}).map(|_| ()).unwrap_err().contains("cell1.cl"));
     b.truncate(b.len() - 4);
@@ -1460,8 +1461,10 @@ fn a_partition_is_known_by_its_content() {
     let mut log = Vec::new();
     let (_, ix) = open_in(fit, edir, &OpenOptions::default(), &mut |l| log.push(l)).unwrap();
     assert_eq!(ix.store_hash(), want);
-    assert!(log.iter().any(|l| l.contains("WARNING") && l.contains("lacks 2 of the files") && l.contains("cell0.f16")), "{log:?}");
-    assert!(rebuild_in(fit, edir, &o, &mut |_| {}).is_err());
+    assert!(log.iter().any(|l| l.contains("partition") && l.contains("is gone, or its cell files are")), "{log:?}");
+    let (_, rebuilt) = rebuild_in(fit, edir, &o, &mut |_| {}).unwrap();
+    assert_eq!(rebuilt.store_hash(), want, "a rebuild with the partition gone, from the saved vectors");
+    drop(rebuilt);
     // no files listed: refused at the fit
     let mut m: serde_json::Value = serde_json::from_slice(&text).unwrap();
     m.as_object_mut().unwrap().remove("files");
