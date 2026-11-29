@@ -14,6 +14,10 @@ everything.
 > queries, through the anchor search, where every centre as an anchor costs nothing extra. The 9.65M run on the timing
 > machine is still to come.
 >
+> **Done since:** the library's default anchors past 1,024 clusters are now snapped centres, searched only among the
+> clusters a query visits. Timed, that removes most of the k-means anchors' cost on approximate queries (below,
+> "Snapped default anchors, timed").
+>
 > - **Phase 2b:** with every centre as an anchor at 9.65M, the table decides 26% of the rows the centre bound leaves,
 >   but those rows would have cost the per-row ladder little. It saves 2.5% of the coordinates the ladder reads at
 >   k = 10 (2.1% at k = 100). 1,024 snapped centres save 1.4%. The saving has stopped growing: 2.1%, 2.5%, 2.5% at
@@ -355,11 +359,46 @@ Neither was separated here.
 
 **What this changes.**
 - **The table stays** for exact k-NN on in-distribution queries.
-- **Anchors should be centres.** K-means anchors (today's default past 4,096 clusters) cost a fifth to a third of a fast
-  approximate query, and they gained no more than every centre on any query type.
+- **Anchors should be centres.** K-means anchors (then the default past 1,024 clusters) cost a fifth to a third of a fast
+  approximate query, and they gained no more than every centre on any query type. Done: see "Snapped default anchors,
+  timed".
 - **Still to do:**
   - the Ryzen run at 9.65M (`phase3.sh`), which settles the size of the exact-k-NN gap on a quiet machine;
   - a profile of exact k-NN with and without the table, to say which of the two cluster-level effects it is.
+
+## Snapped default anchors, timed (1.93M)
+
+The library now snaps its default anchors past 1,024 clusters to centres (`fit::anchors_of`): k-means of the centre
+directions, each mean replaced by its nearest centre, duplicates dropped. Each anchor's cluster is recorded on open
+(`Index2::cl_anc`), and `anc_among` ranks only the anchors of the clusters a query visits.
+
+`timed.py --arms "centres=,a1024=anchors:1024,s1024=anchors:1024"` ran on the same 1.93M fit, 100 queries of each kind
+and 7 rounds. a1024 kept its old k-means anchors; s1024 was refitted with the new code. Ratios are to every centre as
+an anchor, with 95% bootstrap intervals (`results/phase3-small/timed-anchors.json`).
+
+| query | kind | a1024 (k-means) | s1024 (snapped) | A/A |
+|---|---|---|---|---|
+| approx ψ=2 | image | 1.13 (1.09–1.17) | 1.02 (0.99–1.06) | 1.04 |
+| approx ψ=2 | text | 1.16 (1.12–1.20) | 1.09 (1.05–1.13) | 1.02 |
+| approx ψ=3 | image | 1.12 (1.09–1.15) | 1.05 (1.03–1.07) | 1.01 |
+| approx ψ=3 | text | 1.19 (1.16–1.22) | 1.09 (1.07–1.12) | 1.07 |
+| approx ψ=4 | image | 1.12 (1.10–1.15) | 1.01 (0.99–1.03) | 0.99 |
+| approx ψ=4 | text | 1.05 (1.03–1.08) | 0.98 (0.96–1.00) | 0.93 |
+| approx ψ=6 | image | 1.04 (1.02–1.06) | 0.97 (0.95–0.98) | 0.94 |
+| approx ψ=6 | text | 1.18 (1.13–1.23) | 1.04 (1.02–1.07) | 1.02 |
+| exact | image | 0.99 | 1.01 | 1.21 |
+| exact | text | 1.00 | 1.00 | 1.04 |
+
+- **This run is noisier than the earlier ones.** The A/A row for exact k-NN on image queries is 1.21, so only effects
+  that are both large and consistent across rows count.
+- **k-means anchors cost again, 4–19%,** on every approximate row, smaller than the earlier 20–35%.
+- **Snapped anchors cost 0–9%,** within or near the A/A spread on every row. The largest residual, about 9% on text
+  queries at ψ = 2–3, is where A/A is itself 2–7%.
+- **Recall is the same** on every arm, to the third decimal, and exact and threshold queries are unchanged. This is
+  expected: the anchor choice changes only the bounds, never the answer.
+- **Open:** the s1024 index stores a 1,024-anchor table (2.60 GB against 2.60 GB for every centre at K = 1,389; the
+  table is small here). Past about 4,096 clusters the default keeps about 1,024 anchors, and the timing machine run at
+  9.65M has not been made with the new default.
 
 ## Which part of the table pays, and under a sketched centre stage
 
@@ -451,8 +490,8 @@ Neither was separated here.
 **Anchors are centres from here on.**
 - An anchor that is a centre needs no search of its own: the query's q·m̂ for that cluster is β. So any subset of the
   centres, all of them included, is ranked at no cost beyond the q·m the cut already computes for every cluster.
-- k-means anchors add A·n multiply-adds a query. Today the code pays A·n even for centre anchors: `anc_among` ranks
-  every anchor by its own f32 dot product and does not reuse `qms`.
+- k-means anchors add A·n multiply-adds a query. Centre anchors now cost only the anchors of the visited clusters
+  (`anc_among` with `cl_anc`). They still take their own f32 dot product rather than reusing `qms`.
 - So the comparison of snapped with k-means anchors does not need its own arm. What remains is a storage choice: how
   many centres, and which subset of them when storage binds (k-means then snapped was the best subset tried).
 - This holds while the query computes q·m for every cluster. Once the visit order pre-filters the cluster space
@@ -467,8 +506,8 @@ Neither was separated here.
   100 text and 100 image queries, exact k-NN, threshold and approximate k-NN.
 - `phase3.sh DATA CORE BUILD_CORES SEEDS` fits each seed, runs the suite and files the results in `results/phase3/`.
 - Phase 2b predicts the arms within the machine's noise of each other.
-- The 1,024-anchor arm uses k-means anchors (the library's `--anchors`), not snapped ones: phase 2b puts both within
-  about a point of per-row work, and snapping matters only for ranking cost, which ranking from `qms` would remove.
+- The 1,024-anchor arm now gets snapped centre anchors, since the library's `--anchors` and default make those.
+  Phase 2b puts snapped and k-means anchors within about a point of per-row work.
 
 **If phase 3 finds the arms within noise,** drop the table: it saves 16·A·K bytes (about 154 MB at 9.65M with every
 centre), the build's product of every row with every anchor, and the anchor search, and the theory's §1.7 keeps

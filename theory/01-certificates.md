@@ -1424,8 +1424,8 @@ Proposition 1.7.5 gives a variant that sorts by a stored norm in place of the ke
 - **The key.** â = x·m̂, so |â| ≤ R. The stored key ã satisfies |ã − â| ≤ δ_â, where δ_â is a widening the index
   allows for the key's rounding, and the rows of a cluster are sorted by ã.
 - **Anchors and the support table.** An anchor is a vector p̂, meant to be of unit length. In the index as built the
-  anchors are the centre directions when there are at most 1,024 clusters, and otherwise 1,024 k-means anchors of the
-  centre directions (As built). For each anchor and cluster c the build stores lo_c ≤ p̂·x ≤ hi_c over the cluster's
+  anchors are the centre directions when there are at most 1,024 clusters, and otherwise about 1,024 of them, chosen by k-means of
+  the directions and snapped to the nearest centre (As built). For each anchor and cluster c the build stores lo_c ≤ p̂·x ≤ hi_c over the cluster's
   rows, rounded outward. A query uses one anchor for every cluster, the one nearest to it, chosen once per query.
 - **The query's split.** β is a number, meant to be q·p̂, and q_⊥ = q − βp̂ is the rest of the query; ρ_⊥ is a computed
   number with ρ_⊥ ≥ ‖q_⊥‖. Write β̄_c = max(β·lo_c, β·hi_c) and β̲_c = min(β·lo_c, β·hi_c).
@@ -1653,13 +1653,15 @@ So the remark predicts the direction of the table's value, not its size.
 - *Anchors.* The fit writes the anchors (`anchors_of`, `crates/liminal/src/fit.rs` line 888, with
   `FitOptions::image` = 1,024 by default):
   - the centre directions themselves when K ≤ 1,024;
-  - otherwise 1,024 k-means centres of the centre directions, which are not centres;
+  - otherwise a subset of about 1,024 centre directions: k-means of the directions, each mean snapped to its nearest
+    centre, duplicates dropped (until the anchors study, the k-means means themselves, which are not centres);
   - plus, optionally, k-means anchors of text prompts.
 
   `design/system.md` §2.1 has every centre direction as an anchor, and the design of `research/origins/DESIGN.md` §2
   also had 256 text-prompt anchors. The query picks its nearest anchor once (`anc_among`,
-  `crates/liminal/src/v2/q.rs` line 241). It ranks every anchor by an f32 dot product with the query, even when the
-  anchors are the centres, so it does not reuse the q·m that the cut computes for every cluster. A loaded anchor is admitted at norm 1 ± 10⁻¹² (`check_anchors`,
+  `crates/liminal/src/v2/q.rs`). When the anchors are centres it ranks only the anchors of the clusters the query
+  visits (`Index2::cl_anc`, recomputed on open), by an f32 dot product with the query, and all anchors only when none
+  of those clusters has one or the anchors are not centres. A loaded anchor is admitted at norm 1 ± 10⁻¹² (`check_anchors`,
   `crates/liminal/src/index.rs` line 188), and β is a computed dot product.
 - *ρ_⊥.* The index computes ρ_⊥ = √(max(‖q‖² − β², 0) + (4n + 16)·2⁻⁵³·‖q‖² + 2·10⁻¹²·β²)·(1 + 10⁻¹²), putting a
   bound on the rounding of the difference under the root (`root_up` and `anc_of`, q.rs lines 275–284). The norms of
