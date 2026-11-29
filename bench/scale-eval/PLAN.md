@@ -186,6 +186,12 @@ and do not fix it for this evaluation.
    a cell. Joe: no misassignment tolerated (one stray row widens its cluster's bounds and weakens pruning), so the
    assignment is exact: a cap bound per unchecked group, with a search of any group it cannot rule out; accepted
    only if every row's cluster equals one level's, ties within rounding apart.
+   **Outcome (measured 2026-11-29):** the grouped mode was exact but its cap bound pruned almost no groups (rows
+   searched ~31 of 32), so it was slower than one level and was removed. Exact k = 1 with a LIMINAL index over the
+   centres (Joe's idea) also lost to brute force at every point: 4-5x at K 2,000, 1.5x (LAION) to 5x (Deep) at
+   K 7,000-31,600, opening nearly every cluster of centres. **One level stays, exact, at every size.** Measured pass 2
+   runs at ~550-580 GFLOP/s on six cores; projected partitions: LAION 50M ~18 min, MS MARCO 50M ~38 min, Deep 200M
+   ~22 min, Deep 1B ~3.5 h.
 3. **Parallel streaming.** Profile each build phase at 5M (partition read, assignment, cell-file writes; the fit's
    passes; encode; the write of the vectors) and move what is serial onto rayon. The target is a build that grows
    about linearly in N with every core busy. Record the peak memory, which must not grow with N beyond the centres and
