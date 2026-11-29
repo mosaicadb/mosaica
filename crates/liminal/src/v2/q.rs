@@ -1284,10 +1284,11 @@ pub fn cut_params2(ix: &Index2, ci: usize, pr: &Prep2, qm: f64) -> Cut {
     // qn^2 carries (n + 2) u qn^2 and cm = q.m / |m| is within (1.5 n + 2) u qn of q . mhat, so cm^2 within
     // (3 n + 4) u qn^2 of its square; 4 u qn^2 more for cm^2, the difference and the slack's addition
     let s1 = root_up(pr.qn * pr.qn - cm * cm, (4 * n + 16) as f64 * U64 * pr.qn * pr.qn);
-    let Anc { a, beta: b, rho } = pr.anc(ix);
-    let (hi, lo) = table_of(ix, a, ci);
+    // with the timing arm TABLE_NO_RANGE, the anchor of an index with no table: beta = 0, so bound (ii) is bound (i)
+    let Anc { a, beta: b, rho } = if pr.opts & super::opts::TABLE_NO_RANGE != 0 { anc_of(pr.qn, n, 0, 0.0) } else { pr.anc(ix) };
+    let (hi, lo) = if b == 0.0 { (0.0, 0.0) } else { table_of(ix, a, ci) };
     let (bh, bl) = if b >= 0.0 { (b * hi, b * lo) } else { (b * lo, b * hi) };
-    let pm = if ix.nanch == 0 { 0.0 } else if ix.apm.is_empty() { dot64(&ix.anchors[a * n..(a + 1) * n], &c.mhat) } else { ix.apm[a * k + ci] };
+    let pm = if ix.nanch == 0 || b == 0.0 { 0.0 } else if ix.apm.is_empty() { dot64(&ix.anchors[a * n..(a + 1) * n], &c.mhat) } else { ix.apm[a * k + ci] };
     let rm = cm - b * pm;
     // rm is within (2.5 n + 4) u qn of q_perp . mhat (cm's error, n u |beta| from pm, three roundings), so the exact
     // rm^2 is at least rm^2 - 2 |rm| (3 n + 8) u qn; 6 u (rho^2 + rm^2) covers rounding the squares and the sums
@@ -3770,7 +3771,7 @@ pub(super) fn support_pre(ix: &Index2, pr: &Prep2, t: f64, nvis: usize, ci: usiz
     if nvis == 0 {
         return Some(Pre::Skip);
     }
-    if nusort {
+    if nusort || pr.opts & super::opts::TABLE_NO_CUT != 0 {
         return None;
     }
     let rr = ix.x2.sqrt();
@@ -4607,7 +4608,7 @@ pub fn seed2(ix: &Index2, pr: &Prep2, kk: usize, vis: Option<&Vis2>, st: &mut St
     let k = ix.k();
     let rr = ix.x2.sqrt();
     let live: Vec<usize> = (0..k).filter(|&ci| vis.map_or(ix.cl[ci].r1 > ix.cl[ci].r0, |v| v.cl_cnt[ci] > 0)).collect();
-    let mut cand: Vec<(f64, usize)> = if ix.nukey.is_empty() && ix.nanch == 0 {
+    let mut cand: Vec<(f64, usize)> = if ix.nukey.is_empty() && (ix.nanch == 0 || pr.opts & super::opts::TABLE_NO_SEED != 0) {
         // no support table: each cluster's largest upper bound from its centre
         pr.qms(ix, Some(&live));
         live.iter().map(|&ci| (centre_cap(ix, pr, ci), ci)).collect()

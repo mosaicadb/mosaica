@@ -1676,6 +1676,51 @@ fn with_no_table_every_answer_is_exact_and_the_cut_is_the_centres() {
     assert!(build(dir, &BuildOptions { nusort: true, ..o.clone() }, &mut |_| {}).err().unwrap().contains("norm sort"));
 }
 
+/// The timing arms that turn off one use of the support table (`opts::TABLE_NO_CUT`, `TABLE_NO_RANGE`, `TABLE_NO_SEED`,
+/// and all three) leave threshold and k-NN answers equal to brute force; with `TABLE_NO_RANGE` the sorted range is the
+/// one an index built with no table finds.
+#[test]
+fn the_table_timing_arms_change_no_answer() {
+    use super::opts::{with_local, TABLE_NO_CUT, TABLE_NO_RANGE, TABLE_NO_SEED};
+    let f = fixture();
+    let ix = &f.ix;
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let (_, nt) = build(dir, &BuildOptions { no_table: true, ..BuildOptions::default() }, &mut |_| {}).unwrap();
+    for mask in [TABLE_NO_CUT, TABLE_NO_RANGE, TABLE_NO_SEED, TABLE_NO_CUT | TABLE_NO_RANGE | TABLE_NO_SEED] {
+        with_local(mask, || {
+            for q in &f.queries {
+                let pr = prep2(ix, q);
+                let t0 = truth(ix, q, None);
+                if mask == TABLE_NO_RANGE {
+                    let pn = prep2(&nt, q);
+                    for th in thresholds(&t0) {
+                        for ci in 0..ix.k() {
+                            let a = sorted_range2(ix, ci, &cut_params2(ix, ci, &pr, pr.qm(ix, ci)), th);
+                            let b = sorted_range2(&nt, ci, &cut_params2(&nt, ci, &pn, pn.qm(&nt, ci)), th);
+                            assert_eq!(a, b, "cluster {ci}, t {th}");
+                        }
+                    }
+                }
+                for (sname, bm) in &f.sets {
+                    let t = truth(ix, q, bm.as_ref());
+                    let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+                    for th in thresholds(&t) {
+                        for (pname, plan) in plans() {
+                            let r = threshold2(ix, &pr, th, &Opts2 { vis: vis.as_ref(), verify: false, want_iv: true, plan });
+                            assert_eq!(to_bitmap2(ix, &r.rows), answer(&t, th), "mask {mask:#x}, set {sname}, plan {pname}, t {th}");
+                        }
+                    }
+                    for k in [1, 10].into_iter().filter(|&k| k <= t.len()) {
+                        for (pname, plan) in plans() {
+                            assert_eq!(sub_values(ix, &knn2(ix, q, k, vis.as_ref(), plan).ents, q), top_values(&t, k), "mask {mask:#x}, set {sname}, plan {pname}, k {k}");
+                        }
+                    }
+                }
+            }
+        });
+    }
+}
+
 /// A query equal to a centre's int8 vector (exact in f16) lies along that cluster's anchor to within the f32 rounding of
 /// the centre, so |q|^2 - beta^2 cancels. In each cluster a top row is planted whose p . x lies just under a grid point
 /// of the support table and whose residual leans towards q - beta p, so that at the row's own score the table's bound
