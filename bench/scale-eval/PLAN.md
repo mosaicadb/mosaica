@@ -124,6 +124,10 @@ the cgroup counts anonymous memory and page cache together:
 - DiskANN and NemoANN size their compressed codes (and DiskANN its node cache) to fill it. Their O_DIRECT reads gain
   nothing from the page cache, so they get the budget as memory they hold.
 - Qdrant chooses its quantisation to fit, as above.
+- Measured memory models (2026-11-29, in `bench/README.md`): DiskANN 15 MB + PQ bytes (+400 B per cached node);
+  NemoANN 65 MB + 202 B a row + 1.05 × PQ bytes; Qdrant 20 MB + 158 B a row + 1.16 × codes (d bytes int8, d/8
+  binary). At 50M LAION Qdrant's int8 floor is ~38 GB, so at the tier budgets it runs binary. faiss IVF on disk maps
+  its lists with MADV_RANDOM, without which a tight cap made it read ~100 GB per ten queries.
 - faiss IVF on disk runs under it unchanged.
 - The in-memory systems are "does not fit".
 
