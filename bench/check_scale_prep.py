@@ -152,7 +152,7 @@ def nested(a, d, meta, X, other):
     Y = np.load(os.path.join(od, "corpus16.npy"), mmap_mode="r")
     if meta.get("prefix"):
         n = meta["N"]
-        ok = all(np.array_equal(X[i:i + 65536], Y[i:i + 65536]) for i in range(0, n, 65536))
+        ok = all(np.array_equal(X[i:i + 65536], Y[i:min(i + 65536, n)]) for i in range(0, n, 65536))
     else:
         s, so = np.load(os.path.join(d, "source_rows.npy")), np.load(os.path.join(od, "source_rows.npy"))
         pos = np.searchsorted(so, s)

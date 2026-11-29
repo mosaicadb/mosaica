@@ -17,7 +17,8 @@
 #           similarities inside its bracket (the bins of ranks c and c + 1, widened by one bin each way) and the
 #           count of rows above the bracket. Rank c inside the bracket is then c minus the count above.
 #
-# Memory: the counts are 8 bytes x NB x nq per set (105 MB at 200 queries), the collected rows a few bins' worth per
+# Memory: the counts are 8 bytes x NB x nq per set (105 MB at 200 queries), plus up to 128 MiB of bin indices
+# waiting to be counted per set; the collected rows a few bins' worth per
 # query: at 1B rows and a similarity spread of 0.02, about 16,000 rows a bin at the 1% rank. Time: two products of
 # the corpus with the queries, and per similarity and visible set a bin index and a few comparisons (vectorised).
 # The second pass counts for itself, so the bracket test does not depend on the two passes' products being bitwise
@@ -35,6 +36,7 @@ import prep as P  # noqa: E402
 LO, HI, NB = -1.01, 1.01, 1 << 16
 W = (HI - LO) / NB
 BLOCK = 65536
+FLUSH = 1 << 24  # bin indices counted at once (128 MiB)
 DEPTH = 100  # the order's depth (exact k-NN to 100, recall at 10)
 
 
@@ -78,6 +80,17 @@ class Set:
         self.R = min(max(ks) + 1, n)  # rows in the top list
         self.counts = [round(x * n) for x in shares]
         self.H = np.zeros(nq * NB, np.int64)
+        self.buf, self.nbuf = [], 0
+
+    def count(self, idx, nq, flush=False):
+        """Adds bin indices (query offset included) to the counts. They are buffered and counted FLUSH at a time:
+        each count allocates nq x NB counters, which costs more than counting a block's worth of indices."""
+        if idx is not None:
+            self.buf.append(idx.ravel())
+            self.nbuf += idx.size
+        if self.buf and (flush or self.nbuf >= FLUSH):
+            self.H += np.bincount(np.concatenate(self.buf) if len(self.buf) > 1 else self.buf[0], minlength=nq * NB)
+            self.buf, self.nbuf = [], 0
 
     def plan(self, nq):
         """After pass 1: the top list's floor, and per threshold that lies below the top list its bracket."""
@@ -167,9 +180,10 @@ def truth(X, Q, sets, block=BLOCK):
         B += qoff
         for st in sets:
             c = cols(st.vis, b0, b0 + S.shape[1])
-            st.H += np.bincount((B if c is None else B[:, c]).ravel(), minlength=nq * NB)
+            st.count(B if c is None else B[:, c], nq)
     t1 = time.time()
     for st in sets:
+        st.count(None, nq, flush=True)
         st.plan(nq)
     for b0, S in blocks(X, Q32, block):
         ids = np.arange(b0, b0 + S.shape[1])
