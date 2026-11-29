@@ -15,6 +15,8 @@ TN = ["k = 10", "k = 100", "share 1e-4", "share 1e-2"]
 def fits():
     out = []
     for fd in sorted(glob.glob(os.path.join(C.DATA, "*", "fit_*"))):
+        if not os.path.exists(os.path.join(fd, "meta.json")):
+            continue  # a fit still running
         m = json.load(open(os.path.join(fd, "meta.json")))
         cov = json.load(open(os.path.join(fd, "covering.json"))) if os.path.exists(os.path.join(fd, "covering.json")) else None
         cnt = json.load(open(os.path.join(fd, "counted.json"))) if os.path.exists(os.path.join(fd, "counted.json")) else None
