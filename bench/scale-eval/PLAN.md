@@ -34,11 +34,11 @@ checked against its authors' numbers before we trust it on the other sets.
 | | LAION | Deep1B | MS MARCO v2.1 |
 |---|---|---|---|
 | vectors | CLIP ViT-B/32 images, 512 dims | GoogLeNet features, 96 dims | Cohere embed-english-v3 passages, 1,024 dims |
-| queries | CLIP text (unlike the data) and held-out images | the public 10K query set (like the data) | the TREC RAG 2024 queries, about 1,700 (query and passage embeddings differ) |
+| queries | CLIP text (unlike the data) and held-out images | the public 10K query set (like the data) | the 1,677 TREC Deep Learning 2021–23 queries, each with its published top 1,000 over the full corpus (query and passage embeddings differ) |
 | source | `deploy.laion.ai`, the first 100 parts, as `prep_scale.py` takes them now | big-ann-benchmarks `base.1B.fbin`; only the first 100M rows are downloaded (38 GB of f32) | Hugging Face `Cohere/msmarco-v2.1-embed-english-v3` (Apache 2.0 embeddings) |
 | sizes | 20M and 50M: 20% and 50% of every part's rows, nested | 20M, 50M and 100M: prefixes, nested | a random subset stratified by file, nested |
 | f16 corpus at 50M | 51 GB | 10 GB (19 GB at 100M) | 102 GB |
-| to check at prep | none | that the rows are unit length (believed so) | the row count (the README says 113M passages, the viewer shows 53.2M; either is enough for 50M) |
+| to check at prep | none | checked 2026-11-29: unit length to f32 rounding | checked 2026-11-29: 113,520,750 rows (the npy headers and the parquet agree; the viewer's 53.2M is stale) |
 
 BigANN (SIFT, 128 dimensions, uint8, L2) is left out. Its value would be comparing with published disk-index numbers
 (NemoANN reports BigANN-100M too), but those are L2 results on unnormalised data, and LIMINAL takes angular data only (the fit's only metric). Normalising SIFT would give a
@@ -63,7 +63,7 @@ at small scale in phase A.
 | faiss HNSW f16 + bitmap; ACORN-γ | approximate | any | in memory | where they fit in RAM: Deep at both sizes, LAION at 20M; otherwise "does not fit" |
 | faiss IVF-PQ fast scan | approximate | none | in memory | where it fits |
 | DiskANN (C++ 0.7, SSD index) | approximate | none | compressed (PQ) codes in memory, graph and vectors on disk | where its index fits on disk (below) |
-| NemoANN | approximate | labels named at query time: each visible set is a label on its rows, so one index serves every set | 32-byte PQ codes, a neighbour store (~123 B a vector at R_max 32) and a 1% navigation graph in memory; graph and vectors on disk | as DiskANN |
+| NemoANN | approximate | labels named at query time: each visible set is a label on its rows, so one index serves every set | 32-byte PQ codes, a neighbour store (132 B a vector at R_max 32) and a 1% navigation graph in memory; graph and vectors on disk | as DiskANN |
 | Qdrant (server, Rust) | approximate | any: each visible set is a value in a payload field with a keyword index, matched in the query, inside its filterable HNSW | vectors (f16) and graph on disk (`on_disk`), quantised vectors in memory, results rescored from the vectors on disk | where its build fits |
 | faiss IVF on disk (+ id selector) | approximate | any | centroids in memory, lists on disk | everywhere |
 
@@ -88,9 +88,12 @@ Its README states L2 only. Our corpora and queries are unit length, where L2 and
 input needs no change; threshold queries it does not serve. Phase A checks:
 
 - whether its Vamana disk index (built by its `prepare.sh`: R 96, L 128, 32-byte PQ at 100M) is one DiskANN 0.7 can
-  share, which would halve the disk and the build time;
-- whether its neighbour store is held in memory (the README implies so). If it is, NemoANN's floor is about 155 bytes
-  a vector (7.8 GB at 50M), and a tier budget below that is "does not fit" for it;
+  share, which would halve the disk and the build time. **Measured 2026-11-29: yes**, DiskANN 0.7's disk index loads
+  in NemoANN as it is; only the PQ is regenerated (seconds);
+- whether its neighbour store is held in memory. **Measured 2026-11-29:** upstream maps it from its file (page cache);
+  our patch reads it into anonymous memory. The measured floor is about 195 + 0.04·d bytes a vector plus ~45 MB (PQ
+  codes, row maps, navigation graph, labels, a 132 B neighbour store): ~199 B on Deep, 215 B on LAION (10.8 GB at
+  50M), 236 B on MS MARCO, ~40 GB at Deep 200M. A tier budget below that is "does not fit" for it;
 - our NemoANN run against its published DEEP-100M numbers.
 
 Not in the first pass, and listed so the choice is explicit:
@@ -245,7 +248,7 @@ The same scripts then go to EC2.
 ## Deep1B past 100M (agreed with Joe, 2026-11-28)
 
 - **200M with competitors, on this machine.** The disk holds it with one index at a time: 38 GB of f16 corpus, LIMINAL
-  ~60 GB, NemoANN's index ~165 GB. NemoANN's in-memory floor is ~31 GB of the 47 GB. It is also the first size past
+  ~60 GB, NemoANN's index ~165 GB. NemoANN's measured in-memory floor is ~40 GB of the 47 GB (very tight beside the runner). It is also the first size past
   the 65,536-row cluster limit (reached at about 170M), so that limit gets fixed here, inside the plan.
 - **1B as LIMINAL alone, on this machine.** It proves the build at scale; the competitors' 1B runs go to EC2.
   - Only LIMINAL fits. NemoANN's Deep-1B index is ~820 GB and its in-memory part ~155 GB. The mapped faiss scan reads
@@ -258,8 +261,11 @@ The same scripts then go to EC2.
     cell files, and those files become the index's vector store. Disk then needs ~192 GB plus the codes. Today's
     corpus, partition and `vectors.bin` copies would need ~600 GB.
   - Clusters average ~31,600 rows at 1B, so the 16-bit position limit must be gone.
-  - Truth: the stream keeps the top K for 1,000 queries per visible set, cross-checked unfiltered against
-    big-ann-benchmarks' published ground truth (L2 on unit vectors ranks as cosine does).
+  - Truth: the two-pass binned truth (`bench/scale_truth.py`), cross-checked unfiltered against big-ann-benchmarks'
+    published ground truth (L2 on unit vectors ranks as cosine does). Two things are owed before 1B (found by the prep
+    agent, 2026-11-29): the truth reads a 192 GB `corpus16.npy` today, which with LIMINAL's vectors would not fit, so
+    at 1B it must read LIMINAL's vector store (or the cells) instead; and its single-threaded work outside the
+    products would take ~10 h at 1,000 queries, so the queries are split across processes.
 
 ## Parked: support-table anchors
 

@@ -67,11 +67,13 @@ Both are plain dicts in `suites.py`; `params` there holds each system's build an
   queries alone, in `recall_qps_image.png` and `recall_qps_text.png`); at scale `scale.png` (time against N per filter, approximate k-NN
   at recall 0.9 and 0.95) and `scale_build.png` (build time, index size and peak memory against N).
 - `public.py`: the public suites' driver (below).
-- `capmem.py`: the optional memory cap (cgroup v1 and v2) and its evidence; `prep_scale.py`: the LAION scale suites'
-  prep; `machine.py`: the machine record a run keeps with its results.
+- `capmem.py`: the optional memory cap (cgroup v1 and v2) and its evidence; `prep_scale.py`: the scale suites' prep
+  (its sources in `scale_sources.py`, its truth in `scale_truth.py`, its checks in `check_scale_prep.py`);
+  `machine.py`: the machine record a run keeps with its results.
 - `systems/`: one adapter per system (`base.py` has the interface). `install/`: builds of PDX-BOND, ACORN, DiskANN
   and NemoANN, Qdrant's release binary, and `userdeps.sh` (the native builds' Ubuntu libraries unpacked without root,
-  for `DEPS=`); `native/`: the ACORN, DiskANN and NemoANN drivers, and the header that builds DiskANN against OpenBLAS. `bioclip/`: the
+  for `DEPS=`); `native/`: the ACORN, DiskANN and NemoANN drivers, and the header that builds DiskANN against
+  OpenBLAS. `bioclip/`: the
   BioCLIP-2 fetch and prep. `adapters/`: LIMINAL as an algorithm in ANN-Benchmarks (`annb/`) and VIBE (`vibe/`).
 
 ## Running it
@@ -357,17 +359,22 @@ queries and learn sample from `text_emb_0.npy`, so the scale sets extend VIBE's.
 uses, `the-eye.eu`, serves an expired TLS certificate (and 403 over plain HTTP); `cat-state/clip-embeddings` on Hugging
 Face holds only one 9,212-row sample part; `laion/relaion400m` holds metadata only (and is gated).
 
-**Sets.** A population is the first 100 parts (100,044,800 rows). Each size takes the same uniform random fraction of
+**Sets.** A population is the first 100 parts (99,687,027 rows: part 8 holds 642,675). Each size takes the same uniform random fraction of
 every part's rows (10%, 40%, 100%), the smaller sizes a prefix of the same per-part permutation, so 10M is inside 40M
 inside 100M and each is stratified by part, as `research/native-prototype/REPORT_SCALING.md` built R1M inside R3M. Queries: 100 text rows of
 part 0; the learn sample: 100,000 other text rows (for the dual fit). Visible sets: random 1%.
 
 **Prep** (`prep_scale.py`) streams: one part at a time is downloaded, its rows for every size are normalised and
-written as f16 (`corpus16.npy`; no f32 copy at scale), and the part is deleted. The same pass keeps, per query, the
-running top K of the f32 similarities (K = the largest answer the shares need, plus one), so `order.npy` (the top 100),
-the k-NN boundaries and the thresholds are exact up to f32 rounding, computed without an N x nq matrix (the f64 prep
-would need 80 GB at 100M). No answer dumps and no check stage: exact k-NN is compared with the streaming truth, the
-threshold answer sizes are recorded, and approximate k-NN gets its recall.
+written as f16 (`corpus16.npy`; no f32 copy at scale), and the part is deleted. The truth then comes from two
+streaming passes over each size's stored corpus (`scale_truth.py`, described under the scale evaluation below), so
+`order.npy` (the top 100), the k-NN boundaries and the thresholds are exact up to f32 rounding, computed without an
+N x nq matrix (the f64 prep would need 80 GB at 100M). Sets prepared before 2026-11-29 got the same truth from one
+pass that kept a running top K per query; the two agree up to the order of tied items, and their k-NN boundaries and
+thresholds differ by up to 3e-7 (the products' summation order; within the allowance below). The visible sets are now
+made by `prep.visible_set` and seeded as prep.py seeds them, so a fresh prep of `results/scale-test`'s sets
+(`laion-s200k`, `-500k`, `-1m`) would draw other `random-1` rows than those results used. No answer dumps and no check
+stage: exact k-NN is compared with the streaming truth, the threshold answer sizes are recorded, and approximate k-NN
+gets its recall.
 
 Items of an exact k-NN answer that differ from that truth are examined with check.py's rounding allowance (f16 vector
 and query, 2^-11 each), plus n 2^-24 for the truth's f32 sums (`scale_diffs.csv`, marked `~` or `WRONG` in the report).
@@ -544,8 +551,9 @@ the profiled times (by up to 2 times on text queries), so the phase shares are a
 With a fixed share of the corpus the threshold is the same quantile at every N, so the answer, and its work, grows
 linearly. `scale-size-count` asks LIMINAL (default fit, reopened index, the same protocol) for 1,000, 25,000, 50,000,
 100,000 and 500,000 rows at every size: each query's threshold is the midpoint between its m-th and (m+1)-th
-similarity, from `prep_scale.add_counts` (a second streaming pass over the stored corpus with the prep's own products,
-written to `thresholds_counts.npy`; it reproduces `thresholds.npy` at the shares to 2.4e-7). A count the corpus does
+similarity, from `prep_scale.add_counts` (at the time a second streaming pass over the stored corpus with the prep's
+own products, now the truth's two passes; written to `thresholds_counts.npy`; it reproduced `thresholds.npy` at the
+shares to 2.4e-7). A count the corpus does
 not exceed (500,000 at 0.48M) is not applicable and not run. The answers have the size asked for (the median over
 queries exactly; single queries up to a tenth either way where exact-duplicate vectors tie at the threshold).
 `results/scale-size-count/` holds `scale_size_count.png` and `REPORT.md`, with the fixed-share lines for comparison.
@@ -564,6 +572,114 @@ python3 -I bench/run.py scale-size-count --stages prep          # thresholds_cou
 python3 -I bench/run.py scale-size-count --stages run --types threshold --core 11 --build-cores 0-7
 python3 -I bench/plot_scale.py bench/results/scale-size-count scale-size-count
 ```
+
+## The scale evaluation's data (`scale-eval`, `scale-eval-a`, `scale-eval-1b`)
+
+The datasets and truth for `scale-eval/PLAN.md`: LIMINAL against its competitors at 20M and 50M on three datasets,
+and on Deep1B further at 100M, 200M and 1B. Only the prep is here so far; the systems the suites name are those
+registered now.
+
+| | LAION | Deep1B | MS MARCO v2.1 |
+|---|---|---|---|
+| source | LAION-400M's CLIP ViT-B/32 image embeddings, `deploy.laion.ai`, the first 100 parts | big-ann-benchmarks' `base.1B.fbin` (Yandex's storage), f32 | Cohere's `msmarco-v2.1-embed-english-v3` on Hugging Face, `passages_npy/`: 60 f16 files, 113,520,750 rows |
+| dimensions | 512 | 96 | 1,024 |
+| sizes | `laion-20m`, `laion-50m`: 20% and 50% of every part's rows (19,937,445 and 49,843,514) | `deep-20m`, `-50m`, `-100m`, `-200m`, `-1b`: prefixes | `msmarco-20m`, `-50m` (20,003,251 and 49,999,852): the same share of every file's blocks of 1,000 consecutive rows |
+| what is read | all 100 parts whole (rows are drawn from every part) | the largest size's prefix, by range requests | the largest size's blocks, by range requests |
+| queries (200) | 100 text embeddings of part 0, 100 image embeddings of part 100 | 200 of `query.public.10K.fbin` | 200 of the 1,677 TREC Deep Learning 2021-2023 queries (`queries_jsonl/`) |
+| learn sample | 50,000 text and 50,000 image rows, none a query | none | none |
+| published truth | none | top 100 at 10M, 100M and 1B (L2) | each query's top 1,000 over the whole corpus |
+
+Every dataset's sizes are nested: the smaller is a subset of the larger (LAION's 20M of its 50M, as 10M of 40M
+before; Deep1B's are prefixes; MS MARCO's take a prefix of the same per-file permutation of blocks). The phase-A
+slices (`scale-eval-a`) are of the same sources: `deep-1m`, `-5m` and `-10m` (prefixes again), `msmarco-1m` and
+`-5m` (inside `msmarco-20m`), and LAION's `laion-p10-1m` and `-5m`, the size suite's first 10 parts with its image
+queries from part 10. `scale-eval-1b` is Deep1B at 1B with 1,000 queries.
+
+MS MARCO is sampled in blocks, not rows, so that a size reads only its own rows: drawing rows would need every file
+whole (232 GB) for any size, 1M included. Its consecutive rows are passages of one document, so a size holds runs of
+whole documents rather than part of every document. Its f16 files hold Cohere's embeddings rounded to f16 (the parquet copy has them in f32, 264 GB with the texts;
+not compared here); the prep normalises them in f32 and rounds them to f16 again.
+
+**Visible sets**: `random-25`, `random-1`, `region-25` and `region-1`, made by `prep.visible_set` as for every other
+dataset; the region sets' 300 k-means centres are fitted on 1,000,000 stored rows (the suites' `filter_spec`), then
+every row is labelled in a pass over the stored corpus.
+
+**Truth** (`scale_truth.py`): per query and per visible set, the top 100 ids, the k-NN boundaries at k = 10 and 100
+and the thresholds answering 0.01% and 1% of the set, each a midpoint between neighbouring f32 similarities of the
+f32 queries with the stored f16 vectors. A threshold at 1% of the set is far down the ranking (500,000 rows at 50M,
+10 million at 1B), too deep for a running top list per query, so the truth takes two passes over the stored corpus
+instead. The first puts every similarity into one of 65,536 equal bins over [-1.01, 1.01) and counts them per query
+and visible set; counting from the top, the counts name the bin that holds each rank the truth needs. The second
+pass computes the same products and keeps, per query and set, every row at or above the bin of rank 101 (the top
+list) and, for each deeper rank, the similarities in that rank's bin and its neighbours, with a count of the rows
+above them. The second pass counts for itself, so the two passes' products need not agree bit for bit; a rank that
+falls outside what was kept stops the prep. The memory is the counts (105 MB per set at 200 queries) and a few bins'
+rows per query; the time is two matrix products of the corpus with the queries, plus a bin index and a few
+comparisons per similarity and visible set. The order holds min(100, n) ids, n the rows visible; prep.py's held n - 1 where the depth
+it needed reached n, one short of the exact answer for k >= n, and now holds n too (every reader takes a prefix).
+
+**Checks** (`check_scale_prep.py DATASET [--f64] [--gt] [--nested LARGER]`): `--f64` computes the f64 truth over the
+same stored vectors as `prep.py` does (`prep.similarities`, `prep.truth_rows`; nq x N x 8 bytes of memory) and
+requires every boundary and threshold of the streaming truth to lie within (d + 1) 2^-24 of it (the f32 rounding of
+the query and of the sum), and every item in one top k but not the other within twice that of the f64 boundary.
+`--gt` compares Deep1B's top 10 with big-ann-benchmarks' ground truth where it is published, and MS MARCO's top rows
+with the published top 1,000 over the whole corpus (the rows of a size that are in a query's published top 1,000 must
+be the size's own best rows, in order); there an item that differs is explained when its f16 similarity lies within
+2^-10 of the boundary, twice the f16 rounding of one similarity. `--nested` checks that the size's rows are among a
+larger size's, bit for bit. Every run also prints the queries' best similarities, to show whether a query has a copy
+in the corpus.
+
+```bash
+export SUITE_DATA=...
+python3 -I bench/run.py scale-eval-a --stages prep --datasets deep-1m,deep-5m,deep-10m    # one dataset at a time
+python3 -I bench/check_scale_prep.py deep-5m --f64 --nested deep-10m
+python3 -I bench/check_scale_prep.py deep-10m --gt
+python3 -I bench/run.py scale-eval --stages prep --datasets msmarco-20m,msmarco-50m        # both sizes in one stream
+```
+
+Prep one dataset at a time, its sizes together (`--datasets` limits the stream to the sizes named, and one stream
+writes them all): prepping a smaller size alone and a larger one later reads the smaller one's rows twice.
+
+**Phase A (2026-11-29, this machine, cores 0-5).** All seven slices prepared and checked; every check passed.
+
+| | rows | stream (download) | visible sets + truth | f64 check: largest gap to the f64 truth | items differing from the f64 top k | published truth |
+|---|---|---|---|---|---|---|
+| `deep-1m`, `-5m`, `-10m` | 1M, 5M, 10M | 6 min (3.8 GB at 9-10 MB/s) | 66 s, 104 s, 132 s | 2.9e-7 (allowance 5.8e-6) | 60, 56 of them exact ties (duplicate stored vectors); none beyond 2 x allowance | 10M: 1,996 of 2,000 top-10 items as published; 8 differ, all within the f16 rounding of the boundary |
+| `msmarco-1m`, `-5m` | 1,000,000, 5,002,887 | 14 min (12 GB at 12-15 MB/s) | 101 s, 192 s | 1.8e-7 (allowance 6.1e-5) | 6, all exact ties | 1M: the 1,710 published top-1,000 items it holds are its own best rows, in order (none differ); 5M: 9,052, none differ; similarities within 1.3e-6 of the published cosines |
+| `laion-p10-1m`, `-5m` | 964,673, 4,823,354 | 22 min (12 GB at about 9 MB/s) | 67 s, 114 s | 5.4e-7 (allowance 3.1e-5) | 124, all exact ties (duplicate images) | none published |
+
+The truth's two passes took 72 s at 10M x 200 queries on Deep1B (36 ns a similarity, over five sets) and 63 s at 5M
+on MS MARCO (63 ns: 1,024 dimensions); the region sets' k-means and labelling add 30 to 70 s each at 5M. Also checked:
+the streaming truth on `laion-9.65m` (read only) against its f64 truth from prep.py, every one of its random and
+region 1% and 25% sets (boundaries within 5.3e-7, 16 differing top-10 items, none beyond the allowance); the LAION
+stream as refactored against `laion-p1-20k` and `-50k` as the earlier prep made them (corpus, queries, learn sample
+and query ids bit-identical; boundaries and thresholds within 3e-7; 28 differing top-k items, all at the boundary);
+every slice nested bit for bit in the next larger one. No query has a copy in its corpus: the best similarity is at
+most 0.9998 on Deep1B, 0.83 on MS MARCO and 0.986 for LAION's images (part 10 against parts 0-9). Deep1B's rows are
+unit length to f32 rounding (within 1.8e-7, also at six offsets up to row 999,990,000, sampled by range requests);
+MS MARCO's to f16 rounding (9.1e-5); LAION's within 5.8e-4.
+
+**Downloads expected for the large sizes**, at what this machine's link gave (9-15 MB/s whatever the number of
+connections):
+
+| | read | time |
+|---|---|---|
+| LAION 20M and 50M (one stream) | all 100 parts, 102 GB, plus text part 0 and image part 100 | about 3 h (110 s a part here) |
+| Deep1B 20M / 50M / 100M / 200M | the largest prefix: 7.7 / 19.2 / 38.4 / 76.8 GB | 15 min / 35 min / 1.1 h / 2.2 h |
+| Deep1B 1B | 384 GB | about 11 h |
+| MS MARCO 20M / 50M | 41 / 102 GB (one stream for both: 102 GB) | 1 h / 2.4 h |
+
+The corpora on disk: LAION 20.4 + 51.0 GB, Deep1B 3.8 / 9.6 / 19.2 / 38.4 GB (192 GB at 1B), MS MARCO 41 + 102 GB.
+The truth at 50M should take 10 to 30 minutes a dataset from the rates above; at 1B with 1,000 queries the two
+passes would take about 10 hours single-threaded outside the products.
+
+**Owed before 1B** (in the plan, not done):
+
+- the truth's passes split across processes (single-threaded outside the products, they would take about 10 hours);
+- memory that grows with N in the visible sets: the permutation behind a random set and the k-means labels of every
+  row (8 and 4 bytes a row, 8 and 4 GB at 1B);
+- nested sizes each store their own full corpus (the 20M to 200M prefixes of Deep1B are 71 GB together, the 1B
+  corpus 192 GB more).
 
 ## The filter ladders (`filter-ladder`, `filter-ladder-10m`)
 
