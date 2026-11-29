@@ -282,7 +282,7 @@ Value at k = 10:
   and pays a per-cluster setup the ladder model does not. Its first levels may decide rows less cheaply than exact
   coordinates do, which would make the table worth more than 2.5%. Phase 3 measures that directly.
 
-SEED2_PLACEHOLDER
+**Seed 2 at 9.65M:** running (the container restarted mid-run once); added here when it finishes.
 
 ## Storage and cost at scale
 
