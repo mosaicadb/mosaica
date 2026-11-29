@@ -1,22 +1,28 @@
-# The prep stage of the LAION scale suites (speed only): every size of one population in one streaming pass over
-# LAION-400M's released CLIP ViT-B/32 embeddings (datasets.py: LAION_URL; part 0's images are VIBE's laion-clip-512).
-# usage (through run.py): python3 -I run.py scale|scale-test --stages prep [--datasets ...] [--download DIR]
+# The prep stage of the scale suites: every size of one population in one streaming pass over its source
+# (scale_sources.py: LAION-400M's CLIP embeddings, Deep1B, MS MARCO v2.1), then each size's visible sets and truth in
+# two streaming passes over its stored corpus (scale_truth.py).
+# usage (through run.py): python3 -I run.py SUITE --stages prep [--datasets ...] [--download DIR]
 #
-# A population is the first P parts. Each part is downloaded (into --download, else DATA/download/laion, one part at a
-# time, removed once read), and for every size with fraction f the rows perm_i[:round(f n_i)] of a permutation seeded
-# by the part are kept (sorted), so the sizes are nested and stratified by part. Rows are normalised in f32 and stored
-# as f16 only (corpus16.npy; nothing stores f32 at scale). Queries: nq text embeddings of part 0 (f64, as everywhere),
-# and a learn sample of 100,000 other text rows for the index's dual fit (out of distribution, as VIBE's laion). A suite
+# The stream reads each source once, only the rows the largest size keeps (LAION's parts are downloaded whole, one at
+# a time, and removed once read; Deep1B's prefix and MS MARCO's blocks are read with range requests), and writes each
+# size's rows normalised in f32 and stored as f16 only (corpus16.npy; nothing stores f32 at scale), with the queries
+# (f64 unit vectors, queries.npy; query_ids.npy their rows in the source's query file), a learn sample where the
+# source has one (LAION), the source rows of each size's rows (source_rows.npy, where a size is not a prefix) and
+# stream.json: the size, the query kinds and sources, and the largest |norm - 1| of the source's rows as read.
+#
+# LAION: a population is the first P parts. For every size with fraction f the rows perm_i[:round(f n_i)] of a
+# permutation seeded by the part are kept (sorted), so the sizes are nested and stratified by part. Queries: nq text
+# embeddings of part 0, and a learn sample of 100,000 other text rows (out of distribution, as VIBE's laion). A suite
 # may instead give `queries` (text, image, image_part) and `learn` (text, image): the text rows as before, then image
 # embeddings of part image_part (outside the population; queries and learn rows disjoint), queries in that order;
-# meta.json's query_kinds says which query is which.
+# meta.json's query_kinds says which query is which. Deep1B and MS MARCO take nq queries of their query files.
 #
-# The truth is kept to what speed needs, without an N x nq matrix: the same pass computes each part's similarities
-# with every query (f32 products of the stored f16 vectors) and keeps, per query, the running top K = max(k + 1,
-# largest share x N + 1). From it: order.npy (the top 100 ids, for exact-k-NN agreement and approximate recall),
-# knn_thr.npy, and thresholds.npy at the shares, the midpoint between the k-th and (k+1)-th similarity (so they are
-# exact up to f32 rounding, not sample estimates; systems' answer sizes are recorded all the same). Each visible set
-# gets the same within its ids. No answer dumps and no check stage follow.
+# The truth (scale_truth.py) is kept to what speed needs, without an N x nq matrix: order.npy (the top 100 ids),
+# knn_thr.npy and thresholds.npy at the shares, each a midpoint between neighbouring f32 similarities of the f32
+# queries with the stored f16 vectors (so exact up to f32 rounding, not sample estimates), and the same within each
+# visible set (vis_<f>.npy: random sets, and region sets from k-means centres fitted on a sample of the stored rows,
+# as prep.visible_set makes them). No answer dumps and no check stage follow; check_scale_prep.py checks a prepared
+# set against an f64 truth and against published ground truth.
 #
 # A suite whose threshold type names `counts` (answer sizes in rows, the same at every size) also gets, per size,
 # thresholds_counts.npy: the midpoint between the m-th and (m+1)-th similarity for each count m (NaN where m >= N),
@@ -24,46 +30,17 @@
 # prepared before.
 import json
 import os
-import subprocess
 import sys
 import time
-import zlib
 
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import prep_dir  # noqa: E402
-from datasets import DATASETS, LAION_URL  # noqa: E402
+from datasets import DATASETS  # noqa: E402
+from scale_sources import BLOCK, SOURCES, log, population  # noqa: E402
+import scale_truth  # noqa: E402
 import suites as S  # noqa: E402
-
-SEED = 20261117
-LEARN = 100_000
-BLOCK = 65536
-
-
-def log(*a):
-    print(f"[prep-scale {time.strftime('%H:%M:%S')}]", *a, flush=True)
-
-
-def npy_header(url):
-    """Shape of a remote .npy file, from its first 256 bytes (a range request)."""
-    r = subprocess.run(["curl", "-sSfL", "-r", "0-255", url], capture_output=True, check=True)
-    b = r.stdout
-    hl = int.from_bytes(b[8:10], "little")
-    h = b[10:10 + hl].decode()
-    shape = tuple(int(x) for x in h.split("'shape': (")[1].split(")")[0].split(",") if x.strip())
-    return shape, 10 + hl
-
-
-def download(url, path):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    for attempt in range(5):
-        r = subprocess.run(["curl", "-sSfL", "--retry", "3", "-o", path + ".part", url])
-        if r.returncode == 0:
-            os.replace(path + ".part", path)
-            return path
-        time.sleep(2 ** (attempt + 2))
-    sys.exit(f"could not download {url}")
 
 
 class TopK:
@@ -131,161 +108,76 @@ def add_counts(suite, sizes, a):
             + ", ".join(f"{d:.2g} ({x:g})" for x, d in chk))
 
 
-def population(suite, name):
-    """The sizes of `name`'s population in this suite (same parts), largest first."""
-    parts = DATASETS[name]["parts"]
-    sizes = [d for d in suite["datasets"] if DATASETS[d].get("source") == "laion-scale" and DATASETS[d]["parts"] == parts]
-    return parts, sorted(sizes, key=lambda d: -DATASETS[d]["fraction"])
 
 
-def prep(suite, name, a):
-    parts, sizes = population(suite, name)
-    if all(os.path.exists(os.path.join(prep_dir(a.data, d), f)) for d in sizes for f in ("meta.json", "corpus16.npy")):
-        log(f"{name}: prepared already ({', '.join(sizes)})")
-        add_counts(suite, sizes, a)
-        return
+def streamed(out):
+    return os.path.exists(os.path.join(out, "corpus16.npy")) and (
+        os.path.exists(os.path.join(out, "stream.json")) or os.path.exists(os.path.join(out, "meta.json")))
+
+
+def stream(src, sizes, a):
+    """One pass over the source: each size's corpus16.npy, queries, learn sample, source rows and stream.json."""
     t0 = time.time()
-    dl = a.download or os.path.join(a.data, "download", "laion")
-    nq = suite["nq"]
-    t = S.types_for(suite, name)
-    ks = sorted(set(t["exact"]["k"]) | set(t["approx"]["k"]) | {100})
-    shares = sorted(t["threshold"]["shares"])
-    fk = sorted(set(suite["filtered"]["exact"]["k"]) | set(suite["filtered"]["approx"]["k"]) | {100})
-    fshares = sorted(suite["filtered"]["threshold"]["shares"])
-    filters = [f for f in suite["filters"] if f != "none"]
-    for f in filters:
-        if S.FILTERS[f]["kind"] != "random":
-            sys.exit(f"the scale prep makes random visible sets only, not {f}")
-
-    # part sizes, from the headers
-    counts, d = [], None
-    for i in range(parts):
-        shape, _ = npy_header(LAION_URL.format(kind="img", part=i))
-        counts.append(shape[0])
-        d = shape[1]
-    take = {s: [int(round(DATASETS[s]["fraction"] * c)) for c in counts] for s in sizes}
-    N = {s: sum(take[s]) for s in sizes}
-    log(f"population of {parts} parts ({sum(counts)} rows, {d} dimensions); sizes {N}")
-
-    # queries and learn sample: text embeddings of part 0, then (the suite's `queries` and `learn`, when they name
-    # images) image embeddings of a part outside the population, in distribution; queries and learn rows are disjoint
-    qs = suite.get("queries", dict(text=nq, image=0))
-    ls = suite.get("learn", dict(text=LEARN, image=0))
-    assert qs["text"] + qs["image"] == nq, (qs, nq)
-    tf = download(LAION_URL.format(kind="text", part=0), os.path.join(dl, "text_emb_0.npy"))
-    T = np.load(tf, mmap_mode="r")
-    rng = np.random.default_rng(SEED)
-    pick = rng.permutation(T.shape[0])[:qs["text"] + ls["text"]]
-    qids = [np.sort(pick[:qs["text"]])]
-    Q = [np.asarray(T[qids[0]], dtype=np.float64)]
-    L = [np.asarray(T[np.sort(pick[qs["text"]:])], dtype=np.float32)]
-    del T
-    os.remove(tf)
-    if qs["image"] or ls["image"]:
-        ip = qs["image_part"]
-        if ip < parts:
-            sys.exit(f"the image queries' part {ip} is inside the population of {parts} parts")
-        imf = download(LAION_URL.format(kind="img", part=ip), os.path.join(dl, f"img_emb_{ip}.npy"))
-        I = np.load(imf, mmap_mode="r")
-        pick = np.random.default_rng(SEED + 1).permutation(I.shape[0])[:qs["image"] + ls["image"]]
-        qids.append(np.sort(pick[:qs["image"]]))
-        Q.append(np.asarray(I[qids[1]], dtype=np.float64))
-        L.append(np.asarray(I[np.sort(pick[qs["image"]:])], dtype=np.float32))
-        del I
-        os.remove(imf)
-    Q = np.concatenate(Q)
-    Q /= np.linalg.norm(Q, axis=1, keepdims=True)
-    L = np.concatenate(L)
-    L /= np.linalg.norm(L, axis=1, keepdims=True)
-    query_kinds = ["text"] * qs["text"] + ["image"] * qs["image"]
-    qsrc = dict(text=dict(file="text_emb_0.npy", rows=qids[0].tolist()))
-    if qs["image"]:
-        qsrc["image"] = dict(file=f"img_emb_{qs['image_part']}.npy", rows=qids[1].tolist())
-    Q32 = Q.astype(np.float32)
-
-    outs, tops, vis, ftops, offs = {}, {}, {}, {}, {}
+    N, d = src.N, src.d
+    Q, qids, kinds, qsrc, L, learn = src.queries()
+    outs, rows, offs = {}, {}, {}
+    prefix = DATASETS[sizes[0]]["source"] == "deep1b"
     for s in sizes:
         out = prep_dir(a.data, s)
         os.makedirs(out, exist_ok=True)
         np.save(os.path.join(out, "queries.npy"), Q)
-        np.save(os.path.join(out, "query_ids.npy"), np.concatenate(qids))
-        np.save(os.path.join(out, "learn.npy"), L)
+        np.save(os.path.join(out, "query_ids.npy"), qids)
+        if L is not None:
+            np.save(os.path.join(out, "learn.npy"), L)
         outs[s] = np.lib.format.open_memmap(os.path.join(out, "corpus16.npy.part"), mode="w+", dtype=np.float16,
                                             shape=(N[s], d))
-        tops[s] = TopK(nq, max(max(ks) + 1, max([round(x * N[s]) for x in shares], default=0) + 1))
-        vis[s] = {}
-        ftops[s] = {}
-        for f in filters:
-            r = np.random.default_rng(SEED + zlib.crc32(f"{f}/{s}".encode()))
-            ids = np.sort(r.choice(N[s], round(S.FILTERS[f]["share"] * N[s]), replace=False)).astype(np.int32)
-            np.save(os.path.join(out, f"vis_{f}.npy"), ids)
-            m = np.zeros(N[s], bool)
-            m[ids] = True
-            vis[s][f] = m
-            ftops[s][f] = TopK(nq, max(max(fk) + 1, max([round(x * len(ids)) for x in fshares], default=0) + 1))
+        rows[s] = None if prefix else np.empty(N[s], np.int64)
         offs[s] = 0
-    del L
-
-    big = sizes[0]
-    for i in range(parts):
-        tp = time.time()
-        pf = download(LAION_URL.format(kind="img", part=i), os.path.join(dl, f"img_emb_{i}.npy"))
-        A = np.load(pf, mmap_mode="r")
-        assert A.shape == (counts[i], d), (A.shape, counts[i])
-        perm = np.random.default_rng(SEED + i).permutation(counts[i])
-        rows = np.sort(perm[:take[big][i]])  # the largest size's rows of this part; the others are subsets
-        rank = np.empty(counts[i], np.int64)  # a row's place in the permutation: kept by a size iff below its take
-        rank[perm] = np.arange(counts[i])
-        for b0 in range(0, len(rows), BLOCK):
-            r = rows[b0:b0 + BLOCK]
-            X = np.asarray(A[r], dtype=np.float32)
-            X /= np.maximum(np.linalg.norm(X, axis=1, keepdims=True), 1e-12)
-            X16 = X.astype(np.float16)
-            sims = Q32 @ X16.astype(np.float32).T  # nq x m, on the stored f16 values
-            for s in sizes:
-                keep = rank[r] < take[s][i]
-                n = int(keep.sum())
-                if n == 0:
-                    continue
-                g = offs[s] + np.arange(n)
-                outs[s][offs[s]:offs[s] + n] = X16[keep]
-                sk = sims[:, keep]
-                tops[s].add(sk, g)
-                for f in filters:
-                    m = vis[s][f][g]
-                    ftops[s][f].add(sk[:, m], g[m])
-                offs[s] += n
-        del A
-        os.remove(pf)
-        log(f"part {i}: {counts[i]} rows, {len(rows)} kept for {big}, in {time.time() - tp:.0f} s")
-
+    dev, zero = 0.0, 0
+    for A, keep, src_rows in src.blocks():
+        X = np.array(A, dtype=np.float32)  # a copy: the source's block may be read-only
+        nrm = np.linalg.norm(X, axis=1, keepdims=True)
+        dev = max(dev, float(np.abs(nrm - 1).max()))
+        zero += int((nrm == 0).sum())
+        X /= np.maximum(nrm, 1e-12)
+        X16 = X.astype(np.float16)
+        for s in sizes:
+            k = keep[s]
+            n = int(k.sum())
+            if n == 0:
+                continue
+            outs[s][offs[s]:offs[s] + n] = X16[k]
+            if rows[s] is not None:
+                rows[s][offs[s]:offs[s] + n] = src_rows[k]
+            offs[s] += n
     for s in sizes:
         assert offs[s] == N[s], (s, offs[s], N[s])
         out = prep_dir(a.data, s)
         outs[s].flush()
         del outs[s]
         os.replace(os.path.join(out, "corpus16.npy.part"), os.path.join(out, "corpus16.npy"))
+        if rows[s] is not None:
+            np.save(os.path.join(out, "source_rows.npy"), rows[s])
+        ds = DATASETS[s]
+        info = dict(name=s, N=N[s], d=d, nq=len(Q), query_kinds=kinds, query_source=qsrc, source=ds["source"],
+                    ood=ds["ood"], scale=True, truth_queries=list(range(len(Q))), norm_dev=dev, zero_rows=zero,
+                    **({"learn": learn} if learn else {}), **src.meta(s))
+        with open(os.path.join(out, "stream.json"), "w") as fo:
+            json.dump(info, fo, indent=1)
+        log(f"{s}: N {N[s]}, streamed")
+    log(f"population streamed in {time.time() - t0:.0f} s; the source's rows were within {dev:.2g} of unit length "
+        f"({zero} zero rows)")
 
-        def finish(top, n, kk, sh, suffix):
-            sv, iv = top.sorted()
-            np.save(os.path.join(out, f"order{suffix}.npy"), iv[:, :100].astype(np.int32))
-            np.save(os.path.join(out, f"knn_thr{suffix}.npy"), np.stack([mid(sv, k) for k in kk], 1).astype(np.float64))
-            np.save(os.path.join(out, f"thresholds{suffix}.npy"),
-                    np.stack([mid(sv, round(x * n)) for x in sh], 1).astype(np.float64).reshape(len(sv), len(sh)))
 
-        finish(tops[s], N[s], ks, shares, "")
-        fm = {}
-        for f in filters:
-            nv = int(vis[s][f].sum())
-            finish(ftops[s][f], nv, fk, fshares, f"_{f}")
-            fm[f] = dict(kind="random", share=S.FILTERS[f]["share"], n=nv, k=fk, shares=fshares)
-        meta = dict(name=s, N=N[s], d=d, nq=nq, query_kinds=query_kinds, query_source=qsrc,
-                    learn=dict(text=ls["text"], image=ls["image"]), k=ks, shares=shares, filters=fm,
-                    source="laion-scale", ood=True, scale=True, truth_queries=list(range(nq)), order_depth=100,
-                    parts=parts, fraction=DATASETS[s]["fraction"],
-                    truth="streaming top-K per query in f32 over the stored f16 vectors; thresholds are midpoints")
-        with open(os.path.join(out, "meta.json"), "w") as fo:
-            json.dump(meta, fo, indent=1)
-        log(f"{s}: N {N[s]}, prepared")
-    log(f"population prepared in {time.time() - t0:.0f} s")
+def prep(suite, name, a):
+    sizes = population(suite, name, getattr(a, "datasets", "") and a.datasets.split(","))
+    outs = [prep_dir(a.data, s) for s in sizes]
+    if not all(streamed(o) for o in outs):
+        src = SOURCES[DATASETS[name]["source"]](suite, sizes, a)
+        stream(src, sizes, a)
+    for s, out in zip(sizes, outs):
+        p = os.path.join(out, "stream.json")
+        info = json.load(open(p if os.path.exists(p) else os.path.join(out, "meta.json")))
+        info = {k: v for k, v in info.items() if k not in ("k", "shares", "filters", "order_depth", "truth", "counts")}
+        scale_truth.prepare(out, S.truth_needs(suite, s), info)
     add_counts(suite, sizes, a)
