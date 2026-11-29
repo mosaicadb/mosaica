@@ -8,7 +8,9 @@
 # size's rows normalised in f32 and stored as f16 only (corpus16.npy; nothing stores f32 at scale), with the queries
 # (f64 unit vectors, queries.npy; query_ids.npy their rows in the source's query file), a learn sample where the
 # source has one (LAION), the source rows of each size's rows (source_rows.npy, where a size is not a prefix) and
-# stream.json: the size, the query kinds and sources, and the largest |norm - 1| of the source's rows as read.
+# stream.json: the size, the query kinds and sources, the largest |norm - 1| of the source's rows as read, and the
+# number of rows holding NaN or infinite values (any stops the prep). A size streamed already is kept only if it was
+# made with the queries and learn sample the suite asks for (`streamed`).
 #
 # LAION: a population is the first P parts. For every size with fraction f the rows perm_i[:round(f n_i)] of a
 # permutation seeded by the part are kept (sorted), so the sizes are nested and stratified by part. Queries: nq text
@@ -26,8 +28,7 @@
 #
 # A suite whose threshold type names `counts` (answer sizes in rows, the same at every size) also gets, per size,
 # thresholds_counts.npy: the midpoint between the m-th and (m+1)-th similarity for each count m (NaN where m >= N),
-# from a second streaming pass over the stored corpus with the same products (`add_counts`), also on a population
-# prepared before.
+# from the truth's two passes over the stored corpus (`add_counts`), also on a population prepared before.
 import json
 import os
 import sys
@@ -38,46 +39,15 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import prep_dir  # noqa: E402
 from datasets import DATASETS  # noqa: E402
-from scale_sources import BLOCK, SOURCES, log, population  # noqa: E402
+from scale_sources import SOURCES, log, population  # noqa: E402
 import scale_truth  # noqa: E402
 import suites as S  # noqa: E402
 
 
-class TopK:
-    """Per query, the running top K of (similarity, id)."""
-
-    def __init__(self, nq, K):
-        self.K = K
-        self.s = np.full((nq, 0), -np.inf, np.float32)
-        self.i = np.zeros((nq, 0), np.int64)
-
-    def add(self, sims, ids):
-        """sims: nq x m similarities of the rows with global ids `ids` (m)."""
-        if sims.shape[1] == 0:
-            return
-        s = np.concatenate([self.s, sims], axis=1)
-        i = np.concatenate([self.i, np.broadcast_to(ids, sims.shape)], axis=1)
-        if s.shape[1] > self.K:
-            top = np.argpartition(-s, self.K - 1, axis=1)[:, :self.K]
-            s = np.take_along_axis(s, top, 1)
-            i = np.take_along_axis(i, top, 1)
-        self.s, self.i = s, i
-
-    def sorted(self):
-        o = np.argsort(-self.s, axis=1, kind="stable")
-        return np.take_along_axis(self.s, o, 1), np.take_along_axis(self.i, o, 1)
-
-
-def mid(sv, c):
-    """Per row of sv (similarities sorted best first), the midpoint between the c-th and (c+1)-th; -inf where c is 0 or
-    not below sv's width."""
-    return (sv[:, c - 1] + sv[:, c]) / 2 if 0 < c < sv.shape[1] else np.full(len(sv), -np.inf)
-
-
 def add_counts(suite, sizes, a):
-    """thresholds_counts.npy for every size whose meta.json does not list the suite's threshold counts yet: the stored
-    corpus streamed once with the prepared queries (the prep's own f32 products of the f16 vectors), keeping each
-    query's top max(counts) + 1. Checks the unfiltered share thresholds the pass can also give against thresholds.npy."""
+    """thresholds_counts.npy for every size whose meta.json does not list the suite's threshold counts yet, from the
+    truth's two passes over the stored corpus (scale_truth.py) with the prepared queries. Checks the unfiltered share
+    thresholds the same passes give against thresholds.npy."""
     counts = sorted(suite["types"]["threshold"].get("counts", []))
     if not counts:
         return
@@ -89,30 +59,48 @@ def add_counts(suite, sizes, a):
             continue
         t0 = time.time()
         N = meta["N"]
-        Q32 = np.load(os.path.join(out, "queries.npy")).astype(np.float32)
+        Q = np.load(os.path.join(out, "queries.npy"))
         X = np.load(os.path.join(out, "corpus16.npy"), mmap_mode="r")
-        top = TopK(len(Q32), min(max(counts) + 1, N))
-        for b0 in range(0, N, 4 * BLOCK):
-            top.add(Q32 @ np.asarray(X[b0:b0 + 4 * BLOCK], dtype=np.float32).T, np.arange(b0, min(b0 + 4 * BLOCK, N)))
-        sv, _ = top.sorted()
-        T = np.stack([mid(sv, m) if m < N else np.full(len(sv), np.nan) for m in counts], 1).astype(np.float64)
+        shares = [round(x * N) for x in meta["shares"]]
+        st = scale_truth.Set("none", None, N, [], counts + shares, len(Q))
+        _, _, thr = scale_truth.truth(X, Q, [st])["none"]
+        T = thr[:, :len(counts)].copy()
+        T[:, [m >= N for m in counts]] = np.nan  # a count the corpus does not exceed is not applicable
         np.save(os.path.join(out, "thresholds_counts.npy"), T)
         old = np.load(os.path.join(out, "thresholds.npy"))
-        chk = [(x, float(np.abs(mid(sv, round(x * N)) - old[:, j]).max())) for j, x in enumerate(meta["shares"])
-               if round(x * N) < sv.shape[1]]
+        chk = [(x, float(np.abs(thr[:, len(counts) + j] - old[:, j]).max())) for j, x in enumerate(meta["shares"])]
         meta["counts"] = counts
         with open(os.path.join(out, "meta.json"), "w") as fo:
             json.dump(meta, fo, indent=1)
         log(f"{s}: thresholds at counts {counts} in {time.time() - t0:.0f} s (n/a where m >= N {N}); the share "
-            f"thresholds this pass also gives differ from thresholds.npy by at most "
+            f"thresholds the same passes give differ from thresholds.npy by at most "
             + ", ".join(f"{d:.2g} ({x:g})" for x, d in chk))
 
 
+def recorded_spec(info):
+    """The query and learn spec a prepared size was made with (stream.json, or meta.json of a size prepared before
+    stream.json existed), in the form of the sources' query_spec."""
+    kinds = {}
+    for k in info["query_kinds"]:
+        kinds[k] = kinds.get(k, 0) + 1
+    img = info.get("query_source", {}).get("image")
+    part = int(img["file"].rsplit("_", 1)[1].split(".")[0]) if img else None
+    return dict(kinds=kinds, image_part=part, learn=info.get("learn"))
 
 
-def streamed(out):
-    return os.path.exists(os.path.join(out, "corpus16.npy")) and (
-        os.path.exists(os.path.join(out, "stream.json")) or os.path.exists(os.path.join(out, "meta.json")))
+def streamed(out, spec):
+    """Whether the size in `out` is streamed already, with the queries and learn sample `spec` asks for; one made with
+    others stops the prep rather than being kept or overwritten."""
+    if not os.path.exists(os.path.join(out, "corpus16.npy")):
+        return False
+    p = next((os.path.join(out, f) for f in ("stream.json", "meta.json") if os.path.exists(os.path.join(out, f))), None)
+    if p is None:
+        return False
+    have = recorded_spec(json.load(open(p)))
+    if have != spec:
+        sys.exit(f"{out} was prepared with queries {have}; this suite asks for {spec}. Prepare it under another data "
+                 f"directory, or remove it first")
+    return True
 
 
 def stream(src, sizes, a):
@@ -133,11 +121,14 @@ def stream(src, sizes, a):
                                             shape=(N[s], d))
         rows[s] = None if prefix else np.empty(N[s], np.int64)
         offs[s] = 0
-    dev, zero = 0.0, 0
+    dev, zero, bad = 0.0, 0, 0
     for A, keep, src_rows in src.blocks():
         X = np.array(A, dtype=np.float32)  # a copy: the source's block may be read-only
+        fin = np.isfinite(X).all(axis=1)
+        bad += int((~fin).sum())
         nrm = np.linalg.norm(X, axis=1, keepdims=True)
-        dev = max(dev, float(np.abs(nrm - 1).max()))
+        if fin.any():
+            dev = max(dev, float(np.abs(nrm[fin] - 1).max()))
         zero += int((nrm == 0).sum())
         X /= np.maximum(nrm, 1e-12)
         X16 = X.astype(np.float16)
@@ -155,16 +146,20 @@ def stream(src, sizes, a):
         out = prep_dir(a.data, s)
         outs[s].flush()
         del outs[s]
-        os.replace(os.path.join(out, "corpus16.npy.part"), os.path.join(out, "corpus16.npy"))
-        if rows[s] is not None:
-            np.save(os.path.join(out, "source_rows.npy"), rows[s])
         ds = DATASETS[s]
         info = dict(name=s, N=N[s], d=d, nq=len(Q), query_kinds=kinds, query_source=qsrc, source=ds["source"],
                     ood=ds["ood"], scale=True, truth_queries=list(range(len(Q))), norm_dev=dev, zero_rows=zero,
-                    **({"learn": learn} if learn else {}), **src.meta(s))
+                    nonfinite_rows=bad, **({"learn": learn} if learn else {}), **src.meta(s))
         with open(os.path.join(out, "stream.json"), "w") as fo:
             json.dump(info, fo, indent=1)
+        if bad:  # the corpus is left as corpus16.npy.part, so the size does not count as streamed
+            continue
+        os.replace(os.path.join(out, "corpus16.npy.part"), os.path.join(out, "corpus16.npy"))
+        if rows[s] is not None:
+            np.save(os.path.join(out, "source_rows.npy"), rows[s])
         log(f"{s}: N {N[s]}, streamed")
+    if bad:
+        sys.exit(f"the source holds {bad} rows with NaN or infinite values; nothing was kept as streamed")
     log(f"population streamed in {time.time() - t0:.0f} s; the source's rows were within {dev:.2g} of unit length "
         f"({zero} zero rows)")
 
@@ -172,9 +167,10 @@ def stream(src, sizes, a):
 def prep(suite, name, a):
     sizes = population(suite, name, getattr(a, "datasets", "") and a.datasets.split(","))
     outs = [prep_dir(a.data, s) for s in sizes]
-    if not all(streamed(o) for o in outs):
-        src = SOURCES[DATASETS[name]["source"]](suite, sizes, a)
-        stream(src, sizes, a)
+    cls = SOURCES[DATASETS[name]["source"]]
+    spec = cls.query_spec(suite)
+    if not all([streamed(o, spec) for o in outs]):
+        stream(cls(suite, sizes, a), sizes, a)
     for s, out in zip(sizes, outs):
         p = os.path.join(out, "stream.json")
         info = json.load(open(p if os.path.exists(p) else os.path.join(out, "meta.json")))

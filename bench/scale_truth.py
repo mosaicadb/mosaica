@@ -72,13 +72,15 @@ def rank_bins(H, ranks):
 
 
 class Set:
-    """What one visible set (or the whole corpus) needs: its ids, ks and shares, and the passes' state."""
+    """What one visible set (or the whole corpus) needs: its ids, ks and threshold counts, and the passes' state."""
 
-    def __init__(self, name, vis, n, ks, shares, nq):
+    def __init__(self, name, vis, n, ks, counts, nq):
+        """ks: the k-NN boundaries wanted (with them the order to depth min(100, n)); counts: the threshold answer
+        sizes, in rows."""
         self.name, self.vis, self.n = name, vis, n
-        self.ks, self.shares = ks, shares
-        self.R = min(max(ks) + 1, n)  # rows in the top list
-        self.counts = [round(x * n) for x in shares]
+        self.ks, self.counts = ks, counts
+        self.R = min(max(ks, default=0) + 1, n)  # rows in the top list
+        self.depth = min(DEPTH, n) if ks else 0
         self.H = np.zeros(nq * NB, np.int64)
         self.buf, self.nbuf = [], 0
 
@@ -120,22 +122,22 @@ class Set:
             self.inb[c][1].append(S[qi, ci])
 
     def finish(self, nq):
-        """order (nq x min(100, n)), knn_thr (nq x len(ks)), thresholds (nq x len(shares)), f64."""
+        """order (nq x depth), knn_thr (nq x len(ks)), thresholds (nq x len(counts)), f64."""
         q, ids, s = (np.concatenate(x) for x in self.top)
         o = np.lexsort((ids, -s.astype(np.float64), q))  # by query, then similarity down, then id
         q, ids, s = q[o], ids[o], s[o].astype(np.float64)
         starts = np.searchsorted(q, np.arange(nq + 1))
-        depth = min(DEPTH, self.n)
+        depth = self.depth
         order = np.empty((nq, depth), np.int32)
         knn = np.empty((nq, len(self.ks)))
-        thr = np.empty((nq, len(self.shares)))
+        thr = np.empty((nq, len(self.counts)))
         tops = []
         for j in range(nq):
             sv = s[starts[j]:starts[j + 1]]
             if len(sv) < self.R:
                 sys.exit(f"{self.name}: query {j} has {len(sv)} rows above its top-list floor, fewer than {self.R}")
             order[j] = ids[starts[j]:starts[j] + depth]
-            knn[j] = [mid(sv, k, self.n) for k in self.ks]
+            knn[j] = [P.midpoint(sv, k, self.n) for k in self.ks]
             tops.append(sv)
         inb = {}
         for c in self.br:
@@ -152,20 +154,10 @@ class Set:
                     if not (1 <= i and i + 1 <= len(sv)):
                         sys.exit(f"{self.name}: query {j}, rank {c}: {self.above[c][j]} rows above the bracket and "
                                  f"{len(sv)} inside it")
-                    thr[j, t] = (sv[i - 1] + sv[i]) / 2
+                    thr[j, t] = P.midpoint(sv, i, len(sv))
                 else:
-                    thr[j, t] = mid(tops[j], c, self.n)
+                    thr[j, t] = P.midpoint(tops[j], c, self.n)
         return order, knn, thr
-
-
-def mid(sv, c, n):
-    """The midpoint between the c-th and (c+1)-th of sv (sorted down); +inf where c is 0 (nothing answers), -inf
-    where c is not below n (everything answers), as prep.truth_rows."""
-    if c <= 0:
-        return np.inf
-    if c >= n:
-        return -np.inf
-    return (sv[c - 1] + sv[c]) / 2
 
 
 def truth(X, Q, sets, block=BLOCK):
@@ -197,25 +189,14 @@ def truth(X, Q, sets, block=BLOCK):
     return out
 
 
-def needs_met(meta, needs):
-    if not meta or "k" not in meta:
-        return False
-    if not (set(needs["k"]) <= set(meta["k"]) and set(needs["shares"]) <= set(meta["shares"])):
-        return False
-    for f, sp in needs["filters"].items():
-        m = meta["filters"].get(f)
-        if not m or not (set(sp["k"]) <= set(m["k"]) and set(sp["shares"]) <= set(m["shares"])):
-            return False
-    return True
-
-
 def prepare(out, needs, info, block=BLOCK):
     """The visible sets and the truth of the prepared corpus in `out` (corpus16.npy, queries.npy), for the needs of
     suites.truth_needs; `info` is the stream's record (stream.json), to which meta.json adds the truth. A visible set
-    already on file with the same kind and share is kept. Returns meta."""
+    already on file and made to the same spec (prep.same_spec) is kept. Returns meta."""
     mpath = os.path.join(out, "meta.json")
     meta = json.load(open(mpath)) if os.path.exists(mpath) else None
-    if needs_met(meta, needs):
+    todo_main, todo_f = P.todo(meta if meta and "k" in meta else None, needs)
+    if not todo_main and not todo_f:
         return meta
     t0 = time.time()
     X = np.load(os.path.join(out, "corpus16.npy"), mmap_mode="r")
@@ -223,22 +204,22 @@ def prepare(out, needs, info, block=BLOCK):
     N = X.shape[0]
     old = (meta or {}).get("filters", {})
     ks = sorted(set(needs["k"]) | {DEPTH})
-    sets = [Set("none", None, N, ks, sorted(needs["shares"]), len(Q))]
+    shares = sorted(needs["shares"])
+    sets = [Set("none", None, N, ks, [round(x * N) for x in shares], len(Q))]
     fmeta = {}
     for f, sp in needs["filters"].items():
         vpath = os.path.join(out, f"vis_{f}.npy")
         o = old.get(f)
-        if o and os.path.exists(vpath) and o["kind"] == sp["kind"] and o["share"] == sp["share"] \
-                and o.get("centres") == sp.get("centres") and o.get("sample") == sp.get("sample"):
+        if o and os.path.exists(vpath) and P.same_spec(o, sp):
             vis, vinfo = np.load(vpath), o.get("info", {})
         else:
             t1 = time.time()
             vis, vinfo = P.visible_set(f, sp, X, N)
             np.save(vpath, vis)
             log(f"{os.path.basename(out)}: visible set {f}: {len(vis)} ids in {time.time() - t1:.0f} s {vinfo}")
-        fk = sorted(set(sp["k"]) | {DEPTH})
-        sets.append(Set(f, vis.astype(np.int64), len(vis), fk, sorted(sp["shares"]), len(Q)))
-        fmeta[f] = dict(kind=sp["kind"], share=sp["share"], n=int(len(vis)), k=fk, shares=sorted(sp["shares"]),
+        fk, fs = sorted(set(sp["k"]) | {DEPTH}), sorted(sp["shares"])
+        sets.append(Set(f, vis.astype(np.int64), len(vis), fk, [round(x * len(vis)) for x in fs], len(Q)))
+        fmeta[f] = dict(kind=sp["kind"], share=sp["share"], n=int(len(vis)), k=fk, shares=fs,
                         info=vinfo, **{x: sp[x] for x in ("centres", "sample") if x in sp})
     res = truth(X, Q, sets, block)
     for st in sets:
@@ -247,7 +228,7 @@ def prepare(out, needs, info, block=BLOCK):
         np.save(os.path.join(out, f"order{sfx}.npy"), order)
         np.save(os.path.join(out, f"knn_thr{sfx}.npy"), knn)
         np.save(os.path.join(out, f"thresholds{sfx}.npy"), thr)
-    meta = dict(info, k=ks, shares=sorted(needs["shares"]), filters=fmeta, order_depth=DEPTH,
+    meta = dict(info, k=ks, shares=shares, filters=fmeta, order_depth=DEPTH,
                 truth="two streaming passes in f32 over the stored f16 vectors (bin counts, then the rows in each "
                       "rank's bin); thresholds and k-NN boundaries are midpoints")
     with open(mpath + ".part", "w") as fo:

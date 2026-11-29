@@ -189,16 +189,47 @@ def similarities(X, Q):
     return S
 
 
+def midpoint(sv, c, n):
+    """The threshold that c of n rows answer: the midpoint between the c-th and (c+1)-th of the similarities sv, sorted
+    best first along the last axis (one query's, or a row per query); +inf where c is 0 (nothing answers) and -inf
+    where c is not below n (everything answers)."""
+    if c <= 0 or c >= n:
+        v = np.inf if c <= 0 else -np.inf
+        return v if np.ndim(sv) == 1 else np.full(len(sv), v)
+    return (sv[..., c - 1] + sv[..., c]) / 2
+
+
 def truth_rows(s, ids, ks, counts):
-    """For one query's similarities s over the ids (None: all rows): ids best first to the depth needed, the k-NN
-    midpoints for ks and the threshold midpoints for the answer counts."""
+    """For one query's similarities s over the ids (None: all rows): ids best first to the depth needed (every row
+    where that is all of them), the k-NN midpoints for ks and the threshold midpoints for the answer counts."""
     n = len(s)
-    depth = min(n - 1, max([k + 1 for k in ks] + [c + 1 for c in counts]))
-    top = np.argpartition(-s, depth)[:depth + 1]
+    depth = min(n, max([k + 1 for k in ks] + [c + 1 for c in counts]))
+    top = np.argsort(-s, kind="stable") if depth >= n - 1 else np.argpartition(-s, depth)[:depth + 1]
     top = top[np.argsort(-s[top], kind="stable")]
-    mid = lambda k: (s[top[k - 1]] + s[top[k]]) / 2 if 0 < k < n else (np.inf if k == 0 else -np.inf)
+    st = s[top]
     order = top[:depth] if ids is None else ids[top[:depth]]
-    return order.astype(np.int32), [mid(k) for k in ks], [mid(c) for c in counts]
+    return order.astype(np.int32), [midpoint(st, k, n) for k in ks], [midpoint(st, c, n) for c in counts]
+
+
+SPEC = ("kind", "share", "centres", "sample")  # what makes a visible set; k and shares are what its truth covers
+
+
+def same_spec(have, want):
+    """Whether a prepared visible set (meta.json's record) is the one the spec asks for."""
+    return all(have.get(x) == want.get(x) for x in SPEC)
+
+
+def todo(meta, needs):
+    """What a prep must (re)compute for suites.truth_needs: whether the unfiltered truth lacks a k or share, and the
+    filters whose set is missing, was made to another spec, or lacks a k or share."""
+    if not meta:
+        return True, dict(needs["filters"])
+    todo_main = not (set(needs["k"]) <= set(meta["k"]) and set(needs["shares"]) <= set(meta["shares"]))
+    todo_f = {f: sp for f, sp in needs["filters"].items()
+              if f not in meta["filters"] or not same_spec(meta["filters"][f], sp)
+              or not (set(sp["k"]) <= set(meta["filters"][f]["k"])
+                      and set(sp["shares"]) <= set(meta["filters"][f]["shares"]))}
+    return todo_main, todo_f
 
 
 def spherical_kmeans(X, k, rng, iters=15, sample=100_000):
@@ -258,10 +289,7 @@ def prep(suite, name, a):
         log(f"{name}: corpus and queries in {time.time() - t0:.0f} s")
     # what is already there and covers the needs is kept
     have_k, have_s = set(meta["k"]), set(meta["shares"])
-    todo_main = not (set(needs["k"]) <= have_k and set(needs["shares"]) <= have_s)
-    todo_f = {f: sp for f, sp in needs["filters"].items()
-              if f not in meta["filters"] or not (set(sp["k"]) <= set(meta["filters"][f]["k"])
-                                                  and set(sp["shares"]) <= set(meta["filters"][f]["shares"]))}
+    todo_main, todo_f = todo(meta, needs)
     if not todo_main and not todo_f:
         log(f"{name}: prepared already")
         return
@@ -283,8 +311,10 @@ def prep(suite, name, a):
         log(f"{name}: truth to depth {res[0][0].shape[0]} (k {ks}, shares {shares})")
     for f, sp in todo_f.items():
         old = meta["filters"].get(f)
+        if old and not same_spec(old, sp):
+            old = None  # another set under this name: neither it nor its truth is kept
         vpath = os.path.join(out, f"vis_{f}.npy")
-        if old and os.path.exists(vpath) and old["kind"] == sp["kind"] and old["share"] == sp["share"]:
+        if old and os.path.exists(vpath):
             vis = np.load(vpath)
             info = old.get("info", {})
         else:

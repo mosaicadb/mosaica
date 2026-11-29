@@ -309,7 +309,10 @@ written as f16 (`corpus16.npy`; no f32 copy at scale), and the part is deleted. 
 streaming passes over each size's stored corpus (`scale_truth.py`, described under the scale evaluation below), so
 `order.npy` (the top 100), the k-NN boundaries and the thresholds are exact up to f32 rounding, computed without an
 N x nq matrix (the f64 prep would need 80 GB at 100M). Sets prepared before 2026-11-29 got the same truth from one
-pass that kept a running top K per query; the two agree up to the order of tied items. No answer dumps and no check
+pass that kept a running top K per query; the two agree up to the order of tied items, and their k-NN boundaries and
+thresholds differ by up to 3e-7 (the products' summation order; within the allowance below). The visible sets are now
+made by `prep.visible_set` and seeded as prep.py seeds them, so a fresh prep of `results/scale-test`'s sets
+(`laion-s200k`, `-500k`, `-1m`) would draw other `random-1` rows than those results used. No answer dumps and no check
 stage: exact k-NN is compared with the streaming truth, the threshold answer sizes are recorded, and approximate k-NN
 gets its recall.
 
@@ -488,8 +491,9 @@ the profiled times (by up to 2 times on text queries), so the phase shares are a
 With a fixed share of the corpus the threshold is the same quantile at every N, so the answer, and its work, grows
 linearly. `scale-size-count` asks LIMINAL (default fit, reopened index, the same protocol) for 1,000, 25,000, 50,000,
 100,000 and 500,000 rows at every size: each query's threshold is the midpoint between its m-th and (m+1)-th
-similarity, from `prep_scale.add_counts` (a second streaming pass over the stored corpus with the prep's own products,
-written to `thresholds_counts.npy`; it reproduces `thresholds.npy` at the shares to 2.4e-7). A count the corpus does
+similarity, from `prep_scale.add_counts` (at the time a second streaming pass over the stored corpus with the prep's
+own products, now the truth's two passes; written to `thresholds_counts.npy`; it reproduced `thresholds.npy` at the
+shares to 2.4e-7). A count the corpus does
 not exceed (500,000 at 0.48M) is not applicable and not run. The answers have the size asked for (the median over
 queries exactly; single queries up to a tenth either way where exact-duplicate vectors tie at the threshold).
 `results/scale-size-count/` holds `scale_size_count.png` and `REPORT.md`, with the fixed-share lines for comparison.
@@ -551,7 +555,8 @@ list) and, for each deeper rank, the similarities in that rank's bin and its nei
 above them. The second pass counts for itself, so the two passes' products need not agree bit for bit; a rank that
 falls outside what was kept stops the prep. The memory is the counts (105 MB per set at 200 queries) and a few bins'
 rows per query; the time is two matrix products of the corpus with the queries, plus a bin index and a few
-comparisons per similarity and visible set.
+comparisons per similarity and visible set. The order holds min(100, n) ids, n the rows visible; prep.py's held n - 1 where the depth
+it needed reached n, one short of the exact answer for k >= n, and now holds n too (every reader takes a prefix).
 
 **Checks** (`check_scale_prep.py DATASET [--f64] [--gt] [--nested LARGER]`): `--f64` computes the f64 truth over the
 same stored vectors as `prep.py` does (`prep.similarities`, `prep.truth_rows`; nq x N x 8 bytes of memory) and
@@ -607,6 +612,14 @@ connections):
 The corpora on disk: LAION 20.4 + 51.0 GB, Deep1B 3.8 / 9.6 / 19.2 / 38.4 GB (192 GB at 1B), MS MARCO 41 + 102 GB.
 The truth at 50M should take 10 to 30 minutes a dataset from the rates above; at 1B with 1,000 queries the two
 passes would take about 10 hours single-threaded outside the products.
+
+**Owed before 1B** (in the plan, not done):
+
+- the truth's passes split across processes (single-threaded outside the products, they would take about 10 hours);
+- memory that grows with N in the visible sets: the permutation behind a random set and the k-means labels of every
+  row (8 and 4 bytes a row, 8 and 4 GB at 1B);
+- nested sizes each store their own full corpus (the 20M to 200M prefixes of Deep1B are 71 GB together, the 1B
+  corpus 192 GB more).
 
 ## The filter ladders (`filter-ladder`, `filter-ladder-10m`)
 

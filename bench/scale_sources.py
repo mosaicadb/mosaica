@@ -14,6 +14,7 @@
 # Each source gives the population's sizes (N), the dimension, the queries (f64 unit vectors, their kinds and where
 # they came from), an optional learn sample, and blocks of raw rows in output order with, per size, which rows it
 # keeps. prep_scale.stream normalises and writes them.
+import ast
 import gzip
 import json
 import os
@@ -30,6 +31,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from datasets import DATASETS, DEEP_URL, LAION_URL, MSMARCO_URL  # noqa: E402
+import prep as P  # noqa: E402
 
 SEED = 20261117  # prep_scale's: LAION's per-part permutations depend on it
 BLOCK = 65536
@@ -39,14 +41,31 @@ def log(*a):
     print(f"[prep-scale {time.strftime('%H:%M:%S')}]", *a, flush=True)
 
 
-def npy_header(url):
-    """Shape of a remote .npy file and the byte offset of its data, from its first 256 bytes (a range request)."""
-    r = subprocess.run(["curl", "-sSfL", "-r", "0-255", url], capture_output=True, check=True)
-    b = r.stdout
+class NoRange(Exception):
+    """The server answered a range request with something other than that range (206): it ignored the Range."""
+
+
+def get_range(url, a, b, timeout=120):
+    """Bytes a to b - 1 of a remote file, and the address that served them (after redirects). Anything but a 206
+    answer is refused unread, so a server ignoring Range never sends the whole file."""
+    req = urllib.request.Request(url, headers={"Range": f"bytes={a}-{b - 1}"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        if r.status != 206 or not (r.headers.get("Content-Range") or "").startswith(f"bytes {a}-{b - 1}/"):
+            raise NoRange(f"{url}: HTTP {r.status}, Content-Range {r.headers.get('Content-Range')!r} "
+                          f"for bytes {a}-{b - 1}")
+        data = r.read(b - a + 1)
+        return data, r.geturl()
+
+
+def npy_header(url, descr="<f2"):
+    """Shape of a remote .npy file and the byte offset of its data, from its first 256 bytes (a range request). The
+    file must hold `descr` (little-endian f16 by default) in C order."""
+    b, _ = get_range(url, 0, 256)
     hl = int.from_bytes(b[8:10], "little")
-    h = b[10:10 + hl].decode()
-    shape = tuple(int(x) for x in h.split("'shape': (")[1].split(")")[0].split(",") if x.strip())
-    return shape, 10 + hl
+    h = ast.literal_eval(b[10:10 + hl].decode())
+    if h["descr"] != descr or h["fortran_order"]:
+        sys.exit(f"{url} holds {h['descr']} (fortran_order {h['fortran_order']}); expected {descr} in C order")
+    return tuple(h["shape"]), 10 + hl
 
 
 def download(url, path):
@@ -62,37 +81,27 @@ def download(url, path):
 
 class RangeReader:
     """Byte ranges of one remote file, fetched by `workers` threads, `ahead` ranges in flight, returned in order.
-    A redirecting address (Hugging Face's resolve) is resolved once to the address it serves from and resolved again
-    when that one is refused (its signature expires)."""
+    A redirecting address (Hugging Face's resolve) is followed, the address it serves from kept for the next ranges
+    and dropped when it is refused (its signature expires). A range answered with anything but itself is retried."""
 
     def __init__(self, url, workers=8, ahead=16):
         self.url, self.workers, self.ahead = url, workers, ahead
         self.lock = threading.Lock()
         self.served = None
 
-    def _resolve(self):
-        with urllib.request.urlopen(urllib.request.Request(self.url, headers={"Range": "bytes=0-0"}), timeout=60) as r:
-            r.read()
-            return r.geturl()
-
     def _get(self, a, b):
         for attempt in range(8):
             with self.lock:
-                if self.served is None:
-                    try:
-                        self.served = self._resolve()
-                    except (urllib.error.URLError, OSError) as e:
-                        log(f"resolving {self.url}: {e}; retrying")
-                        time.sleep(2 ** min(attempt + 1, 6))
-                        continue
-                u = self.served
+                u = self.served or self.url
             try:
-                req = urllib.request.Request(u, headers={"Range": f"bytes={a}-{b - 1}"})
-                with urllib.request.urlopen(req, timeout=120) as r:
-                    data = r.read()
+                data, served = get_range(u, a, b)
                 if len(data) == b - a:
+                    with self.lock:
+                        self.served = served
                     return data
                 err = f"{len(data)} bytes of {b - a}"
+            except NoRange as e:
+                err = str(e)
             except urllib.error.HTTPError as e:
                 err = f"HTTP {e.code}"
                 if e.code in (401, 403, 410):
@@ -126,11 +135,6 @@ def pick(n, m, seed):
     return np.sort(np.random.default_rng(seed).permutation(n)[:m])
 
 
-def unit_rows(M):
-    M = np.asarray(M, dtype=np.float64)
-    return M / np.linalg.norm(M, axis=1, keepdims=True)
-
-
 class Laion:
     """The LAION scale sets: a population is the first P parts (datasets.py)."""
     name = "laion-scale"
@@ -149,12 +153,22 @@ class Laion:
         self.offsets = np.concatenate([[0], np.cumsum(self.counts)])
         log(f"LAION population of {self.parts} parts ({sum(self.counts)} rows, {self.d} dimensions); sizes {self.N}")
 
+    @staticmethod
+    def query_spec(suite):
+        """The queries and learn sample a suite asks for, as prep_scale.recorded_spec reads them back."""
+        nq = suite["nq"]
+        qs = suite.get("queries", dict(text=nq, image=0))
+        ls = suite.get("learn", dict(text=100_000, image=0))
+        return dict(kinds={k: qs[k] for k in ("text", "image") if qs[k]},
+                    image_part=qs.get("image_part") if qs["image"] else None,
+                    learn=dict(text=ls["text"], image=ls["image"]))
+
     def queries(self):
         """Text embeddings of part 0, then (the suite's `queries` and `learn`, when they name images) image
         embeddings of a part outside the population, in distribution; queries and learn rows are disjoint."""
         nq, dl = self.suite["nq"], self.dl
         qs = self.suite.get("queries", dict(text=nq, image=0))
-        ls = self.suite.get("learn", dict(text=100_000, image=0))
+        ls = self.query_spec(self.suite)["learn"]
         assert qs["text"] + qs["image"] == nq, (qs, nq)
         tf = download(LAION_URL.format(kind="text", part=0), os.path.join(dl, "text_emb_0.npy"))
         T = np.load(tf, mmap_mode="r")
@@ -177,8 +191,7 @@ class Laion:
             L.append(np.asarray(I[np.sort(p[qs["image"]:])], dtype=np.float32))
             del I
             os.remove(imf)
-        Q = np.concatenate(Q)
-        Q /= np.linalg.norm(Q, axis=1, keepdims=True)
+        Q = P.unit(np.concatenate(Q))
         L = np.concatenate(L)
         L /= np.linalg.norm(L, axis=1, keepdims=True)
         kinds = ["text"] * qs["text"] + ["image"] * qs["image"]
@@ -218,12 +231,15 @@ class Deep:
     def __init__(self, suite, sizes, a):
         self.suite, self.sizes, self.a = suite, sizes, a
         self.dl = os.path.join(a.data, "download", "deep1b")
-        h = subprocess.run(["curl", "-sSfL", "-r", "0-7", DEEP_URL.format(file="base.1B.fbin")], capture_output=True,
-                           check=True).stdout
+        h, _ = get_range(DEEP_URL.format(file="base.1B.fbin"), 0, 8)
         self.total, self.d = (int(x) for x in np.frombuffer(h, np.uint32))
         self.N = {s: DATASETS[s]["N"] for s in sizes}
         assert max(self.N.values()) <= self.total, (self.N, self.total)
         log(f"Deep1B: {self.total} rows of {self.d} dimensions; sizes (prefixes) {self.N}")
+
+    @staticmethod
+    def query_spec(suite):
+        return dict(kinds={"query": suite["nq"]}, image_part=None, learn=None)
 
     def queries(self):
         nq = self.suite["nq"]
@@ -235,7 +251,7 @@ class Deep:
         A = np.fromfile(f, np.float32, offset=8).reshape(n, d)
         qids = pick(n, nq, SEED)
         qsrc = dict(query=dict(file="query.public.10K.fbin", rows=qids.tolist()))
-        return unit_rows(A[qids]), qids, ["query"] * nq, qsrc, None, None
+        return P.unit(A[qids]), qids, ["query"] * nq, qsrc, None, None
 
     def blocks(self):
         big = max(self.N.values())
@@ -297,6 +313,10 @@ class MsMarco:
         """File i's blocks size s keeps, sorted."""
         return set(self.perm(i)[:self.take[s][i]].tolist())
 
+    @staticmethod
+    def query_spec(suite):
+        return dict(kinds={"query": suite["nq"]}, image_part=None, learn=None)
+
     def queries(self):
         nq = self.suite["nq"]
         f = os.path.join(self.dl, "queries.jsonl.gz")
@@ -304,7 +324,7 @@ class MsMarco:
             download(MSMARCO_URL.format(path="queries_jsonl/queries.jsonl.gz"), f)
         rows = [json.loads(line) for line in gzip.open(f, "rt")]
         qids = pick(len(rows), nq, SEED)
-        Q = unit_rows([rows[i]["emb"] for i in qids])
+        Q = P.unit([rows[i]["emb"] for i in qids])
         assert Q.shape[1] == self.d, Q.shape
         qsrc = dict(query=dict(file="queries.jsonl.gz", rows=qids.tolist(), ids=[rows[i]["_id"] for i in qids],
                                trec_year=[rows[i]["trec-year"] for i in qids]))
