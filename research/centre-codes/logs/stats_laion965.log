@@ -1,0 +1,14 @@
+00:45:00 laion-9.65m fit: N 9646707 n 512 K 3107 queries 1000 (image 500 )
+00:45:09 rows 65,536 of 9,646,707 (9s)
+00:45:54 rows 1,114,112 of 9,646,707 (54s)
+00:46:29 rows 2,162,688 of 9,646,707 (89s)
+00:47:07 rows 3,211,264 of 9,646,707 (127s)
+00:47:39 rows 4,259,840 of 9,646,707 (158s)
+00:48:58 rows 5,308,416 of 9,646,707 (238s)
+00:49:43 rows 6,356,992 of 9,646,707 (283s)
+00:50:08 rows 7,405,568 of 9,646,707 (307s)
+00:50:31 rows 8,454,144 of 9,646,707 (330s)
+00:50:53 rows 9,502,720 of 9,646,707 (352s)
+00:50:55 top-10 agreement with the suite's ground truth on the test queries: 0.9980
+00:50:55 stored int8 centres against the exact means: max |q.(mq - m)| 5.90e-03
+00:50:55 wrote laion965

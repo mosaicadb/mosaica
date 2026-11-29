@@ -1,0 +1,16 @@
+01:03:24 sift N 997100 d 128 queries 1000
+01:03:57 partition S=250 K=3988 (empty 0) 33s
+01:04:01 partition S=1000 K=997 (empty 0) 4s
+01:04:05 queries 100
+01:04:08 queries 200
+01:04:12 queries 300
+01:04:18 queries 400
+01:04:24 queries 500
+01:04:29 queries 600
+01:04:35 queries 700
+01:04:40 queries 800
+01:04:46 queries 900
+01:04:51 queries 1000
+01:04:51 (test queries' ground truth not checked: held-out rows renumber the corpus)
+01:04:51 wrote sift-S250
+01:04:51 wrote sift-S1000

@@ -1,0 +1,16 @@
+00:57:16 yahoo N 674405 d 384 queries 1000
+00:57:49 partition S=250 K=2698 (empty 0) 33s
+00:57:53 partition S=1000 K=674 (empty 0) 5s
+00:57:56 queries 100
+00:57:58 queries 200
+00:58:00 queries 300
+00:58:02 queries 400
+00:58:04 queries 500
+00:58:07 queries 600
+00:58:09 queries 700
+00:58:11 queries 800
+00:58:13 queries 900
+00:58:16 queries 1000
+00:58:16 (test queries' ground truth not checked: held-out rows renumber the corpus)
+00:58:16 wrote yahoo-S250
+00:58:16 wrote yahoo-S1000

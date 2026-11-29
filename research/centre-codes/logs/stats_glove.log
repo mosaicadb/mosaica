@@ -1,0 +1,15 @@
+00:53:57 glove N 1183514 d 100 queries 1000
+00:54:48 partition S=250 K=4734 (empty 0) 51s
+00:54:54 partition S=1000 K=1184 (empty 0) 7s
+00:55:02 queries 100
+00:55:09 queries 200
+00:55:17 queries 300
+00:55:23 queries 400
+00:55:30 queries 500
+00:55:37 queries 600
+00:55:43 queries 700
+00:55:49 queries 800
+00:55:54 queries 900
+00:56:03 queries 1000
+00:56:03 wrote glove-S250
+00:56:03 wrote glove-S1000
