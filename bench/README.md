@@ -575,7 +575,38 @@ python3 -I bench/run.py scale-eval --stages prep --datasets msmarco-20m,msmarco-
 Prep one dataset at a time, its sizes together (`--datasets` limits the stream to the sizes named, and one stream
 writes them all): prepping a smaller size alone and a larger one later reads the smaller one's rows twice.
 
-PHASE_A_RESULTS
+**Phase A (2026-11-29, this machine, cores 0-5).** All seven slices prepared and checked; every check passed.
+
+| | rows | stream (download) | visible sets + truth | f64 check: largest gap to the f64 truth | items differing from the f64 top k | published truth |
+|---|---|---|---|---|---|---|
+| `deep-1m`, `-5m`, `-10m` | 1M, 5M, 10M | 6 min (3.8 GB at 9-10 MB/s) | 66 s, 104 s, 132 s | 2.9e-7 (allowance 5.8e-6) | 60, 56 of them exact ties (duplicate stored vectors); none beyond 2 x allowance | 10M: 1,996 of 2,000 top-10 items as published; 8 differ, all within the f16 rounding of the boundary |
+| `msmarco-1m`, `-5m` | 1,000,000, 5,002,887 | 14 min (12 GB at 12-15 MB/s) | 101 s, 192 s | 1.8e-7 (allowance 6.1e-5) | 6, all exact ties | 1M: the 1,710 published top-1,000 items it holds are its own best rows, in order (none differ); 5M: 9,052, none differ; similarities within 1.3e-6 of the published cosines |
+| `laion-p10-1m`, `-5m` | 964,673, 4,823,354 | 22 min (12 GB at about 9 MB/s) | 67 s, 114 s | 5.4e-7 (allowance 3.1e-5) | 124, all exact ties (duplicate images) | none published |
+
+The truth's two passes took 72 s at 10M x 200 queries on Deep1B (36 ns a similarity, over five sets) and 63 s at 5M
+on MS MARCO (63 ns: 1,024 dimensions); the region sets' k-means and labelling add 30 to 70 s each at 5M. Also checked:
+the streaming truth on `laion-9.65m` (read only) against its f64 truth from prep.py, every one of its random and
+region 1% and 25% sets (boundaries within 5.3e-7, 16 differing top-10 items, none beyond the allowance); the LAION
+stream as refactored against `laion-p1-20k` and `-50k` as the earlier prep made them (corpus, queries, learn sample
+and query ids bit-identical; boundaries and thresholds within 3e-7; 28 differing top-k items, all at the boundary);
+every slice nested bit for bit in the next larger one. No query has a copy in its corpus: the best similarity is at
+most 0.9998 on Deep1B, 0.83 on MS MARCO and 0.986 for LAION's images (part 10 against parts 0-9). Deep1B's rows are
+unit length to f32 rounding (within 1.8e-7, also at six offsets up to row 999,990,000, sampled by range requests);
+MS MARCO's to f16 rounding (9.1e-5); LAION's within 5.8e-4.
+
+**Downloads expected for the large sizes**, at what this machine's link gave (9-15 MB/s whatever the number of
+connections):
+
+| | read | time |
+|---|---|---|
+| LAION 20M and 50M (one stream) | all 100 parts, 102 GB, plus text part 0 and image part 100 | about 3 h (110 s a part here) |
+| Deep1B 20M / 50M / 100M / 200M | the largest prefix: 7.7 / 19.2 / 38.4 / 76.8 GB | 15 min / 35 min / 1.1 h / 2.2 h |
+| Deep1B 1B | 384 GB | about 11 h |
+| MS MARCO 20M / 50M | 41 / 102 GB (one stream for both: 102 GB) | 1 h / 2.4 h |
+
+The corpora on disk: LAION 20.4 + 51.0 GB, Deep1B 3.8 / 9.6 / 19.2 / 38.4 GB (192 GB at 1B), MS MARCO 41 + 102 GB.
+The truth at 50M should take 10 to 30 minutes a dataset from the rates above; at 1B with 1,000 queries the two
+passes would take about 10 hours single-threaded outside the products.
 
 ## The filter ladders (`filter-ladder`, `filter-ladder-10m`)
 
