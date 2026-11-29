@@ -1,0 +1,35 @@
+00:58:17 yahoo-S250 K 2698 n 384 queries 1000 empty clusters 0
+00:58:28 candidates built: 32
+00:58:28 all   int8 full scan         rel.err 0.000  t=0.9: D    11 (0.004)    44.5- 116.0 us  rows x1.000  t=0.95: D    22 (0.008)    44.5- 116.0 us  rows x1.000
+00:58:29 all   sketch r=32 (float)    rel.err 0.189  t=0.9: D   133 (0.049)     8.9-  24.4 us  rows x1.019  t=0.95: D   162 (0.060)     9.4-  25.5 us  rows x1.051
+00:58:29 all   sketch r=64 (float)    rel.err 0.086  t=0.9: D    56 (0.021)    11.9-  32.2 us  rows x1.030  t=0.95: D    75 (0.028)    12.2-  32.9 us  rows x1.080
+00:58:30 all   sketch r=16            rel.err 0.330  t=0.9: D   255 (0.095)     8.8-  24.1 us  rows x1.047  t=0.95: D   294 (0.109)     9.5-  25.7 us  rows x1.089
+00:58:31 all   sketch r=32            rel.err 0.189  t=0.9: D   133 (0.049)     8.9-  24.4 us  rows x1.019  t=0.95: D   162 (0.060)     9.4-  25.5 us  rows x1.051
+00:58:31 all   sketch r=64            rel.err 0.086  t=0.9: D    56 (0.021)    11.9-  32.2 us  rows x1.028  t=0.95: D    75 (0.028)    12.2-  32.9 us  rows x1.080
+00:58:32 all   ours 8 B (iso)         rel.err 0.263  t=0.9: D   130 (0.048)     7.9-  20.4 us  rows x1.029  t=0.95: D   164 (0.061)     8.5-  21.9 us  rows x1.074
+00:58:32 all   ours 8 B (data)        rel.err 0.253  t=0.9: D   149 (0.055)     8.1-  20.8 us  rows x1.023  t=0.95: D   178 (0.066)     8.6-  22.0 us  rows x1.059
+00:58:33 all   ours 8 B (qs)          rel.err 0.253  t=0.9: D   145 (0.054)     8.0-  20.7 us  rows x1.020  t=0.95: D   178 (0.066)     8.6-  22.1 us  rows x1.066
+00:58:33 all   pq4 8 B                rel.err 0.436  t=0.9: D   153 (0.057)     7.8-  20.1 us  rows x1.014  t=0.95: D   214 (0.079)     8.8-  22.7 us  rows x1.033
+00:58:34 all   pq4 8 B (pca)          rel.err 0.253  t=0.9: D   102 (0.038)    13.3-  34.4 us  rows x1.044  t=0.95: D   136 (0.050)    13.9-  35.9 us  rows x1.056
+00:58:34 all   pq8 8 B                rel.err 0.241  t=0.9: D    81 (0.030)    20.7-  41.2 us  rows x1.014  t=0.95: D   117 (0.043)    21.3-  42.7 us  rows x1.052
+00:58:35 all   ours 16 B (iso)        rel.err 0.159  t=0.9: D    63 (0.023)     9.8-  24.0 us  rows x1.043  t=0.95: D    87 (0.032)    10.2-  25.0 us  rows x1.052
+00:58:35 all   ours 16 B (data)       rel.err 0.144  t=0.9: D    75 (0.028)     9.7-  23.7 us  rows x1.027  t=0.95: D    98 (0.036)    10.1-  24.7 us  rows x1.040
+00:58:36 all   ours 16 B (qs)         rel.err 0.144  t=0.9: D    76 (0.028)     9.7-  23.7 us  rows x1.036  t=0.95: D    99 (0.037)    10.1-  24.7 us  rows x1.032
+00:58:37 all   pq4 16 B               rel.err 0.352  t=0.9: D    83 (0.031)     9.0-  21.8 us  rows x1.010  t=0.95: D   120 (0.044)     9.6-  23.4 us  rows x1.034
+00:58:37 all   pq4 16 B (pca)         rel.err 0.153  t=0.9: D    55 (0.020)    14.9-  37.1 us  rows x1.020  t=0.95: D    79 (0.029)    15.3-  38.1 us  rows x1.040
+00:58:38 all   pq8 16 B               rel.err 0.192  t=0.9: D    51 (0.019)    32.6-  58.5 us  rows x1.007  t=0.95: D    78 (0.029)    33.0-  59.7 us  rows x1.036
+00:58:38 all   pq8 16 B (pca)         rel.err 0.118  t=0.9: D    35 (0.013)    38.7-  74.4 us  rows x1.004  t=0.95: D    58 (0.021)    39.0-  75.3 us  rows x1.026
+00:58:39 all   ours 32 B (iso)        rel.err 0.074  t=0.9: D    31 (0.011)    15.0-  34.7 us  rows x1.011  t=0.95: D    48 (0.018)    15.3-  35.4 us  rows x1.040
+00:58:39 all   ours 32 B (data)       rel.err 0.065  t=0.9: D    34 (0.013)    14.5-  33.5 us  rows x1.012  t=0.95: D    51 (0.019)    14.8-  34.3 us  rows x1.047
+00:58:40 all   ours 32 B (qs)         rel.err 0.065  t=0.9: D    34 (0.013)    14.5-  33.5 us  rows x1.014  t=0.95: D    51 (0.019)    14.8-  34.3 us  rows x1.049
+00:58:40 all   pq4 32 B               rel.err 0.229  t=0.9: D    45 (0.017)    13.0-  29.6 us  rows x1.006  t=0.95: D    71 (0.026)    13.5-  30.7 us  rows x1.027
+00:58:41 all   pq4 32 B (pca)         rel.err 0.080  t=0.9: D    28 (0.010)    19.1-  45.4 us  rows x1.019  t=0.95: D    47 (0.017)    19.4-  46.2 us  rows x1.035
+00:58:41 all   pq8 32 B               rel.err 0.127  t=0.9: D    30 (0.011)    57.1-  94.9 us  rows x1.005  t=0.95: D    53 (0.020)    57.4-  95.8 us  rows x1.017
+00:58:42 all   pq8 32 B (pca)         rel.err 0.055  t=0.9: D    22 (0.008)    63.3- 111.0 us  rows x1.010  t=0.95: D    38 (0.014)    63.5- 111.7 us  rows x1.021
+00:58:42 all   ours 64 B (iso)        rel.err 0.026  t=0.9: D    18 (0.007)    25.5-  56.8 us  rows x1.003  t=0.95: D    32 (0.012)    25.8-  57.4 us  rows x1.025
+00:58:43 all   ours 64 B (data)       rel.err 0.021  t=0.9: D    18 (0.007)    24.9-  55.0 us  rows x1.013  t=0.95: D    32 (0.012)    25.1-  55.6 us  rows x1.037
+00:58:43 all   ours 64 B (qs)         rel.err 0.021  t=0.9: D    18 (0.007)    24.9-  55.1 us  rows x1.010  t=0.95: D    31 (0.011)    25.1-  55.6 us  rows x1.035
+00:58:44 all   pq4 64 B               rel.err 0.090  t=0.9: D    23 (0.009)    22.0-  47.5 us  rows x1.005  t=0.95: D    42 (0.016)    22.3-  48.4 us  rows x1.016
+00:58:44 all   pq4 64 B (pca)         rel.err 0.035  t=0.9: D    19 (0.007)    28.3-  63.9 us  rows x1.002  t=0.95: D    33 (0.012)    28.5-  64.5 us  rows x1.024
+00:58:45 all   pq8 64 B               rel.err 0.053  t=0.9: D    20 (0.007)   106.5- 168.9 us  rows x1.004  t=0.95: D    35 (0.013)   106.8- 169.5 us  rows x1.011
+00:58:45 wrote yahoo-S250

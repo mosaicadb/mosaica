@@ -1,0 +1,35 @@
+01:02:05 laion-S250 K 4002 n 512 queries 1000 empty clusters 0
+01:02:30 candidates built: 32
+01:02:31 all   int8 full scan         rel.err 0.000  t=0.9: D    30 (0.007)    88.0- 229.4 us  rows x1.000  t=0.95: D    65 (0.016)    88.0- 229.4 us  rows x1.000
+01:02:32 all   sketch r=32 (float)    rel.err 0.224  t=0.9: D   627 (0.157)    23.1-  61.9 us  rows x1.043  t=0.95: D   729 (0.182)    25.2-  67.4 us  rows x1.068
+01:02:34 all   sketch r=64 (float)    rel.err 0.134  t=0.9: D   271 (0.068)    21.6-  58.0 us  rows x1.011  t=0.95: D   379 (0.095)    23.7-  63.4 us  rows x1.014
+01:02:35 all   sketch r=16            rel.err 0.347  t=0.9: D  1125 (0.281)    31.1-  82.6 us  rows x1.124  t=0.95: D  1230 (0.307)    33.3-  88.4 us  rows x1.164
+01:02:37 all   sketch r=32            rel.err 0.224  t=0.9: D   623 (0.156)    23.1-  61.7 us  rows x1.041  t=0.95: D   729 (0.182)    25.2-  67.4 us  rows x1.077
+01:02:38 all   sketch r=64            rel.err 0.134  t=0.9: D   271 (0.068)    21.6-  58.0 us  rows x1.011  t=0.95: D   379 (0.095)    23.7-  63.4 us  rows x1.014
+01:02:39 all   ours 8 B (iso)         rel.err 0.276  t=0.9: D   689 (0.172)    23.5-  60.8 us  rows x1.040  t=0.95: D   831 (0.208)    26.6-  69.0 us  rows x1.066
+01:02:40 all   ours 8 B (data)        rel.err 0.295  t=0.9: D   857 (0.214)    27.1-  70.1 us  rows x1.071  t=0.95: D   979 (0.245)    29.7-  77.1 us  rows x1.100
+01:02:42 all   ours 8 B (qs)          rel.err 0.271  t=0.9: D   709 (0.177)    24.0-  62.0 us  rows x1.043  t=0.95: D   820 (0.205)    26.4-  68.4 us  rows x1.044
+01:02:43 all   pq4 8 B                rel.err 0.424  t=0.9: D  1223 (0.306)    34.7-  90.0 us  rows x1.075  t=0.95: D  1334 (0.333)    37.2-  96.4 us  rows x1.148
+01:02:45 all   pq4 8 B (pca)          rel.err 0.271  t=0.9: D   575 (0.144)    31.7-  82.2 us  rows x1.045  t=0.95: D   717 (0.179)    34.8-  90.4 us  rows x1.027
+01:02:46 all   pq8 8 B                rel.err 0.258  t=0.9: D   422 (0.105)    37.3-  78.5 us  rows x1.021  t=0.95: D   580 (0.145)    40.8-  87.6 us  rows x1.061
+01:02:47 all   ours 16 B (iso)        rel.err 0.184  t=0.9: D   362 (0.090)    20.6-  51.3 us  rows x1.019  t=0.95: D   484 (0.121)    23.3-  58.3 us  rows x1.023
+01:02:48 all   ours 16 B (data)       rel.err 0.197  t=0.9: D   482 (0.120)    22.7-  56.7 us  rows x1.044  t=0.95: D   603 (0.151)    25.3-  63.6 us  rows x1.041
+01:02:50 all   ours 16 B (qs)         rel.err 0.181  t=0.9: D   371 (0.093)    21.0-  52.2 us  rows x1.014  t=0.95: D   501 (0.125)    23.8-  59.7 us  rows x1.018
+01:02:51 all   pq4 16 B               rel.err 0.351  t=0.9: D   757 (0.189)    27.9-  70.3 us  rows x1.041  t=0.95: D   909 (0.227)    31.3-  79.0 us  rows x1.049
+01:02:52 all   pq4 16 B (pca)         rel.err 0.183  t=0.9: D   312 (0.078)    29.4-  74.2 us  rows x1.015  t=0.95: D   443 (0.111)    32.3-  81.7 us  rows x1.010
+01:02:53 all   pq8 16 B               rel.err 0.218  t=0.9: D   301 (0.075)    53.1-  99.2 us  rows x1.014  t=0.95: D   452 (0.113)    56.4- 107.8 us  rows x1.013
+01:02:54 all   pq8 16 B (pca)         rel.err 0.148  t=0.9: D   189 (0.047)    61.9- 122.1 us  rows x1.002  t=0.95: D   305 (0.076)    64.4- 128.8 us  rows x1.011
+01:02:55 all   ours 32 B (iso)        rel.err 0.114  t=0.9: D   191 (0.048)    25.3-  59.4 us  rows x1.002  t=0.95: D   291 (0.073)    27.5-  65.1 us  rows x1.004
+01:02:56 all   ours 32 B (data)       rel.err 0.119  t=0.9: D   227 (0.057)    25.8-  60.8 us  rows x1.008  t=0.95: D   334 (0.083)    28.2-  67.0 us  rows x1.005
+01:02:58 all   ours 32 B (qs)         rel.err 0.111  t=0.9: D   203 (0.051)    25.6-  60.3 us  rows x1.012  t=0.95: D   307 (0.077)    27.9-  66.2 us  rows x1.008
+01:02:59 all   pq4 32 B               rel.err 0.265  t=0.9: D   383 (0.096)    26.6-  62.9 us  rows x1.020  t=0.95: D   540 (0.135)    30.1-  71.9 us  rows x1.025
+01:03:00 all   pq4 32 B (pca)         rel.err 0.114  t=0.9: D   174 (0.043)    33.3-  80.3 us  rows x0.994  t=0.95: D   271 (0.068)    35.4-  85.8 us  rows x1.006
+01:03:01 all   pq8 32 B               rel.err 0.171  t=0.9: D   197 (0.049)    87.6- 148.4 us  rows x0.995  t=0.95: D   328 (0.082)    90.5- 155.9 us  rows x0.997
+01:03:02 all   pq8 32 B (pca)         rel.err 0.088  t=0.9: D   112 (0.028)    97.0- 172.9 us  rows x0.998  t=0.95: D   196 (0.049)    98.8- 177.7 us  rows x1.004
+01:03:03 all   ours 64 B (iso)        rel.err 0.061  t=0.9: D   111 (0.028)    39.9-  89.5 us  rows x0.995  t=0.95: D   181 (0.045)    41.4-  93.5 us  rows x1.005
+01:03:04 all   ours 64 B (data)       rel.err 0.064  t=0.9: D   128 (0.032)    39.6-  88.6 us  rows x0.998  t=0.95: D   207 (0.052)    41.3-  93.1 us  rows x1.008
+01:03:05 all   ours 64 B (qs)         rel.err 0.059  t=0.9: D   115 (0.029)    45.5- 104.0 us  rows x0.999  t=0.95: D   187 (0.047)    47.0- 108.1 us  rows x1.009
+01:03:06 all   pq4 64 B               rel.err 0.171  t=0.9: D   169 (0.042)    35.7-  78.6 us  rows x1.002  t=0.95: D   279 (0.070)    38.2-  84.9 us  rows x1.008
+01:03:07 all   pq4 64 B (pca)         rel.err 0.065  t=0.9: D    92 (0.023)    45.3- 103.6 us  rows x0.995  t=0.95: D   166 (0.041)    46.9- 107.8 us  rows x1.001
+01:03:08 all   pq8 64 B               rel.err 0.111  t=0.9: D   112 (0.028)   159.4- 254.0 us  rows x1.000  t=0.95: D   199 (0.050)   161.3- 259.0 us  rows x0.999
+01:03:08 wrote laion-S250
