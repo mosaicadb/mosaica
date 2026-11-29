@@ -1,0 +1,75 @@
+
+running 1 test
+test v2::e2e::centre_code_profile ... [open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] opened /home/joe/code/vexact-data/suite/work/centre-own-codes/laion-9.65m/index/encoded in 1.899s: 9646707 rows, 3107 clusters; when built: code hash 506165cfd3979682, store hash 1a02be42038d0636
+[repack] occupancy thresholds by level [0.25, 0.25, 0.18, 0.25, 0.3, 0.24] (timed in 0.0s)
+[open] 2.113s in all: fit read 0.150s, key 0.013s, index opened 1.905s, repack timed 0.045s; anon 319 MB
+[approx] measured constants dir_us=0.9790000000000001 row_us_1=0.05619979428723498 row_us_4=0.08295090203067562 row_us_16=0.06895237299541182 row_us_64=0.05308867420760207 cl_us=5.202105983776899 cut_row_us_1=0.013494382771747034 cut_row_us_4=0.042144893160795005 cut_row_us_16=0.0822850352295262 cut_row_us_64=0.10283427112454295 cut_us=1.97903125 grp_us=18.264999999999997 sig_us=0.9046875 rot_us=6.069 kcl_us=4.548377320734199 kcut_row_us_1=0.004219945093985239 kcut_row_us_4=0.01009810442327511 kcut_row_us_16=0.03053008029821445 kcut_row_us_64=0.02657790906872762 rcl_us=19.30898076438222 rrow_us=0.09547056720682914 prow_us_1=0.05667788523780912 prow_us_4=0.08338548605786647 prow_us_16=0.10235003728187246 prow_us_64=0.1388707238155894 pkcl_us=7.414041309503792 pkcut_row_us_1=0.005196378440939091 pkcut_row_us_4=0.012135085009582967 pkcut_row_us_16=0.04200497918330631 pkcut_row_us_64=0.10749863223895564 share=3.727272727272727 anc_us=445.067 seed_us=596.845 xcut_us=3.13853125 xcl_us=4.084164205507693 xcut_row_us_1=0.01002294481376201 xcut_row_us_4=0.02726057886467975 xcut_row_us_16=0.09773402878974699 xcut_row_us_64=0.3273697694174673 crow_us=0.09781793874574624: read from /home/joe/code/vexact-data/suite/work/centre-own-codes/laion-9.65m/index/compute-constants.txt, in 0.0s
+K 3107 n 512 rows 9646707; stored code: Some((32, 128, 290))
+tsc 3801.0 MHz
+variant 16x64: p 64, 237 escapes, built in 0.11s
+variant 32x128: p 128, 290 escapes, built in 0.12s
+variant 64x128: p 128, 754 escapes, built in 0.13s
+none 16x64: query 0 done
+none 16x64: query 25 done
+none 16x64: query 50 done
+none 16x64: query 75 done
+none 16x64@3: query 0 done
+none 16x64@3: query 25 done
+none 16x64@3: query 50 done
+none 16x64@3: query 75 done
+none 32x128: query 0 done
+none 32x128: query 25 done
+none 32x128: query 50 done
+none 32x128: query 75 done
+none 32x128@3: query 0 done
+none 32x128@3: query 25 done
+none 32x128@3: query 50 done
+none 32x128@3: query 75 done
+none 64x128: query 0 done
+none 64x128: query 25 done
+none 64x128: query 50 done
+none 64x128: query 75 done
+none 64x128@3: query 0 done
+none 64x128@3: query 25 done
+none 64x128@3: query 50 done
+none 64x128@3: query 75 done
+random-25 16x64: query 0 done
+random-25 16x64: query 25 done
+random-25 16x64: query 50 done
+random-25 16x64: query 75 done
+random-25 16x64@3: query 0 done
+random-25 16x64@3: query 25 done
+random-25 16x64@3: query 50 done
+random-25 16x64@3: query 75 done
+random-25 32x128: query 0 done
+random-25 32x128: query 25 done
+random-25 32x128: query 50 done
+random-25 32x128: query 75 done
+random-25 32x128@3: query 0 done
+random-25 32x128@3: query 25 done
+random-25 32x128@3: query 50 done
+random-25 32x128@3: query 75 done
+random-25 64x128: query 0 done
+random-25 64x128: query 25 done
+random-25 64x128: query 50 done
+random-25 64x128: query 75 done
+random-25 64x128@3: query 0 done
+random-25 64x128@3: query 25 done
+random-25 64x128@3: query 50 done
+random-25 64x128@3: query 75 done
+exact: query 0 done
+exact: query 10 done
+exact: query 20 done
+exact: query 30 done
+exact: query 40 done
+exact: query 50 done
+exact: query 60 done
+exact: query 70 done
+exact: query 80 done
+exact: query 90 done
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 184 filtered out; finished in 418.83s
+

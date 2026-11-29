@@ -7465,3 +7465,205 @@ fn centre_scan_profile() {
         }
     });
 }
+
+/// Timing of the centres' own code (`ccode`) against today's centre scan on a saved index (research/centre-own-codes):
+/// not a test of the fixture. Run by hand, single thread, pinned:
+/// CC_INDEX=<index dir> CC_PREP=<prep dir> CC_OUT=<csv prefix> cargo test --release -p liminal-index --lib centre_code_profile -- --ignored --nocapture
+/// Options: CC_REPS (3), CC_PSI (1.5,3,5,5.5,6), CC_VIS (none; e.g. random-25 adds that visible set), CC_EXACT (0:
+/// exact k-NN at k = 10 on that many queries, under CC_VIS's set when given, else unfiltered), CC_VARIANTS (none:
+/// the stored code; else BYTESxDIRS,... codes built in memory from the index's centres), CC_CPSI (the widening's
+/// multiples of the spread, a list; q: the query's psi, the default), CC_TIME (1; 0 counts only), CC_APPROX (1; 0
+/// skips approximate k-NN).
+/// It opens the saved index read-only (v2::open), takes the measured constants as `measured_constants` does (from the
+/// directory's cache under this build's key, else timed and saved there), and for each query, psi and arm (today:
+/// `opts::CENTRE_CODE_OFF`; code: the index's code) times `Adaptive::knn` with the phase counters off (CC_REPS runs,
+/// the arms interleaved, median) and on (the same, median of each counter), and records the clusters read, the
+/// clusters scored exactly and recall@10.
+#[test]
+#[ignore]
+fn centre_code_profile() {
+    use super::adaptive::*;
+    use std::io::Write;
+    use std::time::Instant;
+    let env = |k: &str| std::env::var(k).ok();
+    let dir = env("CC_INDEX").expect("CC_INDEX");
+    let prep = env("CC_PREP").expect("CC_PREP");
+    let outp = env("CC_OUT").expect("CC_OUT");
+    let reps: usize = env("CC_REPS").map_or(3, |s| s.parse().unwrap());
+    let psis: Vec<f64> = env("CC_PSI").unwrap_or("1.5,3,5,5.5,6".into()).split(',').map(|x| x.parse().unwrap()).collect();
+    let nexact: usize = env("CC_EXACT").map_or(0, |s| s.parse().unwrap());
+    let timing = env("CC_TIME").map_or(true, |s| s != "0");
+    let approx = env("CC_APPROX").map_or(true, |s| s != "0");
+    let mut log = |s: String| eprintln!("{s}");
+    let (_p, mut ix) = open(&dir, &OpenOptions::default(), &mut log).expect("the saved index opens as saved (no rebuild)");
+    let m = measured_constants(&ix, &dir, &mut log).expect("measured constants");
+    let mut plan = Plan { mode: PlanMode::Auto, ddec: None, ..Plan::default() };
+    plan.check(&ix).unwrap();
+    plan.cost = Some(m);
+    let (k, n) = (ix.k(), ix.n());
+    let sizes: Vec<usize> = ix.cl.iter().map(|c| c.r1 - c.r0).collect();
+    eprintln!("K {k} n {n} rows {}; stored code: {:?}", ix.nrows, ix.ccode.as_ref().map(|c| (c.bytes, c.p, c.esc.len())));
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qv, d) = qn.rows_f32("queries").unwrap();
+    assert_eq!(d, n);
+    let nq = qv.len() / d;
+    let qs: Vec<&[f32]> = (0..nq).map(|i| &qv[i * d..(i + 1) * d]).collect();
+    // the visible sets: none, and CC_VIS's (entity ids), with each one's truth
+    let mut sets: Vec<(String, Option<Vis2>, Vec<i32>, usize)> = Vec::new();
+    {
+        let on = crate::util::read_npy(&format!("{prep}/order.npy"));
+        sets.push(("none".into(), None, on.i32s(), on.shape[1]));
+    }
+    if let Some(v) = env("CC_VIS") {
+        let ids = crate::util::read_npy(&format!("{prep}/vis_{v}.npy")).i32s();
+        let bm: RoaringBitmap = ids.iter().map(|&x| x as u32).collect();
+        let on = crate::util::read_npy(&format!("{prep}/order_{v}.npy"));
+        sets.push((v, Some(Vis2::new(&ix, &bm)), on.i32s(), on.shape[1]));
+    }
+    let (c0, t0) = (unsafe { core::arch::x86_64::_rdtsc() }, Instant::now());
+    while t0.elapsed().as_millis() < 200 {}
+    let mhz = (unsafe { core::arch::x86_64::_rdtsc() } - c0) as f64 / t0.elapsed().as_secs_f64() / 1e6;
+    let us = |c: u64| c as f64 / mhz;
+    eprintln!("tsc {mhz:.1} MHz");
+    let med = |mut v: Vec<f64>| { v.sort_by(f64::total_cmp); v[v.len() / 2] };
+    // the code variants: the stored one, or codes built here
+    let stored = ix.ccode.clone();
+    let mut variants: Vec<(String, Option<Arc<ccode::CentreCode>>)> = Vec::new();
+    match env("CC_VARIANTS") {
+        None => variants.push(("stored".into(), stored.clone())),
+        Some(v) => for x in v.split(',') {
+            let (b, pc) = x.split_once('x').expect("BYTESxDIRS");
+            let t = Instant::now();
+            let cc = ccode::CentreCode::build(&ix.centres32, &sizes, n, b.parse().unwrap(), pc.parse().unwrap(), &ix.codes).unwrap();
+            eprintln!("variant {x}: p {}, {} escapes, built in {:.2}s", cc.p, cc.esc.len(), t.elapsed().as_secs_f64());
+            variants.push((x.to_string(), Some(Arc::new(cc))));
+        },
+    }
+    let mut ad = Adaptive::new(&ix, m).unwrap();
+    // the widening's multiple of the spread: CC_CPSI (a list; "q" or none: the query's psi)
+    let cpsis: Vec<Option<f64>> = env("CC_CPSI").map_or(vec![None], |s| s.split(',').map(|x| if x == "q" { None } else { Some(x.parse().unwrap()) }).collect());
+    // the code's estimates against the exact centre scores, per variant and query: (exact - est) / tau
+    {
+        let mut fc = std::io::BufWriter::new(std::fs::File::create(format!("{outp}.calib.csv")).unwrap());
+        writeln!(fc, "query,variant,rms_z,p_z2,p_z3,p_z4,max_z,mean_tau,sd_qm,top_gap").unwrap();
+        let ap = Approx::centres(&ix);
+        for (wname, code) in &variants {
+            let Some(cc) = code else { continue };
+            for (qi, q) in qs.iter().enumerate() {
+                let pr = prep2(&ix, q).unit();
+                let ex = ap.centre_scores(&ix, &pr.q32);
+                let cq = cc.query(&pr);
+                let (mut u0, mut u1) = (Vec::new(), Vec::new());
+                cc.upper(&cq, 0.0, &mut u0);
+                cc.upper(&cq, 1.0, &mut u1);
+                let z: Vec<f64> = (0..k).map(|c| (ex[c] - u0[c] as f64) / ((u1[c] - u0[c]) as f64).max(1e-30)).collect();
+                let kf = k as f64;
+                let rms = (z.iter().map(|x| x * x).sum::<f64>() / kf).sqrt();
+                let p = |t: f64| z.iter().filter(|&&x| x.abs() > t).count() as f64 / kf;
+                let mt = (0..k).map(|c| (u1[c] - u0[c]) as f64).sum::<f64>() / kf;
+                let mean = ex.iter().sum::<f64>() / kf;
+                let sd = (ex.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / kf).sqrt();
+                let mut srt = ex.clone();
+                srt.sort_by(|a, b| b.total_cmp(a));
+                writeln!(fc, "{qi},{wname},{rms:.4},{:.5},{:.5},{:.5},{:.3},{mt:.3e},{sd:.4},{:.3e}", p(2.0), p(3.0), p(4.0), z.iter().fold(0f64, |a, &x| a.max(x.abs())), srt[0] - srt[9]).unwrap();
+            }
+        }
+    }
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+    let mut f = std::io::BufWriter::new(std::fs::File::create(format!("{outp}.approx.csv")).unwrap());
+    writeln!(f, "query,kind,vis,psi,variant,arm,recall,total_us,plan_us,ccode_us,order_us,stream_us,cexact_us,spread_us,stage_us,read,scored,read_same,first_same").unwrap();
+    let run = |ad: &Adaptive, ix: &Index2, q: &[f32], vis: Option<&Vis2>, psi: f64, off: bool, prof: bool| {
+        super::q::PROF.store(prof, std::sync::atomic::Ordering::Relaxed);
+        opts::set(if off { opts::CENTRE_CODE_OFF } else { 0 });
+        let t = Instant::now();
+        let (o, info) = ad.knn(ix, q, 10, vis, psi, plan);
+        let e = t.elapsed().as_secs_f64() * 1e6;
+        super::q::PROF.store(false, std::sync::atomic::Ordering::Relaxed);
+        opts::set(0);
+        (o, info, e)
+    };
+    pool.install(|| {
+        for (vname, (_, vis, order, ow)) in sets.iter().map(|s| (&s.0, s)).filter(|_| approx) {
+            let truth = |i: usize| -> std::collections::HashSet<u32> { order[i * ow..i * ow + 10].iter().map(|&x| x as u32).collect() };
+            for (wname0, code) in &variants { for &cpsi in &cpsis {
+                let wname = format!("{wname0}{}", cpsi.map_or(String::new(), |c| format!("@{c}")));
+                ad.centre_psi = cpsi;
+                ix.ccode = code.clone();
+                // warm: one untimed pass at every psi, both arms
+                for &psi in &psis { for q in &qs { for off in [true, false] { std::hint::black_box(run(&ad, &ix, q, vis.as_ref(), psi, off, false)); } } }
+                for (qi, q) in qs.iter().enumerate() {
+                    let kind = if qi < nq / 2 { "image" } else { "text" };
+                    let tset = truth(qi);
+                    for &psi in &psis {
+                        let mut today_read: Vec<u32> = Vec::new();
+                        for off in [true, false] {
+                            let (o, info, _) = run(&ad, &ix, q, vis.as_ref(), psi, off, false);
+                            let rec = o.ents.iter().filter(|e| tset.contains(&e.1)).count() as f64 / 10.0;
+                            if off {
+                                today_read = info.read.clone();
+                            }
+                            let (mut tot, mut cols): (Vec<f64>, Vec<Vec<f64>>) = (Vec::new(), vec![Vec::new(); 7]);
+                            if timing {
+                                for _ in 0..reps {
+                                    tot.push(run(&ad, &ix, q, vis.as_ref(), psi, off, false).2);
+                                    // the other arm between, so that neither runs on the other's warm lines
+                                    std::hint::black_box(run(&ad, &ix, q, vis.as_ref(), psi, !off, false));
+                                }
+                                for _ in 0..reps {
+                                    let (o, _, _) = run(&ad, &ix, q, vis.as_ref(), psi, off, true);
+                                    let (c, c2) = (&o.st.cyc, &o.st.cyc2);
+                                    let v = [us(c[P_PLAN]), us(c2[Q_CCODE]), us(c[P_ORDER]), us(c2[Q_STREAM]), us(c2[Q_CEXACT]), us(c[P_SPREAD]), us(c[P_PLAN] + c[P_SPREAD] + c[P_ORDER])];
+                                    for (col, x) in cols.iter_mut().zip(v) { col.push(x); }
+                                    std::hint::black_box(run(&ad, &ix, q, vis.as_ref(), psi, !off, true));
+                                }
+                            }
+                            let mm = |v: &Vec<f64>| if v.is_empty() { f64::NAN } else { med(v.clone()) };
+                            let same = info.read == today_read;
+                            let first = info.read.first() == today_read.first();
+                            writeln!(f, "{qi},{kind},{vname},{psi},{wname},{},{rec},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},{},{},{same},{first}", if off { "today" } else { "code" },
+                                     mm(&tot), mm(&cols[0]), mm(&cols[1]), mm(&cols[2]), mm(&cols[3]), mm(&cols[4]), mm(&cols[5]), mm(&cols[6]), info.read.len(), info.scored).unwrap();
+                        }
+                    }
+                    if qi % 25 == 0 { eprintln!("{vname} {wname}: query {qi} done"); }
+                }
+                f.flush().unwrap();
+            } }
+        }
+        ad.centre_psi = None;
+        ix.ccode = stored.clone();
+        if nexact > 0 {
+            let (vname, vis, order, ow) = sets.last().map(|s| (&s.0, &s.1, &s.2, s.3)).unwrap();
+            let mut fx = std::io::BufWriter::new(std::fs::File::create(format!("{outp}.exact.csv")).unwrap());
+            writeln!(fx, "query,vis,arm,total_us,recall,same,cut_qm,cut_settled").unwrap();
+            let ex = |q: &[f32], off: bool| {
+                opts::set(if off { opts::CENTRE_CODE_OFF } else { 0 });
+                let t = Instant::now();
+                let o = knn2(&ix, q, 10, vis.as_ref(), plan);
+                let e = t.elapsed().as_secs_f64() * 1e6;
+                opts::set(0);
+                (o, e)
+            };
+            for q in qs.iter().take(nexact.min(nq)) { for off in [true, false] { std::hint::black_box(ex(q, off)); } }
+            for (qi, q) in qs.iter().enumerate().take(nexact.min(nq)) {
+                let tset: std::collections::HashSet<u32> = order[qi * ow..qi * ow + 10].iter().map(|&x| x as u32).collect();
+                let (a, _) = ex(q, true);
+                let (b, _) = ex(q, false);
+                let same = a.ents == b.ents;
+                assert!(same, "query {qi}: the exact answers differ with the code");
+                let (mut ta, mut tb) = (vec![f64::NAN], vec![f64::NAN]);
+                if timing {
+                    (ta, tb) = (Vec::new(), Vec::new());
+                    for _ in 0..reps {
+                        ta.push(ex(q, true).1);
+                        tb.push(ex(q, false).1);
+                    }
+                }
+                for (arm, o, t) in [("today", &a, ta), ("code", &b, tb)] {
+                    let rec = o.ents.iter().filter(|e| tset.contains(&e.1)).count() as f64 / 10.0;
+                    writeln!(fx, "{qi},{vname},{arm},{:.1},{rec},{same},{},{}", med(t), o.st.cut_qm, o.st.cut_settled).unwrap();
+                }
+                if qi % 10 == 0 { eprintln!("exact: query {qi} done"); }
+            }
+        }
+    });
+}
