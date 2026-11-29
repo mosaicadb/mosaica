@@ -1,0 +1,788 @@
+centres {'nanch': 1389, 'encoded_bytes': 2604305557}
+a1024 {'nanch': 1024, 'encoded_bytes': 2598754638}
+notable {'nanch': 0, 'encoded_bytes': 2583181665}
+[open] WARNING: /home/user/data/p3/work/centres/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/centres/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.362s, 102 MB
+[open] opened /home/user/data/p3/work/centres/encoded in 0.633s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 7012d7f58de4cca6
+[repack] occupancy thresholds by level [0.27, 0.26, 0.18, 0.27, 0.3, 0.34] (timed in 0.0s)
+[open] 0.703s in all: fit read 0.023s, key 0.004s, index opened 0.634s, repack timed 0.042s; anon 350 MB
+[approx] measured constants dir_us=0.521 row_us_1=0.046690366697644266 row_us_4=0.05388595237150075 row_us_16=0.05876117244390861 row_us_64=0.03282772518566699 cl_us=4.434277935768925 cut_row_us_1=0.009868166950145495 cut_row_us_4=0.031090835473916133 cut_row_us_16=0.07561840437414583 cut_row_us_64=0.2221679927443496 cut_us=1.44503125 grp_us=13.006 sig_us=0.7154999999999999 rot_us=6.373 kcl_us=4.441372770418393 kcut_row_us_1=0.003168214162472896 kcut_row_us_4=0.009974291245526493 kcut_row_us_16=0.026643523448917492 kcut_row_us_64=0.022894335649094762 rcl_us=9.444533782472195 rrow_us=0.07530592677960461 prow_us_1=0.06463877722252202 prow_us_4=0.10321762802239494 prow_us_16=0.11830700844495112 prow_us_64=0.12274093068295118 pkcl_us=6.4589842272645805 pkcut_row_us_1=0.006426900304987751 pkcut_row_us_4=0.013910306095813587 pkcut_row_us_16=0.03884462488286749 pkcut_row_us_64=0.05849546841265254 share=6.2024539877300615 anc_us=119.06700000000001 seed_us=221.71999999999997 xcut_us=1.29209375 xcl_us=2.8343504936727766 xcut_row_us_1=0.007943454090145026 xcut_row_us_4=0.025710294583487014 xcut_row_us_16=0.10863793251374722 xcut_row_us_64=0.3476808396013917 crow_us=0.037551529411764706: read from /home/user/data/p3/work/centres/compute-constants.txt, in 0.0s
+[open] WARNING: /home/user/data/p3/work/centres/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/centres/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.317s, 102 MB
+[open] opened /home/user/data/p3/work/centres/encoded in 0.595s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 7012d7f58de4cca6
+[repack] occupancy thresholds by level [0.29, 0.29, 0.18, 0.26, 0.3, 0.34] (timed in 0.0s)
+[open] 0.662s in all: fit read 0.013s, key 0.006s, index opened 0.595s, repack timed 0.047s; anon 621 MB
+[approx] measured constants dir_us=0.521 row_us_1=0.046690366697644266 row_us_4=0.05388595237150075 row_us_16=0.05876117244390861 row_us_64=0.03282772518566699 cl_us=4.434277935768925 cut_row_us_1=0.009868166950145495 cut_row_us_4=0.031090835473916133 cut_row_us_16=0.07561840437414583 cut_row_us_64=0.2221679927443496 cut_us=1.44503125 grp_us=13.006 sig_us=0.7154999999999999 rot_us=6.373 kcl_us=4.441372770418393 kcut_row_us_1=0.003168214162472896 kcut_row_us_4=0.009974291245526493 kcut_row_us_16=0.026643523448917492 kcut_row_us_64=0.022894335649094762 rcl_us=9.444533782472195 rrow_us=0.07530592677960461 prow_us_1=0.06463877722252202 prow_us_4=0.10321762802239494 prow_us_16=0.11830700844495112 prow_us_64=0.12274093068295118 pkcl_us=6.4589842272645805 pkcut_row_us_1=0.006426900304987751 pkcut_row_us_4=0.013910306095813587 pkcut_row_us_16=0.03884462488286749 pkcut_row_us_64=0.05849546841265254 share=6.2024539877300615 anc_us=119.06700000000001 seed_us=221.71999999999997 xcut_us=1.29209375 xcl_us=2.8343504936727766 xcut_row_us_1=0.007943454090145026 xcut_row_us_4=0.025710294583487014 xcut_row_us_16=0.10863793251374722 xcut_row_us_64=0.3476808396013917 crow_us=0.037551529411764706: read from /home/user/data/p3/work/centres/compute-constants.txt, in 0.0s
+round 1/9: centres done
+[open] WARNING: /home/user/data/p3/work/a1024/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/a1024/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.287s, 102 MB
+[open] opened /home/user/data/p3/work/a1024/encoded in 0.520s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 04c6ae0af3ba9b4c
+[repack] occupancy thresholds by level [0.29, 0.29, 0.19, 0.28, 0.3, 0.34] (timed in 0.0s)
+[open] 0.586s in all: fit read 0.016s, key 0.007s, index opened 0.520s, repack timed 0.042s; anon 596 MB
+[approx] measured constants dir_us=0.532 row_us_1=0.047791097443724416 row_us_4=0.05411896564902197 row_us_16=0.057018285770657845 row_us_64=0.035333068378019764 cl_us=4.456801179295005 cut_row_us_1=0.010000885187722413 cut_row_us_4=0.028381227184434175 cut_row_us_16=0.07411171130376995 cut_row_us_64=0.21469427544438735 cut_us=1.4653125 grp_us=12.945 sig_us=0.6942499999999999 rot_us=6.324 kcl_us=4.441344177491227 kcut_row_us_1=0.0033728547984303316 kcut_row_us_4=0.009758295269491563 kcut_row_us_16=0.02745019445542223 kcut_row_us_64=0.033510830855586364 rcl_us=11.818075188059938 rrow_us=0.0730852664196192 prow_us_1=0.060588010290926066 prow_us_4=0.10291114060274176 prow_us_16=0.11810115604011864 prow_us_64=0.13098721965183505 pkcl_us=6.301347196045303 pkcut_row_us_1=0.00656695266404421 pkcut_row_us_4=0.014850416252079446 pkcut_row_us_16=0.042912117995728326 pkcut_row_us_64=0.06821144542160237 share=6.2024539877300615 anc_us=55.071999999999996 seed_us=286.157 xcut_us=1.3204375 xcl_us=2.7435212924743464 xcut_row_us_1=0.008002437401396188 xcut_row_us_4=0.024682677790461526 xcut_row_us_16=0.1035846262403782 xcut_row_us_64=0.35538836458703243 crow_us=0.03879170666154732: read from /home/user/data/p3/work/a1024/compute-constants.txt, in 0.0s
+round 1/9: a1024 done
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.270s, 102 MB
+[open] opened /home/user/data/p3/work/notable/encoded in 0.411s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash cc448aae6a8ca3c0
+[repack] occupancy thresholds by level [0.29, 0.29, 0.19, 0.29, 0.31, 0.35] (timed in 0.0s)
+[open] 0.469s in all: fit read 0.011s, key 0.005s, index opened 0.411s, repack timed 0.042s; anon 607 MB
+[approx] measured constants dir_us=0.512 row_us_1=0.046037782508685135 row_us_4=0.053316676643030816 row_us_16=0.057804293693714016 row_us_64=0.035252042303190914 cl_us=4.962488255467946 cut_row_us_1=0.00825619240750106 cut_row_us_4=0.02622750397752324 cut_row_us_16=0.06388403716918274 cut_row_us_64=0.18294219333145298 cut_us=1.29115625 grp_us=12.814 sig_us=0.6978125000000001 rot_us=6.351 kcl_us=4.562644087471493 kcut_row_us_1=0.0030076924728285855 kcut_row_us_4=0.009098628123178966 kcut_row_us_16=0.025698096121196622 kcut_row_us_64=0.025288113200304135 rcl_us=8.883145448877588 rrow_us=0.07879564572220094 prow_us_1=0.0639412666749565 prow_us_4=0.10167971221982348 prow_us_16=0.11901969926733412 prow_us_64=0.11664943295505761 pkcl_us=6.0732938784488955 pkcut_row_us_1=0.006163331374498409 pkcut_row_us_4=0.014403631302693136 pkcut_row_us_16=0.037665872006176236 pkcut_row_us_64=0.05098379197742737 share=6.2024539877300615 anc_us=0.149 seed_us=228.13899999999998 xcut_us=1.19984375 xcl_us=3.1992645669729667 xcut_row_us_1=0.006517243884616103 xcut_row_us_4=0.020059509784643926 xcut_row_us_16=0.09021419032558954 xcut_row_us_64=0.3149156221147274 crow_us=0.03765173247381145: read from /home/user/data/p3/work/notable/compute-constants.txt, in 0.0s
+round 1/9: notable done
+[open] WARNING: /home/user/data/p3/work/a1024/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/a1024/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.308s, 102 MB
+[open] opened /home/user/data/p3/work/a1024/encoded in 0.578s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 04c6ae0af3ba9b4c
+[repack] occupancy thresholds by level [0.31, 0.29, 0.19, 0.29, 0.31, 0.35] (timed in 0.0s)
+[open] 0.647s in all: fit read 0.019s, key 0.008s, index opened 0.578s, repack timed 0.042s; anon 620 MB
+[approx] measured constants dir_us=0.532 row_us_1=0.047791097443724416 row_us_4=0.05411896564902197 row_us_16=0.057018285770657845 row_us_64=0.035333068378019764 cl_us=4.456801179295005 cut_row_us_1=0.010000885187722413 cut_row_us_4=0.028381227184434175 cut_row_us_16=0.07411171130376995 cut_row_us_64=0.21469427544438735 cut_us=1.4653125 grp_us=12.945 sig_us=0.6942499999999999 rot_us=6.324 kcl_us=4.441344177491227 kcut_row_us_1=0.0033728547984303316 kcut_row_us_4=0.009758295269491563 kcut_row_us_16=0.02745019445542223 kcut_row_us_64=0.033510830855586364 rcl_us=11.818075188059938 rrow_us=0.0730852664196192 prow_us_1=0.060588010290926066 prow_us_4=0.10291114060274176 prow_us_16=0.11810115604011864 prow_us_64=0.13098721965183505 pkcl_us=6.301347196045303 pkcut_row_us_1=0.00656695266404421 pkcut_row_us_4=0.014850416252079446 pkcut_row_us_16=0.042912117995728326 pkcut_row_us_64=0.06821144542160237 share=6.2024539877300615 anc_us=55.071999999999996 seed_us=286.157 xcut_us=1.3204375 xcl_us=2.7435212924743464 xcut_row_us_1=0.008002437401396188 xcut_row_us_4=0.024682677790461526 xcut_row_us_16=0.1035846262403782 xcut_row_us_64=0.35538836458703243 crow_us=0.03879170666154732: read from /home/user/data/p3/work/a1024/compute-constants.txt, in 0.0s
+round 2/9: a1024 done
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.323s, 102 MB
+[open] opened /home/user/data/p3/work/notable/encoded in 0.473s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash cc448aae6a8ca3c0
+[repack] occupancy thresholds by level [0.29, 0.28, 0.19, 0.33, 0.29, 0.43] (timed in 0.0s)
+[open] 0.538s in all: fit read 0.013s, key 0.006s, index opened 0.473s, repack timed 0.045s; anon 658 MB
+[approx] measured constants dir_us=0.512 row_us_1=0.046037782508685135 row_us_4=0.053316676643030816 row_us_16=0.057804293693714016 row_us_64=0.035252042303190914 cl_us=4.962488255467946 cut_row_us_1=0.00825619240750106 cut_row_us_4=0.02622750397752324 cut_row_us_16=0.06388403716918274 cut_row_us_64=0.18294219333145298 cut_us=1.29115625 grp_us=12.814 sig_us=0.6978125000000001 rot_us=6.351 kcl_us=4.562644087471493 kcut_row_us_1=0.0030076924728285855 kcut_row_us_4=0.009098628123178966 kcut_row_us_16=0.025698096121196622 kcut_row_us_64=0.025288113200304135 rcl_us=8.883145448877588 rrow_us=0.07879564572220094 prow_us_1=0.0639412666749565 prow_us_4=0.10167971221982348 prow_us_16=0.11901969926733412 prow_us_64=0.11664943295505761 pkcl_us=6.0732938784488955 pkcut_row_us_1=0.006163331374498409 pkcut_row_us_4=0.014403631302693136 pkcut_row_us_16=0.037665872006176236 pkcut_row_us_64=0.05098379197742737 share=6.2024539877300615 anc_us=0.149 seed_us=228.13899999999998 xcut_us=1.19984375 xcl_us=3.1992645669729667 xcut_row_us_1=0.006517243884616103 xcut_row_us_4=0.020059509784643926 xcut_row_us_16=0.09021419032558954 xcut_row_us_64=0.3149156221147274 crow_us=0.03765173247381145: read from /home/user/data/p3/work/notable/compute-constants.txt, in 0.0s
+round 2/9: notable done
+[open] WARNING: /home/user/data/p3/work/centres/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/centres/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.348s, 102 MB
+[open] opened /home/user/data/p3/work/centres/encoded in 0.656s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 7012d7f58de4cca6
+[repack] occupancy thresholds by level [0.23, 0.28, 0.19, 0.28, 0.32, 0.37] (timed in 0.0s)
+[open] 0.718s in all: fit read 0.013s, key 0.006s, index opened 0.656s, repack timed 0.043s; anon 682 MB
+[approx] measured constants dir_us=0.521 row_us_1=0.046690366697644266 row_us_4=0.05388595237150075 row_us_16=0.05876117244390861 row_us_64=0.03282772518566699 cl_us=4.434277935768925 cut_row_us_1=0.009868166950145495 cut_row_us_4=0.031090835473916133 cut_row_us_16=0.07561840437414583 cut_row_us_64=0.2221679927443496 cut_us=1.44503125 grp_us=13.006 sig_us=0.7154999999999999 rot_us=6.373 kcl_us=4.441372770418393 kcut_row_us_1=0.003168214162472896 kcut_row_us_4=0.009974291245526493 kcut_row_us_16=0.026643523448917492 kcut_row_us_64=0.022894335649094762 rcl_us=9.444533782472195 rrow_us=0.07530592677960461 prow_us_1=0.06463877722252202 prow_us_4=0.10321762802239494 prow_us_16=0.11830700844495112 prow_us_64=0.12274093068295118 pkcl_us=6.4589842272645805 pkcut_row_us_1=0.006426900304987751 pkcut_row_us_4=0.013910306095813587 pkcut_row_us_16=0.03884462488286749 pkcut_row_us_64=0.05849546841265254 share=6.2024539877300615 anc_us=119.06700000000001 seed_us=221.71999999999997 xcut_us=1.29209375 xcl_us=2.8343504936727766 xcut_row_us_1=0.007943454090145026 xcut_row_us_4=0.025710294583487014 xcut_row_us_16=0.10863793251374722 xcut_row_us_64=0.3476808396013917 crow_us=0.037551529411764706: read from /home/user/data/p3/work/centres/compute-constants.txt, in 0.0s
+round 2/9: centres done
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.313s, 102 MB
+[open] opened /home/user/data/p3/work/notable/encoded in 0.460s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash cc448aae6a8ca3c0
+[repack] occupancy thresholds by level [0.29, 0.29, 0.19, 0.28, 0.3, 0.34] (timed in 0.0s)
+[open] 0.518s in all: fit read 0.010s, key 0.005s, index opened 0.461s, repack timed 0.042s; anon 660 MB
+[approx] measured constants dir_us=0.512 row_us_1=0.046037782508685135 row_us_4=0.053316676643030816 row_us_16=0.057804293693714016 row_us_64=0.035252042303190914 cl_us=4.962488255467946 cut_row_us_1=0.00825619240750106 cut_row_us_4=0.02622750397752324 cut_row_us_16=0.06388403716918274 cut_row_us_64=0.18294219333145298 cut_us=1.29115625 grp_us=12.814 sig_us=0.6978125000000001 rot_us=6.351 kcl_us=4.562644087471493 kcut_row_us_1=0.0030076924728285855 kcut_row_us_4=0.009098628123178966 kcut_row_us_16=0.025698096121196622 kcut_row_us_64=0.025288113200304135 rcl_us=8.883145448877588 rrow_us=0.07879564572220094 prow_us_1=0.0639412666749565 prow_us_4=0.10167971221982348 prow_us_16=0.11901969926733412 prow_us_64=0.11664943295505761 pkcl_us=6.0732938784488955 pkcut_row_us_1=0.006163331374498409 pkcut_row_us_4=0.014403631302693136 pkcut_row_us_16=0.037665872006176236 pkcut_row_us_64=0.05098379197742737 share=6.2024539877300615 anc_us=0.149 seed_us=228.13899999999998 xcut_us=1.19984375 xcl_us=3.1992645669729667 xcut_row_us_1=0.006517243884616103 xcut_row_us_4=0.020059509784643926 xcut_row_us_16=0.09021419032558954 xcut_row_us_64=0.3149156221147274 crow_us=0.03765173247381145: read from /home/user/data/p3/work/notable/compute-constants.txt, in 0.0s
+round 3/9: notable done
+[open] WARNING: /home/user/data/p3/work/centres/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/centres/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.332s, 102 MB
+[open] opened /home/user/data/p3/work/centres/encoded in 0.622s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 7012d7f58de4cca6
+[repack] occupancy thresholds by level [0.29, 0.28, 0.19, 0.28, 0.3, 0.34] (timed in 0.0s)
+[open] 0.682s in all: fit read 0.013s, key 0.004s, index opened 0.623s, repack timed 0.042s; anon 684 MB
+[approx] measured constants dir_us=0.521 row_us_1=0.046690366697644266 row_us_4=0.05388595237150075 row_us_16=0.05876117244390861 row_us_64=0.03282772518566699 cl_us=4.434277935768925 cut_row_us_1=0.009868166950145495 cut_row_us_4=0.031090835473916133 cut_row_us_16=0.07561840437414583 cut_row_us_64=0.2221679927443496 cut_us=1.44503125 grp_us=13.006 sig_us=0.7154999999999999 rot_us=6.373 kcl_us=4.441372770418393 kcut_row_us_1=0.003168214162472896 kcut_row_us_4=0.009974291245526493 kcut_row_us_16=0.026643523448917492 kcut_row_us_64=0.022894335649094762 rcl_us=9.444533782472195 rrow_us=0.07530592677960461 prow_us_1=0.06463877722252202 prow_us_4=0.10321762802239494 prow_us_16=0.11830700844495112 prow_us_64=0.12274093068295118 pkcl_us=6.4589842272645805 pkcut_row_us_1=0.006426900304987751 pkcut_row_us_4=0.013910306095813587 pkcut_row_us_16=0.03884462488286749 pkcut_row_us_64=0.05849546841265254 share=6.2024539877300615 anc_us=119.06700000000001 seed_us=221.71999999999997 xcut_us=1.29209375 xcl_us=2.8343504936727766 xcut_row_us_1=0.007943454090145026 xcut_row_us_4=0.025710294583487014 xcut_row_us_16=0.10863793251374722 xcut_row_us_64=0.3476808396013917 crow_us=0.037551529411764706: read from /home/user/data/p3/work/centres/compute-constants.txt, in 0.0s
+round 3/9: centres done
+[open] WARNING: /home/user/data/p3/work/a1024/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/a1024/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.281s, 102 MB
+[open] opened /home/user/data/p3/work/a1024/encoded in 0.534s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 04c6ae0af3ba9b4c
+[repack] occupancy thresholds by level [0.26, 0.26, 0.17, 0.29, 0.29, 0.33] (timed in 0.0s)
+[open] 0.596s in all: fit read 0.013s, key 0.006s, index opened 0.534s, repack timed 0.042s; anon 657 MB
+[approx] measured constants dir_us=0.532 row_us_1=0.047791097443724416 row_us_4=0.05411896564902197 row_us_16=0.057018285770657845 row_us_64=0.035333068378019764 cl_us=4.456801179295005 cut_row_us_1=0.010000885187722413 cut_row_us_4=0.028381227184434175 cut_row_us_16=0.07411171130376995 cut_row_us_64=0.21469427544438735 cut_us=1.4653125 grp_us=12.945 sig_us=0.6942499999999999 rot_us=6.324 kcl_us=4.441344177491227 kcut_row_us_1=0.0033728547984303316 kcut_row_us_4=0.009758295269491563 kcut_row_us_16=0.02745019445542223 kcut_row_us_64=0.033510830855586364 rcl_us=11.818075188059938 rrow_us=0.0730852664196192 prow_us_1=0.060588010290926066 prow_us_4=0.10291114060274176 prow_us_16=0.11810115604011864 prow_us_64=0.13098721965183505 pkcl_us=6.301347196045303 pkcut_row_us_1=0.00656695266404421 pkcut_row_us_4=0.014850416252079446 pkcut_row_us_16=0.042912117995728326 pkcut_row_us_64=0.06821144542160237 share=6.2024539877300615 anc_us=55.071999999999996 seed_us=286.157 xcut_us=1.3204375 xcl_us=2.7435212924743464 xcut_row_us_1=0.008002437401396188 xcut_row_us_4=0.024682677790461526 xcut_row_us_16=0.1035846262403782 xcut_row_us_64=0.35538836458703243 crow_us=0.03879170666154732: read from /home/user/data/p3/work/a1024/compute-constants.txt, in 0.0s
+round 3/9: a1024 done
+[open] WARNING: /home/user/data/p3/work/centres/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/centres/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.273s, 102 MB
+[open] opened /home/user/data/p3/work/centres/encoded in 0.558s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 7012d7f58de4cca6
+[repack] occupancy thresholds by level [0.29, 0.29, 0.18, 0.27, 0.29, 0.34] (timed in 0.0s)
+[open] 0.616s in all: fit read 0.011s, key 0.004s, index opened 0.558s, repack timed 0.042s; anon 686 MB
+[approx] measured constants dir_us=0.521 row_us_1=0.046690366697644266 row_us_4=0.05388595237150075 row_us_16=0.05876117244390861 row_us_64=0.03282772518566699 cl_us=4.434277935768925 cut_row_us_1=0.009868166950145495 cut_row_us_4=0.031090835473916133 cut_row_us_16=0.07561840437414583 cut_row_us_64=0.2221679927443496 cut_us=1.44503125 grp_us=13.006 sig_us=0.7154999999999999 rot_us=6.373 kcl_us=4.441372770418393 kcut_row_us_1=0.003168214162472896 kcut_row_us_4=0.009974291245526493 kcut_row_us_16=0.026643523448917492 kcut_row_us_64=0.022894335649094762 rcl_us=9.444533782472195 rrow_us=0.07530592677960461 prow_us_1=0.06463877722252202 prow_us_4=0.10321762802239494 prow_us_16=0.11830700844495112 prow_us_64=0.12274093068295118 pkcl_us=6.4589842272645805 pkcut_row_us_1=0.006426900304987751 pkcut_row_us_4=0.013910306095813587 pkcut_row_us_16=0.03884462488286749 pkcut_row_us_64=0.05849546841265254 share=6.2024539877300615 anc_us=119.06700000000001 seed_us=221.71999999999997 xcut_us=1.29209375 xcl_us=2.8343504936727766 xcut_row_us_1=0.007943454090145026 xcut_row_us_4=0.025710294583487014 xcut_row_us_16=0.10863793251374722 xcut_row_us_64=0.3476808396013917 crow_us=0.037551529411764706: read from /home/user/data/p3/work/centres/compute-constants.txt, in 0.0s
+round 4/9: centres done
+[open] WARNING: /home/user/data/p3/work/a1024/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/a1024/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.286s, 102 MB
+[open] opened /home/user/data/p3/work/a1024/encoded in 0.531s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 04c6ae0af3ba9b4c
+[repack] occupancy thresholds by level [0.29, 0.29, 0.19, 0.29, 0.31, 0.31] (timed in 0.0s)
+[open] 0.593s in all: fit read 0.014s, key 0.005s, index opened 0.531s, repack timed 0.042s; anon 682 MB
+[approx] measured constants dir_us=0.532 row_us_1=0.047791097443724416 row_us_4=0.05411896564902197 row_us_16=0.057018285770657845 row_us_64=0.035333068378019764 cl_us=4.456801179295005 cut_row_us_1=0.010000885187722413 cut_row_us_4=0.028381227184434175 cut_row_us_16=0.07411171130376995 cut_row_us_64=0.21469427544438735 cut_us=1.4653125 grp_us=12.945 sig_us=0.6942499999999999 rot_us=6.324 kcl_us=4.441344177491227 kcut_row_us_1=0.0033728547984303316 kcut_row_us_4=0.009758295269491563 kcut_row_us_16=0.02745019445542223 kcut_row_us_64=0.033510830855586364 rcl_us=11.818075188059938 rrow_us=0.0730852664196192 prow_us_1=0.060588010290926066 prow_us_4=0.10291114060274176 prow_us_16=0.11810115604011864 prow_us_64=0.13098721965183505 pkcl_us=6.301347196045303 pkcut_row_us_1=0.00656695266404421 pkcut_row_us_4=0.014850416252079446 pkcut_row_us_16=0.042912117995728326 pkcut_row_us_64=0.06821144542160237 share=6.2024539877300615 anc_us=55.071999999999996 seed_us=286.157 xcut_us=1.3204375 xcl_us=2.7435212924743464 xcut_row_us_1=0.008002437401396188 xcut_row_us_4=0.024682677790461526 xcut_row_us_16=0.1035846262403782 xcut_row_us_64=0.35538836458703243 crow_us=0.03879170666154732: read from /home/user/data/p3/work/a1024/compute-constants.txt, in 0.0s
+round 4/9: a1024 done
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.292s, 102 MB
+[open] opened /home/user/data/p3/work/notable/encoded in 0.434s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash cc448aae6a8ca3c0
+[repack] occupancy thresholds by level [0.29, 0.29, 0.19, 0.28, 0.31, 0.35] (timed in 0.0s)
+[open] 0.492s in all: fit read 0.011s, key 0.004s, index opened 0.435s, repack timed 0.042s; anon 646 MB
+[approx] measured constants dir_us=0.512 row_us_1=0.046037782508685135 row_us_4=0.053316676643030816 row_us_16=0.057804293693714016 row_us_64=0.035252042303190914 cl_us=4.962488255467946 cut_row_us_1=0.00825619240750106 cut_row_us_4=0.02622750397752324 cut_row_us_16=0.06388403716918274 cut_row_us_64=0.18294219333145298 cut_us=1.29115625 grp_us=12.814 sig_us=0.6978125000000001 rot_us=6.351 kcl_us=4.562644087471493 kcut_row_us_1=0.0030076924728285855 kcut_row_us_4=0.009098628123178966 kcut_row_us_16=0.025698096121196622 kcut_row_us_64=0.025288113200304135 rcl_us=8.883145448877588 rrow_us=0.07879564572220094 prow_us_1=0.0639412666749565 prow_us_4=0.10167971221982348 prow_us_16=0.11901969926733412 prow_us_64=0.11664943295505761 pkcl_us=6.0732938784488955 pkcut_row_us_1=0.006163331374498409 pkcut_row_us_4=0.014403631302693136 pkcut_row_us_16=0.037665872006176236 pkcut_row_us_64=0.05098379197742737 share=6.2024539877300615 anc_us=0.149 seed_us=228.13899999999998 xcut_us=1.19984375 xcl_us=3.1992645669729667 xcut_row_us_1=0.006517243884616103 xcut_row_us_4=0.020059509784643926 xcut_row_us_16=0.09021419032558954 xcut_row_us_64=0.3149156221147274 crow_us=0.03765173247381145: read from /home/user/data/p3/work/notable/compute-constants.txt, in 0.0s
+round 4/9: notable done
+[open] WARNING: /home/user/data/p3/work/a1024/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/a1024/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.347s, 102 MB
+[open] opened /home/user/data/p3/work/a1024/encoded in 0.596s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 04c6ae0af3ba9b4c
+[repack] occupancy thresholds by level [0.29, 0.29, 0.19, 0.28, 0.3, 0.34] (timed in 0.0s)
+[open] 0.657s in all: fit read 0.013s, key 0.005s, index opened 0.596s, repack timed 0.042s; anon 682 MB
+[approx] measured constants dir_us=0.532 row_us_1=0.047791097443724416 row_us_4=0.05411896564902197 row_us_16=0.057018285770657845 row_us_64=0.035333068378019764 cl_us=4.456801179295005 cut_row_us_1=0.010000885187722413 cut_row_us_4=0.028381227184434175 cut_row_us_16=0.07411171130376995 cut_row_us_64=0.21469427544438735 cut_us=1.4653125 grp_us=12.945 sig_us=0.6942499999999999 rot_us=6.324 kcl_us=4.441344177491227 kcut_row_us_1=0.0033728547984303316 kcut_row_us_4=0.009758295269491563 kcut_row_us_16=0.02745019445542223 kcut_row_us_64=0.033510830855586364 rcl_us=11.818075188059938 rrow_us=0.0730852664196192 prow_us_1=0.060588010290926066 prow_us_4=0.10291114060274176 prow_us_16=0.11810115604011864 prow_us_64=0.13098721965183505 pkcl_us=6.301347196045303 pkcut_row_us_1=0.00656695266404421 pkcut_row_us_4=0.014850416252079446 pkcut_row_us_16=0.042912117995728326 pkcut_row_us_64=0.06821144542160237 share=6.2024539877300615 anc_us=55.071999999999996 seed_us=286.157 xcut_us=1.3204375 xcl_us=2.7435212924743464 xcut_row_us_1=0.008002437401396188 xcut_row_us_4=0.024682677790461526 xcut_row_us_16=0.1035846262403782 xcut_row_us_64=0.35538836458703243 crow_us=0.03879170666154732: read from /home/user/data/p3/work/a1024/compute-constants.txt, in 0.0s
+round 5/9: a1024 done
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.302s, 102 MB
+[open] opened /home/user/data/p3/work/notable/encoded in 0.471s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash cc448aae6a8ca3c0
+[repack] occupancy thresholds by level [0.29, 0.29, 0.19, 0.28, 0.3, 0.34] (timed in 0.0s)
+[open] 0.533s in all: fit read 0.015s, key 0.005s, index opened 0.471s, repack timed 0.042s; anon 661 MB
+[approx] measured constants dir_us=0.512 row_us_1=0.046037782508685135 row_us_4=0.053316676643030816 row_us_16=0.057804293693714016 row_us_64=0.035252042303190914 cl_us=4.962488255467946 cut_row_us_1=0.00825619240750106 cut_row_us_4=0.02622750397752324 cut_row_us_16=0.06388403716918274 cut_row_us_64=0.18294219333145298 cut_us=1.29115625 grp_us=12.814 sig_us=0.6978125000000001 rot_us=6.351 kcl_us=4.562644087471493 kcut_row_us_1=0.0030076924728285855 kcut_row_us_4=0.009098628123178966 kcut_row_us_16=0.025698096121196622 kcut_row_us_64=0.025288113200304135 rcl_us=8.883145448877588 rrow_us=0.07879564572220094 prow_us_1=0.0639412666749565 prow_us_4=0.10167971221982348 prow_us_16=0.11901969926733412 prow_us_64=0.11664943295505761 pkcl_us=6.0732938784488955 pkcut_row_us_1=0.006163331374498409 pkcut_row_us_4=0.014403631302693136 pkcut_row_us_16=0.037665872006176236 pkcut_row_us_64=0.05098379197742737 share=6.2024539877300615 anc_us=0.149 seed_us=228.13899999999998 xcut_us=1.19984375 xcl_us=3.1992645669729667 xcut_row_us_1=0.006517243884616103 xcut_row_us_4=0.020059509784643926 xcut_row_us_16=0.09021419032558954 xcut_row_us_64=0.3149156221147274 crow_us=0.03765173247381145: read from /home/user/data/p3/work/notable/compute-constants.txt, in 0.0s
+round 5/9: notable done
+[open] WARNING: /home/user/data/p3/work/centres/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/centres/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.309s, 102 MB
+[open] opened /home/user/data/p3/work/centres/encoded in 0.602s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 7012d7f58de4cca6
+[repack] occupancy thresholds by level [0.29, 0.29, 0.19, 0.28, 0.3, 0.34] (timed in 0.0s)
+[open] 0.661s in all: fit read 0.012s, key 0.005s, index opened 0.602s, repack timed 0.042s; anon 671 MB
+[approx] measured constants dir_us=0.521 row_us_1=0.046690366697644266 row_us_4=0.05388595237150075 row_us_16=0.05876117244390861 row_us_64=0.03282772518566699 cl_us=4.434277935768925 cut_row_us_1=0.009868166950145495 cut_row_us_4=0.031090835473916133 cut_row_us_16=0.07561840437414583 cut_row_us_64=0.2221679927443496 cut_us=1.44503125 grp_us=13.006 sig_us=0.7154999999999999 rot_us=6.373 kcl_us=4.441372770418393 kcut_row_us_1=0.003168214162472896 kcut_row_us_4=0.009974291245526493 kcut_row_us_16=0.026643523448917492 kcut_row_us_64=0.022894335649094762 rcl_us=9.444533782472195 rrow_us=0.07530592677960461 prow_us_1=0.06463877722252202 prow_us_4=0.10321762802239494 prow_us_16=0.11830700844495112 prow_us_64=0.12274093068295118 pkcl_us=6.4589842272645805 pkcut_row_us_1=0.006426900304987751 pkcut_row_us_4=0.013910306095813587 pkcut_row_us_16=0.03884462488286749 pkcut_row_us_64=0.05849546841265254 share=6.2024539877300615 anc_us=119.06700000000001 seed_us=221.71999999999997 xcut_us=1.29209375 xcl_us=2.8343504936727766 xcut_row_us_1=0.007943454090145026 xcut_row_us_4=0.025710294583487014 xcut_row_us_16=0.10863793251374722 xcut_row_us_64=0.3476808396013917 crow_us=0.037551529411764706: read from /home/user/data/p3/work/centres/compute-constants.txt, in 0.0s
+round 5/9: centres done
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.299s, 102 MB
+[open] opened /home/user/data/p3/work/notable/encoded in 0.440s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash cc448aae6a8ca3c0
+[repack] occupancy thresholds by level [0.3, 0.29, 0.19, 0.29, 0.31, 0.35] (timed in 0.0s)
+[open] 0.498s in all: fit read 0.010s, key 0.005s, index opened 0.440s, repack timed 0.042s; anon 641 MB
+[approx] measured constants dir_us=0.512 row_us_1=0.046037782508685135 row_us_4=0.053316676643030816 row_us_16=0.057804293693714016 row_us_64=0.035252042303190914 cl_us=4.962488255467946 cut_row_us_1=0.00825619240750106 cut_row_us_4=0.02622750397752324 cut_row_us_16=0.06388403716918274 cut_row_us_64=0.18294219333145298 cut_us=1.29115625 grp_us=12.814 sig_us=0.6978125000000001 rot_us=6.351 kcl_us=4.562644087471493 kcut_row_us_1=0.0030076924728285855 kcut_row_us_4=0.009098628123178966 kcut_row_us_16=0.025698096121196622 kcut_row_us_64=0.025288113200304135 rcl_us=8.883145448877588 rrow_us=0.07879564572220094 prow_us_1=0.0639412666749565 prow_us_4=0.10167971221982348 prow_us_16=0.11901969926733412 prow_us_64=0.11664943295505761 pkcl_us=6.0732938784488955 pkcut_row_us_1=0.006163331374498409 pkcut_row_us_4=0.014403631302693136 pkcut_row_us_16=0.037665872006176236 pkcut_row_us_64=0.05098379197742737 share=6.2024539877300615 anc_us=0.149 seed_us=228.13899999999998 xcut_us=1.19984375 xcl_us=3.1992645669729667 xcut_row_us_1=0.006517243884616103 xcut_row_us_4=0.020059509784643926 xcut_row_us_16=0.09021419032558954 xcut_row_us_64=0.3149156221147274 crow_us=0.03765173247381145: read from /home/user/data/p3/work/notable/compute-constants.txt, in 0.0s
+round 6/9: notable done
+[open] WARNING: /home/user/data/p3/work/centres/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/centres/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.283s, 102 MB
+[open] opened /home/user/data/p3/work/centres/encoded in 0.552s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 7012d7f58de4cca6
+[repack] occupancy thresholds by level [0.28, 0.28, 0.19, 0.29, 0.31, 0.35] (timed in 0.0s)
+[open] 0.609s in all: fit read 0.010s, key 0.004s, index opened 0.552s, repack timed 0.042s; anon 686 MB
+[approx] measured constants dir_us=0.521 row_us_1=0.046690366697644266 row_us_4=0.05388595237150075 row_us_16=0.05876117244390861 row_us_64=0.03282772518566699 cl_us=4.434277935768925 cut_row_us_1=0.009868166950145495 cut_row_us_4=0.031090835473916133 cut_row_us_16=0.07561840437414583 cut_row_us_64=0.2221679927443496 cut_us=1.44503125 grp_us=13.006 sig_us=0.7154999999999999 rot_us=6.373 kcl_us=4.441372770418393 kcut_row_us_1=0.003168214162472896 kcut_row_us_4=0.009974291245526493 kcut_row_us_16=0.026643523448917492 kcut_row_us_64=0.022894335649094762 rcl_us=9.444533782472195 rrow_us=0.07530592677960461 prow_us_1=0.06463877722252202 prow_us_4=0.10321762802239494 prow_us_16=0.11830700844495112 prow_us_64=0.12274093068295118 pkcl_us=6.4589842272645805 pkcut_row_us_1=0.006426900304987751 pkcut_row_us_4=0.013910306095813587 pkcut_row_us_16=0.03884462488286749 pkcut_row_us_64=0.05849546841265254 share=6.2024539877300615 anc_us=119.06700000000001 seed_us=221.71999999999997 xcut_us=1.29209375 xcl_us=2.8343504936727766 xcut_row_us_1=0.007943454090145026 xcut_row_us_4=0.025710294583487014 xcut_row_us_16=0.10863793251374722 xcut_row_us_64=0.3476808396013917 crow_us=0.037551529411764706: read from /home/user/data/p3/work/centres/compute-constants.txt, in 0.0s
+round 6/9: centres done
+[open] WARNING: /home/user/data/p3/work/a1024/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/a1024/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.309s, 102 MB
+[open] opened /home/user/data/p3/work/a1024/encoded in 0.574s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 04c6ae0af3ba9b4c
+[repack] occupancy thresholds by level [0.29, 0.29, 0.2, 0.29, 0.31, 0.35] (timed in 0.0s)
+[open] 0.642s in all: fit read 0.018s, key 0.008s, index opened 0.574s, repack timed 0.042s; anon 684 MB
+[approx] measured constants dir_us=0.532 row_us_1=0.047791097443724416 row_us_4=0.05411896564902197 row_us_16=0.057018285770657845 row_us_64=0.035333068378019764 cl_us=4.456801179295005 cut_row_us_1=0.010000885187722413 cut_row_us_4=0.028381227184434175 cut_row_us_16=0.07411171130376995 cut_row_us_64=0.21469427544438735 cut_us=1.4653125 grp_us=12.945 sig_us=0.6942499999999999 rot_us=6.324 kcl_us=4.441344177491227 kcut_row_us_1=0.0033728547984303316 kcut_row_us_4=0.009758295269491563 kcut_row_us_16=0.02745019445542223 kcut_row_us_64=0.033510830855586364 rcl_us=11.818075188059938 rrow_us=0.0730852664196192 prow_us_1=0.060588010290926066 prow_us_4=0.10291114060274176 prow_us_16=0.11810115604011864 prow_us_64=0.13098721965183505 pkcl_us=6.301347196045303 pkcut_row_us_1=0.00656695266404421 pkcut_row_us_4=0.014850416252079446 pkcut_row_us_16=0.042912117995728326 pkcut_row_us_64=0.06821144542160237 share=6.2024539877300615 anc_us=55.071999999999996 seed_us=286.157 xcut_us=1.3204375 xcl_us=2.7435212924743464 xcut_row_us_1=0.008002437401396188 xcut_row_us_4=0.024682677790461526 xcut_row_us_16=0.1035846262403782 xcut_row_us_64=0.35538836458703243 crow_us=0.03879170666154732: read from /home/user/data/p3/work/a1024/compute-constants.txt, in 0.0s
+round 6/9: a1024 done
+[open] WARNING: /home/user/data/p3/work/centres/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/centres/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.324s, 102 MB
+[open] opened /home/user/data/p3/work/centres/encoded in 0.632s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 7012d7f58de4cca6
+[repack] occupancy thresholds by level [0.29, 0.3, 0.19, 0.29, 0.31, 0.35] (timed in 0.0s)
+[open] 0.693s in all: fit read 0.013s, key 0.006s, index opened 0.632s, repack timed 0.042s; anon 685 MB
+[approx] measured constants dir_us=0.521 row_us_1=0.046690366697644266 row_us_4=0.05388595237150075 row_us_16=0.05876117244390861 row_us_64=0.03282772518566699 cl_us=4.434277935768925 cut_row_us_1=0.009868166950145495 cut_row_us_4=0.031090835473916133 cut_row_us_16=0.07561840437414583 cut_row_us_64=0.2221679927443496 cut_us=1.44503125 grp_us=13.006 sig_us=0.7154999999999999 rot_us=6.373 kcl_us=4.441372770418393 kcut_row_us_1=0.003168214162472896 kcut_row_us_4=0.009974291245526493 kcut_row_us_16=0.026643523448917492 kcut_row_us_64=0.022894335649094762 rcl_us=9.444533782472195 rrow_us=0.07530592677960461 prow_us_1=0.06463877722252202 prow_us_4=0.10321762802239494 prow_us_16=0.11830700844495112 prow_us_64=0.12274093068295118 pkcl_us=6.4589842272645805 pkcut_row_us_1=0.006426900304987751 pkcut_row_us_4=0.013910306095813587 pkcut_row_us_16=0.03884462488286749 pkcut_row_us_64=0.05849546841265254 share=6.2024539877300615 anc_us=119.06700000000001 seed_us=221.71999999999997 xcut_us=1.29209375 xcl_us=2.8343504936727766 xcut_row_us_1=0.007943454090145026 xcut_row_us_4=0.025710294583487014 xcut_row_us_16=0.10863793251374722 xcut_row_us_64=0.3476808396013917 crow_us=0.037551529411764706: read from /home/user/data/p3/work/centres/compute-constants.txt, in 0.0s
+round 7/9: centres done
+[open] WARNING: /home/user/data/p3/work/a1024/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/a1024/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.283s, 102 MB
+[open] opened /home/user/data/p3/work/a1024/encoded in 0.536s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 04c6ae0af3ba9b4c
+[repack] occupancy thresholds by level [0.3, 0.29, 0.19, 0.28, 0.3, 0.34] (timed in 0.0s)
+[open] 0.601s in all: fit read 0.016s, key 0.006s, index opened 0.537s, repack timed 0.042s; anon 609 MB
+[approx] measured constants dir_us=0.532 row_us_1=0.047791097443724416 row_us_4=0.05411896564902197 row_us_16=0.057018285770657845 row_us_64=0.035333068378019764 cl_us=4.456801179295005 cut_row_us_1=0.010000885187722413 cut_row_us_4=0.028381227184434175 cut_row_us_16=0.07411171130376995 cut_row_us_64=0.21469427544438735 cut_us=1.4653125 grp_us=12.945 sig_us=0.6942499999999999 rot_us=6.324 kcl_us=4.441344177491227 kcut_row_us_1=0.0033728547984303316 kcut_row_us_4=0.009758295269491563 kcut_row_us_16=0.02745019445542223 kcut_row_us_64=0.033510830855586364 rcl_us=11.818075188059938 rrow_us=0.0730852664196192 prow_us_1=0.060588010290926066 prow_us_4=0.10291114060274176 prow_us_16=0.11810115604011864 prow_us_64=0.13098721965183505 pkcl_us=6.301347196045303 pkcut_row_us_1=0.00656695266404421 pkcut_row_us_4=0.014850416252079446 pkcut_row_us_16=0.042912117995728326 pkcut_row_us_64=0.06821144542160237 share=6.2024539877300615 anc_us=55.071999999999996 seed_us=286.157 xcut_us=1.3204375 xcl_us=2.7435212924743464 xcut_row_us_1=0.008002437401396188 xcut_row_us_4=0.024682677790461526 xcut_row_us_16=0.1035846262403782 xcut_row_us_64=0.35538836458703243 crow_us=0.03879170666154732: read from /home/user/data/p3/work/a1024/compute-constants.txt, in 0.0s
+round 7/9: a1024 done
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.278s, 102 MB
+[open] opened /home/user/data/p3/work/notable/encoded in 0.442s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash cc448aae6a8ca3c0
+[repack] occupancy thresholds by level [0.29, 0.29, 0.19, 0.28, 0.31, 0.34] (timed in 0.0s)
+[open] 0.499s in all: fit read 0.010s, key 0.004s, index opened 0.443s, repack timed 0.042s; anon 670 MB
+[approx] measured constants dir_us=0.512 row_us_1=0.046037782508685135 row_us_4=0.053316676643030816 row_us_16=0.057804293693714016 row_us_64=0.035252042303190914 cl_us=4.962488255467946 cut_row_us_1=0.00825619240750106 cut_row_us_4=0.02622750397752324 cut_row_us_16=0.06388403716918274 cut_row_us_64=0.18294219333145298 cut_us=1.29115625 grp_us=12.814 sig_us=0.6978125000000001 rot_us=6.351 kcl_us=4.562644087471493 kcut_row_us_1=0.0030076924728285855 kcut_row_us_4=0.009098628123178966 kcut_row_us_16=0.025698096121196622 kcut_row_us_64=0.025288113200304135 rcl_us=8.883145448877588 rrow_us=0.07879564572220094 prow_us_1=0.0639412666749565 prow_us_4=0.10167971221982348 prow_us_16=0.11901969926733412 prow_us_64=0.11664943295505761 pkcl_us=6.0732938784488955 pkcut_row_us_1=0.006163331374498409 pkcut_row_us_4=0.014403631302693136 pkcut_row_us_16=0.037665872006176236 pkcut_row_us_64=0.05098379197742737 share=6.2024539877300615 anc_us=0.149 seed_us=228.13899999999998 xcut_us=1.19984375 xcl_us=3.1992645669729667 xcut_row_us_1=0.006517243884616103 xcut_row_us_4=0.020059509784643926 xcut_row_us_16=0.09021419032558954 xcut_row_us_64=0.3149156221147274 crow_us=0.03765173247381145: read from /home/user/data/p3/work/notable/compute-constants.txt, in 0.0s
+round 7/9: notable done
+[open] WARNING: /home/user/data/p3/work/a1024/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/a1024/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.354s, 102 MB
+[open] opened /home/user/data/p3/work/a1024/encoded in 0.626s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 04c6ae0af3ba9b4c
+[repack] occupancy thresholds by level [0.26, 0.42, 0.16, 0.28, 0.3, 0.36] (timed in 0.0s)
+[open] 0.695s in all: fit read 0.018s, key 0.007s, index opened 0.627s, repack timed 0.043s; anon 634 MB
+[approx] measured constants dir_us=0.532 row_us_1=0.047791097443724416 row_us_4=0.05411896564902197 row_us_16=0.057018285770657845 row_us_64=0.035333068378019764 cl_us=4.456801179295005 cut_row_us_1=0.010000885187722413 cut_row_us_4=0.028381227184434175 cut_row_us_16=0.07411171130376995 cut_row_us_64=0.21469427544438735 cut_us=1.4653125 grp_us=12.945 sig_us=0.6942499999999999 rot_us=6.324 kcl_us=4.441344177491227 kcut_row_us_1=0.0033728547984303316 kcut_row_us_4=0.009758295269491563 kcut_row_us_16=0.02745019445542223 kcut_row_us_64=0.033510830855586364 rcl_us=11.818075188059938 rrow_us=0.0730852664196192 prow_us_1=0.060588010290926066 prow_us_4=0.10291114060274176 prow_us_16=0.11810115604011864 prow_us_64=0.13098721965183505 pkcl_us=6.301347196045303 pkcut_row_us_1=0.00656695266404421 pkcut_row_us_4=0.014850416252079446 pkcut_row_us_16=0.042912117995728326 pkcut_row_us_64=0.06821144542160237 share=6.2024539877300615 anc_us=55.071999999999996 seed_us=286.157 xcut_us=1.3204375 xcl_us=2.7435212924743464 xcut_row_us_1=0.008002437401396188 xcut_row_us_4=0.024682677790461526 xcut_row_us_16=0.1035846262403782 xcut_row_us_64=0.35538836458703243 crow_us=0.03879170666154732: read from /home/user/data/p3/work/a1024/compute-constants.txt, in 0.0s
+round 8/9: a1024 done
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.268s, 102 MB
+[open] opened /home/user/data/p3/work/notable/encoded in 0.422s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash cc448aae6a8ca3c0
+[repack] occupancy thresholds by level [0.29, 0.29, 0.19, 0.28, 0.31, 0.34] (timed in 0.0s)
+[open] 0.480s in all: fit read 0.011s, key 0.005s, index opened 0.423s, repack timed 0.042s; anon 648 MB
+[approx] measured constants dir_us=0.512 row_us_1=0.046037782508685135 row_us_4=0.053316676643030816 row_us_16=0.057804293693714016 row_us_64=0.035252042303190914 cl_us=4.962488255467946 cut_row_us_1=0.00825619240750106 cut_row_us_4=0.02622750397752324 cut_row_us_16=0.06388403716918274 cut_row_us_64=0.18294219333145298 cut_us=1.29115625 grp_us=12.814 sig_us=0.6978125000000001 rot_us=6.351 kcl_us=4.562644087471493 kcut_row_us_1=0.0030076924728285855 kcut_row_us_4=0.009098628123178966 kcut_row_us_16=0.025698096121196622 kcut_row_us_64=0.025288113200304135 rcl_us=8.883145448877588 rrow_us=0.07879564572220094 prow_us_1=0.0639412666749565 prow_us_4=0.10167971221982348 prow_us_16=0.11901969926733412 prow_us_64=0.11664943295505761 pkcl_us=6.0732938784488955 pkcut_row_us_1=0.006163331374498409 pkcut_row_us_4=0.014403631302693136 pkcut_row_us_16=0.037665872006176236 pkcut_row_us_64=0.05098379197742737 share=6.2024539877300615 anc_us=0.149 seed_us=228.13899999999998 xcut_us=1.19984375 xcl_us=3.1992645669729667 xcut_row_us_1=0.006517243884616103 xcut_row_us_4=0.020059509784643926 xcut_row_us_16=0.09021419032558954 xcut_row_us_64=0.3149156221147274 crow_us=0.03765173247381145: read from /home/user/data/p3/work/notable/compute-constants.txt, in 0.0s
+round 8/9: notable done
+[open] WARNING: /home/user/data/p3/work/centres/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/centres/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.308s, 102 MB
+[open] opened /home/user/data/p3/work/centres/encoded in 0.569s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 7012d7f58de4cca6
+[repack] occupancy thresholds by level [0.31, 0.29, 0.19, 0.29, 0.31, 0.35] (timed in 0.0s)
+[open] 0.627s in all: fit read 0.011s, key 0.005s, index opened 0.569s, repack timed 0.042s; anon 684 MB
+[approx] measured constants dir_us=0.521 row_us_1=0.046690366697644266 row_us_4=0.05388595237150075 row_us_16=0.05876117244390861 row_us_64=0.03282772518566699 cl_us=4.434277935768925 cut_row_us_1=0.009868166950145495 cut_row_us_4=0.031090835473916133 cut_row_us_16=0.07561840437414583 cut_row_us_64=0.2221679927443496 cut_us=1.44503125 grp_us=13.006 sig_us=0.7154999999999999 rot_us=6.373 kcl_us=4.441372770418393 kcut_row_us_1=0.003168214162472896 kcut_row_us_4=0.009974291245526493 kcut_row_us_16=0.026643523448917492 kcut_row_us_64=0.022894335649094762 rcl_us=9.444533782472195 rrow_us=0.07530592677960461 prow_us_1=0.06463877722252202 prow_us_4=0.10321762802239494 prow_us_16=0.11830700844495112 prow_us_64=0.12274093068295118 pkcl_us=6.4589842272645805 pkcut_row_us_1=0.006426900304987751 pkcut_row_us_4=0.013910306095813587 pkcut_row_us_16=0.03884462488286749 pkcut_row_us_64=0.05849546841265254 share=6.2024539877300615 anc_us=119.06700000000001 seed_us=221.71999999999997 xcut_us=1.29209375 xcl_us=2.8343504936727766 xcut_row_us_1=0.007943454090145026 xcut_row_us_4=0.025710294583487014 xcut_row_us_16=0.10863793251374722 xcut_row_us_64=0.3476808396013917 crow_us=0.037551529411764706: read from /home/user/data/p3/work/centres/compute-constants.txt, in 0.0s
+round 8/9: centres done
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.287s, 102 MB
+[open] opened /home/user/data/p3/work/notable/encoded in 0.439s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash cc448aae6a8ca3c0
+[repack] occupancy thresholds by level [0.29, 0.28, 0.18, 0.28, 0.3, 0.34] (timed in 0.0s)
+[open] 0.503s in all: fit read 0.013s, key 0.009s, index opened 0.440s, repack timed 0.042s; anon 640 MB
+[approx] measured constants dir_us=0.512 row_us_1=0.046037782508685135 row_us_4=0.053316676643030816 row_us_16=0.057804293693714016 row_us_64=0.035252042303190914 cl_us=4.962488255467946 cut_row_us_1=0.00825619240750106 cut_row_us_4=0.02622750397752324 cut_row_us_16=0.06388403716918274 cut_row_us_64=0.18294219333145298 cut_us=1.29115625 grp_us=12.814 sig_us=0.6978125000000001 rot_us=6.351 kcl_us=4.562644087471493 kcut_row_us_1=0.0030076924728285855 kcut_row_us_4=0.009098628123178966 kcut_row_us_16=0.025698096121196622 kcut_row_us_64=0.025288113200304135 rcl_us=8.883145448877588 rrow_us=0.07879564572220094 prow_us_1=0.0639412666749565 prow_us_4=0.10167971221982348 prow_us_16=0.11901969926733412 prow_us_64=0.11664943295505761 pkcl_us=6.0732938784488955 pkcut_row_us_1=0.006163331374498409 pkcut_row_us_4=0.014403631302693136 pkcut_row_us_16=0.037665872006176236 pkcut_row_us_64=0.05098379197742737 share=6.2024539877300615 anc_us=0.149 seed_us=228.13899999999998 xcut_us=1.19984375 xcl_us=3.1992645669729667 xcut_row_us_1=0.006517243884616103 xcut_row_us_4=0.020059509784643926 xcut_row_us_16=0.09021419032558954 xcut_row_us_64=0.3149156221147274 crow_us=0.03765173247381145: read from /home/user/data/p3/work/notable/compute-constants.txt, in 0.0s
+round 9/9: notable done
+[open] WARNING: /home/user/data/p3/work/centres/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/centres/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.304s, 102 MB
+[open] opened /home/user/data/p3/work/centres/encoded in 0.616s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 7012d7f58de4cca6
+[repack] occupancy thresholds by level [0.29, 0.29, 0.19, 0.29, 0.31, 0.35] (timed in 0.0s)
+[open] 0.678s in all: fit read 0.013s, key 0.006s, index opened 0.616s, repack timed 0.042s; anon 685 MB
+[approx] measured constants dir_us=0.521 row_us_1=0.046690366697644266 row_us_4=0.05388595237150075 row_us_16=0.05876117244390861 row_us_64=0.03282772518566699 cl_us=4.434277935768925 cut_row_us_1=0.009868166950145495 cut_row_us_4=0.031090835473916133 cut_row_us_16=0.07561840437414583 cut_row_us_64=0.2221679927443496 cut_us=1.44503125 grp_us=13.006 sig_us=0.7154999999999999 rot_us=6.373 kcl_us=4.441372770418393 kcut_row_us_1=0.003168214162472896 kcut_row_us_4=0.009974291245526493 kcut_row_us_16=0.026643523448917492 kcut_row_us_64=0.022894335649094762 rcl_us=9.444533782472195 rrow_us=0.07530592677960461 prow_us_1=0.06463877722252202 prow_us_4=0.10321762802239494 prow_us_16=0.11830700844495112 prow_us_64=0.12274093068295118 pkcl_us=6.4589842272645805 pkcut_row_us_1=0.006426900304987751 pkcut_row_us_4=0.013910306095813587 pkcut_row_us_16=0.03884462488286749 pkcut_row_us_64=0.05849546841265254 share=6.2024539877300615 anc_us=119.06700000000001 seed_us=221.71999999999997 xcut_us=1.29209375 xcl_us=2.8343504936727766 xcut_row_us_1=0.007943454090145026 xcut_row_us_4=0.025710294583487014 xcut_row_us_16=0.10863793251374722 xcut_row_us_64=0.3476808396013917 crow_us=0.037551529411764706: read from /home/user/data/p3/work/centres/compute-constants.txt, in 0.0s
+round 9/9: centres done
+[open] WARNING: /home/user/data/p3/work/a1024/Xs.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own vectors)
+[open] WARNING: /home/user/data/p3/work/a1024/perm.npy: same length and modification time as when this index was built, but another status-change time (ctime) (a chmod, a copy keeping its times, a restore, a hard link, or an in-place rewrite with its time set back); opening the index (the index holds its own row-to-entity map)
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] [open] cheap-open constants 0.305s, 102 MB
+[open] opened /home/user/data/p3/work/a1024/encoded in 0.533s: 1929345 rows, 1389 clusters; when built: code hash 7a195c102d4fc423, store hash 04c6ae0af3ba9b4c
+[repack] occupancy thresholds by level [0.28, 0.29, 0.18, 0.28, 0.3, 0.34] (timed in 0.0s)
+[open] 0.595s in all: fit read 0.014s, key 0.006s, index opened 0.534s, repack timed 0.042s; anon 661 MB
+[approx] measured constants dir_us=0.532 row_us_1=0.047791097443724416 row_us_4=0.05411896564902197 row_us_16=0.057018285770657845 row_us_64=0.035333068378019764 cl_us=4.456801179295005 cut_row_us_1=0.010000885187722413 cut_row_us_4=0.028381227184434175 cut_row_us_16=0.07411171130376995 cut_row_us_64=0.21469427544438735 cut_us=1.4653125 grp_us=12.945 sig_us=0.6942499999999999 rot_us=6.324 kcl_us=4.441344177491227 kcut_row_us_1=0.0033728547984303316 kcut_row_us_4=0.009758295269491563 kcut_row_us_16=0.02745019445542223 kcut_row_us_64=0.033510830855586364 rcl_us=11.818075188059938 rrow_us=0.0730852664196192 prow_us_1=0.060588010290926066 prow_us_4=0.10291114060274176 prow_us_16=0.11810115604011864 prow_us_64=0.13098721965183505 pkcl_us=6.301347196045303 pkcut_row_us_1=0.00656695266404421 pkcut_row_us_4=0.014850416252079446 pkcut_row_us_16=0.042912117995728326 pkcut_row_us_64=0.06821144542160237 share=6.2024539877300615 anc_us=55.071999999999996 seed_us=286.157 xcut_us=1.3204375 xcl_us=2.7435212924743464 xcut_row_us_1=0.008002437401396188 xcut_row_us_4=0.024682677790461526 xcut_row_us_16=0.1035846262403782 xcut_row_us_64=0.35538836458703243 crow_us=0.03879170666154732: read from /home/user/data/p3/work/a1024/compute-constants.txt, in 0.0s
+round 9/9: a1024 done
+{
+ "centres": {
+  "exact:None": {
+   "image": {
+    "ms_mean": 21.2288,
+    "round_to_round_gm": 1.118
+   },
+   "text": {
+    "ms_mean": 56.5548,
+    "round_to_round_gm": 1.0541
+   }
+  },
+  "threshold:0.0001": {
+   "image": {
+    "ms_mean": 12.6302,
+    "round_to_round_gm": 1.0604
+   },
+   "text": {
+    "ms_mean": 30.6437,
+    "round_to_round_gm": 1.1152
+   }
+  },
+  "threshold:0.01": {
+   "image": {
+    "ms_mean": 13.1405,
+    "round_to_round_gm": 1.1228
+   },
+   "text": {
+    "ms_mean": 29.8451,
+    "round_to_round_gm": 1.0927
+   }
+  },
+  "approx:2": {
+   "image": {
+    "ms_mean": 0.2973,
+    "round_to_round_gm": 1.5123,
+    "recall": 0.543
+   },
+   "text": {
+    "ms_mean": 0.3576,
+    "round_to_round_gm": 1.4284,
+    "recall": 0.42
+   }
+  },
+  "approx:3": {
+   "image": {
+    "ms_mean": 0.3382,
+    "round_to_round_gm": 1.3228,
+    "recall": 0.716
+   },
+   "text": {
+    "ms_mean": 0.4622,
+    "round_to_round_gm": 1.4103,
+    "recall": 0.638
+   }
+  },
+  "approx:4": {
+   "image": {
+    "ms_mean": 0.4985,
+    "round_to_round_gm": 1.3586,
+    "recall": 0.899
+   },
+   "text": {
+    "ms_mean": 0.8131,
+    "round_to_round_gm": 1.5092,
+    "recall": 0.833
+   }
+  },
+  "approx:6": {
+   "image": {
+    "ms_mean": 1.3761,
+    "round_to_round_gm": 1.3212,
+    "recall": 0.988
+   },
+   "text": {
+    "ms_mean": 3.9428,
+    "round_to_round_gm": 1.5378,
+    "recall": 0.975
+   }
+  }
+ },
+ "a1024": {
+  "exact:None": {
+   "image": {
+    "ms_mean": 23.0292,
+    "ratio_vs_centres": 1.1026,
+    "round_to_round_gm": 1.1626,
+    "ratio_ci95": [
+     1.1026,
+     1.0895,
+     1.1174
+    ]
+   },
+   "text": {
+    "ms_mean": 57.3032,
+    "ratio_vs_centres": 1.0145,
+    "round_to_round_gm": 1.0599,
+    "ratio_ci95": [
+     1.0145,
+     1.0073,
+     1.0218
+    ]
+   }
+  },
+  "threshold:0.0001": {
+   "image": {
+    "ms_mean": 12.8066,
+    "ratio_vs_centres": 1.0133,
+    "round_to_round_gm": 1.0364,
+    "ratio_ci95": [
+     1.0133,
+     1.0044,
+     1.0223
+    ]
+   },
+   "text": {
+    "ms_mean": 30.0496,
+    "ratio_vs_centres": 0.9802,
+    "round_to_round_gm": 1.0679,
+    "ratio_ci95": [
+     0.9802,
+     0.972,
+     0.9881
+    ]
+   }
+  },
+  "threshold:0.01": {
+   "image": {
+    "ms_mean": 12.4735,
+    "ratio_vs_centres": 0.9487,
+    "round_to_round_gm": 1.0821,
+    "ratio_ci95": [
+     0.9487,
+     0.9416,
+     0.9554
+    ]
+   },
+   "text": {
+    "ms_mean": 29.3879,
+    "ratio_vs_centres": 0.9839,
+    "round_to_round_gm": 1.052,
+    "ratio_ci95": [
+     0.9839,
+     0.976,
+     0.9912
+    ]
+   }
+  },
+  "approx:2": {
+   "image": {
+    "ms_mean": 0.381,
+    "ratio_vs_centres": 1.2921,
+    "round_to_round_gm": 1.189,
+    "recall": 0.543,
+    "ratio_ci95": [
+     1.2921,
+     1.2672,
+     1.3152
+    ]
+   },
+   "text": {
+    "ms_mean": 0.4388,
+    "ratio_vs_centres": 1.2361,
+    "round_to_round_gm": 1.1966,
+    "recall": 0.42,
+    "ratio_ci95": [
+     1.2361,
+     1.2168,
+     1.257
+    ]
+   }
+  },
+  "approx:3": {
+   "image": {
+    "ms_mean": 0.4316,
+    "ratio_vs_centres": 1.2851,
+    "round_to_round_gm": 1.2098,
+    "recall": 0.716,
+    "ratio_ci95": [
+     1.2851,
+     1.2657,
+     1.3048
+    ]
+   },
+   "text": {
+    "ms_mean": 0.5499,
+    "ratio_vs_centres": 1.2041,
+    "round_to_round_gm": 1.1627,
+    "recall": 0.638,
+    "ratio_ci95": [
+     1.2041,
+     1.188,
+     1.2206
+    ]
+   }
+  },
+  "approx:4": {
+   "image": {
+    "ms_mean": 0.5809,
+    "ratio_vs_centres": 1.1841,
+    "round_to_round_gm": 1.1708,
+    "recall": 0.899,
+    "ratio_ci95": [
+     1.1841,
+     1.1672,
+     1.2006
+    ]
+   },
+   "text": {
+    "ms_mean": 0.9001,
+    "ratio_vs_centres": 1.1258,
+    "round_to_round_gm": 1.1663,
+    "recall": 0.833,
+    "ratio_ci95": [
+     1.1258,
+     1.1115,
+     1.1408
+    ]
+   }
+  },
+  "approx:6": {
+   "image": {
+    "ms_mean": 1.4569,
+    "ratio_vs_centres": 1.0839,
+    "round_to_round_gm": 1.1733,
+    "recall": 0.988,
+    "ratio_ci95": [
+     1.0839,
+     1.0722,
+     1.0978
+    ]
+   },
+   "text": {
+    "ms_mean": 3.8972,
+    "ratio_vs_centres": 1.0005,
+    "round_to_round_gm": 1.0884,
+    "recall": 0.975,
+    "ratio_ci95": [
+     1.0005,
+     0.9935,
+     1.0086
+    ]
+   }
+  }
+ },
+ "notable": {
+  "exact:None": {
+   "image": {
+    "ms_mean": 22.9236,
+    "ratio_vs_centres": 1.1764,
+    "round_to_round_gm": 1.0664,
+    "ratio_ci95": [
+     1.1764,
+     1.1194,
+     1.2417
+    ]
+   },
+   "text": {
+    "ms_mean": 55.3058,
+    "ratio_vs_centres": 0.9778,
+    "round_to_round_gm": 1.0506,
+    "ratio_ci95": [
+     0.9778,
+     0.9711,
+     0.9847
+    ]
+   }
+  },
+  "threshold:0.0001": {
+   "image": {
+    "ms_mean": 13.9614,
+    "ratio_vs_centres": 1.105,
+    "round_to_round_gm": 1.0943,
+    "ratio_ci95": [
+     1.105,
+     1.093,
+     1.1177
+    ]
+   },
+   "text": {
+    "ms_mean": 29.4598,
+    "ratio_vs_centres": 0.9616,
+    "round_to_round_gm": 1.0593,
+    "ratio_ci95": [
+     0.9616,
+     0.9555,
+     0.9682
+    ]
+   }
+  },
+  "threshold:0.01": {
+   "image": {
+    "ms_mean": 14.0168,
+    "ratio_vs_centres": 1.0664,
+    "round_to_round_gm": 1.0734,
+    "ratio_ci95": [
+     1.0664,
+     1.0608,
+     1.0722
+    ]
+   },
+   "text": {
+    "ms_mean": 29.6475,
+    "ratio_vs_centres": 0.9925,
+    "round_to_round_gm": 1.0777,
+    "ratio_ci95": [
+     0.9925,
+     0.9862,
+     0.999
+    ]
+   }
+  },
+  "approx:2": {
+   "image": {
+    "ms_mean": 0.3284,
+    "ratio_vs_centres": 1.1043,
+    "round_to_round_gm": 1.2929,
+    "recall": 0.543,
+    "ratio_ci95": [
+     1.1043,
+     1.0891,
+     1.12
+    ]
+   },
+   "text": {
+    "ms_mean": 0.4028,
+    "ratio_vs_centres": 1.1302,
+    "round_to_round_gm": 1.3673,
+    "recall": 0.42,
+    "ratio_ci95": [
+     1.1302,
+     1.1161,
+     1.1439
+    ]
+   }
+  },
+  "approx:3": {
+   "image": {
+    "ms_mean": 0.3823,
+    "ratio_vs_centres": 1.1322,
+    "round_to_round_gm": 1.2542,
+    "recall": 0.716,
+    "ratio_ci95": [
+     1.1322,
+     1.119,
+     1.1447
+    ]
+   },
+   "text": {
+    "ms_mean": 0.5168,
+    "ratio_vs_centres": 1.1221,
+    "round_to_round_gm": 1.2012,
+    "recall": 0.638,
+    "ratio_ci95": [
+     1.1221,
+     1.11,
+     1.1338
+    ]
+   }
+  },
+  "approx:4": {
+   "image": {
+    "ms_mean": 0.5412,
+    "ratio_vs_centres": 1.0888,
+    "round_to_round_gm": 1.1639,
+    "recall": 0.899,
+    "ratio_ci95": [
+     1.0888,
+     1.0773,
+     1.0998
+    ]
+   },
+   "text": {
+    "ms_mean": 0.9062,
+    "ratio_vs_centres": 1.1147,
+    "round_to_round_gm": 1.1385,
+    "recall": 0.833,
+    "ratio_ci95": [
+     1.1147,
+     1.1048,
+     1.1246
+    ]
+   }
+  },
+  "approx:6": {
+   "image": {
+    "ms_mean": 1.5141,
+    "ratio_vs_centres": 1.1072,
+    "round_to_round_gm": 1.1054,
+    "recall": 0.988,
+    "ratio_ci95": [
+     1.1072,
+     1.0991,
+     1.115
+    ]
+   },
+   "text": {
+    "ms_mean": 4.3021,
+    "ratio_vs_centres": 1.0939,
+    "round_to_round_gm": 1.1,
+    "recall": 0.975,
+    "ratio_ci95": [
+     1.0939,
+     1.0879,
+     1.1002
+    ]
+   }
+  }
+ },
+ "centres-AA": {
+  "exact:None": {
+   "image": {
+    "ratio_ci95": [
+     1.0884,
+     1.0773,
+     1.1001
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     1.0405,
+     1.0323,
+     1.0481
+    ]
+   }
+  },
+  "threshold:0.0001": {
+   "image": {
+    "ratio_ci95": [
+     0.9797,
+     0.9681,
+     0.9906
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.9792,
+     0.9702,
+     0.9886
+    ]
+   }
+  },
+  "threshold:0.01": {
+   "image": {
+    "ratio_ci95": [
+     1.0242,
+     1.0152,
+     1.0342
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     1.0229,
+     1.0088,
+     1.0374
+    ]
+   }
+  },
+  "approx:2": {
+   "image": {
+    "ratio_ci95": [
+     1.1099,
+     1.0861,
+     1.1359
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     1.0216,
+     1.0033,
+     1.0451
+    ]
+   }
+  },
+  "approx:3": {
+   "image": {
+    "ratio_ci95": [
+     0.9874,
+     0.9715,
+     1.0031
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.9938,
+     0.9791,
+     1.0094
+    ]
+   }
+  },
+  "approx:4": {
+   "image": {
+    "ratio_ci95": [
+     1.0643,
+     1.0475,
+     1.0807
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     1.0349,
+     1.0224,
+     1.0474
+    ]
+   }
+  },
+  "approx:6": {
+   "image": {
+    "ratio_ci95": [
+     1.0318,
+     1.0196,
+     1.0435
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     1.0431,
+     1.0314,
+     1.0551
+    ]
+   }
+  }
+ }
+}

@@ -5,8 +5,11 @@ Run 28–29 November 2026, to `PLAN.md` beside this file. Phases 0 to 2 are coun
 prints. `results/<dataset>/<fit>/` holds the runs' `covering.json`, `counted.json` and `meta.json`. `run.sh` reproduces
 everything.
 
-> **Outcome: the table decides many first-pass rows but saves little per-row work. Phase 3 (timed) decides whether
-> it stays.**
+> **Outcome: keep the table, and make its anchors centres.** Counted, it decides many first-pass rows but saves
+> little per-row work (2.5%). Timed in the library at 1.93M on this shared machine, removing it makes exact k-NN on
+> in-distribution queries about 18% slower, in two runs. And 1,024 k-means anchors cost 20–35% on fast approximate
+> queries, through the anchor search, where every centre as an anchor costs nothing extra. The 9.65M run on the timing
+> machine is still to come.
 >
 > - **Phase 2b:** with every centre as an anchor at 9.65M, the table decides 26% of the rows the centre bound leaves,
 >   but those rows would have cost the per-row ladder little. It saves 2.5% of the coordinates the ladder reads at
@@ -25,8 +28,8 @@ everything.
 >   holds), so value against θ is not fixed across N (P2 does not hold as stated).
 > - **Storage.** An 8-bit table keeps 95–97% of the value.
 >
-> Phases 0 to 2b are counted, not timed. Phase 3, the library timed with and without the table on the timing machine,
-> is built (`--no-table`, the `anchors-10m` suite, `phase3.sh`) and not yet run.
+> Phases 0 to 2b are counted. Phase 3 was timed here at 1.93M (`timed.py`). The full run on the timing machine is
+> built (`--no-table`, the `anchors-10m` suite, `phase3.sh`) and not yet run.
 
 ## What was counted
 
@@ -293,6 +296,67 @@ agrees with seed 1 to a few tenths of a point:
 | ladder coordinates saved, 1,024 snapped centres | 1.4% / 1.2% | 1.4% / 1.2% |
 | ladder coordinates saved, every centre, int8 query | 1.3% / 1.1% | 1.3% / 1.1% |
 | centre reads needed in blocks, no table / every centre (k = 10) | 61% / 64% | 62% / 64% |
+
+## Phase 3, small: the library timed on this machine (1.93M rows)
+
+**Method** (`timed.py`; `results/phase3-small/`).
+- One fit by the library's own `tools/fit.py` (dual basis with a 100,000-query learn sample, K = 1,389) on the 1.93M
+  LAION rows.
+- Three arms built from it, differing only in the table:
+  - every centre (1,389 anchors, the fit's default);
+  - 1,024 k-means anchors;
+  - no table (`no_table`).
+- 100 text and 100 image queries: exact k-NN (k = 10), threshold queries at shares 1e-4 and 1e-2, and approximate
+  k-NN at ψ = 2, 3, 4 and 6. Every arm returned the same exact answers and the same approximate recall.
+- One query thread pinned to one core of this 4-core shared cloud machine.
+- Rounds: each round runs every arm over every query, the arm order rotated between rounds. A query's time is its
+  median over rounds, and arms are compared by the geometric mean over queries of the paired ratio to "every centre".
+- Two runs: 7 rounds, then 9 rounds with raw times kept. The second run has bootstrap 95% intervals over queries, and
+  an A/A check: the every-centre arm's first half of rounds against its second half.
+
+**Build.** No table encodes in 57 s against 65 s (−12%), and the saved index is 21 MB smaller (2.583 against 2.604 GB).
+
+**Query time, ratio to every centre** (run 1; run 2 with its 95% interval; the A/A ratio of run 2):
+
+| query | kind | every centre, ms | 1,024 anchors | no table | A/A |
+|---|---|---|---|---|---|
+| exact k-NN | image | 21 | 1.06; 1.10 [1.09, 1.12] | **1.19; 1.18 [1.12, 1.24]** | 1.09 |
+| | text | 56 | 0.96; 1.01 | 0.98; 0.98 | 1.04 |
+| threshold 1e-4 | image | 13 | 0.97; 1.01 | 1.04; 1.11 [1.09, 1.12] | 0.98 |
+| | text | 30 | 0.99; 0.98 | 0.96; 0.96 | 0.98 |
+| threshold 1e-2 | image | 13 | 1.03; 0.95 | 1.09; 1.07 [1.06, 1.07] | 1.02 |
+| | text | 29 | 1.00; 0.98 | 0.98; 0.99 | 1.02 |
+| approx ψ = 2 | image / text | 0.30 / 0.36 | **1.35, 1.29; 1.29, 1.24** | 1.01, 0.98; 1.10, 1.13 | 1.11, 1.02 |
+| approx ψ = 3 | image / text | 0.34 / 0.46 | **1.33, 1.21; 1.29, 1.20** | 0.98, 0.98; 1.13, 1.12 | 0.99, 0.99 |
+| approx ψ = 4 | image / text | 0.50 / 0.81 | 1.17, 1.05; 1.18, 1.13 | 1.02, 1.05; 1.09, 1.11 | 1.06, 1.03 |
+| approx ψ = 6 | image / text | 1.38 / 3.94 | 1.04, 0.96; 1.08, 1.00 | 1.05, 0.97; 1.11, 1.09 | 1.03, 1.04 |
+
+**Reading it.**
+- **The noise is about ±10%, not the intervals.** The A/A ratios reach 1.09 to 1.11 with intervals as tight as the
+  arms'. So the machine drifts between halves of a run, and the bootstrap over queries understates the uncertainty.
+  Only effects above about 10% that repeat across both runs count.
+- **Exact k-NN on image queries is 18–19% slower with no table,** in both runs and above the A/A spread. Threshold
+  queries on image queries lean the same way (4–11%), at about the noise.
+- **Text queries (out of distribution) are unaffected everywhere,** as every counted phase predicted.
+- **1,024 k-means anchors cost 20–35% on fast approximate queries** (ψ = 2 and 3, about 0.3 ms) in both runs. No table
+  does not. This is the anchor search: k-means anchors are not centres, so each query ranks all 1,024 by dot product
+  (`anc_among`). Centre anchors are searched only among the clusters the query visits.
+- **No table on approximate k-NN** is within noise: 0.98–1.05 in run 1, 1.09–1.13 in run 2.
+
+**Against phase 2b.** The per-row proxy said 2.5% of per-row work. Exact k-NN loses more than that without the table,
+so the table pays somewhere the proxy does not count. The likely places are both cluster-level:
+- whole clusters skipped by the table's cut (`support_pre`), whose per-cluster setup the ladder model does not charge;
+- the seed of exact k-NN, which ranks clusters by the table's bound and, with no table, by the centre's.
+
+Neither was separated here.
+
+**What this changes.**
+- **The table stays** for exact k-NN on in-distribution queries.
+- **Anchors should be centres.** K-means anchors (today's default past 4,096 clusters) cost a fifth to a third of a fast
+  approximate query, and they gained no more than every centre on any query type.
+- **Still to do:**
+  - the Ryzen run at 9.65M (`phase3.sh`), which settles the size of the exact-k-NN gap on a quiet machine;
+  - a profile of exact k-NN with and without the table, to say which of the two cluster-level effects it is.
 
 ## Storage and cost at scale
 
