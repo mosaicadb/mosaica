@@ -572,11 +572,10 @@ pub fn partition(vectors: &str, out: &str, o: &PartitionOptions, log: &mut dyn F
     };
     let mut files: Vec<(Out, Out)> = (0..nc).map(|c| Ok((Out::create(f(&format!("cell{c}.f16")))?, Out::create(f(&format!("cell{c}.ids")))?))).collect::<Result<_, String>>()?;
     let mut rows = vec![0usize; nc];
-    let mut u16s = vec![0u16; CHUNK * n];
-    let mut cell = vec![0u32; CHUNK];
-    for i0 in (0..nn).step_by(CHUNK) {
-        let m = CHUNK.min(nn - i0);
-        let bad: Option<usize> = u16s[..m * n].par_chunks_mut(BR * n).zip(cell[..m].par_chunks_mut(BR)).enumerate().filter_map(|(b, (h, cl))| {
+    // a chunk's rows made unit (f16) and given their cell, in parallel over fixed blocks of BR rows; the first row
+    // that is not finite, if any
+    let convert = |i0: usize, m: usize, u16s: &mut [u16], cell: &mut [u32]| -> Option<usize> {
+        u16s[..m * n].par_chunks_mut(BR * n).zip(cell[..m].par_chunks_mut(BR)).enumerate().filter_map(|(b, (h, cl))| {
             let r = cl.len();
             let mut u = vec![0f32; r * n];
             for (j, uj) in u.chunks_mut(n).enumerate() {
@@ -589,10 +588,10 @@ pub fn partition(vectors: &str, out: &str, o: &PartitionOptions, log: &mut dyn F
                 block_nearest(&u, n, &coarse, cl, &mut vec![0f32; r]);
             }
             None
-        }).min();
-        if let Some(i) = bad {
-            return Err(format!("{vectors}: row {i} is not finite"));
-        }
+        }).min()
+    };
+    // a converted chunk appended to its cells' files, rows in order
+    let write = |i0: usize, m: usize, u16s: &[u16], cell: &[u32], files: &mut [(Out, Out)], rows: &mut [usize]| -> Result<(), String> {
         if nc == 1 {
             let ids: Vec<u64> = (i0 as u64..(i0 + m) as u64).collect();
             files[0].0.put(bytes(&u16s[..m * n]))?;
@@ -606,8 +605,30 @@ pub fn partition(vectors: &str, out: &str, o: &PartitionOptions, log: &mut dyn F
                 rows[c] += 1;
             }
         }
+        Ok(())
+    };
+    // two buffers: each chunk is converted while the one before it is written (the files get the same bytes in the
+    // same order as converting and writing in turn)
+    let mut cur = (vec![0u16; CHUNK * n], vec![0u32; CHUNK]);
+    let mut prev = (vec![0u16; CHUNK * n], vec![0u32; CHUNK]);
+    let mut pending: Option<(usize, usize)> = None;
+    for i0 in (0..nn).step_by(CHUNK) {
+        let m = CHUNK.min(nn - i0);
+        let (bad, wrote) = rayon::join(
+            || convert(i0, m, &mut cur.0, &mut cur.1),
+            || pending.map_or(Ok(()), |(p0, pm)| write(p0, pm, &prev.0, &prev.1, &mut files, &mut rows)),
+        );
+        wrote?;
+        if let Some(i) = bad {
+            return Err(format!("{vectors}: row {i} is not finite"));
+        }
+        std::mem::swap(&mut cur, &mut prev);
+        pending = Some((i0, m));
     }
-    drop((u16s, cell));
+    if let Some((p0, pm)) = pending {
+        write(p0, pm, &prev.0, &prev.1, &mut files, &mut rows)?;
+    }
+    drop((cur, prev));
     for (fv, fi) in files {
         fv.finish()?;
         fi.finish()?;
@@ -616,23 +637,27 @@ pub fn partition(vectors: &str, out: &str, o: &PartitionOptions, log: &mut dyn F
 
     // fine centres per cell, in proportion to its rows, from a sample of the cell
     let kc = per_cell(k_all, nn, &rows);
-    let mut cent: Vec<f32> = Vec::new();
-    let mut ccell: Vec<u32> = Vec::new();
-    for c in 0..nc {
-        if kc[c] == 0 {
-            continue;
-        }
+    // each cell's sample drawn in cell order from the one generator, then the cells' k-means in parallel (each is
+    // deterministic at any thread count), their centres put together in cell order
+    let draws: Vec<(usize, Vec<usize>)> = (0..nc).filter(|&c| kc[c] > 0).map(|c| {
         let m = rows[c].min(o.sample_per_centre.saturating_mul(kc[c]));
         let mut sidx = rand::seq::index::sample(&mut srng, rows[c], m).into_vec();
         sidx.sort_unstable();
+        (c, sidx)
+    }).collect();
+    let fine: Vec<(usize, usize, Vec<f32>)> = draws.into_par_iter().map(|(c, sidx)| -> Result<(usize, usize, Vec<f32>), String> {
+        let m = sidx.len();
         let cm = map(&f(&format!("cell{c}.f16")))?;
         let all = words::<u16>(&cm);
         let mut s = vec![0u16; m * n];
-        for (d, &i) in s.chunks_mut(n).zip(&sidx) {
-            d.copy_from_slice(&all[i * n..(i + 1) * n]);
-        }
+        s.par_chunks_mut(n).zip(&sidx).for_each(|(d, &i)| d.copy_from_slice(&all[i * n..(i + 1) * n]));
         let kk = kc[c].min(m);
-        cent.extend(kmeans(&F16Rows(&s, n), n, kk, o.seed.wrapping_add(1).wrapping_add(c as u64), o.niter));
+        Ok((c, kk, kmeans(&F16Rows(&s, n), n, kk, o.seed.wrapping_add(1).wrapping_add(c as u64), o.niter)))
+    }).collect::<Result<_, String>>()?;
+    let mut cent: Vec<f32> = Vec::new();
+    let mut ccell: Vec<u32> = Vec::new();
+    for (c, kk, v) in fine {
+        cent.extend(v);
         ccell.extend(std::iter::repeat(c as u32).take(kk));
     }
     cent.chunks_mut(n).for_each(normalise);
