@@ -1,0 +1,182 @@
+laion-p10-2m K 1286: thresholds and 359 table rows in 91 s
+bases: 12 groups in 55 s
+rows 32,768/1,929,345: 162 s; violations first 0, ladder 0, centres 0
+rows 65,536/1,929,345: 176 s; violations first 0, ladder 0, centres 0
+rows 98,304/1,929,345: 191 s; violations first 0, ladder 0, centres 0
+rows 131,072/1,929,345: 205 s; violations first 0, ladder 0, centres 0
+rows 163,840/1,929,345: 220 s; violations first 0, ladder 0, centres 0
+rows 196,608/1,929,345: 236 s; violations first 0, ladder 0, centres 0
+rows 229,376/1,929,345: 250 s; violations first 0, ladder 0, centres 0
+rows 262,144/1,929,345: 264 s; violations first 0, ladder 0, centres 0
+rows 294,912/1,929,345: 280 s; violations first 0, ladder 0, centres 0
+rows 327,680/1,929,345: 294 s; violations first 0, ladder 0, centres 0
+rows 360,448/1,929,345: 310 s; violations first 0, ladder 0, centres 0
+rows 393,216/1,929,345: 325 s; violations first 0, ladder 0, centres 0
+rows 425,984/1,929,345: 339 s; violations first 0, ladder 0, centres 0
+rows 458,752/1,929,345: 355 s; violations first 0, ladder 0, centres 0
+rows 491,520/1,929,345: 372 s; violations first 0, ladder 0, centres 0
+rows 524,288/1,929,345: 388 s; violations first 0, ladder 0, centres 0
+rows 557,056/1,929,345: 404 s; violations first 0, ladder 0, centres 0
+rows 589,824/1,929,345: 419 s; violations first 0, ladder 0, centres 0
+rows 622,592/1,929,345: 435 s; violations first 0, ladder 0, centres 0
+rows 655,360/1,929,345: 450 s; violations first 0, ladder 0, centres 0
+rows 688,128/1,929,345: 467 s; violations first 0, ladder 0, centres 0
+rows 720,896/1,929,345: 483 s; violations first 0, ladder 0, centres 0
+rows 753,664/1,929,345: 499 s; violations first 0, ladder 0, centres 0
+rows 786,432/1,929,345: 515 s; violations first 0, ladder 0, centres 0
+rows 819,200/1,929,345: 530 s; violations first 0, ladder 0, centres 0
+rows 851,968/1,929,345: 546 s; violations first 0, ladder 0, centres 0
+rows 884,736/1,929,345: 561 s; violations first 0, ladder 0, centres 0
+rows 917,504/1,929,345: 576 s; violations first 0, ladder 0, centres 0
+rows 950,272/1,929,345: 591 s; violations first 0, ladder 0, centres 0
+rows 983,040/1,929,345: 606 s; violations first 0, ladder 0, centres 0
+rows 1,015,808/1,929,345: 623 s; violations first 0, ladder 0, centres 0
+rows 1,048,576/1,929,345: 638 s; violations first 0, ladder 0, centres 0
+rows 1,081,344/1,929,345: 654 s; violations first 0, ladder 0, centres 0
+rows 1,114,112/1,929,345: 670 s; violations first 0, ladder 0, centres 0
+rows 1,146,880/1,929,345: 686 s; violations first 0, ladder 0, centres 0
+rows 1,179,648/1,929,345: 701 s; violations first 0, ladder 0, centres 0
+rows 1,212,416/1,929,345: 717 s; violations first 0, ladder 0, centres 0
+rows 1,245,184/1,929,345: 732 s; violations first 0, ladder 0, centres 0
+rows 1,277,952/1,929,345: 748 s; violations first 0, ladder 0, centres 0
+rows 1,310,720/1,929,345: 764 s; violations first 0, ladder 0, centres 0
+rows 1,343,488/1,929,345: 778 s; violations first 0, ladder 0, centres 0
+rows 1,376,256/1,929,345: 795 s; violations first 0, ladder 0, centres 0
+rows 1,409,024/1,929,345: 810 s; violations first 0, ladder 0, centres 0
+rows 1,441,792/1,929,345: 826 s; violations first 0, ladder 0, centres 0
+rows 1,474,560/1,929,345: 842 s; violations first 0, ladder 0, centres 0
+rows 1,507,328/1,929,345: 858 s; violations first 0, ladder 0, centres 0
+rows 1,540,096/1,929,345: 874 s; violations first 0, ladder 0, centres 0
+rows 1,572,864/1,929,345: 890 s; violations first 0, ladder 0, centres 0
+rows 1,605,632/1,929,345: 906 s; violations first 0, ladder 0, centres 0
+rows 1,638,400/1,929,345: 921 s; violations first 0, ladder 0, centres 0
+rows 1,671,168/1,929,345: 937 s; violations first 0, ladder 0, centres 0
+rows 1,703,936/1,929,345: 952 s; violations first 0, ladder 0, centres 0
+rows 1,736,704/1,929,345: 969 s; violations first 0, ladder 0, centres 0
+rows 1,769,472/1,929,345: 986 s; violations first 0, ladder 0, centres 0
+rows 1,802,240/1,929,345: 1002 s; violations first 0, ladder 0, centres 0
+rows 1,835,008/1,929,345: 1019 s; violations first 0, ladder 0, centres 0
+rows 1,867,776/1,929,345: 1033 s; violations first 0, ladder 0, centres 0
+rows 1,900,544/1,929,345: 1050 s; violations first 0, ladder 0, centres 0
+rows 1,929,345/1,929,345: 1062 s; violations first 0, ladder 0, centres 0
+{"first": {"none": 0, "none#qi8": 0, "snapped-1024": 0, "centres-1286": 0, "centres-1286#qi8": 0}, "ladder": 0, "ladder_checks": 4244559000, "centres": 0}
+{
+ "image": {
+  "ladder_only_coords_per_row": [
+   27.8604,
+   44.9807
+  ],
+  "arms": {
+   "none": {
+    "undecided": [
+     0.893355,
+     0.953778
+    ],
+    "coords_per_row": [
+     27.8603,
+     44.9807
+    ],
+    "coords_vs_none": [
+     0.0,
+     0.0
+    ]
+   },
+   "none#qi8": {
+    "undecided": [
+     0.923549,
+     0.969288
+    ],
+    "coords_per_row": [
+     27.8604,
+     44.9807
+    ],
+    "coords_vs_none": [
+     -0.0,
+     -0.0
+    ]
+   },
+   "snapped-1024": {
+    "undecided": [
+     0.728545,
+     0.822552
+    ],
+    "coords_per_row": [
+     27.3948,
+     44.4254
+    ],
+    "coords_vs_none": [
+     0.0167,
+     0.0123
+    ],
+    "theta_median": 37.167
+   },
+   "centres-1286": {
+    "undecided": [
+     0.704739,
+     0.8034
+    ],
+    "coords_per_row": [
+     27.2784,
+     44.2957
+    ],
+    "coords_vs_none": [
+     0.0209,
+     0.0152
+    ],
+    "theta_median": 36.055
+   },
+   "centres-1286#qi8": {
+    "undecided": [
+     0.763631,
+     0.849595
+    ],
+    "coords_per_row": [
+     27.5553,
+     44.62
+    ],
+    "coords_vs_none": [
+     0.0109,
+     0.008
+    ]
+   }
+  },
+  "centres_in_blocks": {
+   "none": {
+    "coords_per_query": [
+     275725.3,
+     168081.4
+    ],
+    "share_of_exact": [
+     0.4188,
+     0.2553
+    ],
+    "clusters_needing_exact": [
+     0.4161,
+     0.2534
+    ],
+    "clusters_needing_none": [
+     0.5769,
+     0.7414
+    ]
+   },
+   "centres-1286": {
+    "coords_per_query": [
+     336510.4,
+     246046.1
+    ],
+    "share_of_exact": [
+     0.5111,
+     0.3737
+    ],
+    "clusters_needing_exact": [
+     0.5016,
+     0.3653
+    ],
+    "clusters_needing_none": [
+     0.4667,
+     0.6071
+    ]
+   }
+  }
+ }
+}

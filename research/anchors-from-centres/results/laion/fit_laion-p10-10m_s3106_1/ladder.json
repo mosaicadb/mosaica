@@ -1,0 +1,180 @@
+{
+ "meta": {
+  "ds": "laion",
+  "size": "laion-p10-10m",
+  "N": 9646707,
+  "S": 3106,
+  "K": 3106,
+  "seed": 1,
+  "empty": 0,
+  "min_rows": 1,
+  "max_rows": 10390,
+  "secs": 937
+ },
+ "N": 9646707,
+ "K": 3106,
+ "n": 512,
+ "E": [
+  0,
+  1,
+  2,
+  4,
+  8,
+  16,
+  32,
+  64,
+  128,
+  256,
+  512
+ ],
+ "EC": [
+  0,
+  8,
+  16,
+  32,
+  64,
+  128,
+  256,
+  512
+ ],
+ "G": 12,
+ "thresholds": [
+  "k10",
+  "k100"
+ ],
+ "nq_per_kind": 200,
+ "nqc_per_kind": 50,
+ "violations": {
+  "first": {
+   "none": 0,
+   "none#qi8": 0,
+   "snapped-1024": 0,
+   "centres-3106": 0,
+   "centres-3106#qi8": 0
+  },
+  "ladder": 0,
+  "ladder_checks": 21222755400,
+  "centres": 0
+ },
+ "kinds": {
+  "image": {
+   "ladder_only_coords_per_row": [
+    18.47,
+    29.3142
+   ],
+   "arms": {
+    "none": {
+     "undecided": [
+      0.787071,
+      0.873334
+     ],
+     "coords_per_row": [
+      18.47,
+      29.3142
+     ],
+     "coords_vs_none": [
+      0.0,
+      0.0
+     ]
+    },
+    "none#qi8": {
+     "undecided": [
+      0.835172,
+      0.907655
+     ],
+     "coords_per_row": [
+      18.47,
+      29.3142
+     ],
+     "coords_vs_none": [
+      -0.0,
+      -0.0
+     ]
+    },
+    "snapped-1024": {
+     "undecided": [
+      0.635354,
+      0.730053
+     ],
+     "coords_per_row": [
+      18.2055,
+      28.9608
+     ],
+     "coords_vs_none": [
+      0.0143,
+      0.0121
+     ],
+     "theta_median": 38.014
+    },
+    "centres-3106": {
+     "undecided": [
+      0.585205,
+      0.68185
+     ],
+     "coords_per_row": [
+      18.0052,
+      28.686
+     ],
+     "coords_vs_none": [
+      0.0252,
+      0.0214
+     ],
+     "theta_median": 34.727
+    },
+    "centres-3106#qi8": {
+     "undecided": [
+      0.651598,
+      0.741293
+     ],
+     "coords_per_row": [
+      18.2252,
+      28.976
+     ],
+     "coords_vs_none": [
+      0.0133,
+      0.0115
+     ]
+    }
+   },
+   "centres_in_blocks": {
+    "none": {
+     "coords_per_query": [
+      976289.3,
+      739051.4
+     ],
+     "share_of_exact": [
+      0.6139,
+      0.4647
+     ],
+     "clusters_needing_exact": [
+      0.6127,
+      0.4637
+     ],
+     "clusters_needing_none": [
+      0.3839,
+      0.5335
+     ]
+    },
+    "centres-3106": {
+     "coords_per_query": [
+      1025558.2,
+      858235.2
+     ],
+     "share_of_exact": [
+      0.6449,
+      0.5397
+     ],
+     "clusters_needing_exact": [
+      0.6346,
+      0.5314
+     ],
+     "clusters_needing_none": [
+      0.3339,
+      0.4423
+     ]
+    }
+   }
+  }
+ },
+ "secs": 4189
+}

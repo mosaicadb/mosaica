@@ -256,7 +256,7 @@ Value at k = 10:
   cluster, the level at which every one of its rows gets the decision the exact centre gives.
 - Every bound was checked against the exact score: no violations (36 billion ladder checks).
 
-**Results** (seed 1 of the fit; seed 2 at 9.65M below):
+**Results** (seed 1 of the fit; seed 2 at 9.65M below, which agrees):
 
 | N | rows the table decides (every centre), k = 10 | ladder coordinates saved, every centre, k = 10 / 100 | 1,024 snapped centres | every centre, int8 query |
 |---|---|---|---|---|
@@ -282,7 +282,17 @@ Value at k = 10:
   and pays a per-cluster setup the ladder model does not. Its first levels may decide rows less cheaply than exact
   coordinates do, which would make the table worth more than 2.5%. Phase 3 measures that directly.
 
-**Seed 2 at 9.65M:** running (the container restarted mid-run once); added here when it finishes.
+**Seed 2 at 9.65M** (a second fit of the same rows, 200 image queries; no violations in 21 billion ladder checks)
+agrees with seed 1 to a few tenths of a point:
+
+| 9.65M, k = 10 / 100 | seed 1 | seed 2 |
+|---|---|---|
+| first-pass rows undecided, no table | 0.787 / 0.873 | 0.787 / 0.873 |
+| first-pass rows undecided, every centre | 0.585 / 0.682 | 0.586 / 0.681 |
+| ladder coordinates saved, every centre | 2.5% / 2.1% | 2.5% / 2.1% |
+| ladder coordinates saved, 1,024 snapped centres | 1.4% / 1.2% | 1.4% / 1.2% |
+| ladder coordinates saved, every centre, int8 query | 1.3% / 1.1% | 1.3% / 1.1% |
+| centre reads needed in blocks, no table / every centre (k = 10) | 61% / 64% | 62% / 64% |
 
 ## Storage and cost at scale
 

@@ -1,0 +1,271 @@
+laion-p10-5m K 2196: thresholds and 364 table rows in 195 s
+bases: 12 groups in 115 s
+rows 32,768/4,823,354: 328 s; violations first 0, ladder 0, centres 0
+rows 65,536/4,823,354: 344 s; violations first 0, ladder 0, centres 0
+rows 98,304/4,823,354: 359 s; violations first 0, ladder 0, centres 0
+rows 131,072/4,823,354: 374 s; violations first 0, ladder 0, centres 0
+rows 163,840/4,823,354: 391 s; violations first 0, ladder 0, centres 0
+rows 196,608/4,823,354: 407 s; violations first 0, ladder 0, centres 0
+rows 229,376/4,823,354: 424 s; violations first 0, ladder 0, centres 0
+rows 262,144/4,823,354: 439 s; violations first 0, ladder 0, centres 0
+rows 294,912/4,823,354: 456 s; violations first 0, ladder 0, centres 0
+rows 327,680/4,823,354: 471 s; violations first 0, ladder 0, centres 0
+rows 360,448/4,823,354: 487 s; violations first 0, ladder 0, centres 0
+rows 393,216/4,823,354: 503 s; violations first 0, ladder 0, centres 0
+rows 425,984/4,823,354: 519 s; violations first 0, ladder 0, centres 0
+rows 458,752/4,823,354: 534 s; violations first 0, ladder 0, centres 0
+rows 491,520/4,823,354: 550 s; violations first 0, ladder 0, centres 0
+rows 524,288/4,823,354: 565 s; violations first 0, ladder 0, centres 0
+rows 557,056/4,823,354: 581 s; violations first 0, ladder 0, centres 0
+rows 589,824/4,823,354: 597 s; violations first 0, ladder 0, centres 0
+rows 622,592/4,823,354: 613 s; violations first 0, ladder 0, centres 0
+rows 655,360/4,823,354: 629 s; violations first 0, ladder 0, centres 0
+rows 688,128/4,823,354: 646 s; violations first 0, ladder 0, centres 0
+rows 720,896/4,823,354: 661 s; violations first 0, ladder 0, centres 0
+rows 753,664/4,823,354: 677 s; violations first 0, ladder 0, centres 0
+rows 786,432/4,823,354: 693 s; violations first 0, ladder 0, centres 0
+rows 819,200/4,823,354: 709 s; violations first 0, ladder 0, centres 0
+rows 851,968/4,823,354: 725 s; violations first 0, ladder 0, centres 0
+rows 884,736/4,823,354: 742 s; violations first 0, ladder 0, centres 0
+rows 917,504/4,823,354: 759 s; violations first 0, ladder 0, centres 0
+rows 950,272/4,823,354: 775 s; violations first 0, ladder 0, centres 0
+rows 983,040/4,823,354: 794 s; violations first 0, ladder 0, centres 0
+rows 1,015,808/4,823,354: 810 s; violations first 0, ladder 0, centres 0
+rows 1,048,576/4,823,354: 826 s; violations first 0, ladder 0, centres 0
+rows 1,081,344/4,823,354: 842 s; violations first 0, ladder 0, centres 0
+rows 1,114,112/4,823,354: 859 s; violations first 0, ladder 0, centres 0
+rows 1,146,880/4,823,354: 875 s; violations first 0, ladder 0, centres 0
+rows 1,179,648/4,823,354: 892 s; violations first 0, ladder 0, centres 0
+rows 1,212,416/4,823,354: 908 s; violations first 0, ladder 0, centres 0
+rows 1,245,184/4,823,354: 922 s; violations first 0, ladder 0, centres 0
+rows 1,277,952/4,823,354: 938 s; violations first 0, ladder 0, centres 0
+rows 1,310,720/4,823,354: 955 s; violations first 0, ladder 0, centres 0
+rows 1,343,488/4,823,354: 972 s; violations first 0, ladder 0, centres 0
+rows 1,376,256/4,823,354: 988 s; violations first 0, ladder 0, centres 0
+rows 1,409,024/4,823,354: 1002 s; violations first 0, ladder 0, centres 0
+rows 1,441,792/4,823,354: 1018 s; violations first 0, ladder 0, centres 0
+rows 1,474,560/4,823,354: 1033 s; violations first 0, ladder 0, centres 0
+rows 1,507,328/4,823,354: 1048 s; violations first 0, ladder 0, centres 0
+rows 1,540,096/4,823,354: 1064 s; violations first 0, ladder 0, centres 0
+rows 1,572,864/4,823,354: 1074 s; violations first 0, ladder 0, centres 0
+rows 1,605,632/4,823,354: 1085 s; violations first 0, ladder 0, centres 0
+rows 1,638,400/4,823,354: 1096 s; violations first 0, ladder 0, centres 0
+rows 1,671,168/4,823,354: 1106 s; violations first 0, ladder 0, centres 0
+rows 1,703,936/4,823,354: 1116 s; violations first 0, ladder 0, centres 0
+rows 1,736,704/4,823,354: 1126 s; violations first 0, ladder 0, centres 0
+rows 1,769,472/4,823,354: 1136 s; violations first 0, ladder 0, centres 0
+rows 1,802,240/4,823,354: 1146 s; violations first 0, ladder 0, centres 0
+rows 1,835,008/4,823,354: 1157 s; violations first 0, ladder 0, centres 0
+rows 1,867,776/4,823,354: 1167 s; violations first 0, ladder 0, centres 0
+rows 1,900,544/4,823,354: 1177 s; violations first 0, ladder 0, centres 0
+rows 1,933,312/4,823,354: 1188 s; violations first 0, ladder 0, centres 0
+rows 1,966,080/4,823,354: 1198 s; violations first 0, ladder 0, centres 0
+rows 1,998,848/4,823,354: 1209 s; violations first 0, ladder 0, centres 0
+rows 2,031,616/4,823,354: 1219 s; violations first 0, ladder 0, centres 0
+rows 2,064,384/4,823,354: 1230 s; violations first 0, ladder 0, centres 0
+rows 2,097,152/4,823,354: 1240 s; violations first 0, ladder 0, centres 0
+rows 2,129,920/4,823,354: 1251 s; violations first 0, ladder 0, centres 0
+rows 2,162,688/4,823,354: 1262 s; violations first 0, ladder 0, centres 0
+rows 2,195,456/4,823,354: 1272 s; violations first 0, ladder 0, centres 0
+rows 2,228,224/4,823,354: 1283 s; violations first 0, ladder 0, centres 0
+rows 2,260,992/4,823,354: 1294 s; violations first 0, ladder 0, centres 0
+rows 2,293,760/4,823,354: 1304 s; violations first 0, ladder 0, centres 0
+rows 2,326,528/4,823,354: 1315 s; violations first 0, ladder 0, centres 0
+rows 2,359,296/4,823,354: 1325 s; violations first 0, ladder 0, centres 0
+rows 2,392,064/4,823,354: 1336 s; violations first 0, ladder 0, centres 0
+rows 2,424,832/4,823,354: 1346 s; violations first 0, ladder 0, centres 0
+rows 2,457,600/4,823,354: 1357 s; violations first 0, ladder 0, centres 0
+rows 2,490,368/4,823,354: 1368 s; violations first 0, ladder 0, centres 0
+rows 2,523,136/4,823,354: 1379 s; violations first 0, ladder 0, centres 0
+rows 2,555,904/4,823,354: 1389 s; violations first 0, ladder 0, centres 0
+rows 2,588,672/4,823,354: 1400 s; violations first 0, ladder 0, centres 0
+rows 2,621,440/4,823,354: 1411 s; violations first 0, ladder 0, centres 0
+rows 2,654,208/4,823,354: 1421 s; violations first 0, ladder 0, centres 0
+rows 2,686,976/4,823,354: 1432 s; violations first 0, ladder 0, centres 0
+rows 2,719,744/4,823,354: 1443 s; violations first 0, ladder 0, centres 0
+rows 2,752,512/4,823,354: 1454 s; violations first 0, ladder 0, centres 0
+rows 2,785,280/4,823,354: 1465 s; violations first 0, ladder 0, centres 0
+rows 2,818,048/4,823,354: 1475 s; violations first 0, ladder 0, centres 0
+rows 2,850,816/4,823,354: 1485 s; violations first 0, ladder 0, centres 0
+rows 2,883,584/4,823,354: 1495 s; violations first 0, ladder 0, centres 0
+rows 2,916,352/4,823,354: 1505 s; violations first 0, ladder 0, centres 0
+rows 2,949,120/4,823,354: 1516 s; violations first 0, ladder 0, centres 0
+rows 2,981,888/4,823,354: 1526 s; violations first 0, ladder 0, centres 0
+rows 3,014,656/4,823,354: 1537 s; violations first 0, ladder 0, centres 0
+rows 3,047,424/4,823,354: 1547 s; violations first 0, ladder 0, centres 0
+rows 3,080,192/4,823,354: 1557 s; violations first 0, ladder 0, centres 0
+rows 3,112,960/4,823,354: 1568 s; violations first 0, ladder 0, centres 0
+rows 3,145,728/4,823,354: 1578 s; violations first 0, ladder 0, centres 0
+rows 3,178,496/4,823,354: 1589 s; violations first 0, ladder 0, centres 0
+rows 3,211,264/4,823,354: 1599 s; violations first 0, ladder 0, centres 0
+rows 3,244,032/4,823,354: 1609 s; violations first 0, ladder 0, centres 0
+rows 3,276,800/4,823,354: 1620 s; violations first 0, ladder 0, centres 0
+rows 3,309,568/4,823,354: 1630 s; violations first 0, ladder 0, centres 0
+rows 3,342,336/4,823,354: 1640 s; violations first 0, ladder 0, centres 0
+rows 3,375,104/4,823,354: 1650 s; violations first 0, ladder 0, centres 0
+rows 3,407,872/4,823,354: 1661 s; violations first 0, ladder 0, centres 0
+rows 3,440,640/4,823,354: 1672 s; violations first 0, ladder 0, centres 0
+rows 3,473,408/4,823,354: 1682 s; violations first 0, ladder 0, centres 0
+rows 3,506,176/4,823,354: 1693 s; violations first 0, ladder 0, centres 0
+rows 3,538,944/4,823,354: 1705 s; violations first 0, ladder 0, centres 0
+rows 3,571,712/4,823,354: 1716 s; violations first 0, ladder 0, centres 0
+rows 3,604,480/4,823,354: 1728 s; violations first 0, ladder 0, centres 0
+rows 3,637,248/4,823,354: 1739 s; violations first 0, ladder 0, centres 0
+rows 3,670,016/4,823,354: 1750 s; violations first 0, ladder 0, centres 0
+rows 3,702,784/4,823,354: 1761 s; violations first 0, ladder 0, centres 0
+rows 3,735,552/4,823,354: 1771 s; violations first 0, ladder 0, centres 0
+rows 3,768,320/4,823,354: 1781 s; violations first 0, ladder 0, centres 0
+rows 3,801,088/4,823,354: 1792 s; violations first 0, ladder 0, centres 0
+rows 3,833,856/4,823,354: 1802 s; violations first 0, ladder 0, centres 0
+rows 3,866,624/4,823,354: 1812 s; violations first 0, ladder 0, centres 0
+rows 3,899,392/4,823,354: 1823 s; violations first 0, ladder 0, centres 0
+rows 3,932,160/4,823,354: 1834 s; violations first 0, ladder 0, centres 0
+rows 3,964,928/4,823,354: 1845 s; violations first 0, ladder 0, centres 0
+rows 3,997,696/4,823,354: 1857 s; violations first 0, ladder 0, centres 0
+rows 4,030,464/4,823,354: 1869 s; violations first 0, ladder 0, centres 0
+rows 4,063,232/4,823,354: 1880 s; violations first 0, ladder 0, centres 0
+rows 4,096,000/4,823,354: 1892 s; violations first 0, ladder 0, centres 0
+rows 4,128,768/4,823,354: 1903 s; violations first 0, ladder 0, centres 0
+rows 4,161,536/4,823,354: 1914 s; violations first 0, ladder 0, centres 0
+rows 4,194,304/4,823,354: 1926 s; violations first 0, ladder 0, centres 0
+rows 4,227,072/4,823,354: 1937 s; violations first 0, ladder 0, centres 0
+rows 4,259,840/4,823,354: 1948 s; violations first 0, ladder 0, centres 0
+rows 4,292,608/4,823,354: 1959 s; violations first 0, ladder 0, centres 0
+rows 4,325,376/4,823,354: 1970 s; violations first 0, ladder 0, centres 0
+rows 4,358,144/4,823,354: 1980 s; violations first 0, ladder 0, centres 0
+rows 4,390,912/4,823,354: 1991 s; violations first 0, ladder 0, centres 0
+rows 4,423,680/4,823,354: 2002 s; violations first 0, ladder 0, centres 0
+rows 4,456,448/4,823,354: 2013 s; violations first 0, ladder 0, centres 0
+rows 4,489,216/4,823,354: 2024 s; violations first 0, ladder 0, centres 0
+rows 4,521,984/4,823,354: 2034 s; violations first 0, ladder 0, centres 0
+rows 4,554,752/4,823,354: 2045 s; violations first 0, ladder 0, centres 0
+rows 4,587,520/4,823,354: 2056 s; violations first 0, ladder 0, centres 0
+rows 4,620,288/4,823,354: 2066 s; violations first 0, ladder 0, centres 0
+rows 4,653,056/4,823,354: 2077 s; violations first 0, ladder 0, centres 0
+rows 4,685,824/4,823,354: 2087 s; violations first 0, ladder 0, centres 0
+rows 4,718,592/4,823,354: 2098 s; violations first 0, ladder 0, centres 0
+rows 4,751,360/4,823,354: 2109 s; violations first 0, ladder 0, centres 0
+rows 4,784,128/4,823,354: 2120 s; violations first 0, ladder 0, centres 0
+rows 4,816,896/4,823,354: 2131 s; violations first 0, ladder 0, centres 0
+rows 4,823,354/4,823,354: 2133 s; violations first 0, ladder 0, centres 0
+{"first": {"none": 0, "none#qi8": 0, "snapped-1024": 0, "centres-2196": 0, "centres-2196#qi8": 0}, "ladder": 0, "ladder_checks": 10611378800, "centres": 0}
+{
+ "image": {
+  "ladder_only_coords_per_row": [
+   21.7038,
+   34.9813
+  ],
+  "arms": {
+   "none": {
+    "undecided": [
+     0.834913,
+     0.912048
+    ],
+    "coords_per_row": [
+     21.7038,
+     34.9813
+    ],
+    "coords_vs_none": [
+     0.0,
+     0.0
+    ]
+   },
+   "none#qi8": {
+    "undecided": [
+     0.875956,
+     0.93822
+    ],
+    "coords_per_row": [
+     21.7038,
+     34.9813
+    ],
+    "coords_vs_none": [
+     -0.0,
+     -0.0
+    ]
+   },
+   "snapped-1024": {
+    "undecided": [
+     0.667858,
+     0.764386
+    ],
+    "coords_per_row": [
+     21.3294,
+     34.5073
+    ],
+    "coords_vs_none": [
+     0.0172,
+     0.0135
+    ],
+    "theta_median": 37.033
+   },
+   "centres-2196": {
+    "undecided": [
+     0.632154,
+     0.731308
+    ],
+    "coords_per_row": [
+     21.1575,
+     34.2806
+    ],
+    "coords_vs_none": [
+     0.0252,
+     0.02
+    ],
+    "theta_median": 34.898
+   },
+   "centres-2196#qi8": {
+    "undecided": [
+     0.696027,
+     0.786325
+    ],
+    "coords_per_row": [
+     21.4145,
+     34.6089
+    ],
+    "coords_vs_none": [
+     0.0133,
+     0.0106
+    ]
+   }
+  },
+  "centres_in_blocks": {
+   "none": {
+    "coords_per_query": [
+     591875.0,
+     408615.4
+    ],
+    "share_of_exact": [
+     0.5264,
+     0.3634
+    ],
+    "clusters_needing_exact": [
+     0.5247,
+     0.3619
+    ],
+    "clusters_needing_none": [
+     0.4699,
+     0.6332
+    ]
+   },
+   "centres-2196": {
+    "coords_per_query": [
+     648067.4,
+     507224.8
+    ],
+    "share_of_exact": [
+     0.5764,
+     0.4511
+    ],
+    "clusters_needing_exact": [
+     0.5666,
+     0.4421
+    ],
+    "clusters_needing_none": [
+     0.4009,
+     0.5279
+    ]
+   }
+  }
+ }
+}

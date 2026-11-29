@@ -1,0 +1,180 @@
+{
+ "meta": {
+  "ds": "laion",
+  "size": "laion-p10-2m",
+  "N": 1929345,
+  "S": 1500,
+  "K": 1286,
+  "seed": 1,
+  "empty": 0,
+  "min_rows": 1,
+  "max_rows": 4314,
+  "secs": 157
+ },
+ "N": 1929345,
+ "K": 1286,
+ "n": 512,
+ "E": [
+  0,
+  1,
+  2,
+  4,
+  8,
+  16,
+  32,
+  64,
+  128,
+  256,
+  512
+ ],
+ "EC": [
+  0,
+  8,
+  16,
+  32,
+  64,
+  128,
+  256,
+  512
+ ],
+ "G": 12,
+ "thresholds": [
+  "k10",
+  "k100"
+ ],
+ "nq_per_kind": 200,
+ "nqc_per_kind": 50,
+ "violations": {
+  "first": {
+   "none": 0,
+   "none#qi8": 0,
+   "snapped-1024": 0,
+   "centres-1286": 0,
+   "centres-1286#qi8": 0
+  },
+  "ladder": 0,
+  "ladder_checks": 4244559000,
+  "centres": 0
+ },
+ "kinds": {
+  "image": {
+   "ladder_only_coords_per_row": [
+    27.8604,
+    44.9807
+   ],
+   "arms": {
+    "none": {
+     "undecided": [
+      0.893355,
+      0.953778
+     ],
+     "coords_per_row": [
+      27.8603,
+      44.9807
+     ],
+     "coords_vs_none": [
+      0.0,
+      0.0
+     ]
+    },
+    "none#qi8": {
+     "undecided": [
+      0.923549,
+      0.969288
+     ],
+     "coords_per_row": [
+      27.8604,
+      44.9807
+     ],
+     "coords_vs_none": [
+      -0.0,
+      -0.0
+     ]
+    },
+    "snapped-1024": {
+     "undecided": [
+      0.728545,
+      0.822552
+     ],
+     "coords_per_row": [
+      27.3948,
+      44.4254
+     ],
+     "coords_vs_none": [
+      0.0167,
+      0.0123
+     ],
+     "theta_median": 37.167
+    },
+    "centres-1286": {
+     "undecided": [
+      0.704739,
+      0.8034
+     ],
+     "coords_per_row": [
+      27.2784,
+      44.2957
+     ],
+     "coords_vs_none": [
+      0.0209,
+      0.0152
+     ],
+     "theta_median": 36.055
+    },
+    "centres-1286#qi8": {
+     "undecided": [
+      0.763631,
+      0.849595
+     ],
+     "coords_per_row": [
+      27.5553,
+      44.62
+     ],
+     "coords_vs_none": [
+      0.0109,
+      0.008
+     ]
+    }
+   },
+   "centres_in_blocks": {
+    "none": {
+     "coords_per_query": [
+      275725.3,
+      168081.4
+     ],
+     "share_of_exact": [
+      0.4188,
+      0.2553
+     ],
+     "clusters_needing_exact": [
+      0.4161,
+      0.2534
+     ],
+     "clusters_needing_none": [
+      0.5769,
+      0.7414
+     ]
+    },
+    "centres-1286": {
+     "coords_per_query": [
+      336510.4,
+      246046.1
+     ],
+     "share_of_exact": [
+      0.5111,
+      0.3737
+     ],
+     "clusters_needing_exact": [
+      0.5016,
+      0.3653
+     ],
+     "clusters_needing_none": [
+      0.4667,
+      0.6071
+     ]
+    }
+   }
+  }
+ },
+ "secs": 1062
+}
