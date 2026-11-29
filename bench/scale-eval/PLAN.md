@@ -286,3 +286,11 @@ use the library's default anchors. Written up as a proposal and paired experimen
 3. One query in flight for every system; throughput across cores is not measured in this pass. NemoANN runs one
    search thread, and its io_uring polling thread (SQPOLL) gets a second core so the two do not share one.
 4. The page-cache allowance is 5% of the raw f16 vectors. The sensitivity sweep is optional, after the report.
+
+## Decisions (Joe, 2026-11-29)
+
+5. MS MARCO sizes are random blocks of 1,000 consecutive rows (stratified by file, nested), not single rows: single
+   rows would mean streaming all 232 GB for any size. A block holds runs of passages from the same documents, as
+   prefix subsets of Deep1B hold runs of its file.
+6. DiskANN and NemoANN share one disk graph, built once per dataset and size at NemoANN's published settings (R 96,
+   L 128); NemoANN regenerates only its PQ and neighbour store from it. DiskANN's graph is denser than its usual R 64.

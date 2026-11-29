@@ -418,7 +418,9 @@ def scale_eval_suite(name, datasets, image_part, nq=200):
         params=dict(SYSTEM_PARAMS, **{"faiss-flat-mmap": dict(storage="f16", step=10, reps=1, cap_step=20, cap_reps=1),
                                       "faiss-ivf-disk": dict(storage="f16", approx=[dict(nprobe=p) for p in (16, 64, 256)]),
                                       "faiss-hnsw": dict(SYSTEM_PARAMS["faiss-hnsw"], storage="f16"),
-                                      # NemoANN shares DiskANN's graph (half the disk; run DiskANN first)
+                                      # one graph for DiskANN and NemoANN, built at NemoANN's published settings
+                                      # (R 96, L 128; Joe, 2026-11-29): half the disk and one build; run DiskANN first
+                                      "diskann": dict(SYSTEM_PARAMS["diskann"], R=96, L=128),
                                       "nemoann": dict(SYSTEM_PARAMS["nemoann"], index_from="diskann")}),
         only={}, overrides={}, public=dict(datasets={"vibe": [], "annb": []}), caps=dict(datasets=[]),
     )
