@@ -269,19 +269,46 @@ Value at k = 10:
 
 ## What next
 
-1. **Phase 3's no-table arm (T4)** is what decides whether the first-pass rows become time.
-   - It needs a build switch that leaves the table out, as `norand` did for the randomised levels.
-   - The cheaper alternative is to extend `counted.py` to the per-row ladder: count rows by the level at which they are
-     decided, with and without the table.
-2. **If the rows do become time, make every centre the anchors by default,** stored at 8 bits.
-   - Use `@q8` deficits, which keep 97% of the value at three-eighths of today's bytes.
-   - Every centre beat every subset at every size, including the 1,024 k-means anchors `v2::create` applies today.
-     Where storage binds, a k-means subset beats a snapped one of the same size.
-3. **Rerun phase 2 at 9.65M with more queries** (and a second seed) before reading anything into the levelling at
-   A ≤ 256.
-4. **Drop query-sample anchors from the proposal.** They help in-distribution queries no more than centre anchors, and
-   out-of-distribution queries not at all.
-5. **Theory.** The decomposition Δ = βD − L is exact, and its direction is borne out. The condition tan θ < D/w is
-   correct but too loose to predict magnitude. How value moves with N at a fixed θ is unexplained. So a short note to
-   §1.7 is justified (the exact gain identity and the table's size as built, against `04-cost-laws.md`'s 4K²), but not
-   the predictions.
+**Anchors are centres from here on.**
+- An anchor that is a centre needs no search of its own: the query's q·m̂ for that cluster is β. So any subset of the
+  centres, all of them included, is ranked at no cost beyond the q·m the cut already computes for every cluster.
+- k-means anchors add A·n multiply-adds a query. Today the code pays A·n even for centre anchors: `anc_among` ranks
+  every anchor by its own f32 dot product and does not reuse `qms`.
+- So the comparison of snapped with k-means anchors does not need its own arm. What remains is a storage choice: how
+  many centres, and which subset of them when storage binds (k-means then snapped was the best subset tried).
+- This holds while the query computes q·m for every cluster. Once the visit order pre-filters the cluster space
+  (`research/visit-order/PLAN.md`), the anchor's q·m̂ is still free whenever its cluster passes the filter.
+
+**Next: phase 2b, the counted per-row ladder.**
+- The question is whether the rows the table decides are rows the per-row read would otherwise pay for.
+- Extend `counted.py` with the block ladder of `research/sublinear/ladder.py`: exact local PCA coordinates in dyadic
+  blocks, the remainder bounded block by block.
+- For each row the first pass leaves, record the level at which it is decided, with no table, with 1,024 snapped
+  centres and with every centre.
+- The measure is coordinates (or bytes) read per query. A row the table decides that the ladder's first block would
+  have decided anyway saves almost nothing.
+- Run it on the LAION fits at 1.93M, 4.82M and 9.65M, with 200 queries at 9.65M (100 today) and a second seed there.
+  That also settles whether the levelling at A ≤ 256 is real.
+- Offline and counted, like phases 0–2, so a few hours on this machine.
+
+**Then: phase 3, timed in the library,** narrowed by 2b.
+- Arms: no table (T4, which needs a build switch that leaves the table out, as `norand` did for the randomised
+  levels), 1,024 snapped centres, and every centre.
+- Both centre arms should rank the anchor from `qms`.
+- Run only if 2b shows a saving in rows read that could exceed the machine's 1–2% noise.
+
+**If the saving is real, make the centres the anchors by default:**
+- every centre, or the largest snapped subset storage allows;
+- stored at 8 bits (`@q8` deficits keep 97% of the value at three-eighths of today's bytes);
+- the anchor ranked from q·m.
+
+**Dropped.** Query-sample anchors help in-distribution queries no more than centre anchors, and out-of-distribution
+queries not at all.
+
+**Theory.** Updated on 29 November 2026:
+- chapter 1, §1.7: Remark 1.7.6 (the gain identity Δ = βD − L), the anchors and table size as built, and these
+  measurements;
+- chapter 4, §4.4: the table's size as built against 4K², and how its value scales;
+- ledger rows 1.7.6, 1.bx, 1.by and 4.af; 1.j now notes that these measurements weigh against it.
+
+The predictions P2 and P3 did not hold and are not in the theory.

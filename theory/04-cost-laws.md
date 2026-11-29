@@ -349,9 +349,27 @@ The bound above is chapter 1's Lemma 1.7.2 (i) at R = 1.
 The **support table** stores, for anchor directions a′_j (here the K centres), the maximum and minimum over cluster c of
 a′_j·x. For q = a′_j + (q − a′_j) the cluster's maximum of q·x is at most the stored maximum plus a bound on the maximum
 of (q − a′_j)·x of the same annulus form, so the undecided set is again one range per cluster. Chapter 1's
-Proposition 1.7.1 and the "table plus remainder" bound of §1.7 state the cut and the bound for the index as built. A
-query reads one row of the table (2K bytes), storage is 4K² bytes, and maxima only grow on insert and stay valid after
-delete.
+Proposition 1.7.1 and the "table plus remainder" bound of §1.7 state the cut and the bound for the index as built. Maxima
+only grow on insert and stay valid after delete.
+
+**The table's size.** With K anchors at 2 bytes a value, a query reads one row of the table (2K bytes) and storage is
+4K² bytes. The index as built differs:
+
+- it keeps A = min(K, 1,024) anchors;
+- it stores 16 bytes per (anchor, cluster), 16·A·K in all, which is 518 MB at 10⁹ rows with K = √N (§1.7, As built).
+
+**How the table's value scales** (§1.7, Measured).
+
+- The value grows with the number of anchors, with no plateau up to A = K.
+- On LAION image queries from 0.48M to 9.65M rows it also grows with N when A = K: from 10% to 28% of the rows the
+  range leaves at k = 10.
+- At a fixed A of 256 or fewer it levels off past about 5M rows.
+- Remark 1.7.6 splits the table's gain into the angle to the anchor and the clusters' deficit. Neither changes with N,
+  so the growth is not yet explained.
+
+**Consequence for 10⁹ rows.** [conjecture] The extrapolations below, which take the table with K anchors, are
+optimistic by the difference between A = K and an affordable A. At 8 bits a value, A = K would take about 6 GB at 10⁹
+rows.
 
 **The per-row read** is a block ladder. It reads exact local PCA coordinates in dyadic blocks (1, 1, 2, 4, …, 256,
 256), bounds the unread remainder block by block, and charges nothing for the row's own m·r and block norms. A row reads

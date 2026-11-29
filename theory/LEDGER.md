@@ -89,12 +89,15 @@ chapter cites them; paths are those of the chapter.
 | 1.7.5 | Bounds from the stored basis and ν_x ≥ ‖z̃_x‖, for any α or the best of several, are monotone in ν_x, so a ν-sorted cluster decides a prefix and at most one prefix is non-empty | [proved, unrefereed] | 1.7 | `research/groupings/REPORT.md` §3.3; `research/origins/DESIGN.md` §9 item 2; `NuCut` in `crates/liminal/src/v2/q.rs`; `program/kernel/referee-range.md` |
 | 1.aq | Model of `NuCut`: 748 wrong decisions in 244,800 checks, all rows with \|x·m̂\| > 1 + DA | [model] | 1.7 | `referee-range.md` (`nucut_attack.py`) |
 | 1.ar | The rounding of z̃ that e_inv leaves out is up to about 5·10⁻¹⁰ relative at n = 768 | [model] | 1.7 | `referee-range.md` F8 |
+| 1.7.6 | The table's gain over the annulus at the cluster's largest score is β·D_c − L_c (deficit along the anchor less a splitting loss at most sin θ·w_c), so it is positive when tan θ < D_c/w_c | [proved, unrefereed] | 1.7 | `research/anchors-from-centres/PLAN.md` |
 | 1.f | Candidates at a 1% answer: 22% (in-distribution), 95% (OOD) | [measured] | 1.7 | `design/system.md` §2.2 |
 | 1.g | Items touched after cut and range, by answer size, same in every basis | [measured] | 1.7 | `research/dual-basis-prototype/REPORT.md` §3 |
 | 1.h | Undecided rows under range alone, with table, and with an oracle | [measured] | 1.7 | `research/groupings/REPORT.md` §3.1 (`measure.py`) |
 | 1.i | Rows touched depend on the anchor-to-cluster ratio | [measured] | 1.7 | `research/design-review/REPORT.md` §1.3 (`e1_anchors.py`) |
-| 1.j | 16–64 anchors is the regime comparable to 10⁹ rows | [conjecture] | 1.7 | `research/design-review/REPORT.md` §1.3 |
+| 1.j | 16–64 anchors is the regime comparable to 10⁹ rows (at 9.65M, 16–64 anchors give under half of what every centre gives: 1.by) | [conjecture] | 1.7 | `research/design-review/REPORT.md` §1.3 |
 | 1.k | Sorting by the norm of 1.7.5 leaves 61–97% (text), 13–84% (item) | [measured] | 1.7 | `research/groupings/REPORT.md` §3.3 |
+| 1.bx | The table as built is 16·A·K bytes (f32 lo, hi; f64 p̂·m̂), A = min(K, 1,024) by default; 8-bit lo and hi keep 95–97% of its counted value | [measured] | 1.7 | `crates/liminal/src/fit.rs` (`anchors_of`), `crates/liminal/src/v2/mod.rs` (`Index2::apm`); `research/anchors-from-centres/REPORT.md` |
+| 1.by | First-pass value of the table at k = 10 (in distribution): ~15% at 1M with every centre, rising in log A with no plateau to A = K; 10% → 28% from 0.48M to 9.65M with A = K, levelling at A ≤ 256; 0 for OOD queries at any A; angle to anchor and median D/w flat in N; 0 violations | [measured] | 1.7 | `research/anchors-from-centres/REPORT.md` |
 | 1.8.1 | Tightest interval from two angles to a representative is [cos(φ_q + φ_x), cos(φ_q − φ_x)], n ≥ 3 (= 2.5.1) | [proved, unrefereed] | 1.8 | `research/groupings/REPORT.md` §2.1 |
 | 1.8.2 | A K-way grouping is worth at most log₂K bits per item (= 2.5.2) | [proved, unrefereed] | 1.8 | `research/groupings/REPORT.md` §2.2 Proposition 1 |
 | 1.aa | B_s summary bits over N_g independent items worth B_s/N_g each (cites 2.2.3) | [proved, refereed] | 1.8 | `research/proofcheck/CONSOLIDATED_PROOFS.md` Corollary 2; `research/proofcheck/REFEREE.md` |
@@ -362,6 +365,7 @@ chapter cites them; paths are those of the chapter.
 | 4.k | Seed overshoot 5–22% of an oracle's bytes | [measured] | 4.3 | `research/knn-numpy/REPORT.md` via `research/sublinear/REPORT.md` §4 |
 | 4.3.6 | Shared structure does not rescue linearity | [sketch: gap named] | 4.3 | `research/sublinear/REPORT.md` §4 "What follows" |
 | 4.4.1 | The undecided rows of a cluster form one range, exact key, annulus bound (= 1.7.4 (d) in its annulus case; 1.7.4 is the current statement) | [proved, unrefereed] | 4.4 | `research/reading-less/REPORT.md` §2 C1 (tag assigned by the editor) |
+| 4.af | The table as built is 16·A·K bytes, not 4K²; its value grows with A to A = K and, at A = K, with N; extrapolations that take A = K are optimistic at affordable A [conjecture] | [measured] | 4.4 | `research/anchors-from-centres/REPORT.md`; chapter 1 §1.7 |
 | 4.l | First pass: shares undecided and exponents | [measured] | 4.4 | `research/sublinear/REPORT.md` §5.2 (`zero.py`) |
 | 4.m | Per-row read: coordinates grow as N^0.79–0.87 (text), N^0.49–0.60 (item) | [measured] | 4.4 | `research/sublinear/REPORT.md` §5.3 (`ladder.py`) |
 | 4.n | Score tail: shells by width and p | [measured] | 4.4 | `research/sublinear/REPORT.md` §5.4 (`tail.py`) |

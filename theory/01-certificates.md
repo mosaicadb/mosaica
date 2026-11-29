@@ -53,7 +53,7 @@ anchors could recover.
 | §1.4 | What are the codes? | a description |
 | §1.5 | How far are they from chapter 2's floors? | comparisons |
 | §1.6 | Is the integer evaluation sound? | Theorem 1.6.4, with Lemmas 1.6.1–1.6.3 and 1.6.5 and Propositions 1.6.7–1.6.8; integer decisions against the score; the full-vector bound |
-| §1.7 | What can be decided from cluster data and the key? | Proposition 1.7.1; Lemmas 1.7.2–1.7.4; Proposition 1.7.5 |
+| §1.7 | What can be decided from cluster data and the key? | Proposition 1.7.1; Lemmas 1.7.2–1.7.4; Proposition 1.7.5; Remark 1.7.6 |
 | §1.8 | What can cluster-level information buy at most? | Propositions 1.8.1–1.8.3; Remark 1.8.4 |
 | §1.9 | What is wrong in the build? | eight defects: six repaired at 041729cf3, defect 7 open and analysed, defect 8 changed |
 | §1.10 | Prior work | |
@@ -1423,8 +1423,9 @@ Proposition 1.7.5 gives a variant that sorts by a stored norm in place of the ke
   plus a small allowance for rounding (As built). Write R = √x₂.
 - **The key.** â = x·m̂, so |â| ≤ R. The stored key ã satisfies |ã − â| ≤ δ_â, where δ_â is a widening the index
   allows for the key's rounding, and the rows of a cluster are sorted by ã.
-- **Anchors and the support table.** An anchor is a vector p̂, meant to be of unit length; in the index as built every
-  centre direction is an anchor. For each anchor and cluster c the build stores lo_c ≤ p̂·x ≤ hi_c over the cluster's
+- **Anchors and the support table.** An anchor is a vector p̂, meant to be of unit length. In the index as built the
+  anchors are the centre directions when there are at most 1,024 clusters, and otherwise 1,024 k-means anchors of the
+  centre directions (As built). For each anchor and cluster c the build stores lo_c ≤ p̂·x ≤ hi_c over the cluster's
   rows, rounded outward. A query uses one anchor for every cluster, the one nearest to it, chosen once per query.
 - **The query's split.** β is a number, meant to be q·p̂, and q_⊥ = q − βp̂ is the rest of the query; ρ_⊥ is a computed
   number with ρ_⊥ ≥ ‖q_⊥‖. Write β̄_c = max(β·lo_c, β·hi_c) and β̲_c = min(β·lo_c, β·hi_c).
@@ -1559,6 +1560,46 @@ With V° in place of V (so z̃_x = r″), ‖r″‖ = ‖r‖_{M⁻¹} and ‖V
 each cluster with one stored number per row and no support table or anchors. The index implements it but has not run it
 (As built).
 
+**What the table adds.** Bound (ii) only helps where it is tighter than bound (i). The next remark says exactly how
+much tighter, at the level of the cluster's largest score, in terms of two support functions:
+
+- h_c(u) = max over the rows x of c of u·x, the support function of the cluster's rows;
+- cap_c(u) = max over a ∈ [a_lo, a_hi] of (u·m̂)a + ‖u_m‖√(R² − a²). This is the support function of
+  Ω_c = {x : ‖x‖ ≤ R, a_lo ≤ x·m̂ ≤ a_hi}, the ball cut to the cluster's key range [a_lo, a_hi], which holds every row
+  of c.
+
+Both are support functions of sets, so both are sublinear: h(u + v) ≤ h(u) + h(v), and h(λu) = λh(u) for λ ≥ 0.
+
+**Remark 1.7.6** (the table's gain over the annulus). [proved, unrefereed] Let ‖q‖ = ‖p̂‖ = 1, β = q·p̂ ≥ 0,
+q_⊥ = q − βp̂ and hi_c = h_c(p̂). Ignore rounding and the widening δ_â. Over the cluster's key range, the largest value
+of U₁ is cap_c(q), and the largest value of U₂ is β·h_c(p̂) + cap_c(q_⊥). The difference is
+
+    Δ_c = cap_c(q) − β·h_c(p̂) − cap_c(q_⊥) = β·D_c − L_c,
+
+where:
+
+- D_c = cap_c(p̂) − h_c(p̂) ≥ 0 is the cluster's **deficit** along p̂: how far its rows fall short of filling the band
+  in that direction;
+- L_c = cap_c(βp̂) + cap_c(q_⊥) − cap_c(q) ≥ 0 is the **splitting loss**.
+
+Moreover L_c ≤ ‖q_⊥‖·w_c(q̂_⊥), with w_c(u) = cap_c(u) + cap_c(−u) the band's width in direction u. So Δ_c > 0, and
+the table lowers the cluster's bound, whenever tan θ < D_c/w_c(q̂_⊥), where θ is the angle between q and p̂. β < 0 is
+the same with −p̂ and lo_c.
+
+*Proof.* The first two claims hold because, on the key range, U₁ and U₂ are the maxima over the disc of radius
+√(R² − a²) at each key a. Then cap_c(βp̂) = β·cap_c(p̂), so Δ_c = β(cap_c(p̂) − h_c(p̂)) − L_c. D_c ≥ 0 because the
+rows lie in Ω_c, and L_c ≥ 0 by sublinearity of cap_c. Sublinearity also gives
+cap_c(βp̂) = cap_c(q − q_⊥) ≤ cap_c(q) + cap_c(−q_⊥), so L_c ≤ cap_c(q_⊥) + cap_c(−q_⊥) = ‖q_⊥‖·w_c(q̂_⊥). For a unit
+query ‖q_⊥‖ = sin θ and β = cos θ. ∎
+
+The remark splits the table's value into a covering term (θ, set by the anchors and the query distribution) and a
+shape term (D_c/w_c, set by the clusters). The sufficient condition is very conservative (Measured):
+
+- the median D/w of 0.17 to 0.20 would need θ under about 11°;
+- yet the table already decides rows for queries 30 to 40° from their anchor.
+
+So the remark predicts the direction of the table's value, not its size.
+
 *Status and sources.*
 
 - The statements are those of the referee of the cluster cut and the sorted range (`program/kernel/referee-range.md`,
@@ -1603,12 +1644,22 @@ each cluster with one stored number per row and no support table or anchors. The
   b_max and r_max from the stored keys, three values of α, the cut-offs and their margins; n = 4 to 32; seeds 1 to 3)
   offered 15.0M row decisions and took 1.87M [model]. Every wrong decision it found came from the key clamp, whose
   rows have m·r outside [b_min, b_max] because b_min and b_max come from the clamped key (counts in §1.9, defect 1).
+- Remark 1.7.6: `research/anchors-from-centres/PLAN.md`, "The bound as built, as a support function". It is elementary
+  and has not been refereed. The measurements of its terms (D/w, the share of pairs with Δ_c > 0) are in
+  `research/anchors-from-centres/REPORT.md`, "The frame".
 
 *As built* (at 041729cf3; the referee's reading of 8c0b316f9 is `referee-range.md` F0 and F8).
 
-- *Anchors.* Every centre direction is an anchor (`design/system.md` §2.1; the design of `research/origins/DESIGN.md` §2
-  also had 256 text-prompt anchors). The query picks its nearest anchor once (`anc_among`,
-  `crates/liminal/src/v2/q.rs` line 207). A loaded anchor is admitted at norm 1 ± 10⁻¹² (`check_anchors`,
+- *Anchors.* The fit writes the anchors (`anchors_of`, `crates/liminal/src/fit.rs` line 888, with
+  `FitOptions::image` = 1,024 by default):
+  - the centre directions themselves when K ≤ 1,024;
+  - otherwise 1,024 k-means centres of the centre directions, which are not centres;
+  - plus, optionally, k-means anchors of text prompts.
+
+  `design/system.md` §2.1 has every centre direction as an anchor, and the design of `research/origins/DESIGN.md` §2
+  also had 256 text-prompt anchors. The query picks its nearest anchor once (`anc_among`,
+  `crates/liminal/src/v2/q.rs` line 241). It ranks every anchor by an f32 dot product with the query, even when the
+  anchors are the centres, so it does not reuse the q·m that the cut computes for every cluster. A loaded anchor is admitted at norm 1 ± 10⁻¹² (`check_anchors`,
   `crates/liminal/src/index.rs` line 188), and β is a computed dot product.
 - *ρ_⊥.* The index computes ρ_⊥ = √(max(‖q‖² − β², 0) + (4n + 16)·2⁻⁵³·‖q‖² + 2·10⁻¹²·β²)·(1 + 10⁻¹²), putting a
   bound on the rounding of the difference under the root (`root_up` and `anc_of`, q.rs lines 275–284). The norms of
@@ -1622,6 +1673,9 @@ each cluster with one stored number per row and no support table or anchors. The
   2028 and 2035). The f32 screen in `support_bounds` (mod.rs line 1993), which recomputes in f64 every row within twice
   the f32 error of the f32 extreme, is argued correctly for unit anchors and any summation order; the referee found no
   error in it. These functions are unchanged since 8c0b316f9.
+- *The table's size.* `Index2::apm` holds p̂·m̂ as f64 for every (anchor, cluster), so with lo_c and hi_c the table is
+  16 bytes per (anchor, cluster), 16·A·K in all: 52 MB at A = 1,024 and K = √N at 10⁷ rows, and 518 MB at 10⁹.
+  Offline (Measured), 8-bit hi and lo kept 95 to 97% of the table's value. With f32 p̂·m̂ that would be 6·A·K bytes.
 - *The key and DA.* `rows_of` (mod.rs line 1601) computes â = x·m̂ in f64 from the f16 row and the f64 direction
   m̂ = m/‖m‖ of the stored centre, stores round(clamp(â, −1, 1)·32767) as an i16 and the excess max(0, |â| − 1),
   rounded up (`key_of`, index.rs lines 13–17, called at mod.rs line 1607), and sorts the cluster by (stored key, row).
@@ -1676,6 +1730,32 @@ support table matters, and the norm sort does at least as well as the table, in 
   rose from 12.9 / 20.6 / 38.9 / 76.0% with 1,000 anchors to 27.6 / 39.9 / 59.8 / 96.3% with the range alone, and at
   the 0.01% answer every centre was opened with 16 anchors or fewer (68% with 1,000) (`research/design-review/REPORT.md`
   §1.3, `e1_anchors.py`). The review conjectures that 16–64 anchors is the regime comparable to 10⁹ rows [conjecture].
+- **The table's value against anchor count and N** (`research/anchors-from-centres/REPORT.md`). Setup:
+  - counted offline, not timed, from the first pass only: the cut, the sorted range and the table, with nothing read
+    per row;
+  - the study's own spherical k-means fits at S = max(1,500, √N);
+  - k = 10, in-distribution queries;
+  - 0 bound violations.
+
+  Value is the share of the rows left undecided by bound (i) alone that the table then decides.
+  - **At about 1M rows,** every centre as an anchor gives 14.6% on arxiv-nomic-768 and 15.2% on LAION image queries.
+  - **Against A,** value rises roughly linearly in log A, with no plateau up to A = K. On LAION at 0.96M it is 4.0%,
+    6.5% and 10.8% with 16, 64 and 256 k-means anchors.
+  - **Out-of-distribution queries** (LAION text) gain nothing at any A. That includes 256 anchors fitted to a sample of
+    text queries, which sit 40° from them rather than 73°.
+  - **On the nested LAION sizes** (0.48M to 9.65M):
+    - every centre gives 10.0% → 15.2% → 21.1% → 25.9% → 28.0%;
+    - 1,024 k-means anchors give 18.8% → 22.2% → 23.0% from 1.93M;
+    - 256 anchors give 8.8% → 10.8% → 12.4% → 16.1% → 15.5%;
+    - 16 to 64 anchors give 3% to 11% throughout.
+  - **The angle to the nearest anchor at a fixed A does not move with N,** and nor does the median D/w (0.17 to 0.20).
+    So the growth of the table's value with N is not explained by Remark 1.7.6's terms.
+  - **Whole clusters decided:** with every centre as an anchor at 9.65M the table decides 12% of clusters whole, against
+    0.2% for bound (i) alone.
+
+  These measurements speak against the conjecture above. At 9.65M, 16 to 64 anchors capture under half of what every
+  centre gives, and value still grows with A at every size tried. Whether these first-pass rows become time is open:
+  study B found 1,024 anchors and every centre within ±3% end to end at 9.65M (`research/leaves/REPORT.md`, "Anchors").
 - Sorting by the norm of Proposition 1.7.5 left 61.1 / 70.8 / 85.7 / 97.0% of rows for OOD queries (text prompts) and
   13.3 / 22.1 / 47.0 / 83.8% for item queries (in the corpus) under the data-only fit, with nothing read per row
   and no table (`research/groupings/REPORT.md` §3.3, numpy, exact coordinates).
