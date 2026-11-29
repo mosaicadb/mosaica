@@ -1,0 +1,64 @@
+diff --git a/include/utils/nbr_store.h b/include/utils/nbr_store.h
+index ceafa2c..4584795 100644
+--- a/include/utils/nbr_store.h
++++ b/include/utils/nbr_store.h
+@@ -76,17 +76,22 @@ namespace pipeann {
+       max_nbrs_ = (uint32_t) header[1];
+       stride_ = header[2];
+ 
+-      struct stat st;
+-      fstat(fd, &st);
+-      map_size_ = st.st_size;
+-      map_ = mmap(nullptr, map_size_, PROT_READ, MAP_PRIVATE | MAP_POPULATE, fd, 0);
+-      close(fd);
+-      if (map_ == MAP_FAILED) {
+-        map_ = nullptr;
+-        LOG(ERROR) << "mmap failed for " << path;
+-        return false;
++      // bench: read into anonymous memory rather than MAP_PRIVATE | MAP_POPULATE, so that the store is held as the
++      // paper counts it (in memory) and a memory cgroup cannot drop it as page cache
++      buf_.resize(n_nodes_ * stride_);
++      char *dst = (char *) buf_.data();
++      uint64_t want = n_nodes_ * stride_ * sizeof(uint32_t), got = 0;
++      while (got < want) {
++        ssize_t r = ::read(fd, dst + got, std::min<uint64_t>(want - got, 1ull << 30));
++        if (r <= 0) {
++          close(fd);
++          LOG(ERROR) << "short read of " << path;
++          return false;
++        }
++        got += (uint64_t) r;
+       }
+-      data_ = reinterpret_cast<const uint32_t *>(static_cast<const char *>(map_) + sizeof(header));
++      close(fd);
++      data_ = buf_.data();
+       LOG(INFO) << "Neighbor store: " << n_nodes_ << " nodes, R_max " << max_nbrs_ << ", " << size_gb() << " GB";
+       return true;
+     }
+diff --git a/src/utils/linux_aligned_file_reader.cpp b/src/utils/linux_aligned_file_reader.cpp
+index 6ed6849..e6487b4 100644
+--- a/src/utils/linux_aligned_file_reader.cpp
++++ b/src/utils/linux_aligned_file_reader.cpp
+@@ -84,7 +84,21 @@ void *LinuxAlignedFileReader::get_ctx(int flag) {
+ void LinuxAlignedFileReader::register_thread(int flag) {
+   if (ioctx::ring == nullptr) {
+     ioctx::ring = new io_uring();
+-    io_uring_queue_init(MAX_EVENTS, ioctx::ring, flag);
++    // bench: NEMO_SQPOLL_CPU pins the ring's kernel polling thread (IORING_SETUP_SQ_AFF) to that CPU, so that it
++    // does not share the search thread's core; and a ring that cannot be set up is an error, not a crash later
++    io_uring_params p;
++    memset(&p, 0, sizeof(p));
++    p.flags = flag;
++    const char *cpu = getenv("NEMO_SQPOLL_CPU");
++    if ((flag & IORING_SETUP_SQPOLL) && cpu != nullptr && *cpu != 0) {
++      p.flags |= IORING_SETUP_SQ_AFF;
++      p.sq_thread_cpu = (unsigned) atoi(cpu);
++    }
++    int r = io_uring_queue_init_params(MAX_EVENTS, ioctx::ring, &p);
++    if (r < 0) {
++      std::cerr << "io_uring_queue_init_params failed: " << ::strerror(-r) << std::endl;
++      abort();
++    }
+   }
+ }
+ 

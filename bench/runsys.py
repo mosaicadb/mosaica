@@ -490,8 +490,8 @@ def run(a, suite, ds, sname, prep, cls, sysobj, plan, reps, data, cg):
         status(a, ds, sname, cg.limit or 0, "ok", cg.report())
     else:
         # what the index holds once warm (an index mapped from its files, as liminal's, faults its pages in as the
-        # queries read them), added to the build's row
-        held = round(held_kib(sysobj.work) / 2 ** 20, 2)
+        # queries read them), with what a server the system drives holds, added to the build's row
+        held = round((held_kib(sysobj.work) + sysobj.server_kib()) / 2 ** 20, 2)
         setting = getattr(a, "setting", "")
         path = os.path.join(rdir, "builds.csv")
         with open(path) as f:

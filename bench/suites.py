@@ -47,6 +47,15 @@ SYSTEM_PARAMS = {
     "faiss-flat-mmap": dict(storage="f32", cap_step=20, cap_reps=1),
     "faiss-ivf-disk": dict(storage="f16", approx=[dict(nprobe=p) for p in (16, 64, 256)]),
     "diskann": dict(R=64, L=100, pq_fraction=0.05, approx=[dict(L=l) for l in (20, 50, 100, 200)]),
+    # disk indexes with filters, for the out-of-memory evaluation (bench/scale-eval/PLAN.md); each takes a tier's
+    # total memory budget as budget_gb (less reserve_gb) and sizes what it holds to it.
+    # NemoANN (install/nemoann.sh): the authors' build (R 96, L 128, 32-byte PQ, R_max 32, mem_L 10, W 32); a filtered
+    # search needs a search list near k / selectivity, hence the long grid
+    "nemoann": dict(R=96, L=128, pq_bytes=32, R_max=32, mem_L=10,
+                    approx=[dict(L=l) for l in (10, 20, 50, 100, 200, 500, 1000, 2000, 5000)]),
+    # Qdrant (install/qdrant.sh): vectors (f16) and graph on disk, int8 quantised vectors in memory, rescored
+    "qdrant": dict(m=16, ef_construct=100, quantization="auto",
+                   approx=[dict(ef=e, oversampling=2.0) for e in (16, 32, 64, 128, 256, 512, 1024)]),
 }
 
 # The memory-cap axis (capmem.py): caps are fractions of the dataset's size, N x d x 4 bytes (its f32 vectors as
@@ -355,11 +364,31 @@ FILTER_LADDER_10M = dict(
     mem_max="42G", swap_max="2G", timeout_h=10,
 )
 
+# Smoke checks of the disk systems on small prepared sets (not benchmarks): approximate k-NN at k 10, unfiltered and
+# under random 1% and 25% visible sets, uncapped (the run stage) and on the cap axis at one cap (half of N x d x 4
+# bytes), each with its default in-memory part (DiskANN's PQ by pq_fraction, NemoANN's 32 bytes, Qdrant's int8).
+DISK_TEST_DATASETS = ["glove-100-angular", "yahoo-minilm-384-normalized"]
+DISK_TEST_APPROX = dict(standard=["faiss-ivf-disk"], frontier=["diskann", "nemoann"], database=["qdrant"])
+DISK_TEST = dict(
+    name="disk-test", datasets=DISK_TEST_DATASETS, nq=100, reps=3,
+    types=dict(exact=dict(k=[10]), threshold=dict(shares=[1e-2]), approx=dict(k=[10])),
+    filters=["none", "random-1", "random-25"],
+    filtered=dict(exact=dict(k=[10]), threshold=dict(shares=[1e-2]), approx=dict(k=[10])),
+    approx_unfiltered=True,
+    systems=dict(exact={}, threshold={}, approx=DISK_TEST_APPROX),
+    params=SYSTEM_PARAMS, only={}, overrides={}, public=dict(datasets={"vibe": [], "annb": []}),
+    caps=dict(datasets=DISK_TEST_DATASETS, fractions=[0.5], systems=dict(exact={}, threshold={}, approx=DISK_TEST_APPROX),
+              types=dict(exact=dict(k=[10]), threshold=dict(shares=[1e-2]), approx=dict(k=[10])),
+              filters=["none", "random-1", "random-25"],
+              filtered=dict(exact=dict(k=[10]), threshold=dict(shares=[1e-2]), approx=dict(k=[10])),
+              step=10, reps=3, in_memory=[]),
+)
+
 SUITES = {"quick": QUICK, "full": FULL, "scale": SCALE, "scale-test": SCALE_TEST, "order": ORDER,
           "order-default": ORDER_DEFAULT, "compare": COMPARE,
           "scale-size": SCALE_SIZE, "scale-size-pc2000": SCALE_SIZE_PC2000,
           "scale-size-count": SCALE_SIZE_COUNT, "scale-size-test": SCALE_SIZE_TEST, "filter-ladder": FILTER_LADDER,
-          "filter-ladder-10m": FILTER_LADDER_10M}
+          "filter-ladder-10m": FILTER_LADDER_10M, "disk-test": DISK_TEST}
 
 
 def types_for(suite, dataset):

@@ -38,6 +38,8 @@ class System:
 
     def __init__(self, prep, work, params, core=None):
         self.prep, self.work, self.params, self.core = prep, work, params, core
+        # the cores this process may use, taken before runsys pins its thread to the timing core
+        self.cores = sorted(os.sched_getaffinity(0))
         self.vis = None
         self.setting = None
 
@@ -66,6 +68,20 @@ class System:
     def io_pids(self):
         """The processes whose storage reads count as this system's (a server it drives, too)."""
         return [os.getpid()]
+
+    def server_kib(self):
+        """The resident memory (VmRSS, kB) of the servers this system drives (its io_pids other than this process),
+        added to what the run records as held."""
+        tot = 0
+        for pid in self.io_pids():
+            if pid != os.getpid():
+                try:
+                    for l in open(f"/proc/{pid}/status"):
+                        if l.startswith("VmRSS:"):
+                            tot += int(l.split()[1])
+                except OSError:
+                    pass
+        return tot
 
     def evict_cold(self, cg):
         cg.reclaim()
@@ -111,6 +127,57 @@ def pin_thread(core):
     """Pins the calling thread to one core (Linux: pid 0 is the calling thread)."""
     if core is not None:
         os.sched_setaffinity(0, {core})
+
+
+def aux_core(params, core, cores):
+    """A second core for a system's helper thread that must not share the timing core (NemoANN's io_uring polling
+    thread): params["aux_core"], else $SUITE_AUX_CORE, else the first of `cores` (the process's cores before its thread
+    was pinned: the build cores, idle while the queries run) on another physical core than `core`. None when there is
+    no such core."""
+    if params.get("aux_core") is not None:
+        return int(params["aux_core"])
+    if os.environ.get("SUITE_AUX_CORE"):
+        return int(os.environ["SUITE_AUX_CORE"])
+    if core is None:
+        return None
+    try:
+        with open(f"/sys/devices/system/cpu/cpu{core}/topology/thread_siblings_list") as f:
+            sib = set()
+            for part in f.read().strip().split(","):
+                a, _, b = part.partition("-")
+                sib |= set(range(int(a), int(b or a) + 1))
+    except OSError:
+        sib = {core}
+    free = sorted(set(cores) - sib)
+    return free[0] if free else None
+
+
+def write_f32_bin(prep, path):
+    """The corpus in DiskANN's binary format (i32 N, i32 d, then N x d f32), as DiskANN's and NemoANN's builds read
+    it; a file already in place with the right size is kept (written ahead, it lets corpus32.npy go first)."""
+    N, d = prep.N, prep.d
+    if os.path.exists(path) and os.path.getsize(path) == 8 + 4 * N * d:
+        return
+    X = prep.corpus()
+    with open(path + ".part", "wb") as f:
+        f.write(np.array([N, d], "<i4").tobytes())
+        for i in range(0, N, 100_000):
+            f.write(np.ascontiguousarray(X[i:i + 100_000], dtype="<f4").tobytes())
+    os.replace(path + ".part", path)
+
+
+def prep_filters(prep):
+    """The names of the visible sets the prep holds (vis_<name>.npy), in the prep's order."""
+    return list(prep.meta.get("filters", {}))
+
+
+def budget_bytes(params):
+    """A tier's total memory budget for a disk system (params["budget_gb"], in 1e9 bytes) less what the process needs
+    besides its index (params["reserve_gb"], default 0.3: the runner, the driver's buffers, the queries), or None when
+    no budget is given. The system sizes the part it holds in memory (its compressed codes) to what remains."""
+    if params.get("budget_gb") is None:
+        return None
+    return float(params["budget_gb"]) * 1e9 - float(params.get("reserve_gb", 0.3)) * 1e9
 
 
 def faiss_bitmap(ids, N):

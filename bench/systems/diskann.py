@@ -4,9 +4,11 @@
 #
 # The index keeps PQ codes in memory and the graph with the full f32 vectors on disk, read with Linux AIO (O_DIRECT,
 # no node cache); L2 over the unit vectors (the order of inner product). R 64 and build list L 100, as
-# ../threshold-db/capped/diskann_capped.py. The PQ codes are sized for the smallest cap: their memory budget is
-# params["pq_fraction"] (0.05) of the dataset's size (N x d x 4 bytes), half the 10% cap, so one index serves every
-# cap; the budget chosen is recorded with the build. Approximate k-NN with search list L from the grid, beam width 2,
+# ../threshold-db/capped/diskann_capped.py. The PQ codes, the part held in memory, are sized in one of three ways
+# (recorded with the build): params["pq_bytes"] a vector; or to fill a tier's memory budget, params["budget_gb"] less
+# params["reserve_gb"] (base.budget_bytes), up to d bytes, "does not fit" below one; or else, for the synthetic cap
+# axis, params["pq_fraction"] (0.05) of the dataset's size (N x d x 4 bytes), half the 10% cap, so that one index
+# serves every cap. Approximate k-NN with search list L from the grid, beam width 2,
 # unfiltered only (the suite's visible sets are given at query time, which the SSD index does not take).
 import json
 import os
@@ -15,7 +17,7 @@ import subprocess
 
 import numpy as np
 
-from .base import System, Unavailable
+from .base import System, Unavailable, budget_bytes, write_f32_bin
 
 
 class DiskANN(System):
@@ -48,24 +50,34 @@ class DiskANN(System):
             raise Unavailable(f"does not fit on disk: the build needs about {need / 1e9:.1f} GB, {free / 1e9:.1f} GB free")
         # a corpus file already in place is used as it is: written ahead, it lets corpus32.npy go before a build that
         # needs the disk (about 2 + 2 + 4 GB at a million 512-d vectors: this file, the graph build's copy, the index)
-        if not (os.path.exists(binf) and os.path.getsize(binf) == 8 + 4 * N * d):
-            X = self.prep.corpus()
-            with open(binf, "wb") as f:
-                f.write(np.array([N, d], "<i4").tobytes())
-                for i in range(0, N, 100_000):
-                    f.write(np.ascontiguousarray(X[i:i + 100_000], dtype="<f4").tobytes())
-        pq_gb = self.params.get("pq_fraction", 0.05) * self.prep.dataset_bytes() / 1e9
+        write_f32_bin(self.prep, binf)
+        pq_bytes, pq_gb = self.pq_size()
         R, L = self.params.get("R", 64), self.params.get("L", 100)
         cmd = [b, "build", binf, self.prefix(), str(R), str(L), f"{pq_gb:.6f}", str(self.params.get("build_ram_gb", 4)),
-               str(threads)]
+               str(threads)] + ([str(pq_bytes)] if pq_bytes else [])
         r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         os.remove(binf)
         if r.returncode:
             raise Unavailable(f"diskann_bench build failed ({r.returncode}): {r.stderr[-2000:]}")
-        info = dict(R=R, L=L, pq_ram_gb=round(pq_gb, 4), pq_fraction=self.params.get("pq_fraction", 0.05))
+        info = dict(R=R, L=L, pq_bytes=pq_bytes or None, pq_ram_gb=round(pq_gb, 4),
+                    **{k: self.params[k] for k in ("pq_fraction", "budget_gb", "reserve_gb") if k in self.params})
         with open(os.path.join(self.work, "build.json"), "w") as f:
             json.dump(info, f)
         return info
+
+    def pq_size(self):
+        """(bytes a vector, or 0 to let DiskANN derive it; the budget in GiB DiskANN is given)."""
+        N, d = self.prep.N, self.prep.d
+        if self.params.get("pq_bytes"):
+            pq = min(int(self.params["pq_bytes"]), d)
+        elif budget_bytes(self.params) is not None:
+            pq = min(int(budget_bytes(self.params) // N), d, 512)
+            if pq < 1:
+                raise Unavailable(f"does not fit: a budget of {self.params['budget_gb']} GB less its reserve leaves "
+                                  f"less than a byte of PQ code a vector for {N} vectors")
+        else:
+            return 0, self.params.get("pq_fraction", 0.05) * self.prep.dataset_bytes() / 1e9
+        return pq, pq * N / 2 ** 30
 
     def load(self):
         b = self._bin()
