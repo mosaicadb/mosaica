@@ -1050,6 +1050,8 @@ pub struct AdaptiveInfo {
     pub delta: f64,
     pub rho: f64,
     pub batched: usize,
+    /// with the centres' own code (`ccode`): the clusters the stream scored exactly (today's int8 centres)
+    pub scored: usize,
     /// k-NN's index-path clusters whose gate decided (rows past their deterministic levels), and of those, the ones
     /// read through the randomised levels (`KnnReader::gated`)
     pub gated: usize,
@@ -1119,6 +1121,10 @@ impl HeapStream {
         self.cyc += tick() - t;
         c
     }
+    /// The next cluster's key, None when none is left.
+    pub(crate) fn peek(&mut self) -> Option<f64> {
+        self.h.peek().map(|k| k.0)
+    }
 }
 
 /// Either stream (`opts::HEAP_STREAM` picks the heap).
@@ -1140,6 +1146,11 @@ impl Stream {
     #[inline]
     pub(crate) fn pop(&mut self) -> Option<usize> {
         match self { Stream::Top(s) => s.pop(), Stream::Heap(s) => s.pop() }
+    }
+    /// The next cluster's key, None when none is left.
+    #[inline]
+    pub(crate) fn peek(&mut self) -> Option<f64> {
+        match self { Stream::Top(s) => s.peek(), Stream::Heap(s) => s.peek() }
     }
     pub(crate) fn cyc(&self) -> u64 {
         match self { Stream::Top(s) => s.cyc, Stream::Heap(s) => s.cyc }
@@ -1229,11 +1240,13 @@ impl TopStream {
         self.cyc += tick() - t;
     }
 
-    /// The next cluster, None when none is left.
-    pub(crate) fn pop(&mut self) -> Option<usize> {
+    /// The bucket being given out filled from the next buckets until it holds a cluster (sorted as it is reached);
+    /// false when none is left.
+    #[inline]
+    fn fill(&mut self) -> bool {
         while self.buf.is_empty() {
             if self.b + 1 >= self.start.len() {
-                return None;
+                return false;
             }
             let (a, z) = (self.start[self.b] as usize, self.start[self.b + 1] as usize);
             self.b += 1;
@@ -1244,7 +1257,88 @@ impl TopStream {
                 self.cyc += tick() - t;
             }
         }
+        true
+    }
+
+    /// The next cluster, None when none is left.
+    pub(crate) fn pop(&mut self) -> Option<usize> {
+        if !self.fill() {
+            return None;
+        }
         self.buf.pop().map(|Key(_, Reverse(c))| c)
+    }
+
+    /// The next cluster's key, None when none is left.
+    pub(crate) fn peek(&mut self) -> Option<f64> {
+        if !self.fill() {
+            return None;
+        }
+        self.buf.last().map(|k| k.0)
+    }
+}
+
+/// The k-NN stream over the centres' own code (`ccode`): the clusters not yet scored exactly stream by their widened
+/// keys (`up`, the code's estimate of q.m plus psi times its spread, in place of q.m), and a cluster is scored exactly
+/// (today's int8 centre) when it reaches the front of that stream; the clusters scored stream by their exact keys
+/// (`ex`). A cluster is given out when its exact key is at least every widened key still unscored, so the order is the
+/// exact keys' wherever no estimate's error exceeds its widening.
+pub(crate) struct Refined {
+    up: Stream,
+    ex: BinaryHeap<Key>,
+    /// clusters scored exactly, and the cycles of their scores (`tick`)
+    pub scored: usize,
+    pub cyc: u64,
+}
+
+impl Refined {
+    pub(crate) fn new(heap: bool, ids: &[usize], f: impl Fn(usize) -> f64) -> Refined {
+        Refined { up: Stream::new(heap, ids, f), ex: BinaryHeap::new(), scored: 0, cyc: 0 }
+    }
+    pub(crate) fn len(&self) -> usize {
+        self.up.len() + self.ex.len()
+    }
+    /// The next cluster: `score(c)` gives a cluster's exact q.m when it reaches the front of the widened stream (kept
+    /// in `qm`), `key(c, q.m)` its exact key.
+    pub(crate) fn pop(&mut self, qm: &mut [f64], score: impl Fn(usize) -> f64, key: impl Fn(usize, f64) -> f64) -> Option<usize> {
+        loop {
+            let next = self.up.peek();
+            match (self.ex.peek(), next) {
+                (Some(&Key(v, _)), Some(u)) if v >= u => return self.ex.pop().map(|Key(_, Reverse(c))| c),
+                (Some(_), None) => return self.ex.pop().map(|Key(_, Reverse(c))| c),
+                (_, Some(_)) => {
+                    let c = self.up.pop().unwrap();
+                    let t = tick();
+                    qm[c] = score(c);
+                    self.cyc += tick() - t;
+                    self.scored += 1;
+                    self.ex.push(Key(key(c, qm[c]), Reverse(c)));
+                }
+                (None, None) => return None,
+            }
+        }
+    }
+    /// Every remaining cluster's key recomputed: `upper(c)` for those not yet scored, `key(c, q.m)` for those scored.
+    pub(crate) fn rekey(&mut self, qm: &[f64], upper: impl Fn(usize) -> f64, key: impl Fn(usize, f64) -> f64) {
+        self.up.rekey(upper);
+        self.ex = std::mem::take(&mut self.ex).into_vec().into_iter().map(|Key(_, Reverse(c))| Key(key(c, qm[c]), Reverse(c))).collect();
+    }
+    pub(crate) fn cyc(&self) -> u64 {
+        self.up.cyc()
+    }
+}
+
+/// Approximate k-NN's stream of clusters: keyed by today's centre scores, or by the centres' own code (`Refined`).
+enum KnnStream {
+    Plain(Stream),
+    Coded(Refined),
+}
+
+impl KnnStream {
+    fn len(&self) -> usize {
+        match self { KnnStream::Plain(s) => s.len(), KnnStream::Coded(s) => s.len() }
+    }
+    fn cyc(&self) -> u64 {
+        match self { KnnStream::Plain(s) => s.cyc(), KnnStream::Coded(s) => s.cyc() }
     }
 }
 
@@ -1332,6 +1426,9 @@ pub struct Adaptive {
     /// the fewest visible rows a cluster holding one must hold on average for the stop to run under a visible set
     /// (`oneprice::VIS_ROWS_MIN` by default)
     pub(crate) vis_rows_min: f64,
+    /// With the centres' own code (`ccode`): the multiple of a centre's spread its estimate is widened by before the
+    /// stream reaches it; None (the default): the query's psi, the rule the rows' level widths follow.
+    pub centre_psi: Option<f64>,
 }
 
 /// Per cluster, the path a threshold query reads it on and its cost, as k-NN prices it: the index path at the rows
@@ -1393,7 +1490,7 @@ impl Adaptive {
         let low = (0..ix.k()).map(|c| st.lam[c * r..(c + 1) * r].iter().fold(rest[c], |a, &l| a.min(l as f64)) * (1.0 - 1e-9)).collect();
         let sizes: Vec<usize> = ix.cl.iter().map(|c| c.r1 - c.r0).collect();
         let pooled = super::order::Pooled::new(&st, &sizes, ix.n());
-        Ok(Adaptive { m, mp: m.priced(), ms: m.shared(), centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c: inv_c_of(ix), ndl: ix.meta.ndl(), op: Default::default(), cal: None, vis_rows_min: super::oneprice::VIS_ROWS_MIN })
+        Ok(Adaptive { m, mp: m.priced(), ms: m.shared(), centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c: inv_c_of(ix), ndl: ix.meta.ndl(), op: Default::default(), cal: None, vis_rows_min: super::oneprice::VIS_ROWS_MIN, centre_psi: None })
     }
 
     /// Each level's factor on its half-width for a query at psi (`Prep2::dial`): 1 at a deterministic level (k-NN sets
@@ -1637,9 +1734,24 @@ impl Adaptive {
         let mut pr = pr.unit();
         pr.dial = self.dial(psi);
         let tc = tick();
-        let qm = self.centres.centre_scores(ix, &pr.q32);
+        // the centres scored (today's int8 centres), or, with the centres' own code (`ccode`) unless switched off,
+        // every centre's estimate widened by its spread (`up`), the exact scores made as the stream reaches them
+        let code = ix.ccode.as_deref().filter(|_| pr.opts & opts::CENTRE_CODE_OFF == 0);
+        let mut up: Vec<f32> = Vec::new();
+        let mut qm = match code {
+            Some(cc) => {
+                let cq = cc.query(&pr);
+                cc.upper(&cq, self.centre_psi.unwrap_or(psi), &mut up);
+                st.cyc2[Q_CCODE] += tick() - tc;
+                st.cyc2[Q_NCCODE] += k as u64;
+                vec![f64::NAN; k]
+            }
+            None => {
+                st.cyc2[Q_NCENTRES] += k as u64;
+                self.centres.centre_scores(ix, &pr.q32)
+            }
+        };
         st.cyc[P_PLAN] += tick() - tc;
-        st.cyc2[Q_NCENTRES] += k as u64;
         let ts = tick();
         let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
         let mut p = vec![0f32; self.st.r];
@@ -1653,11 +1765,18 @@ impl Adaptive {
         // the stream by mu + lambda rad s, s the pooled covariance's share along the query, and the window of priced
         // clusters with their sigmas; the order key mu + lambda sigma, the stop key mu + (delta + psi rho) sigma
         let s = self.stream_scale(&pr.q32, &mut p);
-        let stream_key = |ci: usize, lam: f64| qm[ci] + lam * self.st.rad[ci] * s;
-        let mut stream = Stream::new(opts::get() & opts::HEAP_STREAM != 0, &live, |ci| stream_key(ci, lam));
+        let rad = &self.st.rad;
+        let stream_key = |ci: usize, lam: f64, qm: &[f64]| qm[ci] + lam * rad[ci] * s;
+        let upper_key = |ci: usize, lam: f64| up[ci] as f64 + lam * rad[ci] * s;
+        let heap = opts::get() & opts::HEAP_STREAM != 0;
+        let mut stream = match code {
+            None => KnnStream::Plain(Stream::new(heap, &live, |ci| stream_key(ci, lam, &qm))),
+            Some(_) => KnnStream::Coded(Refined::new(heap, &live, |ci| upper_key(ci, lam))),
+        };
         st.cyc2[Q_NSTREAM] += live.len() as u64;
         let mut window: Vec<(usize, f64)> = Vec::with_capacity(LOOKAHEAD);
-        let stop_key = |w: &[(usize, f64)], delta: f64, rho: f64| w.iter().map(|&(ci, sg)| qm[ci] + (delta + psi * rho) * sg).fold(f64::NEG_INFINITY, f64::max);
+        let stop_key = |w: &[(usize, f64)], delta: f64, rho: f64, qm: &[f64]| w.iter().map(|&(ci, sg)| qm[ci] + (delta + psi * rho) * sg).fold(f64::NEG_INFINITY, f64::max);
+        let score = |c: usize| self.centres.centre_score(ix, &pr.q32, c);
         st.cyc[P_ORDER] += tick() - ts;
         let mut sig = 0;
         let mut anchored = !ix.nukey.is_empty();
@@ -1686,17 +1805,24 @@ impl Adaptive {
                         // the stream re-keyed at the new lambda (every cluster left in it)
                         (lam_stream, zn_stream) = (lam, zn);
                         rd.st.cyc2[Q_NSTREAM] += stream.len() as u64;
-                        stream.rekey(|c| stream_key(c, lam));
+                        match &mut stream {
+                            KnnStream::Plain(st) => st.rekey(|c| stream_key(c, lam, &qm)),
+                            KnnStream::Coded(st) => st.rekey(&qm, |c| upper_key(c, lam), |c, q| q + lam * rad[c] * s),
+                        }
                         info.rekeys += 1;
                     }
                 }
             }
-            if !window.is_empty() && kth > stop_key(&window, delta, rho) {
+            if !window.is_empty() && kth > stop_key(&window, delta, rho, &qm) {
                 rd.st.cyc[P_ORDER] += tick() - ts;
                 break;
             }
             while window.len() < LOOKAHEAD {
-                let Some(ci) = stream.pop() else { break };
+                let next = match &mut stream {
+                    KnnStream::Plain(st) => st.pop(),
+                    KnnStream::Coded(st) => st.pop(&mut qm, score, |c, q| q + lam_stream * rad[c] * s),
+                };
+                let Some(ci) = next else { break };
                 // a cluster of at most r visible rows (a sigma would cost about as much as reading it) takes no sigma, no
                 // window slot and no pricing: it goes straight into the direct batch, in stream order, unless its stop
                 // key with the stream's spread is below the k-th best
@@ -1726,7 +1852,7 @@ impl Adaptive {
                 };
                 window.push((ci, sg));
             }
-            if window.is_empty() || kth > stop_key(&window, delta, rho) {
+            if window.is_empty() || kth > stop_key(&window, delta, rho, &qm) {
                 rd.st.cyc[P_ORDER] += tick() - ts;
                 break;
             }
@@ -1820,6 +1946,11 @@ impl Adaptive {
         rd.st.cyc[C_GROUPS] += info.groups as u64;
         rd.st.cyc[C_VISITED] += info.read.len() as u64;
         rd.st.cyc2[Q_STREAM] += stream.cyc();
+        if let KnnStream::Coded(r) = &stream {
+            rd.st.cyc2[Q_NCENTRES] += r.scored as u64;
+            rd.st.cyc2[Q_CEXACT] += r.cyc;
+            info.scored = r.scored;
+        }
         info.path = "probe";
         info.cost = info.direct_cost + info.index_cost + info.sigma_cost;
         let (ents, st) = rd.finish();

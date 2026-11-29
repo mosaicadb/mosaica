@@ -7138,6 +7138,42 @@ fn coded() -> &'static Index2 {
     })
 }
 
+/// With the centres' own code, approximate k-NN reads the clusters in today's order when the estimates are widened
+/// past any error (`Adaptive::centre_psi` huge): the same answers, clusters and work as with the code switched off; at
+/// the query's psi (the default) it answers k visible items, and the clusters it scores exactly are fewer than all.
+#[test]
+fn the_centre_code_orders_as_today_when_widened() {
+    let f = fixture();
+    let ix = coded();
+    let mut wide = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    wide.centre_psi = Some(1e9);
+    let at_psi = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let (mut scored, mut runs) = (0, 0);
+    for (qi, q) in f.queries.iter().enumerate() {
+        for (sname, bm) in &f.sets {
+            let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+            let nvis = bm.as_ref().map_or(ix.nrows, |b| b.len() as usize);
+            for k in [1, 10, 100] {
+                for psi in [1.5, 3.0, adaptive::PSI, 6.0] {
+                    let what = format!("query {qi}, set {sname}, k {k}, psi {psi}");
+                    let (a, ia) = wide.knn(ix, q, k, vis.as_ref(), psi, probe_plan());
+                    let (b, ib) = opts::with_local(opts::CENTRE_CODE_OFF, || wide.knn(ix, q, k, vis.as_ref(), psi, probe_plan()));
+                    assert_eq!(a.ents, b.ents, "{what}");
+                    assert_eq!(ia.read, ib.read, "{what}: the clusters read");
+                    assert_eq!(ib.scored, 0, "{what}");
+                    let (c, ic) = at_psi.knn(ix, q, k, vis.as_ref(), psi, probe_plan());
+                    assert_eq!(c.ents.len(), k.min(nvis), "{what}: answers at psi");
+                    if ic.path == "probe" {
+                        assert!(ic.scored <= ix.k(), "{what}");
+                        (scored, runs) = (scored + ic.scored, runs + 1);
+                    }
+                }
+            }
+        }
+    }
+    eprintln!("clusters scored exactly at the query's psi: {:.1} of {} a query", scored as f64 / runs.max(1) as f64, ix.k());
+}
+
 /// An index built with the centres' code saves it and opens it as built (its file, its options in index.json); an
 /// index of the same fit without it has no file and no code, and an index.json that records no such option (one
 /// saved before it existed) reads as none.

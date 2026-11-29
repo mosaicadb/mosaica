@@ -79,6 +79,14 @@ pub const Q_NSTREAM: usize = 5;
 pub const Q_NCENTRES: usize = 6;
 /// the one-price stop's sigmas (its m priced clusters and those its screen takes in), inside P_ORDER
 pub const Q_SIGMA: usize = 7;
+// `Stats::cyc2` from 8: the centres' own code (`ccode`; cycles with PROF on, the counts always)
+/// cycles of approximate k-NN's centre code: the query's setup (basis product, tables) and the scan of every centre,
+/// inside P_PLAN
+pub const Q_CCODE: usize = 8;
+/// centres the code scanned
+pub const Q_NCCODE: usize = 9;
+/// cycles of the exact scores of the clusters the code's stream reached (their count in Q_NCENTRES), inside P_ORDER
+pub const Q_CEXACT: usize = 10;
 pub static PROF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// In verify mode, record (true - estimate) / half-width of the checked intervals of items in the answer (true score
 /// at least the threshold) in Stats::errs.
@@ -4493,6 +4501,18 @@ impl Approx {
         let mut out = vec![0f32; ix.k()];
         unsafe { crate::kernel::gemv_i8(q32, &self.cen8, n, &mut out) };
         out.iter().zip(&self.csc).map(|(&x, &s)| x as f64 * s as f64).collect()
+    }
+
+    /// q.m of cluster ci as `centre_scores` gives it (the same products, the same value).
+    #[inline]
+    pub fn centre_score(&self, ix: &Index2, q32: &[f32], ci: usize) -> f64 {
+        let n = ix.n();
+        if self.cen8.is_empty() {
+            return unsafe { dot32(q32, &ix.centres32[ci * n..(ci + 1) * n]) };
+        }
+        let mut out = [0f32; 1];
+        unsafe { crate::kernel::gemv_i8(q32, &self.cen8[ci * n..(ci + 1) * n], n, &mut out) };
+        out[0] as f64 * self.csc[ci] as f64
     }
 
     /// The bonus per unit of radius for a query with these centre scores (q.m of every cluster).
