@@ -567,6 +567,7 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
         }
         w.flush().map_err(werr)?;
     }
+    log(&t, "perm.npy written".to_string());
     // each group's sums over its clusters in cluster order (groups in parallel), so the fit does not depend on the
     // thread count or on scheduling
     let acc: Vec<(Vec<f64>, f64)> = (0..ng).into_par_iter().map(|g| {
@@ -593,6 +594,7 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
         (cv, r2 / gsize[g])
     }).collect();
     let r2: Vec<f64> = covs.iter().map(|c| c.1).collect();
+    log(&t, format!("residual covariances of {ng} groups"));
 
     // rows of the fit, sampled, as unit f32
     let sample_rows = |rng: &mut ChaCha8Rng, m: usize| -> Vec<f32> {
@@ -620,6 +622,7 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
         let w = WeightedIndex::new(&cnt).map_err(|e| format!("cluster sizes {e}"))?;
         let qs = sample_rows(&mut rq, 3000);
         let mut sq = offset_cov(&qs, &mh, n, &w, &mut rq);
+        log(&t, "Sigma_Q: the corpus items' offsets".to_string());
         sigma_q_desc = match &sample {
             None => "corpus items".to_string(),
             Some(path) => {
@@ -752,6 +755,7 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
         profile(&pq2, &|g| int8_basis64(&vb[g * n * n..(g + 1) * n * n], n))
     };
     let _ = pq;
+    log(&t, "profile done".to_string());
 
     let (rlv, bounds) = schedule(n0, n)?;
     // the rate design's constant (two-sided, N = 1e9); the query-time constants follow the index size (src/v2/tail.rs)

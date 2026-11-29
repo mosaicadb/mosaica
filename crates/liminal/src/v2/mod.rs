@@ -2637,6 +2637,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         }
         info
     }).collect();
+    log(format!("per-cluster records {:.1}s", t.s()));
     let esc = done.iter().zip(&row0).flat_map(|(d, &r0)| d.esc.iter().map(move |&(l, slot, i, v)| ((l, slot, (r0 + i as usize) as u32), v))).collect();
     let w2sums: Option<Vec<wrule::Summed>> = done.iter_mut().map(|d| d.w2.take()).collect();
     drop(done);
@@ -2661,6 +2662,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
             Full2::Synth(sy)
         }
     };
+    log(format!("entity map and vectors.bin synced {:.1}s", t.s()));
     let ctab: Vec<Vec<kern::CTab>> = cl.par_iter().map(|c| {
         let gp = &groups[c.g];
         let wm = c.wm(gp);
@@ -2713,6 +2715,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
     }
     if let Some(d) = dir {
         store::save_rest(&ix, d);
+        log(format!("the rest saved {:.1}s", t.s()));
     }
     ix.cheap = cheap::when_on(&ix, log);
     let mut ek = [0usize; 4];
