@@ -20,7 +20,7 @@
 //! | 8   | [`MEASURE_SHARE`]  | 3  | item 3's sharing alone: as `MEASURE_PRICED` but with today's timed constants (`adaptive::Measured::shared`); overrides bit 0 |
 //! | 11  | [`CUT_AGAIN`]      | 7  | a timing arm only: an index-path read finds its centre score and sorted range again rather than take the path choice's (approximate k-NN's `q::KnnReader::visit`, the approximate threshold's probe); the same answers |
 //! | 12  | [`CAND_ALLOC`]     | 7  | a timing arm only: approximate k-NN's index-path read allocates its candidate list afresh rather than reuse the reader's (`q::KnnReader::visit`); the same answers |
-//! | 13  | [`CENTRE_CODE_OFF`] | -  | today's centre scores even where the index holds the centres' own code (`v2::ccode`; the code, not a bit, turns it on: `BuildOptions::centre_code`); for timing both on one opened index |
+//! | 13  | [`CENTRE_CODE_OFF`] | -  | today's centre scores even where the index holds the centres' own code (`v2::ccode`, built by default: `BuildOptions::centre_code`); a test and timing switch |
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 /// The switch mask; 0 (the default) is today's reader.
@@ -48,9 +48,9 @@ pub const HEAP_STREAM: u64 = 1 << 9;
 pub const CUT_AGAIN: u64 = 1 << 11;
 /// Item 7 (`04-candidate-buffer`), a timing arm: each index-path read allocates its candidate list (the same answers).
 pub const CAND_ALLOC: u64 = 1 << 12;
-/// Today's centre scores (approximate k-NN's int8 scan of every centre, the exact queries' f64 product of every cut
-/// cluster) even where the index holds the centres' own code (`v2::ccode`), which, not a bit, turns the code on
-/// (`v2::BuildOptions::centre_code`). For timing both on one opened index; the exact answers are the same.
+/// Today's centre scores (approximate k-NN's int8 scan of every centre) even where the index holds the centres' own
+/// code (`v2::ccode`), which every index built with the default options does. For tests and for timing both on one
+/// opened index.
 pub const CENTRE_CODE_OFF: u64 = 1 << 13;
 
 /// The current mask (one relaxed load: call once per query, then test bits on the copy). In the library's own tests a

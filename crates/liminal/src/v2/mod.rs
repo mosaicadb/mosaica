@@ -91,9 +91,8 @@ pub struct BuildOptions {
     /// key: it does not change what is built.
     pub tune_malloc: bool,
     /// Code the clusters' centres with the index's own nested code at this many bytes a centre (`ccode`; even, 2 to
-    /// 128): approximate k-NN then orders the clusters by the code and scores exactly only the clusters whose
-    /// widened key reaches its stream, and the exact queries settle a cluster's cut from the code's certified
-    /// interval where they can. None (the default): no code, the centres scored as before.
+    /// 128; `ccode::DEFAULT_BYTES` by default): approximate k-NN then orders the clusters by the code and scores
+    /// exactly only the clusters whose widened key reaches its stream. None: no code, the centres scored as before.
     pub centre_code: Option<usize>,
 }
 impl Default for BuildOptions {
@@ -122,7 +121,7 @@ impl Default for BuildOptions {
             csg_plain: false,
             cal_items: CAL_ITEMS,
             tune_malloc: false,
-            centre_code: None,
+            centre_code: Some(ccode::DEFAULT_BYTES),
         }
     }
 }

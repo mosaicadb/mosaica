@@ -102,6 +102,11 @@ pub const LOOKAHEAD: usize = 8;
 /// directly the reader opened 40 to 50% more clusters for the same recall (open-cost study §2). Where today's prices
 /// read none directly (glove since the k-NN index path has its own constants), none is added.
 pub const Z_DIRECT: usize = 2;
+/// With the centres' own code (`ccode`), the multiple of its spread each centre's estimate is widened by in the k-NN
+/// stream, whatever the query's psi: the least of those tried on LAION 9.65M (the query's psi, 2, 2.5, 3, 4) that kept
+/// the first cluster read and recall as today's at every psi from 1.5 to 6, the code's errors having heavier tails
+/// than a normal law there (research/centre-own-codes).
+pub const CENTRE_PSI: f64 = 4.0;
 
 /// The visible shares the cost model is timed at (one row in s): a cluster's read is priced at its own visible share
 /// nv / S, between the two nearest of these (linear in log s).
@@ -1427,7 +1432,7 @@ pub struct Adaptive {
     /// (`oneprice::VIS_ROWS_MIN` by default)
     pub(crate) vis_rows_min: f64,
     /// With the centres' own code (`ccode`): the multiple of a centre's spread its estimate is widened by before the
-    /// stream reaches it; None (the default): the query's psi, the rule the rows' level widths follow.
+    /// stream reaches it; None (the default): `CENTRE_PSI`.
     pub centre_psi: Option<f64>,
 }
 
@@ -1741,7 +1746,7 @@ impl Adaptive {
         let mut qm = match code {
             Some(cc) => {
                 let cq = cc.query(&pr);
-                cc.upper(&cq, self.centre_psi.unwrap_or(psi), &mut up);
+                cc.upper(&cq, self.centre_psi.unwrap_or(CENTRE_PSI), &mut up);
                 st.cyc2[Q_CCODE] += tick() - tc;
                 st.cyc2[Q_NCCODE] += k as u64;
                 vec![f64::NAN; k]

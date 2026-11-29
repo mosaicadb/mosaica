@@ -347,8 +347,8 @@ pub fn build_options() -> BuildOptions {
         nguar: parse("--nguar", "N (items the guarantee covers)"),
         csg_plain: given("--csg-plain"),
         cal_items: arg_usize("--cal-items", d.cal_items),
-        // the centres' own code at this many bytes a centre (v2::ccode); none by default
-        centre_code: given("--centre-code").then(|| arg_usize("--centre-code", 0)),
+        // the centres' own code at this many bytes a centre (v2::ccode; the library's default when not given, 0: none)
+        centre_code: if given("--centre-code") { Some(arg_usize("--centre-code", 0)).filter(|&b| b > 0) } else { d.centre_code },
         // glibc's mmap threshold fixed for the build: only in a run that builds and then runs no experiment (the
         // setting stays for the rest of the process)
         tune_malloc: !MODES.iter().any(|m| *m != "create" && has_mode(m)),

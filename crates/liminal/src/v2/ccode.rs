@@ -19,23 +19,20 @@
 //!
 //!     q.m_c ~ q.mu + s_c (off + scale S_c)
 //!
-//! with the certified half-width h_c = |D qv'| nu_c + s_c (err + ewdet) + fixed (weighted Cauchy-Schwarz, qv' = qv
-//! and the rest's |P_perp q| <= sqrt(|q|^2 - |qv|^2 / gmax), gmax a bound on V~ V~''s largest eigenvalue; nu_c the
-//! stored norm; err the tables' rounding; ewdet the weights' f32 rounding; fixed the least squares' residual and the
-//! products' rounding), and the spread of its error, tau_c = sqrt(T / U) nu_c, the rows' rule (`wrule`: the predicted
-//! spread T = sum_i qv_i^2 E e_i^2 + E |r|^2 / (n - p) |P_perp q|^2 at the mean stored norm sqrt(U), scaled by the
-//! centre's own stored norm, `layered.md` 4.2).
+//! and the spread of its error, tau_c = sqrt(T / U) nu_c, the rows' rule (`wrule`: the predicted spread
+//! T = sum_i qv_i^2 E e_i^2 + E |r|^2 / (n - p) |P_perp q|^2 at the mean stored norm sqrt(U), scaled by the centre's
+//! own stored norm nu_c, `layered.md` 4.2; |P_perp q| <= sqrt(|q|^2 - |qv|^2 / gmax), gmax a bound on V~ V~''s
+//! largest eigenvalue).
 //!
 //! Approximate k-NN (today's stop) keys each cluster by its estimate plus psi tau_c in place of q.m and scores exactly
-//! (today's int8 centres) only the clusters whose widened key reaches the stream (`adaptive::Refined`); the exact
-//! queries take the interval [est - h, est + h] to settle a cluster's cut without its f64 product
-//! (`q::cut_settles`). The approximate threshold query and the one-price stop score every centre as before.
+//! (today's int8 centres) only the clusters whose widened key reaches the stream (`adaptive::Refined`). The exact
+//! queries, the approximate threshold query and the one-price stop score the centres as before.
 //!
 //! Stored in the saved index's `centre_code.bin` (`FILE`); the plan (allocation, weights, fields) is derived again from
 //! the stored variances when the index is opened (`derive`).
 
 use super::kern::{build_lut, part_sums2, LevelLut};
-use super::q::{basis_product, Prep2, U};
+use super::q::{basis_product, Prep2};
 use super::store::{Rd, Wr};
 use super::*;
 use crate::simd::*;
@@ -43,13 +40,14 @@ use crate::simd::*;
 /// The file of a saved index that holds the code.
 pub const FILE: &str = "centre_code.bin";
 /// The file's format: changed whenever what it holds changes, so that an older file is refused (rebuild the index).
-const MAGIC: u64 = 0x4c49_4d43_4343_0001;
+const MAGIC: u64 = 0x4c49_4d43_4343_0002;
 /// The most principal directions the allocation may give bits to (the query's basis product is at most this many rows
 /// of n), unless the build gives another.
 pub const P_CAP: usize = 128;
+/// The code's bytes a centre a build makes by default (`BuildOptions::centre_code`): 32 over at most `P_CAP`
+/// directions, chosen on LAION 9.65M (research/centre-own-codes).
+pub const DEFAULT_BYTES: usize = 32;
 
-/// u = 2^-53, the unit roundoff of f64.
-const U64: f64 = f64::EPSILON / 2.0;
 
 pub struct CentreCode {
     // ---- stored ----
@@ -71,8 +69,6 @@ pub struct CentreCode {
     pub vsc: Vec<f64>,
     /// an upper bound on the largest eigenvalue of V~ V~'
     pub gmax: f64,
-    /// the least squares' residual inside the span and the rounding of the rest, per unit of |q| |x_c|
-    pub e_res: f64,
     /// the stored norms' grid offset
     pub kmin: i32,
     /// per centre its item scale (padded with zeros to whole blocks)
@@ -87,7 +83,6 @@ pub struct CentreCode {
     /// the mean squared stored norm
     pub u2: f64,
     // ---- derived (`derive`) ----
-    pub mu_norm: f64,
     pub lamsum: f64,
     pub sig: Vec<f32>,
     pub d: Vec<Vec<f32>>,
@@ -98,17 +93,14 @@ pub struct CentreCode {
     pub nblk: usize,
 }
 
-/// A query's setup for the code: q.mu, the basis product, the rest's norm bound, the weighted norm |D qv'|, the
-/// spread per unit of stored norm sqrt(T / U), the level's tables and the weights' rounding bound.
+/// A query's setup for the code: q.mu, |q|, the basis product, the rest's norm bound, the
+/// spread per unit of stored norm sqrt(T / U) and the level's tables.
 pub struct CentreQuery {
     pub qmu: f64,
-    pub qmu_err: f64,
     pub qn: f64,
     pub qv: Vec<f64>,
     pub perp: f64,
-    pub dwa: f64,
     pub tau_u: f64,
-    pub ewdet: f64,
     pub lut: LevelLut,
 }
 
@@ -172,21 +164,8 @@ impl CentreCode {
         unsafe { matrixmultiply::dgemm(k, p, n, 1.0, z.as_ptr(), p as isize, 1, vt.as_ptr(), n as isize, 1, 0.0, zv.as_mut_ptr(), n as isize, 1) };
         let rest: Vec<f64> = (0..k * n).map(|i| x[i] - zv[i]).collect();
         drop(zv);
-        // V~ r, which least squares leaves at rounding: the rest's part inside the span
-        let mut vr = vec![0f64; k * p];
-        unsafe { matrixmultiply::dgemm(k, n, p, 1.0, rest.as_ptr(), n as isize, 1, vt.as_ptr(), 1, n as isize, 0.0, vr.as_mut_ptr(), p as isize, 1) };
         let norm = |v: &[f64]| v.iter().map(|a| a * a).sum::<f64>().sqrt();
         let rn: Vec<f64> = (0..k).map(|c| norm(&rest[c * n..(c + 1) * n]) * (1.0 + 1e-12)).collect();
-        let xn: Vec<f64> = (0..k).map(|c| norm(&x[c * n..(c + 1) * n])).collect();
-        // |q.r| <= |P_perp q| |r| + |q' V~' G^-1 V~ r| <= |P_perp q| |r| + |q| sqrt(gmax) / gmin |V~ r|, and the rest's
-        // and the coordinates' rounding (1e-12 of |x| + sum |z| |v~|)
-        let mut e_res = 0f64;
-        for c in 0..k {
-            let zs: f64 = z[c * p..(c + 1) * p].iter().map(|a| a.abs()).sum();
-            let e = gmax.sqrt() / gmin * norm(&vr[c * p..(c + 1) * p]) + 1e-12 * (xn[c] + zs * gmax.sqrt());
-            e_res = e_res.max(e / xn[c].max(1e-300));
-        }
-        let e_res = e_res * 2.0 + 1e-15;
         // the coordinates' variances (weighted) and the rest's
         let mut lam = vec![0f64; p + 1];
         for c in 0..k {
@@ -196,8 +175,8 @@ impl CentreCode {
             lam[p] += w[c] / wt * rn[c] * rn[c];
         }
         let mut cc = CentreCode {
-            bytes, pcap, p, n, k, mu, lam_alloc, lam, v8t, vsc, gmax, e_res, kmin: 0, eta: Vec::new(), codes: Vec::new(), scal: Vec::new(), esc: Vec::new(),
-            ev: vec![0.0; p + 1], u2: 0.0, mu_norm: 0.0, lamsum: 0.0, sig: Vec::new(), d: Vec::new(), pconst: Vec::new(), ntab: [0.0; 16], levels: Vec::new(),
+            bytes, pcap, p, n, k, mu, lam_alloc, lam, v8t, vsc, gmax, kmin: 0, eta: Vec::new(), codes: Vec::new(), scal: Vec::new(), esc: Vec::new(),
+            ev: vec![0.0; p + 1], u2: 0.0, lamsum: 0.0, sig: Vec::new(), d: Vec::new(), pconst: Vec::new(), ntab: [0.0; 16], levels: Vec::new(),
             et: ExpTab::default(), nblk: 0,
         };
         cc.derive(dt)?;
@@ -273,7 +252,6 @@ impl CentreCode {
         self.et = ExpTab::default();
         self.levels = det_levels(&moves, dt, &mut self.et);
         self.nblk = self.k.div_ceil(BLK);
-        self.mu_norm = self.mu.iter().map(|a| a * a).sum::<f64>().sqrt();
         self.set_kmin(self.kmin);
         Ok(())
     }
@@ -299,32 +277,23 @@ impl CentreCode {
         let (n, p) = (self.n, self.p);
         let qn = pr.qn;
         let qmu = crate::util::dot64(&pr.q64, &self.mu);
-        let qmu_err = (n + 4) as f64 * U64 * qn * self.mu_norm * 2.0;
         let qv = basis_product(&self.v8t, &self.vsc, n, p, pr);
         let qv2: f64 = qv.iter().map(|a| a * a).sum();
         let perp = ((qn * qn * (1.0 + 1e-12) - qv2 * (1.0 - 1e-12) / self.gmax).max(0.0)).sqrt() * (1.0 + 1e-12) + 1e-15 * qn;
-        let mut dw2 = 0f64;
         let mut t = 0f64;
         let mut w = vec![0f32; p + 1];
-        let mut l1 = 0f64;
         for i in 0..p {
-            let d = self.d[0][i] as f64;
-            dw2 += qv[i] * qv[i] * d * d;
             t += qv[i] * qv[i] * self.ev[i];
             w[i] = (qv[i] * self.sig[i] as f64) as f32;
-            l1 += w[i].abs() as f64;
         }
-        let dp = self.d[0][p] as f64;
-        dw2 += perp * perp * dp * dp;
         t += perp * perp * self.ev[p];
-        let dwa = (dw2 + 1e-12 * qn * qn).sqrt() * (1.0 + 1e-7);
         let mut lut = LevelLut::default();
         unsafe { build_lut(&w, &self.levels[0], &self.et, None, &mut lut) };
-        CentreQuery { qmu, qmu_err, qn, qv, perp, dwa, tau_u: (t / self.u2.max(1e-300)).sqrt(), ewdet: 12.0 * U * l1 + 1e-30, lut }
+        CentreQuery { qmu, qn, qv, perp, tau_u: (t / self.u2.max(1e-300)).sqrt(), lut }
     }
 
-    /// The decoded stored norm of centre c, for norm code `code`.
-    #[inline]
+    /// The decoded stored norm of centre c, for norm code `code` (what `upper` decodes, for the tests).
+    #[cfg(test)]
     fn nu(&self, c: usize, code: usize) -> f64 {
         if code < 15 {
             ((self.pconst[0] * self.eta[c]) * self.ntab[code]) as f64
@@ -366,40 +335,6 @@ impl CentreCode {
         }
     }
 
-    /// Every centre's certified interval on q.m, [lo, hi] (K values each): the estimate less and plus its
-    /// deterministic half-width.
-    pub fn intervals(&self, cq: &CentreQuery, lo: &mut Vec<f64>, hi: &mut Vec<f64>) {
-        lo.clear();
-        hi.clear();
-        let pl = &cq.lut.parts[0];
-        let units = self.levels[0].units;
-        let (off, scale) = (pl.off as f64, pl.scale as f64);
-        let tab = pl.err as f64 + cq.ewdet;
-        let fixed = cq.qmu_err + 1e-12 * cq.qn;
-        let rest = self.e_res * cq.qn * self.lamsum.sqrt() * (1.0 + 1e-6);
-        let mut sv = [0f32; 32];
-        for b in 0..self.nblk {
-            unsafe {
-                let (s0, s1) = part_sums2(self.codes.as_ptr().add(b * units * 16), cq.lut.hi.as_ptr(), cq.lut.lo.as_ptr(), units / 4);
-                _mm512_storeu_ps(sv.as_mut_ptr(), s0);
-                _mm512_storeu_ps(sv.as_mut_ptr().add(16), s1);
-            }
-            for (i, &s) in sv.iter().enumerate() {
-                let c = b * BLK + i;
-                if c >= self.k {
-                    break;
-                }
-                let eta = self.eta[c] as f64;
-                let part = off + scale * s as f64;
-                let est = cq.qmu + eta * part;
-                let fl = 1e-12 * (cq.qmu.abs() + eta * (off.abs() + scale * s as f64));
-                let h = cq.dwa * self.nu(c, nib(&self.scal, c)) * (1.0 + 1e-6) + eta * tab + eta * rest + fixed + fl;
-                lo.push(est - h);
-                hi.push(est + h);
-            }
-        }
-    }
-
     /// The code as `FILE` holds it.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut w = Wr::default();
@@ -408,7 +343,7 @@ impl CentreCode {
             w.put(x as u64);
         }
         w.put(self.kmin as f64);
-        for x in [self.gmax, self.e_res, self.u2] {
+        for x in [self.gmax, self.u2] {
             w.put(x);
         }
         w.arr(&self.mu);
@@ -439,12 +374,12 @@ impl CentreCode {
         }
         let [bytes, pcap, p, nn, kk] = u;
         let kmin = r.get::<f64>().map_err(&bad)? as i32;
-        let (gmax, e_res, u2) = (r.get::<f64>().map_err(&bad)?, r.get::<f64>().map_err(&bad)?, r.get::<f64>().map_err(&bad)?);
+        let (gmax, u2) = (r.get::<f64>().map_err(&bad)?, r.get::<f64>().map_err(&bad)?);
         let mut cc = CentreCode {
-            bytes, pcap, p, n: nn, k: kk, kmin, gmax, e_res, u2,
+            bytes, pcap, p, n: nn, k: kk, kmin, gmax, u2,
             mu: r.arr().map_err(&bad)?, lam_alloc: r.arr().map_err(&bad)?, lam: r.arr().map_err(&bad)?, v8t: r.arr().map_err(&bad)?, vsc: r.arr().map_err(&bad)?,
             eta: r.arr().map_err(&bad)?, codes: r.arr().map_err(&bad)?, scal: r.arr().map_err(&bad)?, esc: Vec::new(), ev: Vec::new(),
-            mu_norm: 0.0, lamsum: 0.0, sig: Vec::new(), d: Vec::new(), pconst: Vec::new(), ntab: [0.0; 16], levels: Vec::new(), et: ExpTab::default(), nblk: 0,
+            lamsum: 0.0, sig: Vec::new(), d: Vec::new(), pconst: Vec::new(), ntab: [0.0; 16], levels: Vec::new(), et: ExpTab::default(), nblk: 0,
         };
         let (ei, ev): (Vec<u32>, Vec<f32>) = (r.arr().map_err(&bad)?, r.arr().map_err(&bad)?);
         cc.ev = r.arr().map_err(&bad)?;
@@ -497,10 +432,10 @@ mod tests {
         DetTab::new(&p)
     }
 
-    /// Every centre's exact q.m lies in its certified interval, for random and centre-like queries, at several sizes;
-    /// and the estimate's error over the spread is about unit-sized.
+    /// The code saved and read back is the code; for random and centre-like queries at several sizes the estimate's
+    /// error over its spread is about unit-sized, and the widened key is the estimate plus psi spreads.
     #[test]
-    fn intervals_hold_and_the_spread_is_calibrated() {
+    fn the_spread_is_calibrated() {
         let dt = tables();
         for (k, n, bytes, pcap, seed) in [(300, 64, 16, 32, 1), (700, 128, 32, 64, 2), (100, 64, 8, 64, 3), (40, 64, 32, 128, 4)] {
             let cs = centres(k, n, seed);
@@ -520,16 +455,14 @@ mod tests {
                 };
                 let pr = super::super::q::prep2_bare(&q).unit();
                 let cq = back.query(&pr);
-                let (mut lo, mut hi) = (Vec::new(), Vec::new());
-                back.intervals(&cq, &mut lo, &mut hi);
-                let mut up = Vec::new();
+                let (mut up, mut up2) = (Vec::new(), Vec::new());
                 back.upper(&cq, 0.0, &mut up);
+                back.upper(&cq, 2.0, &mut up2);
                 for c in 0..k {
                     let exact: f64 = (0..n).map(|j| pr.q64[j] * cs[c * n + j] as f64).sum();
-                    assert!(lo[c] <= exact && exact <= hi[c], "k {k} n {n} query {qi} centre {c}: {exact} outside [{}, {}]", lo[c], hi[c]);
-                    let mid = 0.5 * (lo[c] + hi[c]);
-                    assert!((up[c] as f64 - mid).abs() <= 1e-4 * (1.0 + mid.abs()), "the f32 estimate {} against {mid}", up[c]);
-                    let tau = cq.tau_u * back.nu(c, nib(&back.scal, c));
+                    let (mid, tau) = (up[c] as f64, cq.tau_u * back.nu(c, nib(&back.scal, c)));
+                    let w = (up2[c] as f64 - mid) / 2.0;
+                    assert!((w - tau).abs() <= 1e-3 * tau + 1e-5 * (1.0 + mid.abs()), "k {k} n {n} query {qi} centre {c}: widening {w} against the spread {tau}");
                     zs += ((exact - mid) / tau).powi(2);
                     cnt += 1;
                 }

@@ -3614,6 +3614,12 @@ fn measured_constants_are_cached_and_read_again() {
 /// cluster not priced had a stop key above the k-th best).
 #[test]
 fn the_window_reads_by_order_key_and_stops_below_the_kth_best() {
+    // the stream's order by the exact centre scores: with the centres' own code (on in the fixture) a centre whose
+    // error passes its widening leaves the stream late, which `the_centre_code_orders_as_today_when_widened` covers
+    opts::with_local(opts::CENTRE_CODE_OFF, window_reads_by_order_key)
+}
+
+fn window_reads_by_order_key() {
     let f = fixture();
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
     let (_, nus) = build(dir, &BuildOptions { nusort: true, ..BuildOptions::default() }, &mut |_| {}).unwrap();
@@ -7174,9 +7180,9 @@ fn the_centre_code_orders_as_today_when_widened() {
     eprintln!("clusters scored exactly at the query's psi: {:.1} of {} a query", scored as f64 / runs.max(1) as f64, ix.k());
 }
 
-/// An index built with the centres' code saves it and opens it as built (its file, its options in index.json); an
-/// index of the same fit without it has no file and no code, and an index.json that records no such option (one
-/// saved before it existed) reads as none.
+/// An index built with the centres' code saves it and opens it as built (its file, its options in index.json); the
+/// default options build it; an index of the same fit built without it has no file and no code, and an index.json
+/// that records no such option (one saved before it existed) reads as none.
 #[test]
 fn the_centre_code_is_saved_and_opened() {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
@@ -7199,10 +7205,12 @@ fn the_centre_code_is_saved_and_opened() {
     let e = open_in(dir, edir, &OpenOptions::default(), &mut |_| {}).map(|_| ()).unwrap_err();
     assert!(e.contains(ccode::FILE) && e.contains("rebuild"), "{e}");
     std::fs::rename(&keep, &path).unwrap();
-    // without the option: no file, no code
+    // the default options build the code (at its default length); without the option: no file, no code
+    assert_eq!(BuildOptions::default().centre_code, Some(ccode::DEFAULT_BYTES));
+    assert_eq!(fixture().ix.ccode.as_ref().map(|c| c.bytes), Some(ccode::DEFAULT_BYTES));
     let plain = tmp.join("plain");
     let plain = plain.to_str().unwrap();
-    let (_, p) = rebuild_in(dir, plain, &BuildOptions::default(), &mut |_| {}).unwrap();
+    let (_, p) = rebuild_in(dir, plain, &BuildOptions { centre_code: None, ..BuildOptions::default() }, &mut |_| {}).unwrap();
     assert!(p.ccode.is_none() && !std::path::Path::new(&format!("{plain}/{}", ccode::FILE)).exists());
     let (_, p) = open_in(dir, plain, &OpenOptions::default(), &mut |_| {}).unwrap();
     assert!(p.ccode.is_none());
@@ -7472,7 +7480,7 @@ fn centre_scan_profile() {
 /// Options: CC_REPS (3), CC_PSI (1.5,3,5,5.5,6), CC_VIS (none; e.g. random-25 adds that visible set), CC_EXACT (0:
 /// exact k-NN at k = 10 on that many queries, under CC_VIS's set when given, else unfiltered), CC_VARIANTS (none:
 /// the stored code; else BYTESxDIRS,... codes built in memory from the index's centres), CC_CPSI (the widening's
-/// multiples of the spread, a list; q: the query's psi, the default), CC_TIME (1; 0 counts only), CC_APPROX (1; 0
+/// multiples of the spread, a list; q: the library's default, `adaptive::CENTRE_PSI`), CC_TIME (1; 0 counts only), CC_APPROX (1; 0
 /// skips approximate k-NN).
 /// It opens the saved index read-only (v2::open), takes the measured constants as `measured_constants` does (from the
 /// directory's cache under this build's key, else timed and saved there), and for each query, psi and arm (today:
@@ -7634,7 +7642,7 @@ fn centre_code_profile() {
         if nexact > 0 {
             let (vname, vis, order, ow) = sets.last().map(|s| (&s.0, &s.1, &s.2, s.3)).unwrap();
             let mut fx = std::io::BufWriter::new(std::fs::File::create(format!("{outp}.exact.csv")).unwrap());
-            writeln!(fx, "query,vis,arm,total_us,recall,same,cut_qm,cut_settled").unwrap();
+            writeln!(fx, "query,vis,arm,total_us,recall,same").unwrap();
             let ex = |q: &[f32], off: bool| {
                 opts::set(if off { opts::CENTRE_CODE_OFF } else { 0 });
                 let t = Instant::now();
@@ -7660,7 +7668,7 @@ fn centre_code_profile() {
                 }
                 for (arm, o, t) in [("today", &a, ta), ("code", &b, tb)] {
                     let rec = o.ents.iter().filter(|e| tset.contains(&e.1)).count() as f64 / 10.0;
-                    writeln!(fx, "{qi},{vname},{arm},{:.1},{rec},{same},{},{}", med(t), o.st.cut_qm, o.st.cut_settled).unwrap();
+                    writeln!(fx, "{qi},{vname},{arm},{:.1},{rec},{same}", med(t)).unwrap();
                 }
                 if qi % 10 == 0 { eprintln!("exact: query {qi} done"); }
             }
