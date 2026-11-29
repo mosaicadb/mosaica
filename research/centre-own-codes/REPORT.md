@@ -211,8 +211,6 @@ its interval code were removed, as Joe ruled.
 
 - **Not built: folding the interval into the sorted range and the row bounds.** Folding it into both would let the
   clusters that are read skip the f64 product too; that is the only form in which the interval could pay.
-- **The approximate threshold query and the one-price stop** still score every centre with today's int8 scan. Either
-  could take the same stream; for the one-price stop, the code's estimate could feed its selection.
 - **A norm grid fitted to the centres.** 290 of 3,107 centres escape the rows' 15-step grid at 32 B, and every escape
   is a scalar fix-up per query.
 - **Survivors at high psi.** At psi 6 and up, 650 to 1,150 clusters are scored exactly from cold int8 centres at about
@@ -228,4 +226,112 @@ its interval code were removed, as Joe ruled.
   `tables.py` writes `results/tables.txt`.
 - `run2.sh`, `results2/`: the second slot, the defaults against today on the fine psi grid. `tables2.py` writes
   `results2/tables.txt`, the per-psi and recall-matched tables above.
+- `run3.sh`, `results3/`: the third slot, the approximate threshold query and the one-price stop (below).
+  `tables3.py` writes `results3/tables.txt`. `results3/paths.cal-today.json` and `paths.cal-code.json` are the two
+  arms' calibrations. The harness is `v2::e2e::centre_code_paths`.
 - The harness is `v2::e2e::centre_code_profile` (an `#[ignore]`d test). Its options are in its comment.
+
+## The approximate threshold query and the one-price stop (third slot, `results3/`)
+
+Joe ruled that the code ships only if it is part of the default query everywhere it can be. The two other
+approximate paths now read the centres through the code as well (commit 066953ec8):
+
+- **The approximate threshold query.** A cluster the support table leaves open is scored exactly only when its
+  widened estimate could still put its key's upper bound at t. Every other cluster is out, as today's own bound would
+  put it. At psi infinite every open cluster is scored, which gives the exact answer.
+- **The one-price stop.** Its first priced clusters come from the same coded stream as k-NN's (`Refined`, keyed
+  mu + 4 rad s). Its screen scores a cluster only when the widened estimate passes, and its rare top-up scores the
+  clusters it needs.
+
+Both reuse `Adaptive::centres_for`, the code-or-scan setup moved out of `knn_by`, with `CentreView`. On the synth
+fixture, with the widening huge, both give today's answers and clusters on every visible set. At the default
+widening the threshold query answers only items at or above t, and all of them at psi infinite.
+
+**Paths that still score every centre:**
+
+- the exact queries, which take an f64 q.m per cut cluster;
+- the one-price calibration's offline replay, which is training (its refinement runs the coded reader);
+- the legacy `spread` comparison arm (`knn2_fast`);
+- the measured-constants timing;
+- study and test helpers.
+
+The run (`run3.sh`, 13:45-14:57 GMT on 2026-11-29):
+
+- LAION 9.65M was rebuilt with the defaults.
+- Each arm got its own one-price calibration, made as the binding makes one by default: recalls 0.9, 0.95 and 0.99 at
+  k = 10, the curve's k 1 to 1,000, refined. It used 600 learn rows, half nearest each test kind's mean, with their
+  exact 1,000 nearest, on 10 threads. The calibration took 1,174 s for today's arm and 1,216 s for the code's.
+- The two calibrations are the same at their own k and at every target's gamma there (6.538, 6.889 and 7.649). They
+  differ only in the 0.99 target's gamma at k = 30 and above, by at most 0.004.
+- The arms were then interleaved on core 6, three timed runs each after one untimed:
+  - the threshold query at the prep's 1% thresholds, on 40 queries (20 image, 20 text);
+  - the one-price stop and the repeat of today's stop, on the 100 queries.
+- The run hit the slot's 70-minute limit 1.5 minutes late. It stopped during the last section, today's stop at
+  random-25, after 30 of its 100 queries (all image queries), so those rows are a partial cross-check only.
+
+### Time at matched quality (us, median / p90 over the queries of each query's median of 3 runs)
+
+Quality is answer recall against the true 1% for the threshold query, and recall@10 for k-NN. Times are
+interpolated linearly along each arm's grid between the two points that bracket the target.
+
+| path | set | quality | setting | today | code |
+|---|---|---|---|---|---|
+| threshold (1% share) | unfiltered | 0.90 | psi 2.09 | 39,168 / 120,924 | 39,227 / 120,724 |
+| | | 0.95 | psi 2.47 | 53,114 / 172,699 | 53,163 / 179,635 |
+| | | 0.97 | psi 2.77 | 71,369 / 222,225 | 71,530 / 221,833 |
+| | | 0.99 | psi 3.51 | 125,515 / 319,454 | 125,889 / 311,363 |
+| | random-25 | 0.90 | psi 2.09 | 17,709 / 45,093 | 17,672 / 45,433 |
+| | | 0.95 | psi 2.47 | 25,029 / 69,778 | 24,732 / 70,710 |
+| | | 0.97 | psi 2.77 | 36,797 / 98,619 | 36,821 / 98,534 |
+| | | 0.99 | psi 3.52 | 77,812 / 156,684 | 77,411 / 156,205 |
+| one-price stop | unfiltered | 0.90, 0.95 | - | not reached (0.967 at the lowest gamma tried) | not reached |
+| | | 0.97 | 0.95 dial - 2.88 | 1,918 / 8,883 | 1,817 / 8,974 |
+| | random-25 | 0.90 | 0.95 dial - 2.44 | 761 / 2,885 | 694 / 2,901 |
+| | | 0.95 | 0.95 dial - 2.13 | 1,002 / 4,213 | 949 / 4,307 |
+| | | 0.97 | 0.95 dial - 2.00 | 1,099 / 4,745 | 1,051 / 4,870 |
+| today's stop (repeat) | unfiltered | 0.90 | psi 4.87 | 793 / 2,365 | 756 / 2,411 |
+| | | 0.95 | psi 5.42 | 1,214 / 4,110 | 1,192 / 4,221 |
+| | | 0.97 | psi 5.95 | 2,266 / 7,908 | 2,214 / 8,052 |
+| | random-25, 30 image queries only | 0.90 | psi 4.03 | 457 / 1,022 | 382 / 935 |
+| | | 0.95 | psi 4.37 | 498 / 1,136 | 422 / 1,046 |
+| | | 0.97 | psi 4.50 | 515 / 1,182 | 438 / 1,090 |
+
+Recall is the same in both arms at every setting of every path, to within 0.002, and the clusters read are the same
+to within one.
+
+- **Threshold query: level, a centre code that saves nothing.** At the 1% share the threshold is low enough that
+  nearly every open cluster's widened estimate passes, so the code scores 2,770-3,100 of the 3,107 clusters exactly
+  anyway. The code's scan is added on top. Against queries of 10-160 ms, all of that is about 0.1%, invisible in the
+  times. The code saves nothing here and costs nothing measurable.
+- **One-price stop: level to 5-9% faster.**
+  - At random-25 the code is 9%, 5% and 4% faster at recall 0.9, 0.95 and 0.97. p90 is level, 1-3% slower.
+  - Unfiltered at 0.97 it is 5% faster, with p90 level.
+  - These gains are within the 3-10% noise between passes, except perhaps the 9% at 0.9.
+  - The code scores 240-880 clusters exactly at those settings, because the one-price stop's screen admits many
+    clusters.
+- **Today's stop, repeated:** unfiltered at 0.9 / 0.95 / 0.97 the code is 5%, 2% and 2% faster. Commit 8ab96ccb7
+  measured 11%, 1% and 5% on the same grid points, so the high-recall gains are within noise. At psi 1.5 the query
+  falls from 185 to 122 us (34%); 8ab96ccb7 measured 216 to 119 us.
+
+**For your attention (not a decision for this change): the default calibration misses badly at 9.65M.** At its own
+dial for recall 0.95, the one-price stop reached recall 0.998 unfiltered and 0.997 at random-25. There it reads
+1,187 and 697 clusters and takes 81 ms and 18 ms a query, in both arms. Today's stop reaches 0.957 in 1.3 ms. To land
+near the targets the dial has to come down by 2 to 3 gammas, and even 3 below still gave 0.967 unfiltered.
+
+The calibration's 600 learn rows were chosen by distance to each kind's mean, as the test queries are split. Either
+they behave unlike the test queries, or the refined gammas overshoot at this size. Calibrating the stop at this size
+is a separate question; it affects both arms alike.
+
+### What the three slots say for the ship rule
+
+With the code on everywhere it can be (approximate k-NN's today's stop, the one-price stop, the approximate threshold
+query), no measured path is slower at matched quality beyond the noise:
+
+- **k-NN's today's stop** gains most where the centre stage is a large share of the query. That is 34-51% at psi 1.5,
+  30-39% at psi 3, and 5-20% at recall 0.9 depending on the set. At 0.95 and 0.97 the gain is within noise.
+- **The one-price stop** is level to a few percent faster.
+- **The threshold query** is level.
+- **p90** is level everywhere: from 4% faster to 3% slower.
+- **The order stage's own p90 is higher at high recall,** because the stream scores 500-1,150 clusters exactly from
+  cold int8 centres. This is a part of the query, not the whole.
+- **Cost:** 36.5 bytes a centre (113 KB at K = 3,107), 64 KB of basis, and 0.3 s of build.

@@ -1,0 +1,11 @@
+Sun Nov 29 13:45:25 GMT 2026
+               total        used        free      shared  buff/cache   available
+Mem:              47           6          12           0          28          39
+ 13:45:25 up 2 days,  2:17,  1 user,  load average: 2.44, 5.42, 6.98
+Sun Nov 29 13:53:14 GMT 2026
+the runs stopped (status 124): see /home/joe/code/liminal-centre-own-codes/research/centre-own-codes/results3/paths.log
+Sun Nov 29 14:56:53 GMT 2026
+calibration queries 600 (truth to 1000 in 30s)
+today: calibrated in 1174s: targets [(0.9, 6.538288656122319, 16.0, 76397.90833333334), (0.95, 6.889395766433715, 16.0, 152293.14166666666), (0.99, 7.648947913385003, 16.0, 553268.125)], usable Ok(())
+code: calibrated in 1216s: targets [(0.9, 6.538288656122319, 16.0, 76397.90833333334), (0.95, 6.889395766433715, 16.0, 152293.14166666666), (0.99, 7.648947913385003, 16.0, 553268.125)], usable Ok(())
+the two calibrations differ

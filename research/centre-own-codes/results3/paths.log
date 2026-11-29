@@ -1,0 +1,17 @@
+
+running 1 test
+[open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] opened /home/joe/code/vexact-data/suite/work/centre-own-codes/laion-9.65m/index/encoded in 1.676s: 9646707 rows, 3107 clusters; when built: code hash 506165cfd3979682, store hash 1fc2c469455ee833
+[repack] occupancy thresholds by level [0.25, 0.25, 0.17, 0.24, 0.28, 0.3] (timed in 0.0s)
+[open] 1.911s in all: fit read 0.172s, key 0.013s, index opened 1.681s, repack timed 0.044s; anon 319 MB
+[approx] measured constants dir_us=0.929 row_us_1=0.05099570290092755 row_us_4=0.05595467504332382 row_us_16=0.052171906352408356 row_us_64=0.03775598437524985 cl_us=3.7009130765963567 cut_row_us_1=0.012629691851433629 cut_row_us_4=0.043625546656500286 cut_row_us_16=0.05700476754070889 cut_row_us_64=0.09338537523254874 cut_us=2.09471875 grp_us=16.419 sig_us=0.7288125000000001 rot_us=5.412 kcl_us=3.8486328189405916 kcut_row_us_1=0.0039308618369628436 kcut_row_us_4=0.015352496967011362 kcut_row_us_16=0.02796837524306059 kcut_row_us_64=0.025271780181047976 rcl_us=13.545112413738535 rrow_us=0.07193233460378039 prow_us_1=0.05449691647825335 prow_us_4=0.07556772381952644 prow_us_16=0.08891537370283739 prow_us_64=0.1299074000322198 pkcl_us=6.671371919340033 pkcut_row_us_1=0.004447055611651481 pkcut_row_us_4=0.0158564308271963 pkcut_row_us_16=0.03510703346741178 pkcut_row_us_64=0.09678167746273447 share=3.694560669456067 anc_us=422.373 seed_us=542.176 xcut_us=1.9858125000000002 xcl_us=3.251322492070309 xcut_row_us_1=0.008903806425203513 xcut_row_us_4=0.030398814456363808 xcut_row_us_16=0.08337685451622646 xcut_row_us_64=0.26881506257774257 crow_us=0.07740819841543231: read from /home/joe/code/vexact-data/suite/work/centre-own-codes/laion-9.65m/index/compute-constants.txt, in 0.0s
+calibration queries 600 (truth to 1000 in 30s)
+test v2::e2e::centre_code_paths has been running for over 60 seconds
+today: calibrated in 1174s: targets [(0.9, 6.538288656122319, 16.0, 76397.90833333334), (0.95, 6.889395766433715, 16.0, 152293.14166666666), (0.99, 7.648947913385003, 16.0, 553268.125)], usable Ok(())
+code: calibrated in 1216s: targets [(0.9, 6.538288656122319, 16.0, 76397.90833333334), (0.95, 6.889395766433715, 16.0, 152293.14166666666), (0.99, 7.648947913385003, 16.0, 553268.125)], usable Ok(())
+none: threshold done
+none: oneprice done
+none: today done
+random-25: threshold done
+random-25: oneprice done
