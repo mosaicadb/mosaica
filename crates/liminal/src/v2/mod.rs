@@ -38,6 +38,9 @@ pub struct BuildOptions {
     /// and `cross`; create only; the default one cell).
     pub cells: usize,
     pub cross: usize,
+    /// The partition's cells are groups of the fine centres, made as one cell makes them, with each row's centre
+    /// searched exactly (`partition::PartitionOptions::grouped`; create only; the default false).
+    pub grouped: bool,
     /// Keep the partition `create` made (create only). By default it is removed once the index is saved, with the
     /// fit's row lists into it (`ord{c}.u32`): the index's `vectors.bin` is then the only copy of the vectors, and a
     /// rebuild reads the rows from it and links it into the new index (`SavedRows`), as long as the rows keep their
@@ -98,6 +101,7 @@ impl Default for BuildOptions {
             per_cluster: PerCluster::ByN,
             cells: po.cells,
             cross: po.cross,
+            grouped: po.grouped,
             keep_partition: false,
             groups: f.groups,
             basis: f.basis,
@@ -2934,7 +2938,7 @@ pub fn create(vectors: &str, dir: &str, o: &BuildOptions, log: &mut dyn FnMut(St
     let t = Timer::new();
     // the partition (partition::partition, in this process), as tools/partition.py makes it at its defaults
     let part = format!("{dir}/partition");
-    let po = crate::partition::PartitionOptions { per_cluster: o.per_cluster, cells: o.cells, cross: o.cross, seed: o.seed, ..Default::default() };
+    let po = crate::partition::PartitionOptions { per_cluster: o.per_cluster, cells: o.cells, cross: o.cross, seed: o.seed, grouped: o.grouped, ..Default::default() };
     log(format!("[create] partition {vectors} into {part}"));
     crate::partition::partition(vectors, &part, &po, &mut |s| log(format!("[partition] {s}")))?;
     log(format!("[create] partitioned in {:.1}s", t.s()));
