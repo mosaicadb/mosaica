@@ -1762,9 +1762,16 @@ support table matters, and the norm sort does at least as well as the table, in 
     coordinates each, against 23.5 for the average row the range leaves.
   - 1,024 anchors save 1.4%. The saving is flat from 4.82M, and two fits of the 9.65M rows agree to a tenth of a point.
 
-  So the table's first-pass value overstates its value to the query roughly tenfold. Study B found 1,024 anchors and
-  every centre within ±3% end to end at 9.65M (`research/leaves/REPORT.md`, "Anchors"), which this fits. A timed
-  comparison against no table (`BuildOptions::no_table`) is built and not yet run.
+  So, measured by per-row work, the table is worth about a tenth of what its first-pass counts suggest.
+- **Timed** (same report, phase 3 small; 1.93M rows, the library's own fit, a shared 4-core machine, two runs of 7
+  and 9 rounds, noise about ±10% by an A/A check).
+  - With no table (`BuildOptions::no_table`), exact k-NN on in-distribution queries was 18–19% slower in both runs.
+    Out-of-distribution queries were unaffected.
+  - 1,024 k-means anchors cost 20–35% on approximate queries of about 0.3 ms, through the anchor search. Centre anchors
+    did not.
+
+  So the table pays at the cluster level, through whole clusters skipped and the exact k-NN seed, more than the
+  per-row proxy counts. Which of the two has not been separated.
 - Sorting by the norm of Proposition 1.7.5 left 61.1 / 70.8 / 85.7 / 97.0% of rows for OOD queries (text prompts) and
   13.3 / 22.1 / 47.0 / 83.8% for item queries (in the corpus) under the data-only fit, with nothing read per row
   and no table (`research/groupings/REPORT.md` §3.3, numpy, exact coordinates).
