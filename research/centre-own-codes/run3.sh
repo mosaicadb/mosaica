@@ -1,0 +1,27 @@
+#!/bin/bash
+# The threshold query and the one-price stop with the centre code: LAION 9.65M rebuilt with the default options, each
+# arm's one-price calibration made as the binding makes one by default (centre_code_paths), then today
+# (opts::CENTRE_CODE_OFF) against the code, interleaved, single thread on one core: the approximate threshold query
+# at the 1% thresholds, k-NN by the one-price stop at its dial, and today's stop at four psi (tables3.py).
+# usage: sh run3.sh   (BIN, TEST, WORK, PREP, OUT and the cores may be overridden)
+set -eu
+BIN=${BIN:-/home/joe/code/liminal-centre-own-codes-target/release/liminal}
+TEST=${TEST:-/home/joe/code/liminal-centre-own-codes-target/release/deps/liminal-a57f087735e9bd91}
+WORK=${WORK:-/home/joe/code/vexact-data/suite/work/centre-own-codes/laion-9.65m}
+PREP=${PREP:-/home/joe/code/vexact-data/suite/prep/laion-9.65m}
+OUT=${OUT:-$(cd "$(dirname "$0")" && pwd)/results3}
+BUILD_CORES=${BUILD_CORES:-2-11}
+CORE=${CORE:-6}
+mkdir -p "$OUT"
+export OMP_NUM_THREADS=1
+date; free -g | head -2; uptime
+# 1. the index, rebuilt with the default options (the library changed, so the one saved before is stale)
+( cd "$WORK" && /usr/bin/time -v env RAYON_NUM_THREADS=10 taskset -c "$BUILD_CORES" "$BIN" --v2 --index index --rebuild ) > "$OUT/build.log" 2>&1
+date
+# 2. the calibrations (10 threads on the build cores), then the timings on one core: the test process runs on the
+#    build cores while it calibrates and pins itself to CORE before it times (taskset on its own pid)
+env RAYON_NUM_THREADS=1 CC_INDEX="$WORK/index" CC_PREP="$PREP" CC_OUT="$OUT/paths" CC_REPS=3 CC_VIS=random-25 \
+  CC_CAL_N=600 CC_CAL_THREADS=10 CC_CAL_SHARED=${CAL_SHARED:-0} CC_THR_NQ=${THR_NQ:-40} CC_THR_PSI=${THR_PSI:-1.5,2,2.5,3,4} CC_PIN="$CORE" \
+  CC_OP_OFF=-3,-2,-1.5,-1,-0.5,0,0.5,1,1.5 CC_KNN_PSI=1.5,4.5,5.5,6.5 \
+  taskset -c "$BUILD_CORES" "$TEST" centre_code_paths --ignored --nocapture > "$OUT/paths.log" 2>&1
+date

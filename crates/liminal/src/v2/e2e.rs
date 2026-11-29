@@ -7743,3 +7743,211 @@ fn centre_code_profile() {
         }
     });
 }
+
+/// Timing of the centres' own code on the approximate threshold query and the one-price stop, and a repeat of today's
+/// stop (research/centre-own-codes, run3.sh): not a test of the fixture. Run by hand, single thread, pinned:
+/// CC_INDEX=<index dir> CC_PREP=<prep dir> CC_OUT=<csv prefix> cargo test --release -p liminal-index --lib centre_code_paths -- --ignored --nocapture
+/// Each arm (today: `opts::CENTRE_CODE_OFF`; code: the index's code at its default widening) gets its own one-price
+/// calibration, made as the Python binding's `calibrate_one_price` makes one by default (recalls 0.9, 0.95 and 0.99 at
+/// k = 10, the curve's k 1 to 1,000, refined), on CC_CAL_N (600) rows of the prep's learn.npy, half nearest the image
+/// test queries' mean and half the text ones', with their true 1,000 nearest found once by the exact query on
+/// CC_CAL_THREADS (10) threads; the reader passes on as many. Then, per visible set (none and CC_VIS, random-25 by
+/// default), with the arms interleaved and CC_REPS (3) timed runs each after one untimed:
+/// - the approximate threshold query at the prep's 1% thresholds on CC_THR_NQ (40) queries (half image, half text),
+///   at psi CC_THR_PSI, answer recall against the true 1%;
+/// - approximate k-NN (k 10) by the one-price stop at each arm's dials, its calibration's gamma for recall 0.95
+///   (`Calibration::dial_rule`) plus each offset of CC_OP_OFF, recall@10;
+/// - today's stop (`opts::ONE_PRICE_OFF`) at psi CC_KNN_PSI, recall@10.
+/// CC_TIME=0 counts only (one run each).
+#[test]
+#[ignore]
+fn centre_code_paths() {
+    use super::adaptive::*;
+    use std::io::Write;
+    use std::time::Instant;
+    let env = |k: &str| std::env::var(k).ok();
+    let list = |k: &str, d: &str| -> Vec<f64> { env(k).unwrap_or(d.into()).split(',').filter(|x| !x.is_empty()).map(|x| x.parse().unwrap()).collect() };
+    let dir = env("CC_INDEX").expect("CC_INDEX");
+    let prep = env("CC_PREP").expect("CC_PREP");
+    let outp = env("CC_OUT").expect("CC_OUT");
+    let reps: usize = env("CC_REPS").map_or(3, |s| s.parse().unwrap());
+    let timing = env("CC_TIME").map_or(true, |s| s != "0");
+    let ncal: usize = env("CC_CAL_N").map_or(600, |s| s.parse().unwrap());
+    let cthreads: usize = env("CC_CAL_THREADS").map_or(10, |s| s.parse().unwrap());
+    let nthr: usize = env("CC_THR_NQ").map_or(40, |s| s.parse().unwrap());
+    let thr_psi = list("CC_THR_PSI", "1,2,3,4,6");
+    let op_off = list("CC_OP_OFF", "-3,-2,-1.5,-1,-0.5,0,0.5,1,1.5");
+    let knn_psi = list("CC_KNN_PSI", "1.5,4.5,5.5,6.5");
+    let mut log = |s: String| eprintln!("{s}");
+    let (_p, ix) = open(&dir, &OpenOptions::default(), &mut log).expect("the saved index opens as saved (no rebuild)");
+    assert!(ix.ccode.is_some(), "the index holds no centre code");
+    let m = measured_constants(&ix, &dir, &mut log).expect("measured constants");
+    let mut plan = Plan { mode: PlanMode::Auto, ddec: None, ..Plan::default() };
+    plan.check(&ix).unwrap();
+    plan.cost = Some(m);
+    let n = ix.n();
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qv, d) = qn.rows_f32("queries").unwrap();
+    assert_eq!(d, n);
+    let nq = qv.len() / d;
+    let qs: Vec<Vec<f32>> = (0..nq).map(|i| qv[i * d..(i + 1) * d].to_vec()).collect();
+    let wide = rayon::ThreadPoolBuilder::new().num_threads(cthreads).build().unwrap();
+    // the timing thread, pinned to CC_PIN when given (the calibration runs on the cores the process was given)
+    let pin: Option<usize> = env("CC_PIN").map(|s| s.parse().unwrap());
+    let pin_me = move || if let Some(c) = pin {
+        unsafe {
+            let mut set: libc::cpu_set_t = std::mem::zeroed();
+            libc::CPU_SET(c, &mut set);
+            assert_eq!(libc::sched_setaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), &set), 0, "cannot pin to core {c}");
+        }
+    };
+    // the calibration queries: learn rows nearest each kind's test queries' mean, half and half
+    let ln = crate::util::read_npy(&format!("{prep}/learn.npy"));
+    let (lv, ld) = ln.rows_f32("learn").unwrap();
+    assert_eq!(ld, n);
+    let mean = |r: std::ops::Range<usize>| -> Vec<f64> { let mut v = vec![0f64; n]; for i in r.clone() { for j in 0..n { v[j] += qs[i][j] as f64; } } v.iter().map(|x| x / r.len() as f64).collect() };
+    let (mi, mt) = (mean(0..nq / 2), mean(nq / 2..nq));
+    let (mut img, mut txt) = (Vec::new(), Vec::new());
+    for r in lv.chunks_exact(n) {
+        let (a, b): (f64, f64) = (0..n).fold((0.0, 0.0), |(a, b), j| (a + (r[j] as f64 - mi[j]).powi(2), b + (r[j] as f64 - mt[j]).powi(2)));
+        if a < b && img.len() < ncal / 2 { img.push(r.to_vec()) } else if b <= a && txt.len() < ncal - ncal / 2 { txt.push(r.to_vec()) }
+        if img.len() + txt.len() >= ncal { break; }
+    }
+    let cq: Vec<Vec<f32>> = img.into_iter().chain(txt).collect();
+    let kmax = *oneprice::CURVE_KS.iter().max().unwrap();
+    let t0 = Instant::now();
+    let truth: Vec<Vec<u32>> = wide.install(|| cq.par_iter().map(|q| knn2(&ix, q, kmax, None, Plan::default()).ents.iter().map(|e| e.1).collect()).collect());
+    eprintln!("calibration queries {} (truth to {kmax} in {:.0}s)", cq.len(), t0.elapsed().as_secs_f64());
+    // CC_CAL_SHARED=1: one calibration, made with the code on (the default reader), for both arms
+    let shared = env("CC_CAL_SHARED").is_some_and(|s| s == "1");
+    let mut ads: Vec<(&str, u64, Adaptive)> = Vec::new();
+    for (arm, bits) in [("today", opts::CENTRE_CODE_OFF), ("code", 0)] {
+        let mut ad = Adaptive::new(&ix, m).unwrap();
+        if shared && arm == "today" {
+            ads.push((arm, bits, ad));
+            continue;
+        }
+        opts::set(bits);
+        let t0 = Instant::now();
+        let cal = ad.calibrate(&ix, &cq, Some(&truth), 10, &oneprice::CURVE_KS, &[0.9, 0.95, 0.99], "learn rows nearest the test kinds", true, None, cthreads).expect("calibration");
+        opts::set(0);
+        eprintln!("{arm}: calibrated in {:.0}s: targets {:?}, usable {:?}", t0.elapsed().as_secs_f64(), cal.targets, cal.usable());
+        std::fs::write(format!("{outp}.cal-{arm}.json"), cal.to_json()).unwrap();
+        if shared {
+            ads[0].2.cal = Some(cal.clone());
+        }
+        ad.cal = Some(cal);
+        ads.push((arm, bits, ad));
+    }
+    // the visible sets with their truth, and each query's threshold at the 1% share (the prep's column for 0.01)
+    let meta: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{prep}/meta.json")).unwrap()).unwrap();
+    let thr_1pct = |path: &str, shares: &serde_json::Value| -> Vec<f64> {
+        let a = crate::util::read_npy(path);
+        let col = shares.as_array().unwrap().iter().position(|x| (x.as_f64().unwrap() - 0.01).abs() < 1e-12).expect("a 1% share");
+        let w = a.shape[1];
+        a.f64s().chunks(w).map(|r| r[col]).collect()
+    };
+    let mut sets: Vec<(String, Option<Vis2>, Vec<i32>, usize, Vec<f64>, usize)> = Vec::new();
+    {
+        let on = crate::util::read_npy(&format!("{prep}/order.npy"));
+        let th = thr_1pct(&format!("{prep}/thresholds.npy"), &meta["shares"]);
+        sets.push(("none".into(), None, on.i32s(), on.shape[1], th, ix.nrows));
+    }
+    let vname = env("CC_VIS").unwrap_or("random-25".into());
+    if !vname.is_empty() {
+        let ids = crate::util::read_npy(&format!("{prep}/vis_{vname}.npy")).i32s();
+        let bm: RoaringBitmap = ids.iter().map(|&x| x as u32).collect();
+        let on = crate::util::read_npy(&format!("{prep}/order_{vname}.npy"));
+        let th = thr_1pct(&format!("{prep}/thresholds_{vname}.npy"), &meta["filters"][&vname]["shares"]);
+        sets.push((vname.clone(), Some(Vis2::new(&ix, &bm)), on.i32s(), on.shape[1], th, ids.len()));
+    }
+    let med = |mut v: Vec<f64>| { v.sort_by(f64::total_cmp); v[v.len() / 2] };
+    pin_me();
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(1).start_handler(move |_| pin_me()).build().unwrap();
+    let mut f = std::io::BufWriter::new(std::fs::File::create(format!("{outp}.paths.csv")).unwrap());
+    writeln!(f, "path,query,kind,vis,setting,arm,quality,total_us,scored,read,route").unwrap();
+    // one call of `what` under the arm's bits (and `extra`), its wall time in us
+    let call = |bits: u64, g: &mut dyn FnMut() -> (f64, usize, usize, &'static str)| {
+        opts::set(bits);
+        let t = Instant::now();
+        let r = g();
+        let e = t.elapsed().as_secs_f64() * 1e6;
+        opts::set(0);
+        (r, e)
+    };
+    pool.install(|| {
+        for (vn, vis, order, ow, ths, nvis) in &sets {
+            let vis = vis.as_ref();
+            let top10 = |i: usize| -> std::collections::HashSet<u32> { order[i * ow..i * ow + 10].iter().map(|&x| x as u32).collect() };
+            // (a) the approximate threshold query at the 1% threshold, on nthr queries, half of each kind
+            let count = ((0.01 * *nvis as f64).round() as usize).min(*ow);
+            let tq: Vec<usize> = (0..nthr / 2).chain(nq / 2..nq / 2 + nthr - nthr / 2).collect();
+            for &qi in &tq {
+                let tset: std::collections::HashSet<u32> = order[qi * ow..qi * ow + count].iter().map(|&x| x as u32).collect();
+                for &psi in &thr_psi {
+                    let mut row = Vec::new();
+                    for (arm, bits, ad) in &ads {
+                        let mut g = || { let (o, i) = ad.threshold(&ix, &qs[qi], ths[qi], vis, psi, plan);
+                            let hit = o.rows.iter().filter(|&&r| tset.contains(&ix.row_ent[r as usize])).count();
+                            (hit as f64 / count.max(1) as f64, i.scored, i.read.len(), i.path) };
+                        let ((qual, sc, rd, path), _) = call(*bits, &mut g);
+                        row.push((arm, *bits, qual, sc, rd, path, Vec::new()));
+                    }
+                    if timing {
+                        for _ in 0..reps { for (i, (_, bits, ad)) in ads.iter().enumerate() {
+                            let mut g = || { std::hint::black_box(ad.threshold(&ix, &qs[qi], ths[qi], vis, psi, plan)); (0.0, 0, 0, "") };
+                            row[i].6.push(call(*bits, &mut g).1);
+                        } }
+                    }
+                    for (arm, _, qual, sc, rd, path, t) in row {
+                        writeln!(f, "threshold,{qi},{},{vn},{psi},{arm},{qual:.5},{:.1},{sc},{rd},{path}", if qi < nq / 2 { "image" } else { "text" }, if t.is_empty() { f64::NAN } else { med(t) }).unwrap();
+                    }
+                }
+            }
+            f.flush().unwrap();
+            eprintln!("{vn}: threshold done");
+            // (b) the one-price stop at each arm's dial for the targets; (c) today's stop at psi
+            // each arm's dials: its calibration's gamma for recall 0.95 at its own k plus each offset of CC_OP_OFF
+            let dials: Vec<Vec<f64>> = ads.iter().map(|(_, _, ad)| {
+                let g = ad.cal.as_ref().unwrap().dial_rule(0.95).expect("a 0.95 target").0;
+                op_off.iter().map(|&o| g + o).collect()
+            }).collect();
+            for (path, extra) in [("oneprice", 0u64), ("today", opts::ONE_PRICE_OFF)] {
+                let npts = if path == "oneprice" { op_off.len() } else { knn_psi.len() };
+                // warm
+                for q in &qs { for j in 0..npts { for (i, (_, bits, ad)) in ads.iter().enumerate() {
+                    let psi = if path == "oneprice" { dials[i][j] } else { knn_psi[j] };
+                    let mut g = || { std::hint::black_box(ad.knn(&ix, q, 10, vis, psi, plan)); (0.0, 0, 0, "") };
+                    call(*bits | extra, &mut g);
+                } } }
+                for (qi, q) in qs.iter().enumerate() {
+                    let tset = top10(qi);
+                    for j in 0..npts {
+                        let mut row = Vec::new();
+                        for (i, (arm, bits, ad)) in ads.iter().enumerate() {
+                            let psi = if path == "oneprice" { dials[i][j] } else { knn_psi[j] };
+                            let mut g = || { let (o, info) = ad.knn(&ix, q, 10, vis, psi, plan);
+                                (o.ents.iter().filter(|e| tset.contains(&e.1)).count() as f64 / 10.0, info.scored, info.read.len(), if info.fallback.is_empty() { info.path } else { info.fallback }) };
+                            let ((qual, sc, rd, route), _) = call(*bits | extra, &mut g);
+                            row.push((arm, psi, qual, sc, rd, route, Vec::new()));
+                        }
+                        if timing {
+                            for _ in 0..reps { for (i, (_, bits, ad)) in ads.iter().enumerate() {
+                                let psi = row[i].1;
+                                let mut g = || { std::hint::black_box(ad.knn(&ix, q, 10, vis, psi, plan)); (0.0, 0, 0, "") };
+                                let e = call(*bits | extra, &mut g).1;
+                                row[i].6.push(e);
+                            } }
+                        }
+                        let setting = if path == "oneprice" { op_off[j] } else { knn_psi[j] };
+                        for (arm, psi, qual, sc, rd, route, t) in row {
+                            writeln!(f, "{path},{qi},{},{vn},{setting}@{psi:.4},{arm},{qual},{:.1},{sc},{rd},{route}", if qi < nq / 2 { "image" } else { "text" }, if t.is_empty() { f64::NAN } else { med(t) }).unwrap();
+                        }
+                    }
+                }
+                f.flush().unwrap();
+                eprintln!("{vn}: {path} done");
+            }
+        }
+    });
+}
