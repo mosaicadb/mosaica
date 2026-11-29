@@ -273,7 +273,8 @@ class Qdrant(System):
             if now < last * 0.99:
                 last, since = now, time.time()
         info.update(settle_s=round(time.time() - t0, 1), server_rss_kb=_status_kb(self.srv.pid, "VmRSS"),
-                    server_anon_kb=_status_kb(self.srv.pid, "RssAnon"), server_file_kb=_status_kb(self.srv.pid, "RssFile"))
+                    server_anon_kb=_status_kb(self.srv.pid, "RssAnon"),
+                    server_file_kb=_status_kb(self.srv.pid, "RssFile"))
         return info
 
     def single_thread(self):

@@ -12,7 +12,8 @@
 //       loads the index: the 32-byte (or other) PQ codes, the in-memory navigation graph PREFIX_mem.index (MEM_L > 0),
 //       the rows' labels (LABELS.spmat, a set of labels per row; a row passes a query naming label l when it has l)
 //       and the neighbour store (R_MAX). The graph and the full vectors stay on disk, read with io_uring (O_DIRECT),
-//       one ring per search thread with a kernel polling thread (SQPOLL; NEMO_SQPOLL_CPU pins it, install/nemoann.patch).
+//       one ring per search thread with a kernel polling thread (SQPOLL; NEMO_SQPOLL_CPU pins it,
+//       install/nemoann.patch).
 //       Then reads commands on stdin, one per line:
 //         q QI K L W LABEL    the K nearest to query QI (QUERIES.npy holds f64 rows), search list L, beam width W,
 //                             among the rows with label LABEL (-1: every row, PipeANN's pipelined search unfiltered;

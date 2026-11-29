@@ -39,7 +39,8 @@ fi
 CFLAGS="${INC[*]:-}"
 LFLAGS="${LIB[*]:-}"
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBLA_VENDOR=OpenBLAS \
-  ${DEPS:+-DCMAKE_PREFIX_PATH="$DEPS/usr" -DBLAS_LIBRARIES="$DEPS/usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblas.so"} \
+  ${DEPS:+-DCMAKE_PREFIX_PATH="$DEPS/usr"} \
+  ${DEPS:+-DBLAS_LIBRARIES="$DEPS/usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblas.so"} \
   -DCMAKE_CXX_FLAGS="$CFLAGS" -DCMAKE_EXE_LINKER_FLAGS="$LFLAGS"
 cmake --build build -j"$JOBS"
 # the driver, against the library the build made (the same flags as its CMakeLists.txt)

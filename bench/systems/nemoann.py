@@ -131,7 +131,8 @@ class NemoANN(System):
             src = os.path.join(os.path.dirname(self.work), "diskann")
             dj = os.path.join(src, "build.json")
             if not os.path.exists(os.path.join(src, "disk_disk.index")) or not os.path.exists(dj):
-                raise Unavailable(f"index_from diskann: no DiskANN index in {src} (build it first, kept with --cap build)")
+                raise Unavailable(f"index_from diskann: no DiskANN index in {src} (build it first, kept with "
+                                  "--cap build)")
             dst = self.prefix() + "_disk.index"
             if os.path.lexists(dst):
                 os.remove(dst)
