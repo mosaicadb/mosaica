@@ -1,19 +1,23 @@
 # What the support table's anchors are worth, and how they scale: phases 0 to 2
 
-**Draft: the 9.65M figures (XXX) are pending.** Run 28–29 November 2026, to `PLAN.md` beside this file. Phases 0 to 2 are counted, offline, outside the library. Phase 3
+Run 28–29 November 2026, to `PLAN.md` beside this file. Phases 0 to 2 are counted, offline, outside the library. Phase 3
 (timed, in the library, with a no-table arm) is not run. `results/tables.md` holds every table that `report.py`
 prints. `results/<dataset>/<fit>/` holds the runs' `covering.json`, `counted.json` and `meta.json`. `run.sh` reproduces
 everything.
 
-> **Outcome: the table keeps its place for in-distribution queries, and its value grows with N.**
+> **Outcome: the table keeps its place for in-distribution queries, and with every centre as an anchor its value grows
+> with N.**
 >
 > - **At about 1M rows,** all centres as anchors remove 15% of the rows that the centre bound alone leaves undecided
 >   at k = 10, on both high-dimensional in-distribution sets (arxiv 14.6%, LAION image 15.2%).
-> - **At 9.65M,** the same arm removes XXX on LAION image queries, and 1,024 anchors remove XXX.
+> - **At 9.65M,** the same arm removes 28.0% on LAION image queries, and 1,024 k-means anchors remove 23.0%. At 9.65M
+>   the table with every centre also decides 12% of clusters whole, where the centre bound alone decides 0.2%.
 > - **Out-of-distribution queries gain nothing.** LAION text queries gain exactly zero at every A, including from
 >   anchors fitted to a text-query sample.
-> - **A fixed A does not plateau.** At a fixed A the anchor angle stays put as N grows (P1 holds), yet the value
->   grows with N (P2 does not hold as stated).
+> - **No fixed A is enough.** At A ≤ 256 the value grows with N up to 4.82M and then levels off (0.155 at 9.65M
+>   against 0.161 with 256 anchors). With 1,024 anchors and with every centre it is still rising at 9.65M, and the gap
+>   between them widens (2.3 points at 1.93M, 5.0 at 9.65M). The anchor angle at a fixed A stays put as N grows (P1
+>   holds), so value against θ is not fixed across N (P2 does not hold as stated).
 > - **Storage.** An 8-bit table keeps 95–97% of the value.
 >
 > All of this counts first-pass undecided rows, not time. Whether the rows turn into time is phase 3's question.
@@ -188,36 +192,45 @@ Value at k = 10:
 | 964,673 | 643 | 0.938 | +0.040 | +0.025 | +0.065 | +0.048 | +0.108 | +0.098 | | | +0.152 |
 | 1,929,345 | 1,286 | 0.893 | +0.051 | +0.029 | +0.088 | +0.062 | +0.124 | +0.107 | +0.188 | +0.184 | +0.211 |
 | 4,823,354 | 2,196 | 0.824 | +0.061 | +0.033 | +0.113 | +0.086 | +0.161 | +0.135 | +0.222 | +0.221 | +0.259 |
-| 9,646,707 | 3,106 | XXX |
+| 9,646,707 | 3,106 | 0.771 | +0.073 | +0.032 | +0.110 | +0.076 | +0.155 | +0.120 | +0.230 | +0.211 | +0.280 |
 
 ### Findings
 
-- **Value at a fixed A grows with N.**
-  - kmeans-256 goes from 0.088 at 0.48M to 0.161 at 4.82M (XXX at 9.65M), and kmeans-1024 from 0.188 at 1.93M to XXX.
-  - Each doubling of N adds roughly 1.5–2 points at A = 256.
-  - So a fixed A does not lose value as N grows. The opposite of the worry: the table matters more at scale, not less.
+- **Value at a small fixed A grows with N up to 4.82M, then levels off.**
+  - kmeans-256 goes 0.088 → 0.108 → 0.124 → 0.161 from 0.48M to 4.82M, then 0.155 at 9.65M. kmeans-64 behaves the
+    same: 0.113, then 0.110.
+  - The snapped series drops at 9.65M (0.135 → 0.120 at 256, 0.221 → 0.211 at 1,024).
+  - With 100 queries the drops are within what one size can resolve. They are a levelling, not a clear decline.
+  - The levelling comes as clusters start to get more rows (S = 2,196 at 4.82M, 3,106 at 9.65M). That fits the plan's
+    conjecture that fuller clusters leave less deficit, although the median D/w does not show it (below).
+- **With more anchors, value keeps growing.**
+  - kmeans-1024: 0.188 → 0.222 → 0.230 from 1.93M to 9.65M.
+  - All centres: 0.100 → 0.152 → 0.211 → 0.259 → 0.280 from 0.48M to 9.65M.
+  - So the table matters more at scale, not less, provided A grows with K.
 - **More anchors keep paying.**
   - At every size, all centres beat 1,024 anchors, which beat 256.
-  - The gap between 1,024 anchors and all centres is 2–4 points, and grows with K: 0.023 at 1.93M, 0.037 at 4.82M,
-    XXX at 9.65M.
+  - The gap between 1,024 anchors and all centres grows with K: 0.023 at 1.93M, 0.037 at 4.82M, 0.050 at 9.65M.
   - A\* is not fixed. P3 does not hold.
 - **Snapped catches up with k-means as A grows.**
-  - At 1,024, snapped centres are level with k-means: 0.184 against 0.188, 0.221 against 0.222.
-  - At 16–64 they trail by 2–3 points.
-  - Centre anchors at A ≥ 1,024 cost nothing measurable, which is what the proposal's first idea needs.
-- **The centre bound alone also improves with N.** Undecided rows fall from 97% to 82% (XXX at 9.65M) as clusters
-  narrow around the queries. Table and centre bound improve together. The table's share of the remainder grows.
+  - At 1,024, snapped centres are level with k-means up to 4.82M (0.184 against 0.188, 0.221 against 0.222), and 2
+    points behind at 9.65M (0.211 against 0.230).
+  - At 16–64 they trail by 2–4 points.
+  - A snapped subset is not free, then. Every centre is: it beats every subset at every size.
+- **The centre bound alone also improves with N.** Undecided rows fall from 97% to 77% as clusters narrow
+  around the queries. Table and centre bound improve together. The table's share of the remainder grows.
+- **Clusters decided whole appear at scale.** With every centre, the clusters left open at k = 10 fall from 98% at
+  0.48M to 88% at 9.65M (92% with 1,024 anchors). With the centre bound alone they stay at 99.6–100%.
 - **The growth is not covering.**
-  - θ at a fixed A is flat across N (phase 0), and so is D/w: the median for kmeans-256 is 0.174 → 0.185, and for all
-    centres 0.178 → 0.203.
+  - θ at a fixed A is flat across N (phase 0), and so is D/w: the median for kmeans-256 is 0.174 → 0.185 → 0.182, and for
+    all centres 0.178 → 0.203 → 0.199 (0.48M, 4.82M, 9.65M).
   - Yet the share of (query, cluster) pairs with a positive gain at a fixed A rises: kmeans-256 goes 0.054 → 0.140 from
-    0.48M to 4.82M.
+    0.48M to 4.82M, then 0.123 at 9.65M; all centres goes 0.068 → 0.394 → 0.419.
   - It comes from somewhere the decomposition does not separate. The likeliest candidate is the margins near the
     threshold, which shrink with the clusters' angular size as K grows. Smaller clusters bring the splitting loss L and
     the slack the table competes with closer together.
   - The growth from 0.48M to 1.93M is at a fixed S = 1,500 (the rule's floor), so it comes from K growing, not from
     clusters getting more rows. The plan's separate fixed-S arm at 4.82M and 9.65M was not run.
-  - **P2 does not hold as stated.** Value against θ drifts with N, upward.
+  - **P2 does not hold as stated.** Value against θ drifts with N: upward while K grows at fixed S, then flat.
 
 ## Storage and cost at scale
 
@@ -229,8 +242,8 @@ Value at k = 10:
   | 10⁸ | 10,000 | 61 MB | 600 MB |
   | 10⁹ | 31,623 | 194 MB | 6 GB |
 
-- **Where storage settles A.** On these results A = K is the better bound at every N tried. A = 1,024 gives up about
-  10–15% of the table's value at 4.82M, a gap that is growing. Storage, not value, is what decides A at 10⁹:
+- **Where storage settles A.** On these results A = K is the better bound at every N tried. A = 1,024 gives up 11%, 14% and
+  18% of the table's value at 1.93M, 4.82M and 9.65M. Storage, not value, is what decides A at 10⁹:
   - all centres at 8 bits is 6 GB against an index of about 500 GB of rows (1 bit a dimension at n = 512 is 64 GB);
   - 4,096 centre anchors would be 0.8 GB.
 - **Query cost.** The query reads one row of each table: 6·K bytes, about 0.2 MB at 10⁹, which is small next to the
@@ -244,8 +257,9 @@ Value at k = 10:
   library reads.
   - The library then refines undecided rows through the ladder. A table that decides rows the first ladder level would
     have decided anyway buys little.
-  - Study B saw no time difference between 1,024 k-means anchors and all centres at 9.65M (±3%, at noise). That fits
-    a 2–3 point difference in first-pass rows that the ladder mostly absorbs, but it does not prove it.
+  - Study B saw no time difference between 1,024 k-means anchors and all centres at 9.65M (±3%, at noise). Here the
+    difference at 9.65M is 5 points of first-pass rows (with this study's fits). That the ladder absorbs it fits study
+    B, but nothing here proves it.
 - **One seed, own fits.** These are the study's own faiss fits, not the library's, at study B's rule.
 - **No filters.** The plan's "nearest anchor among the clusters the query must decide" (`anc_among` under a filter)
   was not measured.
@@ -261,11 +275,13 @@ Value at k = 10:
      decided, with and without the table.
 2. **If the rows do become time, make every centre the anchors by default,** stored at 8 bits.
    - Use `@q8` deficits, which keep 97% of the value at three-eighths of today's bytes.
-   - Snapping is free at A ≥ 1,024, so up to the point where storage binds, every centre is at least as good as the
-     1,024 k-means anchors `v2::create` applies today.
-3. **Drop query-sample anchors from the proposal.** They help in-distribution queries no more than centre anchors, and
+   - Every centre beat every subset at every size, including the 1,024 k-means anchors `v2::create` applies today.
+     Where storage binds, a k-means subset beats a snapped one of the same size.
+3. **Rerun phase 2 at 9.65M with more queries** (and a second seed) before reading anything into the levelling at
+   A ≤ 256.
+4. **Drop query-sample anchors from the proposal.** They help in-distribution queries no more than centre anchors, and
    out-of-distribution queries not at all.
-4. **Theory.** The decomposition Δ = βD − L is exact, and its direction is borne out. The condition tan θ < D/w is
-   correct but too loose to predict magnitude. The growth of value with N at fixed θ is unexplained. So a short note to
+5. **Theory.** The decomposition Δ = βD − L is exact, and its direction is borne out. The condition tan θ < D/w is
+   correct but too loose to predict magnitude. How value moves with N at a fixed θ is unexplained. So a short note to
    §1.7 is justified (the exact gain identity and the table's size as built, against `04-cost-laws.md`'s 4K²), but not
    the predictions.

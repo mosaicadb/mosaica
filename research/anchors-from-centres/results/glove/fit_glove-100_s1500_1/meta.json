@@ -1,0 +1,12 @@
+{
+ "ds": "glove",
+ "size": "glove-100",
+ "N": 1183514,
+ "S": 1500,
+ "K": 789,
+ "seed": 1,
+ "empty": 0,
+ "min_rows": 354,
+ "max_rows": 4806,
+ "secs": 13
+}

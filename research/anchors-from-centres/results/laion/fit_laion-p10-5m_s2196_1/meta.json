@@ -1,0 +1,12 @@
+{
+ "ds": "laion",
+ "size": "laion-p10-5m",
+ "N": 4823354,
+ "S": 2196,
+ "K": 2196,
+ "seed": 1,
+ "empty": 0,
+ "min_rows": 1,
+ "max_rows": 6683,
+ "secs": 422
+}

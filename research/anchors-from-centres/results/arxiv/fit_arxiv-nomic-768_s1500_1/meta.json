@@ -1,0 +1,12 @@
+{
+ "ds": "arxiv",
+ "size": "arxiv-nomic-768",
+ "N": 1324643,
+ "S": 1500,
+ "K": 883,
+ "seed": 1,
+ "empty": 0,
+ "min_rows": 200,
+ "max_rows": 3684,
+ "secs": 106
+}
