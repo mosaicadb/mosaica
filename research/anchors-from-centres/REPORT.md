@@ -1,0 +1,271 @@
+# What the support table's anchors are worth, and how they scale: phases 0 to 2
+
+**Draft: the 9.65M figures (XXX) are pending.** Run 28–29 November 2026, to `PLAN.md` beside this file. Phases 0 to 2 are counted, offline, outside the library. Phase 3
+(timed, in the library, with a no-table arm) is not run. `results/tables.md` holds every table that `report.py`
+prints. `results/<dataset>/<fit>/` holds the runs' `covering.json`, `counted.json` and `meta.json`. `run.sh` reproduces
+everything.
+
+> **Outcome: the table keeps its place for in-distribution queries, and its value grows with N.**
+>
+> - **At about 1M rows,** all centres as anchors remove 15% of the rows that the centre bound alone leaves undecided
+>   at k = 10, on both high-dimensional in-distribution sets (arxiv 14.6%, LAION image 15.2%).
+> - **At 9.65M,** the same arm removes XXX on LAION image queries, and 1,024 anchors remove XXX.
+> - **Out-of-distribution queries gain nothing.** LAION text queries gain exactly zero at every A, including from
+>   anchors fitted to a text-query sample.
+> - **A fixed A does not plateau.** At a fixed A the anchor angle stays put as N grows (P1 holds), yet the value
+>   grows with N (P2 does not hold as stated).
+> - **Storage.** An 8-bit table keeps 95–97% of the value.
+>
+> All of this counts first-pass undecided rows, not time. Whether the rows turn into time is phase 3's question.
+
+## What was counted
+
+**Datasets.**
+
+| dataset | N | dimensions | queries | role |
+|---|---|---|---|---|
+| arxiv-nomic-768 (VIBE) | 1,324,643 | 768 | 200 text (in distribution) | high-dimensional, one kind |
+| LAION (`laion-p10-*` population) | 0.48M, 0.96M, 1.93M, 4.82M, 9.65M, nested | 512 | 200 image (part 10, in distribution) and 200 text (out of distribution) at 0.96M; 200, 200, 100 and 100 image at the other sizes | the main set, and the scaling series |
+| glove-100-angular | 1,183,514 | 100 | 200 words | contrast only: low-dimensional and unrepresentative |
+
+**Fits.** Each size has its own spherical k-means fit (faiss) at study B's rule, S = max(1,500, √N): K = 322, 643,
+1,286, 2,196 and 3,106 for LAION, 883 for arxiv and 789 for glove. These are one seed each and are not the library's
+fit (`fit.py`).
+
+**What a run does,** per query (`counted.py`):
+
+- **Exact scores,** and from them four thresholds: the 10th and 100th best scores, and the scores reached by the top
+  0.01% and top 1% of rows.
+- **Bounds,** per row of each cluster:
+  - the centre's bounds alone: arm "none", Lemma 1.7.2 (i), on the stored key a = x·m̂;
+  - for each anchor set, the table's bounds, Proposition 1.7.1 with Lemma 1.7.2 (ii);
+  - the row's bound is the tighter of the two, as `cut_params2` takes it.
+  - The table is built in f64 and widened by ±2·10⁻⁶.
+- **Counted:** rows not decided by these bounds, and clusters left open.
+- **Checked:** every bound against the exact scores. **Zero violations in every run.**
+
+**Value.** For each arm and threshold,
+
+    value = 1 − undecided(arm) / undecided(none),
+
+the mean over queries. It is the share of the rows the centre bound leaves that the table decides.
+
+**Anchor sets** for A ∈ {16, 64, 256, 1,024} below K:
+
+- `kmeans-A`: k-means of the centre directions, today's `fit::anchors_of`;
+- `snapped-A`: the same, snapped to the nearest centre, duplicates removed;
+- `fps-A`: farthest-point sampling of the centres;
+- `random-A`: a random subset of the centres;
+- `centres-K`: every centre;
+- `query-<kind>-A`: k-means of a 50,000-query learn sample disjoint from the queries (20,000 for arxiv, 5,000 for
+  glove).
+
+## Phase 0: covering
+
+From the median angle θ between a query and its nearest anchor (`results/tables.md`, phase 0):
+
+- **In-distribution queries sit 31–45° from their nearest anchor.**
+  - On arxiv the median falls from 36° at A = 16 to 31° with all 883 centres.
+  - On LAION image queries at 0.96M it falls from 45° to 37°.
+- **The covering dimension is high.**
+  - Fitting 1 − cos θ ∝ A^(−2/d) to the k-means series gives d ≈ 30 on arxiv and 22 on LAION image queries. So each
+    halving of θ needs on the order of 2^d times the anchors.
+  - FPS and random subsets fit lower d (10–16), because they start worse at small A.
+- **Text queries are about 73° from every image centre,** at every A. Anchors fitted to a text-query sample bring them
+  to 40° (A = 256), the same as image queries get from image anchors.
+- **Snapping costs 1–2° at A ≤ 64 and under 0.5° at 256.** k-means is the best construction at small A, and FPS the
+  worst.
+- **Coarse ranking is safe.**
+  - Ranking anchors from f16 copies never changes the anchor chosen.
+  - int8 copies change it for 1.2–1.4% of in-distribution queries and lose at most 0.20°.
+  - Text queries on LAION see 8% changed, losing at most 0.36°.
+- **θ at a fixed A does not move with N.** On LAION image queries the medians from 0.48M to 9.65M are:
+
+  | anchors | median θ |
+  |---|---|
+  | kmeans-64 | 42.6 → 41.7° |
+  | kmeans-256 | 39.0 → 39.4° |
+  | kmeans-1024 (1.93M on) | 36.9 → 37.0° |
+
+  All centres go from 38.5° to 34.3°, because K grows. **P1 holds.**
+
+## Phase 1: value at about 1M rows
+
+Value at k = 10 (k = 100, top 0.01%, top 1% in `results/tables.md`):
+
+| anchors | arxiv text | LAION image | LAION text | glove |
+|---|---|---|---|---|
+| none: share of rows undecided | 0.983 | 0.938 | 1.000 | 0.972 |
+| kmeans-16 | +0.054 | +0.040 | 0 | +0.001 |
+| kmeans-64 | +0.074 | +0.065 | 0 | +0.003 |
+| kmeans-256 | +0.108 | +0.108 | 0 | +0.011 |
+| snapped-256 | +0.096 | +0.098 | 0 | +0.008 |
+| fps-256 | +0.086 | +0.095 | 0 | +0.011 |
+| random-256 | +0.089 | +0.087 | 0 | +0.005 |
+| all centres | +0.146 | +0.152 | 0 | +0.018 |
+| query-sample-256 | +0.104 | +0.117 (image) | 0 (text) | +0.006 |
+| all centres + query-sample-256 | +0.147 | +0.155 | 0 | +0.018 |
+
+### Findings
+
+- **The table removes 15% of first-pass rows at k = 10 with all centres.** That is on the two high-dimensional
+  in-distribution sets.
+  - The value is smaller at looser thresholds: 6–10% at k = 100 and at the top 0.01%, and under 1% at the top 1%.
+  - Almost no clusters are decided whole: 96–97% stay open at k = 10 with every anchor. The table works on the rows
+    inside a cluster's key range, not on skipping clusters.
+- **Value rises roughly linearly in log A, with no plateau up to K.** The smallest A within 2% of the best counted
+  value (the plan's A\*) is K itself at every size. P3, a fixed A past which more anchors buy nothing, is not seen.
+- **Out-of-distribution text queries gain exactly nothing.**
+  - The centre bound leaves every row undecided for them (1.000), and so does every table, including anchors 40° from
+    them fitted to a text-query sample.
+  - Their first-pass margins are too small for any of these bounds. Closer anchors do not change that.
+  - This argues against the proposal's second idea, adding query-sample anchors, at least as a first-pass measure.
+- **In distribution, query-sample anchors are about as good as k-means of the centres.** At A = 256 they score 0.104
+  and 0.117 against 0.108 and 0.108. Added to all centres they buy 0.001–0.003.
+- **Snapping to centres costs about one point at A = 256,** and more at small A (snapped-64 is 0.048 against 0.065 on
+  LAION). FPS is the worst construction at small A.
+- **glove, the contrast, gains under 2% with every anchor.** Its anchors are 54–64° away, and its clusters at
+  100 dimensions fill their bands better. Its D/w is the largest of the three, so the difference is θ. Nothing is
+  concluded from glove alone.
+
+### Precision
+
+**Ranking the anchors coarsely is safe** (phase 0).
+
+**An 8-bit table keeps 95–97% of the value.** These arms store `hi` and `lo` in one byte each:
+
+- `@q8` stores the deficit cap_c(p̂) − hi_c(p̂) as a fraction of the band's width w_c(p̂), rounded down;
+- `@abs8` uses a fixed grid of 2/255.
+
+| arm | arxiv | LAION image |
+|---|---|---|
+| all centres, f64 | +0.146 | +0.152 |
+| `@q8` | +0.141 | +0.147 |
+| `@abs8` | +0.135 | +0.144 |
+| snapped-256, f64 | +0.096 | +0.098 |
+| `@q8` | +0.092 | +0.093 |
+| `@abs8` | +0.087 | +0.091 |
+
+With p̂·m̂ in f32, the table takes 6·A·K bytes, not 16·A·K. At 10⁹ rows that is 194 MB at A = 1,024, or 6 GB with every
+centre (K ≈ 31,600).
+
+**Coded centres cost more than the table gains.** In these arms, q·m̂ comes from centres coded at b bits a coordinate,
+with a certified interval and the closed-form worst case over it (`PLAN.md`, precision item 4).
+
+| arm | arxiv | LAION image |
+|---|---|---|
+| none, 8-bit centres | −0.005 | −0.024 |
+| none, 4-bit centres | −0.017 | −0.066 |
+| all centres as anchors, 8-bit centres | +0.108 | +0.090 |
+| all centres as anchors, 4-bit centres | −0.017 | −0.054 |
+
+- 8 bits keeps 60–75% of the table's value.
+- At 4 bits the uncertainty swamps both bounds.
+- Because 96–99% of clusters stay open at k = 10 anyway, a coarse first read of the centres would have to be refined
+  for nearly every cluster. **A centre cascade does not pay for k-NN first passes.** It may still for selective filters
+  or threshold queries, which this study did not test.
+
+### The frame
+
+- **Direction:** right.
+  - The gain needs a close anchor (θ), and value falls with θ across constructions.
+  - Out-of-distribution queries, far from every centre, gain nothing.
+- **Magnitude:** not predicted.
+  - The median D/w is 0.17–0.20 on arxiv and LAION, 0.27 on glove.
+  - The condition tan θ < D/w would need θ under 11°, but gains appear at 30–40°.
+  - Between 7% (glove) and 57% (arxiv, all centres) of (query, cluster) pairs have a positive gain at the cluster's
+    maximum.
+  - The condition is sufficient and very conservative, because L ≤ sin θ·w is loose. It does not bound the value
+    usefully.
+
+## Phase 2: scaling with N (LAION image queries)
+
+Value at k = 10:
+
+| N | K | none: share of rows undecided | kmeans-16 | snapped-16 | kmeans-64 | snapped-64 | kmeans-256 | snapped-256 | kmeans-1024 | snapped-1024 | all centres |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 482,332 | 322 | 0.970 | +0.031 | +0.025 | +0.043 | +0.039 | +0.088 | +0.089 | | | +0.100 |
+| 964,673 | 643 | 0.938 | +0.040 | +0.025 | +0.065 | +0.048 | +0.108 | +0.098 | | | +0.152 |
+| 1,929,345 | 1,286 | 0.893 | +0.051 | +0.029 | +0.088 | +0.062 | +0.124 | +0.107 | +0.188 | +0.184 | +0.211 |
+| 4,823,354 | 2,196 | 0.824 | +0.061 | +0.033 | +0.113 | +0.086 | +0.161 | +0.135 | +0.222 | +0.221 | +0.259 |
+| 9,646,707 | 3,106 | XXX |
+
+### Findings
+
+- **Value at a fixed A grows with N.**
+  - kmeans-256 goes from 0.088 at 0.48M to 0.161 at 4.82M (XXX at 9.65M), and kmeans-1024 from 0.188 at 1.93M to XXX.
+  - Each doubling of N adds roughly 1.5–2 points at A = 256.
+  - So a fixed A does not lose value as N grows. The opposite of the worry: the table matters more at scale, not less.
+- **More anchors keep paying.**
+  - At every size, all centres beat 1,024 anchors, which beat 256.
+  - The gap between 1,024 anchors and all centres is 2–4 points, and grows with K: 0.023 at 1.93M, 0.037 at 4.82M,
+    XXX at 9.65M.
+  - A\* is not fixed. P3 does not hold.
+- **Snapped catches up with k-means as A grows.**
+  - At 1,024, snapped centres are level with k-means: 0.184 against 0.188, 0.221 against 0.222.
+  - At 16–64 they trail by 2–3 points.
+  - Centre anchors at A ≥ 1,024 cost nothing measurable, which is what the proposal's first idea needs.
+- **The centre bound alone also improves with N.** Undecided rows fall from 97% to 82% (XXX at 9.65M) as clusters
+  narrow around the queries. Table and centre bound improve together. The table's share of the remainder grows.
+- **The growth is not covering.**
+  - θ at a fixed A is flat across N (phase 0), and so is D/w: the median for kmeans-256 is 0.174 → 0.185, and for all
+    centres 0.178 → 0.203.
+  - Yet the share of (query, cluster) pairs with a positive gain at a fixed A rises: kmeans-256 goes 0.054 → 0.140 from
+    0.48M to 4.82M.
+  - It comes from somewhere the decomposition does not separate. The likeliest candidate is the margins near the
+    threshold, which shrink with the clusters' angular size as K grows. Smaller clusters bring the splitting loss L and
+    the slack the table competes with closer together.
+  - The growth from 0.48M to 1.93M is at a fixed S = 1,500 (the rule's floor), so it comes from K growing, not from
+    clusters getting more rows. The plan's separate fixed-S arm at 4.82M and 9.65M was not run.
+  - **P2 does not hold as stated.** Value against θ drifts with N, upward.
+
+## Storage and cost at scale
+
+- **Storage at 8 bits.** With the 8-bit table and f32 p̂·m̂ (6·A·K bytes) and K = √N:
+
+  | N | K | A = 1,024 | A = K |
+  |---|---|---|---|
+  | 10⁷ | 3,162 | 19 MB | 60 MB |
+  | 10⁸ | 10,000 | 61 MB | 600 MB |
+  | 10⁹ | 31,623 | 194 MB | 6 GB |
+
+- **Where storage settles A.** On these results A = K is the better bound at every N tried. A = 1,024 gives up about
+  10–15% of the table's value at 4.82M, a gap that is growing. Storage, not value, is what decides A at 10⁹:
+  - all centres at 8 bits is 6 GB against an index of about 500 GB of rows (1 bit a dimension at n = 512 is 64 GB);
+  - 4,096 centre anchors would be 0.8 GB.
+- **Query cost.** The query reads one row of each table: 6·K bytes, about 0.2 MB at 10⁹, which is small next to the
+  K·n centre scores it already computes.
+- **Build cost.** The build's GEMM is A·N·n multiply-adds. At 10⁹ rows and n = 512 that is 5·10¹⁴ with A = 1,024, and
+  1.6·10¹⁶ with every centre: the same as one pass assigning every row to its cluster.
+
+## Caveats
+
+- **First pass only.** These are counted undecided rows after the first-pass bounds, not time and not the rows the
+  library reads.
+  - The library then refines undecided rows through the ladder. A table that decides rows the first ladder level would
+    have decided anyway buys little.
+  - Study B saw no time difference between 1,024 k-means anchors and all centres at 9.65M (±3%, at noise). That fits
+    a 2–3 point difference in first-pass rows that the ladder mostly absorbs, but it does not prove it.
+- **One seed, own fits.** These are the study's own faiss fits, not the library's, at study B's rule.
+- **No filters.** The plan's "nearest anchor among the clusters the query must decide" (`anc_among` under a filter)
+  was not measured.
+- **Fewer queries at the largest sizes.** 100 image queries at 4.82M and 9.65M, so the value is a mean over 100
+  queries.
+- **No BioCLIP.** Its text prompts need the BioCLIP-2 text tower, which was not set up here.
+
+## What next
+
+1. **Phase 3's no-table arm (T4)** is what decides whether the first-pass rows become time.
+   - It needs a build switch that leaves the table out, as `norand` did for the randomised levels.
+   - The cheaper alternative is to extend `counted.py` to the per-row ladder: count rows by the level at which they are
+     decided, with and without the table.
+2. **If the rows do become time, make every centre the anchors by default,** stored at 8 bits.
+   - Use `@q8` deficits, which keep 97% of the value at three-eighths of today's bytes.
+   - Snapping is free at A ≥ 1,024, so up to the point where storage binds, every centre is at least as good as the
+     1,024 k-means anchors `v2::create` applies today.
+3. **Drop query-sample anchors from the proposal.** They help in-distribution queries no more than centre anchors, and
+   out-of-distribution queries not at all.
+4. **Theory.** The decomposition Δ = βD − L is exact, and its direction is borne out. The condition tan θ < D/w is
+   correct but too loose to predict magnitude. The growth of value with N at fixed θ is unexplained. So a short note to
+   §1.7 is justified (the exact gain identity and the table's size as built, against `04-cost-laws.md`'s 4K²), but not
+   the predictions.
