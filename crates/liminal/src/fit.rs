@@ -570,7 +570,8 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
     log(&t, "perm.npy written".to_string());
     // each group's sums over its clusters in cluster order (groups in parallel), so the fit does not depend on the
     // thread count or on scheduling
-    let acc: Vec<(Vec<f64>, f64)> = (0..ng).into_par_iter().map(|g| {
+    let gcost: Vec<usize> = (0..ng).map(|g| (0..k).filter(|&c| grp[c] == g).map(|c| cnt[c]).sum()).collect();
+    let acc: Vec<(Vec<f64>, f64)> = crate::util::largest_first(&gcost, &|g| {
         let (mut cvg, mut r2g) = (vec![0f64; n * n], 0f64);
         for c in (0..k).filter(|&c| grp[c] == g) {
             let (r0, r1) = (cstart[c] as usize, cstart[c + 1] as usize);
@@ -587,8 +588,8 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
             unsafe { matrixmultiply::dgemm(n, r1 - r0, n, 1.0, rm.as_ptr(), 1, n as isize, rm.as_ptr(), n as isize, 1, 1.0, cvg.as_mut_ptr(), n as isize, 1) };
         }
         (cvg, r2g)
-    }).collect();
-    let gsize: Vec<f64> = (0..ng).map(|g| (0..k).filter(|&c| grp[c] == g).map(|c| cnt[c]).sum::<usize>().max(1) as f64).collect();
+    });
+    let gsize: Vec<f64> = gcost.iter().map(|&s| s.max(1) as f64).collect();
     let covs: Vec<(Vec<f64>, f64)> = acc.into_iter().enumerate().map(|(g, (mut cv, r2))| {
         cv.iter_mut().for_each(|v| *v /= gsize[g]);
         (cv, r2 / gsize[g])
