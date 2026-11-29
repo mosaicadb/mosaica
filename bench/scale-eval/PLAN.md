@@ -179,6 +179,13 @@ and do not fix it for this evaluation.
    200 sample rows per centre, and each row checked against its `cross` nearest cells. Its default is one cell. Set a
    rule for cells and cross by N (around √K cells and 2-3 cells checked), after comparing recall at a fixed psi against
    one level at 1M and 5M.
+   **Measured 2026-11-29 (LAION 5M):** the existing two-level scheme cuts the partition from 63 s to 12 s but loses 3-5
+   points of recall at psi 3.5, from centres fitted inside each cell (clusters split at cell boundaries). **Agreed with
+   Joe:** keep one level's centres (k-means on the same sample, affordable to 1B) and speed up only the assignment:
+   group the K centres into ~√K groups, assign each row among its 2-3 nearest groups' centres in one pass, each group
+   a cell. Joe: no misassignment tolerated (one stray row widens its cluster's bounds and weakens pruning), so the
+   assignment is exact: a cap bound per unchecked group, with a search of any group it cannot rule out; accepted
+   only if every row's cluster equals one level's, ties within rounding apart.
 3. **Parallel streaming.** Profile each build phase at 5M (partition read, assignment, cell-file writes; the fit's
    passes; encode; the write of the vectors) and move what is serial onto rayon. The target is a build that grows
    about linearly in N with every core busy. Record the peak memory, which must not grow with N beyond the centres and
