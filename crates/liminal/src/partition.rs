@@ -637,27 +637,22 @@ pub fn partition(vectors: &str, out: &str, o: &PartitionOptions, log: &mut dyn F
 
     // fine centres per cell, in proportion to its rows, from a sample of the cell
     let kc = per_cell(k_all, nn, &rows);
-    // each cell's sample drawn in cell order from the one generator, then the cells' k-means in parallel (each is
-    // deterministic at any thread count), their centres put together in cell order
-    let draws: Vec<(usize, Vec<usize>)> = (0..nc).filter(|&c| kc[c] > 0).map(|c| {
+    let mut cent: Vec<f32> = Vec::new();
+    let mut ccell: Vec<u32> = Vec::new();
+    for c in 0..nc {
+        if kc[c] == 0 {
+            continue;
+        }
         let m = rows[c].min(o.sample_per_centre.saturating_mul(kc[c]));
         let mut sidx = rand::seq::index::sample(&mut srng, rows[c], m).into_vec();
         sidx.sort_unstable();
-        (c, sidx)
-    }).collect();
-    let fine: Vec<(usize, usize, Vec<f32>)> = draws.into_par_iter().map(|(c, sidx)| -> Result<(usize, usize, Vec<f32>), String> {
-        let m = sidx.len();
         let cm = map(&f(&format!("cell{c}.f16")))?;
         let all = words::<u16>(&cm);
+        // one cell's sample at a time (the k-means is parallel inside), gathered in parallel
         let mut s = vec![0u16; m * n];
         s.par_chunks_mut(n).zip(&sidx).for_each(|(d, &i)| d.copy_from_slice(&all[i * n..(i + 1) * n]));
         let kk = kc[c].min(m);
-        Ok((c, kk, kmeans(&F16Rows(&s, n), n, kk, o.seed.wrapping_add(1).wrapping_add(c as u64), o.niter)))
-    }).collect::<Result<_, String>>()?;
-    let mut cent: Vec<f32> = Vec::new();
-    let mut ccell: Vec<u32> = Vec::new();
-    for (c, kk, v) in fine {
-        cent.extend(v);
+        cent.extend(kmeans(&F16Rows(&s, n), n, kk, o.seed.wrapping_add(1).wrapping_add(c as u64), o.niter));
         ccell.extend(std::iter::repeat(c as u32).take(kk));
     }
     cent.chunks_mut(n).for_each(normalise);
@@ -843,13 +838,15 @@ mod tests {
     #[test]
     fn the_same_partition_at_any_thread_count() {
         let tmp = TmpDir::new("part-threads");
-        let (x, _) = mixture(3000, 40, 60, 1.5, 1);
+        // more rows than a chunk (CHUNK), so pass 1 converts one chunk while it writes the one before
+        let m = 2 * CHUNK + 3000;
+        let (x, _) = mixture(m, 40, 60, 1.5, 1);
         let v = tmp.join("v.npy");
         save_f32(&v, &x, 40);
-        let o = PartitionOptions { cells: 3, cross: 2, per_cluster: PerCluster::Items(100), seed: 9, ..Default::default() };
+        let o = PartitionOptions { cells: 3, cross: 2, per_cluster: PerCluster::Items(1000), seed: 9, ..Default::default() };
         let a = run(1, &v, &tmp.join("a"), &o);
         let b = run(4, &v, &tmp.join("b"), &o);
-        assert!(a.moved > 0 && a.cells == 3 && a.k == 30, "{a:?}");
+        assert!(a.moved > 0 && a.cells == 3 && a.k.abs_diff(m.div_ceil(1000)) <= 3, "{a:?}");
         assert_eq!((a.moved, a.objective.to_bits(), &a.sizes), (b.moved, b.objective.to_bits(), &b.sizes));
         let (fa, fb) = (files_of(&tmp.join("a")), files_of(&tmp.join("b")));
         assert!(fa.iter().any(|(n, _)| n.contains(".in.")), "{:?}", fa.iter().map(|f| &f.0).collect::<Vec<_>>());
