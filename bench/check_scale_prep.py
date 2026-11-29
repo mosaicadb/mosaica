@@ -54,7 +54,7 @@ def check_f64(d, meta, X, Q, nq):
         order, knn, thr = load_truth(d, f)
         counts = [round(x * n) for x in shares]
         dk = dt = 0.0
-        ndiff = nbad = 0
+        ndiff = nbad = ntie = 0
         for j in range(nq):
             s = Sm[j] if vis is None else Sm[j, vis]
             o64, k64, t64 = P.truth_rows(s, vis, ks, counts)
@@ -68,14 +68,19 @@ def check_f64(d, meta, X, Q, nq):
                 if k >= n or k > order.shape[1]:
                     continue
                 a, b = set(order[j, :k].tolist()), set(o64[:k].tolist())
+                if a == b:
+                    continue
+                sims = {x: float(Q[j] @ X[x].astype(np.float64)) for x in a | b}
+                vals = list(sims.values())
                 for x in a ^ b:
                     ndiff += 1
-                    if abs(float(Q[j] @ X[x].astype(np.float64)) - k64[ki]) > 2 * A:
+                    ntie += vals.count(sims[x]) > 1
+                    if abs(sims[x] - k64[ki]) > 2 * A:
                         nbad += 1
         bad = dk > A or dt > A or nbad
         fails += bool(bad)
         print(f"  f64 {name:10s} n {n:>10}: k-NN boundaries within {dk:.2g}, thresholds within {dt:.2g} "
-              f"(allowance {A:.2g}); top-k items differing {ndiff}, beyond 2 x allowance {nbad}"
+              f"(allowance {A:.2g}); top-k items differing {ndiff} ({ntie} exact ties), beyond 2 x allowance {nbad}"
               f"{'  FAIL' if bad else ''}")
     return fails
 
