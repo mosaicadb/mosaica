@@ -31,3 +31,9 @@ one laion 0 fit_laion-p10-500k_s1500_1 16,64,256 --nq 200 $P2
 one laion 2 fit_laion-p10-2m_s1500_1 16,64,256,1024 --nq 200 $P2
 one laion 3 fit_laion-p10-5m_s2196_1 16,64,256,1024 --nq 100 $P2
 one laion 4 fit_laion-p10-10m_s3106_1 16,64,256,1024 --nq 100 $P2
+# phase 2b: the per-row ladder and the centres read in blocks (ladder.py), image queries; the 9.65M size also at a second
+# seed of the fit. One thread a process, several at once.
+lad() { [ -f "$D/laion/$1/ladder.json" ] || OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 py ladder.py laion "$1" --nq 200 --nqc 50 > "$D/laion/$1/ladder.log" 2>&1; }
+[ -f "$D/laion/fit_laion-p10-10m_s3106_2/meta.json" ] || py fit.py laion 4 --seed 2
+[ -f "$D/laion/fit_laion-p10-10m_s3106_2/covering.json" ] || py covering.py laion fit_laion-p10-10m_s3106_2 --A 1024 2>&1 | grep -v WARNING
+lad fit_laion-p10-2m_s1500_1 & lad fit_laion-p10-5m_s2196_1 & lad fit_laion-p10-10m_s3106_1 & lad fit_laion-p10-10m_s3106_2 & wait
