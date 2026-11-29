@@ -51,7 +51,7 @@ const VALUE_FLAGS: &[&str] = &[
 ];
 const BOOL_FLAGS: &[&str] = &[
     "--approx-filtered", "--cold", "--csg-plain", "--design-exact", "--flat", "--gtab", "--hash", "--in-memory", "--int", "--keep-index",
-    "--no-all", "--no-approx", "--no-exact", "--nusort", "--prof", "--rebuild",
+    "--no-all", "--no-approx", "--no-exact", "--no-table", "--nusort", "--prof", "--rebuild",
     "--skip-all", "--sweep", "--v2", "--willneed",
 ];
 const MODES: &[&str] = &[
@@ -62,7 +62,7 @@ const MODES: &[&str] = &[
 /// `--in-memory`.
 const BUILD_FLAGS: &[&str] = &[
     "--per-cluster", "--groups", "--basis", "--query-sample", "--seed", "--cert-time", "--anchors", "--text-anchors", "--text-count",
-    "--profile", "--clusters", "--rlv", "--dlv", "--design-exact", "--nusort", "--nguar", "--csg-plain", "--cal-items",
+    "--profile", "--clusters", "--rlv", "--dlv", "--design-exact", "--nusort", "--no-table", "--nguar", "--csg-plain", "--cal-items",
 ];
 /// Of those, the ones that make the partition and the fit: `create` only (a rebuild re-encodes the fit as it is).
 const FIT_FLAGS: &[&str] = &["--per-cluster", "--groups", "--basis", "--query-sample", "--cert-time"];
@@ -334,6 +334,7 @@ pub fn build_options() -> BuildOptions {
         dlv: if arg_str("--dlv", "") == "fit" { None } else { arg_list("--dlv", "BYTES,BYTES,... (cumulative bytes of the deterministic levels), or fit").or(d.dlv) },
         design_exact: given("--design-exact"),
         nusort: given("--nusort"),
+        no_table: given("--no-table"),
         nguar: parse("--nguar", "N (items the guarantee covers)"),
         csg_plain: given("--csg-plain"),
         cal_items: arg_usize("--cal-items", d.cal_items),
@@ -407,7 +408,7 @@ pub fn plan_flags(mut p: Plan, flags: &str) -> Result<Plan, String> {
             "norand" => p.rand = false,
             // build options: an index records what it was built with, so a variant's other build needs its own
             // index directory, rebuilt with them
-            f if f == "nusort" || f.starts_with("dlv=") => return Err(format!("the flag {f} changes what is built: give this variant an index directory of its own, rebuilt with it (liminal --v2 --index DIR --rebuild {}), and name it with --index-X DIR", if f == "nusort" { "--nusort".to_string() } else { format!("--dlv {}", f[4..].replace('.', ",")) })),
+            f if f == "nusort" || f == "notable" || f.starts_with("dlv=") => return Err(format!("the flag {f} changes what is built: give this variant an index directory of its own, rebuilt with it (liminal --v2 --index DIR --rebuild {}), and name it with --index-X DIR", match f { "nusort" => "--nusort".to_string(), "notable" => "--no-table".to_string(), _ => format!("--dlv {}", f[4..].replace('.', ",")) })),
             f if f.starts_with("ddec=") => p.ddec = Some(parse_ddec(&f[5..])), // per query: checked by Plan::check
             // the planner's mode for a variant (as --plan for the first): auto, index (every open cluster on the index
             // path), flat (every candidate from its full vector) or scan (every query scans the visible set)

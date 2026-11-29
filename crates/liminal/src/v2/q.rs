@@ -241,6 +241,12 @@ impl Prep2 {
     pub fn anc_among(&self, ix: &Index2, among: Option<&[usize]>) -> Anc {
         *self.anc.get_or_init(|| {
             let n = ix.n();
+            if ix.nanch == 0 {
+                // no support table (BuildOptions::no_table, or the norm sort): beta = 0 and rho >= |q|, so the table's
+                // terms vanish (`table_of`) and bound (ii) is bound (i)
+                let _ = self.anc32.set(Vec::new());
+                return anc_of(self.qn, n, 0, 0.0);
+            }
             let all: Vec<usize>;
             let centres = ix.anc_centres && ix.nanch == ix.k();
             let cand: &[usize] = match among.filter(|_| centres) {
@@ -1245,6 +1251,31 @@ pub fn nu_range(ix: &Index2, ci: usize, nc: &NuCut, t: f64) -> (usize, usize, us
     (c.r0, c.r1, c.r0 + kin, c.r1)
 }
 
+/// The support table's (hi, lo) for anchor a and cluster ci; (0, 0) for an index with no table, whose anchor has beta
+/// = 0 (`Prep2::anc_among`), so that the table's terms vanish and its bounds are the centre's.
+#[inline]
+pub(super) fn table_of(ix: &Index2, a: usize, ci: usize) -> (f64, f64) {
+    if ix.nanch == 0 {
+        return (0.0, 0.0);
+    }
+    let k = ix.k();
+    (ix.hi[a * k + ci] as f64, ix.lo[a * k + ci] as f64)
+}
+
+/// The largest of the centre's upper bound (Lemma 1.7.2 (i)) over cluster ci's stored keys, widened by its key error:
+/// an upper bound on q.x over the cluster from q.m alone.
+pub(super) fn centre_cap(ix: &Index2, pr: &Prep2, ci: usize) -> f64 {
+    let c = &ix.cl[ci];
+    let n = ix.n();
+    let rr = ix.x2.sqrt();
+    let cm = pr.qm(ix, ci) / c.mn;
+    let s1 = root_up(pr.qn * pr.qn - cm * cm, (4 * n + 16) as f64 * U64 * pr.qn * pr.qn);
+    let (lo, hi) = ((ix.ahat[c.r0] as f64 / 32767.0 - c.da()).max(-rr), (ix.ahat[c.r1 - 1] as f64 / 32767.0 + c.da()).min(rr));
+    let qn = (cm * cm + s1 * s1).sqrt().max(1e-300);
+    let a = (cm * rr / qn).clamp(lo, hi);
+    cm * a + s1 * (rr * rr - a * a).max(0.0).sqrt() + 1e-9
+}
+
 pub fn cut_params2(ix: &Index2, ci: usize, pr: &Prep2, qm: f64) -> Cut {
     let n = ix.n();
     let c = &ix.cl[ci];
@@ -1254,9 +1285,9 @@ pub fn cut_params2(ix: &Index2, ci: usize, pr: &Prep2, qm: f64) -> Cut {
     // (3 n + 4) u qn^2 of its square; 4 u qn^2 more for cm^2, the difference and the slack's addition
     let s1 = root_up(pr.qn * pr.qn - cm * cm, (4 * n + 16) as f64 * U64 * pr.qn * pr.qn);
     let Anc { a, beta: b, rho } = pr.anc(ix);
-    let (hi, lo) = (ix.hi[a * k + ci] as f64, ix.lo[a * k + ci] as f64);
+    let (hi, lo) = table_of(ix, a, ci);
     let (bh, bl) = if b >= 0.0 { (b * hi, b * lo) } else { (b * lo, b * hi) };
-    let pm = if ix.apm.is_empty() { dot64(&ix.anchors[a * n..(a + 1) * n], &c.mhat) } else { ix.apm[a * k + ci] };
+    let pm = if ix.nanch == 0 { 0.0 } else if ix.apm.is_empty() { dot64(&ix.anchors[a * n..(a + 1) * n], &c.mhat) } else { ix.apm[a * k + ci] };
     let rm = cm - b * pm;
     // rm is within (2.5 n + 4) u qn of q_perp . mhat (cm's error, n u |beta| from pm, three roundings), so the exact
     // rm^2 is at least rm^2 - 2 |rm| (3 n + 8) u qn; 6 u (rho^2 + rm^2) covers rounding the squares and the sums
@@ -3742,10 +3773,9 @@ pub(super) fn support_pre(ix: &Index2, pr: &Prep2, t: f64, nvis: usize, ci: usiz
     if nusort {
         return None;
     }
-    let k = ix.k();
     let rr = ix.x2.sqrt();
     let Anc { a, beta: b, rho } = pr.anc(ix);
-    let (hi, lo) = (ix.hi[a * k + ci] as f64, ix.lo[a * k + ci] as f64);
+    let (hi, lo) = table_of(ix, a, ci);
     let (bh, bl) = if b >= 0.0 { (b * hi, b * lo) } else { (b * lo, b * hi) };
     if bh + rho * rr < t - 1e-9 {
         return Some(Pre::Skip);
@@ -4115,7 +4145,7 @@ pub fn run_planned(ix: &Index2, pr: &Prep2, t: f64, o: &Opts2, pre: &[Pre], use_
                     } else if o.want_iv {
                         // interval from the table alone
                         let Anc { a, beta: b, rho } = pr.anc(ix);
-                        let (hi, lo) = (ix.hi[a * k + ci] as f64, ix.lo[a * k + ci] as f64);
+                        let (hi, lo) = table_of(ix, a, ci);
                         let (bh, bl) = if b >= 0.0 { (b * hi, b * lo) } else { (b * lo, b * hi) };
                         let (lb, ub) = f32_outward(bl - rho * rr, bh + rho * rr);
                         let nn = acc.iv.len();
@@ -4577,10 +4607,14 @@ pub fn seed2(ix: &Index2, pr: &Prep2, kk: usize, vis: Option<&Vis2>, st: &mut St
     let k = ix.k();
     let rr = ix.x2.sqrt();
     let live: Vec<usize> = (0..k).filter(|&ci| vis.map_or(ix.cl[ci].r1 > ix.cl[ci].r0, |v| v.cl_cnt[ci] > 0)).collect();
-    let mut cand: Vec<(f64, usize)> = if ix.nukey.is_empty() {
+    let mut cand: Vec<(f64, usize)> = if ix.nukey.is_empty() && ix.nanch == 0 {
+        // no support table: each cluster's largest upper bound from its centre
+        pr.qms(ix, Some(&live));
+        live.iter().map(|&ci| (centre_cap(ix, pr, ci), ci)).collect()
+    } else if ix.nukey.is_empty() {
         let Anc { a, beta, rho } = pr.anc(ix);
         live.iter().map(|&ci| {
-            let (hi, lo) = (ix.hi[a * k + ci] as f64, ix.lo[a * k + ci] as f64);
+            let (hi, lo) = table_of(ix, a, ci);
             let bh = if beta >= 0.0 { beta * hi } else { beta * lo };
             (bh + rho * rr, ci)
         }).collect()

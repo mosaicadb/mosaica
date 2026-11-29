@@ -8,7 +8,7 @@ use liminal::index::Params;
 use std::sync::atomic::Ordering::Relaxed;
 use liminal::v2::adaptive::{measured_constants, Adaptive, AdaptiveInfo, PSI};
 use liminal::v2::q::{disk_constants, knn2, knn2_fast, prep2, query_ok, threshold2, threshold_ok, to_bitmap2, Approx, KnnOut2, Opts2, Plan, PlanMode, Vis2};
-use liminal::v2::{disk, open, saved_options, BuildOptions, Full2, Index2, OpenOptions};
+use liminal::v2::{disk, open, saved_options, Anchors, BuildOptions, Full2, Index2, OpenOptions};
 
 #[pyclass(module = "pyliminal")]
 struct Index {
@@ -89,6 +89,11 @@ impl Index {
     /// One directory holds one index (`dir/encoded`): two `Index(dir)` with different `dlv` replace each other's saved
     /// index, each rebuilding it; give each variant a directory of its own (`cp -al` of the fit).
     /// `ddec`: the deterministic levels that decide in threshold queries, as a bit mask (None: all).
+    /// `no_table`: build no support table (`BuildOptions::no_table`: every cluster cut from its centre's bound alone).
+    /// `anchors`: the support table's anchors from this many k-means centres of the centre directions, written into the
+    /// fit at the rebuild (`BuildOptions::anchors`) when the fit has no anchors.npy yet; None: the fit's (one per cluster
+    /// up to `KK_MAX` clusters, else the library's default 1,024). Both are build inputs, so give each variant a
+    /// directory of its own.
     ///
     /// Disk mode, for runs under a memory cap (as `crates/liminal-cli/src/run2.rs` `--full-file` and its options): `full_file` writes
     /// the full vectors to a new file there (`Rows::to_file`: never inside a saved index's `encoded-*` directory, never
@@ -108,11 +113,11 @@ impl Index {
     #[new]
     #[pyo3(signature = (dir, core=None, plan="auto", dlv=None, ddec=None, full_file=None, advice="random",
                         read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, prices="measured",
-                        rebuild=true))]
+                        rebuild=true, no_table=false, anchors=None))]
     #[allow(clippy::too_many_arguments)]
     fn new(py: Python<'_>, dir: String, core: Option<usize>, plan: &str, dlv: Option<Vec<usize>>, ddec: Option<u32>,
            full_file: Option<String>, advice: &str, read: &str, willneed: bool, direct_min: Option<usize>, dontcache_min: Option<usize>,
-           priced: Option<bool>, prices: &str, rebuild: bool) -> PyResult<Index> {
+           priced: Option<bool>, prices: &str, rebuild: bool, no_table: bool, anchors: Option<usize>) -> PyResult<Index> {
         if prices != "fixed" && prices != "measured" {
             return Err(PyValueError::new_err(format!("prices is measured or fixed, not {prices:?}")));
         }
@@ -132,7 +137,9 @@ impl Index {
                 Some(v) if v.is_empty() => None,
                 v => v,
             };
-            let o = BuildOptions { dlv, ..BuildOptions::default() };
+            let anchors = anchors.filter(|_| !std::path::Path::new(&format!("{dir}/anchors.npy")).exists())
+                .map(|image| Anchors { image, ..Anchors::default() });
+            let o = BuildOptions { dlv, no_table, anchors, ..BuildOptions::default() };
             let mut log = |s: String| eprintln!("{s}");
             let same = saved_options(&dir).is_ok_and(|s| s.encoding_json() == o.encoding_json());
             let (p, mut ix) = match same.then(|| open(&dir, &OpenOptions::default(), &mut log)) {

@@ -355,11 +355,27 @@ FILTER_LADDER_10M = dict(
     mem_max="42G", swap_max="2G", timeout_h=10,
 )
 
+# What the support table is worth (research/anchors-from-centres, phase 3): LIMINAL alone on scale-size's 9.65M rows
+# (100 text, 100 image queries, unfiltered), three arms on one fit made beforehand (`fit_from`: DATA/fit-anchors/
+# <dataset>, made by research/anchors-from-centres/phase3.sh, one per seed), so the arms differ only in the table:
+# "liminal" with the fit's own anchors (its 3,106 centres, a K x K table), "liminal-anchors" with 1,024 k-means anchors
+# of the centre directions (the library's default past 4,096 clusters), and "liminal-notable" with no table at all.
+ANCHORS_10M = dict(
+    SCALE_SIZE, name="anchors-10m", datasets=["laion-p10-10m"],
+    systems=dict(exact=dict(ours=["liminal", "liminal-anchors", "liminal-notable"]),
+                 threshold=dict(ours=["liminal", "liminal-anchors", "liminal-notable"]),
+                 approx=dict(ours=["liminal", "liminal-anchors", "liminal-notable"])),
+    params=dict(SCALE_SIZE["params"],
+                liminal=dict(SCALE_SIZE["params"]["liminal"], fit_from="fit-anchors"),
+                **{"liminal-anchors": dict(SCALE_SIZE["params"]["liminal"], fit_from="fit-anchors", anchors=1024),
+                   "liminal-notable": dict(SCALE_SIZE["params"]["liminal"], fit_from="fit-anchors", no_table=True)}),
+)
+
 SUITES = {"quick": QUICK, "full": FULL, "scale": SCALE, "scale-test": SCALE_TEST, "order": ORDER,
           "order-default": ORDER_DEFAULT, "compare": COMPARE,
           "scale-size": SCALE_SIZE, "scale-size-pc2000": SCALE_SIZE_PC2000,
           "scale-size-count": SCALE_SIZE_COUNT, "scale-size-test": SCALE_SIZE_TEST, "filter-ladder": FILTER_LADDER,
-          "filter-ladder-10m": FILTER_LADDER_10M}
+          "filter-ladder-10m": FILTER_LADDER_10M, "anchors-10m": ANCHORS_10M}
 
 
 def types_for(suite, dataset):

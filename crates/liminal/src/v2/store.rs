@@ -837,7 +837,10 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
     // whether anchor a is cluster a's centre direction: what the build did without the fit's anchors.npy (and not
     // inferred from the count, which other anchors can match by coincidence)
     let anc_centres = v["anc_centres"].as_bool().ok_or(format!("{dir}/index.json does not say whether its anchors are the centres; rebuild the index"))?;
-    if anc_centres != (!o.nusort && p.anchors.is_empty()) || (anc_centres && nanch != k) {
+    if o.no_table != (nanch == 0 && !o.nusort) {
+        return Err(format!("{dir} was built {} a support table, its options say {}; rebuild it", if nanch == 0 { "without" } else { "with" }, if o.no_table { "none" } else { "one" }));
+    }
+    if anc_centres != (!o.nusort && !o.no_table && p.anchors.is_empty()) || (anc_centres && nanch != k) {
         return Err(format!("{dir} was built {} the fit's anchors.npy, the fit now has {}; rebuild it", if anc_centres { "without" } else { "with" }, if p.anchors.is_empty() { "none" } else { "one" }));
     }
     let (coff, soff) = (off(0), off(1));

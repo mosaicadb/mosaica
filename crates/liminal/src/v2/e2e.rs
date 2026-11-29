@@ -773,6 +773,7 @@ fn saved_indexes_under_other_options_open_as_built() {
     let tmp = tmp_dir("opts");
     for (name, o) in [
         ("nusort", BuildOptions { nusort: true, ..BuildOptions::default() }),
+        ("no table", BuildOptions { no_table: true, ..BuildOptions::default() }),
         ("csg_plain, nguar 2^20", BuildOptions { csg_plain: true, nguar: Some(1048576.0), ..BuildOptions::default() }),
         ("clusters 20, rlv 40,56", BuildOptions { clusters: Some(20), rlv: Some(vec![40, 56]), ..BuildOptions::default() }),
     ] {
@@ -1568,7 +1569,7 @@ fn keys_clamped_past_da_are_allowed_for() {
     use crate::util::{f16_to_f32, f32_to_f16};
     let c = 2;
     let lens = [1.0003, 1.0002, 1.00025];
-    for o in [BuildOptions::default(), BuildOptions { nusort: true, ..BuildOptions::default() }] {
+    for o in [BuildOptions::default(), BuildOptions { nusort: true, ..BuildOptions::default() }, BuildOptions { no_table: true, ..BuildOptions::default() }] {
         let (p, ix) = build_planted(&o, |p| {
             let mh = mhat_of(p, c);
             lens.iter().enumerate().map(|(i, &len)| (p.cstart[c] + i, mh.iter().map(|&v| f32_to_f16((len * v) as f32)).collect())).collect()
@@ -1618,6 +1619,61 @@ fn keys_clamped_past_da_are_allowed_for() {
             }
         }
     }
+}
+
+/// With no support table (`BuildOptions::no_table`) the index has no anchors and no table; its cut and sorted range are
+/// the centre's bound alone (beta = 0, so bound (ii) is bound (i)), never tighter than with the table, and on these
+/// queries looser somewhere; threshold answers on every visible set and plan, their intervals, and k-NN answers equal
+/// brute force. Anchors, or the norm sort, with no table are refused.
+#[test]
+fn with_no_table_every_answer_is_exact_and_the_cut_is_the_centres() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let f = fixture();
+    let o = BuildOptions { no_table: true, ..BuildOptions::default() };
+    let (_, ix) = build(dir, &o, &mut |_| {}).unwrap();
+    assert!(ix.nanch == 0 && ix.hi.is_empty() && ix.lo.is_empty() && ix.anchors.is_empty() && !ix.anc_centres);
+    assert!(f.ix.nanch > 0, "the fixture builds a table");
+    let (mut looser, mut cands, mut cands_table) = (0usize, 0usize, 0usize);
+    for q in &f.queries {
+        let (pr, pt) = (prep2(&ix, q), prep2(&f.ix, q));
+        assert_eq!(pr.anc(&ix).beta, 0.0);
+        let t0 = truth(&ix, q, None);
+        for th in thresholds(&t0) {
+            for ci in 0..ix.k() {
+                let cu = cut_params2(&ix, ci, &pr, pr.qm(&ix, ci));
+                assert!(cu.bh == 0.0 && cu.bl == 0.0 && cu.rm == cu.cm, "cluster {ci}: the table's terms are not zero");
+                let (_, _, d0, d1) = sorted_range2(&ix, ci, &cu, th);
+                let (_, _, e0, e1) = sorted_range2(&f.ix, ci, &cut_params2(&f.ix, ci, &pt, pt.qm(&f.ix, ci)), th);
+                assert!(d1 - d0 >= e1 - e0, "cluster {ci}, t {th}: fewer candidates with no table ({}) than with it ({})", d1 - d0, e1 - e0);
+                (cands, cands_table) = (cands + d1 - d0, cands_table + e1 - e0);
+                looser += (d1 - d0 > e1 - e0) as usize;
+            }
+        }
+        for (sname, bm) in &f.sets {
+            let t = truth(&ix, q, bm.as_ref());
+            let vis = bm.as_ref().map(|b| Vis2::new(&ix, b));
+            for th in thresholds(&t) {
+                for (pname, plan) in plans() {
+                    let r = threshold2(&ix, &pr, th, &Opts2 { vis: vis.as_ref(), verify: false, want_iv: true, plan });
+                    assert_eq!(to_bitmap2(&ix, &r.rows), answer(&t, th), "set {sname}, plan {pname}, t {th}");
+                    for &(row, lb, ub, lv) in &r.iv {
+                        let v = exact_value2(&ix, &pr, row as usize);
+                        assert!(lb as f64 <= v && v <= ub as f64, "row {row} level {lv}: {v} outside [{lb}, {ub}], set {sname}, plan {pname}");
+                    }
+                }
+            }
+            for k in [1, 10, 50].into_iter().filter(|&k| k <= t.len()) {
+                for (pname, plan) in plans() {
+                    assert_eq!(sub_values(&ix, &knn2(&ix, q, k, vis.as_ref(), plan).ents, q), top_values(&t, k), "set {sname}, plan {pname}, k {k}");
+                }
+            }
+        }
+    }
+    assert!(looser > 0 && cands > cands_table, "the table decided nothing on synth4k ({cands} candidates either way)");
+    let tmp = tmp_dir("notable");
+    let with_anchors = BuildOptions { anchors: Some(Anchors::default()), ..o.clone() };
+    assert!(rebuild_in(dir, tmp.join("a").to_str().unwrap(), &with_anchors, &mut |_| {}).err().unwrap().contains("no support table"));
+    assert!(build(dir, &BuildOptions { nusort: true, ..o.clone() }, &mut |_| {}).err().unwrap().contains("norm sort"));
 }
 
 /// A query equal to a centre's int8 vector (exact in f16) lies along that cluster's anchor to within the f32 rounding of

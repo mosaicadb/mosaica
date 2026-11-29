@@ -66,6 +66,11 @@ pub struct BuildOptions {
     pub design_exact: bool,
     /// Sort each cluster's rows by their residual norm (the norm sort) instead of by key.
     pub nusort: bool,
+    /// Build no support table: no anchors, and every cluster cut and sorted range from its centre's bound alone (chapter
+    /// 1, Lemma 1.7.2 (i)). The query then takes beta = 0, so the table's bound (ii) is bound (i) again. For measuring
+    /// what the table is worth (research/anchors-from-centres, phase 3); saves the table (16 bytes per anchor and
+    /// cluster) and the build's product of every row with every anchor.
+    pub no_table: bool,
     /// N in the randomised levels' budget, in place of the row count rounded up to a power of two.
     pub nguar: Option<f64>,
     /// Keep the sub-Gaussian constant at every randomised level instead of the exact-law constants of `tail`.
@@ -96,6 +101,7 @@ impl Default for BuildOptions {
             dlv: Some(DLV.to_vec()),
             design_exact: false,
             nusort: false,
+            no_table: false,
             nguar: None,
             csg_plain: false,
             cal_items: CAL_ITEMS,
@@ -108,10 +114,15 @@ impl BuildOptions {
     /// its index.json ("options"), from which `open` derives its key again. The profile's path is made absolute.
     pub fn encoding_json(&self) -> serde_json::Value {
         let profile = self.profile.as_ref().map(|p| std::fs::canonicalize(p).map_or(p.clone(), |c| c.display().to_string()));
-        serde_json::json!({
+        let mut v = serde_json::json!({
             "profile": profile, "clusters": self.clusters, "rlv": self.rlv, "dlv": self.dlv, "design_exact": self.design_exact,
             "nusort": self.nusort, "nguar": self.nguar, "csg_plain": self.csg_plain, "cal_items": self.cal_items,
-        })
+        });
+        // recorded only when set, so that the indexes saved before the option keep their keys
+        if self.no_table {
+            v["no_table"] = serde_json::Value::Bool(true);
+        }
+        v
     }
     /// The options `encoding_json` recorded (the others at their defaults).
     pub fn from_encoding_json(v: &serde_json::Value) -> Result<BuildOptions, String> {
@@ -142,6 +153,10 @@ impl BuildOptions {
             dlv: list("dlv")?,
             design_exact: flag("design_exact")?,
             nusort: flag("nusort")?,
+            no_table: match &v["no_table"] {
+                Value::Null => false,
+                x => x.as_bool().ok_or(bad("no_table"))?,
+            },
             nguar: match &v["nguar"] {
                 Value::Null => None,
                 x => Some(x.as_f64().ok_or(bad("nguar"))?),
@@ -2312,8 +2327,8 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
     // the support table: every cluster's extremes of x . a against every anchor a, from its f16 rows as they are
     // encoded; against the fit's anchors (`anchors.npy`), else one per cluster, its centre's direction. None for the
     // norm sort, and none for a synthetic source (scale.rs builds its own).
-    let anc_centres = !nusort && real && p.anchors.is_empty();
-    let anchors: Vec<f64> = if nusort || !real { Vec::new() } else if p.anchors.is_empty() { mhats.concat() } else { p.anchors.clone() };
+    let anc_centres = !nusort && !o.no_table && real && p.anchors.is_empty();
+    let anchors: Vec<f64> = if nusort || o.no_table || !real { Vec::new() } else if p.anchors.is_empty() { mhats.concat() } else { p.anchors.clone() };
     assert_eq!(anchors.len() % n, 0, "the fit's anchors have rows of another width than n = {n}");
     let nanch = anchors.len() / n;
     let anchors32: Vec<f32> = anchors.iter().map(|&v| v as f32).collect();
@@ -2540,6 +2555,12 @@ pub fn prepare(dir: &str, o: &BuildOptions) -> Result<(Params, Vec<f64>), String
 fn prepare_with(dir: &str, o: &BuildOptions, anchors: Option<&Option<Vec<f64>>>) -> Result<(Params, Vec<f64>), String> {
     // every build and open starts here
     crate::simd::cpu_check()?;
+    if o.no_table && o.anchors.is_some() {
+        return Err("anchors were given for a build with no support table (no_table); give one or the other".into());
+    }
+    if o.no_table && o.nusort {
+        return Err("the norm sort builds no support table already; give it without no_table".into());
+    }
     let mut p = crate::index::load_params(dir)?;
     p.anchors = match anchors {
         Some(a) => a.clone().unwrap_or_default(),
@@ -2818,7 +2839,7 @@ pub fn rebuild(dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Resu
 /// empty), K x K, past `KK_MAX` clusters: K^2 x 8 bytes, and nc x K f32 per cluster in flight. The norm sort builds
 /// no table.
 fn kk_past_max(p: &Params, o: &BuildOptions) -> bool {
-    !o.nusort && p.anchors.is_empty() && p.meta.k > KK_MAX
+    !o.nusort && !o.no_table && p.anchors.is_empty() && p.meta.k > KK_MAX
 }
 
 /// For a fit in `dir` with no anchors.npy (`p.anchors` empty) and more than `KK_MAX` clusters, built with the support

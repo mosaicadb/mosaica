@@ -103,9 +103,17 @@ class Liminal(System):
         t = time.time()
         self.ix = pyliminal.Index(out, core=self.core, **self.index_opts())
         self.encode_s = time.time() - t
+        reopen_s = None
+        if self.params.get("reopen"):
+            # serve from the saved index as a later process opens it, as `build` does with `reopen`
+            t = time.time()
+            self.ix = None
+            self.ix = pyliminal.Index(out, core=self.core, **self.index_opts())
+            reopen_s = round(time.time() - t, 1)
         self.qbuf = np.zeros(self.ix.dim, np.float32)
         self.ids = None
-        return dict(fit_from=src, encode_s=round(self.encode_s, 1), clusters=self._clusters(out))
+        return dict(fit_from=src, encode_s=round(self.encode_s, 1), clusters=self._clusters(out),
+                    **({} if reopen_s is None else dict(reopen_s=reopen_s)))
 
     @staticmethod
     def _clusters(out):
@@ -144,7 +152,14 @@ class Liminal(System):
         # the deterministic levels (`dlv`, cumulative bytes): None, the library's default (two, at 16 and 32 bytes);
         # [] the fit's six
         dlv = self.params.get("dlv")
-        return {} if dlv is None else dict(dlv=list(dlv))
+        o = {} if dlv is None else dict(dlv=list(dlv))
+        # the support table: none (`no_table`), or anchors from this many k-means centres of the centre directions
+        # (`anchors`); unset, the fit's (one per cluster up to 4,096 clusters)
+        if self.params.get("no_table"):
+            o["no_table"] = True
+        if self.params.get("anchors") is not None:
+            o["anchors"] = int(self.params["anchors"])
+        return o
 
     def counters(self):
         # the reader's reads (io_uring, disk mode): count, bytes, and the time spent waiting for them
@@ -219,3 +234,13 @@ class Liminal(System):
     def close(self):
         self.ix = None
 
+
+
+# Variants of the same index for paired arms in one suite (research/anchors-from-centres, phase 3): each its own work
+# directory and index, its build options from its own params (`no_table`, `anchors`).
+class LiminalNoTable(Liminal):
+    name = "liminal-notable"
+
+
+class LiminalAnchors(Liminal):
+    name = "liminal-anchors"
