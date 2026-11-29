@@ -1770,8 +1770,18 @@ support table matters, and the norm sort does at least as well as the table, in 
   - 1,024 k-means anchors cost 20–35% on approximate queries of about 0.3 ms, through the anchor search. Centre anchors
     did not.
 
-  So the table pays at the cluster level, through whole clusters skipped and the exact k-NN seed, more than the
-  per-row proxy counts. Which of the two has not been separated.
+- **Which part pays** (same report, the split). The library's timing switches turn off the table's uses one at a time.
+  - Without the whole-cluster cut (Proposition 1.7.1), exact k-NN takes 1.01 of the time.
+  - Without the range bound (Lemma 1.7.2 (ii)), it takes 1.19, about as much as with no table.
+
+  So the table's value is the range bound inside opened clusters. The per-row proxy priced it at 2.5% of coordinates,
+  and in the library it is about a fifth of exact k-NN's time on in-distribution queries.
+- **The two parts need different things.** The cut needs only β and one table entry, with no centre score; the range
+  bound needs q·m̂ for the cluster (through q_⊥·m̂).
+  - Under a sketched centre stage (`research/visit-order/hierarchy/layered.md` §6), the cut rules out 0.02% of the
+    sketch's survivors at 9.65M.
+  - The range bound keeps its value as long as every opened cluster gets its exact centre score.
+  - With coded centres it loses value faster than bound (i): 60–75% kept at 8 bits, none at 4.
 - Sorting by the norm of Proposition 1.7.5 left 61.1 / 70.8 / 85.7 / 97.0% of rows for OOD queries (text prompts) and
   13.3 / 22.1 / 47.0 / 83.8% for item queries (in the corpus) under the data-only fit, with nothing read per row
   and no table (`research/groupings/REPORT.md` §3.3, numpy, exact coordinates).

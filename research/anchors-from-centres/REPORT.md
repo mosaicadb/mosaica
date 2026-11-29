@@ -5,7 +5,10 @@ Run 28–29 November 2026, to `PLAN.md` beside this file. Phases 0 to 2 are coun
 prints. `results/<dataset>/<fit>/` holds the runs' `covering.json`, `counted.json` and `meta.json`. `run.sh` reproduces
 everything.
 
-> **Outcome: keep the table, and make its anchors centres.** Counted, it decides many first-pass rows but saves
+> **Outcome: keep the table for its within-cluster range bound, and make its anchors centres.** The whole-cluster
+> cut is worth nothing measurable, and a sketched centre stage already drops what it would.
+>
+> **Earlier summary:** Counted, it decides many first-pass rows but saves
 > little per-row work (2.5%). Timed in the library at 1.93M on this shared machine, removing it makes exact k-NN on
 > in-distribution queries about 18% slower, in two runs. And 1,024 k-means anchors cost 20–35% on fast approximate
 > queries, through the anchor search, where every centre as an anchor costs nothing extra. The 9.65M run on the timing
@@ -357,6 +360,56 @@ Neither was separated here.
 - **Still to do:**
   - the Ryzen run at 9.65M (`phase3.sh`), which settles the size of the exact-k-NN gap on a quiet machine;
   - a profile of exact k-NN with and without the table, to say which of the two cluster-level effects it is.
+
+## Which part of the table pays, and under a sketched centre stage
+
+**The split, timed** (`timed_parts.py`, `results/phase3-small/timed-parts.json`).
+- The 1.93M index with every centre as an anchor, the library's timing switches (`opts` bits 13–15) turning off one
+  use of the table at a time, plus the index built with no table.
+- 9 rotated rounds, one process, 100 text and 100 image queries.
+- Ratios to the full table, with 95% intervals over queries; A/A is the full arm's first half of rounds against its
+  second.
+
+| query | full, ms | no cut | no range | table unused | no table built | A/A |
+|---|---|---|---|---|---|---|
+| exact k-NN, image | 25.0 | 1.01 | **1.19** [1.14, 1.23] | **1.15** [1.10, 1.22] | **1.22** [1.16, 1.29] | 0.99 |
+| exact k-NN, text | 61.2 | 1.01 | 1.00 | 0.99 | 1.00 | 0.97 |
+| threshold 1e-4, image | 14.6 | 1.08 | 0.98 | 1.09 | 1.04 | 0.99 |
+| threshold 1e-2, image | 14.3 | 1.06 | 1.01 | 1.18 | 1.08 | 0.90 |
+| threshold, text | 35–36 | 0.94–0.97 | 0.98–1.00 | 0.94–1.02 | 0.99–1.00 | 0.93–0.99 |
+| approx ψ = 2 and 4, both kinds | 0.30–0.82 | 1.04–1.09 | 1.00–1.04 | 0.98–1.00 | 1.08–1.13 | 0.93–0.94 |
+
+- **The within-cluster range bound (Lemma 1.7.2 (ii)) carries the table's value.** Exact k-NN on image queries is
+  19% slower with the range alone turned off, about as slow as with no table. With the whole-cluster cut
+  (Proposition 1.7.1) turned off it is unchanged (1.01). This is the third run showing the exact-k-NN gap.
+- **Elsewhere nothing clears the noise.** The A/A spread here is 0.90–0.99, so threshold and approximate effects under
+  about 10% are unreadable.
+- **The per-row proxy of phase 2b put the range's saving at 2.5% of coordinates.** In the library it is about a fifth
+  of exact k-NN's time on in-distribution queries. Likely reason: the library's coded levels decide the rows the range
+  removes less cheaply than exact PCA coordinates would. That is an inference, not measured.
+
+**Against the sketch** (`sketch_count.py`, the 9.65M fit, 200 image and 200 text queries).
+- The sketch is r = 32 int8 principal coordinates, ranked by estimate + 3σ, its survivors at least
+  `research/centre-codes`' D/K and every cluster of the exact answer.
+- The table's cut is the one as built (β·hi + ρR, no centre score). Shares of clusters, k = 10:
+
+| | image | text |
+|---|---|---|
+| left open by the table's cut alone | 95.1% | 100% |
+| left open by the centre's bound alone (needs q·m̂) | 99.8% | 99.9% |
+| the sketch's survivors | 4.8% | 23.0% |
+| survivors the table's cut rules out | 0.02% | 0% |
+
+- **The cut and the sketch do not stack.** The cut needs no centre score, so it could have been a free filter before
+  the sketch. But it rules out only 5% of clusters, all of which the sketch drops too: it removes 0.02% of the sketch's
+  survivors. With the timing (no cut: 1.01), the whole-cluster cut is worth nothing measurable, with or without a
+  sketch.
+- **What pays, the range, needs the exact centre score.** It works inside opened clusters only, which are the sketch's
+  survivors, and those are scored in full anyway (the per-row read needs q·m too). So moving the centre stage to a
+  sketch or a coded centre should keep the table's value, if every opened cluster still gets its exact score before
+  its range is cut.
+- **A scheme that left opened clusters at a coded score would lose it.** Phase 1's 8-bit centres kept 60–75% of the
+  value, and 4-bit centres made the range worse than none.
 
 ## Storage and cost at scale
 

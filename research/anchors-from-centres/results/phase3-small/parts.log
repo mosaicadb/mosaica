@@ -1,0 +1,491 @@
+[build2] fit loaded; anon 63 MB
+[build2] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[build2] query budget: N = 2097152 (2^21; 1929345 items), L = 4, eps = 1e-9, one side per event: ln(1/delta) = 36.6657
+[build2] randomised constants 7.7s (sub-Gaussian c = 8.563): [([63], 6.471, ExactTail), ([63, 79, 175, 191], 7.959, Certificate), ([175], 7.499, ExactTail)]
+[build2] plans 8.4s; residual-stage distortion / tree [[1.11, 1.676, 3.358, 8.495], [1.197, 2.032, 4.817, 14.279], [1.483, 3.073, 8.217, 26.487]]; largest inverse defect 1.02e-12; rates g0 [[3.0, 0.0, 0.0, 0.0], [3.0, 1.0, 1.0, 0.25], [3.0, 3.0, 2.0, 1.0], [6.0, 4.0, 4.0, 2.0]]
+[build2] calibration sample 120976 items from 1389 clusters
+[build2] calibrated 40.7s; anon 183 MB
+[build2] encoded 90.4s, with it the support table of 1389 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 24.8 thread-seconds); anon 341 MB
+[build2] W2 forms: 6.5 thread-seconds of sums during the encoding, then 0.4s
+[build2] cheap-open constants 0.31s, 102 MB
+[build2] assembled 92.5s; anon 469 MB; x2 bound 5.138e-4; escapes: det norms 18, |y| 6867, kappa 22317, tan 46145; code hash 7a195c102d4fc423
+[build2] saved to /home/user/data/p3/work/centres/encoded; store hash 7012d7f58de4cca6
+[repack] occupancy thresholds by level [0.29, 0.29, 0.18, 0.28, 0.3, 0.34] (timed in 0.0s)
+[approx] measured constants dir_us=0.5940000000000001 row_us_1=0.0502908201575555 row_us_4=0.058403273595279685 row_us_16=0.05687381544959734 row_us_64=0.03041183837227226 cl_us=4.405534046837564 cut_row_us_1=0.010537872901019733 cut_row_us_4=0.030939078656518123 cut_row_us_16=0.06893175293977329 cut_row_us_64=0.22326360377633486 cut_us=1.69828125 grp_us=17.159999999999997 sig_us=1.0565312500000001 rot_us=6.2589999999999995 kcl_us=4.379480830506716 kcut_row_us_1=0.003088300153877304 kcut_row_us_4=0.008770939278135942 kcut_row_us_16=0.026135855294834233 kcut_row_us_64=0.022873808776914445 rcl_us=9.163248784109083 rrow_us=0.07204879048808444 prow_us_1=0.06359866015880501 prow_us_4=0.11146841511227551 prow_us_16=0.12803759863441874 prow_us_64=0.15902983007192412 pkcl_us=6.890130541430807 pkcut_row_us_1=0.00718635375551769 pkcut_row_us_4=0.016592000588593118 pkcut_row_us_16=0.04496807258416936 pkcut_row_us_64=0.08955951615710088 share=6.274390243902439 anc_us=204.912 seed_us=310.577 xcut_us=1.42703125 xcl_us=2.575936321988063 xcut_row_us_1=0.007834284100994944 xcut_row_us_4=0.02406472183912481 xcut_row_us_16=0.11284393362854223 xcut_row_us_64=0.3736464939482617 crow_us=0.039331: timed again: /home/user/data/p3/work/centres/compute-constants.txt was for another machine, build or index (v17; machine id 86bc6de5ee66085fd19c8d780ef28d86; cpu Intel(R) Xeon(R) Processor @ 2.30GHz; isa avx512; lib 89e7320faaa38266; n 512; rows 1929345; clusters 1389; groups 15; plan 0d59069dd94bf64b; nusort false; vectors file /home/user/data/p3/work/centres/encoded/vectors.bin uring false priced false); saved in /home/user/data/p3/work/centres/compute-constants.txt, in 1.6s
+[build2] fit loaded; anon 521 MB
+[build2] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[build2] query budget: N = 2097152 (2^21; 1929345 items), L = 4, eps = 1e-9, one side per event: ln(1/delta) = 36.6657
+[build2] randomised constants 7.7s (sub-Gaussian c = 8.563): [([63], 6.471, ExactTail), ([63, 79, 175, 191], 7.959, Certificate), ([175], 7.499, ExactTail)]
+[build2] plans 8.3s; residual-stage distortion / tree [[1.11, 1.676, 3.358, 8.495], [1.197, 2.032, 4.817, 14.279], [1.483, 3.073, 8.217, 26.487]]; largest inverse defect 1.02e-12; rates g0 [[3.0, 0.0, 0.0, 0.0], [3.0, 1.0, 1.0, 0.25], [3.0, 3.0, 2.0, 1.0], [6.0, 4.0, 4.0, 2.0]]
+[build2] calibration sample 120976 items from 1389 clusters
+[build2] calibrated 12.2s; anon 535 MB
+[build2] encoded 50.1s, with it the support table of 0 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 24.9 thread-seconds); anon 666 MB
+[build2] W2 forms: 6.5 thread-seconds of sums during the encoding, then 0.4s
+[build2] cheap-open constants 0.28s, 102 MB
+[build2] assembled 53.2s; anon 676 MB; x2 bound 5.138e-4; escapes: det norms 18, |y| 6867, kappa 22317, tan 46145; code hash 7a195c102d4fc423
+[build2] saved to /home/user/data/p3/work/notable/encoded; store hash cc448aae6a8ca3c0
+[repack] occupancy thresholds by level [0.3, 0.24, 0.18, 0.28, 0.31, 0.34] (timed in 0.0s)
+[approx] measured constants dir_us=0.657 row_us_1=0.058688127223931484 row_us_4=0.0667436227224125 row_us_16=0.065161787089361 row_us_64=0.02987128033303487 cl_us=4.9377618831175205 cut_row_us_1=0.00946186287645724 cut_row_us_4=0.030090417232098966 cut_row_us_16=0.05994919900497781 cut_row_us_64=0.19039296970395733 cut_us=1.856375 grp_us=21.11 sig_us=1.18484375 rot_us=6.691 kcl_us=4.59813109298821 kcut_row_us_1=0.0031939422917719148 kcut_row_us_4=0.009472729377367416 kcut_row_us_16=0.030569965547567583 kcut_row_us_64=0.032727143214063115 rcl_us=9.947005577932229 rrow_us=0.07265128470401037 prow_us_1=0.06750157518375528 prow_us_4=0.11483408195786764 prow_us_16=0.12817651019448667 prow_us_64=0.15678809070914526 pkcl_us=7.4574998816222795 pkcut_row_us_1=0.007019519026391311 pkcut_row_us_4=0.01634646660333145 pkcut_row_us_16=0.04428722077586029 pkcut_row_us_64=0.07816595488055961 share=6.274390243902439 anc_us=0.212 seed_us=375.64799999999997 xcut_us=1.37509375 xcl_us=3.348629903835848 xcut_row_us_1=0.006611008868428862 xcut_row_us_4=0.02196874755578307 xcut_row_us_16=0.09458145471944768 xcut_row_us_64=0.36069884515391865 crow_us=0.04397005423249234: timed again: /home/user/data/p3/work/notable/compute-constants.txt was for another machine, build or index (v17; machine id 86bc6de5ee66085fd19c8d780ef28d86; cpu Intel(R) Xeon(R) Processor @ 2.30GHz; isa avx512; lib 89e7320faaa38266; n 512; rows 1929345; clusters 1389; groups 15; plan 32afee3b9dd11b5f; nusort false; vectors file /home/user/data/p3/work/notable/encoded/vectors.bin uring false priced false); saved in /home/user/data/p3/work/notable/compute-constants.txt, in 1.7s
+round 1/9
+round 2/9
+round 3/9
+round 4/9
+round 5/9
+round 6/9
+round 7/9
+round 8/9
+round 9/9
+{
+ "full": {
+  "exact:None": {
+   "image": {
+    "ms_mean": 24.9949
+   },
+   "text": {
+    "ms_mean": 61.1877
+   }
+  },
+  "threshold:0.0001": {
+   "image": {
+    "ms_mean": 14.5603
+   },
+   "text": {
+    "ms_mean": 35.8978
+   }
+  },
+  "threshold:0.01": {
+   "image": {
+    "ms_mean": 14.2987
+   },
+   "text": {
+    "ms_mean": 35.1876
+   }
+  },
+  "approx:2": {
+   "image": {
+    "ms_mean": 0.2965
+   },
+   "text": {
+    "ms_mean": 0.3569
+   }
+  },
+  "approx:4": {
+   "image": {
+    "ms_mean": 0.5077
+   },
+   "text": {
+    "ms_mean": 0.8165
+   }
+  }
+ },
+ "no-cut": {
+  "exact:None": {
+   "image": {
+    "ratio_ci95": [
+     1.0078,
+     1.0001,
+     1.0156
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     1.0066,
+     0.9941,
+     1.0198
+    ]
+   }
+  },
+  "threshold:0.0001": {
+   "image": {
+    "ratio_ci95": [
+     1.0759,
+     1.0657,
+     1.086
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.9428,
+     0.9354,
+     0.9505
+    ]
+   }
+  },
+  "threshold:0.01": {
+   "image": {
+    "ratio_ci95": [
+     1.0624,
+     1.0512,
+     1.0736
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.9663,
+     0.958,
+     0.9742
+    ]
+   }
+  },
+  "approx:2": {
+   "image": {
+    "ratio_ci95": [
+     1.0409,
+     1.0319,
+     1.0494
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     1.0588,
+     1.0492,
+     1.0685
+    ]
+   }
+  },
+  "approx:4": {
+   "image": {
+    "ratio_ci95": [
+     1.0608,
+     1.0525,
+     1.0695
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     1.0852,
+     1.0749,
+     1.095
+    ]
+   }
+  }
+ },
+ "no-range": {
+  "exact:None": {
+   "image": {
+    "ratio_ci95": [
+     1.1865,
+     1.1433,
+     1.2348
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.9973,
+     0.9814,
+     1.0132
+    ]
+   }
+  },
+  "threshold:0.0001": {
+   "image": {
+    "ratio_ci95": [
+     0.9757,
+     0.969,
+     0.982
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.9826,
+     0.9735,
+     0.9921
+    ]
+   }
+  },
+  "threshold:0.01": {
+   "image": {
+    "ratio_ci95": [
+     1.012,
+     1.0058,
+     1.0188
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.999,
+     0.9903,
+     1.0078
+    ]
+   }
+  },
+  "approx:2": {
+   "image": {
+    "ratio_ci95": [
+     1.0355,
+     1.0198,
+     1.0524
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     1.0348,
+     1.0149,
+     1.0545
+    ]
+   }
+  },
+  "approx:4": {
+   "image": {
+    "ratio_ci95": [
+     1.0031,
+     0.9908,
+     1.016
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     1.0007,
+     0.9907,
+     1.0112
+    ]
+   }
+  }
+ },
+ "none-used": {
+  "exact:None": {
+   "image": {
+    "ratio_ci95": [
+     1.1547,
+     1.1,
+     1.222
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.9906,
+     0.9786,
+     1.0027
+    ]
+   }
+  },
+  "threshold:0.0001": {
+   "image": {
+    "ratio_ci95": [
+     1.0948,
+     1.0844,
+     1.1052
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     1.0223,
+     1.0155,
+     1.0293
+    ]
+   }
+  },
+  "threshold:0.01": {
+   "image": {
+    "ratio_ci95": [
+     1.178,
+     1.1693,
+     1.1872
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.9419,
+     0.9348,
+     0.9493
+    ]
+   }
+  },
+  "approx:2": {
+   "image": {
+    "ratio_ci95": [
+     0.9873,
+     0.9746,
+     1.0003
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.9846,
+     0.9721,
+     0.9974
+    ]
+   }
+  },
+  "approx:4": {
+   "image": {
+    "ratio_ci95": [
+     0.9865,
+     0.9772,
+     0.9955
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.9962,
+     0.9839,
+     1.0092
+    ]
+   }
+  }
+ },
+ "notable": {
+  "exact:None": {
+   "image": {
+    "ratio_ci95": [
+     1.2192,
+     1.1632,
+     1.2874
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.9973,
+     0.9845,
+     1.0106
+    ]
+   }
+  },
+  "threshold:0.0001": {
+   "image": {
+    "ratio_ci95": [
+     1.0378,
+     1.0279,
+     1.0479
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.997,
+     0.9882,
+     1.005
+    ]
+   }
+  },
+  "threshold:0.01": {
+   "image": {
+    "ratio_ci95": [
+     1.0836,
+     1.0733,
+     1.0945
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.9933,
+     0.9837,
+     1.0023
+    ]
+   }
+  },
+  "approx:2": {
+   "image": {
+    "ratio_ci95": [
+     1.1276,
+     1.1123,
+     1.1438
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     1.0813,
+     1.0715,
+     1.0911
+    ]
+   }
+  },
+  "approx:4": {
+   "image": {
+    "ratio_ci95": [
+     1.079,
+     1.0693,
+     1.0888
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     1.1096,
+     1.1007,
+     1.1186
+    ]
+   }
+  }
+ },
+ "full-AA": {
+  "exact:None": {
+   "image": {
+    "ratio_ci95": [
+     0.9895,
+     0.9792,
+     0.999
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.969,
+     0.9553,
+     0.9835
+    ]
+   }
+  },
+  "threshold:0.0001": {
+   "image": {
+    "ratio_ci95": [
+     0.9945,
+     0.9839,
+     1.0057
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.9319,
+     0.9233,
+     0.9413
+    ]
+   }
+  },
+  "threshold:0.01": {
+   "image": {
+    "ratio_ci95": [
+     0.9008,
+     0.8945,
+     0.9077
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.993,
+     0.9824,
+     1.0036
+    ]
+   }
+  },
+  "approx:2": {
+   "image": {
+    "ratio_ci95": [
+     0.9257,
+     0.9119,
+     0.9396
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.9258,
+     0.9136,
+     0.9378
+    ]
+   }
+  },
+  "approx:4": {
+   "image": {
+    "ratio_ci95": [
+     0.9386,
+     0.9289,
+     0.949
+    ]
+   },
+   "text": {
+    "ratio_ci95": [
+     0.9346,
+     0.9253,
+     0.9436
+    ]
+   }
+  }
+ }
+}
