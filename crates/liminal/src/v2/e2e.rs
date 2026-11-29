@@ -3801,6 +3801,12 @@ fn the_stream_key_ignores_a_part_of_the_query_no_cluster_varies_along() {
 /// cheap or dear; a query that hands over computes no sigma. Under every model, visible set, threshold and psi.
 #[test]
 fn approximate_thresholds_read_exactly_the_clusters_whose_key_reaches_t() {
+    // against the exact centre scores: with the centres' own code (on in the fixture) a centre whose error passes its
+    // widening is decided on its estimate; `the_centre_code_keeps_threshold_and_one_price_answers` covers the code
+    opts::with_local(opts::CENTRE_CODE_OFF, thresholds_read_exactly_the_clusters)
+}
+
+fn thresholds_read_exactly_the_clusters() {
     let f = fixture();
     let ix = &f.ix;
     let sigmas_dear = adaptive::Measured { sig_us: 1e9, ..fixed_costs() };
@@ -6617,6 +6623,12 @@ fn the_cheap_opening_is_sound_and_exact() {
 /// above every zeta with certified widths it answers as the exact query; and it returns k items.
 #[test]
 fn the_one_price_stop_reads_its_cut() {
+    // against the exact centre scores: with the centres' own code (on in the fixture) a centre whose error passes its
+    // widening is decided on its estimate; `the_centre_code_keeps_threshold_and_one_price_answers` covers the code
+    opts::with_local(opts::CENTRE_CODE_OFF, one_price_reads_its_cut)
+}
+
+fn one_price_reads_its_cut() {
     let f = fixture();
     let ix = &f.ix;
     let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
@@ -6633,7 +6645,7 @@ fn the_one_price_stop_reads_its_cut() {
                 let pr = prep2(ix, q).unit();
                 let qm = Approx::centres(ix).centre_scores(ix, &pr.q32);
                 let mut p = vec![0f32; st.r];
-                let (pri, tau, _, rho, s, _) = ad.oneprice_plan(ix, &pr, &qm, 10, op.kappa, &op, &mut p, &mut [0; 2], None);
+                let (pri, tau, _, rho, s, _) = ad.oneprice_plan(ix, &pr, &mut adaptive::CentreView { qm: qm.clone(), up: None, scored: 0, cyc: 0 }, 10, op.kappa, &op, &mut p, &mut [0; 2], None);
                 let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
                 let is_pri: Vec<bool> = (0..ix.k()).map(|c| pri.iter().any(|x| x.0 == c)).collect();
                 let mut want: Vec<(f64, u32)> = (0..ix.k()).filter_map(|c| {
@@ -7178,6 +7190,62 @@ fn the_centre_code_orders_as_today_when_widened() {
         }
     }
     eprintln!("clusters scored exactly at the query's psi: {:.1} of {} a query", scored as f64 / runs.max(1) as f64, ix.k());
+}
+
+/// With the centres' own code, the approximate threshold query and the one-price stop decide as today's centre scores
+/// do when the estimates are widened past any error (`Adaptive::centre_psi` huge): the same answers and clusters read
+/// as with the code switched off, on every visible set; at the default widening the threshold query answers only items
+/// at or above t (every item at psi infinite, the exact answer), and the one-price stop k visible items.
+#[test]
+fn the_centre_code_keeps_threshold_and_one_price_answers() {
+    let f = fixture();
+    let ix = coded();
+    let mut wide = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    wide.centre_psi = Some(1e9);
+    let def = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let off = || opts::CENTRE_CODE_OFF;
+    let (mut scored, mut runs) = (0usize, 0usize);
+    for (qi, q) in f.queries.iter().enumerate() {
+        for (sname, bm) in &f.sets {
+            let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+            let t = truth(ix, q, bm.as_ref());
+            for th in thresholds(&t) {
+                let want = answer(&t, th);
+                for psi in [1.0, 2.0, 3.5, adaptive::PSI, f64::INFINITY] {
+                    let what = format!("threshold, query {qi}, set {sname}, t {th}, psi {psi}");
+                    let (a, ia) = wide.threshold(ix, q, th, vis.as_ref(), psi, Plan::default());
+                    let (b, ib) = opts::with_local(off(), || wide.threshold(ix, q, th, vis.as_ref(), psi, Plan::default()));
+                    assert_eq!(to_bitmap2(ix, &a.rows), to_bitmap2(ix, &b.rows), "{what}");
+                    assert_eq!(ia.read, ib.read, "{what}: the clusters read");
+                    let (c, ic) = def.threshold(ix, q, th, vis.as_ref(), psi, Plan::default());
+                    let got = to_bitmap2(ix, &c.rows);
+                    assert!(got.is_subset(&want), "{what}: an item below t");
+                    if psi == f64::INFINITY {
+                        assert_eq!(got, want, "{what}: not the exact answer");
+                    }
+                    if ic.path == "probe" {
+                        (scored, runs) = (scored + ic.scored, runs + 1);
+                    }
+                }
+            }
+            let nvis = t.len();
+            for m in [4usize, 16] {
+                let op = oneprice::OnePrice { m, ..Default::default() };
+                for gamma in [0.0, 1.0, 2.0, 4.0, 6.0] {
+                    let what = format!("one-price, query {qi}, set {sname}, m {m}, gamma {gamma}");
+                    let (a, ia, ha) = wide.knn_oneprice(ix, q, 10, gamma, Plan::default(), false, &op, vis.as_ref());
+                    let (b, ib, hb) = opts::with_local(off(), || wide.knn_oneprice(ix, q, 10, gamma, Plan::default(), false, &op, vis.as_ref()));
+                    assert_eq!((&a.ents, &ia.read, ha), (&b.ents, &ib.read, hb), "{what}");
+                    let (c, _, hc) = def.knn_oneprice(ix, q, 10, gamma, Plan::default(), false, &op, vis.as_ref());
+                    if !hc {
+                        assert_eq!(c.ents.len(), 10.min(nvis), "{what}: k items");
+                        assert!(c.ents.iter().all(|e| bm.as_ref().map_or(true, |b| b.contains(e.1))), "{what}: an item not visible");
+                    }
+                }
+            }
+        }
+    }
+    eprintln!("threshold queries with the code: {:.1} of {} clusters scored exactly a query", scored as f64 / runs.max(1) as f64, ix.k());
 }
 
 /// An index built with the centres' code saves it and opens it as built (its file, its options in index.json); the
