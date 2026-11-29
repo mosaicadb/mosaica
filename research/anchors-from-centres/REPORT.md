@@ -396,9 +396,8 @@ an anchor, with 95% bootstrap intervals (`results/phase3-small/timed-anchors.jso
   queries at ψ = 2–3, is where A/A is itself 2–7%.
 - **Recall is the same** on every arm, to the third decimal, and exact and threshold queries are unchanged. This is
   expected: the anchor choice changes only the bounds, never the answer.
-- **Open:** the s1024 index stores a 1,024-anchor table (2.60 GB against 2.60 GB for every centre at K = 1,389; the
-  table is small here). Past about 4,096 clusters the default keeps about 1,024 anchors, and the timing machine run at
-  9.65M has not been made with the new default.
+- **Open:** at K = 1,389 the table is a small part of the index either way (2.599 GB encoded with 1,024 anchors,
+  2.604 GB with every centre). The 9.65M run on the timing machine has not yet been made with the new default.
 
 ## Which part of the table pays, and under a sketched centre stage
 
