@@ -5,7 +5,7 @@
 
 use crate::util::*;
 use faer::linalg::solvers::DenseSolveCore;
-use faer::{Mat, Side};
+use faer::Mat;
 use rand::distributions::WeightedIndex;
 use rand::prelude::*;
 use rand_chacha::ChaCha8Rng;
@@ -352,12 +352,31 @@ fn mat(a: &[f64], n: usize) -> Mat<f64> {
 }
 
 /// Eigenvalues and eigenvectors (columns, row-major n x n) of a symmetric matrix, largest first.
+/// The singular values of `a`, computed sequentially (Par::Seq) for the reason `eigh_desc` gives.
+fn singular_values(a: &Mat<f64>) -> Result<Vec<f64>, String> {
+    use faer::linalg::svd::{svd, svd_scratch, ComputeSvdVectors};
+    let (m, n) = (a.nrows(), a.ncols());
+    let mut s = faer::diag::Diag::<f64>::zeros(m.min(n));
+    let scratch = svd_scratch::<f64>(m, n, ComputeSvdVectors::No, ComputeSvdVectors::No, faer::Par::Seq, Default::default());
+    svd(a.as_ref(), s.as_mut(), None, None, faer::Par::Seq, faer::dyn_stack::MemStack::new(&mut faer::dyn_stack::MemBuffer::new(scratch)), Default::default())
+        .map_err(|e| format!("singular values of the int8 basis: {e:?}"))?;
+    Ok(s.column_vector().iter().copied().collect())
+}
+
 fn eigh_desc(a: &[f64], n: usize) -> Result<(Vec<f64>, Vec<f64>), String> {
     if a.iter().any(|x| !x.is_finite()) {
         return Err("a covariance has a non-finite entry (non-finite vectors?)".into());
     }
-    let e = mat(a, n).self_adjoint_eigen(Side::Lower).map_err(|e| format!("symmetric eigendecomposition failed: {e:?}"))?;
-    let (s, u) = (e.S().column_vector(), e.U());
+    // sequential (Par::Seq), not faer's global parallelism, whose reductions depend on the number of threads and
+    // would make the basis differ in its last bits between thread counts; the groups' decompositions run in parallel
+    let a = mat(a, n);
+    let mut s = faer::diag::Diag::<f64>::zeros(n);
+    let mut u = Mat::<f64>::zeros(n, n);
+    let par = faer::Par::Seq;
+    let scratch = faer::linalg::evd::self_adjoint_evd_scratch::<f64>(n, faer::linalg::evd::ComputeEigenvectors::Yes, par, Default::default());
+    faer::linalg::evd::self_adjoint_evd(a.as_ref(), s.as_mut(), Some(u.as_mut()), par, faer::dyn_stack::MemStack::new(&mut faer::dyn_stack::MemBuffer::new(scratch)), Default::default())
+        .map_err(|e| format!("symmetric eigendecomposition failed: {e:?}"))?;
+    let (s, u) = (s.column_vector(), u.as_ref());
     let mut o: Vec<usize> = (0..n).collect();
     o.sort_by(|&x, &y| s[y].total_cmp(&s[x]));
     let vals = o.iter().map(|&i| s[i]).collect();
@@ -567,9 +586,11 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
         }
         w.flush().map_err(werr)?;
     }
+    log(&t, "perm.npy written".to_string());
     // each group's sums over its clusters in cluster order (groups in parallel), so the fit does not depend on the
     // thread count or on scheduling
-    let acc: Vec<(Vec<f64>, f64)> = (0..ng).into_par_iter().map(|g| {
+    let gcost: Vec<usize> = (0..ng).map(|g| (0..k).filter(|&c| grp[c] == g).map(|c| cnt[c]).sum()).collect();
+    let acc: Vec<(Vec<f64>, f64)> = crate::util::largest_first(&gcost, &|g| {
         let (mut cvg, mut r2g) = (vec![0f64; n * n], 0f64);
         for c in (0..k).filter(|&c| grp[c] == g) {
             let (r0, r1) = (cstart[c] as usize, cstart[c + 1] as usize);
@@ -586,13 +607,14 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
             unsafe { matrixmultiply::dgemm(n, r1 - r0, n, 1.0, rm.as_ptr(), 1, n as isize, rm.as_ptr(), n as isize, 1, 1.0, cvg.as_mut_ptr(), n as isize, 1) };
         }
         (cvg, r2g)
-    }).collect();
-    let gsize: Vec<f64> = (0..ng).map(|g| (0..k).filter(|&c| grp[c] == g).map(|c| cnt[c]).sum::<usize>().max(1) as f64).collect();
+    });
+    let gsize: Vec<f64> = gcost.iter().map(|&s| s.max(1) as f64).collect();
     let covs: Vec<(Vec<f64>, f64)> = acc.into_iter().enumerate().map(|(g, (mut cv, r2))| {
         cv.iter_mut().for_each(|v| *v /= gsize[g]);
         (cv, r2 / gsize[g])
     }).collect();
     let r2: Vec<f64> = covs.iter().map(|c| c.1).collect();
+    log(&t, format!("residual covariances of {ng} groups"));
 
     // rows of the fit, sampled, as unit f32
     let sample_rows = |rng: &mut ChaCha8Rng, m: usize| -> Vec<f32> {
@@ -620,6 +642,7 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
         let w = WeightedIndex::new(&cnt).map_err(|e| format!("cluster sizes {e}"))?;
         let qs = sample_rows(&mut rq, 3000);
         let mut sq = offset_cov(&qs, &mh, n, &w, &mut rq);
+        log(&t, "Sigma_Q: the corpus items' offsets".to_string());
         sigma_q_desc = match &sample {
             None => "corpus items".to_string(),
             Some(path) => {
@@ -680,7 +703,7 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
             // the coded coordinates z = V_Q8^-1 r under the build's int8 basis: their mean squares from the covariance
             let vq = int8_basis64(&v32, n);
             let vm = mat(&vq, n);
-            let sv = vm.singular_values().map_err(|e| format!("singular values of the int8 basis: {e:?}"))?;
+            let sv = singular_values(&vm)?;
             let cond = sv.iter().cloned().fold(0.0, f64::max) / sv.iter().cloned().fold(f64::INFINITY, f64::min);
             let inv = vm.partial_piv_lu().inverse();
             let invr: Vec<f64> = (0..n * n).map(|i| inv[(i / n, i % n)]).collect();
@@ -752,6 +775,7 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
         profile(&pq2, &|g| int8_basis64(&vb[g * n * n..(g + 1) * n * n], n))
     };
     let _ = pq;
+    log(&t, "profile done".to_string());
 
     let (rlv, bounds) = schedule(n0, n)?;
     // the rate design's constant (two-sided, N = 1e9); the query-time constants follow the index size (src/v2/tail.rs)

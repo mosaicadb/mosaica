@@ -25,6 +25,8 @@
 //!
 //! Each result carries a 1e-6 relative margin and is capped by the sub-Gaussian sqrt(2 ln(1/delta)).
 
+use rayon::prelude::*;
+
 /// ln of the integral of the coordinate density on [-1, 1] times exp(x s), by Simpson's rule on `m` intervals, with
 /// the density's normaliser; the density is proportional to (1 - s^2)^((d - 3) / 2).
 fn log_mgf(d: usize, x: f64, m: usize) -> f64 {
@@ -51,7 +53,7 @@ struct Psi {
 impl Psi {
     fn new(d: usize, xmax: f64, dx: f64) -> Psi {
         let n = (xmax / dx).ceil() as usize + 2;
-        Psi { dx, v: (0..n).map(|k| log_mgf(d, k as f64 * dx, 8000)).collect() }
+        Psi { dx, v: (0..n).into_par_iter().map(|k| log_mgf(d, k as f64 * dx, 8000)).collect() }
     }
     /// Linear interpolation (at least psi, which is convex).
     fn at(&self, x: f64) -> f64 {
@@ -129,14 +131,16 @@ pub fn convex_order(ds: &[usize], l1: f64) -> f64 {
     let bound = |x: f64| -> f64 {
         let f = |t: f64| ln_stoploss(dd, t) - (x - t).ln();
         let ts: Vec<f64> = (1..40).map(|i| x * i as f64 / 40.0).collect();
-        let i = (0..ts.len()).min_by(|&a, &b| f(ts[a]).partial_cmp(&f(ts[b])).unwrap()).unwrap();
+        let fs: Vec<f64> = ts.par_iter().map(|&t| f(t)).collect();
+        let i = (0..ts.len()).min_by(|&a, &b| fs[a].partial_cmp(&fs[b]).unwrap()).unwrap();
         let (mut lo, mut hi) = (if i == 0 { 0.0 } else { ts[i - 1] }, if i + 1 < ts.len() { ts[i + 1] } else { x * 0.999 });
         let gr = (5f64.sqrt() - 1.0) / 2.0;
         for _ in 0..40 {
             let (c, d) = (hi - gr * (hi - lo), lo + gr * (hi - lo));
-            if f(c) < f(d) { hi = d } else { lo = c }
+            let (fc, fd) = rayon::join(|| f(c), || f(d));
+            if fc < fd { hi = d } else { lo = c }
         }
-        f((lo + hi) / 2.0).min(f(ts[i]))
+        f((lo + hi) / 2.0).min(fs[i])
     };
     // x <= 1: U_D never exceeds 1, so P[X >= s] = 0, and every t searched stays below 1
     let (mut lo, mut hi) = (1.0 / df.sqrt(), ((2.0 * l1 / df).sqrt() * 1.2).min(1.0));
@@ -156,8 +160,8 @@ fn chernoff(ds: &[usize], l1: f64) -> f64 {
     let psis: Vec<Psi> = ds.iter().map(|&d| Psi::new(d, lmax * (d as f64 * 1.01).sqrt() + 1.0, 0.05)).collect();
     let k = 1000usize;
     let top = k + j - 1;
-    let mut best = f64::INFINITY;
-    for &lam in &lams {
+    // each lambda's bound alone (in parallel); their least, which does not depend on the order taken
+    lams.par_iter().map(|&lam| {
         let mut acc = vec![f64::NEG_INFINITY; top + 1];
         acc[0] = 0.0;
         for b in 0..j {
@@ -177,9 +181,8 @@ fn chernoff(ds: &[usize], l1: f64) -> f64 {
             acc = nx;
         }
         let v = acc[k..=top].iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-        best = best.min((l1 + v) / lam);
-    }
-    best
+        (l1 + v) / lam
+    }).reduce(|| f64::INFINITY, f64::min)
 }
 
 /// A certified worst-case constant: P[sum_j a_j U_j >= x sigma] <= exp(lnd) for every a >= 0 over blocks of
@@ -218,8 +221,9 @@ pub fn level_constant(ds: &[usize], l1: f64, certs: &[Cert]) -> (f64, Source) {
             for c in certs.iter().filter(|c| c.lnd <= -l1 + 1e-12 && covers(c)) {
                 take(c.x, Source::Certificate);
             }
-            take(convex_order(ds, l1), Source::ConvexOrder);
-            take(chernoff(ds, l1), Source::Chernoff);
+            let (co, ch) = rayon::join(|| convex_order(ds, l1), || chernoff(ds, l1));
+            take(co, Source::ConvexOrder);
+            take(ch, Source::Chernoff);
         }
     }
     best

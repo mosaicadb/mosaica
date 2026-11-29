@@ -2414,10 +2414,11 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         (g, encode_cluster(it, &groups[g], &codes, &et, &meta, &rots, mn32[c], true, None).calib.unwrap())
     }).collect();
     log(format!("calibration sample {} items from {} clusters", cals.iter().map(|c| c.1.ypool[0].len()).sum::<usize>(), calc.len()));
-    for g in 0..p.meta.g {
+    // each group's grids from its own pool (groups in parallel), set in group order
+    let cal_in: Vec<Option<CalIn>> = (0..p.meta.g).into_par_iter().map(|g| {
         let mine: Vec<&Calib> = cals.iter().filter(|x| x.0 == g).map(|x| &x.1).collect();
         if mine.is_empty() {
-            continue;
+            return None;
         }
         let pool = |f: &dyn Fn(&Calib) -> &Vec<f64>| -> Vec<f64> { mine.iter().flat_map(|c| f(c).iter().copied()).collect() };
         let kmin: [i32; NDL_MAX] = core::array::from_fn(|l| if l < meta.ndl() { quantile(&mut pool(&|c| &c.kpool[l]), 0.003).floor() as i32 } else { 0 });
@@ -2468,7 +2469,12 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
                 }
             }
         }
-        groups[g].set_calibration(CalIn { kmin, y0, ys, tq, k0, ks: ksv, kb: kbv });
+        Some(CalIn { kmin, y0, ys, tq, k0, ks: ksv, kb: kbv })
+    }).collect();
+    for (g, ci) in cal_in.into_iter().enumerate() {
+        if let Some(ci) = ci {
+            groups[g].set_calibration(ci);
+        }
     }
     log(format!("calibrated {:.1}s; anon {:.0} MB", t.s(), crate::util::anon_mb()));
     let nl = meta.nl();
@@ -2603,7 +2609,8 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
     let mut gsums = real.then(|| wrule::GroupSums::new(groups.len(), meta.ndl(), n));
     let mut done: Vec<Done> = Vec::with_capacity(k);
     for c0 in (0..k).step_by(ENCODE_BLOCK) {
-        let part: Vec<Done> = (c0..(c0 + ENCODE_BLOCK).min(k)).into_par_iter().map(&encode_one).collect();
+        let c1 = (c0 + ENCODE_BLOCK).min(k);
+        let part = largest_first(&sizes[c0..c1], &|i| encode_one(c0 + i));
         for (c, mut d) in (c0..).zip(part) {
             if let (Some(gs), Some(w), Some(u)) = (gsums.as_mut(), d.w2.as_ref(), d.usq.take()) {
                 gs.add(p.grp[c], w, &u);
@@ -2637,6 +2644,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         }
         info
     }).collect();
+    log(format!("per-cluster records {:.1}s", t.s()));
     let esc = done.iter().zip(&row0).flat_map(|(d, &r0)| d.esc.iter().map(move |&(l, slot, i, v)| ((l, slot, (r0 + i as usize) as u32), v))).collect();
     let w2sums: Option<Vec<wrule::Summed>> = done.iter_mut().map(|d| d.w2.take()).collect();
     drop(done);
@@ -2661,6 +2669,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
             Full2::Synth(sy)
         }
     };
+    log(format!("entity map and vectors.bin synced {:.1}s", t.s()));
     let ctab: Vec<Vec<kern::CTab>> = cl.par_iter().map(|c| {
         let gp = &groups[c.g];
         let wm = c.wm(gp);
@@ -2713,6 +2722,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
     }
     if let Some(d) = dir {
         store::save_rest(&ix, d);
+        log(format!("the rest saved {:.1}s", t.s()));
     }
     ix.cheap = cheap::when_on(&ix, log);
     let mut ek = [0usize; 4];

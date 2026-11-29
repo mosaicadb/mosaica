@@ -487,6 +487,24 @@ extern "C" {
     fn sched_setaffinity(pid: i32, size: usize, mask: *const u64) -> i32;
 }
 
+/// `f(i)` for every item i of `costs` (its relative cost), returned in item order, computed in parallel on the current
+/// rayon pool with the costliest items started first, so the work does not wait at its end on a large item begun
+/// last. Each result is `f`'s alone, so the order they are computed in changes nothing.
+pub fn largest_first<T: Send + Sync>(costs: &[usize], f: &(dyn Fn(usize) -> T + Sync)) -> Vec<T> {
+    let mut order: Vec<usize> = (0..costs.len()).collect();
+    order.sort_by_key(|&i| (std::cmp::Reverse(costs[i]), i));
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let slots: Vec<std::sync::OnceLock<T>> = order.iter().map(|_| std::sync::OnceLock::new()).collect();
+    // one worker per thread of the pool, each taking the next item in that order
+    rayon::broadcast(|_| loop {
+        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let Some(&item) = order.get(i) else { break };
+        // each item is taken once, so its slot is set once
+        let _ = slots[item].set(f(item));
+    });
+    slots.into_iter().map(|s| s.into_inner().expect("every item computed")).collect()
+}
+
 /// Pin the calling thread to one logical CPU.
 pub fn pin(cpu: usize) {
     let mut mask = [0u64; 16];
@@ -693,5 +711,25 @@ mod dot64_tests {
                 assert_eq!(dot64_32(&a, &long).to_bits(), reference(&a, &b).to_bits(), "n {n}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod largest_first_tests {
+    /// Results come back in item order whatever the costs' order and the threads, each item computed once.
+    #[test]
+    fn largest_first_keeps_item_order() {
+        let costs = [3usize, 0, 9, 9, 1, 7, 2, 0, 5];
+        for threads in [1, 3, 8] {
+            let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+            let calls = std::sync::atomic::AtomicUsize::new(0);
+            let out = pool.install(|| super::largest_first(&costs, &|i| {
+                calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                (i, costs[i] * 10)
+            }));
+            assert_eq!(out, (0..costs.len()).map(|i| (i, costs[i] * 10)).collect::<Vec<_>>(), "{threads} threads");
+            assert_eq!(calls.into_inner(), costs.len());
+        }
+        assert!(super::largest_first::<usize>(&[], &|i| i).is_empty());
     }
 }

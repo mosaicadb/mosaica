@@ -572,11 +572,10 @@ pub fn partition(vectors: &str, out: &str, o: &PartitionOptions, log: &mut dyn F
     };
     let mut files: Vec<(Out, Out)> = (0..nc).map(|c| Ok((Out::create(f(&format!("cell{c}.f16")))?, Out::create(f(&format!("cell{c}.ids")))?))).collect::<Result<_, String>>()?;
     let mut rows = vec![0usize; nc];
-    let mut u16s = vec![0u16; CHUNK * n];
-    let mut cell = vec![0u32; CHUNK];
-    for i0 in (0..nn).step_by(CHUNK) {
-        let m = CHUNK.min(nn - i0);
-        let bad: Option<usize> = u16s[..m * n].par_chunks_mut(BR * n).zip(cell[..m].par_chunks_mut(BR)).enumerate().filter_map(|(b, (h, cl))| {
+    // a chunk's rows made unit (f16) and given their cell, in parallel over fixed blocks of BR rows; the first row
+    // that is not finite, if any
+    let convert = |i0: usize, m: usize, u16s: &mut [u16], cell: &mut [u32]| -> Option<usize> {
+        u16s[..m * n].par_chunks_mut(BR * n).zip(cell[..m].par_chunks_mut(BR)).enumerate().filter_map(|(b, (h, cl))| {
             let r = cl.len();
             let mut u = vec![0f32; r * n];
             for (j, uj) in u.chunks_mut(n).enumerate() {
@@ -589,10 +588,10 @@ pub fn partition(vectors: &str, out: &str, o: &PartitionOptions, log: &mut dyn F
                 block_nearest(&u, n, &coarse, cl, &mut vec![0f32; r]);
             }
             None
-        }).min();
-        if let Some(i) = bad {
-            return Err(format!("{vectors}: row {i} is not finite"));
-        }
+        }).min()
+    };
+    // a converted chunk appended to its cells' files, rows in order
+    let write = |i0: usize, m: usize, u16s: &[u16], cell: &[u32], files: &mut [(Out, Out)], rows: &mut [usize]| -> Result<(), String> {
         if nc == 1 {
             let ids: Vec<u64> = (i0 as u64..(i0 + m) as u64).collect();
             files[0].0.put(bytes(&u16s[..m * n]))?;
@@ -606,8 +605,30 @@ pub fn partition(vectors: &str, out: &str, o: &PartitionOptions, log: &mut dyn F
                 rows[c] += 1;
             }
         }
+        Ok(())
+    };
+    // two buffers: each chunk is converted while the one before it is written (the files get the same bytes in the
+    // same order as converting and writing in turn)
+    let mut cur = (vec![0u16; CHUNK * n], vec![0u32; CHUNK]);
+    let mut prev = (vec![0u16; CHUNK * n], vec![0u32; CHUNK]);
+    let mut pending: Option<(usize, usize)> = None;
+    for i0 in (0..nn).step_by(CHUNK) {
+        let m = CHUNK.min(nn - i0);
+        let (bad, wrote) = rayon::join(
+            || convert(i0, m, &mut cur.0, &mut cur.1),
+            || pending.map_or(Ok(()), |(p0, pm)| write(p0, pm, &prev.0, &prev.1, &mut files, &mut rows)),
+        );
+        wrote?;
+        if let Some(i) = bad {
+            return Err(format!("{vectors}: row {i} is not finite"));
+        }
+        std::mem::swap(&mut cur, &mut prev);
+        pending = Some((i0, m));
     }
-    drop((u16s, cell));
+    if let Some((p0, pm)) = pending {
+        write(p0, pm, &prev.0, &prev.1, &mut files, &mut rows)?;
+    }
+    drop((cur, prev));
     for (fv, fi) in files {
         fv.finish()?;
         fi.finish()?;
@@ -627,10 +648,9 @@ pub fn partition(vectors: &str, out: &str, o: &PartitionOptions, log: &mut dyn F
         sidx.sort_unstable();
         let cm = map(&f(&format!("cell{c}.f16")))?;
         let all = words::<u16>(&cm);
+        // one cell's sample at a time (the k-means is parallel inside), gathered in parallel
         let mut s = vec![0u16; m * n];
-        for (d, &i) in s.chunks_mut(n).zip(&sidx) {
-            d.copy_from_slice(&all[i * n..(i + 1) * n]);
-        }
+        s.par_chunks_mut(n).zip(&sidx).for_each(|(d, &i)| d.copy_from_slice(&all[i * n..(i + 1) * n]));
         let kk = kc[c].min(m);
         cent.extend(kmeans(&F16Rows(&s, n), n, kk, o.seed.wrapping_add(1).wrapping_add(c as u64), o.niter));
         ccell.extend(std::iter::repeat(c as u32).take(kk));
@@ -818,13 +838,15 @@ mod tests {
     #[test]
     fn the_same_partition_at_any_thread_count() {
         let tmp = TmpDir::new("part-threads");
-        let (x, _) = mixture(3000, 40, 60, 1.5, 1);
+        // more rows than a chunk (CHUNK), so pass 1 converts one chunk while it writes the one before
+        let m = 2 * CHUNK + 3000;
+        let (x, _) = mixture(m, 40, 60, 1.5, 1);
         let v = tmp.join("v.npy");
         save_f32(&v, &x, 40);
-        let o = PartitionOptions { cells: 3, cross: 2, per_cluster: PerCluster::Items(100), seed: 9, ..Default::default() };
+        let o = PartitionOptions { cells: 3, cross: 2, per_cluster: PerCluster::Items(1000), seed: 9, ..Default::default() };
         let a = run(1, &v, &tmp.join("a"), &o);
         let b = run(4, &v, &tmp.join("b"), &o);
-        assert!(a.moved > 0 && a.cells == 3 && a.k == 30, "{a:?}");
+        assert!(a.moved > 0 && a.cells == 3 && a.k.abs_diff(m.div_ceil(1000)) <= 3, "{a:?}");
         assert_eq!((a.moved, a.objective.to_bits(), &a.sizes), (b.moved, b.objective.to_bits(), &b.sizes));
         let (fa, fb) = (files_of(&tmp.join("a")), files_of(&tmp.join("b")));
         assert!(fa.iter().any(|(n, _)| n.contains(".in.")), "{:?}", fa.iter().map(|f| &f.0).collect::<Vec<_>>());
