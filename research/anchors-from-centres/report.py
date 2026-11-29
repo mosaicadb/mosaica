@@ -92,8 +92,37 @@ def scaling_table(F):
     print()
 
 
+def ladder_table():
+    print("## Phase 2b: the per-row ladder (LAION image queries; ladder.py)\n")
+    print("| N | fit seed | K | arm | first-pass rows undecided, k = 10 / 100 | ladder coordinates per row, k = 10 / 100 | "
+          "saved vs no table, k = 10 / 100 |")
+    print("|---|---|---|---|---|---|---|")
+    cen = []
+    for fd in sorted(glob.glob(os.path.join(C.DATA, "laion", "fit_*", "ladder.json")), key=lambda p: json.load(open(p))["N"]):
+        d = json.load(open(fd))
+        seed = d["meta"]["seed"]
+        k = d["kinds"]["image"]
+        for arm, v in k["arms"].items():
+            f = lambda x, r: " / ".join(f"{y:.{r}f}" for y in x)  # noqa: E731
+            print(f"| {d['N']:,} | {seed} | {d['K']:,} | {arm} | {f(v['undecided'], 3)} | {f(v['coords_per_row'], 2)} | "
+                  f"{f([100 * y for y in v['coords_vs_none']], 1)}% |")
+        for arm, v in k.get("centres_in_blocks", {}).items():
+            cen.append((d["N"], seed, arm, v))
+        print(f"| | | | violations | first pass {sum(d['violations']['first'].values())}, ladder {d['violations']['ladder']} "
+              f"of {d['violations']['ladder_checks']:,}, centres {d['violations']['centres']} | | |")
+    print("\n### Centres read in blocks: the share of K n centre coordinates the first pass needs to decide as exact centres "
+          "do (k = 10 / 100)\n")
+    print("| N | fit seed | arm | share of the exact centre reads | clusters needing the exact centre |")
+    print("|---|---|---|---|---|")
+    for N, seed, arm, v in cen:
+        print(f"| {N:,} | {seed} | {arm} | {' / '.join(f'{x:.3f}' for x in v['share_of_exact'])} | "
+              f"{' / '.join(f'{x:.3f}' for x in v['clusters_needing_exact'])} |")
+    print()
+
+
 if __name__ == "__main__":
     F = fits()
     covering_tables(F)
     counted_tables(F)
     scaling_table(F)
+    ladder_table()

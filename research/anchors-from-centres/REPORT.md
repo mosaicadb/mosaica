@@ -5,8 +5,13 @@ Run 28–29 November 2026, to `PLAN.md` beside this file. Phases 0 to 2 are coun
 prints. `results/<dataset>/<fit>/` holds the runs' `covering.json`, `counted.json` and `meta.json`. `run.sh` reproduces
 everything.
 
-> **Outcome: the table keeps its place for in-distribution queries, and with every centre as an anchor its value grows
-> with N.**
+> **Outcome: the table decides many first-pass rows but saves little per-row work. Phase 3 (timed) decides whether
+> it stays.**
+>
+> - **Phase 2b:** with every centre as an anchor at 9.65M, the table decides 26% of the rows the centre bound leaves,
+>   but those rows would have cost the per-row ladder little. It saves 2.5% of the coordinates the ladder reads at
+>   k = 10 (2.1% at k = 100). 1,024 snapped centres save 1.4%. The saving has stopped growing: 2.1%, 2.5%, 2.5% at
+>   1.93M, 4.82M, 9.65M.
 >
 > - **At about 1M rows,** all centres as anchors remove 15% of the rows that the centre bound alone leaves undecided
 >   at k = 10, on both high-dimensional in-distribution sets (arxiv 14.6%, LAION image 15.2%).
@@ -20,7 +25,8 @@ everything.
 >   holds), so value against θ is not fixed across N (P2 does not hold as stated).
 > - **Storage.** An 8-bit table keeps 95–97% of the value.
 >
-> All of this counts first-pass undecided rows, not time. Whether the rows turn into time is phase 3's question.
+> Phases 0 to 2b are counted, not timed. Phase 3, the library timed with and without the table on the timing machine,
+> is built (`--no-table`, the `anchors-10m` suite, `phase3.sh`) and not yet run.
 
 ## What was counted
 
@@ -232,6 +238,52 @@ Value at k = 10:
     clusters getting more rows. The plan's separate fixed-S arm at 4.82M and 9.65M was not run.
   - **P2 does not hold as stated.** Value against θ drifts with N: upward while K grows at fixed S, then flat.
 
+## Phase 2b: does the first pass's saving reach the per-row read?
+
+**Method** (`ladder.py`; tables in `results/tables.md`, "Phase 2b").
+- Every row the first pass leaves goes to the per-row ladder of `research/sublinear/ladder.py`:
+  - exact local PCA coordinates of its residual from the cluster mean, in dyadic blocks (1, 1, 2, 4, …, 256);
+  - 12 bases, one per group of clusters;
+  - the unread blocks bounded by block norms, the better of two values of α.
+- A row's cost is the coordinates it reads before it is decided. Coordinates stand in for the library's coded bytes.
+- Arms, on the LAION fits at 1.93M, 4.82M and 9.65M with 200 image queries, at k = 10 and 100:
+  - no table;
+  - 1,024 snapped centres;
+  - every centre;
+  - every centre with the query in int8 (one scale), so each q·m̂ is known only to within ‖q − q₈‖ and every bound takes
+    its worst case over that interval.
+- Also, for 50 queries a size: the centres read in blocks of a global PCA basis of the centre directions. For each
+  cluster, the level at which every one of its rows gets the decision the exact centre gives.
+- Every bound was checked against the exact score: no violations (36 billion ladder checks).
+
+**Results** (seed 1 of the fit; seed 2 at 9.65M below):
+
+| N | rows the table decides (every centre), k = 10 | ladder coordinates saved, every centre, k = 10 / 100 | 1,024 snapped centres | every centre, int8 query |
+|---|---|---|---|---|
+| 1.93M | 21% | 2.1% / 1.5% | 1.7% / 1.2% | 1.1% / 0.8% |
+| 4.82M | 24% | 2.5% / 2.0% | 1.7% / 1.4% | 1.3% / 1.1% |
+| 9.65M | 26% | 2.5% / 2.1% | 1.4% / 1.2% | 1.3% / 1.1% |
+
+- **The rows the table decides are cheap ones.** A row the table decides is one whose bound sits far enough from the
+  threshold that the ladder's first block or two would have decided it too. At 9.65M (k = 10) the rows the first pass
+  leaves without the table read 23.5 coordinates each on average (of 512). The rows the table decides would have
+  read 2.3 each: 0.46 coordinates per corpus row saved, over the 20% of rows it decides. So a quarter of the first
+  pass's rows becomes 2.5% of the per-row work.
+- **The saving is flat in N** from 4.82M, at every arm. It does not repeat phase 2's growth.
+- **An int8 query halves it.** The interval on q·m̂ widens the table's bound more than the centre's.
+- **Coarse centres help less as N grows,** and less still with the table. To keep the first pass's decisions exact,
+  reading centres in blocks needs, at k = 10:
+  - without the table: 42%, 53% and 61% of the exact centre reads at 1.93M, 4.82M and 9.65M;
+  - with every centre as an anchor: 51%, 58% and 64%.
+
+  About as many clusters need their exact centre. A cascade over the centres would save at most a third of the
+  centre reads at 9.65M, and the table makes that less.
+- **This is a proxy.** The library reads coded bytes at deterministic and randomised levels, not exact coordinates,
+  and pays a per-cluster setup the ladder model does not. Its first levels may decide rows less cheaply than exact
+  coordinates do, which would make the table worth more than 2.5%. Phase 3 measures that directly.
+
+SEED2_PLACEHOLDER
+
 ## Storage and cost at scale
 
 - **Storage at 8 bits.** With the 8-bit table and f32 p̂·m̂ (6·A·K bytes) and K = √N:
@@ -279,23 +331,21 @@ Value at k = 10:
 - This holds while the query computes q·m for every cluster. Once the visit order pre-filters the cluster space
   (`research/visit-order/PLAN.md`), the anchor's q·m̂ is still free whenever its cluster passes the filter.
 
-**Next: phase 2b, the counted per-row ladder.**
-- The question is whether the rows the table decides are rows the per-row read would otherwise pay for.
-- Extend `counted.py` with the block ladder of `research/sublinear/ladder.py`: exact local PCA coordinates in dyadic
-  blocks, the remainder bounded block by block.
-- For each row the first pass leaves, record the level at which it is decided, with no table, with 1,024 snapped
-  centres and with every centre.
-- The measure is coordinates (or bytes) read per query. A row the table decides that the ladder's first block would
-  have decided anyway saves almost nothing.
-- Run it on the LAION fits at 1.93M, 4.82M and 9.65M, with 200 queries at 9.65M (100 today) and a second seed there.
-  That also settles whether the levelling at A ≤ 256 is real.
-- Offline and counted, like phases 0–2, so a few hours on this machine.
+**Phase 2b is done** (above): about 2.5% of per-row coordinates at 9.65M.
 
-**Then: phase 3, timed in the library,** narrowed by 2b.
-- Arms: no table (T4, which needs a build switch that leaves the table out, as `norand` did for the randomised
-  levels), 1,024 snapped centres, and every centre.
-- Both centre arms should rank the anchor from `qms`.
-- Run only if 2b shows a saving in rows read that could exceed the machine's 1–2% noise.
+**Next: phase 3, timed in the library,** narrowed by 2b. Built and ready to run on the timing machine:
+- `BuildOptions::no_table` (CLI `--no-table`, `pyliminal.Index(..., no_table=True)`): no anchors and no table, every
+  cluster cut from the centre's bound alone. Tested: answers equal brute force on every visible set and plan.
+- The bench suite `anchors-10m`: three arms on one fit (every centre, 1,024 k-means anchors, no table), laion-p10-10m,
+  100 text and 100 image queries, exact k-NN, threshold and approximate k-NN.
+- `phase3.sh DATA CORE BUILD_CORES SEEDS` fits each seed, runs the suite and files the results in `results/phase3/`.
+- Phase 2b predicts the arms within the machine's noise of each other.
+- The 1,024-anchor arm uses k-means anchors (the library's `--anchors`), not snapped ones: phase 2b puts both within
+  about a point of per-row work, and snapping matters only for ranking cost, which ranking from `qms` would remove.
+
+**If phase 3 finds the arms within noise,** drop the table: it saves 16·A·K bytes (about 154 MB at 9.65M with every
+centre), the build's product of every row with every anchor, and the anchor search, and the theory's §1.7 keeps
+Lemma 1.7.2 (ii) as an option, not the default.
 
 **If the saving is real, make the centres the anchors by default:**
 - every centre, or the largest snapped subset storage allows;
