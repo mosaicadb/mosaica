@@ -7002,3 +7002,83 @@ fn item7_timing_arms_keep_the_answers() {
     }
     assert!(index_reads > 0, "no cluster took the index path");
 }
+
+/// Clusters of more than 65,536 rows (an early prototype kept positions inside a cluster in 16 bits; nothing here may):
+/// two blobs of 82,000 and 58,000 rows at 64 dimensions, made by `create` with 70,000 rows a cluster, so that one
+/// cluster holds about 82,000. Built in memory, opened as saved (with the cheap opening's switch on and off) and opened
+/// with every part held, the index answers exact k-NN and thresholds as brute force does on every plan, unfiltered and
+/// under a random and a contiguous visible set; approximate k-NN over every cluster is exact up to f32, and the
+/// adaptive one returns k visible items.
+#[test]
+fn clusters_past_65536_rows_answer_exactly() {
+    use super::opts::{with_local, CHEAP_OPEN};
+    let tmp = tmp_dir("bigcl");
+    let (n0, big, small) = (64usize, 82_000usize, 58_000usize);
+    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(65536);
+    let x: Vec<f32> = (0..big + small).flat_map(|i| {
+        let centre = if i < big { 0 } else { 1 };
+        (0..n0).map(|c| if c == centre { 1.0 } else { 0.0 } + 0.4 * (rng.gen::<f32>() - 0.5)).collect::<Vec<f32>>()
+    }).collect();
+    let vectors = tmp.join("v.npy");
+    let bytes = unsafe { std::slice::from_raw_parts(x.as_ptr() as *const u8, std::mem::size_of_val(&x[..])) };
+    crate::util::write_npy(vectors.to_str().unwrap(), "<f4", &[big + small, n0], bytes);
+    let dir = tmp.join("index");
+    let dir = dir.to_str().unwrap();
+    let o = BuildOptions { per_cluster: PerCluster::Items(70_000), cert_time: 0.0, csg_plain: true, ..BuildOptions::default() };
+    let (_, made) = create(vectors.to_str().unwrap(), dir, &o, &mut |_| {}).unwrap();
+    let largest = made.cl.iter().map(|c| c.r1 - c.r0).max().unwrap();
+    assert!(largest > 65_536, "the largest cluster has {largest} rows");
+    let (_, cheap) = with_local(CHEAP_OPEN, || open(dir, &OpenOptions::default(), &mut |_| {})).unwrap();
+    assert!(cheap.cheap.is_some());
+    let (_, held) = open(dir, &OpenOptions { hold: StoredPart::ALL.to_vec(), ..OpenOptions::default() }, &mut |_| {}).unwrap();
+    let unit = |v: Vec<f32>| {
+        let s = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+        v.into_iter().map(|x| x / s).collect::<Vec<f32>>()
+    };
+    let n = made.n();
+    let mut queries: Vec<Vec<f32>> = [5usize, 70_001, 139_999].iter().map(|&row| {
+        let v: Vec<f32> = made.full_row_f16(row).iter().map(|&h| crate::util::f16_to_f32(h)).collect();
+        unit(v.iter().map(|&a| a + 0.02 * (rng.gen::<f32>() - 0.5)).collect())
+    }).collect();
+    queries.push(unit((0..n).map(|_| rng.gen::<f32>() - 0.5).collect()));
+    let nent = made.nent as u32;
+    let random: RoaringBitmap = (0..nent).filter(|_| rng.gen::<f64>() < 0.25).collect();
+    let span: RoaringBitmap = (60_000..130_000u32).collect();
+    let sets = [("all", None), ("random 25%", Some(random)), ("entities 60,000..130,000", Some(span))];
+    let some_plans = [("default", Plan::default()), ("index path", Plan { mode: PlanMode::Index, ..Plan::default() }),
+                      ("float path, index path", Plan { mode: PlanMode::Index, int_det: false, gtab: false, repack: false, ..Plan::default() })];
+    for (iname, ix, mask) in [("built", &made, 0), ("opened, cheap", &cheap, CHEAP_OPEN), ("opened, held", &held, 0)] {
+        with_local(mask, || {
+            let ap = Approx::spread(ix);
+            let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+            for (qi, q) in queries.iter().enumerate() {
+                let pr = prep2(ix, q);
+                let e = 2.0 * full_err2(ix, &pr);
+                for (sname, bm) in &sets {
+                    let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+                    let t = truth(ix, q, bm.as_ref());
+                    let what = |s: &str| format!("{iname}, {s}, set {sname}, query {qi}");
+                    for th in thresholds(&t) {
+                        let want = answer(&t, th);
+                        for (pname, plan) in some_plans {
+                            let r = threshold2(ix, &pr, th, &Opts2 { vis: vis.as_ref(), verify: false, want_iv: false, plan });
+                            assert_eq!(to_bitmap2(ix, &r.rows), want, "{}, t {th}", what(pname));
+                        }
+                    }
+                    for k in [10, 100] {
+                        for (pname, plan) in some_plans {
+                            let out = knn2(ix, q, k, vis.as_ref(), plan);
+                            assert_eq!(sub_values(ix, &out.ents, q), top_values(&t, k), "{}, k {k}", what(pname));
+                        }
+                        let out = knn2_fast(ix, &ap, q, k, vis.as_ref(), ix.k(), None, Plan::default());
+                        assert!(out.ents.len() == k && sub_values(ix, &out.ents, q).iter().all(|&v| v >= t[k - 1].0 - e), "{}, k {k}", what("approximate over every cluster"));
+                        let (a, _) = ad.knn(ix, q, k, vis.as_ref(), adaptive::PSI, Plan::default());
+                        assert!(a.ents.len() == k && a.ents.iter().all(|x| bm.as_ref().map_or(true, |b| b.contains(x.1))), "{}, k {k}", what("adaptive"));
+                    }
+                }
+            }
+        });
+    }
+    drop((made, cheap, held));
+    std::fs::remove_dir_all(&tmp).unwrap();
+}
