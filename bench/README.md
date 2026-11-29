@@ -329,11 +329,16 @@ budget. The disk systems take it as the parameter `budget_gb` and size the part 
 (default 0.3 GB) for the runner and the driver: DiskANN its PQ codes (up to d bytes a vector), NemoANN its PQ codes
 after its neighbour store, labels, navigation graph and row maps (up to min(d, 256) bytes), Qdrant its quantisation
 (int8 where N x d bytes fit, else binary); a budget below a system's floor is "does not fit" at the build. The budget
-sizes the build, so each tier is a build of its own; DiskANN's and NemoANN's PQ codes can be rebuilt without the graph
-(`diskann_bench pq`, `nemoann_bench pq`). The cap the run sets is still `--cap`, a fraction of N x d x 4 bytes. NemoANN
-and Qdrant hold their parts in anonymous memory (NemoANN's PQ codes, neighbour store and labels; Qdrant's quantised
-vectors) and read the rest with O_DIRECT (NemoANN) or through the page cache (Qdrant's mapped vectors and graph), so
-under a cap Qdrant's reads compete for the page cache as liminal's do, and NemoANN's, like DiskANN's, do not.
+sizes the build, so each tier is a build of its own, but DiskANN and NemoANN keep their graph: a kept index (the cap
+axis keeps its build; elsewhere `--keep-work`) of the same corpus and graph parameters is reused, and only its PQ codes
+are rewritten for another size (`diskann_bench pq`, `nemoann_bench pq`; on glove-100, 34 to 93 s against DiskANN's
+276 s build, and 12 to 38 s against NemoANN's 908 s). Qdrant rebuilds. The cap the run sets is still `--cap`, a
+fraction of N x d x 4 bytes. NemoANN and Qdrant hold their parts in anonymous memory (NemoANN its PQ codes, neighbour
+store, labels and navigation graph; Qdrant its quantised vectors among about 270 MiB on glove-100, where the int8
+codes are 113 MiB) and read the rest with O_DIRECT (NemoANN) or through the page cache (Qdrant's mapped vectors and
+graph), so under a cap Qdrant's reads compete for the page cache as liminal's do, and NemoANN's, like DiskANN's, do
+not. Qdrant's allocator gives back what opening the collection used only over some seconds (on glove-100, 404 MiB
+anonymous at once, 271 MiB 20 s later), so its adapter waits for that to settle before the cap is set.
 
 `disk-test` is a smoke suite for these four systems on two small prepared sets (glove-100-angular, yahoo-minilm-384),
 approximate k-NN unfiltered and under random 1% and 25% visible sets, uncapped and capped at all and a quarter of

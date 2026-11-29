@@ -40,26 +40,40 @@ class DiskANN(System):
         os.makedirs(self.work, exist_ok=True)
         N, d = self.prep.N, self.prep.d
         binf = os.path.join(self.work, "corpus32.bin")
-        # the build needs the f32 corpus file, the graph build's own copy of it, and the index (a node per 4 KiB sector
-        # or less): refuse up front rather than fill the disk
-        R = self.params.get("R", 64)
-        node = d * 4 + 4 * (R + 1)
-        need = 2 * N * d * 4 + N * (4096 if node > 2048 else node) * 1.05
-        free = shutil.disk_usage(self.work).free + (os.path.getsize(binf) if os.path.exists(binf) else 0)
-        if need > free:
-            raise Unavailable(f"does not fit on disk: the build needs about {need / 1e9:.1f} GB, {free / 1e9:.1f} GB free")
+        pq_bytes, pq_gb = self.pq_size()
+        R, L = self.params.get("R", 64), self.params.get("L", 100)
+        # a graph kept from an earlier build (--keep-work, or the cap axis's build) of the same corpus, R and L is
+        # reused when the PQ size is given (pq_bytes or budget_gb): as it is for the same size, and for another (a
+        # memory tier's) after rewriting the PQ codes alone (diskann_bench pq: minutes, where the graph takes hours
+        # at scale)
+        graph = dict(N=N, d=d, R=R, L=L)
+        bj = os.path.join(self.work, "build.json")
+        old = json.load(open(bj)) if os.path.exists(bj) else {}
+        same_graph = bool(pq_bytes) and old.get("graph") == graph and os.path.exists(self.prefix() + "_disk.index")
+        if same_graph and old.get("pq_bytes") == pq_bytes:
+            return dict(old, reused=True)
+        if not same_graph:
+            # the build needs the f32 corpus file, the graph build's own copy of it, and the index (a node per 4 KiB
+            # sector or less): refuse up front rather than fill the disk
+            node = d * 4 + 4 * (R + 1)
+            need = 2 * N * d * 4 + N * (4096 if node > 2048 else node) * 1.05
+            free = shutil.disk_usage(self.work).free + (os.path.getsize(binf) if os.path.exists(binf) else 0)
+            if need > free:
+                raise Unavailable(f"does not fit on disk: the build needs about {need / 1e9:.1f} GB, "
+                                  f"{free / 1e9:.1f} GB free")
         # a corpus file already in place is used as it is: written ahead, it lets corpus32.npy go before a build that
         # needs the disk (about 2 + 2 + 4 GB at a million 512-d vectors: this file, the graph build's copy, the index)
         write_f32_bin(self.prep, binf)
-        pq_bytes, pq_gb = self.pq_size()
-        R, L = self.params.get("R", 64), self.params.get("L", 100)
-        cmd = [b, "build", binf, self.prefix(), str(R), str(L), f"{pq_gb:.6f}", str(self.params.get("build_ram_gb", 4)),
-               str(threads)] + ([str(pq_bytes)] if pq_bytes else [])
+        if same_graph:
+            cmd = [b, "pq", binf, self.prefix(), str(pq_bytes)]
+        else:
+            cmd = [b, "build", binf, self.prefix(), str(R), str(L), f"{pq_gb:.6f}",
+                   str(self.params.get("build_ram_gb", 4)), str(threads)] + ([str(pq_bytes)] if pq_bytes else [])
         r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         os.remove(binf)
         if r.returncode:
-            raise Unavailable(f"diskann_bench build failed ({r.returncode}): {r.stderr[-2000:]}")
-        info = dict(R=R, L=L, pq_bytes=pq_bytes or None, pq_ram_gb=round(pq_gb, 4),
+            raise Unavailable(f"diskann_bench {cmd[1]} failed ({r.returncode}): {r.stderr[-2000:]}")
+        info = dict(R=R, L=L, graph=graph, pq_bytes=pq_bytes or None, pq_ram_gb=round(pq_gb, 4), pq_only=same_graph,
                     **{k: self.params[k] for k in ("pq_fraction", "budget_gb", "reserve_gb") if k in self.params})
         with open(os.path.join(self.work, "build.json"), "w") as f:
             json.dump(info, f)

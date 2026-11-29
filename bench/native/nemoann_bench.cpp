@@ -105,7 +105,10 @@ int main(int argc, char** argv) {
     if (cmd == "pq" && argc == 5) {
         // PQ codes alone (PREFIX_pq_pivots.bin, PREFIX_pq_compressed.bin) at BYTES a vector, for a graph built
         // elsewhere (DiskANN's, or another budget's): the library's own PQ build, as build_disk_index runs it
-        pipeann::get_nbr_handler<float>(pipeann::Metric::L2, "pq")->build(argv[2], argv[3], std::atoi(argv[4]));
+        std::string prefix = argv[2];
+        std::remove((prefix + "_pq_pivots.bin").c_str());  // the codes are rewritten whole, never reused
+        std::remove((prefix + "_pq_compressed.bin").c_str());
+        pipeann::get_nbr_handler<float>(pipeann::Metric::L2, "pq")->build(prefix, argv[3], std::atoi(argv[4]));
         return 0;
     }
     if (cmd == "nbrstore" && argc == 4) {

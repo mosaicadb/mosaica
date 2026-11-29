@@ -262,8 +262,18 @@ class Qdrant(System):
         self.qi = 0
         self.approx(np.asarray(self.prep.queries()[0], dtype=np.float32), 1, dict(ef=16))
         self.own_ms = None
-        info.update(server_rss_kb=_status_kb(self.srv.pid, "VmRSS"), server_anon_kb=_status_kb(self.srv.pid, "RssAnon"),
-                    server_file_kb=_status_kb(self.srv.pid, "RssFile"))
+        # the server's allocator returns what opening the collection used over some seconds (measured on glove-100:
+        # 404 MiB anonymous at once, 271 MiB 20 s later, in steps up to 5 s apart): wait until it holds steady (no
+        # drop of 1% in 10 s, jemalloc's decay time; at most params settle_s, 90), so that a cap is set against what it
+        # holds, not what it held while loading
+        t0, last, since = time.time(), _status_kb(self.srv.pid, "RssAnon"), time.time()
+        while time.time() - t0 < self.params.get("settle_s", 90) and time.time() - since < 10:
+            time.sleep(0.5)
+            now = _status_kb(self.srv.pid, "RssAnon")
+            if now < last * 0.99:
+                last, since = now, time.time()
+        info.update(settle_s=round(time.time() - t0, 1), server_rss_kb=_status_kb(self.srv.pid, "VmRSS"),
+                    server_anon_kb=_status_kb(self.srv.pid, "RssAnon"), server_file_kb=_status_kb(self.srv.pid, "RssFile"))
         return info
 
     def single_thread(self):

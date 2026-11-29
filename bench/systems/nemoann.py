@@ -112,10 +112,21 @@ class NemoANN(System):
         tag = dict(N=N, d=d, R=R, L=L, pq_bytes=pq, R_max=p.get("R_max", 32), index_from=p.get("index_from"),
                    nav=[p.get("nav_sample", 0.01), p.get("nav_R", 32), p.get("nav_L", 64)], labels=labels)
         bj = os.path.join(self.work, "build.json")
-        if os.path.exists(bj) and json.load(open(bj)).get("tag") == tag:
-            return dict(json.load(open(bj)), reused=True)
+        old = json.load(open(bj)) if os.path.exists(bj) else {}
+        if old.get("tag") == tag:
+            return dict(old, reused=True)
         info = dict(pq_bytes=pq, R_max=p.get("R_max", 32), labels=labels, label_entries=nnz, tag=tag,
                     **{k: p[k] for k in ("budget_gb", "reserve_gb") if k in p})
+        # the same index with another PQ size (a memory tier's): the PQ codes alone are rewritten
+        if {k: v for k, v in old.get("tag", {}).items() if k != "pq_bytes"} == \
+                {k: v for k, v in tag.items() if k != "pq_bytes"}:
+            write_f32_bin(self.prep, binf)
+            self._run([self._tool("nemoann_bench"), "pq", self.prefix(), binf, str(pq)], "PQ build")
+            os.remove(binf)
+            info.update({k: old[k] for k in ("R", "L", "index_from") if k in old}, pq_only=True)
+            with open(bj, "w") as f:
+                json.dump(info, f)
+            return info
         if p.get("index_from") == "diskann":
             src = os.path.join(os.path.dirname(self.work), "diskann")
             dj = os.path.join(src, "build.json")

@@ -91,6 +91,9 @@ int main(int argc, char** argv) {
         diskann::get_bin_metadata(argv[2], n, d);
         double p_val = (double)MAX_PQ_TRAINING_SET_SIZE / (double)n;
         std::string prefix = argv[3];
+        // DiskANN keeps a pivots file it finds (of any chunk count) and then fails on the codes: start afresh
+        std::remove((prefix + "_pq_pivots.bin").c_str());
+        std::remove((prefix + "_pq_compressed.bin").c_str());
         diskann::generate_quantized_data<float>(argv[2], prefix + "_pq_pivots.bin", prefix + "_pq_compressed.bin",
                                                 diskann::Metric::L2, p_val, std::atoi(argv[4]), false);
         return 0;
