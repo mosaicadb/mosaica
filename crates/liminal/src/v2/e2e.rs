@@ -7008,7 +7008,8 @@ fn item7_timing_arms_keep_the_answers() {
 /// cluster holds about 82,000. Built in memory, opened as saved (with the cheap opening's switch on and off) and opened
 /// with every part held, the index answers exact k-NN and thresholds as brute force does on every plan, unfiltered and
 /// under a random and a contiguous visible set; approximate k-NN over every cluster is exact up to f32, and the
-/// adaptive one returns k visible items.
+/// adaptive one returns k visible items. Opened with its vectors read through io_uring (where it can be set up), exact
+/// answers are the same, also under the rows of the largest cluster past its position 65,535.
 #[test]
 fn clusters_past_65536_rows_answer_exactly() {
     use super::opts::{with_local, CHEAP_OPEN};
@@ -7079,6 +7080,48 @@ fn clusters_past_65536_rows_answer_exactly() {
             }
         });
     }
+    // the vectors read from their file through io_uring (`disk::Reader`), where it can be set up here, the pages dropped
+    // before each query so that its rows are read; among the sets, the rows of the largest cluster past its position
+    // 65,535, read by the index path's batches of that cluster's rows
+    // (the index opened with every part held has the vectors' pages locked, which no eviction drops)
     drop((made, cheap, held));
+    if disk::uring_available() {
+        use std::sync::atomic::Ordering::Relaxed;
+        let (_, ix) = open(dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+        let rows = ix.own_rows().expect("an opened index's vectors are its own");
+        let pol = rows.policy().unwrap();
+        rows.advise("random").unwrap();
+        pol.uring.store(true, Relaxed);
+        pol.priced.store(true, Relaxed);
+        // the file was written moments ago: its pages are written back first, so that `evict` can drop them
+        std::fs::File::open(rows.file_path().unwrap()).unwrap().sync_all().unwrap();
+        let c = ix.cl.iter().max_by_key(|c| c.r1 - c.r0).unwrap();
+        let past: RoaringBitmap = (c.r0 + 65_536..c.r1).map(|r| ix.row_ent[r]).collect();
+        let plans = [Plan::default(), Plan { mode: PlanMode::Index, ..Plan::default() }, Plan { mode: PlanMode::Flat, ..Plan::default() }];
+        for (qi, q) in queries.iter().enumerate() {
+            for (sname, bm) in sets.iter().map(|(n, b)| (*n, b.as_ref())).chain([("the largest cluster past row 65,535", Some(&past))]) {
+                let vis = bm.map(|b| Vis2::new(&ix, b));
+                let t = truth(&ix, q, bm);
+                let before = pol.counts.reads.load(Relaxed);
+                for th in thresholds(&t) {
+                    for plan in plans {
+                        rows.evict();
+                        let r = threshold2(&ix, &prep2(&ix, q), th, &Opts2 { vis: vis.as_ref(), verify: false, want_iv: false, plan });
+                        assert_eq!(to_bitmap2(&ix, &r.rows), answer(&t, th), "io_uring, threshold, set {sname}, query {qi}, t {th}, {:?}", plan.mode);
+                    }
+                }
+                for k in [10, 100] {
+                    for plan in plans {
+                        rows.evict();
+                        let out = knn2(&ix, q, k, vis.as_ref(), plan);
+                        assert_eq!(sub_values(&ix, &out.ents, q), top_values(&t, k), "io_uring, k-NN, set {sname}, query {qi}, k {k}, {:?}", plan.mode);
+                    }
+                }
+                assert!(pol.counts.reads.load(Relaxed) > before, "io_uring: no row of set {sname} was read through the reader, query {qi}");
+            }
+        }
+    } else {
+        eprintln!("io_uring cannot be set up here; the reads through it are not tested");
+    }
     std::fs::remove_dir_all(&tmp).unwrap();
 }

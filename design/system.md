@@ -476,8 +476,8 @@ times slower than a plain scan on an older build (`design/roadmap.md`, "Exact pa
 k-NN on LAION at 0.96M to 9.65M rows and GloVe at 0.1M to 1.18M (`research/leaves/REPORT.md`, studies B and C); exact
 and threshold queries prefer fewer, larger clusters and pay 6 to 20% for it at about 1M. The rule is untested above
 9.65M rows. The group rule gives 3 groups at 1M BioCLIP-2, and the default build with it has been timed only at the
-1% and 50% answers of section 4.1. Above about 170M items some clusters pass the 65,536 rows the approximate mode can
-address (`design/roadmap.md`).
+1% and 50% answers of section 4.1. Above about 170M items some clusters pass 65,536 rows; positions inside a cluster
+are 32-bit, so they are indexed as any other (an earlier note of a 16-bit limit described a prototype).
 
 **Crashes.** One run on an older build segfaulted in the timing loop for OOD queries with a fifth randomised level at
 384 B and the since-deleted `bail` option; seven reruns, three with guard pages and bounds assertions, and an

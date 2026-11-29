@@ -415,6 +415,8 @@ const RWF_DONTCACHE: i32 = 0x80;
 const RING: u32 = 256;
 /// Longest single read; a longer extent is split so that its pieces are read in parallel.
 const PIECE: usize = 256 << 10;
+/// The bits of a read's io_uring tag that name its extent in its batch; the rest name the batch (`Reader::pump`).
+const EXT_BITS: u32 = 24;
 /// Bytes of read buffers a `Reader` holds before it waits for the oldest batch, and bytes of free buffers it keeps for
 /// reuse (in power-of-two sizes, so that they fit later batches). Buffers are anonymous mappings, so that a freed one
 /// goes back to the system rather than to the heap: under a cap, memory the heap keeps is memory the page cache loses.
@@ -540,6 +542,13 @@ impl<T> Reader<T> {
             ext.push((a, (e - a) as u32, tot as u32, 0u32, via));
             tot += (e - a) as usize;
         }
+        // a batch's offsets in its buffer are u32, and each read's tag holds its extent in EXT_BITS bits (`pump`,
+        // `reap`): past either, rows would be read into the wrong place or credited to the wrong extent, so such a
+        // batch is refused (two compares a batch). Far past any cluster's rows at 1B: 4 GiB is 2.8M rows at 768
+        // dimensions, and 2^24 reads need as many rows.
+        assert!(tot <= u32::MAX as usize && ext.len() < 1 << EXT_BITS,
+                "a read batch of {} rows needs {tot} bytes in {} reads, past the reader's 4 GiB buffer or 2^{EXT_BITS} reads; read fewer rows a batch",
+                rows.len(), ext.len());
         for k in 0..rows.len() {
             let x = &ext[rx[k] as usize];
             let s = rows[k] as u64 * rb;
@@ -589,7 +598,7 @@ impl<T> Reader<T> {
                 .offset(off + done as u64)
                 .rw_flags(if via == Via::DontCache { RWF_DONTCACHE } else { 0 })
                 .build()
-                .user_data(seq << 24 | i as u64);
+                .user_data(seq << EXT_BITS | i as u64);
             unsafe { self.ring.submission().push(&e) }.expect("the ring holds twice qd entries");
             self.inflight += 1;
             n += 1;
@@ -605,7 +614,7 @@ impl<T> Reader<T> {
         let done: Vec<(u64, i32)> = self.ring.completion().map(|c| (c.user_data(), c.result())).collect();
         for (ud, res) in done {
             self.inflight -= 1;
-            let (seq, i) = (ud >> 24, (ud & 0xFF_FFFF) as usize);
+            let (seq, i) = (ud >> EXT_BITS, (ud & ((1 << EXT_BITS) - 1)) as usize);
             let b = &mut self.q[(seq - self.seq0) as usize];
             assert!(res > 0, "read of the full-vector file failed: {}", if res < 0 { std::io::Error::from_raw_os_error(-res).to_string() } else { "end of file".into() });
             b.ext[i].3 += res as u32;

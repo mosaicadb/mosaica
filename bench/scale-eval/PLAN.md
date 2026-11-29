@@ -194,8 +194,11 @@ These are recorded here, and are not work for this plan:
 
 - ~~A cluster holds at most 65,536 rows~~: checked 2026-11-29 (branch scale/cluster), there is no such limit. Positions
   inside a cluster are 32-bit everywhere in the library (the 16-bit positions were the sub-clustered prototype's of
-  2026-11-15, never adopted); clusters of up to 2^31 rows are indexed. A test and 1M-row runs with clusters past
-  65,536 rows check it.
+  2026-11-15, never adopted). What binds first is the io_uring reader's batch: its buffer offsets are 32-bit and its
+  read tags hold 2^24 reads, so one batch reads at most 4 GiB (2.8M rows at 768 dimensions, 22M at 96) in at most
+  2^24 reads, and a batch past either stops the query with a message rather than read wrong rows. The index path
+  reads one cluster's undecided rows a batch, far below that at 1B (largest cluster ~150,000 rows). A test and
+  1M-row runs with clusters past 65,536 rows check it.
 - Groups have no cap by N yet.
 - More than 4,096 clusters need anchors, which the build supplies by default.
 
@@ -255,9 +258,8 @@ The same scripts then go to EC2.
 ## Deep1B past 100M (agreed with Joe, 2026-11-28)
 
 - **200M with competitors, on this machine.** The disk holds it with one index at a time: 38 GB of f16 corpus, LIMINAL
-  ~60 GB, NemoANN's index ~165 GB. NemoANN's measured in-memory floor is ~40 GB of the 47 GB (very tight beside the runner). It is also the first size past
-  the size where clusters pass 65,536 rows (about 170M); that was thought a limit and was checked not to be one
-  ("Limits past 50M").
+  ~60 GB, NemoANN's index ~165 GB. NemoANN's measured in-memory floor is ~40 GB of the 47 GB (very tight beside the runner).
+  Its largest clusters pass 65,536 rows (from about 170M), once thought a limit and not one ("Limits past 50M").
 - **1B as LIMINAL alone, on this machine.** It proves the build at scale; the competitors' 1B runs go to EC2.
   - Only LIMINAL fits. NemoANN's Deep-1B index is ~820 GB and its in-memory part ~155 GB. The mapped faiss scan reads
     192 GB a query.
