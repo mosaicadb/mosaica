@@ -170,8 +170,7 @@ impl Index {
     /// default: max(1000, isqrt(N))), `groups` ("by-n", the default, "by-n-v1", "by-k8" or a number), `basis` ("dual",
     /// the default, or "pca"), `query_sample` (a .npy of queries that shape the dual basis with the corpus) and
     /// `query_weight` (their weight, 0 to 0.5; 0.5 by default), the partition's `cells` and `cross` (1 and 1: one
-    /// k-means over a sample of the whole set) and `grouped` (the cells are groups of the centres one cell makes, each
-    /// row's centre searched exactly), `anchors` (the support table's anchors from the centre directions;
+    /// k-means over a sample of the whole set), `anchors` (the support table's anchors from the centre directions;
     /// None: the library's default, 1,024) and `dlv` as for `Index`. Once the index is saved the partition is removed,
     /// unless `keep_partition`, so the index's `vectors.bin` is the only copy of the vectors; a later rebuild (a stale
     /// index, or `Index(dir, dlv=...)` with other levels) reads the rows from it and links it into the new index. The build runs on `threads` threads (None: every core
@@ -179,12 +178,12 @@ impl Index {
     #[staticmethod]
     #[pyo3(signature = (vectors, dir, threads=None, core=None, plan="auto", dlv=None, ddec=None, prices="measured", per_cluster=None,
                         groups=None, basis="dual", query_sample=None, query_weight=None, cells=None, cross=None, anchors=None,
-                        keep_partition=false, grouped=false))]
+                        keep_partition=false))]
     #[allow(clippy::too_many_arguments)]
     fn create(py: Python<'_>, vectors: String, dir: String, threads: Option<usize>, core: Option<usize>, plan: &str, dlv: Option<Vec<usize>>,
               ddec: Option<u32>, prices: &str, per_cluster: Option<Bound<'_, PyAny>>, groups: Option<Bound<'_, PyAny>>, basis: &str,
               query_sample: Option<String>, query_weight: Option<f64>, cells: Option<usize>, cross: Option<usize>, anchors: Option<usize>,
-              keep_partition: bool, grouped: bool) -> PyResult<Index> {
+              keep_partition: bool) -> PyResult<Index> {
         let mode = plan_mode(plan, prices)?;
         let d = BuildOptions::default();
         let o = BuildOptions {
@@ -201,7 +200,6 @@ impl Index {
             query_weight: query_weight.unwrap_or(d.query_weight),
             cells: cells.unwrap_or(d.cells),
             cross: cross.unwrap_or(d.cross),
-            grouped,
             anchors: anchors.map(|image| Anchors { image, ..Anchors::default() }),
             keep_partition,
             dlv: dlv_option(dlv),

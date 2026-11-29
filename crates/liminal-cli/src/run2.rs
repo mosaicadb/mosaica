@@ -50,7 +50,7 @@ const VALUE_FLAGS: &[&str] = &[
     "--vcheck", "--vectors", "--vfilt", "--vis", "--vis-sets", "--vitem", "--vtext", "--what",
 ];
 const BOOL_FLAGS: &[&str] = &[
-    "--approx-filtered", "--cold", "--csg-plain", "--design-exact", "--flat", "--grouped", "--gtab", "--hash", "--in-memory", "--int", "--keep-index", "--keep-partition",
+    "--approx-filtered", "--cold", "--csg-plain", "--design-exact", "--flat", "--gtab", "--hash", "--in-memory", "--int", "--keep-index", "--keep-partition",
     "--no-all", "--no-approx", "--no-exact", "--nusort", "--prof", "--rebuild",
     "--skip-all", "--sweep", "--v2", "--willneed",
 ];
@@ -61,15 +61,15 @@ const MODES: &[&str] = &[
 /// The flags that make an index (`v2::BuildOptions`): given only where one is made, with `create`, `--rebuild` or
 /// `--in-memory`.
 const BUILD_FLAGS: &[&str] = &[
-    "--per-cluster", "--cells", "--cross", "--grouped", "--groups", "--basis", "--query-sample", "--query-weight", "--seed", "--cert-time", "--anchors", "--text-anchors", "--text-count",
+    "--per-cluster", "--cells", "--cross", "--groups", "--basis", "--query-sample", "--query-weight", "--seed", "--cert-time", "--anchors", "--text-anchors", "--text-count",
     "--profile", "--clusters", "--rlv", "--dlv", "--design-exact", "--nusort", "--nguar", "--csg-plain", "--cal-items",
 ];
 /// Of those, the ones that make the partition and the fit: `create` only (a rebuild re-encodes the fit as it is).
-const FIT_FLAGS: &[&str] = &["--per-cluster", "--cells", "--cross", "--grouped", "--groups", "--basis", "--query-sample", "--query-weight", "--cert-time"];
+const FIT_FLAGS: &[&str] = &["--per-cluster", "--cells", "--cross", "--groups", "--basis", "--query-sample", "--query-weight", "--cert-time"];
 /// The certificate's tools (`cert_cmd`): each mode with the flags it takes (it runs alone, with these only).
 const CERT_MODES: &[(&str, &[&str])] = &[("certify-layout", &["--ds", "--lnd", "--time-cap"]), ("cert-layouts", &["--dims"])];
 /// The partition alone (`partition_cmd`): the flags it takes, and of those the ones that are its only.
-const PARTITION_FLAGS: &[&str] = &["--vectors", "--out", "--cells", "--cross", "--grouped", "--per-cluster", "--seed", "--sample-per-centre", "--cell-sample", "--niter"];
+const PARTITION_FLAGS: &[&str] = &["--vectors", "--out", "--cells", "--cross", "--per-cluster", "--seed", "--sample-per-centre", "--cell-sample", "--niter"];
 const PARTITION_ONLY: &[&str] = &["--out", "--sample-per-centre", "--cell-sample", "--niter"];
 /// The flags `create` takes besides the build flags.
 const CREATE_FLAGS: &[&str] = &["--vectors", "--index", "--hash", "--keep-partition"];
@@ -331,7 +331,6 @@ pub fn build_options() -> BuildOptions {
         query_sample: Some(arg_str("--query-sample", "")).filter(|s| !s.is_empty()),
         cells: arg_count("--cells", d.cells),
         cross: arg_count("--cross", d.cross),
-        grouped: given("--grouped") || d.grouped,
         // create removes its partition once the index is saved, unless --keep-partition
         keep_partition: given("--keep-partition"),
         query_weight: parse("--query-weight", "W (the query sample's weight, 0 to 0.5)").unwrap_or(d.query_weight),
@@ -375,7 +374,7 @@ pub fn create_cmd() {
 
 /// The partition alone: `liminal --vectors VECTORS.npy partition --out DIR [--cells C] [--cross T] [--per-cluster
 /// by-n|M] [--seed S] [--sample-per-centre 200] [--cell-sample 1000] [--niter 20]` (`partition::partition`; the flags
-/// of tools/partition.py, with its defaults; `--grouped`: `PartitionOptions::grouped`, the cells are groups of the centres).
+/// of tools/partition.py, with its defaults).
 pub fn partition_cmd() {
     let d = liminal::partition::PartitionOptions::default();
     let num = arg_count;
@@ -387,7 +386,6 @@ pub fn partition_cmd() {
         cell_sample: num("--cell-sample", d.cell_sample),
         niter: num("--niter", d.niter),
         seed: arg_str("--seed", &d.seed.to_string()).parse().unwrap_or_else(|_| exit2("--seed N (a whole number)")),
-        grouped: args().iter().any(|a| a == "--grouped"),
     };
     let (vectors, out) = (arg_str("--vectors", ""), arg_str("--out", ""));
     // a closed stdout (EPIPE) loses the log, never the partition

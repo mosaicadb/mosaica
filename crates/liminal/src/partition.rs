@@ -51,15 +51,10 @@ pub struct PartitionOptions {
     /// k-means iterations.
     pub niter: usize,
     pub seed: u64,
-    /// The fine centres made as with one cell (the same centres), then grouped by spherical k-means into `cells`
-    /// groups, each a cell; one pass sends every row to its nearest centre, searched among its `cross` nearest groups
-    /// and every other group that a bound cannot rule out (`assign_grouped`), so each row's centre is the one a single
-    /// cell gives it, up to ties within the products' rounding. No pass 2, no moved-in files.
-    pub grouped: bool,
 }
 impl Default for PartitionOptions {
     fn default() -> PartitionOptions {
-        PartitionOptions { cells: 1, cross: 1, per_cluster: PerCluster::ByN, sample_per_centre: 200, cell_sample: 1000, niter: 20, seed: 20261112, grouped: false }
+        PartitionOptions { cells: 1, cross: 1, per_cluster: PerCluster::ByN, sample_per_centre: 200, cell_sample: 1000, niter: 20, seed: 20261112 }
     }
 }
 
@@ -145,15 +140,6 @@ impl Vectors {
         }).min()
     }
 
-    /// Row i as `unit` gives it in `u`, and as f16 in `h` (how a partition stores it); false when it is not finite.
-    fn unit16(&self, i: usize, u: &mut [f32], h: &mut [u16]) -> bool {
-        if !self.unit(i, u) {
-            return false;
-        }
-        h.reinterpret_cast_mut::<f16>().convert_from_f32_slice(u);
-        true
-    }
-
     /// Row i as a unit vector in `out` (n >= n0 values, zero past n0; a zero row stays zero); false when the row is
     /// not finite. The norm is sqrt of the sum of squares in f64; when that sum overflows or nears f64's underflow
     /// (finite f64 values beyond about 1e154 or below 1e-140; never for f16 or f32 values), the row is scaled by its
@@ -205,15 +191,6 @@ impl Rows for F16Rows<'_> {
     }
 }
 
-/// The inner products of the r rows of `x` (r x n) with the k rows of `c` (k x n) into `d` (r x k, row-major): one GEMM,
-/// sequential.
-fn products(x: &[f32], n: usize, c: &[f32], d: &mut [f32]) {
-    let (r, k) = (x.len() / n, c.len() / n);
-    let a = MatRef::from_row_major_slice(x, r, n);
-    let b = MatRef::from_row_major_slice(c, k, n).transpose();
-    faer::linalg::matmul::matmul(MatMut::from_row_major_slice_mut(d, r, k), Accum::Replace, a, b, 1.0f32, Par::Seq);
-}
-
 /// For the r rows of `x` (r x n), the centre of `c` (k x n) of largest inner product, the lowest index on a tie, and
 /// that product, into `lab` and `best`. GEMMs of r rows and at most KB centres, sequential (the caller is parallel).
 fn block_nearest(x: &[f32], n: usize, c: &[f32], lab: &mut [u32], best: &mut [f32]) {
@@ -224,7 +201,9 @@ fn block_nearest(x: &[f32], n: usize, c: &[f32], lab: &mut [u32], best: &mut [f3
     for j0 in (0..k).step_by(KB) {
         let kb = KB.min(k - j0);
         let d = &mut d[..r * kb];
-        products(x, n, &c[j0 * n..(j0 + kb) * n], d);
+        let a = MatRef::from_row_major_slice(x, r, n);
+        let b = MatRef::from_row_major_slice(&c[j0 * n..(j0 + kb) * n], kb, n).transpose();
+        faer::linalg::matmul::matmul(MatMut::from_row_major_slice_mut(d, r, kb), Accum::Replace, a, b, 1.0f32, Par::Seq);
         for i in 0..r {
             for (j, &v) in d[i * kb..(i + 1) * kb].iter().enumerate() {
                 if v > best[i] {
@@ -487,133 +466,12 @@ fn near_cells(coarse: &[f32], n: usize, cross: usize) -> Vec<Vec<usize>> {
     let nc = coarse.len() / n;
     (0..nc).map(|a| {
         let sims: Vec<f64> = (0..nc).map(|b| (0..n).map(|t| coarse[a * n + t] as f64 * coarse[b * n + t] as f64).sum()).collect();
-        top(&sims, cross)
+        let mut order: Vec<usize> = (0..nc).collect();
+        order.sort_by(|&p, &q| sims[q].total_cmp(&sims[p]));
+        order.truncate(cross);
+        order.sort_unstable();
+        order
     }).collect()
-}
-
-/// The `cross` indices of largest `sims` (on equal values the lower index), in increasing order.
-fn top(sims: &[f64], cross: usize) -> Vec<usize> {
-    let mut order: Vec<usize> = (0..sims.len()).collect();
-    order.sort_by(|&p, &q| sims[q].total_cmp(&sims[p]));
-    order.truncate(cross);
-    order.sort_unstable();
-    order
-}
-
-/// The fine centres in groups (`PartitionOptions::grouped`): the centres are numbered group by group, group g's are
-/// `first[g]..first[g + 1]`; `gc` the groups' centre directions (unit), `theta` the largest angle from each to one of
-/// its centres (radians, rounded up), and `cross` the groups each row searches first.
-struct Grouping {
-    gc: Vec<f32>,
-    first: Vec<usize>,
-    theta: Vec<f64>,
-    cross: usize,
-}
-
-/// The fine centres `cent` (k x n, unit) grouped by spherical k-means over the centres themselves into up to `groups`
-/// groups (each centre to its nearest group centre; a group left with no centre is dropped): the centres renumbered
-/// group by group (in their order within a group), each one's group, and the grouping. Deterministic for a seed.
-fn group_centres(cent: Vec<f32>, n: usize, groups: usize, cross: usize, seed: u64, niter: usize) -> (Vec<f32>, Vec<u32>, Grouping) {
-    let k = cent.len() / n;
-    let gk = groups.min(k).max(1);
-    let gc0 = kmeans(&F32Rows(&cent, n), n, gk, seed, niter);
-    let (lab, _) = nearest(&F32Rows(&cent, n), n, &gc0);
-    let mut used: Vec<u32> = lab.clone();
-    used.sort_unstable();
-    used.dedup();
-    let mut renum = vec![u32::MAX; gk];
-    used.iter().enumerate().for_each(|(i, &g)| renum[g as usize] = i as u32);
-    let mut order: Vec<usize> = (0..k).collect();
-    order.sort_by_key(|&j| (renum[lab[j] as usize], j));
-    let ccell: Vec<u32> = order.iter().map(|&j| renum[lab[j] as usize]).collect();
-    let cent: Vec<f32> = order.iter().flat_map(|&j| cent[j * n..(j + 1) * n].iter().copied()).collect();
-    let ng = used.len();
-    let gc: Vec<f32> = used.iter().flat_map(|&g| gc0[g as usize * n..(g as usize + 1) * n].iter().copied()).collect();
-    let first: Vec<usize> = (0..=ng).map(|g| ccell.partition_point(|&c| (c as usize) < g)).collect();
-    let theta = (0..ng).map(|g| {
-        let a = &gc[g * n..(g + 1) * n];
-        let na = a.iter().map(|&v| v as f64 * v as f64).sum::<f64>().sqrt();
-        (first[g]..first[g + 1]).map(|j| {
-            let c = &cent[j * n..(j + 1) * n];
-            let nc = c.iter().map(|&v| v as f64 * v as f64).sum::<f64>().sqrt();
-            (a.iter().zip(c).map(|(&p, &q)| p as f64 * q as f64).sum::<f64>() / (na * nc)).clamp(-1.0, 1.0).acos()
-        }).fold(0.0, f64::max) + 1e-7
-    }).collect();
-    (cent, ccell, Grouping { gc, first, theta, cross: cross.min(ng).max(1) })
-}
-
-/// Of the rows of `x` (r x n, as stored: f16 values), each one's nearest centre of `cent` (in `lab`, the lowest index
-/// on equal products) and that product (`best`), as `block_nearest` over all the centres gives them up to ties within
-/// the products' rounding: each row searches the centres of its `g.cross` nearest groups, then of every other group
-/// that might hold a nearer one. A centre of group g is within theta_g of g's direction, so its product with a row at
-/// angle phi_g from that direction is at most |x| cos(max(0, phi_g - theta_g)); a group whose bound, with margins for
-/// the f32 products' rounding, is below the row's best so far cannot change it. Returns the rows that searched groups
-/// beyond their nearest, how many such groups in all, and the rows whose centre those groups changed (those the
-/// nearest groups alone would have misassigned).
-fn assign_grouped(x: &[f32], n: usize, cent: &[f32], g: &Grouping, lab: &mut [u32], best: &mut [f32]) -> (usize, usize, usize) {
-    let (r, ng) = (lab.len(), g.theta.len());
-    // a bound on the rounding of an f32 product of two vectors of norm about 1
-    let margin = 4.0 * n as f64 * f32::EPSILON as f64;
-    let mut p = vec![0f32; r * ng];
-    products(x, n, &g.gc, &mut p);
-    best.fill(f32::NEG_INFINITY);
-    lab.fill(u32::MAX);
-    let mut search = vec![false; r * ng];
-    for i in 0..r {
-        let sims: Vec<f64> = p[i * ng..(i + 1) * ng].iter().map(|&v| v as f64).collect();
-        for gi in top(&sims, g.cross) {
-            search[i * ng + gi] = true;
-        }
-    }
-    search_groups(x, n, cent, &g.first, &search, lab, best);
-    let mut more = vec![false; r * ng];
-    let (mut rows, mut groups) = (0, 0);
-    for i in 0..r {
-        let xn = x[i * n..(i + 1) * n].iter().map(|&v| v as f64 * v as f64).sum::<f64>().sqrt();
-        if xn == 0.0 {
-            continue;
-        }
-        let b = best[i] as f64;
-        let mut any = false;
-        for gi in (0..ng).filter(|&gi| !search[i * ng + gi]) {
-            let phi = ((p[i * ng + gi] as f64 + margin) / xn).clamp(-1.0, 1.0).acos();
-            if xn * (phi - g.theta[gi]).max(0.0).cos() * (1.0 + 1e-6) + margin >= b {
-                more[i * ng + gi] = true;
-                groups += 1;
-                any = true;
-            }
-        }
-        rows += any as usize;
-    }
-    let mut changed = 0;
-    if groups > 0 {
-        let was = lab.to_vec();
-        search_groups(x, n, cent, &g.first, &more, lab, best);
-        changed = was.iter().zip(lab.iter()).filter(|(a, b)| a != b).count();
-    }
-    (rows, groups, changed)
-}
-
-/// For every group gi, the rows i with `mask[i * groups + gi]` searched against its centres (`block_nearest`), each
-/// row's `lab` and `best` replaced by a larger product, or an equal one at a lower index.
-fn search_groups(x: &[f32], n: usize, cent: &[f32], first: &[usize], mask: &[bool], lab: &mut [u32], best: &mut [f32]) {
-    let (r, ng) = (lab.len(), first.len() - 1);
-    for gi in 0..ng {
-        let who: Vec<usize> = (0..r).filter(|&i| mask[i * ng + gi]).collect();
-        if who.is_empty() {
-            continue;
-        }
-        let xb: Vec<f32> = who.iter().flat_map(|&i| x[i * n..(i + 1) * n].iter().copied()).collect();
-        let (mut l, mut s) = (vec![0u32; who.len()], vec![0f32; who.len()]);
-        block_nearest(&xb, n, &cent[first[gi] * n..first[gi + 1] * n], &mut l, &mut s);
-        for (a, &i) in who.iter().enumerate() {
-            let j = (first[gi] + l[a] as usize) as u32;
-            if s[a] > best[i] || (s[a] == best[i] && j < lab[i]) {
-                best[i] = s[a];
-                lab[i] = j;
-            }
-        }
-    }
 }
 
 /// The soft limit of open files (RLIMIT_NOFILE; unlimited when it cannot be read).
@@ -648,21 +506,142 @@ fn abspath(path: &str) -> Result<String, String> {
     Ok(if s.is_empty() { "/".into() } else { s })
 }
 
-/// The partition's fine centres and pass 2 without grouping: the fine centres per cell, in proportion to its `rows`,
-/// from a sample of the cell; then every row to its nearest fine centre among its cell's `cross` nearest cells (cells
-/// of the `coarse` centres), rows of another cell's centre moved there. Returns the centres, each one's cell, the
-/// clusters' sizes, the sum of the rows' products with their centres, the rows moved and the cells moved into; the
-/// files are written in `out`.
-#[allow(clippy::too_many_arguments, clippy::type_complexity)]
-fn fine_and_pass2(out: &str, rows: &[usize], k_all: usize, nn: usize, n: usize, nc: usize, coarse: &[f32], srng: &mut ChaCha8Rng, o: &PartitionOptions, t: &Timer, log: &mut dyn FnMut(String))
-    -> Result<(Vec<f32>, Vec<u32>, Vec<usize>, f64, usize, Vec<usize>), String> {
+/// Partition the vectors in `vectors` (N x n0 .npy, f16/f32/f64; row i is entity i) into the directory `out` (made if
+/// missing), as `tools/partition.py VECTORS OUT` does with the same options (module comment). The input is checked
+/// before anything in `out` is touched (its header, then every value finite, in a read-only pass over the rows); then
+/// an earlier partition there is removed (`clear_partition`) and the new one written, its manifest last. An input that
+/// is itself one of the files a partition writes in `out` is refused, and so are more cells than the open-files limit
+/// allows (pass 2 keeps up to 3 files open per cell).
+pub fn partition(vectors: &str, out: &str, o: &PartitionOptions, log: &mut dyn FnMut(String)) -> Result<Summary, String> {
+    let t = Timer::new();
+    if o.cells == 0 || o.cross == 0 || o.sample_per_centre == 0 || o.cell_sample == 0 {
+        return Err(format!("the partition's cells, cross, sample per centre and cell sample are at least 1, not {}, {}, {}, {}", o.cells, o.cross, o.sample_per_centre, o.cell_sample));
+    }
+    if matches!(o.per_cluster, PerCluster::Items(0)) {
+        return Err("the cluster size is a positive number of items or by-n, not 0".into());
+    }
+    // the input first: nothing in `out` is touched unless it is a matrix of vectors
+    let x = Vectors::open(vectors)?;
+    let (nn, n0) = (x.rows, x.n0);
+    let n = n0.div_ceil(32) * 32;
+    let pc = match o.per_cluster {
+        PerCluster::ByN => crate::fit::per_cluster_by_n(nn),
+        PerCluster::Items(m) => m,
+    };
+    let k_all = (round_even(nn as f64 / pc as f64) as usize).max(1);
+    let nc = o.cells.min(k_all).max(1);
+    // pass 1 keeps 2 files open per cell, pass 2 up to 3 (each with a 64 KiB buffer)
+    let soft = open_files_limit();
+    if 3 * nc + 32 > soft {
+        return Err(format!("{nc} cells keep up to {} files open, beyond the limit of {soft} open files (ulimit -n); raise it or give fewer cells", 3 * nc));
+    }
+    // every value finite, read before anything in `out` is touched
+    let tc = Timer::new();
+    if let Some(i) = x.first_not_finite() {
+        return Err(format!("{vectors}: row {i} is not finite"));
+    }
+    log(format!("input checked: every value finite ({:.1}s)", tc.s()));
+    std::fs::create_dir_all(out).map_err(|e| format!("cannot create {out}: {e}"))?;
+    if let Ok(src) = std::fs::canonicalize(vectors) {
+        let rd = std::fs::read_dir(out).map_err(|e| format!("cannot read {out}: {e}"))?;
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if (own_name(&name) || name == "manifest.json") && std::fs::canonicalize(e.path()).is_ok_and(|p| p == src) {
+                return Err(format!("{vectors} is {out}/{name}, a file the partition writes; move the vectors or partition into another directory"));
+            }
+        }
+    }
+    clear_partition(out, vectors)?;
     let f = |name: &str| format!("{out}/{name}");
-    let kc = per_cell(k_all, nn, rows);
+    let mut srng = ChaCha8Rng::seed_from_u64(o.seed);
+    srng.set_stream(1);
+    log(format!("N {nn} n {n0} (padded to {n}): K {k_all} clusters ({pc} per cluster, {}) in {nc} cell(s), cross {}", o.per_cluster.arg(), o.cross));
+
+    // coarse cells from a sample, then every row to its cell's files
+    let coarse: Vec<f32> = if nc > 1 {
+        let mut idx = rand::seq::index::sample(&mut srng, nn, nn.min(o.cell_sample.saturating_mul(nc))).into_vec();
+        idx.sort_unstable();
+        let mut s = vec![0f32; idx.len() * n];
+        let bad: Option<usize> = s.par_chunks_mut(n).zip(&idx).filter_map(|(r, &i)| (!x.unit(i, r)).then_some(i)).min();
+        if let Some(i) = bad {
+            return Err(format!("{vectors}: row {i} is not finite"));
+        }
+        kmeans(&F32Rows(&s, n), n, nc, o.seed, o.niter)
+    } else {
+        Vec::new()
+    };
+    let mut files: Vec<(Out, Out)> = (0..nc).map(|c| Ok((Out::create(f(&format!("cell{c}.f16")))?, Out::create(f(&format!("cell{c}.ids")))?))).collect::<Result<_, String>>()?;
+    let mut rows = vec![0usize; nc];
+    // a chunk's rows made unit (f16) and given their cell, in parallel over fixed blocks of BR rows; the first row
+    // that is not finite, if any
+    let convert = |i0: usize, m: usize, u16s: &mut [u16], cell: &mut [u32]| -> Option<usize> {
+        u16s[..m * n].par_chunks_mut(BR * n).zip(cell[..m].par_chunks_mut(BR)).enumerate().filter_map(|(b, (h, cl))| {
+            let r = cl.len();
+            let mut u = vec![0f32; r * n];
+            for (j, uj) in u.chunks_mut(n).enumerate() {
+                if !x.unit(i0 + b * BR + j, uj) {
+                    return Some(i0 + b * BR + j);
+                }
+            }
+            h.reinterpret_cast_mut::<f16>().convert_from_f32_slice(&u);
+            if nc > 1 {
+                block_nearest(&u, n, &coarse, cl, &mut vec![0f32; r]);
+            }
+            None
+        }).min()
+    };
+    // a converted chunk appended to its cells' files, rows in order
+    let write = |i0: usize, m: usize, u16s: &[u16], cell: &[u32], files: &mut [(Out, Out)], rows: &mut [usize]| -> Result<(), String> {
+        if nc == 1 {
+            let ids: Vec<u64> = (i0 as u64..(i0 + m) as u64).collect();
+            files[0].0.put(bytes(&u16s[..m * n]))?;
+            files[0].1.put(bytes(&ids))?;
+            rows[0] += m;
+        } else {
+            for j in 0..m {
+                let c = cell[j] as usize;
+                files[c].0.put(bytes(&u16s[j * n..(j + 1) * n]))?;
+                files[c].1.put(&((i0 + j) as u64).to_le_bytes())?;
+                rows[c] += 1;
+            }
+        }
+        Ok(())
+    };
+    // two buffers: each chunk is converted while the one before it is written (the files get the same bytes in the
+    // same order as converting and writing in turn)
+    let mut cur = (vec![0u16; CHUNK * n], vec![0u32; CHUNK]);
+    let mut prev = (vec![0u16; CHUNK * n], vec![0u32; CHUNK]);
+    let mut pending: Option<(usize, usize)> = None;
+    for i0 in (0..nn).step_by(CHUNK) {
+        let m = CHUNK.min(nn - i0);
+        let (bad, wrote) = rayon::join(
+            || convert(i0, m, &mut cur.0, &mut cur.1),
+            || pending.map_or(Ok(()), |(p0, pm)| write(p0, pm, &prev.0, &prev.1, &mut files, &mut rows)),
+        );
+        wrote?;
+        if let Some(i) = bad {
+            return Err(format!("{vectors}: row {i} is not finite"));
+        }
+        std::mem::swap(&mut cur, &mut prev);
+        pending = Some((i0, m));
+    }
+    if let Some((p0, pm)) = pending {
+        write(p0, pm, &prev.0, &prev.1, &mut files, &mut rows)?;
+    }
+    drop((cur, prev));
+    for (fv, fi) in files {
+        fv.finish()?;
+        fi.finish()?;
+    }
+    log(format!("pass 1: cells of {}..{} rows ({:.1}s)", rows.iter().min().unwrap(), rows.iter().max().unwrap(), t.s()));
+
+    // fine centres per cell, in proportion to its rows, from a sample of the cell
+    let kc = per_cell(k_all, nn, &rows);
     // each cell's sample drawn in cell order from the one generator, then the cells' k-means in parallel (each is
     // deterministic at any thread count), their centres put together in cell order
     let draws: Vec<(usize, Vec<usize>)> = (0..nc).filter(|&c| kc[c] > 0).map(|c| {
         let m = rows[c].min(o.sample_per_centre.saturating_mul(kc[c]));
-        let mut sidx = rand::seq::index::sample(srng, rows[c], m).into_vec();
+        let mut sidx = rand::seq::index::sample(&mut srng, rows[c], m).into_vec();
         sidx.sort_unstable();
         (c, sidx)
     }).collect();
@@ -688,7 +667,7 @@ fn fine_and_pass2(out: &str, rows: &[usize], k_all: usize, nn: usize, n: usize, 
 
     // every row to its nearest fine centre among its cell's `cross` nearest cells; rows of another cell's centre move
     // there
-    let near: Vec<Vec<usize>> = if nc > 1 { near_cells(coarse, n, o.cross) } else { vec![vec![0]] };
+    let near: Vec<Vec<usize>> = if nc > 1 { near_cells(&coarse, n, o.cross) } else { vec![vec![0]] };
     let mut moved = 0usize;
     let mut outs: std::collections::BTreeMap<usize, [Out; 3]> = std::collections::BTreeMap::new();
     let mut sizes = vec![0usize; k];
@@ -751,210 +730,13 @@ fn fine_and_pass2(out: &str, rows: &[usize], k_all: usize, nn: usize, n: usize, 
             w.finish()?;
         }
     }
-    Ok((cent, ccell, sizes, objective, moved, dests))
-}
-
-/// Partition the vectors in `vectors` (N x n0 .npy, f16/f32/f64; row i is entity i) into the directory `out` (made if
-/// missing), as `tools/partition.py VECTORS OUT` does with the same options (module comment). The input is checked
-/// before anything in `out` is touched (its header, then every value finite, in a read-only pass over the rows); then
-/// an earlier partition there is removed (`clear_partition`) and the new one written, its manifest last. An input that
-/// is itself one of the files a partition writes in `out` is refused, and so are more cells than the open-files limit
-/// allows (pass 2 keeps up to 3 files open per cell).
-pub fn partition(vectors: &str, out: &str, o: &PartitionOptions, log: &mut dyn FnMut(String)) -> Result<Summary, String> {
-    let t = Timer::new();
-    if o.cells == 0 || o.cross == 0 || o.sample_per_centre == 0 || o.cell_sample == 0 {
-        return Err(format!("the partition's cells, cross, sample per centre and cell sample are at least 1, not {}, {}, {}, {}", o.cells, o.cross, o.sample_per_centre, o.cell_sample));
-    }
-    if matches!(o.per_cluster, PerCluster::Items(0)) {
-        return Err("the cluster size is a positive number of items or by-n, not 0".into());
-    }
-    // the input first: nothing in `out` is touched unless it is a matrix of vectors
-    let x = Vectors::open(vectors)?;
-    let (nn, n0) = (x.rows, x.n0);
-    let n = n0.div_ceil(32) * 32;
-    let pc = match o.per_cluster {
-        PerCluster::ByN => crate::fit::per_cluster_by_n(nn),
-        PerCluster::Items(m) => m,
-    };
-    let k_all = (round_even(nn as f64 / pc as f64) as usize).max(1);
-    let nc = o.cells.min(k_all).max(1);
-    // pass 1 keeps 2 files open per cell, pass 2 up to 3 (each with a 64 KiB buffer)
-    let soft = open_files_limit();
-    if 3 * nc + 32 > soft {
-        return Err(format!("{nc} cells keep up to {} files open, beyond the limit of {soft} open files (ulimit -n); raise it or give fewer cells", 3 * nc));
-    }
-    // every value finite, read before anything in `out` is touched
-    let tc = Timer::new();
-    if let Some(i) = x.first_not_finite() {
-        return Err(format!("{vectors}: row {i} is not finite"));
-    }
-    log(format!("input checked: every value finite ({:.1}s)", tc.s()));
-    std::fs::create_dir_all(out).map_err(|e| format!("cannot create {out}: {e}"))?;
-    if let Ok(src) = std::fs::canonicalize(vectors) {
-        let rd = std::fs::read_dir(out).map_err(|e| format!("cannot read {out}: {e}"))?;
-        for e in rd.flatten() {
-            let name = e.file_name().to_string_lossy().to_string();
-            if (own_name(&name) || name == "manifest.json") && std::fs::canonicalize(e.path()).is_ok_and(|p| p == src) {
-                return Err(format!("{vectors} is {out}/{name}, a file the partition writes; move the vectors or partition into another directory"));
-            }
-        }
-    }
-    clear_partition(out, vectors)?;
-    let f = |name: &str| format!("{out}/{name}");
-    let mut srng = ChaCha8Rng::seed_from_u64(o.seed);
-    srng.set_stream(1);
-    log(format!("N {nn} n {n0} (padded to {n}): K {k_all} clusters ({pc} per cluster, {}) in {nc} cell(s), cross {}", o.per_cluster.arg(), o.cross));
-
-    // coarse cells from a sample, then every row to its cell's files
-    let coarse: Vec<f32> = if nc > 1 && !o.grouped {
-        let mut idx = rand::seq::index::sample(&mut srng, nn, nn.min(o.cell_sample.saturating_mul(nc))).into_vec();
-        idx.sort_unstable();
-        let mut s = vec![0f32; idx.len() * n];
-        let bad: Option<usize> = s.par_chunks_mut(n).zip(&idx).filter_map(|(r, &i)| (!x.unit(i, r)).then_some(i)).min();
-        if let Some(i) = bad {
-            return Err(format!("{vectors}: row {i} is not finite"));
-        }
-        kmeans(&F32Rows(&s, n), n, nc, o.seed, o.niter)
-    } else {
-        Vec::new()
-    };
-    // grouped: the fine centres first, as one cell makes them (the same sample from the same generator, the same
-    // k-means and seed, so the same centres), then grouped, each group a cell
-    let grouping: Option<(Vec<f32>, Vec<u32>, Grouping)> = if o.grouped {
-        let kc = per_cell(k_all, nn, &[nn])[0];
-        let m = nn.min(o.sample_per_centre.saturating_mul(kc));
-        let mut sidx = rand::seq::index::sample(&mut srng, nn, m).into_vec();
-        sidx.sort_unstable();
-        let mut s = vec![0u16; m * n];
-        let bad: Option<usize> = s.par_chunks_mut(n).zip(&sidx).filter_map(|(h, &i)| (!x.unit16(i, &mut vec![0f32; n], h)).then_some(i)).min();
-        if let Some(i) = bad {
-            return Err(format!("{vectors}: row {i} is not finite"));
-        }
-        let mut cent = kmeans(&F16Rows(&s, n), n, kc.min(m), o.seed.wrapping_add(1), o.niter);
-        cent.chunks_mut(n).for_each(normalise);
-        let (cent, ccell, g) = group_centres(cent, n, nc, o.cross, o.seed, o.niter);
-        let sz: Vec<usize> = g.first.windows(2).map(|w| w[1] - w[0]).collect();
-        log(format!("{} fine centres in {} groups of {}..{} centres (the largest angle from a group's centre to one of its centres: median {:.1}, largest {:.1} degrees), cross {} ({:.1}s)",
-            ccell.len(), sz.len(), sz.iter().min().unwrap(), sz.iter().max().unwrap(), crate::util::median(&g.theta).to_degrees(), g.theta.iter().cloned().fold(0.0, f64::max).to_degrees(), g.cross, t.s()));
-        Some((cent, ccell, g))
-    } else {
-        None
-    };
-    let ncell = grouping.as_ref().map_or(nc, |g| g.1.last().map_or(1, |&c| c as usize + 1));
-    // each cell's vectors and ids, and with grouping its clusters (pass 2 writes them otherwise)
-    let mut files: Vec<(Out, Out, Option<Out>)> = (0..ncell).map(|c| Ok((Out::create(f(&format!("cell{c}.f16")))?, Out::create(f(&format!("cell{c}.ids")))?,
-        if o.grouped { Some(Out::create(f(&format!("cell{c}.cl")))?) } else { None }))).collect::<Result<_, String>>()?;
-    let mut rows = vec![0usize; ncell];
-    let mut gsizes = vec![0usize; grouping.as_ref().map_or(0, |g| g.1.len())];
-    // a chunk's rows made unit (f16) and given their cell (with grouping, their cluster too), in parallel over fixed
-    // blocks of BR rows: per block, the sum of the rows' products with their centres and the rows and groups searched
-    // beyond the nearest `cross` groups; Err the first row that is not finite
-    let convert = |i0: usize, m: usize, u16s: &mut [u16], cell: &mut [u32], clus: &mut [u32]| -> Result<(f64, usize, usize, usize), usize> {
-        let per: Vec<Result<(f64, usize, usize, usize), usize>> = u16s[..m * n].par_chunks_mut(BR * n).zip(cell[..m].par_chunks_mut(BR)).zip(clus[..m].par_chunks_mut(BR)).enumerate().map(|(b, ((h, cl), cs))| {
-            let r = cl.len();
-            let mut u = vec![0f32; r * n];
-            for (j, (uj, hj)) in u.chunks_mut(n).zip(h.chunks_mut(n)).enumerate() {
-                if !x.unit16(i0 + b * BR + j, uj, hj) {
-                    return Err(i0 + b * BR + j);
-                }
-            }
-            match &grouping {
-                None => {
-                    if nc > 1 {
-                        block_nearest(&u, n, &coarse, cl, &mut vec![0f32; r]);
-                    }
-                    Ok((0.0, 0, 0, 0))
-                }
-                Some((cent, ccell, g)) => {
-                    // the rows as stored (f16), as a cell's rows are read for their centres otherwise
-                    h.reinterpret_cast::<f16>().convert_to_f32_slice(&mut u);
-                    let mut best = vec![0f32; r];
-                    let (re, ge, ch) = assign_grouped(&u, n, cent, g, cs, &mut best);
-                    cl.iter_mut().zip(cs.iter()).for_each(|(c, &j)| *c = ccell[j as usize]);
-                    Ok((best.iter().map(|&v| v as f64).sum(), re, ge, ch))
-                }
-            }
-        }).collect();
-        let mut acc = (0.0, 0, 0, 0);
-        let mut bad = None;
-        for p in per {
-            match p {
-                Ok((sm, re, ge, ch)) => acc = (acc.0 + sm, acc.1 + re, acc.2 + ge, acc.3 + ch),
-                Err(i) => bad = Some(bad.map_or(i, |b: usize| b.min(i))),
-            }
-        }
-        bad.map_or(Ok(acc), Err)
-    };
-    // a converted chunk appended to its cells' files, rows in order
-    let write = |i0: usize, m: usize, u16s: &[u16], cell: &[u32], clus: &[u32], files: &mut [(Out, Out, Option<Out>)], rows: &mut [usize], gsizes: &mut [usize]| -> Result<(), String> {
-        if nc == 1 && !o.grouped {
-            let ids: Vec<u64> = (i0 as u64..(i0 + m) as u64).collect();
-            files[0].0.put(bytes(&u16s[..m * n]))?;
-            files[0].1.put(bytes(&ids))?;
-            rows[0] += m;
-        } else {
-            for j in 0..m {
-                let c = cell[j] as usize;
-                files[c].0.put(bytes(&u16s[j * n..(j + 1) * n]))?;
-                files[c].1.put(&((i0 + j) as u64).to_le_bytes())?;
-                if let Some(w) = files[c].2.as_mut() {
-                    w.put(&clus[j].to_le_bytes())?;
-                    gsizes[clus[j] as usize] += 1;
-                }
-                rows[c] += 1;
-            }
-        }
-        Ok(())
-    };
-    // two buffers: each chunk is converted while the one before it is written (the files get the same bytes in the
-    // same order as converting and writing in turn)
-    let mut cur = (vec![0u16; CHUNK * n], vec![0u32; CHUNK], vec![0u32; CHUNK]);
-    let mut prev = (vec![0u16; CHUNK * n], vec![0u32; CHUNK], vec![0u32; CHUNK]);
-    let mut pending: Option<(usize, usize)> = None;
-    let mut gsum = (0f64, 0usize, 0usize, 0usize);
-    for i0 in (0..nn).step_by(CHUNK) {
-        let m = CHUNK.min(nn - i0);
-        let (done, wrote) = rayon::join(
-            || convert(i0, m, &mut cur.0, &mut cur.1, &mut cur.2),
-            || pending.map_or(Ok(()), |(p0, pm)| write(p0, pm, &prev.0, &prev.1, &prev.2, &mut files, &mut rows, &mut gsizes)),
-        );
-        wrote?;
-        match done {
-            Ok((sm, re, ge, ch)) => gsum = (gsum.0 + sm, gsum.1 + re, gsum.2 + ge, gsum.3 + ch),
-            Err(i) => return Err(format!("{vectors}: row {i} is not finite")),
-        }
-        std::mem::swap(&mut cur, &mut prev);
-        pending = Some((i0, m));
-    }
-    if let Some((p0, pm)) = pending {
-        write(p0, pm, &prev.0, &prev.1, &prev.2, &mut files, &mut rows, &mut gsizes)?;
-    }
-    drop((cur, prev));
-    for (fv, fi, fc) in files {
-        fv.finish()?;
-        fi.finish()?;
-        if let Some(w) = fc {
-            w.finish()?;
-        }
-    }
-    log(format!("pass 1: cells of {}..{} rows ({:.1}s)", rows.iter().min().unwrap(), rows.iter().max().unwrap(), t.s()));
-
-    let (cent, ccell, sizes, objective, moved, dests) = match grouping {
-        Some((cent, ccell, _)) => {
-            log(format!("grouped: {} rows ({:.3}%) searched groups beyond their {} nearest, {:.4} groups more per row on average; {} rows ({:.3}%) found a nearer centre there",
-                gsum.1, 100.0 * gsum.1 as f64 / nn as f64, o.cross, gsum.2 as f64 / nn as f64, gsum.3, 100.0 * gsum.3 as f64 / nn as f64));
-            (cent, ccell, gsizes, gsum.0, 0, Vec::new())
-        }
-        None => fine_and_pass2(out, &rows, k_all, nn, n, nc, &coarse, &mut srng, o, &t, log)?,
-    };
-    let k = ccell.len();
     let objective = objective / nn as f64;
     let mut sorted = sizes.clone();
     sorted.sort_unstable();
     let mean = nn as f64 / k as f64;
     let sd = (sizes.iter().map(|&s| (s as f64 - mean).powi(2)).sum::<f64>() / k as f64).sqrt();
-    log(format!("{}: {moved} rows ({:.2}%) moved to a centre in another cell; mean cosine to the centre {objective:.6}; cluster sizes {}..{} (median {}, sd/mean {:.3}) ({:.1}s)",
-        if o.grouped { "assigned" } else { "pass 2" }, 100.0 * moved as f64 / nn as f64, sorted[0], sorted[k - 1], sorted[k / 2], sd / mean, t.s()));
+    log(format!("pass 2: {moved} rows ({:.2}%) moved to a centre in another cell; mean cosine to the centre {objective:.6}; cluster sizes {}..{} (median {}, sd/mean {:.3}) ({:.1}s)",
+        100.0 * moved as f64 / nn as f64, sorted[0], sorted[k - 1], sorted[k / 2], sd / mean, t.s()));
 
     let mut c_npy = npy_header_bytes("<f4", &[k, n]);
     c_npy.extend_from_slice(bytes(&cent));
@@ -969,7 +751,7 @@ pub fn partition(vectors: &str, out: &str, o: &PartitionOptions, log: &mut dyn F
     let src = abspath(vectors)?;
     let st = std::fs::metadata(vectors).map_err(|e| format!("cannot read {vectors}: {e}"))?;
     let mtime = st.modified().ok().and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0.0, |d| d.as_secs_f64());
-    let names: Vec<String> = (0..ncell).flat_map(|c| ["f16", "ids", "cl"].map(|x| format!("cell{c}.{x}"))).chain(dests.iter().flat_map(|d| ["f16", "ids", "cl"].map(|x| format!("cell{d}.in.{x}")))).chain(["centres.npy".to_string(), "cluster_cell.npy".to_string()]).collect();
+    let names: Vec<String> = (0..nc).flat_map(|c| ["f16", "ids", "cl"].map(|x| format!("cell{c}.{x}"))).chain(dests.iter().flat_map(|d| ["f16", "ids", "cl"].map(|x| format!("cell{d}.in.{x}")))).chain(["centres.npy".to_string(), "cluster_cell.npy".to_string()]).collect();
     let mut flist = Vec::new();
     for nm in &names {
         let len = std::fs::metadata(f(nm)).map_err(|e| format!("cannot read {}: {e}", f(nm)))?.len();
@@ -981,7 +763,7 @@ pub fn partition(vectors: &str, out: &str, o: &PartitionOptions, log: &mut dyn F
         ("n".into(), raw(n as u64)),
         ("n_orig".into(), raw(n0 as u64)),
         ("K".into(), raw(k as u64)),
-        ("cells".into(), raw(ncell as u64)),
+        ("cells".into(), raw(nc as u64)),
         ("cross".into(), raw(o.cross as u64)),
         ("seed".into(), raw(o.seed)),
         ("source".into(), raw(src.as_str())),
@@ -994,14 +776,6 @@ pub fn partition(vectors: &str, out: &str, o: &PartitionOptions, log: &mut dyn F
         ("created".into(), raw(created)),
         ("token".into(), raw(format!("{:016x}", rand::random::<u64>()))),
     ]);
-    // recorded only for the grouped partition, so the other's manifest is as tools/partition.py writes it
-    let man = match man {
-        J::Obj(mut v) if o.grouped => {
-            v.insert(6, ("mode".into(), raw("grouped")));
-            J::Obj(v)
-        }
-        m => m,
-    };
     let mut text = String::new();
     man.write(0, &mut text);
     let mut w = Out::create(f("manifest.json.tmp"))?;
@@ -1012,7 +786,7 @@ pub fn partition(vectors: &str, out: &str, o: &PartitionOptions, log: &mut dyn F
         let _ = d.sync_all();
     }
     log(format!("wrote {out} ({:.1}s)", t.s()));
-    Ok(Summary { rows: nn, k, cells: ncell, moved, objective, sizes })
+    Ok(Summary { rows: nn, k, cells: nc, moved, objective, sizes })
 }
 
 #[cfg(test)]
@@ -1171,43 +945,6 @@ mod tests {
             let want: Vec<u16> = u.iter().map(|&v| f16::from_f32(v).to_bits()).collect();
             assert_eq!(b.row(r), &want[..], "fit row {r}");
         }
-    }
-
-    /// A grouped partition has the centres one cell gives (as a set) and gives every row the same centre, its cells
-    /// being groups of centres with no moved-in files; it reads back through `bucket::Partition`.
-    #[test]
-    fn grouped_assigns_as_one_cell() {
-        let tmp = TmpDir::new("part-grouped");
-        let (x, _) = mixture(4000, 40, 60, 1.5, 5);
-        let v = tmp.join("v.npy");
-        save_f32(&v, &x, 40);
-        let one = PartitionOptions { per_cluster: PerCluster::Items(50), seed: 4, ..Default::default() };
-        run(4, &v, &tmp.join("one"), &one);
-        let g = run(3, &v, &tmp.join("grp"), &PartitionOptions { cells: 9, cross: 2, grouped: true, ..one });
-        assert!(g.cells > 1 && g.moved == 0, "{g:?}");
-        let (pa, pb) = (crate::bucket::Partition::open(tmp.join("one").to_str().unwrap()).unwrap(), crate::bucket::Partition::open(tmp.join("grp").to_str().unwrap()).unwrap());
-        assert!(pb.cluster_cell.windows(2).all(|w| w[0] <= w[1]));
-        let (ca, cb) = (crate::util::read_npy(tmp.join("one/centres.npy").to_str().unwrap()).f32s(), crate::util::read_npy(tmp.join("grp/centres.npy").to_str().unwrap()).f32s());
-        let n = pa.n;
-        let key = |c: &[f32]| c.iter().map(|v| v.to_bits()).collect::<Vec<u32>>();
-        let idx: std::collections::HashMap<Vec<u32>, usize> = ca.chunks(n).enumerate().map(|(i, c)| (key(c), i)).collect();
-        let map: Vec<usize> = cb.chunks(n).map(|c| idx[&key(c)]).collect();
-        assert_eq!(map.len(), pa.k);
-        let mut want = vec![0usize; 4000];
-        for i in 0..pa.cells[0].own {
-            want[pa.cells[0].id(i) as usize] = pa.cells[0].cluster(i) as usize;
-        }
-        let mut seen = 0;
-        for (c, cell) in pb.cells.iter().enumerate() {
-            assert_eq!(cell.rows(), cell.own);
-            for i in 0..cell.own {
-                let j = cell.cluster(i) as usize;
-                assert_eq!(pb.cluster_cell[j] as usize, c);
-                assert_eq!(map[j], want[cell.id(i) as usize], "entity {}", cell.id(i));
-                seen += 1;
-            }
-        }
-        assert_eq!(seen, 4000);
     }
 
     /// On well-separated groups the k-means finds the groups whenever its starting rows fall in every group (which a
