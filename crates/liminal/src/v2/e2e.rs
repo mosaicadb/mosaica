@@ -7128,3 +7128,255 @@ fn clusters_past_65536_rows_answer_exactly() {
     }
     std::fs::remove_dir_all(&tmp).unwrap();
 }
+
+/// Profile of the approximate k-NN's centre order on a saved index (research/centre-scan-profile): not a test of the
+/// fixture. Run by hand, single thread, pinned:
+/// CS_INDEX=<index dir> CS_PREP=<prep dir> CS_OUT=<csv> cargo test --release -p liminal --lib centre_scan_profile -- --ignored --nocapture
+/// It opens the saved index read-only (v2::open; never rebuilds), takes the measured constants from the directory's
+/// cache only when their key matches this build (never times or writes them), and times the live call
+/// (`Adaptive::knn`, as the Python binding's `knn_approx` makes it) with the library's own phase counters, plus the
+/// calls the live path makes before its first cluster read, one by one, and three stand-alone centre-score kernels.
+#[test]
+#[ignore]
+fn centre_scan_profile() {
+    use super::adaptive::*;
+    use std::time::Instant;
+    let dir = std::env::var("CS_INDEX").expect("CS_INDEX");
+    let prep = std::env::var("CS_PREP").expect("CS_PREP");
+    let outp = std::env::var("CS_OUT").expect("CS_OUT");
+    let reps: usize = std::env::var("CS_REPS").ok().map_or(3, |s| s.parse().unwrap());
+    let mut log = |s: String| eprintln!("{s}");
+    let (_p, ix) = open(&dir, &OpenOptions::default(), &mut log).expect("the saved index opens as saved (no rebuild)");
+    // the cached constants, read only under this build's key
+    let key = compute_key(&ix);
+    let txt = std::fs::read_to_string(std::path::Path::new(&dir).join(COMPUTE_CACHE)).expect("cache");
+    let ck = txt.lines().find_map(|l| l.strip_prefix("key=")).unwrap();
+    assert_eq!(ck, key, "the cached constants are for another build: stopping rather than timing them again");
+    let m = Measured::from_kv(&txt).unwrap();
+    let ad = Adaptive::new(&ix, m).unwrap();
+    let mut plan = Plan { mode: PlanMode::Auto, ddec: None, ..Plan::default() };
+    plan.check(&ix).unwrap();
+    plan.cost = Some(m);
+    let (k, n) = (ix.k(), ix.n());
+    eprintln!("K {k} n {n} rows {}", ix.nrows);
+    // queries (f64 in the prep, f32 as the bench passes them) and the truth's order
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qv, d) = qn.rows_f32("queries").unwrap();
+    assert_eq!(d, n);
+    let nq = qv.len() / d;
+    let qs: Vec<&[f32]> = (0..nq).map(|i| &qv[i * d..(i + 1) * d]).collect();
+    let on = crate::util::read_npy(&format!("{prep}/order.npy"));
+    let ow = on.shape[1];
+    let order = on.i32s();
+    let truth = |i: usize| -> std::collections::HashSet<u32> { order[i * ow..i * ow + 10].iter().map(|&x| x as u32).collect() };
+    // TSC frequency
+    let (c0, t0) = (unsafe { core::arch::x86_64::_rdtsc() }, Instant::now());
+    while t0.elapsed().as_millis() < 200 {}
+    let mhz = (unsafe { core::arch::x86_64::_rdtsc() } - c0) as f64 / t0.elapsed().as_secs_f64() / 1e6;
+    let us = |c: u64| c as f64 / mhz;
+    eprintln!("tsc {mhz:.1} MHz");
+    let med = |mut v: Vec<f64>| { v.sort_by(f64::total_cmp); v[v.len() / 2] };
+    let st = ix.order.clone().unwrap();
+    let ap = Approx::centres(&ix);
+    let (cen8, csc) = super::q::int8_centres(&ix.centres32, n).unwrap();
+    // the stored int8 centres against the ones the order recomputes
+    if let (Ok(a), Ok(b)) = (crate::util::try_read_npy(&format!("{dir}/mq8.npy")), crate::util::try_read_npy(&format!("{dir}/msc.npy"))) {
+        let a8 = a.i8s();
+        let same = a8.len() == cen8.len() && a8.iter().zip(&cen8).all(|(x, y)| x == y);
+        let bs: Vec<f32> = match b.descr.as_str() { "<f8" => b.f64s().into_iter().map(|x| x as f32).collect(), _ => b.f32s() };
+        let msd = bs.iter().zip(&csc).map(|(x, y)| ((x - y) / y).abs()).fold(0f32, f32::max);
+        eprintln!("mq8.npy ({:?} {}) same as int8_centres: {same}; msc.npy ({}) max rel diff {msd:e}", a.shape, a.descr, b.descr);
+    }
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+    let psis = [1.5f64, 5.0, 5.5];
+    let mut f = std::io::BufWriter::new(std::fs::File::create(&outp).unwrap());
+    use std::io::Write;
+    writeln!(f, "query,kind,psi,recall,total_us,total_prof_us,p_plan_us,q_stream_us,p_spread_us,p_order_us,p_choice_us,p_query_us,spreads,read,rekeys,pre_prep_us,pre_qm_us,pre_scale_us,pre_stream_us,pre_pop_us,pre_sigma_us,anc_us").unwrap();
+    // the sketch's basis: the top 32 principal directions of the centres (subspace iteration on their covariance)
+    const R: usize = 32;
+    let c32 = &ix.centres32[..k * n];
+    let mut mean = vec![0f64; n];
+    for c in 0..k { for j in 0..n { mean[j] += c32[c * n + j] as f64; } }
+    for x in &mut mean { *x /= k as f64; }
+    let mut cov = vec![0f64; n * n];
+    for c in 0..k {
+        let row: Vec<f64> = (0..n).map(|j| c32[c * n + j] as f64 - mean[j]).collect();
+        for a in 0..n { let ra = row[a]; for b in 0..n { cov[a * n + b] += ra * row[b]; } }
+    }
+    let mut v: Vec<f64> = (0..n * R).map(|i| ((i * 7919 % 1009) as f64 / 1009.0) - 0.5).collect(); // n x R, column j at v[i*R+j]
+    for _ in 0..40 {
+        let mut w = vec![0f64; n * R];
+        for a in 0..n { for b in 0..n { let cab = cov[a * n + b]; if cab != 0.0 { for j in 0..R { w[a * R + j] += cab * v[b * R + j]; } } } }
+        for j in 0..R {
+            for i in 0..j { let dp: f64 = (0..n).map(|a| w[a * R + j] * w[a * R + i]).sum(); for a in 0..n { w[a * R + j] -= dp * w[a * R + i]; } }
+            let nr: f64 = (0..n).map(|a| w[a * R + j] * w[a * R + j]).sum::<f64>().sqrt();
+            for a in 0..n { w[a * R + j] /= nr; }
+        }
+        v = w;
+    }
+    let tr: f64 = (0..n).map(|a| cov[a * n + a]).sum();
+    let capt: f64 = (0..R).map(|j| (0..n).map(|a| { let cv: f64 = (0..n).map(|b| cov[a * n + b] * v[b * R + j]).sum(); cv * v[a * R + j] }).sum::<f64>()).sum();
+    eprintln!("sketch: top {R} directions hold {:.3} of the centres' variance", capt / tr);
+    let vt: Vec<f32> = (0..R * n).map(|i| v[(i % n) * R + i / n] as f32).collect(); // R x n
+    let mean32: Vec<f32> = mean.iter().map(|&x| x as f32).collect();
+    let mut sk8 = vec![0i8; k * R];
+    let mut sksc = vec![0f32; k];
+    for c in 0..k {
+        let co: Vec<f64> = (0..R).map(|j| (0..n).map(|a| (c32[c * n + a] as f64 - mean[a]) * v[a * R + j]).sum()).collect();
+        let mx = co.iter().fold(0f64, |a, &x| a.max(x.abs())).max(1e-30);
+        sksc[c] = (mx / 127.0) as f32;
+        for j in 0..R { sk8[c * R + j] = (co[j] / (mx / 127.0)).round() as i8; }
+    }
+    // the per-cluster-row int8 x int8 dot (AVX2: |q| x sign(c, q) through maddubs, then pairs to i32)
+    #[target_feature(enable = "avx2")]
+    unsafe fn dot_i8(qa: &[i8], qsgn: &[i8], c: &[i8]) -> i32 {
+        use core::arch::x86_64::*;
+        let _ = qsgn;
+        let ones = _mm256_set1_epi16(1);
+        let mut acc = _mm256_setzero_si256();
+        let mut i = 0;
+        while i < c.len() {
+            let a = _mm256_loadu_si256(qa.as_ptr().add(i) as *const __m256i); // |q|
+            let qq = _mm256_loadu_si256(qsgn.as_ptr().add(i) as *const __m256i); // q (signs)
+            let cc = _mm256_sign_epi8(_mm256_loadu_si256(c.as_ptr().add(i) as *const __m256i), qq);
+            acc = _mm256_add_epi32(acc, _mm256_madd_epi16(_mm256_maddubs_epi16(a, cc), ones));
+            i += 32;
+        }
+        let s = _mm_add_epi32(_mm256_castsi256_si128(acc), _mm256_extracti128_si256::<1>(acc));
+        let s = _mm_add_epi32(s, _mm_shuffle_epi32::<0b01_00_11_10>(s));
+        let s = _mm_add_epi32(s, _mm_shuffle_epi32::<0b10_11_00_01>(s));
+        _mm_cvtsi128_si32(s)
+    }
+    let quant = |x: &[f32]| -> (Vec<i8>, Vec<i8>, f32) {
+        let mx = x.iter().fold(0f32, |a, &v| a.max(v.abs())).max(1e-30);
+        let s = mx / 127.0;
+        let q8: Vec<i8> = x.iter().map(|&v| (v / s).round() as i8).collect();
+        (q8.iter().map(|&v| v.unsigned_abs() as i8).collect(), q8, s)
+    };
+    let i8i8 = |q32: &[f32], out: &mut Vec<f64>| {
+        let (qa, q8, s) = quant(q32);
+        out.clear();
+        for c in 0..k { out.push(unsafe { dot_i8(&qa, &q8, &cen8[c * n..(c + 1) * n]) } as f64 * (s * csc[c]) as f64); }
+    };
+    let sketch = |q32: &[f32], out: &mut Vec<f64>| {
+        let qm0 = unsafe { super::q::dot32(q32, &mean32) };
+        let mut qp = [0f32; R];
+        for j in 0..R { qp[j] = unsafe { super::q::dot32(q32, &vt[j * n..(j + 1) * n]) } as f32; }
+        let (qa, q8, s) = quant(&qp);
+        out.clear();
+        for c in 0..k { out.push(qm0 + unsafe { dot_i8(&qa, &q8, &sk8[c * R..(c + 1) * R]) } as f64 * (s * sksc[c]) as f64); }
+    };
+    let mut micro = std::io::BufWriter::new(std::fs::File::create(format!("{}.micro.csv", outp.trim_end_matches(".csv"))).unwrap());
+    writeln!(micro, "query,qm_f64_us,live_gemv_i8_us,i8i8_us,sketch_us,sigma_all_us,maxdiff_live,maxdiff_i8i8,maxdiff_sketch,qm_spread,top32_in_sketch_top128,hot_qm_f64_us,hot_live_gemv_i8_us,hot_i8i8_us,hot_sketch_us").unwrap();
+    pool.install(|| {
+        // warm: one untimed pass at every psi
+        for &psi in &psis { for q in &qs { std::hint::black_box(ad.knn(&ix, q, 10, None, psi, plan)); } }
+        for (qi, q) in qs.iter().enumerate() {
+            let kind = if qi < 50 { "image" } else { "text" };
+            let tset = truth(qi);
+            for &psi in &psis {
+                // (1) the live call, the phase counters off (as the bench runs it)
+                super::q::PROF.store(false, std::sync::atomic::Ordering::Relaxed);
+                let mut tt = Vec::new();
+                let mut rec = 0.0;
+                for _ in 0..reps {
+                    let t = Instant::now();
+                    let (o, _) = ad.knn(&ix, q, 10, None, psi, plan);
+                    tt.push(t.elapsed().as_secs_f64() * 1e6);
+                    rec = o.ents.iter().filter(|e| tset.contains(&e.1)).count() as f64 / 10.0;
+                }
+                // (2) the live call with its phase counters on (rdtsc), the median rep by total
+                super::q::PROF.store(true, std::sync::atomic::Ordering::Relaxed);
+                let mut runs = Vec::new();
+                for _ in 0..reps {
+                    let t = Instant::now();
+                    let (o, info) = ad.knn(&ix, q, 10, None, psi, plan);
+                    let el = t.elapsed().as_secs_f64() * 1e6;
+                    let c = &o.st.cyc;
+                    runs.push((el, us(c[P_PLAN]), us(o.st.cyc2[Q_STREAM]), us(c[P_SPREAD]), us(c[P_ORDER]), us(c[P_CHOICE]), us(c[P_QUERY]), info.spreads, info.read.len() + info.batched, info.rekeys));
+                }
+                super::q::PROF.store(false, std::sync::atomic::Ordering::Relaxed);
+                runs.sort_by(|a, b| a.0.total_cmp(&b.0));
+                let r = runs[runs.len() / 2];
+                // (2) the calls the live path makes before its first cluster read, timed one by one (Instant)
+                let mut pre = Vec::new();
+                for _ in 0..reps {
+                    let t = Instant::now();
+                    let mut pr = prep2(&ix, q).unit();
+                    pr.dial = ad.dial(psi);
+                    let t_prep = t.elapsed();
+                    let t = Instant::now();
+                    let qm = ap.centre_scores(&ix, &pr.q32);
+                    let t_qm = t.elapsed();
+                    let t = Instant::now();
+                    let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
+                    let mut p = vec![0f32; st.r];
+                    let s = ad.stream_scale(&pr.q32, &mut p);
+                    let t_scale = t.elapsed();
+                    let t = Instant::now();
+                    let live: Vec<usize> = (0..k).filter(|&ci| ix.cl[ci].r1 > ix.cl[ci].r0).collect();
+                    let mut stream = Stream::new(false, &live, |ci| qm[ci] + ORDER_C * st.rad[ci] * s);
+                    let t_stream = t.elapsed();
+                    let (mut t_pop, mut t_sig) = (std::time::Duration::ZERO, std::time::Duration::ZERO);
+                    let mut first = Vec::new();
+                    while first.len() < LOOKAHEAD {
+                        let t = Instant::now();
+                        let Some(ci) = stream.pop() else { break };
+                        t_pop += t.elapsed();
+                        if ix.cl[ci].r1 - ix.cl[ci].r0 <= st.r { continue; }
+                        let t = Instant::now();
+                        std::hint::black_box(ad.sigma(&ix, ci, &pr.q32, qq, &mut p));
+                        t_sig += t.elapsed();
+                        first.push(ci);
+                    }
+                    let t = Instant::now();
+                    std::hint::black_box(pr.anc_among(&ix, Some(&first[..1])));
+                    let t_anc = t.elapsed();
+                    let u = |d: std::time::Duration| d.as_secs_f64() * 1e6;
+                    pre.push([u(t_prep), u(t_qm), u(t_scale), u(t_stream), u(t_pop), u(t_sig), u(t_anc)]);
+                }
+                let pm: Vec<f64> = (0..7).map(|j| med(pre.iter().map(|x| x[j]).collect())).collect();
+                writeln!(f, "{qi},{kind},{psi},{rec},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
+                         med(tt), r.0, r.1, r.2, r.3, r.4, r.5, r.6, r.7, r.8, r.9, pm[0], pm[1], pm[2], pm[3], pm[4], pm[5], pm[6]).unwrap();
+            }
+            // (3) stand-alone kernels on the scaled query, as the live path scores
+            let pr = prep2(&ix, q).unit();
+            let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
+            let mut p = vec![0f32; st.r];
+            let (mut a, mut b, mut c, mut dd, mut e) = (vec![], vec![], vec![], vec![], vec![]);
+            let (mut exact, mut live, mut o8, mut osk) = (vec![], vec![], vec![], vec![]);
+            for _ in 0..reps.max(5) {
+                let t = Instant::now();
+                exact = (0..k).map(|ci| ix.qm(&pr.q64, ci)).collect::<Vec<f64>>();
+                a.push(t.elapsed().as_secs_f64() * 1e6);
+                let t = Instant::now();
+                live = ap.centre_scores(&ix, &pr.q32);
+                b.push(t.elapsed().as_secs_f64() * 1e6);
+                let t = Instant::now();
+                i8i8(&pr.q32, &mut o8);
+                std::hint::black_box(&o8);
+                c.push(t.elapsed().as_secs_f64() * 1e6);
+                let t = Instant::now();
+                sketch(&pr.q32, &mut osk);
+                std::hint::black_box(&osk);
+                dd.push(t.elapsed().as_secs_f64() * 1e6);
+                let t = Instant::now();
+                for ci in 0..k { std::hint::black_box(ad.sigma(&ix, ci, &pr.q32, qq, &mut p)); }
+                e.push(t.elapsed().as_secs_f64() * 1e6);
+            }
+            let md = |x: &[f64]| x.iter().zip(&exact).map(|(u, v)| (u - v).abs()).fold(0f64, f64::max);
+            let (lo, hi) = exact.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), &x| (l.min(x), h.max(x)));
+            let top = |x: &[f64], m: usize| { let mut i: Vec<usize> = (0..k).collect(); i.sort_by(|&p1, &p2| x[p2].total_cmp(&x[p1])); i.truncate(m); i };
+            let te: std::collections::HashSet<usize> = top(&exact, 32).into_iter().collect();
+            let hit = top(&osk, 128).into_iter().filter(|c| te.contains(c)).count();
+            // the same kernels back to back (their data hot in cache): the least of 7 runs each
+            let hot = |f: &mut dyn FnMut()| { f(); (0..7).map(|_| { let t = Instant::now(); f(); t.elapsed().as_secs_f64() * 1e6 }).fold(f64::INFINITY, f64::min) };
+            let h1 = hot(&mut || { std::hint::black_box((0..k).map(|ci| ix.qm(&pr.q64, ci)).collect::<Vec<f64>>()); });
+            let h2 = hot(&mut || { std::hint::black_box(ap.centre_scores(&ix, &pr.q32)); });
+            let h3 = hot(&mut || { i8i8(&pr.q32, &mut o8); std::hint::black_box(&o8); });
+            let h4 = hot(&mut || { sketch(&pr.q32, &mut osk); std::hint::black_box(&osk); });
+            writeln!(micro, "{qi},{:.3},{:.3},{:.3},{:.3},{:.3},{:e},{:e},{:e},{:e},{hit},{h1:.3},{h2:.3},{h3:.3},{h4:.3}", med(a), med(b), med(c), med(dd), med(e), md(&live), md(&o8), md(&osk), hi - lo).unwrap();
+            if qi % 10 == 0 { eprintln!("query {qi} done"); }
+        }
+    });
+}
