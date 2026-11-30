@@ -1,7 +1,8 @@
 //! The one-price stop's arithmetic (the less-work handover, item 4; the reader is `adaptive::Adaptive::knn_oneprice`):
 //! the normal upper tail, the plug-in threshold tau-hat and the dial's calibration across k from example queries.
 //! Approximate k-NN runs the stop only by a calibration across k (at least two stored k) made from at least
-//! `MIN_QUERIES` example queries (`Calibration::usable`), and only for a k inside its stored range: any k without a
+//! `MIN_QUERIES` example queries whose refinement reached every target, in the current file format
+//! (`Calibration::usable`), and only for a k inside its stored range: any k without a
 //! visible set, and under a visible set spread as a random draw and not sparse, the effective k = k N / N_vis
 //! (`VIS_DISP_MAX`, `VIS_ROWS_MIN`, the guard `GUARD_DELTA`). Its settings at a k are read off the stored curve
 //! (`Calibration::op_at`). Everything else takes today's stop, and the query's info says why
@@ -264,6 +265,13 @@ pub struct Calibration {
     /// first to the last runs the stop at the gamma and width read off them (`op_at`). Fewer than two stored k: never
     /// used (`usable`)
     pub curve: Vec<KPoint>,
+    /// (k, target recall) the refinement did not reach at its ceiling (the idealised gamma + 3, stored as that k's gamma
+    /// for the target): the truth or the queries were wrong, or the reader cannot deliver the target. Any: never used
+    /// (`usable`, "target not reached")
+    pub unreached: Vec<(usize, f64)>,
+    /// read from a file older than `CAL_FORMAT`: made with exact k-NN's answer read as if in score order, which put
+    /// gammas up to 3 too high (the refinement's ceiling). Never used (`usable`, "stale calibration")
+    pub stale: bool,
 }
 
 /// One stored k of a calibration across k: per target (in the order of `Calibration::targets`) the gamma that
@@ -336,6 +344,10 @@ pub const KAPPAS: [f64; 3] = [1.0, 4.0, 16.0];
 pub const MS: [usize; 2] = [8, 16];
 pub const FS: [f64; 3] = [1.0, 1.15, 1.3];
 
+/// The calibration file's format: 2 from the truth put in score order before its prefixes were read
+/// (`Adaptive::calibrate`) and the targets the refinement did not reach recorded; a file without it is stale.
+pub const CAL_FORMAT: u64 = 2;
+
 /// The calibration file in an index directory.
 pub const CAL_FILE: &str = "oneprice-calibration.json";
 
@@ -359,7 +371,8 @@ impl Calibration {
                                "psi_today": self.psi_today.get(i)})
         }).collect();
         let op = self.op.map(|o| serde_json::json!({"m": o.m, "f": o.f, "width_psi": o.width_psi, "width_slope": o.width_slope, "width_offset": o.width_offset}));
-        let mut v = serde_json::json!({"targets": t, "source": self.source, "queries": self.queries, "k": self.k, "warning": self.warning, "rule": op, "refined": self.refined});
+        let mut v = serde_json::json!({"targets": t, "source": self.source, "queries": self.queries, "k": self.k, "warning": self.warning, "rule": op, "refined": self.refined,
+                                     "format": CAL_FORMAT, "unreached": self.unreached});
         // no curve, no key (an old calibration of one k reads back as it was written)
         if !self.curve.is_empty() {
             v["curve"] = self.curve.iter().map(|p| serde_json::json!({"k": p.k, "gammas": p.gammas, "psi_today": p.psi_today})).collect();
@@ -404,9 +417,18 @@ impl Calibration {
                 return Err(format!("the curve holds k {} twice", w[0].k));
             }
         }
+        let mut unreached = Vec::new();
+        for x in v["unreached"].as_array().map_or(&[][..], |a| a.as_slice()) {
+            match (x[0].as_u64(), x[1].as_f64()) {
+                (Some(k), Some(r)) => unreached.push((k as usize, r)),
+                _ => return Err("an unreached target is not a (k, recall) pair".into()),
+            }
+        }
+        let stale = v["format"].as_u64().unwrap_or(1) < CAL_FORMAT;
         Ok(Calibration { targets, rules, psi_today, source: v["source"].as_str().unwrap_or("").into(), queries: v["queries"].as_u64().unwrap_or(0) as usize,
                          k: v["k"].as_u64().unwrap_or(0) as usize,
-                         warning: v["warning"].as_str().map(|s| s.to_string()), op, refined: v["refined"].as_bool().unwrap_or(false), curve })
+                         warning: v["warning"].as_str().map(|s| s.to_string()), op, refined: v["refined"].as_bool().unwrap_or(false), curve,
+                         unreached, stale })
     }
 
     /// A calibration across k's kappa at (effective) k: its own kappa up to its own k, then scaled down so that
@@ -480,11 +502,17 @@ impl Calibration {
 
     /// Whether the stop may run by this calibration at all, before any k is looked at: a target ("empty calibration"),
     /// at least `MIN_QUERIES` example queries ("too few queries"), and a curve of at least two stored k with the own k
-    /// stored ("no k range": a calibration of one k, or a file written before calibrations stored their k). Whether it
-    /// covers a query's k is `op_at`'s to say. A calibration that fails here is never used.
+    /// stored ("no k range": a calibration of one k, or a file written before calibrations stored their k), every
+    /// target reached by the refinement ("target not reached": `unreached`; its stored gamma is a ceiling, not the
+    /// target's), and a file of the current format ("stale calibration": older than `CAL_FORMAT`; calibrate again).
+    /// Whether it covers a query's k is `op_at`'s to say. A calibration that fails here is never used.
     pub fn usable(&self) -> Result<(), &'static str> {
         if self.targets.is_empty() || self.op.is_none() {
             Err("empty calibration")
+        } else if self.stale {
+            Err("stale calibration")
+        } else if !self.unreached.is_empty() {
+            Err("target not reached")
         } else if self.queries < MIN_QUERIES {
             Err("too few queries")
         } else if self.k == 0 || self.k_range().is_none() {
@@ -578,7 +606,7 @@ mod tests {
         assert_eq!(cost_at(&qs, 2.0, 1.0), (2.5, (6.0 + 5.0) / 2.0));
         let c = Calibration { targets: vec![(0.9, 2.0, 16.0, 1.0), (0.95, 2.5, 4.0, 2.0)], rules: vec![(16, 1.15, 10.0, 100.0), (8, 1.0, 12.0, 120.0)],
                               psi_today: vec![4.0, 5.0], source: "x".into(), queries: 2, k: 10, warning: None, op: Some(OnePrice::default()), refined: false,
-                              curve: Vec::new() };
+                              curve: Vec::new(), ..Default::default() };
         assert!(!c.to_json().contains("curve"), "a calibration of one k is written as before");
         let d = Calibration::from_json(&c.to_json()).unwrap();
         assert_eq!(d.targets, c.targets);
@@ -601,7 +629,8 @@ mod tests {
     fn the_curve_reads_gamma_at_any_k() {
         let mut c = Calibration { targets: vec![(0.9, 2.0, 16.0, 1.0), (0.95, 3.0, 16.0, 2.0)], rules: vec![(8, 1.0, 1.0, 1.0); 2], psi_today: vec![4.0, 5.0],
                                   source: "x".into(), queries: 600, k: 10, warning: None,
-                                  op: Some(OnePrice { width_slope: 2.0, width_offset: 0.0, ..OnePrice::default() }), refined: true, curve: Vec::new() };
+                                  op: Some(OnePrice { width_slope: 2.0, width_offset: 0.0, ..OnePrice::default() }), refined: true, curve: Vec::new(),
+                                  ..Default::default() };
         c.curve = vec![KPoint { k: 1, gammas: vec![3.0, 4.0], psi_today: vec![5.0, 6.0] }, KPoint { k: 10, gammas: vec![2.0, 3.0], psi_today: vec![4.0, 5.0] },
                        KPoint { k: 100, gammas: vec![1.0, 2.5], psi_today: vec![3.0, 4.0] }];
         let d = Calibration::from_json(&c.to_json()).unwrap();
@@ -636,7 +665,7 @@ mod tests {
     fn a_one_point_curve_is_unusable_and_a_duplicate_k_refused() {
         let c = Calibration { targets: vec![(0.9, 2.0, 16.0, 1.0), (0.95, 3.0, 16.0, 2.0)], rules: vec![(8, 1.0, 1.0, 1.0); 2], psi_today: vec![4.0, 5.0],
                               source: "x".into(), queries: MIN_QUERIES, k: 10, warning: None, op: Some(OnePrice::default()), refined: true,
-                              curve: vec![KPoint { k: 10, gammas: vec![2.0, 3.0], psi_today: vec![4.0, 5.0] }] };
+                              curve: vec![KPoint { k: 10, gammas: vec![2.0, 3.0], psi_today: vec![4.0, 5.0] }], ..Default::default() };
         let d = Calibration::from_json(&c.to_json()).unwrap();
         assert_eq!(d.curve.len(), 1);
         assert_eq!(d.k_range(), None);
@@ -648,6 +677,31 @@ mod tests {
         two.curve[1].k = 10;
         let e = Calibration::from_json(&two.to_json()).unwrap_err();
         assert!(e.contains("k 10 twice"), "{e}");
+    }
+
+    /// A file written before `CAL_FORMAT` (no "format": its truth read off exact k-NN's unordered answer) reads back
+    /// stale and is never used; targets the refinement did not reach survive JSON and turn the stop off.
+    #[test]
+    fn stale_and_unreached_calibrations_are_never_used() {
+        let mut c = Calibration { targets: vec![(0.9, 2.0, 16.0, 1.0), (0.95, 3.0, 16.0, 2.0)], rules: vec![(8, 1.0, 1.0, 1.0); 2], psi_today: vec![4.0, 5.0],
+                                  source: "x".into(), queries: MIN_QUERIES, k: 10, op: Some(OnePrice::default()), refined: true,
+                                  curve: vec![KPoint { k: 10, gammas: vec![2.0, 3.0], psi_today: vec![4.0, 5.0] },
+                                              KPoint { k: 30, gammas: vec![1.5, 2.5], psi_today: vec![3.0, 4.0] }], ..Default::default() };
+        let d = Calibration::from_json(&c.to_json()).unwrap();
+        assert!(!d.stale);
+        assert_eq!(d.usable(), Ok(()));
+        // the same file as written before the format was stored
+        let mut v: serde_json::Value = serde_json::from_str(&c.to_json()).unwrap();
+        v.as_object_mut().unwrap().remove("format");
+        v.as_object_mut().unwrap().remove("unreached");
+        let old = Calibration::from_json(&v.to_string()).unwrap();
+        assert!(old.stale);
+        assert_eq!(old.usable(), Err("stale calibration"));
+        assert_eq!(old.curve, c.curve, "a stale file still reads back whole");
+        c.unreached = vec![(30, 0.95)];
+        let d = Calibration::from_json(&c.to_json()).unwrap();
+        assert_eq!(d.unreached, vec![(30, 0.95)]);
+        assert_eq!(d.usable(), Err("target not reached"));
     }
 
     /// The dispersion of a visible set over the clusters: 0 when every cluster holds exactly its share, about 1 for a

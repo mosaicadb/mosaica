@@ -421,12 +421,17 @@ impl Index {
     /// queries, measured at `k` and at the largest k (on the first 200 queries) and carried to the rest. Queries at any
     /// k from min(ks, k) to max(ks, k) then run the stop, the psi argument being a gamma of `k` (`one_price_dial`) read
     /// at the query's k off the curve (`one_price_at`); any k outside takes today's stop ("k out of range").
-    /// `truth` (n x >= max(ks) entity ids): the true nearest; None: found by the exact query. `exclude`: one entity id
-    /// per query not to count among the reader's answers (corpus rows used as queries: themselves). The calibration
+    /// `truth` (n x >= max(ks) entity ids): the first max(ks) of each row the query's true max(ks) nearest, in any
+    /// order (the calibration puts them in true score order by their exact scores, so that every k reads its true k
+    /// nearest off the front; a truth of the wrong set cannot be checked short of an exact query a row); None: found
+    /// by the exact query. `exclude`: one entity id per query not to count among the reader's answers (corpus rows
+    /// used as queries: themselves; a given truth leaves them out, and so does one found here). The calibration
     /// records how many queries made it; it becomes the active one (`name`), and is saved to the index directory when
     /// `save` ("default" is loaded at every open). It turns the stop on only when made from at least `min_queries()`
-    /// queries; from fewer it is stored but queries keep today's stop. `threads`: the reader passes on that many
-    /// threads. Returns it as a dict.
+    /// queries; from fewer it is stored but queries keep today's stop. A target the refinement does not reach within
+    /// 3 of its idealised gamma is listed in `unreached` (k, recall) with a `warning` (also printed on stderr), and
+    /// the calibration never turns the stop on (`usable` False, "target not reached"). `threads`: the reader passes on
+    /// that many threads. Returns it as a dict.
     #[pyo3(signature = (queries, recalls=vec![0.9, 0.95, 0.99], k=10, truth=None, source="example queries".to_string(), save=true, refine=true, exclude=None,
                         name="default".to_string(), ks=None, threads=1))]
     #[allow(clippy::too_many_arguments)]
@@ -462,6 +467,9 @@ impl Index {
         }
         let cal = py.detach(|| self.pool.install(|| ad.calibrate(&self.ix, &qs, tr.as_deref(), k, &ks, &recalls, &source, refine, ex.as_deref(), threads.max(1))))
             .map_err(PyValueError::new_err)?;
+        if let Some(w) = &cal.warning {
+            eprintln!("[oneprice] warning: calibration {name:?}: {w}");
+        }
         if save {
             let path = std::path::Path::new(&self.dir).join(liminal::v2::oneprice::cal_file(&name));
             std::fs::write(&path, cal.to_json()).map_err(|e| PyValueError::new_err(format!("{}: {e}", path.display())))?;
@@ -763,15 +771,17 @@ impl Index {
 }
 
 /// The one-price calibration stored under `name` in the index directory `dir`, if there is one. One that will never
-/// be used (`Calibration::usable`: an old file, no curve across k, one stored k, too few queries) is loaded with a
-/// warning on stderr, as the open's other messages.
+/// be used (`Calibration::usable`: an old file, no curve across k, one stored k, too few queries, a target not
+/// reached, a stale file made before the truth was put in score order) is loaded with a warning on stderr, as the
+/// open's other messages.
 fn load_cal(dir: &str, name: &str) -> Result<Option<liminal::v2::oneprice::Calibration>, String> {
     let path = std::path::Path::new(dir).join(liminal::v2::oneprice::cal_file(name));
     match std::fs::read_to_string(&path) {
         Ok(s) => {
             let cal = liminal::v2::oneprice::Calibration::from_json(&s).map_err(|e| format!("{}: {e}", path.display()))?;
             if let Err(why) = cal.usable() {
-                eprintln!("[oneprice] warning: {} will never be used ({why}); approximate k-NN keeps today's stop", path.display());
+                let again = if cal.stale { "; calibrate again: its truth was read off exact k-NN's unordered answer" } else { "" };
+                eprintln!("[oneprice] warning: {} will never be used ({why}{again}); approximate k-NN keeps today's stop", path.display());
             }
             Ok(Some(cal))
         }
@@ -800,6 +810,10 @@ fn cal_dict<'py>(py: Python<'py>, cal: &liminal::v2::oneprice::Calibration, name
     // a calibration across k: per stored k, (k, gammas, psis) a target each
     d.set_item("curve", cal.curve.iter().map(|p| (p.k, p.gammas.clone(), p.psi_today.clone())).collect::<Vec<_>>())?;
     d.set_item("refined", cal.refined)?;
+    // (k, recall) the refinement did not reach at its ceiling, and the calibration's warning (None without one)
+    d.set_item("unreached", cal.unreached.clone())?;
+    d.set_item("warning", cal.warning.clone())?;
+    d.set_item("stale", cal.stale)?;
     // the check approximate k-NN makes before any k (`Calibration::usable`)
     d.set_item("usable", cal.usable().is_ok())?;
     d.set_item("unusable_because", cal.usable().err())?;

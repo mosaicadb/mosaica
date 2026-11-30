@@ -1074,7 +1074,8 @@ pub struct AdaptiveInfo {
     pub query_cyc: u64,
     /// approximate k-NN only: why today's stop answered rather than the one-price stop ("" when the stop ran, or for an
     /// exact query), in the order `Adaptive::knn` checks: "switched off" (`opts::ONE_PRICE_OFF`), "no calibration",
-    /// "empty calibration" (no target), "too few queries" (fewer than `oneprice::MIN_QUERIES`), "no k range" (no curve
+    /// "empty calibration" (no target), "stale calibration" (a file older than `oneprice::CAL_FORMAT`), "target not
+    /// reached" (the refinement stopped at its ceiling), "too few queries" (fewer than `oneprice::MIN_QUERIES`), "no k range" (no curve
     /// across k: a calibration of one k, or a file written before calibrations stored their k; never used),
     /// "visible set clustered" (`oneprice::VIS_DISP_MAX`), "visible set sparse" (fewer than `oneprice::VIS_ROWS_MIN`
     /// visible rows a cluster holding one, on average), "k out of range" (k, or the effective k under a visible set,
@@ -1437,11 +1438,16 @@ pub enum Pricing {
 /// large k is a mean over many items, so 200 pin the mean to about +-0.001 (`impl/filt2-onestop`).
 const TOP_QUERIES: usize = 200;
 
+/// How far the calibration's refinement raises a gamma (`refine_gamma`): `REFINE_STEPS` steps of `REFINE_STEP`, 3 in
+/// all. A target not reached there is recorded (`oneprice::Calibration::unreached`), never stored as if it were.
+const REFINE_STEP: f64 = 0.125;
+const REFINE_STEPS: usize = 24;
+
 /// The least x (from `from`, by `step`, at most `steps` steps, then 5 bisection steps in the last) with `ok(x)`, `ok`
-/// rising in x; `from + steps step` when no x up to it is ok.
-fn least_ok(ok: &dyn Fn(f64) -> bool, from: f64, step: f64, steps: usize) -> f64 {
+/// rising in x; None when no x up to `from + steps step` is ok.
+fn least_ok(ok: &dyn Fn(f64) -> bool, from: f64, step: f64, steps: usize) -> Option<f64> {
     if ok(from) {
-        return from;
+        return Some(from);
     }
     let mut lo = from;
     for _ in 0..steps {
@@ -1452,11 +1458,11 @@ fn least_ok(ok: &dyn Fn(f64) -> bool, from: f64, step: f64, steps: usize) -> f64
                 let m = 0.5 * (a + b);
                 if ok(m) { b = m } else { a = m }
             }
-            return b;
+            return Some(b);
         }
         lo = hi;
     }
-    lo
+    None
 }
 
 /// The approximate queries' state for one index.
@@ -2353,7 +2359,12 @@ impl Adaptive {
         for (r, (us, rows, sig, g, op)) in chosen {
             let op = OnePrice { width_psi: width.width_psi, width_slope: width.width_slope, width_offset: width.width_offset, ..op };
             ideal.push(g);
-            let g = if refine { self.refine_gamma(ix, qs, &all_ids, exclude, kk, r, g, &op, pool) } else { g };
+            let g = if !refine { g } else {
+                self.refine_gamma(ix, qs, &all_ids, exclude, kk, r, g, &op, pool).unwrap_or_else(|ceil| {
+                    cal.unreached.push((kk, r));
+                    ceil
+                })
+            };
             // kept rising with the target, as at every other k (the dial's place among the targets is one at every k)
             let g = cal.targets.last().map_or(g, |t: &(f64, f64, f64, f64)| t.1.max(g));
             cal.targets.push((r, g, op.kappa, rows));
@@ -2450,7 +2461,9 @@ impl Adaptive {
     /// (`refine_gamma`): at the own k on all of them, at the largest k on the first `TOP_QUERIES`. Every other k carries
     /// the refinement (refined - idealised gamma): below the own k the own k's, above it interpolated in ln k between
     /// the own k's and the largest k's. At every k the gammas are kept rising with the target, so that a dial's place
-    /// among the targets is one at every k.
+    /// among the targets is one at every k. A target the refinement does not reach within 3 of its idealised gamma is
+    /// stored at that ceiling and recorded (`Calibration::unreached`, with a `warning`); such a calibration never turns
+    /// the stop on (`Calibration::usable`).
     ///
     /// `ks` must hold a k besides `kk`: a calibration of one k is never used. `source` names the queries; the
     /// calibration records how many there were, and turns the stop on only from `oneprice::MIN_QUERIES`
@@ -2548,7 +2561,10 @@ impl Adaptive {
                 let g = if !refine {
                     g
                 } else if Some(kq) == top {
-                    self.refine_gamma(ix, qs_s, ids_s, ex_s, kq, r, g, &op, pool)
+                    self.refine_gamma(ix, qs_s, ids_s, ex_s, kq, r, g, &op, pool).unwrap_or_else(|ceil| {
+                        cal.unreached.push((kq, r));
+                        ceil
+                    })
                 } else {
                     g + carried(&top_off, kq, ti)
                 };
@@ -2564,6 +2580,11 @@ impl Adaptive {
         }
         curve.sort_by_key(|p| p.k);
         cal.curve = curve;
+        if !cal.unreached.is_empty() {
+            let at: Vec<String> = cal.unreached.iter().map(|(k, r)| format!("recall {r} at k {k}")).collect();
+            cal.warning = Some(format!("the refinement did not reach {} within {} of the idealised gamma; the truth or the \
+                                        queries are likely wrong, and the stop stays off by this calibration", at.join(", "), REFINE_STEP * REFINE_STEPS as f64));
+        }
         Ok(cal)
     }
 
@@ -2613,13 +2634,15 @@ impl Adaptive {
     }
 
     /// The least gamma (to 1/256) from `g0` up at which the reader, with the settings `op`, delivers mean recall `target`
-    /// on the queries `qs` with true ids `ids` (`calibrate`'s refinement); `g0` + 3 when none up to it does.
+    /// on the queries `qs` with true ids `ids` (`calibrate`'s refinement); Err(the ceiling, `g0` + 3) when none up to
+    /// it does: then the truth or the queries are wrong, or the reader cannot deliver the target, and the caller records
+    /// it (`Calibration::unreached`).
     #[allow(clippy::too_many_arguments)]
     fn refine_gamma(&self, ix: &Index2, qs: &[Vec<f32>], ids: &[Vec<u32>], exclude: Option<&[u32]>, kk: usize, target: f64, g0: f64, op: &super::oneprice::OnePrice,
-                    pool: Option<&rayon::ThreadPool>) -> f64 {
+                    pool: Option<&rayon::ThreadPool>) -> Result<f64, f64> {
         let op = *op;
         let ok = |g: f64| Self::recall_of(qs, ids, exclude, kk, pool, &|q, k| self.knn_oneprice(ix, q, k, g, Plan::default(), false, &op, None).0) >= target - 1e-12;
-        least_ok(&ok, g0, 0.125, 24)
+        least_ok(&ok, g0, REFINE_STEP, REFINE_STEPS).ok_or(g0 + REFINE_STEP * REFINE_STEPS as f64)
     }
 
     /// The approximate threshold query at t with knob `psi` (at least 0; `PSI` by default), as the module's comment

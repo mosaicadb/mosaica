@@ -7163,6 +7163,36 @@ fn the_calibration_truth_is_the_exact_top_k_at_every_k() {
     assert!(adaptive::Adaptive::cal_truth(ix, &qs, &prs, Some(&want[..1]), kmax, None, Plan::default()).is_err(), "a truth row a query");
 }
 
+/// A target the refinement cannot reach is recorded, not stored silently at the ceiling: given a truth shifted ten
+/// ranks down (each query's true 11th to 40th nearest as its 30 nearest), the idealised gammas exist but the reader,
+/// which answers the true nearest, never delivers them; the calibration records every target at the own and the
+/// largest k as unreached, says so in its warning, and never turns the stop on, read back from JSON too.
+#[test]
+fn the_refinement_reports_its_ceiling() {
+    let f = fixture();
+    let ix = &f.ix;
+    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let qs = cal_queries(ix, oneprice::MIN_QUERIES, 5);
+    let shifted: Vec<Vec<u32>> = qs.iter().map(|q| truth(ix, q, None)[10..40].iter().map(|x| x.1).collect()).collect();
+    let targets = [0.9, 0.95];
+    let cal = ad.calibrate(ix, &qs, Some(&shifted), 10, &[1, 3, 30], &targets, "shifted", true, None, 6).unwrap();
+    for k in [10, 30] {
+        for r in targets {
+            assert!(cal.unreached.contains(&(k, r)), "k {k} target {r}: {:?}", cal.unreached);
+        }
+    }
+    let w = cal.warning.as_deref().unwrap_or("");
+    assert!(w.contains("did not reach recall 0.9 at k 10"), "{w}");
+    assert_eq!(cal.usable(), Err("target not reached"));
+    let back = oneprice::Calibration::from_json(&cal.to_json()).unwrap();
+    assert_eq!(back.unreached, cal.unreached);
+    assert_eq!(back.usable(), Err("target not reached"));
+    // with the true truth, the same queries reach every target
+    let cal = ad.calibrate(ix, &qs, None, 10, &[1, 3, 30], &targets, "true", true, None, 6).unwrap();
+    assert!(cal.unreached.is_empty() && cal.warning.is_none(), "{:?}", cal.unreached);
+    assert_eq!(cal.usable(), Ok(()));
+}
+
 /// Item 7's timing arms (`opts::CUT_AGAIN`, `CAND_ALLOC`: the reader before its patches) change no answer: approximate
 /// k-NN at today's stop and at the one-price stop, the approximate threshold query, and the exact k-NN and threshold
 /// queries return the same as without them (with the cheap opening too), with and without a visible set, under
@@ -8224,4 +8254,76 @@ fn centre_code_paths() {
             }
         }
     });
+}
+
+/// The one-price calibration on a real index, counts only (`fix/oneprice-calibration-truth`'s validation): a fit
+/// directory `ONEPRICE_VAL_FIT` built in memory, its compute constants read from `ONEPRICE_VAL_CONST` (timed and
+/// written there when missing, so that runs of two library versions price alike), calibrated with truth = None on
+/// learn rows (`ONEPRICE_VAL_PREP`/learn.npy, `ONEPRICE_VAL_N` of them evenly spaced, 600 by default) at k 10 across
+/// `oneprice::CURVE_KS`, targets 0.9, 0.95, 0.99; then per target the dial, the clusters read and the recall@10 the
+/// stop reaches at that dial (read at k 10 off the curve) on the prep's test queries against its true order.
+#[test]
+#[ignore]
+fn oneprice_fix_validation() {
+    let env = |k: &str| std::env::var(k).unwrap_or_else(|_| panic!("set {k}"));
+    let (fit, prep, cpath) = (env("ONEPRICE_VAL_FIT"), env("ONEPRICE_VAL_PREP"), env("ONEPRICE_VAL_CONST"));
+    let n: usize = std::env::var("ONEPRICE_VAL_N").ok().and_then(|s| s.parse().ok()).unwrap_or(600);
+    let threads: usize = std::env::var("RAYON_NUM_THREADS").ok().and_then(|s| s.parse().ok()).unwrap_or(6);
+    let mut log = |s: String| eprintln!("{s}");
+    let (_, ix) = build(&fit, &BuildOptions::default(), &mut log).unwrap();
+    let m = match std::fs::read_to_string(&cpath) {
+        Ok(s) => adaptive::Measured::from_kv(&s).unwrap(),
+        Err(_) => {
+            let m = adaptive::measure(&ix).unwrap();
+            std::fs::write(&cpath, m.to_kv()).unwrap();
+            m
+        }
+    };
+    let ad = adaptive::Adaptive::new(&ix, m).unwrap();
+    let f32s = |path: String| -> (Vec<usize>, Vec<f32>) {
+        let a = crate::util::read_npy(&path);
+        let v = match a.descr.as_str() {
+            "<f4" => a.data.chunks_exact(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect(),
+            "<f8" => a.data.chunks_exact(8).map(|b| f64::from_le_bytes(b.try_into().unwrap()) as f32).collect(),
+            x => panic!("{path}: {x}"),
+        };
+        (a.shape.clone(), v)
+    };
+    let (ls, learn) = f32s(format!("{prep}/learn.npy"));
+    let d = ls[1];
+    let step = ls[0] / n;
+    let qs: Vec<Vec<f32>> = (0..n).map(|i| learn[i * step * d..(i * step + 1) * d].to_vec()).collect();
+    let (ts, tq) = f32s(format!("{prep}/queries.npy"));
+    let tqs: Vec<Vec<f32>> = tq.chunks_exact(ts[1]).map(|r| r.to_vec()).collect();
+    let o = crate::util::read_npy(&format!("{prep}/order.npy"));
+    assert_eq!(o.descr, "<i4");
+    let ocols = o.shape[1];
+    let ord: Vec<i32> = o.data.chunks_exact(4).map(|b| i32::from_le_bytes(b.try_into().unwrap())).collect();
+    let top10: Vec<Vec<u32>> = (0..tqs.len()).map(|i| ord[i * ocols..i * ocols + 10].iter().map(|&e| e as u32).collect()).collect();
+    let cal = ad.calibrate(&ix, &qs, None, 10, &oneprice::CURVE_KS, &[0.9, 0.95, 0.99], "learn rows", true, None, threads).unwrap();
+    println!("RESULT usable {:?} warning {:?}", cal.usable(), cal.warning);
+    println!("RESULT curve {:?}", cal.curve.iter().map(|p| (p.k, p.gammas.clone())).collect::<Vec<_>>());
+    println!("RESULT rule kappa {} m {} f {}", cal.targets[0].2, cal.rules[0].0, cal.rules[0].1);
+    // the ordering's price beside the truth it orders (one thread, wall clock on a shared machine: a rough guide)
+    let kmax = *oneprice::CURVE_KS.last().unwrap();
+    let t0 = std::time::Instant::now();
+    let mut raw: Vec<Vec<u32>> = qs.iter().map(|q| knn2(&ix, q, kmax, None, Plan::default()).ents.iter().map(|x| x.1).collect()).collect();
+    let t_knn = t0.elapsed().as_secs_f64();
+    let prs: Vec<Prep2> = qs.iter().map(|q| prep2(&ix, q).unit()).collect();
+    let t0 = std::time::Instant::now();
+    for (ids, pr) in raw.iter_mut().zip(&prs) {
+        order_by_score(&ix, pr, ids);
+    }
+    println!("RESULT truth for {} queries at k {kmax}: exact k-NN {t_knn:.2} s, ordering {:.3} s", qs.len(), t0.elapsed().as_secs_f64());
+    for &(r, g, _, rows) in &cal.targets {
+        let (gk, op) = cal.op_at(g, 10.0).unwrap();
+        let (mut found, mut read) = (0usize, 0usize);
+        for (q, t) in tqs.iter().zip(&top10) {
+            let (a, i, _) = ad.knn_oneprice(&ix, q, 10, gk, Plan::default(), false, &op, None);
+            found += a.ents.iter().filter(|e| t.contains(&e.1)).count();
+            read += i.read.len();
+        }
+        println!("RESULT target {r} dial {g:.3} model rows {rows:.0} recall@10 {:.4} clusters read {:.1}", found as f64 / (10 * tqs.len()) as f64,
+                 read as f64 / tqs.len() as f64);
+    }
 }
