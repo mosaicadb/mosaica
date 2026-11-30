@@ -363,3 +363,59 @@ An independent review asked for fixes before the merge; they change the hot path
   (synth4k's largest error is 6 to 10 spreads, so the default 4 covers no query there), where k-NN, the threshold
   query and the one-price stop decide exactly as with the code off while skipping clusters; one centre and identical
   centres.
+
+## The re-timing after the review's fixes (`run4.sh`, `results4/`)
+
+The run took place on 30 November 2026, 00:32-00:44 GMT:
+
+- LAION 9.65M rebuilt with the final code and default options: 7 min 42 s on 10 threads, peak RSS 23.3 GB.
+- Today's path against the code, interleaved on core 6, 3 timed runs each after an untimed one.
+- k-NN by today's stop on the 100 queries (`tables-knn.txt`).
+- The threshold query at the 1% thresholds on 40 queries (`tables-threshold.txt`).
+- Today's arm now runs through the same `Refined` stream, with the exact scores as its keys.
+
+**k-NN at matched recall** (us, median / p90; linear in psi between the bracketing grid points; both arms reach each
+recall at the same psi):
+
+| set | recall | psi | query: today / code | order stage: today / code |
+|---|---|---|---|---|
+| unfiltered | 0.90 | 4.79 | 693 / 1,826 against 634 / 1,700 (-9% / -7%) | 116 / 171 against 69 / 177 |
+| unfiltered | 0.95 | 5.39 | 1,220 / 3,955 against 1,153 / 3,948 (-5% / 0%) | 139 / 246 against 111 / 331 |
+| unfiltered | 0.97 | 5.84 | 1,781 / 6,682 against 1,791 / 7,024 (+1% / +5%) | 167 / 305 against 158 / 467 |
+| random-25 | 0.90 | 4.36 | 705 / 1,442 against 645 / 1,341 (-9% / -7%) | 133 / 193 against 86 / 194 |
+| random-25 | 0.95 | 4.83 | 974 / 2,739 against 894 / 2,595 (-8% / -5%) | 151 / 257 against 118 / 300 |
+| random-25 | 0.97 | 5.25 | 1,376 / 4,607 against 1,335 / 4,334 (-3% / -6%) | 180 / 343 against 166 / 453 |
+
+**k-NN per psi** (query median, today against the code, with recall): the full table, with p90 and the stage, is in
+`results4/tables-knn.txt`.
+
+| psi | unfiltered | random-25 |
+|---|---|---|
+| 1.5 | 205 against 118 (-42%), recall 0.416 both | 173 against 89 (-48%), 0.423 |
+| 3 | 241 against 170 (-29%), 0.571 | 232 against 152 (-34%), 0.678 / 0.679 |
+| 4.5 | 531 against 470 (-11%), 0.867 / 0.865 | 754 against 697 (-8%), 0.923 |
+| 5 | 811 against 747 (-8%), 0.924 | 1,088 against 997 (-8%), 0.964 |
+| 5.5 | 1,330 against 1,262 (-5%), 0.957 | 1,665 against 1,674 (+1%), 0.976 |
+| 6 | 1,989 against 2,035 (+2%), 0.976 | 2,946 against 2,806 (-5%), 0.985 |
+| 6.5 | 3,361 against 3,374 (0%), 0.986 | 5,245 against 5,125 (-2%), 0.989 |
+
+**The threshold query per psi** (ms, median / p90 over 40 queries; recall of the true 1%, the same in both arms):
+
+| psi | answer recall | unfiltered: today / code | random-25: today / code |
+|---|---|---|---|
+| 1.5 | 0.761 | 21.57 / 43.21 against 21.22 / 43.00 | 9.41 / 13.65 against 9.44 / 13.60 |
+| 2.5 | 0.954 | 53.17 / 177.72 against 53.13 / 176.24 | 24.31 / 64.53 against 24.70 / 65.80 |
+| 3.5 | 0.993 | 126.82 / 333.35 against 126.84 / 335.23 | 70.90 / 150.53 against 70.80 / 149.95 |
+
+The re-timing agrees with the earlier slots, within the 3-10% noise between passes:
+
+- **k-NN.** The query is 42-48% faster at psi 1.5 and 29-34% faster at psi 3. At matched recall it is 9% faster at
+  0.9 and 5-8% faster at 0.95. At 0.97 it is level unfiltered (+1%) and 3% faster at random-25. p90 runs from 7%
+  faster to 5% slower.
+- **Order stage.** Its median is lower everywhere at matched recall. Its p90 is higher at 0.95 and 0.97, by 17-53%,
+  because the stream there scores 500-700 clusters one at a time from cold memory.
+- **The threshold query.** With its screen's survivors batched into today's scan, it is level everywhere: within 1.6%
+  at every psi on both sets. The code saves nothing there, and with the batching it now costs nothing measurable
+  either.
+- **Today's arm through the stream.** Its times match the earlier slots' today arms, for example 205 us at psi 1.5
+  against 191-216 before. The extra heap is not visible.

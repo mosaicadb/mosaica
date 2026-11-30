@@ -1,0 +1,37 @@
+## Per setting (us: median / p90 over the queries)
+
+| path | vis | setting | arm | quality | time | scored | read | routes |
+|---|---|---|---|---|---|---|---|---|
+| threshold | none | 1.5 | today | 0.7607 | 21567.7 / 43209.3 | 0 | 98.7 | {'probe': 40} |
+| threshold | none | 1.5 | code | 0.7607 | 21216.9 / 43001.5 | 2791 | 98.7 | {'probe': 40} |
+| threshold | none | 2.5 | today | 0.9545 | 53173.1 / 177719.3 | 0 | 441.1 | {'probe': 40} |
+| threshold | none | 2.5 | code | 0.9545 | 53125.6 / 176239.5 | 3054 | 441.1 | {'probe': 40} |
+| threshold | none | 3.5 | today | 0.9934 | 126819.4 / 333346.4 | 0 | 1194.8 | {'probe': 40} |
+| threshold | none | 3.5 | code | 0.9934 | 126841.4 / 335226.4 | 3094 | 1194.8 | {'probe': 40} |
+| threshold | random-25 | 1.5 | today | 0.7605 | 9405.5 / 13649.0 | 0 | 98.5 | {'probe': 40} |
+| threshold | random-25 | 1.5 | code | 0.7605 | 9439.9 / 13603.8 | 2773 | 98.5 | {'probe': 40} |
+| threshold | random-25 | 2.5 | today | 0.9544 | 24309.0 / 64531.5 | 0 | 440.2 | {'probe': 40} |
+| threshold | random-25 | 2.5 | code | 0.9544 | 24700.9 / 65799.5 | 3036 | 440.2 | {'probe': 40} |
+| threshold | random-25 | 3.5 | today | 0.9931 | 70904.1 / 150532.1 | 0 | 1192.2 | {'probe': 40} |
+| threshold | random-25 | 3.5 | code | 0.9931 | 70797.0 / 149946.1 | 3075 | 1192.2 | {'probe': 40} |
+
+## At matched quality
+
+| path | vis | target | arm | setting | time median | time p90 |
+|---|---|---|---|---|---|---|
+| threshold | none | 0.9 | today | 2.22 | 44280 | 139871 |
+| threshold | none | 0.95 | today | 2.48 | 52432 | 174563 |
+| threshold | none | 0.97 | today | 2.90 | 82486 | 239662 |
+| threshold | none | 0.99 | today | 3.41 | 120428 | 319841 |
+| threshold | none | 0.9 | code | 2.22 | 44147 | 138749 |
+| threshold | none | 0.95 | code | 2.48 | 52377 | 173113 |
+| threshold | none | 0.97 | code | 2.90 | 82466 | 239519 |
+| threshold | none | 0.99 | code | 3.41 | 120444 | 321430 |
+| threshold | random-25 | 0.9 | today | 2.22 | 20129 | 50260 |
+| threshold | random-25 | 0.95 | today | 2.48 | 23971 | 63378 |
+| threshold | random-25 | 0.97 | today | 2.90 | 43083 | 99183 |
+| threshold | random-25 | 0.99 | today | 3.42 | 67145 | 143593 |
+| threshold | random-25 | 0.9 | code | 2.22 | 20421 | 51160 |
+| threshold | random-25 | 0.95 | code | 2.48 | 24355 | 64617 |
+| threshold | random-25 | 0.97 | code | 2.90 | 43274 | 99704 |
+| threshold | random-25 | 0.99 | code | 3.42 | 67078 | 143157 |
