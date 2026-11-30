@@ -51,6 +51,72 @@ def evict_files(paths):
     return n
 
 
+def proc_status_kb(field="VmRSS", pid="self"):
+    """One field of /proc/PID/status in kB (VmRSS, RssAnon, VmHWM...), 0 when the process is gone."""
+    try:
+        with open(f"/proc/{pid}/status") as f:
+            for l in f:
+                if l.startswith(field + ":"):
+                    return int(l.split()[1])
+    except OSError:
+        pass
+    return 0
+
+
+def held_kib(work, pid="self"):
+    """The memory a process holds for its index: anonymous memory plus the resident pages of files mapped from the
+    system's work directory (liminal maps its saved index, Qdrant its vectors and graph); the mapped corpus, the
+    binary and other inputs are left out."""
+    tot, mine = 0, False
+    work = os.path.realpath(work) + os.sep
+    try:
+        with open(f"/proc/{pid}/smaps") as f:
+            for l in f:
+                x = l.split()
+                if not x:
+                    continue
+                if not x[0].endswith(":"):  # a mapping's header: address perms offset dev inode [path]
+                    mine = len(x) >= 6 and os.path.realpath(x[5]).startswith(work)
+                elif x[0] == "Rss:" and mine:
+                    tot += int(x[1])
+    except OSError:
+        return 0
+    return proc_status_kb("RssAnon", pid) + tot
+
+
+def parse_cap(cap, dataset_bytes):
+    """A cap as runsys.py --cap takes it: "uncapped" (0), an absolute size ("2.5GiB", "800MiB", "3G", "123456789B":
+    a tier's budget, equal for every system), or a fraction of the dataset's size (N x d x 4 bytes; "0.25"). Returns
+    (bytes, label); the label names the cap in file names and status rows (a percentage of the dataset for a
+    fraction, as before, else the size in MiB)."""
+    if cap == "uncapped":
+        return 0, "uncapped"
+    units = {"kib": 2 ** 10, "mib": 2 ** 20, "gib": 2 ** 30, "k": 10 ** 3, "m": 10 ** 6, "g": 10 ** 9,
+             "kb": 10 ** 3, "mb": 10 ** 6, "gb": 10 ** 9, "b": 1}
+    low = cap.strip().lower()
+    for u in sorted(units, key=len, reverse=True):
+        if low.endswith(u) and low[:-len(u)].replace(".", "", 1).isdigit():
+            nbytes = int(round(float(low[:-len(u)]) * units[u]))
+            return nbytes, f"{nbytes / 2 ** 20:.0f}MiB"
+    return int(round(float(cap) * dataset_bytes)), f"{float(cap) * 100:g}"
+
+
+def oom_kills():
+    """The OOM kills counted in this process's memory cgroup so far (v2 memory.events, v1 memory.oom_control), or
+    None where it cannot be read. A rise across a run means the kernel killed a process of the group under its
+    limit: the runner, or a server it drives."""
+    v, d = Cgroup.detect()
+    try:
+        if v == 2:
+            return int(dict(l.split() for l in _read(os.path.join(d, "memory.events")).splitlines()).get("oom_kill", 0))
+        if v == 1:
+            return int(dict(l.split() for l in _read(os.path.join(d, "memory.oom_control")).splitlines())
+                       .get("oom_kill", 0))
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def io_read_bytes(pids=None):
     """Bytes these processes (default: this one) have caused to be read from storage so far (/proc/PID/io)."""
     tot = 0

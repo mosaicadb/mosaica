@@ -1,0 +1,42 @@
+==== run at 1795953692: ["/home/joe/code/liminal-centre-own-codes-target/release/liminal", "--v2", "--index", "index", "--rebuild", "--centre-code", "32"]
+[build2] fit loaded; anon 155 MB
+[build2] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[build2] query budget: N = 16777216 (2^24; 9646707 items), L = 4, eps = 1e-9, one side per event: ln(1/delta) = 38.7451
+[build2] randomised constants 7.5s (sub-Gaussian c = 8.803): [([63], 6.576, ExactTail), ([63, 79, 175, 191], 8.182, Certificate), ([175], 7.682, ExactTail)]
+[build2] plans 8.5s; residual-stage distortion / tree [[1.11, 1.676, 3.358, 8.495], [1.197, 2.032, 4.817, 14.279], [1.483, 3.073, 8.217, 26.487]]; largest inverse defect 1.03e-12; rates g0 [[3.0, 0.0, 0.0, 0.0], [3.0, 1.0, 1.0, 0.25], [3.0, 3.0, 2.0, 1.0], [6.0, 4.0, 4.0, 2.0]]
+[build2] calibration sample 551031 items from 3107 clusters
+[build2] calibrated 23.0s; anon 665 MB
+[build2] encoded 148.5s, with it the support table of 3107 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 81.5 thread-seconds); anon 791 MB
+[build2] centre code: 32 bytes a centre over 128 principal directions, 290 escapes, 0.3s
+[build2] W2 forms: 26.7 thread-seconds of sums during the encoding, then 0.4s
+[build2] assembled 151.3s; anon 614 MB; x2 bound 5.138e-4; escapes: det norms 4119, |y| 30460, kappa 113605, tan 230834; code hash 506165cfd3979682
+[build2] saved to index/encoded; store hash 1a02be42038d0636
+[repack] occupancy thresholds by level [0.25, 0.25, 0.13, 0.24, 0.26, 0.3] (timed in 0.0s)
+[approx] spread order, f = 0.4; 1000 pseudo-queries for the dial in 314.4s
+[approx] measured constants dir_us=0.9790000000000001 row_us_1=0.05619979428723498 row_us_4=0.08295090203067562 row_us_16=0.06895237299541182 row_us_64=0.05308867420760207 cl_us=5.202105983776899 cut_row_us_1=0.013494382771747034 cut_row_us_4=0.042144893160795005 cut_row_us_16=0.0822850352295262 cut_row_us_64=0.10283427112454295 cut_us=1.97903125 grp_us=18.264999999999997 sig_us=0.9046875 rot_us=6.069 kcl_us=4.548377320734199 kcut_row_us_1=0.004219945093985239 kcut_row_us_4=0.01009810442327511 kcut_row_us_16=0.03053008029821445 kcut_row_us_64=0.02657790906872762 rcl_us=19.30898076438222 rrow_us=0.09547056720682914 prow_us_1=0.05667788523780912 prow_us_4=0.08338548605786647 prow_us_16=0.10235003728187246 prow_us_64=0.1388707238155894 pkcl_us=7.414041309503792 pkcut_row_us_1=0.005196378440939091 pkcut_row_us_4=0.012135085009582967 pkcut_row_us_16=0.04200497918330631 pkcut_row_us_64=0.10749863223895564 share=3.727272727272727 anc_us=445.067 seed_us=596.845 xcut_us=3.13853125 xcl_us=4.084164205507693 xcut_row_us_1=0.01002294481376201 xcut_row_us_4=0.02726057886467975 xcut_row_us_16=0.09773402878974699 xcut_row_us_64=0.3273697694174673 crow_us=0.09781793874574624: timed: no cache at index/compute-constants.txt; saved in index/compute-constants.txt, in 1.9s
+[plan] io_us=5.7 io_gbps=3.3 
+[fit] {"basis":"dual","cond_max":7616.959503188883,"profile":"qi","ridge":0.1,"sigma_q":"corpus items"}
+built v2 (index format 3, index/encoded) 9646707 rows, 3107 clusters in 161.5s; stored bytes/item cumulative by level: [18.5, 35.0, 64.1, 105.2, 169.7, 277.0]
+	Command being timed: "env RAYON_NUM_THREADS=10 taskset -c 2-11 /home/joe/code/liminal-centre-own-codes-target/release/liminal --v2 --index index --rebuild --centre-code 32"
+	User time (seconds): 4185.24
+	System time (seconds): 287.29
+	Percent of CPU this job got: 909%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 8:11.80
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15498684
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 2535
+	Minor (reclaiming a frame) page faults: 87645932
+	Voluntary context switches: 56125
+	Involuntary context switches: 271516
+	Swaps: 0
+	File system inputs: 51292352
+	File system outputs: 28298128
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

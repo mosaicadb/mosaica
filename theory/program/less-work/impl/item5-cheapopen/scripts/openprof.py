@@ -23,7 +23,10 @@ def main():
     path, data, kind, psi = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4])
     nq = int(sys.argv[5]) if len(sys.argv) > 5 else 300
     passes = int(sys.argv[6]) if len(sys.argv) > 6 else 3
+    # the switch on as the index opens, so it makes the cheap opening's constants; the mask then picks the reader per query
+    pyliminal.set_opts(4)
     ix = pyliminal.Index(path, core=None, rebuild=False)
+    pyliminal.set_opts(0)
     q = np.load(f"/home/user/liminal-data/prep/{data}/q_{kind}.npy").astype(np.float32)[:nq]
     qp = np.zeros((len(q), ix.dim), np.float32)
     qp[:, :q.shape[1]] = q

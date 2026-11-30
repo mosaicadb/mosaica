@@ -1,0 +1,16 @@
+00:58:55 laion N 1000448 d 512 queries 1000
+01:00:34 partition S=250 K=4002 (empty 0) 100s
+01:00:53 partition S=1000 K=1000 (empty 0) 19s
+01:00:57 queries 100
+01:01:05 queries 200
+01:01:13 queries 300
+01:01:20 queries 400
+01:01:28 queries 500
+01:01:35 queries 600
+01:01:44 queries 700
+01:01:51 queries 800
+01:01:57 queries 900
+01:02:03 queries 1000
+01:02:03 top-10 agreement with the suite's ground truth on the test queries: 1.0000
+01:02:03 wrote laion-S250
+01:02:03 wrote laion-S1000

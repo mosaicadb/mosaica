@@ -1,0 +1,121 @@
+## Per setting (us: median / p90 over the queries)
+
+| path | vis | setting | arm | quality | time | scored | read | routes |
+|---|---|---|---|---|---|---|---|---|
+| oneprice | none | -3.0 | today | 0.9670 | 1414.8 / 5992.2 | 0 | 43.8 | {'oneprice': 100} |
+| oneprice | none | -3.0 | code | 0.9670 | 1295.2 / 5794.2 | 787 | 44.0 | {'oneprice': 100} |
+| oneprice | none | -2.0 | today | 0.9920 | 5607.1 / 30078.3 | 0 | 218.5 | {'oneprice': 100} |
+| oneprice | none | -2.0 | code | 0.9920 | 5641.6 / 32294.4 | 1626 | 219.5 | {'oneprice': 100} |
+| oneprice | none | -1.5 | today | 0.9950 | 12376.3 / 76358.2 | 0 | 391.5 | {'oneprice': 100} |
+| oneprice | none | -1.5 | code | 0.9950 | 12215.3 / 76115.9 | 1978 | 392.6 | {'oneprice': 100} |
+| oneprice | none | -1.0 | today | 0.9970 | 23932.7 / 125517.1 | 0 | 624.5 | {'oneprice': 100} |
+| oneprice | none | -1.0 | code | 0.9970 | 24133.2 / 128003.4 | 2279 | 626.0 | {'oneprice': 100} |
+| oneprice | none | -0.5 | today | 0.9970 | 41896.7 / 195758.0 | 0 | 895.8 | {'oneprice': 100} |
+| oneprice | none | -0.5 | code | 0.9970 | 41756.0 / 197158.2 | 2524 | 897.0 | {'oneprice': 100} |
+| oneprice | none | 0.0 | today | 0.9980 | 81081.6 / 248907.7 | 0 | 1186.7 | {'oneprice': 100} |
+| oneprice | none | 0.0 | code | 0.9980 | 81772.8 / 247055.0 | 2718 | 1188.2 | {'oneprice': 100} |
+| oneprice | none | 0.5 | today | 0.9980 | 113494.1 / 291921.8 | 0 | 1476.2 | {'oneprice': 100} |
+| oneprice | none | 0.5 | code | 0.9980 | 112961.5 / 294891.9 | 2867 | 1477.2 | {'oneprice': 100} |
+| oneprice | none | 1.0 | today | 0.9980 | 164655.2 / 349149.4 | 0 | 1745.3 | {'oneprice': 100} |
+| oneprice | none | 1.0 | code | 0.9980 | 165466.2 / 349526.1 | 2970 | 1746.2 | {'oneprice': 100} |
+| oneprice | none | 1.5 | today | 0.9980 | 223347.4 / 390218.1 | 0 | 1980.0 | {'oneprice': 100} |
+| oneprice | none | 1.5 | code | 0.9980 | 226062.5 / 393599.8 | 3027 | 1980.9 | {'oneprice': 100} |
+| oneprice | random-25 | -3.0 | today | 0.8100 | 325.7 / 492.8 | 0 | 7.1 | {'oneprice': 100} |
+| oneprice | random-25 | -3.0 | code | 0.8120 | 245.9 / 424.7 | 236 | 7.2 | {'oneprice': 100} |
+| oneprice | random-25 | -2.0 | today | 0.9700 | 1098.8 / 4745.0 | 0 | 54.3 | {'oneprice': 100} |
+| oneprice | random-25 | -2.0 | code | 0.9700 | 1051.1 / 4870.0 | 880 | 54.6 | {'oneprice': 100} |
+| oneprice | random-25 | -1.5 | today | 0.9840 | 2554.5 / 11863.9 | 0 | 125.1 | {'oneprice': 100} |
+| oneprice | random-25 | -1.5 | code | 0.9840 | 2439.0 / 11605.4 | 1312 | 125.7 | {'oneprice': 100} |
+| oneprice | random-25 | -1.0 | today | 0.9940 | 5484.3 / 23554.7 | 0 | 252.7 | {'oneprice': 100} |
+| oneprice | random-25 | -1.0 | code | 0.9940 | 5451.5 / 23487.0 | 1706 | 253.6 | {'oneprice': 100} |
+| oneprice | random-25 | -0.5 | today | 0.9970 | 10286.8 / 45236.8 | 0 | 441.1 | {'oneprice': 100} |
+| oneprice | random-25 | -0.5 | code | 0.9970 | 10506.2 / 45124.8 | 2043 | 442.1 | {'oneprice': 100} |
+| oneprice | random-25 | 0.0 | today | 0.9970 | 18204.1 / 75490.3 | 0 | 696.5 | {'oneprice': 100} |
+| oneprice | random-25 | 0.0 | code | 0.9970 | 18445.2 / 75730.1 | 2344 | 697.8 | {'oneprice': 100} |
+| oneprice | random-25 | 0.5 | today | 0.9980 | 29916.8 / 105493.4 | 0 | 993.6 | {'oneprice': 100} |
+| oneprice | random-25 | 0.5 | code | 0.9980 | 30138.3 / 106085.8 | 2586 | 994.3 | {'oneprice': 100} |
+| oneprice | random-25 | 1.0 | today | 1.0000 | 51382.3 / 130588.2 | 0 | 1296.4 | {'oneprice': 100} |
+| oneprice | random-25 | 1.0 | code | 1.0000 | 50777.1 / 128382.1 | 2769 | 1296.8 | {'oneprice': 100} |
+| oneprice | random-25 | 1.5 | today | 1.0000 | 72064.1 / 149916.0 | 0 | 1577.6 | {'oneprice': 100} |
+| oneprice | random-25 | 1.5 | code | 1.0000 | 72780.6 / 149894.3 | 2900 | 1577.9 | {'oneprice': 100} |
+| threshold | none | 1.5 | today | 0.7607 | 20844.7 / 45291.1 | 0 | 98.7 | {'probe': 40} |
+| threshold | none | 1.5 | code | 0.7607 | 21071.5 / 46389.3 | 2791 | 98.7 | {'probe': 40} |
+| threshold | none | 2.0 | today | 0.8878 | 35762.1 / 108280.1 | 0 | 221.2 | {'probe': 40} |
+| threshold | none | 2.0 | code | 0.8878 | 35824.1 / 106336.9 | 2978 | 221.2 | {'probe': 40} |
+| threshold | none | 2.5 | today | 0.9545 | 54382.7 / 177409.9 | 0 | 441.1 | {'probe': 40} |
+| threshold | none | 2.5 | code | 0.9545 | 54430.7 / 184994.8 | 3054 | 441.1 | {'probe': 40} |
+| threshold | none | 3.0 | today | 0.9835 | 86218.9 / 261402.0 | 0 | 782.8 | {'probe': 40} |
+| threshold | none | 3.0 | code | 0.9835 | 86478.2 / 254036.8 | 3083 | 782.8 | {'probe': 40} |
+| threshold | none | 4.0 | today | 0.9964 | 163966.4 / 376258.0 | 0 | 1614.0 | {'probe': 40} |
+| threshold | none | 4.0 | code | 0.9964 | 164453.2 / 367457.2 | 3098 | 1614.0 | {'probe': 40} |
+| threshold | random-25 | 1.5 | today | 0.7605 | 10011.1 / 15944.0 | 0 | 98.5 | {'probe': 40} |
+| threshold | random-25 | 1.5 | code | 0.7605 | 10049.0 / 16367.8 | 2773 | 98.5 | {'probe': 40} |
+| threshold | random-25 | 2.0 | today | 0.8878 | 15929.3 / 39090.7 | 0 | 220.9 | {'probe': 40} |
+| threshold | random-25 | 2.0 | code | 0.8878 | 15955.0 / 39286.3 | 2960 | 220.9 | {'probe': 40} |
+| threshold | random-25 | 2.5 | today | 0.9544 | 25672.8 / 71947.8 | 0 | 440.2 | {'probe': 40} |
+| threshold | random-25 | 2.5 | code | 0.9544 | 25352.8 / 72932.1 | 3036 | 440.2 | {'probe': 40} |
+| threshold | random-25 | 3.0 | today | 0.9833 | 46271.7 / 121335.0 | 0 | 781.6 | {'probe': 40} |
+| threshold | random-25 | 3.0 | code | 0.9833 | 46588.8 / 120339.6 | 3064 | 781.6 | {'probe': 40} |
+| threshold | random-25 | 4.0 | today | 0.9961 | 106638.0 / 188991.5 | 0 | 1611.2 | {'probe': 40} |
+| threshold | random-25 | 4.0 | code | 0.9961 | 105582.0 / 188985.2 | 3078 | 1611.2 | {'probe': 40} |
+| today | none | 1.5 | today | 0.4160 | 185.2 / 255.4 | 0 | 1.0 | {'switched off': 100} |
+| today | none | 1.5 | code | 0.4160 | 121.5 / 198.0 | 91 | 1.0 | {'switched off': 100} |
+| today | none | 4.5 | today | 0.8670 | 514.7 / 1213.3 | 0 | 15.7 | {'switched off': 100} |
+| today | none | 4.5 | code | 0.8650 | 450.6 / 1143.7 | 229 | 15.7 | {'switched off': 100} |
+| today | none | 5.5 | today | 0.9570 | 1273.3 / 4354.2 | 0 | 51.1 | {'switched off': 100} |
+| today | none | 5.5 | code | 0.9570 | 1253.4 / 4474.3 | 516 | 50.9 | {'switched off': 100} |
+| today | none | 6.5 | today | 0.9860 | 3487.7 / 12282.3 | 0 | 138.7 | {'switched off': 100} |
+| today | none | 6.5 | code | 0.9860 | 3397.4 / 12455.1 | 904 | 138.8 | {'switched off': 100} |
+| today | random-25 | 1.5 | today | 0.5200 | 142.6 / 153.8 | 0 | 1.0 | {'switched off': 30} |
+| today | random-25 | 1.5 | code | 0.5200 | 76.4 / 97.4 | 29 | 1.0 | {'switched off': 30} |
+| today | random-25 | 4.5 | today | 0.9700 | 515.0 / 1181.5 | 0 | 28.6 | {'switched off': 30} |
+| today | random-25 | 4.5 | code | 0.9700 | 438.1 / 1089.6 | 122 | 28.5 | {'switched off': 30} |
+| today | random-25 | 5.5 | today | 0.9867 | 925.1 / 4443.5 | 0 | 80.9 | {'switched off': 30} |
+| today | random-25 | 5.5 | code | 0.9867 | 861.5 / 4522.8 | 273 | 79.4 | {'switched off': 30} |
+| today | random-25 | 6.5 | today | 0.9933 | 1868.5 / 11165.7 | 0 | 174.7 | {'switched off': 30} |
+| today | random-25 | 6.5 | code | 0.9931 | 1889.5 / 8664.9 | 461 | 156.5 | {'switched off': 29} |
+
+## At matched quality
+
+| path | vis | target | arm | setting | time median | time p90 |
+|---|---|---|---|---|---|---|
+| oneprice | none | 0.9 | today | - | not bracketed | |
+| oneprice | none | 0.95 | today | - | not bracketed | |
+| oneprice | none | 0.97 | today | -2.88 | 1918 | 8883 |
+| oneprice | none | 0.9 | code | - | not bracketed | |
+| oneprice | none | 0.95 | code | - | not bracketed | |
+| oneprice | none | 0.97 | code | -2.88 | 1817 | 8974 |
+| oneprice | random-25 | 0.9 | today | -2.44 | 761 | 2885 |
+| oneprice | random-25 | 0.95 | today | -2.13 | 1002 | 4213 |
+| oneprice | random-25 | 0.97 | today | -2.00 | 1099 | 4745 |
+| oneprice | random-25 | 0.9 | code | -2.44 | 694 | 2901 |
+| oneprice | random-25 | 0.95 | code | -2.13 | 949 | 4307 |
+| oneprice | random-25 | 0.97 | code | -2.00 | 1051 | 4870 |
+| threshold | none | 0.9 | today | 2.09 | 39168 | 120924 |
+| threshold | none | 0.95 | today | 2.47 | 53114 | 172699 |
+| threshold | none | 0.97 | today | 2.77 | 71369 | 222225 |
+| threshold | none | 0.99 | today | 3.51 | 125515 | 319454 |
+| threshold | none | 0.9 | code | 2.09 | 39227 | 120724 |
+| threshold | none | 0.95 | code | 2.47 | 53163 | 179635 |
+| threshold | none | 0.97 | code | 2.77 | 71530 | 221833 |
+| threshold | none | 0.99 | code | 3.51 | 125889 | 311363 |
+| threshold | random-25 | 0.9 | today | 2.09 | 17709 | 45093 |
+| threshold | random-25 | 0.95 | today | 2.47 | 25029 | 69778 |
+| threshold | random-25 | 0.97 | today | 2.77 | 36797 | 98619 |
+| threshold | random-25 | 0.99 | today | 3.52 | 77812 | 156684 |
+| threshold | random-25 | 0.9 | code | 2.09 | 17672 | 45433 |
+| threshold | random-25 | 0.95 | code | 2.47 | 24732 | 70710 |
+| threshold | random-25 | 0.97 | code | 2.77 | 36821 | 98534 |
+| threshold | random-25 | 0.99 | code | 3.52 | 77411 | 156205 |
+| today | none | 0.9 | today | 4.87 | 793 | 2365 |
+| today | none | 0.95 | today | 5.42 | 1214 | 4110 |
+| today | none | 0.97 | today | 5.95 | 2266 | 7908 |
+| today | none | 0.9 | code | 4.88 | 756 | 2411 |
+| today | none | 0.95 | code | 5.42 | 1192 | 4221 |
+| today | none | 0.97 | code | 5.95 | 2214 | 8052 |
+| today | random-25 | 0.9 | today | 4.03 | 457 | 1022 |
+| today | random-25 | 0.95 | today | 4.37 | 498 | 1136 |
+| today | random-25 | 0.97 | today | 4.50 | 515 | 1182 |
+| today | random-25 | 0.9 | code | 4.03 | 382 | 935 |
+| today | random-25 | 0.95 | code | 4.37 | 422 | 1046 |
+| today | random-25 | 0.97 | code | 4.50 | 438 | 1090 |

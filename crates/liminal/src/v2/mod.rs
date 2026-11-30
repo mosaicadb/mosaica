@@ -13,6 +13,7 @@
 //!
 //! The basis of each group is stored in int8 (one scale per basis vector). The encoder codes z = V_q^-1 r, so
 //! q.r = (V_q^T q).z + q.eps with |eps| <= e_inv |r|, and V_q^T q is computed exactly in integers.
+pub mod ccode;
 pub mod cheap;
 pub mod disk;
 #[cfg(test)]
@@ -34,12 +35,23 @@ pub mod wrule;
 pub struct BuildOptions {
     /// Items per cluster on average, the partition's `--per-cluster` (create only; the default the rule by N).
     pub per_cluster: PerCluster,
+    /// The partition's coarse cells and the cells each row is checked against (`partition::PartitionOptions` `cells`
+    /// and `cross`; create only; the default one cell).
+    pub cells: usize,
+    pub cross: usize,
+    /// Keep the partition `create` made (create only). By default it is removed once the index is saved, with the
+    /// fit's row lists into it (`ord{c}.u32`): the index's `vectors.bin` is then the only copy of the vectors, and a
+    /// rebuild reads the rows from it and links it into the new index (`SavedRows`), as long as the rows keep their
+    /// order.
+    pub keep_partition: bool,
     /// How the fit groups the clusters (create only).
     pub groups: crate::fit::Groups,
     /// The fit's basis, "dual" (the default) or "pca" (create only).
     pub basis: String,
     /// Queries that shape the dual basis's Sigma_Q with the corpus items (create only).
     pub query_sample: Option<String>,
+    /// The query sample's weight in Sigma_Q, 0 to 0.5 (`fit::FitOptions::query_weight`; create only).
+    pub query_weight: f64,
     /// The seed of the partition, the fit and the anchors.
     pub seed: u64,
     /// Seconds the fit may take to certify the randomised levels' constant when the shipped table has none for its
@@ -85,15 +97,26 @@ pub struct BuildOptions {
     /// nothing but build (the liminal binary does, for a create or a rebuild run with no experiment). Not part of the
     /// key: it does not change what is built.
     pub tune_malloc: bool,
+    /// Code the clusters' centres with the index's own nested code at this many bytes a centre (`ccode`; even, 2 to
+    /// 128; `ccode::DEFAULT_BYTES` by default): the approximate queries (k-NN by today's stop and by the one-price
+    /// stop, the threshold query) then read the centres through the code and score exactly only the clusters a
+    /// decision needs (`adaptive::CentreView`). None: no code, every centre scored as before; the exact queries never
+    /// read it.
+    pub centre_code: Option<usize>,
 }
 impl Default for BuildOptions {
     fn default() -> BuildOptions {
         let f = crate::fit::FitOptions::default();
+        let po = crate::partition::PartitionOptions::default();
         BuildOptions {
             per_cluster: PerCluster::ByN,
+            cells: po.cells,
+            cross: po.cross,
+            keep_partition: false,
             groups: f.groups,
             basis: f.basis,
             query_sample: None,
+            query_weight: f.query_weight,
             seed: f.seed,
             cert_time: f.cert_time,
             anchors: None,
@@ -108,6 +131,7 @@ impl Default for BuildOptions {
             csg_plain: false,
             cal_items: CAL_ITEMS,
             tune_malloc: false,
+            centre_code: Some(ccode::DEFAULT_BYTES),
         }
     }
 }
@@ -119,6 +143,7 @@ impl BuildOptions {
         let mut v = serde_json::json!({
             "profile": profile, "clusters": self.clusters, "rlv": self.rlv, "dlv": self.dlv, "design_exact": self.design_exact,
             "nusort": self.nusort, "nguar": self.nguar, "csg_plain": self.csg_plain, "cal_items": self.cal_items,
+            "centre_code": self.centre_code,
         });
         // recorded only when set, so that the indexes saved before the option keep their keys
         if self.no_table {
@@ -165,6 +190,11 @@ impl BuildOptions {
             },
             csg_plain: flag("csg_plain")?,
             cal_items: us(&v["cal_items"]).ok_or(bad("cal_items"))?,
+            // absent from an index saved before the option: no code
+            centre_code: match &v["centre_code"] {
+                Value::Null => None,
+                x => Some(us(x).ok_or(bad("centre_code"))?),
+            },
             ..BuildOptions::default()
         })
     }
@@ -228,10 +258,52 @@ pub struct OpenOptions {
     /// Open a saved index although the fit's vectors file, perm.npy or partition has changed length or modification
     /// time since it was built (the index holds its own vectors and row-to-entity map): a warning instead of an error.
     pub keep_index: bool,
+    /// The parts held in memory (`Index2::hold`: read in and locked); the others stay mapped, read from their files as
+    /// queries touch them, and the kernel keeps what it chooses. An error when a lock is refused (`store::lock`). Where
+    /// bytes live, never what a query reads: answers and work are the same under any choice.
+    pub hold: Vec<StoredPart>,
 }
 impl Default for OpenOptions {
     fn default() -> OpenOptions {
-        OpenOptions { ddec: u32::MAX, keep_index: false }
+        OpenOptions { ddec: u32::MAX, keep_index: false, hold: Vec::new() }
+    }
+}
+
+/// The parts of a saved index by when a query reads them, each a set of its mapped files (`Index2::hold`,
+/// `Index2::part_bytes`). The rest of an opened index is on the heap (`Index2::heap_bytes`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StoredPart {
+    /// What a query reads before any level, for every row of a cluster it opens: the 16-bit keys (`ahat.bin`) and the
+    /// norm keys under the norm sort (`nukey.bin`).
+    Keys,
+    /// The row and entity maps: row-to-entity (`row_ent.bin`, read for answers and ties, and by approximate k-NN's
+    /// sampling) and entity-to-row (`ent_row.bin`, read when a visible set is made).
+    Maps,
+    /// The deterministic levels' codes and scalars (`code{l}.bin`, `scal{l}.bin` for l below `Meta2::ndl`).
+    Det,
+    /// The randomised levels' codes and scalars (the other levels' `code{l}.bin`, `scal{l}.bin`).
+    Rand,
+    /// The stored f16 vectors (`vectors.bin`).
+    Vectors,
+    /// The per-cluster tables an open maps: the support table's bounds (`hi.bin`, `lo.bin`, anchors x clusters) and
+    /// approximate k-NN's order state (`order_*.bin`).
+    Clusters,
+}
+impl StoredPart {
+    pub const ALL: [StoredPart; 6] = [StoredPart::Keys, StoredPart::Maps, StoredPart::Det, StoredPart::Rand, StoredPart::Vectors, StoredPart::Clusters];
+    pub fn name(self) -> &'static str {
+        match self {
+            StoredPart::Keys => "keys",
+            StoredPart::Maps => "maps",
+            StoredPart::Det => "det",
+            StoredPart::Rand => "rand",
+            StoredPart::Vectors => "vectors",
+            StoredPart::Clusters => "clusters",
+        }
+    }
+    /// keys, maps, det, rand, vectors or clusters.
+    pub fn parse(s: &str) -> Result<StoredPart, String> {
+        StoredPart::ALL.into_iter().find(|p| p.name() == s).ok_or(format!("a part is keys, maps, det, rand, vectors or clusters, not {s:?}"))
     }
 }
 
@@ -392,6 +464,57 @@ pub fn det_alloc_tree(lam: &[f64], q: &[f64], t: &DetTab, dlv: &[usize]) -> (Vec
         states.push(st.clone());
     }
     (moves, states)
+}
+
+/// The deterministic levels' weights and norm predictions for coordinates of variances `lam` under the profile `pq`
+/// in the allocation's states (`det_alloc_tree`) of each level: D_l^4 = lam g_l / pq (g_l the coordinate's
+/// distortion at level l, 1 with no bits) and pconst_l = sqrt(sum lam g_l / D_l^2 / lamsum), the expected weighted
+/// error norm of an item of unit scale (the encoder's prediction of its stored norm, `encode_det`). A group's
+/// (`GroupPlan2::new`), and the centres' code's with the rest of their space as one more coordinate (`ccode`).
+pub fn det_weights(lam: &[f64], pq: &[f64], states: &[Vec<(u8, u8)>], dt_: &DetTab, lamsum: f64) -> (Vec<Vec<f32>>, Vec<f32>) {
+    let n = lam.len();
+    let gc = |l: usize, c: usize| -> f64 {
+        let s = states[l][c];
+        dt_.d[s.0 as usize][s.1 as usize]
+    };
+    let d: Vec<Vec<f32>> = (0..states.len()).map(|l| (0..n).map(|c| (((lam[c] * gc(l, c) + 1e-10) / (pq[c] + 1e-10)).powf(0.25)) as f32).collect()).collect();
+    let pconst = (0..states.len()).map(|l| {
+        let mut s = 0.0;
+        for c in 0..n {
+            let dd = d[l][c] as f64;
+            s += lam[c] * gc(l, c) / (dd * dd);
+        }
+        (s / lamsum).sqrt() as f32
+    }).collect();
+    (d, pconst)
+}
+
+/// The deterministic levels' plans from the allocation's moves (`det_alloc_tree`): each level's new fields (a tree
+/// field's step from its earlier depth, a residual stage's +-delta) packed into 4-bit units, their codebooks in `et`.
+/// A group's (`GroupPlan2::new`) and the centres' code's (`ccode`).
+pub fn det_levels(moves: &[Vec<Move>], dt_: &DetTab, et: &mut ExpTab) -> Vec<LevelPlan> {
+    moves.iter().map(|mv| {
+        let fv: Vec<(Field, [f32; 16])> = mv.iter().map(|mv| match *mv {
+            Move::Tree { c, from, to } => {
+                let mut exp = [0f32; 16];
+                for i in 0..1usize << to {
+                    exp[i] = dt_.cent[to as usize][i] - dt_.cent[from as usize][i >> (to - from)];
+                }
+                (Field { widx: c as u16, nb: to, unit: 0, off: 0, kind: FK::Tree { to }, eid: 0 }, exp)
+            }
+            Move::Resid { c, j, r } => {
+                let dl = dt_.delta[j as usize][r as usize];
+                let mut exp = [0f32; 16];
+                exp[0] = -dl;
+                exp[1] = dl;
+                (Field { widx: c as u16, nb: 1, unit: 0, off: 0, kind: FK::Resid, eid: 0 }, exp)
+            }
+        }).collect();
+        let (fields, vals): (Vec<Field>, Vec<[f32; 16]>) = fv.into_iter().unzip();
+        let part = Part::pack(None, fields, vals, et);
+        let units = part.units();
+        LevelPlan { parts: vec![part], units, srows: 1 }
+    }).collect()
 }
 
 // ---------------- the randomised code ----------------
@@ -725,13 +848,18 @@ fn gauss_jordan_inverse(a: &[f64], n: usize) -> Vec<f64> {
 
 /// The int8 basis: one scale per basis vector (column); row c of `v8t` is basis vector c in int8, `vsc[c]` its scale.
 pub fn int8_basis(v: &[f32], n: usize) -> (Vec<i8>, Vec<f64>) {
-    let mut vsc = vec![0f64; n];
-    let mut v8t = vec![0i8; n * n];
-    for c in 0..n {
-        let mx = (0..n).map(|i| (v[i * n + c] as f64).abs()).fold(0.0, f64::max);
+    int8_basis_cols(v, n, n)
+}
+
+/// `int8_basis` of the m basis vectors that are the columns of `v` (n x m, row-major): m rows of n int8 values.
+pub fn int8_basis_cols(v: &[f32], n: usize, m: usize) -> (Vec<i8>, Vec<f64>) {
+    let mut vsc = vec![0f64; m];
+    let mut v8t = vec![0i8; m * n];
+    for c in 0..m {
+        let mx = (0..n).map(|i| (v[i * m + c] as f64).abs()).fold(0.0, f64::max);
         vsc[c] = mx / 127.0;
         for i in 0..n {
-            v8t[c * n + i] = (v[i * n + c] as f64 / vsc[c]).round().clamp(-127.0, 127.0) as i8;
+            v8t[c * n + i] = (v[i * m + c] as f64 / vsc[c]).round().clamp(-127.0, 127.0) as i8;
         }
     }
     (v8t, vsc)
@@ -816,16 +944,9 @@ impl GroupPlan2 {
             let s = states[l][c];
             dt_.d[s.0 as usize][s.1 as usize]
         };
-        let d: Vec<Vec<f32>> = (0..ndl).map(|l| (0..n).map(|c| (((lam[c] * gc(l, c) + 1e-10) / (pq[c] + 1e-10)).powf(0.25)) as f32).collect()).collect();
+        let (d, pc) = det_weights(lam, pq, &states, dt_, lamsum as f64);
         let mut pconst = [0f32; NDL_MAX];
-        for l in 0..ndl {
-            let mut s = 0.0;
-            for c in 0..n {
-                let dd = d[l][c] as f64;
-                s += lam[c] * gc(l, c) / (dd * dd);
-            }
-            pconst[l] = (s / lamsum as f64).sqrt() as f32;
-        }
+        pconst[..ndl].copy_from_slice(&pc);
         // randomised design on the fitted final distortion
         let lres: Vec<f64> = (0..n).map(|c| lam[c] * gc(ndl - 1, c)).collect();
         let dt: Vec<f32> = (0..n).map(|c| (((lres[c] + 1e-10) / (pq[c] + 1e-10)).powf(0.25)) as f32).collect();
@@ -857,29 +978,7 @@ impl GroupPlan2 {
             ypredw[j] = (s.max(1e-30) / lamsum as f64).sqrt() as f32;
         }
         // levels: deterministic parts
-        let mut levels = Vec::new();
-        for l in 0..ndl {
-            let fv: Vec<(Field, [f32; 16])> = moves[l].iter().map(|mv| match *mv {
-                Move::Tree { c, from, to } => {
-                    let mut exp = [0f32; 16];
-                    for i in 0..1usize << to {
-                        exp[i] = dt_.cent[to as usize][i] - dt_.cent[from as usize][i >> (to - from)];
-                    }
-                    (Field { widx: c as u16, nb: to, unit: 0, off: 0, kind: FK::Tree { to }, eid: 0 }, exp)
-                }
-                Move::Resid { c, j, r } => {
-                    let dl = dt_.delta[j as usize][r as usize];
-                    let mut exp = [0f32; 16];
-                    exp[0] = -dl;
-                    exp[1] = dl;
-                    (Field { widx: c as u16, nb: 1, unit: 0, off: 0, kind: FK::Resid, eid: 0 }, exp)
-                }
-            }).collect();
-            let (fields, vals): (Vec<Field>, Vec<[f32; 16]>) = fv.into_iter().unzip();
-            let part = Part::pack(None, fields, vals, et);
-            let units = part.units();
-            levels.push(LevelPlan { parts: vec![part], units, srows: 1 });
-        }
+        let mut levels = det_levels(&moves, dt_, et);
         let mut thchg = vec![Vec::new(); nr];
         let mut rdepth = vec![vec![0u8; n]; nr];
         for lr in 0..nr {
@@ -974,9 +1073,7 @@ impl GroupPlan2 {
         self.cal = Some(cal);
         self.kmin = kmin;
         for l in 0..self.levels.len() - self.rates.len() {
-            for c in 0..15 {
-                self.ntab[l][c] = 2f64.powf((OFF[c] + kmin[l]) as f64 / 16.0) as f32;
-            }
+            self.ntab[l] = norm_grid(kmin[l]);
         }
         for j in 0..J {
             self.ystep[j] = ys[j];
@@ -1130,6 +1227,31 @@ mod roundup_tests {
 }
 
 /// largest relative error of a kappa decoded from its nearest code on a grid of `steps` per octave, with f32 slack
+/// A deterministic level's stored-norm grid from its offset `kmin` (`CalIn::kmin`): code c < 15 decodes to
+/// 2^((OFF[c] + kmin) / 16) times the item's predicted norm; code 15 is an escape (0 here). A group's
+/// (`GroupPlan2::set_calibration`) and the centres' code's (`ccode`).
+pub fn norm_grid(kmin: i32) -> [f32; 16] {
+    let mut t = [0f32; 16];
+    for c in 0..15 {
+        t[c] = 2f64.powf((OFF[c] + kmin) as f64 / 16.0) as f32;
+    }
+    t
+}
+
+/// The quantile of the items' raw grid positions a level's norm grid starts at (`norm_kmin`).
+pub const NORM_GRID_Q: f64 = 0.003;
+
+/// A level's norm grid offset from the calibration items' raw grid positions (`encode_det`'s kpool): their
+/// `NORM_GRID_Q` quantile, rounded down. Positions that are not finite (an item predicted a zero norm) are left out,
+/// and the offset is kept within +-2^20 (none at all: 0), so that OFF[c] + kmin cannot overflow.
+pub fn norm_kmin(pool: &mut Vec<f64>) -> i32 {
+    pool.retain(|x| x.is_finite());
+    if pool.is_empty() {
+        return 0;
+    }
+    quantile(pool, NORM_GRID_Q).floor().clamp(-1048576.0, 1048576.0) as i32
+}
+
 pub fn eta_steps(steps: f64) -> f64 {
     2f64.powf(0.5 / steps) * (1.0 + 1e-6) - 1.0
 }
@@ -1414,8 +1536,11 @@ pub struct Index2 {
     /// stored vectors.
     pub wforms: Option<Arc<wrule::WForms>>,
     /// The cheap opening's per-row constants (`cheap`, switch `opts::CHEAP_OPEN`), computed when the index is opened or
-    /// built; None on an index whose rows changed since (`compact`), whose clusters then open as before.
+    /// built with the switch on; None with it off then, and on an index whose rows changed since (`compact`), whose
+    /// clusters then open as before.
     pub cheap: Option<Arc<cheap::Cheap>>,
+    /// The centres' own code (`BuildOptions::centre_code`, `ccode`; a compaction shares its parent's); None without it.
+    pub ccode: Option<Arc<ccode::CentreCode>>,
 }
 
 /// For each cluster, the anchor that is its centre direction (`Index2::cl_anc`): the anchor a whose a . mhat_c is 1 to
@@ -1658,6 +1783,7 @@ impl Index2 {
             wforms: self.wforms.clone(),
             // the constants are per row of the clusters as encoded: a compaction has none (its clusters open as before)
             cheap: None,
+            ccode: self.ccode.clone(),
         }
     }
     /// Bytes this index holds of its own (codes, scalars, keys, ids, escapes and its own vectors), not the parts it
@@ -1678,6 +1804,60 @@ impl Index2 {
     pub fn row_of_ent(&self, e: u32) -> usize {
         assert!(!self.ent_row.is_empty() || self.nrows == 0, "this index is compacted to a visible set and has no entity-to-row map; map entity ids through the index it was compacted from");
         self.ent_row[e as usize] as usize
+    }
+    /// The mapped arrays of `part`, each with a name for messages.
+    fn part_arrays(&self, part: StoredPart) -> Vec<(String, &dyn store::Hold)> {
+        let ndl = self.meta.ndl();
+        let levels = |det: bool| -> Vec<(String, &dyn store::Hold)> {
+            (0..self.meta.nl()).filter(|&l| (l < ndl) == det).flat_map(|l| {
+                [(format!("level {l}'s codes"), &self.lcode[l] as &dyn store::Hold), (format!("level {l}'s scalars"), &self.lscal[l] as &dyn store::Hold)]
+            }).collect()
+        };
+        match part {
+            StoredPart::Keys => vec![("the keys".into(), &self.ahat as &dyn store::Hold), ("the norm keys".into(), &self.nukey)],
+            StoredPart::Maps => vec![("the row-to-entity map".into(), &self.row_ent as &dyn store::Hold), ("the entity-to-row map".into(), &self.ent_row)],
+            StoredPart::Det => levels(true),
+            StoredPart::Rand => levels(false),
+            StoredPart::Vectors => self.own_rows().map(|r| ("the stored vectors".to_string(), r as &dyn store::Hold)).into_iter().collect(),
+            StoredPart::Clusters => {
+                let mut v: Vec<(String, &dyn store::Hold)> = vec![("the support table's upper bounds".into(), &*self.hi), ("the support table's lower bounds".into(), &*self.lo)];
+                if let Some(o) = &self.order {
+                    v.extend([("the order state's radii".into(), &o.rad as &dyn store::Hold), ("the order state's variances".into(), &o.lam), ("the order state's scales".into(), &o.dsc), ("the order state's directions".into(), &o.dirs8)]);
+                }
+                v
+            }
+        }
+    }
+    /// Hold `parts` in memory: their mapped files read in and locked (`store::lock`); an error names the lock limit
+    /// when a lock is refused. Nothing a query reads changes, only where its bytes live.
+    pub fn hold(&self, parts: &[StoredPart]) -> Result<(), String> {
+        for &part in parts {
+            for (what, a) in self.part_arrays(part) {
+                a.hold(&what)?;
+            }
+        }
+        Ok(())
+    }
+    /// Each part's bytes (its mapped files, `StoredPart`) and whether all of them are held in memory; a part this
+    /// index has none of (the vectors of an index that reads another's) is 0 bytes and not held.
+    pub fn part_bytes(&self) -> Vec<(StoredPart, usize, bool)> {
+        StoredPart::ALL.into_iter().map(|part| {
+            let a = self.part_arrays(part);
+            (part, a.iter().map(|x| x.1.bytes()).sum(), !a.is_empty() && a.iter().all(|x| x.1.held()))
+        }).collect()
+    }
+    /// Bytes an opened index holds on the heap whatever is held: the arrays an open reads or computes (the cheap
+    /// opening's per-row constants, the escapes, the offsets, the per-cluster records and centre tables, the centres,
+    /// anchors and their products with the centres, the W2 forms, the rotations). An estimate from the arrays' lengths,
+    /// without the allocator's overhead.
+    pub fn heap_bytes(&self) -> usize {
+        let cheap = self.cheap.as_ref().map_or(0, |c| c.bytes() + c.boff.iter().map(|b| b.len() * 8).sum::<usize>() + c.ewv.len() * 8 + c.ap.iter().flatten().map(|a| a.len() * 8).sum::<usize>());
+        let offs: usize = self.coff.iter().chain(&self.soff).map(|o| o.len() * 8).sum();
+        let cl: usize = self.cl.iter().map(|c| std::mem::size_of::<Cl2>() + c.mhat.len() * 8 + c.mv32.len() * 4 + c.wmr.len() * 4).sum();
+        let ctab: usize = self.ctab.iter().flatten().map(|t| t.th.len() * 32 + t.tmax.len() * 2 + t.step.len() * 4 + t.off.len() * 8 + t.err.len() * 8).sum();
+        let wf = self.wforms.as_ref().map_or(0, |w| (w.h.len() + w.c.len()) * 4);
+        let rots: usize = self.rots32.p.iter().map(|r| r.len() * 4).sum();
+        cheap + self.esc.bytes() + offs + cl + ctab + wf + rots + self.centres32.len() * 4 + self.anchors.len() * 8 + self.anchors32.len() * 4 + self.apm.len() * 8
     }
     /// Whether this index was compacted to a visible set (Index2::compact).
     pub fn compacted(&self) -> bool {
@@ -1731,6 +1911,10 @@ fn spread(len: usize, k: usize) -> Vec<usize> {
 
 pub trait Source2: Sync {
     fn items(&self, c: usize, p: &Params, gp: &GroupPlan2, mhat: &[f64]) -> Items2;
+    /// The saved index's `vectors.bin` the rows come from, if they do (`crate::bucket::FitRows::saved_file`).
+    fn saved_file(&self) -> Option<&str> {
+        None
+    }
     /// About `k` of cluster c's items, spread over it, for calibration, in key order and without f16 vectors. Each
     /// item's data is what `items` gives it.
     fn sample(&self, c: usize, p: &Params, gp: &GroupPlan2, mhat: &[f64], k: usize) -> Items2 {
@@ -1758,13 +1942,17 @@ pub trait Source2: Sync {
     }
 }
 
-/// The items of a fit whose rows are read through `FitRows`: its Xs.npy (`RealSource`), or its partition (`Buckets`).
+/// The items of a fit whose rows are read through `FitRows`: its Xs.npy (`RealSource`), its partition (`Buckets`), or,
+/// where the partition is gone, the saved index's vectors.bin (`SavedRows`).
 pub struct Real2<R: crate::bucket::FitRows> {
     pub src: R,
 }
 impl<R: crate::bucket::FitRows> Source2 for Real2<R> {
     fn items(&self, c: usize, p: &Params, gp: &GroupPlan2, mhat: &[f64]) -> Items2 {
         self.rows_of(c, p.cstart[c]..p.cstart[c + 1], p, gp, mhat, true)
+    }
+    fn saved_file(&self) -> Option<&str> {
+        self.src.saved_file()
     }
     fn sample(&self, c: usize, p: &Params, gp: &GroupPlan2, mhat: &[f64], k: usize) -> Items2 {
         let r0 = p.cstart[c];
@@ -1807,6 +1995,78 @@ impl<R: crate::bucket::FitRows> Real2<R> {
     }
 }
 
+/// A fit's rows read from the index saved for it (`edir/vectors.bin`), for a fit whose partition is gone
+/// (`Params::partition_gone`): fit row r is the index row of its entity (`perm.npy`, then `ent_row.bin`). They are the
+/// rows the partition held, the same f16 unit vectors zero-padded to n, since the build copies its source's rows into
+/// `vectors.bin` unchanged; only their order differs (the index's is by cluster, then key). A build into a new index
+/// links that file (`link_into`, `store::OutRows::linked`) and must keep its row order (`same_rows`).
+pub struct SavedRows {
+    rows: disk::Rows,
+    n: usize,
+    /// fit row -> index row
+    of_fit: Vec<u32>,
+    /// the saved index's row -> entity, to which a new index's must be equal
+    row_ent: Arr<u32>,
+    path: String,
+}
+impl SavedRows {
+    /// The rows of the fit `p` (its perm.npy read) in the index saved in `edir`, for a build with the options `o`.
+    /// That index must be of this store format, this fit's width and rows, built from these entities
+    /// (`check_perm_hash`), and sorted as `o` sorts (the norm sort or not: another sort orders the rows otherwise, which
+    /// is refused here rather than after the encode); else an error that says to create the index again.
+    pub fn open(p: &Params, edir: &str, o: &BuildOptions) -> Result<SavedRows, String> {
+        let again = format!("the fit's partition {} is gone (create removes it once the index is saved), so its rows are read from the saved index in {edir}", p.partition);
+        let create = "create the index again from its vectors (or keep the partition when creating it)";
+        let v = index_json(edir).map_err(|e| format!("{again}, but {e}; {create}"))?;
+        let (n, nrows) = (v["n"].as_u64().unwrap_or(0) as usize, v["nrows"].as_u64().unwrap_or(0) as usize);
+        let rows = p.cstart[p.meta.k];
+        if v["format"].as_u64() != Some(store::STORE_FORMAT) || n != p.meta.n || nrows != rows {
+            return Err(format!("{again}, but that index is of format {} with {nrows} rows of {n} dimensions, where this library reads format {} and the fit has {rows} rows of {}; {create}", v["format"], store::STORE_FORMAT, p.meta.n));
+        }
+        check_perm_hash(p, &v, edir).map_err(|e| format!("{again}, but {e}; {create}"))?;
+        let saved = BuildOptions::from_encoding_json(&v["options"]).map_err(|e| format!("{again}, but {e}; {create}"))?;
+        if saved.nusort != o.nusort {
+            return Err(format!("{again}, but that index's rows are sorted {}, and this rebuild sorts them {}, which would order them otherwise than its vectors.bin; {create}",
+                if saved.nusort { "by norm (the norm sort)" } else { "by key" }, if o.nusort { "by norm (the norm sort)" } else { "by key" }));
+        }
+        let (ent_row, row_ent): (Arr<u32>, Arr<u32>) = (Arr::map(&format!("{edir}/ent_row.bin"))?, Arr::map(&format!("{edir}/row_ent.bin"))?);
+        // every fit row's entity has a row there, and that row is the entity's (O(rows), in parallel: small beside the
+        // encode)
+        let of_fit: Vec<u32> = p.perm.par_iter().map(|&e| ent_row.get(e as usize).copied().filter(|&r| (r as usize) < nrows && row_ent.get(r as usize) == Some(&(e as u32))).unwrap_or(u32::MAX)).collect();
+        if let Some(r) = of_fit.par_iter().position_any(|&x| x == u32::MAX) {
+            return Err(format!("{again}, but its row and entity maps do not hold fit row {r}'s entity {}; {create}", p.perm[r]));
+        }
+        let path = format!("{edir}/vectors.bin");
+        Ok(SavedRows { rows: disk::Rows::open(&path, nrows * n, "normal")?, n, of_fit, row_ent, path })
+    }
+    /// Link the saved vectors.bin into the new index's directory `dir` (before the build, which then writes none). An
+    /// error, and nothing copied instead, where the file system refuses the link (another file system, one without hard
+    /// links, protected_hardlinks): a copy would hold a second copy of the vectors.
+    fn link_into(&self, dir: &str, edir: &str) -> Result<(), String> {
+        let to = format!("{dir}/vectors.bin");
+        std::fs::hard_link(&self.path, &to).map_err(|e| format!("cannot link {} into the new index as {to} ({e}): a rebuild of a fit whose partition is gone shares the saved index's vectors rather than copy them, so the new index must be on the same file system as {edir}, one that allows hard links; nothing was copied, and the index saved in {edir} is unchanged", self.path))
+    }
+    /// An error unless the index `ix` built from these rows has them in the saved index's order, the order of the
+    /// `vectors.bin` it links.
+    fn same_rows(&self, ix: &Index2) -> Result<(), String> {
+        if ix.row_ent[..] != self.row_ent[..] {
+            return Err(format!("the rebuild orders the rows otherwise than the saved index whose {} it would reuse (another fit, or options that sort the rows another way), and the partition they came from is gone; create the index again from its vectors (or keep the partition when creating it)", self.path));
+        }
+        Ok(())
+    }
+}
+impl crate::bucket::FitRows for SavedRows {
+    fn n(&self) -> usize {
+        self.n
+    }
+    fn row(&self, r: usize) -> &[u16] {
+        self.rows.row(self.of_fit[r] as usize, self.n)
+    }
+    fn saved_file(&self) -> Option<&str> {
+        Some(&self.path)
+    }
+}
+
 struct Calib {
     kpool: Vec<Vec<f64>>,
     ypool: Vec<Vec<f64>>,
@@ -1843,6 +2103,95 @@ fn roundup_abs(v: f64, steps: f64, floor_log: f64) -> f64 {
     r
 }
 
+/// What the deterministic levels' encoder reads of a plan: the levels (the deterministic ones first), the
+/// coordinates' scales sig = sqrt(lam), and per deterministic level the weights D_l, the norm prediction pconst_l and
+/// the stored norm's grid (kmin_l, ntab_l); the tree tables and the fields' codebooks. A group's (`GroupPlan2::det_coder`)
+/// or the centres' code's (`ccode`).
+pub struct DetCoder<'a> {
+    pub levels: &'a [LevelPlan],
+    pub sig: &'a [f32],
+    pub d: &'a [Vec<f32>],
+    pub pconst: &'a [f32],
+    pub kmin: &'a [i32],
+    pub ntab: &'a [[f32; 16]],
+    pub codes: &'a DetTab,
+    pub et: &'a ExpTab,
+}
+
+impl GroupPlan2 {
+    /// The group's plan as the deterministic levels' encoder reads it.
+    pub fn det_coder<'a>(&'a self, codes: &'a DetTab, et: &'a ExpTab) -> DetCoder<'a> {
+        DetCoder { levels: &self.levels, sig: &self.sig, d: &self.d, pconst: &self.pconst, kmin: &self.kmin, ntab: &self.ntab, codes, et }
+    }
+}
+
+/// One item's deterministic levels (`dc.d.len()` of them), item `i` of its block layout: z its coordinates (each
+/// coordinate c coded as z_c / (sig_c s), s = `s32` the item scale), each level's fields chosen and packed into `lc[l]`
+/// (`setnib`), its weighted error norm |(z - s sig val) / D_l| stored as a 4-bit code on the level's grid in `ls[l]`,
+/// rounded up, or escaped to `esc` as (level, 0, i, value) when off the grid. `val` (decoded values, normalised) and
+/// `uvec` are scratch of z's length, `val` left holding the item's decoded values after the last level. With `kpool`
+/// (calibration) each level's raw grid position is pushed instead and no norm code is written; `w2` takes each level's
+/// weighted error vector (`wrule::Sums`).
+#[allow(clippy::too_many_arguments)]
+pub fn encode_det(dc: &DetCoder, z: &[f64], s32: f32, i: usize, val: &mut [f64], uvec: &mut [f64], lc: &mut [Vec<u8>], ls: &mut [Vec<u8>], esc: &mut Vec<(u8, u8, u32, f32)>,
+                  mut kpool: Option<&mut [Vec<f64>]>, mut w2: Option<&mut wrule::Sums>) {
+    let n = z.len();
+    let s = s32 as f64;
+    val.iter_mut().for_each(|v| *v = 0.0);
+    for l in 0..dc.d.len() {
+        let lp = &dc.levels[l];
+        for f in &lp.parts[0].fields {
+            let c = f.widx as usize;
+            let u = z[c] / (dc.sig[c] as f64 * s);
+            let code = match f.kind {
+                FK::Tree { to, .. } => dc.codes.index(to as usize, u),
+                _ => (u - val[c] >= 0.0) as usize,
+            };
+            val[c] += dc.et.e[f.eid as usize][code << f.off] as f64;
+            setnib(&mut lc[l], lp.units, i, f.unit as usize, (code << f.off) as u8);
+        }
+        let mut rho2 = 0.0;
+        let mut usq = w2.as_deref_mut().map(|w| w.usq_mut(l));
+        for c in 0..n {
+            let e = z[c] - s * dc.sig[c] as f64 * val[c];
+            let q = e / dc.d[l][c] as f64;
+            uvec[c] = q;
+            rho2 += q * q;
+            if let Some(u) = usq.as_deref_mut() {
+                u[c] += q * q;
+            }
+        }
+        if let Some(w) = w2.as_deref_mut() {
+            w.add(l, uvec);
+        }
+        let rho = rho2.sqrt();
+        let need = rho * (1.0 + 1e-6) + 1e-12;
+        let pred = dc.pconst[l] * s32;
+        let kraw = ((rho.max(1e-30) / pred as f64).log2() * 16.0).ceil();
+        if let Some(kp) = kpool.as_deref_mut() {
+            kp[l].push(kraw);
+            continue;
+        }
+        let k = (kraw.max(-1e6) as i64 - dc.kmin[l] as i64) as i32;
+        let mut code = 15usize;
+        if k <= OFF[14] {
+            let mut cc = OFF.iter().position(|&o| o >= k).unwrap();
+            while cc < 15 && ((pred * dc.ntab[l][cc]) as f64) < need {
+                cc += 1;
+            }
+            code = cc;
+        }
+        if code == 15 {
+            let mut v = roundup_abs(need, 16.0, -60.0) as f32;
+            while (v as f64) < need {
+                v *= 1.0001;
+            }
+            esc.push((l as u8, 0, i as u32, v));
+        }
+        setnib(&mut ls[l], 1, i, 0, code as u8);
+    }
+}
+
 /// Cluster `it` encoded; `w2`, when given, takes each row's error vector at each deterministic level (`wrule::Sums`).
 #[allow(clippy::too_many_arguments)]
 fn encode_cluster(it: Items2, gp: &GroupPlan2, codes: &DetTab, et: &ExpTab, meta: &Meta2, rots: &[Vec<f64>], mn32: f32, calib: bool, mut w2: Option<&mut wrule::Sums>) -> ClusterCode2 {
@@ -1865,62 +2214,11 @@ fn encode_cluster(it: Items2, gp: &GroupPlan2, codes: &DetTab, et: &ExpTab, meta
     let mut wmat = vec![0f64; nc * n];
     let mut val = vec![0f64; n];
     let mut uvec = vec![0f64; n];
+    let dc = gp.det_coder(codes, et);
     for i in 0..nc {
         let z = &it.z[i * n..(i + 1) * n];
         let s = svec[i] as f64;
-        val.iter_mut().for_each(|v| *v = 0.0);
-        for l in 0..ndl {
-            let lp = &gp.levels[l];
-            for f in &lp.parts[0].fields {
-                let c = f.widx as usize;
-                let u = z[c] / (gp.sig[c] as f64 * s);
-                let code = match f.kind {
-                    FK::Tree { to, .. } => codes.index(to as usize, u),
-                    _ => (u - val[c] >= 0.0) as usize,
-                };
-                val[c] += et.e[f.eid as usize][code << f.off] as f64;
-                setnib(&mut lc[l], lp.units, i, f.unit as usize, (code << f.off) as u8);
-            }
-            let mut rho2 = 0.0;
-            let mut usq = w2.as_deref_mut().map(|w| w.usq_mut(l));
-            for c in 0..n {
-                let e = z[c] - s * gp.sig[c] as f64 * val[c];
-                let q = e / gp.d[l][c] as f64;
-                uvec[c] = q;
-                rho2 += q * q;
-                if let Some(u) = usq.as_deref_mut() {
-                    u[c] += q * q;
-                }
-            }
-            if let Some(w) = w2.as_deref_mut() {
-                w.add(l, &uvec);
-            }
-            let rho = rho2.sqrt();
-            let need = rho * (1.0 + 1e-6) + 1e-12;
-            let pred = gp.pconst[l] * svec[i];
-            let kraw = ((rho.max(1e-30) / pred as f64).log2() * 16.0).ceil();
-            if let Some(cal) = cal.as_mut() {
-                cal.kpool[l].push(kraw);
-                continue;
-            }
-            let k = (kraw.max(-1e6) as i64 - gp.kmin[l] as i64) as i32;
-            let mut code = 15usize;
-            if k <= OFF[14] {
-                let mut cc = OFF.iter().position(|&o| o >= k).unwrap();
-                while cc < 15 && ((pred * gp.ntab[l][cc]) as f64) < need {
-                    cc += 1;
-                }
-                code = cc;
-            }
-            if code == 15 {
-                let mut v = roundup_abs(need, 16.0, -60.0) as f32;
-                while (v as f64) < need {
-                    v *= 1.0001;
-                }
-                esc.push((l as u8, 0, i as u32, v));
-            }
-            setnib(&mut ls[l], 1, i, 0, code as u8);
-        }
+        encode_det(&dc, z, svec[i], i, &mut val, &mut uvec, &mut lc, &mut ls, &mut esc, cal.as_mut().map(|c| c.kpool.as_mut_slice()), w2.as_deref_mut());
         for pp in 0..n {
             let k = gp.ridx[pp] as usize;
             let e = z[k] - s * gp.sig[k] as f64 * val[k];
@@ -2262,13 +2560,14 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         (g, encode_cluster(it, &groups[g], &codes, &et, &meta, &rots, mn32[c], true, None).calib.unwrap())
     }).collect();
     log(format!("calibration sample {} items from {} clusters", cals.iter().map(|c| c.1.ypool[0].len()).sum::<usize>(), calc.len()));
-    for g in 0..p.meta.g {
+    // each group's grids from its own pool (groups in parallel), set in group order
+    let cal_in: Vec<Option<CalIn>> = (0..p.meta.g).into_par_iter().map(|g| {
         let mine: Vec<&Calib> = cals.iter().filter(|x| x.0 == g).map(|x| &x.1).collect();
         if mine.is_empty() {
-            continue;
+            return None;
         }
         let pool = |f: &dyn Fn(&Calib) -> &Vec<f64>| -> Vec<f64> { mine.iter().flat_map(|c| f(c).iter().copied()).collect() };
-        let kmin: [i32; NDL_MAX] = core::array::from_fn(|l| if l < meta.ndl() { quantile(&mut pool(&|c| &c.kpool[l]), 0.003).floor() as i32 } else { 0 });
+        let kmin: [i32; NDL_MAX] = core::array::from_fn(|l| if l < meta.ndl() { norm_kmin(&mut pool(&|c| &c.kpool[l])) } else { 0 });
         // a geometric grid covering [q_lo, q_hi] of log2 values with at most 254 steps, at most `smax` per octave
         let grid = |v: &mut Vec<f64>, smax: f64| -> (f64, f64) {
             if v.is_empty() {
@@ -2316,7 +2615,12 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
                 }
             }
         }
-        groups[g].set_calibration(CalIn { kmin, y0, ys, tq, k0, ks: ksv, kb: kbv });
+        Some(CalIn { kmin, y0, ys, tq, k0, ks: ksv, kb: kbv })
+    }).collect();
+    for (g, ci) in cal_in.into_iter().enumerate() {
+        if let Some(ci) = ci {
+            groups[g].set_calibration(ci);
+        }
     }
     log(format!("calibrated {:.1}s; anon {:.0} MB", t.s(), crate::util::anon_mb()));
     let nl = meta.nl();
@@ -2348,7 +2652,11 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
     let mut ahat = store::Out::<i16>::new(dir, "ahat.bin", nrows + 32);
     let row_ent = store::Out::<u32>::new(dir, "row_ent.bin", nrows);
     let nukey = store::Out::<u16>::new(dir, "nukey.bin", if nusort { nrows } else { 0 });
-    let vecs = store::OutRows::new(dir, "vectors.bin", if real { nrows * n } else { 0 });
+    // rows read from a saved index's vectors.bin are linked into the new one, not written again
+    let vecs = match (dir, src.saved_file()) {
+        (Some(d), Some(_)) if real => store::OutRows::linked(d, "vectors.bin", nrows * n),
+        _ => store::OutRows::new(dir, "vectors.bin", if real { nrows * n } else { 0 }),
+    };
     let ext = store::Out::<u32>::new(None, "", if real { 0 } else { nrows });
     // the support table: every cluster's extremes of x . a against every anchor a, from its f16 rows as they are
     // encoded; against the fit's anchors (`anchors.npy`), else one per cluster, its centre's direction. None for the
@@ -2447,7 +2755,8 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
     let mut gsums = real.then(|| wrule::GroupSums::new(groups.len(), meta.ndl(), n));
     let mut done: Vec<Done> = Vec::with_capacity(k);
     for c0 in (0..k).step_by(ENCODE_BLOCK) {
-        let part: Vec<Done> = (c0..(c0 + ENCODE_BLOCK).min(k)).into_par_iter().map(&encode_one).collect();
+        let c1 = (c0 + ENCODE_BLOCK).min(k);
+        let part = largest_first(&sizes[c0..c1], &|i| encode_one(c0 + i));
         for (c, mut d) in (c0..).zip(part) {
             if let (Some(gs), Some(w), Some(u)) = (gsums.as_mut(), d.w2.as_ref(), d.usq.take()) {
                 gs.add(p.grp[c], w, &u);
@@ -2481,6 +2790,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         }
         info
     }).collect();
+    log(format!("per-cluster records {:.1}s", t.s()));
     let esc = done.iter().zip(&row0).flat_map(|(d, &r0)| d.esc.iter().map(move |&(l, slot, i, v)| ((l, slot, (r0 + i as usize) as u32), v))).collect();
     let w2sums: Option<Vec<wrule::Summed>> = done.iter_mut().map(|d| d.w2.take()).collect();
     drop(done);
@@ -2505,6 +2815,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
             Full2::Synth(sy)
         }
     };
+    log(format!("entity map and vectors.bin synced {:.1}s", t.s()));
     let ctab: Vec<Vec<kern::CTab>> = cl.par_iter().map(|c| {
         let gp = &groups[c.g];
         let wm = c.wm(gp);
@@ -2512,6 +2823,13 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
     }).collect();
     let apm = anchor_mhat(&anchors, &cl, n);
     let cl_anc = anchor_clusters(&apm, nanch, k);
+    // the centres' own code, from the centres as the index stores them, weighted by their clusters' rows
+    let ccode = o.centre_code.map(|b| {
+        let tc = Timer::new();
+        let cc = ccode::CentreCode::build(&p.centres[..k * n], &sizes, n, b, ccode::P_CAP, &codes).unwrap_or_else(|e| panic!("{e}"));
+        log(format!("centre code: {b} bytes a centre over {} principal directions, {} escapes, {:.1}s", cc.p, cc.esc.len(), tc.s()));
+        Arc::new(cc)
+    });
     let mut ix = Index2 {
         order,
         nukey: nukey.finish(),
@@ -2548,6 +2866,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
         nrows,
         wforms: None,
         cheap: None,
+        ccode,
     };
     ix.plan_h = ix.plan_hash_with(&rots);
     drop(rots);
@@ -2559,10 +2878,9 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
     }
     if let Some(d) = dir {
         store::save_rest(&ix, d);
+        log(format!("the rest saved {:.1}s", t.s()));
     }
-    let ch = cheap::build(&ix);
-    log(format!("cheap-open constants {:.2}s, {:.0} MB", ch.secs, ch.bytes() as f64 / 1e6));
-    ix.cheap = Some(Arc::new(ch));
+    ix.cheap = cheap::when_on(&ix, log);
     let mut ek = [0usize; 4];
     for (key, _) in ix.esc.iter() {
         ek[match key.1 { 0 => 0, 1..=7 => 1, 8..=15 => 2, _ => 3 }] += 1;
@@ -2660,8 +2978,10 @@ pub fn saved_dir(dir: &str) -> String {
 /// Encode the fit in `p` (from `prepare`): the codes and, without the norm sort, the support table, in memory or, with
 /// `dir`, into the files of a saved index there (not yet sealed).
 /// The fit's rows come from its Xs.npy (tools/fit.py), else from its partition through the fit's row order (`fit_dir`,
-/// fit::fit); an error when the partition does not hold them.
-fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, fit_dir: &str, dir: Option<&str>, log: &mut dyn FnMut(String)) -> Result<Index2, String> {
+/// fit::fit); an error when the partition does not hold them. When the partition is gone, from the index saved in
+/// `saved` (`SavedRows`), whose vectors.bin a build into `dir` links and whose row order it must keep.
+#[allow(clippy::too_many_arguments)]
+fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, fit_dir: &str, dir: Option<&str>, saved: Option<&str>, log: &mut dyn FnMut(String)) -> Result<Index2, String> {
     // past KK_MAX clusters only anchors given as all the centres get here (`default_anchors` takes the others)
     if kk_past_max(p, o) {
         return Err(format!("the anchors given are all {} centres, and past {KK_MAX} clusters that support table (K x K) would take {:.1} GB; give fewer anchors than clusters (--anchors A with A below {}, BuildOptions::anchors), or leave --anchors out for the default anchors", p.meta.k, (p.meta.k * p.meta.k * 8) as f64 / 1e9, p.meta.k));
@@ -2669,7 +2989,20 @@ fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, 
     let full = Full2::Real { rows: Default::default() };
     let mut lg = |s| log(format!("[build2] {s}"));
     let rows = p.cstart[p.meta.k];
-    let ix = if p.xs_path.is_empty() {
+    let ix = if p.partition_gone() {
+        let Some(edir) = saved else { return Err(partition_gone_message(p, fit_dir)) };
+        let src = SavedRows::open(p, edir, o)?;
+        if let Some(d) = dir {
+            src.link_into(d, edir)?;
+        }
+        lg(format!("the partition {} is gone: the rows are read from {} and that file is linked into the new index, not copied", p.partition, src.path));
+        let real = Real2 { src };
+        let ix = build2(p, prof, &real, full, o, design_c, dir, &mut lg);
+        if dir.is_some() {
+            real.src.same_rows(&ix)?;
+        }
+        ix
+    } else if p.xs_path.is_empty() {
         // the partition must be the one fitted (a partition written again into its directory is another), hold rows
         // of the fit's width, and give every fit row the entity the fit's perm.npy lists for it
         let now = crate::bucket::partition_id(&p.partition).map_err(|e| format!("{e}; then create the index again (liminal --vectors V --index DIR create) from its vectors"))?;
@@ -2706,6 +3039,12 @@ fn encode(p: &Params, prof: &[f64], design_c: Option<&[f64]>, o: &BuildOptions, 
     Ok(ix)
 }
 
+/// Why the fit `p` (in `dir`), whose partition is gone (`Params::partition_gone`), cannot be encoded without a saved
+/// index to read its rows from.
+fn partition_gone_message(p: &Params, dir: &str) -> String {
+    format!("the fit's partition {} is gone (create removes it once the index is saved, unless asked to keep it) and no saved index is given to read the rows from; create the index again from its vectors (liminal --vectors V --index {dir} create)", p.partition)
+}
+
 /// The clusters a build encodes at once (`build2`): each block's W2 sums of u_t^2 are folded into their groups' and
 /// dropped before the next; a structural size, not tuned (large enough to keep the threads busy).
 const ENCODE_BLOCK: usize = 256;
@@ -2732,15 +3071,16 @@ pub fn build(dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result
     default_anchors(dir, &mut p, o, log)?;
     p.load_perm()?;
     let design_c = design_constants(&p, o, log);
-    let mut ix = encode(&p, &prof, design_c.as_deref(), o, dir, None, log)?;
+    let mut ix = encode(&p, &prof, design_c.as_deref(), o, dir, None, Some(&saved_dir(dir)), log)?;
     set_repack(&mut ix, log);
     Ok((p, ix))
 }
 
 /// Make the index directory `dir` from the vectors file `vectors` (N x n0 npy, f16, f32 or f64; row i is entity i):
 /// partition the vectors into `dir/partition` (`partition::partition`, in this process, at its defaults with the
-/// options' cluster size and seed), fit them into `dir` (`fit::fit`, with the support table's anchors), encode the fit
-/// and save the index in `dir/encoded` (`rebuild`, given the same anchors, so it refuses what a rebuild refuses).
+/// options' cluster size, cells, cross and seed), fit them into `dir` (`fit::fit`, with the support table's anchors),
+/// encode the fit and save the index in `dir/encoded` (`rebuild`, given the same anchors, so it refuses what a rebuild
+/// refuses); then remove the partition, unless `o.keep_partition` (`remove_partition`).
 /// `dir` must be missing or empty. Returns the index, with the parameters it was built from; `open` opens it again.
 pub fn create(vectors: &str, dir: &str, o: &BuildOptions, log: &mut dyn FnMut(String)) -> Result<(Params, Index2), String> {
     match std::fs::read_dir(dir).map(|mut rd| rd.next().is_some()) {
@@ -2756,7 +3096,7 @@ pub fn create(vectors: &str, dir: &str, o: &BuildOptions, log: &mut dyn FnMut(St
     let t = Timer::new();
     // the partition (partition::partition, in this process), as tools/partition.py makes it at its defaults
     let part = format!("{dir}/partition");
-    let po = crate::partition::PartitionOptions { per_cluster: o.per_cluster, seed: o.seed, ..Default::default() };
+    let po = crate::partition::PartitionOptions { per_cluster: o.per_cluster, cells: o.cells, cross: o.cross, seed: o.seed, ..Default::default() };
     log(format!("[create] partition {vectors} into {part}"));
     crate::partition::partition(vectors, &part, &po, &mut |s| log(format!("[partition] {s}")))?;
     log(format!("[create] partitioned in {:.1}s", t.s()));
@@ -2764,6 +3104,7 @@ pub fn create(vectors: &str, dir: &str, o: &BuildOptions, log: &mut dyn FnMut(St
     let fo = crate::fit::FitOptions {
         basis: o.basis.clone(),
         query_sample: o.query_sample.clone(),
+        query_weight: o.query_weight,
         seed: o.seed,
         cert_time: o.cert_time,
         image: a.image,
@@ -2774,7 +3115,28 @@ pub fn create(vectors: &str, dir: &str, o: &BuildOptions, log: &mut dyn FnMut(St
     crate::fit::fit(dir, &part, &fo, &mut |s| log(format!("[fit] {s}")))?;
     log(format!("[create] fitted in {:.1}s", t.s()));
     // the fit wrote the anchors; those given go to the rebuild too, so a stated choice meets the rebuild's checks
-    rebuild(dir, o, log)
+    let made = rebuild(dir, o, log)?;
+    if !o.keep_partition {
+        // the index holds its own copy of the vectors (vectors.bin); a partition left behind is a warning, not an error
+        if let Err(e) = remove_partition(dir, &part) {
+            log(format!("[create] WARNING: {e}"));
+        }
+    }
+    Ok(made)
+}
+
+/// Remove the partition `part` that `create` made for the fit in `dir`, and the fit's row lists into its cells
+/// (`ord{c}.u32`): after the encode they are scratch, since the saved index holds its own vectors. An open then finds
+/// the partition gone (`store::check_partition`), and a rebuild reads the rows from the saved index (`SavedRows`).
+fn remove_partition(dir: &str, part: &str) -> Result<(), String> {
+    std::fs::remove_dir_all(part).map_err(|e| format!("cannot remove the partition {part}: {e}"))?;
+    let ord = |name: &str| name.strip_prefix("ord").and_then(|r| r.strip_suffix(".u32")).is_some_and(|c| !c.is_empty() && c.bytes().all(|b| b.is_ascii_digit()));
+    for e in std::fs::read_dir(dir).map_err(|e| format!("cannot read {dir}: {e}"))?.flatten() {
+        if e.file_name().to_str().is_some_and(ord) {
+            std::fs::remove_file(e.path()).map_err(|x| format!("cannot remove {}: {x}", e.path().display()))?;
+        }
+    }
+    Ok(())
 }
 
 /// The index saved in the index directory `dir` (`dir/encoded`), opened without encoding anything, with the
@@ -2799,13 +3161,23 @@ pub fn saved_options(dir: &str) -> Result<BuildOptions, String> {
 /// reads none), checked against the hash the index saved in `edir` recorded when it was built (index.json "perm"):
 /// O(rows), never part of an open. An error, and `p.perm` left empty, when they differ.
 pub fn load_perm_checked(p: &mut Params, edir: &str) -> Result<(), String> {
-    let json = format!("{edir}/index.json");
-    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&json).map_err(|e| format!("cannot read {json}: {e}"))?).map_err(|e| format!("{json}: {e}"))?;
-    let want = v["perm"]["hash"].as_str().ok_or(format!("{json} records no hash of the fit's perm.npy; rebuild the index"))?.to_string();
+    let v = index_json(edir)?;
     p.load_perm()?;
+    check_perm_hash(p, &v, edir).inspect_err(|_| p.perm = Vec::new())
+}
+
+/// The index.json of the index saved in `edir`, parsed.
+fn index_json(edir: &str) -> Result<serde_json::Value, String> {
+    let json = format!("{edir}/index.json");
+    serde_json::from_slice(&std::fs::read(&json).map_err(|e| format!("cannot read {json}: {e}"))?).map_err(|e| format!("{json}: {e}"))
+}
+
+/// An error unless the fit's entities (`p.perm`, read) hash as those the index in `edir` (its index.json `v`) was built
+/// from.
+fn check_perm_hash(p: &Params, v: &serde_json::Value, edir: &str) -> Result<(), String> {
+    let want = v["perm"]["hash"].as_str().ok_or(format!("{edir}/index.json records no hash of the fit's perm.npy; rebuild the index"))?;
     let got = format!("{:016x}", store::perm_hash(&p.perm));
     if got != want {
-        p.perm = Vec::new();
         return Err(format!("{}: its entities (hash {got}) are not those the index in {edir} was built from ({want}); refit and --rebuild", p.perm_path));
     }
     Ok(())
@@ -2816,13 +3188,16 @@ pub(crate) fn open_in(dir: &str, edir: &str, oo: &OpenOptions, log: &mut dyn FnM
     // the fit and index.json are read before the open takes the install lock (shared), so an open that overlaps a
     // rebuild's install (new anchors written, then the index swapped) can find them out of step; once more under the
     // lock, where no install runs, before an error is returned
-    match open_once(dir, edir, oo, log) {
-        Ok(x) => Ok(x),
+    let (p, ix) = match open_once(dir, edir, oo, log) {
+        Ok(x) => x,
         Err(first) => {
             let _held = store::Lock::install(&store::parent_of(edir), false).map_err(|e| format!("{first} ({e})"))?;
-            open_once(dir, edir, oo, log)
+            open_once(dir, edir, oo, log)?
         }
-    }
+    };
+    // held once opened, outside the retry: a refused lock is not retried (it would read the parts in twice)
+    ix.hold(&oo.hold)?;
+    Ok((p, ix))
 }
 
 /// One attempt of `open_in`.
@@ -2916,7 +3291,9 @@ fn rebuild_with(dir: &str, edir: &str, o: &BuildOptions, anchors: Option<Option<
     p.load_perm()?;
     let perm = Some((store::perm_hash(&p.perm), perm_id));
     log(format!("[build2] fit loaded; anon {:.0} MB", crate::util::anon_mb()));
-    let xs = store::XsId::of(&p.vectors_id_path()).map_err(|e| format!("{e}; a rebuild reads the fit's vectors"))?;
+    // a fit whose partition is gone is encoded from the saved index's own vectors (`SavedRows`), with no file of its
+    // vectors to record
+    let xs = if p.partition_gone() { None } else { Some(store::XsId::of(&p.vectors_id_path()).map_err(|e| format!("{e}; a rebuild reads the fit's vectors"))?) };
     let key = store::build_key(&p, &prof, o);
     let design_c = design_constants(&p, o, log);
     {
@@ -2935,14 +3312,14 @@ fn rebuild_with(dir: &str, edir: &str, o: &BuildOptions, anchors: Option<Option<
     // built into the files of a scratch directory of this rebuild's own, sealed with its key and options, then moved
     // into place
     let tmp = store::scratch_dir(edir);
-    let mut ix = match encode(&p, &prof, design_c.as_deref(), o, dir, Some(&tmp), log) {
+    let mut ix = match encode(&p, &prof, design_c.as_deref(), o, dir, Some(&tmp), Some(edir), log) {
         Ok(ix) => ix,
         Err(e) => {
             let _ = std::fs::remove_dir_all(&tmp);
             return Err(e);
         }
     };
-    let h = store::seal(&ix, &tmp, &key, &o.encoding_json(), Some(xs), perm);
+    let h = store::seal(&ix, &tmp, &key, &o.encoding_json(), xs, perm);
     // the new anchors go into the fit inside the install lock, just before the swap (an open checks them against the
     // index it maps); if they cannot be written, the old index and anchors stay
     let mut wrote = None;

@@ -79,6 +79,14 @@ pub const Q_NSTREAM: usize = 5;
 pub const Q_NCENTRES: usize = 6;
 /// the one-price stop's sigmas (its m priced clusters and those its screen takes in), inside P_ORDER
 pub const Q_SIGMA: usize = 7;
+// `Stats::cyc2` from 8: the centres' own code (`ccode`; cycles with PROF on, the counts always)
+/// cycles of approximate k-NN's centre code: the query's setup (basis product, tables) and the scan of every centre,
+/// inside P_PLAN
+pub const Q_CCODE: usize = 8;
+/// centres the code scanned
+pub const Q_NCCODE: usize = 9;
+/// cycles of the exact scores of the clusters the code's stream reached (their count in Q_NCENTRES), inside P_ORDER
+pub const Q_CEXACT: usize = 10;
 pub static PROF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// In verify mode, record (true - estimate) / half-width of the checked intervals of items in the answer (true score
 /// at least the threshold) in Stats::errs.
@@ -368,12 +376,27 @@ pub fn prep2(ix: &Index2, q: &[f32]) -> Prep2 {
     Prep2 { q16, q32, q64, qn, qhi, qlo, anc: OnceLock::new(), qm: OnceLock::new(), anc32: OnceLock::new(), gq: (0..ix.groups.len()).map(|_| OnceLock::new()).collect(), rotating: Default::default(), dial: vec![1.0; ix.meta.nl()], sh: 0, unit_of: OnceLock::new(), opts: super::opts::get() }
 }
 
+/// A query prepared for no index: no groups to set up and no levels (the centre code's tests, `ccode`).
+#[cfg(test)]
+pub fn prep2_bare(q: &[f32]) -> Prep2 {
+    let (q16, q32, qn) = query_f16(q);
+    let q64: Vec<f64> = q32.iter().map(|&x| x as f64).collect();
+    let (qhi, qlo) = halves(q16.iter().map(|&h| f16_fixed(h)));
+    Prep2 { q16, q32, q64, qn, qhi, qlo, anc: OnceLock::new(), qm: OnceLock::new(), anc32: OnceLock::new(), gq: Vec::new(), rotating: Default::default(), dial: Vec::new(), sh: 0, unit_of: OnceLock::new(), opts: super::opts::get() }
+}
+
 /// V_q^T q exactly: int8 basis x (q * 2^24 split into 13-bit halves), i32 sums (VNNI), then one rounding to f64.
 /// Four basis vectors at a time share the query loads; the basis about 6 KB ahead is prefetched meanwhile
 /// (setup::qv_exact_vt).
 #[cfg(all(target_feature = "avx512f", target_feature = "avx512vnni"))]
 pub unsafe fn qv_exact(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
     super::setup::qv_exact_vt(v8t, vsc, n, qhi, qlo, out)
+}
+
+/// `qv_exact` over the first m rows of the basis (m a multiple of 4).
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vnni"))]
+pub unsafe fn qv_exact_m(v8t: &[i8], vsc: &[f64], n: usize, m: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
+    super::setup::qv_exact_vtm(v8t, vsc, n, m, qhi, qlo, out)
 }
 
 /// f64 dot product, two 8-lane accumulators.
@@ -538,6 +561,12 @@ pub unsafe fn qv_exact(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i1
     super::setup::qv_exact_t(v8t, vsc, n, qhi, qlo, out)
 }
 
+/// `qv_exact` over the first m rows of the basis (m a multiple of 4).
+#[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vnni")))]
+pub unsafe fn qv_exact_m(v8t: &[i8], vsc: &[f64], n: usize, m: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
+    super::setup::qv_exact_tm(v8t, vsc, n, m, qhi, qlo, out)
+}
+
 #[cfg(not(target_feature = "avx512f"))]
 #[inline(always)]
 unsafe fn hsum_pd(v: __m256d) -> f64 {
@@ -682,6 +711,32 @@ fn prefetch_group(ix: &Index2, gp: &GroupPlan2) {
     }
 }
 
+/// The query's products with the first m rows of an int8 basis (`v8t`, scales `vsc`), each exact to one rounding, in
+/// the units of the query's other fields (q16 scaled by 2^-sh): a group's V_q^T q (`group_q2r`, m = n) or the
+/// centres' code's (`ccode`, m of its coded directions). qv_exact's i32 sums hold the integers v = q16 2^24 below 2^25
+/// in magnitude; a larger query is taken as a + b 2^-24 with a = v >> 24 and b = v mod 2^24, each part's product
+/// rounded once.
+pub fn basis_product(v8t: &[i8], vsc: &[f64], n: usize, m: usize, pr: &Prep2) -> Vec<f64> {
+    let mut qv = vec![0f64; m];
+    if pr.q16.iter().all(|&h| f16_fixed(h).abs() < 1 << 25) {
+        unsafe { qv_exact_m(v8t, vsc, n, m, &pr.qhi, &pr.qlo, &mut qv) };
+    } else {
+        let fx: Vec<i64> = pr.q16.iter().map(|&h| f16_fixed(h)).collect();
+        let mut hi = vec![0f64; m];
+        let (ah, al) = halves(fx.iter().map(|v| v >> 24));
+        let (bh, bl) = halves(fx.iter().map(|v| v & ((1 << 24) - 1)));
+        unsafe {
+            qv_exact_m(v8t, vsc, n, m, &ah, &al, &mut hi);
+            qv_exact_m(v8t, vsc, n, m, &bh, &bl, &mut qv);
+        }
+        qv.iter_mut().zip(&hi).for_each(|(v, h)| *v += h * 16777216.0);
+    }
+    if pr.sh != 0 {
+        qv.iter_mut().for_each(|v| *v *= pow2(-pr.sh));
+    }
+    qv
+}
+
 /// The group setup; with rot = false the rotated weights are left for a batched product (setup_groups) or for when
 /// they are first read (get_rot).
 pub fn group_q2r(ix: &Index2, g: usize, pr: &Prep2, rot: bool) -> GQ2 {
@@ -689,25 +744,7 @@ pub fn group_q2r(ix: &Index2, g: usize, pr: &Prep2, rot: bool) -> GQ2 {
     let gp = &ix.groups[g];
     let t0 = tick();
     prefetch_group(ix, gp);
-    let mut qv = vec![0f64; n];
-    // qv_exact's i32 sums hold the integers v = q16 2^24 below 2^25 in magnitude; a larger query is taken as
-    // a + b 2^-24 with a = v >> 24 and b = v mod 2^24, each part's product rounded once
-    if pr.q16.iter().all(|&h| f16_fixed(h).abs() < 1 << 25) {
-        unsafe { qv_exact(&gp.v8t, &gp.vsc, n, &pr.qhi, &pr.qlo, &mut qv) };
-    } else {
-        let fx: Vec<i64> = pr.q16.iter().map(|&h| f16_fixed(h)).collect();
-        let mut hi = vec![0f64; n];
-        let (ah, al) = halves(fx.iter().map(|v| v >> 24));
-        let (bh, bl) = halves(fx.iter().map(|v| v & ((1 << 24) - 1)));
-        unsafe {
-            qv_exact(&gp.v8t, &gp.vsc, n, &ah, &al, &mut hi);
-            qv_exact(&gp.v8t, &gp.vsc, n, &bh, &bl, &mut qv);
-        }
-        qv.iter_mut().zip(&hi).for_each(|(v, h)| *v += h * 16777216.0);
-    }
-    if pr.sh != 0 {
-        qv.iter_mut().for_each(|v| *v *= pow2(-pr.sh));
-    }
+    let qv = basis_product(&gp.v8t, &gp.vsc, n, n, pr);
     let t1 = tick();
     // an index has 1 to NDL_MAX deterministic levels (`prepare`)
     let gq = match ix.meta.ndl() {
@@ -1694,14 +1731,6 @@ pub fn det_norm(ix: &Index2, ci: usize, l: usize, row: usize) -> f64 {
         gp.pconst[l] as f64 * crate::index::item_scale(ix.ahat[row], c.mn32, gp.lamsum) as f64 * gp.ntab[l][code] as f64
     }
 }
-
-/// Nibble of slot i of a block in row u.
-#[inline(always)]
-unsafe fn nib(p: *const u8, u: usize, i: usize) -> usize {
-    let b = *p.add(u * 16 + (i & 15));
-    (if i < 16 { b & 15 } else { b >> 4 }) as usize
-}
-
 /// Compact the deterministic state of 16 slots: the integer accumulators and thresholds on the integer path, else the
 /// float sum; in verify mode also the f64 sum.
 #[inline(always)]
@@ -4496,6 +4525,29 @@ impl Approx {
         let mut out = vec![0f32; ix.k()];
         unsafe { crate::kernel::gemv_i8(q32, &self.cen8, n, &mut out) };
         out.iter().zip(&self.csc).map(|(&x, &s)| x as f64 * s as f64).collect()
+    }
+
+    /// Cluster ci's centre requested into the cache (its int8 row, or its f32 one), ahead of `centre_score`.
+    #[inline]
+    pub fn prefetch_centre(&self, ix: &Index2, ci: usize) {
+        let n = ix.n();
+        if self.cen8.is_empty() {
+            prefetch_lines(ix.centres32[ci * n..].as_ptr() as *const u8, 4 * n);
+        } else {
+            prefetch_lines(self.cen8[ci * n..].as_ptr() as *const u8, n);
+        }
+    }
+
+    /// q.m of cluster ci as `centre_scores` gives it (the same products, the same value).
+    #[inline]
+    pub fn centre_score(&self, ix: &Index2, q32: &[f32], ci: usize) -> f64 {
+        let n = ix.n();
+        if self.cen8.is_empty() {
+            return unsafe { dot32(q32, &ix.centres32[ci * n..(ci + 1) * n]) };
+        }
+        let mut out = [0f32; 1];
+        unsafe { crate::kernel::gemv_i8(q32, &self.cen8[ci * n..(ci + 1) * n], n, &mut out) };
+        out[0] as f64 * self.csc[ci] as f64
     }
 
     /// The bonus per unit of radius for a query with these centre scores (q.m of every cluster).

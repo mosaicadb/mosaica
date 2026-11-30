@@ -42,12 +42,14 @@ DATASETS = {
 }
 
 # The LAION scale sets (prep_scale.py): CLIP ViT-B/32 embeddings of LAION-400M as LAION released them (410 parts of
-# 1,000,448 image and text embeddings each, f16, 512 dimensions; the last part is about half), from
-# deploy.laion.ai. Part 0's images are exactly VIBE's laion-clip-512 corpus (VIBE's datasets.py reads img_emb_0.npy and
-# draws its queries from text_emb_0.npy), checked here to 9e-8 after normalisation. A population is the first `parts`
-# parts; each size takes the same uniform random fraction of every part's rows (seeded by part), and a smaller size's
-# rows are a prefix of the same per-part permutation, so 10M is inside 40M inside 100M, stratified by part (as
-# research/native-prototype/REPORT_SCALING.md built R1M inside R3M). Queries are text embeddings of part 0 (out of distribution, as VIBE's).
+# 1,000,448 image and text embeddings each, f16, 512 dimensions; part 8 holds 642,675 and the last part about half),
+# from deploy.laion.ai. Part 0's images are exactly VIBE's laion-clip-512 corpus (VIBE's datasets.py reads
+# img_emb_0.npy and draws its queries from text_emb_0.npy), checked here to 9e-8 after normalisation. A population is
+# the first `parts` parts; each size takes the same uniform random fraction of every part's rows (seeded by part), and
+# a smaller size's rows are a prefix of the same per-part permutation, so 10M is inside 20M inside 50M, stratified by
+# part (as research/native-prototype/REPORT_SCALING.md built R1M inside R3M). Queries are text embeddings of part 0
+# (out of distribution, as VIBE's), and in the suites that ask for them image embeddings of a part outside the
+# population.
 LAION_URL = "https://deploy.laion.ai/8f83b608504d46bb81708ec86e912220/embeddings/{kind}_emb/{kind}_emb_{part}.npy"
 
 
@@ -57,9 +59,12 @@ def laion_scale(parts, fraction, n):
 
 
 DATASETS.update({
-    "laion-10m": laion_scale(100, 0.1, 10_004_500),
-    "laion-40m": laion_scale(100, 0.4, 40_017_900),
-    "laion-100m": laion_scale(100, 1.0, 100_044_800),
+    # the first 100 parts hold 99,687,027 rows (part 8 has 642,675), so 20% is 19.9M and 50% 49.8M
+    "laion-10m": laion_scale(100, 0.1, 9_968_723),
+    "laion-20m": laion_scale(100, 0.2, 19_937_445),
+    "laion-40m": laion_scale(100, 0.4, 39_874_791),
+    "laion-50m": laion_scale(100, 0.5, 49_843_514),
+    "laion-100m": laion_scale(100, 1.0, 99_687_027),
     # the same code on two parts: 200k in 500k in 1M
     "laion-s200k": laion_scale(2, 0.1, 200_090),
     "laion-s500k": laion_scale(2, 0.25, 500_224),
@@ -74,6 +79,53 @@ DATASETS.update({
     # its end-to-end test: part 0 only, 20k in 50k, image queries from part 1
     "laion-p1-20k": laion_scale(1, 0.02, 20_009),
     "laion-p1-50k": laion_scale(1, 0.05, 50_022),
+})
+
+
+# Deep1B (scale_sources.Deep): big-ann-benchmarks' DEEP1B, 10^9 GoogLeNet image descriptors compressed to 96
+# dimensions by PCA, f32, unit length as distributed (checked at prep: stream.json's norm_dev). A size is a prefix of
+# base.1B.fbin, as big-ann-benchmarks crops its 10M and 100M sets, read with range requests, so the sizes are nested
+# and only the largest one's rows are downloaded. Queries: the 10,000 of query.public.10K.fbin (the same distribution
+# as the corpus; no learn sample). big-ann-benchmarks publishes ground truth (L2, top 100) at 10M, 100M and 1B
+# (DEEP_GT), which check_scale_prep.py compares with: on unit vectors L2 ranks as cosine does.
+DEEP_URL = "https://storage.yandexcloud.net/yandex-research/ann-datasets/DEEP/{file}"
+DEEP_GT = {10_000_000: "https://dl.fbaipublicfiles.com/billion-scale-ann-benchmarks/GT_10M/deep-10M",
+           100_000_000: "https://dl.fbaipublicfiles.com/billion-scale-ann-benchmarks/GT_100M/deep-100M",
+           1_000_000_000: "https://storage.yandexcloud.net/yandex-research/ann-datasets/deep_new_groundtruth.public.10K.bin"}
+
+
+def deep(n):
+    return dict(source="deep1b", url=None, N=n, d=96, ood=False, kind="images")
+
+
+DATASETS.update({f"deep-{k}": deep(n) for k, n in (("1m", 10 ** 6), ("5m", 5 * 10 ** 6), ("10m", 10 ** 7),
+                                                    ("20m", 2 * 10 ** 7), ("50m", 5 * 10 ** 7), ("100m", 10 ** 8),
+                                                    ("200m", 2 * 10 ** 8), ("1b", 10 ** 9))})
+
+# MS MARCO v2.1 (scale_sources.MsMarco): the TREC RAG 2024 corpus, 113,520,750 passages embedded with Cohere
+# embed-english-v3 (1,024 dimensions), from Cohere's Hugging Face dataset (the embeddings Apache 2.0; the texts under
+# MS MARCO's terms, not used here). Its passages_npy/ holds them as 60 f16 .npy files (232 GB); the dataset viewer's
+# 53.2M rows are a partial conversion of the parquet copy. A size keeps the same random fraction of every file's
+# blocks of `unit` (1,000) consecutive rows, seeded by file, smaller sizes a prefix of the same permutation, so the
+# sizes are nested and stratified by file, and only the largest size's blocks are downloaded (range requests).
+# Consecutive rows are passages of one document, so a size holds whole runs of documents rather than a random share
+# of every document's passages. Queries: the 1,677 TREC Deep Learning 2021-2023 queries of queries_jsonl/ (the
+# `test` split), of which nq; no learn sample (too few to split one off). The file's top-1,000 over the whole corpus
+# per query (`top1k_offsets`, rows of the 60 files stacked) is a check of the rows a size holds (check_scale_prep.py).
+MSMARCO_URL = "https://huggingface.co/datasets/Cohere/msmarco-v2.1-embed-english-v3/resolve/main/{path}"
+MSMARCO_ROWS = 113_520_750
+
+
+def msmarco(n, target):
+    return dict(source="msmarco", url=None, N=n, d=1024, ood=True, kind="text", fraction=target / MSMARCO_ROWS,
+                unit=1000)
+
+
+DATASETS.update({
+    "msmarco-1m": msmarco(1_000_000, 10 ** 6),
+    "msmarco-5m": msmarco(5_002_887, 5 * 10 ** 6),
+    "msmarco-20m": msmarco(20_003_251, 2 * 10 ** 7),
+    "msmarco-50m": msmarco(49_999_852, 5 * 10 ** 7),
 })
 
 

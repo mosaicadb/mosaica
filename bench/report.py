@@ -100,6 +100,8 @@ def mark(chk, scale=False, cell=None, diffs=None):
 
     if chk is None:
         return " ?"
+    if int(chk.get("outside_visible") or 0):
+        return f" WRONG {chk['outside_visible']} outside the visible set"
     if int(chk["beyond_rounding"]):
         return f" WRONG {chk['beyond_rounding']}"
     return " ~" if int(chk["items_differing"]) else ""
@@ -167,8 +169,11 @@ def report(suite):
                                              param_key("approx", k[3]))):
             c = cells[k]
             med, p90 = summarise(c["ms"])
+            chk = checks.get((k[0], k[4], "approx", k[2], k[5], k[3]))
+            bad = f" WRONG {chk['outside_visible']} outside the visible set" \
+                if chk and int(chk.get("outside_visible") or 0) else ""
             out.append(f"| {k[0]} | {k[2]} | {k[4]} [{k[6]}] | {param_label('approx', k[3])} | {med:.3g} | "
-                       f"{p90:.3g} | {np.mean(c['recall']):.4f} |")
+                       f"{p90:.3g} | {np.mean(c['recall']):.4f}{bad} |")
         out.append("")
     if builds:
         out += ["## Builds", "", "Several threads; recorded apart from the queries.", "",

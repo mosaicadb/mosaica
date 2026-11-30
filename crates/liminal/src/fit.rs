@@ -5,7 +5,7 @@
 
 use crate::util::*;
 use faer::linalg::solvers::DenseSolveCore;
-use faer::{Mat, Side};
+use faer::Mat;
 use rand::distributions::WeightedIndex;
 use rand::prelude::*;
 use rand_chacha::ChaCha8Rng;
@@ -94,6 +94,9 @@ pub struct FitOptions {
     pub basis: String,
     /// Queries that shape Sigma_Q with the corpus items (the dual basis only).
     pub query_sample: Option<String>,
+    /// With a query sample: the queries' weight W in Sigma_Q = (1 - W) S / tr S + W St / tr St, 0 to 0.5 (tools/fit.py
+    /// `--query-weight`; 0.5 by default).
+    pub query_weight: f64,
     pub seed: u64,
     /// Seconds the fit may take to certify the randomised levels' constant when the shipped table has none for its
     /// layout (`certify::certify_layout`; 0: not certified, not even from the table; the build then uses the larger
@@ -109,7 +112,7 @@ pub struct FitOptions {
 }
 impl Default for FitOptions {
     fn default() -> FitOptions {
-        FitOptions { basis: "dual".into(), query_sample: None, seed: 20261112, cert_time: 600.0, image: 1024, text_anchors: None, text_count: 256, groups: Groups::ByN }
+        FitOptions { basis: "dual".into(), query_sample: None, query_weight: 0.5, seed: 20261112, cert_time: 600.0, image: 1024, text_anchors: None, text_count: 256, groups: Groups::ByN }
     }
 }
 
@@ -348,13 +351,32 @@ fn mat(a: &[f64], n: usize) -> Mat<f64> {
     Mat::from_fn(n, n, |i, j| a[i * n + j])
 }
 
+/// The singular values of `a`, computed sequentially (Par::Seq) for the reason `eigh_desc` gives.
+fn singular_values(a: &Mat<f64>) -> Result<Vec<f64>, String> {
+    use faer::linalg::svd::{svd, svd_scratch, ComputeSvdVectors};
+    let (m, n) = (a.nrows(), a.ncols());
+    let mut s = faer::diag::Diag::<f64>::zeros(m.min(n));
+    let scratch = svd_scratch::<f64>(m, n, ComputeSvdVectors::No, ComputeSvdVectors::No, faer::Par::Seq, Default::default());
+    svd(a.as_ref(), s.as_mut(), None, None, faer::Par::Seq, faer::dyn_stack::MemStack::new(&mut faer::dyn_stack::MemBuffer::new(scratch)), Default::default())
+        .map_err(|e| format!("singular values of the int8 basis: {e:?}"))?;
+    Ok(s.column_vector().iter().copied().collect())
+}
+
 /// Eigenvalues and eigenvectors (columns, row-major n x n) of a symmetric matrix, largest first.
-fn eigh_desc(a: &[f64], n: usize) -> Result<(Vec<f64>, Vec<f64>), String> {
+pub(crate) fn eigh_desc(a: &[f64], n: usize) -> Result<(Vec<f64>, Vec<f64>), String> {
     if a.iter().any(|x| !x.is_finite()) {
         return Err("a covariance has a non-finite entry (non-finite vectors?)".into());
     }
-    let e = mat(a, n).self_adjoint_eigen(Side::Lower).map_err(|e| format!("symmetric eigendecomposition failed: {e:?}"))?;
-    let (s, u) = (e.S().column_vector(), e.U());
+    // sequential (Par::Seq), not faer's global parallelism, whose reductions depend on the number of threads and
+    // would make the basis differ in its last bits between thread counts; the groups' decompositions run in parallel
+    let a = mat(a, n);
+    let mut s = faer::diag::Diag::<f64>::zeros(n);
+    let mut u = Mat::<f64>::zeros(n, n);
+    let par = faer::Par::Seq;
+    let scratch = faer::linalg::evd::self_adjoint_evd_scratch::<f64>(n, faer::linalg::evd::ComputeEigenvectors::Yes, par, Default::default());
+    faer::linalg::evd::self_adjoint_evd(a.as_ref(), s.as_mut(), Some(u.as_mut()), par, faer::dyn_stack::MemStack::new(&mut faer::dyn_stack::MemBuffer::new(scratch)), Default::default())
+        .map_err(|e| format!("symmetric eigendecomposition failed: {e:?}"))?;
+    let (s, u) = (s.column_vector(), u.as_ref());
     let mut o: Vec<usize> = (0..n).collect();
     o.sort_by(|&x, &y| s[y].total_cmp(&s[x]));
     let vals = o.iter().map(|&i| s[i]).collect();
@@ -435,6 +457,10 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
     let sample = o.query_sample.clone();
     if sample.is_some() && basis != "dual" {
         return Err("a query sample shapes Sigma_Q, which only the dual basis uses".into());
+    }
+    let qw = o.query_weight;
+    if !(0.0..=0.5).contains(&qw) {
+        return Err(format!("the query weight is {qw}; give a weight from 0 to 0.5"));
     }
     let (seed, cert_time) = (o.seed, o.cert_time);
     std::fs::create_dir_all(out).map_err(|e| format!("cannot create {out}: {e}"))?;
@@ -560,9 +586,11 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
         }
         w.flush().map_err(werr)?;
     }
+    log(&t, "perm.npy written".to_string());
     // each group's sums over its clusters in cluster order (groups in parallel), so the fit does not depend on the
     // thread count or on scheduling
-    let acc: Vec<(Vec<f64>, f64)> = (0..ng).into_par_iter().map(|g| {
+    let gcost: Vec<usize> = (0..ng).map(|g| (0..k).filter(|&c| grp[c] == g).map(|c| cnt[c]).sum()).collect();
+    let acc: Vec<(Vec<f64>, f64)> = crate::util::largest_first(&gcost, &|g| {
         let (mut cvg, mut r2g) = (vec![0f64; n * n], 0f64);
         for c in (0..k).filter(|&c| grp[c] == g) {
             let (r0, r1) = (cstart[c] as usize, cstart[c + 1] as usize);
@@ -579,13 +607,14 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
             unsafe { matrixmultiply::dgemm(n, r1 - r0, n, 1.0, rm.as_ptr(), 1, n as isize, rm.as_ptr(), n as isize, 1, 1.0, cvg.as_mut_ptr(), n as isize, 1) };
         }
         (cvg, r2g)
-    }).collect();
-    let gsize: Vec<f64> = (0..ng).map(|g| (0..k).filter(|&c| grp[c] == g).map(|c| cnt[c]).sum::<usize>().max(1) as f64).collect();
+    });
+    let gsize: Vec<f64> = gcost.iter().map(|&s| s.max(1) as f64).collect();
     let covs: Vec<(Vec<f64>, f64)> = acc.into_iter().enumerate().map(|(g, (mut cv, r2))| {
         cv.iter_mut().for_each(|v| *v /= gsize[g]);
         (cv, r2 / gsize[g])
     }).collect();
     let r2: Vec<f64> = covs.iter().map(|c| c.1).collect();
+    log(&t, format!("residual covariances of {ng} groups"));
 
     // rows of the fit, sampled, as unit f32
     let sample_rows = |rng: &mut ChaCha8Rng, m: usize| -> Vec<f32> {
@@ -613,6 +642,7 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
         let w = WeightedIndex::new(&cnt).map_err(|e| format!("cluster sizes {e}"))?;
         let qs = sample_rows(&mut rq, 3000);
         let mut sq = offset_cov(&qs, &mh, n, &w, &mut rq);
+        log(&t, "Sigma_Q: the corpus items' offsets".to_string());
         sigma_q_desc = match &sample {
             None => "corpus items".to_string(),
             Some(path) => {
@@ -636,8 +666,8 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
                 }
                 let st = offset_cov(&qs2, &mh, n, &w, &mut rq);
                 let (ts, tt) = (trace(&sq, n), trace(&st, n));
-                sq.iter_mut().zip(&st).for_each(|(a, &b)| *a = 0.5 * (*a / ts + b / tt));
-                log(&t, format!("Sigma_Q: 3000 corpus items and {} queries from {path}", q.shape[0]));
+                sq.iter_mut().zip(&st).for_each(|(a, &b)| *a = (1.0 - qw) * (*a / ts) + qw * (b / tt));
+                log(&t, format!("Sigma_Q: 3000 corpus items and {} queries from {path}, query weight {qw}", q.shape[0]));
                 format!("corpus items + queries {}", std::fs::canonicalize(path).map_or(path.clone(), |p| p.display().to_string()))
             }
         };
@@ -673,7 +703,7 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
             // the coded coordinates z = V_Q8^-1 r under the build's int8 basis: their mean squares from the covariance
             let vq = int8_basis64(&v32, n);
             let vm = mat(&vq, n);
-            let sv = vm.singular_values().map_err(|e| format!("singular values of the int8 basis: {e:?}"))?;
+            let sv = singular_values(&vm)?;
             let cond = sv.iter().cloned().fold(0.0, f64::max) / sv.iter().cloned().fold(f64::INFINITY, f64::min);
             let inv = vm.partial_piv_lu().inverse();
             let invr: Vec<f64> = (0..n * n).map(|i| inv[(i / n, i % n)]).collect();
@@ -725,7 +755,7 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
         rows.concat()
     };
     let pq = sample_rows(&mut rng, 5000);
-    let fitj;
+    let mut fitj;
     let prof: Vec<f64> = if basis == "pca" {
         let qi = profile(&pq, &|g| vb[g * n * n..(g + 1) * n * n].iter().map(|&x| x as f64).collect());
         fitj = serde_json::json!({"basis": "pca", "profile": "h25"});
@@ -738,9 +768,14 @@ pub fn fit(out: &str, pdir: &str, o: &FitOptions, logf: &mut dyn FnMut(String)) 
         let mut r2g = ChaCha8Rng::seed_from_u64(seed + 2);
         let pq2 = sample_rows(&mut r2g, 5000);
         fitj = serde_json::json!({"basis": "dual", "profile": "qi", "ridge": RIDGE, "sigma_q": sigma_q_desc, "cond_max": cond_max});
+        // as tools/fit.py records it: only with a query sample
+        if sample.is_some() {
+            fitj["query_weight"] = serde_json::json!(qw);
+        }
         profile(&pq2, &|g| int8_basis64(&vb[g * n * n..(g + 1) * n * n], n))
     };
     let _ = pq;
+    log(&t, "profile done".to_string());
 
     let (rlv, bounds) = schedule(n0, n)?;
     // the rate design's constant (two-sided, N = 1e9); the query-time constants follow the index size (src/v2/tail.rs)

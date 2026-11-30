@@ -61,8 +61,8 @@ out-of-distribution queries), `ivf-rabitq(faiss)`, `vamana-lvq(svs)` and `lorann
 
 ## Out-of-distribution datasets
 
-The index is built with `fit.py --basis dual`. VIBE gives an algorithm marked `ood: true` a sample of the query
-distribution (`fit_ood`), and on those datasets the adapter passes it to `fit.py --query-sample`, which fits the
+The index is built with the dual basis (`pyliminal.Index.create`). VIBE gives an algorithm marked `ood: true` a sample of the query
+distribution (`fit_ood`), and on those datasets the adapter passes it to the build as its query sample, which fits the
 basis's query side to where the queries point. On the in-distribution datasets the basis is fitted to the corpus alone.
 
 `liminal-approx` is the library's approximate k-NN (`knn_approx`, its knob psi); `liminal-nprobe` is the legacy arm

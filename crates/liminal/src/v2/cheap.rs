@@ -21,6 +21,10 @@
 //!
 //! The constants are functions of a row's codes and its cluster's centre: an index whose rows change (compaction to a
 //! visible set, `Index2::compact`) has none (`Index2::cheap` is None) and its clusters open as before, switch or not.
+//!
+//! They are computed only when the switch is on as the index is opened or built (`when_on`): set `opts::CHEAP_OPEN`
+//! before the open for the cheap opening to take effect. With the switch off then, the index has none, holds nothing
+//! for them on the heap and reads no codes for them, and its clusters open as before whatever the switch says later.
 use super::*;
 use rayon::prelude::*;
 
@@ -158,6 +162,16 @@ fn one(ix: &Index2, ci: usize) -> One {
     out
 }
 
+/// The constants of `ix` when the switch `opts::CHEAP_OPEN` is on now, as the index is opened or built; else none.
+pub fn when_on(ix: &Index2, log: &mut dyn FnMut(String)) -> Option<Arc<Cheap>> {
+    if !super::opts::on(super::opts::CHEAP_OPEN) {
+        return None;
+    }
+    let ch = build(ix);
+    log(format!("cheap-open constants {:.3}s, {:.0} MB", ch.secs, ch.bytes() as f64 / 1e6));
+    Some(Arc::new(ch))
+}
+
 /// Every cluster's constants (in parallel over the clusters, on the calling pool).
 pub fn build(ix: &Index2) -> Cheap {
     let t = std::time::Instant::now();
@@ -250,6 +264,11 @@ mod tests {
     }
 
     fn build2_for_test(dir: &str) -> (crate::index::Params, Index2) {
-        super::super::build(dir, &BuildOptions::default(), &mut |_| {}).unwrap()
+        let (p, mut ix) = crate::v2::opts::with_local(crate::v2::opts::CHEAP_OPEN, || super::super::build(dir, &BuildOptions::default(), &mut |_| {})).unwrap();
+        // none with the switch off (`when_on`), as an open or build with it off makes them
+        let ch = ix.cheap.take();
+        assert!(when_on(&ix, &mut |_| {}).is_none());
+        ix.cheap = ch;
+        (p, ix)
     }
 }

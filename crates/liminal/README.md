@@ -61,7 +61,9 @@ did fail on such changes, but they failed the same way on deliberate fixes.
 An index is a directory. `create` makes one from a file of vectors, the whole pipeline in one step: it partitions the
 vectors into `DIR/partition` (`src/partition.rs`), fits the build parameters into `DIR` (`src/fit.rs`, with the
 support table's anchors and the randomised levels' certificate), encodes every item and saves the index in
-`DIR/encoded`. Nothing runs Python: the partition is `tools/partition.py`'s algorithm in Rust (spherical k-means as
+`DIR/encoded`. It then removes the partition (unless `--keep-partition`), so the index's `encoded/vectors.bin` is the
+only copy of the vectors: a later `--rebuild` reads the rows from it and links it into the new index, and refuses only
+options that would put the rows in another order (the norm sort). Nothing runs Python: the partition is `tools/partition.py`'s algorithm in Rust (spherical k-means as
 faiss's, the same files), and the fit's certificate comes from a shipped table (`src/certs_table.json`) for the layouts
 of common dimensions, else from the Rust port of `tools/certify.py` (`src/certify.rs`). The fit takes a partition
 written by either.
@@ -76,7 +78,8 @@ $V --vectors VECTORS.npy partition --out PART [--cells C] [--cross T] [--per-clu
 ```
 
 `partition` runs alone, for experiments with coarse cells (`--cells C`: C cells, each with its own fine k-means;
-`--cross T`: each row to its nearest centre among its cell's T nearest cells; `create` uses one cell). The same seed and
+`--cross T`: each row to its nearest centre among its cell's T nearest cells). `create` takes `--cells` and `--cross`
+too (one cell by default), and `--query-weight W` (0 to 0.5, 0.5 by default) with `--query-sample`. The same seed and
 input give the same files at any thread count; the manifest's moment and token make each run another partition.
 
 In the library these are `v2::create(vectors, dir, &BuildOptions, log)`, `v2::open(dir, &OpenOptions, log)` and

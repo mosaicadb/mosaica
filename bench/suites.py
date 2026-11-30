@@ -47,6 +47,15 @@ SYSTEM_PARAMS = {
     "faiss-flat-mmap": dict(storage="f32", cap_step=20, cap_reps=1),
     "faiss-ivf-disk": dict(storage="f16", approx=[dict(nprobe=p) for p in (16, 64, 256)]),
     "diskann": dict(R=64, L=100, pq_fraction=0.05, approx=[dict(L=l) for l in (20, 50, 100, 200)]),
+    # disk indexes with filters, for the out-of-memory evaluation (bench/scale-eval/PLAN.md); each takes a tier's
+    # total memory budget as budget_gb (less reserve_gb) and sizes what it holds to it.
+    # NemoANN (install/nemoann.sh): the authors' build (R 96, L 128, 32-byte PQ, R_max 32, mem_L 10, W 32); a filtered
+    # search needs a search list near k / selectivity, hence the long grid
+    "nemoann": dict(R=96, L=128, pq_bytes=32, R_max=32, mem_L=10,
+                    approx=[dict(L=l) for l in (10, 20, 50, 100, 200, 500, 1000, 2000, 5000)]),
+    # Qdrant (install/qdrant.sh): vectors (f16) and graph on disk, int8 quantised vectors in memory, rescored
+    "qdrant": dict(m=16, ef_construct=100, quantization="auto",
+                   approx=[dict(ef=e, oversampling=2.0) for e in (16, 32, 64, 128, 256, 512, 1024)]),
 }
 
 # The memory-cap axis (capmem.py): caps are fractions of the dataset's size, N x d x 4 bytes (its f32 vectors as
@@ -358,8 +367,8 @@ FILTER_LADDER_10M = dict(
 # What the support table is worth (research/anchors-from-centres, phase 3): LIMINAL alone on scale-size's 9.65M rows
 # (100 text, 100 image queries, unfiltered), three arms on one fit made beforehand (`fit_from`: DATA/fit-anchors/
 # <dataset>, made by research/anchors-from-centres/phase3.sh, one per seed), so the arms differ only in the table:
-# "liminal" with the fit's own anchors (its 3,106 centres, a K x K table), "liminal-anchors" with 1,024 k-means anchors
-# of the centre directions (the library's default past 4,096 clusters), and "liminal-notable" with no table at all.
+# "liminal" with the fit's own anchors (its 3,106 centres, a K x K table), "liminal-anchors" with about 1,024 snapped
+# centre anchors (the library's default past 1,024 clusters), and "liminal-notable" with no table at all.
 ANCHORS_10M = dict(
     SCALE_SIZE, name="anchors-10m", datasets=["laion-p10-10m"],
     systems=dict(exact=dict(ours=["liminal", "liminal-anchors", "liminal-notable"]),
@@ -371,11 +380,87 @@ ANCHORS_10M = dict(
                    "liminal-notable": dict(SCALE_SIZE["params"]["liminal"], fit_from="fit-anchors", no_table=True)}),
 )
 
+# Smoke checks of the disk systems on small prepared sets (not benchmarks): approximate k-NN at k 10, unfiltered and
+# under random 1% and 25% visible sets, uncapped (the run stage) and on the cap axis at two caps (all and a quarter
+# of N x d x 4 bytes: one each system should fit under, one some should not), each with its default in-memory part
+# (DiskANN's PQ by pq_fraction, NemoANN's 32 bytes, Qdrant's int8).
+DISK_TEST_DATASETS = ["glove-100-angular", "yahoo-minilm-384-normalized"]
+DISK_TEST_APPROX = dict(standard=["faiss-ivf-disk"], frontier=["diskann", "nemoann"], database=["qdrant"])
+DISK_TEST = dict(
+    name="disk-test", datasets=DISK_TEST_DATASETS, nq=100, reps=3,
+    types=dict(exact=dict(k=[10]), threshold=dict(shares=[1e-2]), approx=dict(k=[10])),
+    filters=["none", "random-1", "random-25"],
+    filtered=dict(exact=dict(k=[10]), threshold=dict(shares=[1e-2]), approx=dict(k=[10])),
+    approx_unfiltered=True,
+    systems=dict(exact={}, threshold={}, approx=DISK_TEST_APPROX),
+    params=SYSTEM_PARAMS, only={}, overrides={}, public=dict(datasets={"vibe": [], "annb": []}),
+    caps=dict(datasets=DISK_TEST_DATASETS, fractions=[1.0, 0.25], systems=dict(exact={}, threshold={}, approx=DISK_TEST_APPROX),
+              types=dict(exact=dict(k=[10]), threshold=dict(shares=[1e-2]), approx=dict(k=[10])),
+              filters=["none", "random-1", "random-25"],
+              filtered=dict(exact=dict(k=[10]), threshold=dict(shares=[1e-2]), approx=dict(k=[10])),
+              step=10, reps=3, in_memory=[]),
+)
+
+# The scale evaluation (scale-eval/PLAN.md): LIMINAL against its competitors at 20M and 50M on LAION (512 dimensions,
+# text and image queries), Deep1B (96, queries like the data) and MS MARCO v2.1 (1,024, Cohere passages and queries),
+# and on Deep1B further at 100M and 200M. Every query type unfiltered and under random 25%, random 1%, region 25% and
+# region 1% (prepared everywhere, since its truth costs little beyond one more label pass; run where cheap). The truth
+# is for exact k-NN at k = 10 and 100, approximate k-NN at k = 10 (recall), and threshold queries answering 0.01% and
+# 1% of the visible set, from prep_scale.py's streaming passes. 200 queries per dataset: LAION 100 text embeddings of
+# part 0 and 100 image embeddings of part `image_part` (outside the population), with a learn sample of 50,000 of each
+# for the fit's optional query sample; Deep1B and MS MARCO 200 of their query files, no learn sample. The region sets'
+# k-means is fitted on 1,000,000 stored rows. Prep one dataset at a time (`--datasets`, the nested sizes together: one
+# stream writes them all), so that only that dataset's corpora are on disk. The disk systems are faiss IVF on disk, DiskANN,
+# NemoANN (on DiskANN's graph: index_from, PLAN.md) and Qdrant, as PLAN.md's "Systems" places them; a system whose
+# index does not fit on the disk reports so at its build.
+SCALE_EVAL_SYSTEMS = dict(
+    exact=dict(ours=["liminal"], standard=["faiss-flat-mmap"]),
+    threshold=dict(ours=["liminal"], standard=["faiss-flat-mmap"]),
+    approx=dict(ours=["liminal"], standard=["faiss-ivf-disk"], frontier=["diskann", "nemoann"], database=["qdrant"],
+                **{"in memory": ["faiss-hnsw", "acorn"]}),
+)
+
+
+def scale_eval_suite(name, datasets, image_part, nq=200):
+    return dict(
+        name=name, scale=True, datasets=datasets, nq=nq, reps=5,
+        queries=dict(text=nq // 2, image=nq - nq // 2, image_part=image_part), learn=dict(text=50_000, image=50_000),
+        types=dict(exact=dict(k=[10, 100]), threshold=dict(shares=[1e-4, 1e-2]), approx=dict(k=[10])),
+        filters=["none", "random-25", "random-1", "region-25", "region-1"],
+        filtered=dict(exact=dict(k=[10, 100]), threshold=dict(shares=[1e-4, 1e-2]), approx=dict(k=[10])),
+        filter_spec=dict(region=dict(sample=1_000_000)),
+        approx_unfiltered=True,
+        systems=SCALE_EVAL_SYSTEMS,
+        params=dict(SYSTEM_PARAMS, **{"faiss-flat-mmap": dict(storage="f16", step=10, reps=1, cap_step=20, cap_reps=1),
+                                      "faiss-ivf-disk": dict(storage="f16", approx=[dict(nprobe=p) for p in (16, 64, 256)]),
+                                      "faiss-hnsw": dict(SYSTEM_PARAMS["faiss-hnsw"], storage="f16"),
+                                      # one graph for DiskANN and NemoANN, built at NemoANN's published settings
+                                      # (R 96, L 128; Joe, 2026-11-29): half the disk and one build; run DiskANN first
+                                      "diskann": dict(SYSTEM_PARAMS["diskann"], R=96, L=128),
+                                      "nemoann": dict(SYSTEM_PARAMS["nemoann"], index_from="diskann")}),
+        only={}, overrides={}, public=dict(datasets={"vibe": [], "annb": []}), caps=dict(datasets=[]),
+    )
+
+
+SCALE_EVAL = scale_eval_suite("scale-eval", ["laion-20m", "laion-50m", "deep-20m", "deep-50m", "deep-100m", "deep-200m",
+                                             "msmarco-20m", "msmarco-50m"], image_part=100)
+# phase A: small slices of the same sources (Deep1B's and MS MARCO's are nested inside the large sizes; LAION's are
+# the size suite's first 10 parts, image queries from part 10, as scale-size has them), and Deep1B at 10M, where
+# big-ann-benchmarks publishes ground truth
+SCALE_EVAL_A = scale_eval_suite("scale-eval-a", ["laion-p10-1m", "laion-p10-5m", "deep-1m", "deep-5m", "deep-10m",
+                                                 "msmarco-1m", "msmarco-5m"], image_part=10)
+# Deep1B at 1B, LIMINAL alone with faiss IVF-PQ beside it (PLAN.md); 1,000 queries, every visible set
+SCALE_EVAL_1B = dict(scale_eval_suite("scale-eval-1b", ["deep-1b"], image_part=100, nq=1000),
+                     systems=dict(exact=dict(ours=["liminal"]), threshold=dict(ours=["liminal"]),
+                                  approx=dict(ours=["liminal"], standard=["faiss-ivfpqfs"])))
+
 SUITES = {"quick": QUICK, "full": FULL, "scale": SCALE, "scale-test": SCALE_TEST, "order": ORDER,
           "order-default": ORDER_DEFAULT, "compare": COMPARE,
           "scale-size": SCALE_SIZE, "scale-size-pc2000": SCALE_SIZE_PC2000,
           "scale-size-count": SCALE_SIZE_COUNT, "scale-size-test": SCALE_SIZE_TEST, "filter-ladder": FILTER_LADDER,
-          "filter-ladder-10m": FILTER_LADDER_10M, "anchors-10m": ANCHORS_10M}
+          "filter-ladder-10m": FILTER_LADDER_10M, "disk-test": DISK_TEST, "scale-eval": SCALE_EVAL,
+          "scale-eval-a": SCALE_EVAL_A, "scale-eval-1b": SCALE_EVAL_1B,
+          "anchors-10m": ANCHORS_10M}
 
 
 def types_for(suite, dataset):

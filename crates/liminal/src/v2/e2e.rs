@@ -1452,8 +1452,9 @@ fn a_partition_is_known_by_its_content() {
     let e = rebuild_in(fit, edir, &o, &mut |_| {}).map(|_| ()).unwrap_err();
     assert!(e.contains("cell1.cl") && e.contains("bytes"), "{e}");
     assert!(open_in(fit, edir, &OpenOptions::default(), &mut |_| {}).map(|_| ()).unwrap_err().contains("cell1.cl"));
-    // listed cell files deleted: still refused while another listed file has another length; alone, a warning at the
-    // open (as a missing partition: the index holds its own vectors) and an error at the rebuild, which reads them
+    // listed cell files deleted: still refused while another listed file has another length; alone, the partition is
+    // gone (`Params::partition_gone`): the open notes it, and a rebuild reads the rows from the saved index's
+    // vectors.bin and builds the same index
     std::fs::remove_file(pdir.join("cell0.f16")).unwrap();
     assert!(open_in(fit, edir, &OpenOptions::default(), &mut |_| {}).map(|_| ()).unwrap_err().contains("cell1.cl"));
     b.truncate(b.len() - 4);
@@ -1462,8 +1463,10 @@ fn a_partition_is_known_by_its_content() {
     let mut log = Vec::new();
     let (_, ix) = open_in(fit, edir, &OpenOptions::default(), &mut |l| log.push(l)).unwrap();
     assert_eq!(ix.store_hash(), want);
-    assert!(log.iter().any(|l| l.contains("WARNING") && l.contains("lacks 2 of the files") && l.contains("cell0.f16")), "{log:?}");
-    assert!(rebuild_in(fit, edir, &o, &mut |_| {}).is_err());
+    assert!(log.iter().any(|l| l.contains("partition") && l.contains("is gone, or its cell files are")), "{log:?}");
+    let (_, rebuilt) = rebuild_in(fit, edir, &o, &mut |_| {}).unwrap();
+    assert_eq!(rebuilt.store_hash(), want, "a rebuild with the partition gone, from the saved vectors");
+    drop(rebuilt);
     // no files listed: refused at the fit
     let mut m: serde_json::Value = serde_json::from_slice(&text).unwrap();
     m.as_object_mut().unwrap().remove("files");
@@ -2503,7 +2506,7 @@ fn a_fit_past_kk_max_without_anchors_builds_with_the_default_ones() {
     let dir = fit.to_str().unwrap();
     // the plain sub-Gaussian constant spares each build the exact-law constants' seconds
     let plain = BuildOptions { csg_plain: true, ..BuildOptions::default() };
-    let o = BuildOptions { per_cluster: PerCluster::Items(2), cert_time: 0.0, ..plain.clone() };
+    let o = BuildOptions { per_cluster: PerCluster::Items(2), cert_time: 0.0, keep_partition: true, ..plain.clone() };
     let (p, made) = create(vectors.to_str().unwrap(), dir, &o, &mut |_| {}).unwrap();
     let image = Anchors::default().image;
     assert!(p.meta.k > KK_MAX && made.k() == p.meta.k && made.nanch == image, "{} clusters, {} anchors", p.meta.k, made.nanch);
@@ -2639,7 +2642,7 @@ fn create_makes_the_index_the_steps_by_hand_make() {
     let vectors = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k/Xs.npy");
     let dir = tmp.join("index");
     let dir = dir.to_str().unwrap();
-    let o = BuildOptions { per_cluster: PerCluster::Items(125), cert_time: 0.0, ..BuildOptions::default() };
+    let o = BuildOptions { per_cluster: PerCluster::Items(125), cert_time: 0.0, keep_partition: true, ..BuildOptions::default() };
     let (_, made) = create(vectors, dir, &o, &mut |_| {}).unwrap();
     assert!(create(vectors, dir, &o, &mut |_| {}).map(|_| ()).unwrap_err().contains("not empty"));
     let (p, ix) = open(dir, &OpenOptions::default(), &mut |_| {}).unwrap();
@@ -2672,6 +2675,282 @@ fn create_makes_the_index_the_steps_by_hand_make() {
     }
     drop((made, ix, hand));
     std::fs::remove_dir_all(&tmp).unwrap();
+}
+
+/// By default `create` removes its partition and the fit's row lists into it once the index is saved, so the index's
+/// `vectors.bin` is the only copy of the vectors: the index opens as created; a rebuild (as after a library edit makes
+/// the index stale, or with other levels) reads the rows from that file and links it into the new index, which
+/// answers as brute force does, and no second copy of the vectors is ever written; a rebuild that would order the rows
+/// otherwise (the norm sort) is refused and leaves the index as it was.
+#[test]
+fn create_removes_its_partition_and_a_rebuild_reuses_the_index_vectors() {
+    use std::os::unix::fs::MetadataExt;
+    let f = fixture();
+    let tmp = tmp_dir("createrm");
+    let vectors = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k/Xs.npy");
+    let dir = tmp.join("index");
+    let dir = dir.to_str().unwrap();
+    let o = BuildOptions { per_cluster: PerCluster::Items(125), cert_time: 0.0, ..BuildOptions::default() };
+    let (_, made) = create(vectors, dir, &o, &mut |_| {}).unwrap();
+    let names: Vec<String> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    assert!(!names.iter().any(|n| n == "partition" || n.starts_with("ord")), "{names:?}");
+    let mut lines = Vec::new();
+    let (_, ix) = open(dir, &OpenOptions::default(), &mut |s| lines.push(s)).unwrap();
+    assert!(!lines.iter().any(|l| l.contains("WARNING")), "{lines:?}");
+    assert_eq!(ix.store_hash(), made.store_hash());
+    drop(ix);
+    let vb = format!("{dir}/{ENCODED}/vectors.bin");
+    let ino = std::fs::metadata(&vb).unwrap().ino();
+    // every file under the index directory as large as the vectors, by inode: one, the original
+    let copies = || {
+        let len = std::fs::metadata(&vb).unwrap().len();
+        let mut inos: Vec<u64> = Vec::new();
+        let mut stack = vec![std::path::PathBuf::from(dir)];
+        while let Some(d) = stack.pop() {
+            for e in std::fs::read_dir(&d).unwrap() {
+                let (path, md) = (e.as_ref().unwrap().path(), e.unwrap().metadata().unwrap());
+                if md.is_dir() {
+                    stack.push(path);
+                } else if md.len() >= len {
+                    inos.push(md.ino());
+                }
+            }
+        }
+        inos.sort_unstable();
+        inos.dedup();
+        inos
+    };
+    // the same options (a stale key gives this rebuild), then other deterministic levels
+    for (what, ob) in [("the same options", BuildOptions::default()), ("other levels", BuildOptions { dlv: Some(vec![8, 32]), ..BuildOptions::default() })] {
+        let (_, ix) = rebuild(dir, &ob, &mut |_| {}).unwrap();
+        assert_eq!(copies(), vec![ino], "{what}: another copy of the vectors");
+        if what == "the same options" {
+            assert_eq!(ix.store_hash(), made.store_hash(), "{what}");
+        }
+        drop(ix);
+        let (_, ix) = open(dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+        for (qi, q) in f.queries.iter().enumerate() {
+            let t = truth(&ix, q, None);
+            for th in thresholds(&t) {
+                let r = threshold2(&ix, &prep2(&ix, q), th, &Opts2 { vis: None, verify: false, want_iv: false, plan: Plan::default() });
+                assert_eq!(to_bitmap2(&ix, &r.rows), answer(&t, th), "{what}: threshold, query {qi}, t {th}");
+            }
+            for k in [1, 10, 100] {
+                assert_eq!(sub_values(&ix, &knn2(&ix, q, k, None, Plan::default()).ents, q), top_values(&t, k), "{what}: k-NN, query {qi}, k {k}");
+            }
+        }
+    }
+    // a refused rebuild leaves the index as it was: the same store, answering, and no scratch directory left
+    let scratch = || std::fs::read_dir(dir).unwrap().filter_map(|e| e.ok()?.file_name().into_string().ok()).filter(|n| n.starts_with(&format!("{ENCODED}.tmp-"))).collect::<Vec<_>>();
+    let was = open(dir, &OpenOptions::default(), &mut |_| {}).unwrap().1.store_hash();
+    let refused = |o: &BuildOptions, says: &str| {
+        let e = rebuild(dir, o, &mut |_| {}).map(|_| ()).unwrap_err();
+        assert!(e.contains(says), "{e}");
+        assert_eq!(copies(), vec![ino], "after a refused rebuild: {e}");
+        assert!(scratch().is_empty(), "a refused rebuild left {:?}", scratch());
+        let (_, ix) = open(dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+        assert_eq!(ix.store_hash(), was, "a refused rebuild changed the index: {e}");
+        let q = &f.queries[0];
+        assert_eq!(sub_values(&ix, &knn2(&ix, q, 10, None, Plan::default()).ents, q), top_values(&truth(&ix, q, None), 10));
+    };
+    // the norm sort orders the rows otherwise: refused before the encode
+    refused(&BuildOptions { nusort: true, ..BuildOptions::default() }, "sorted by key");
+    // the saved index on another file system (/dev/shm, where it is one), where the link is refused: an error, not a
+    // copy, and the scratch directory removed
+    let shm = std::path::Path::new("/dev/shm").join(format!("liminal-e2e-createrm-{}", std::process::id()));
+    let other_fs = std::fs::metadata("/dev/shm").is_ok_and(|m| m.dev() != std::fs::metadata(dir).unwrap().dev());
+    if other_fs {
+        let enc = format!("{dir}/{ENCODED}");
+        let ob = BuildOptions { dlv: Some(vec![8, 32]), ..BuildOptions::default() };
+        let _ = std::fs::remove_dir_all(&shm);
+        std::fs::create_dir_all(&shm).unwrap();
+        let moved = shm.join(ENCODED);
+        // a copy there, then the directory replaced by a link to it (a rename across file systems is refused)
+        std::fs::create_dir(&moved).unwrap();
+        for e in std::fs::read_dir(&enc).unwrap() {
+            let e = e.unwrap();
+            std::fs::copy(e.path(), moved.join(e.file_name())).unwrap();
+        }
+        std::fs::remove_dir_all(&enc).unwrap();
+        std::os::unix::fs::symlink(&moved, &enc).unwrap();
+        let was_ob = open(dir, &OpenOptions::default(), &mut |_| {}).unwrap().1.store_hash();
+        let e = rebuild(dir, &ob, &mut |_| {}).map(|_| ()).unwrap_err();
+        assert!(e.contains("cannot link") && e.contains("unchanged"), "{e}");
+        assert!(scratch().is_empty(), "a refused link left {:?}", scratch());
+        assert_eq!(open(dir, &OpenOptions::default(), &mut |_| {}).unwrap().1.store_hash(), was_ob);
+        std::fs::remove_dir_all(&shm).unwrap();
+    } else {
+        eprintln!("/dev/shm is not another file system here: the refused link is not tested");
+    }
+    drop(made);
+    std::fs::remove_dir_all(&tmp).unwrap();
+}
+
+/// A partition whose cell files are deleted but whose manifest remains is gone as a removed one is
+/// (`Params::partition_gone`): an open notes it without a warning, and a rebuild reads the rows from the saved index's
+/// vectors.bin and links it.
+#[test]
+fn a_partition_without_its_cells_is_gone_for_open_and_rebuild() {
+    use std::os::unix::fs::MetadataExt;
+    let tmp = tmp_dir("cellsgone");
+    let vectors = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k/Xs.npy");
+    let dir = tmp.join("index");
+    let dir = dir.to_str().unwrap();
+    let o = BuildOptions { per_cluster: PerCluster::Items(125), cert_time: 0.0, keep_partition: true, ..BuildOptions::default() };
+    let (_, made) = create(vectors, dir, &o, &mut |_| {}).unwrap();
+    for e in std::fs::read_dir(format!("{dir}/partition")).unwrap() {
+        let e = e.unwrap();
+        if e.file_name().to_string_lossy().starts_with("cell") {
+            std::fs::remove_file(e.path()).unwrap();
+        }
+    }
+    let mut lines = Vec::new();
+    open(dir, &OpenOptions::default(), &mut |s| lines.push(s)).unwrap();
+    assert!(!lines.iter().any(|l| l.contains("WARNING")) && lines.iter().any(|l| l.contains("is gone")), "{lines:?}");
+    let vb = format!("{dir}/{ENCODED}/vectors.bin");
+    let ino = std::fs::metadata(&vb).unwrap().ino();
+    let (_, ix) = rebuild(dir, &BuildOptions::default(), &mut |_| {}).unwrap();
+    assert_eq!((ix.store_hash(), std::fs::metadata(&vb).unwrap().ino()), (made.store_hash(), ino));
+    drop((made, ix));
+    std::fs::remove_dir_all(&tmp).unwrap();
+}
+
+/// The vectors of an opened index read from its own `vectors.bin` under the out-of-memory read policy (io_uring reads,
+/// every extent with O_DIRECT, priced by the planner), so no separate copy is needed: exact k-NN and threshold queries
+/// answer as brute force does, through the reader.
+#[test]
+fn the_index_vectors_read_with_o_direct_answer_as_brute_force() {
+    use std::sync::atomic::Ordering::Relaxed;
+    if !disk::uring_available() {
+        eprintln!("io_uring cannot be set up here; the test does nothing");
+        return;
+    }
+    let f = fixture();
+    let (_tmp, ix) = fit100("direct");
+    let rows = ix.own_rows().expect("an opened index's vectors are its own");
+    assert!(rows.file_path().is_some_and(|p| p.ends_with("vectors.bin")));
+    let pol = rows.policy().unwrap();
+    rows.advise("random").unwrap();
+    pol.uring.store(true, Relaxed);
+    pol.priced.store(true, Relaxed);
+    pol.direct_min.store(0, Relaxed);
+    // O_DIRECT in effect wherever the file system takes it (opened here independently)
+    let path = rows.file_path().unwrap();
+    let fs_takes_it = { use std::os::unix::fs::OpenOptionsExt; std::fs::OpenOptions::new().read(true).custom_flags(libc::O_DIRECT).open(&path).is_ok() };
+    assert_eq!(pol.o_direct, fs_takes_it, "the vectors' O_DIRECT descriptor against the file system's");
+    let index = Plan { mode: PlanMode::Index, ..Plan::default() };
+    for (qi, q) in f.queries.iter().enumerate() {
+        for (sname, bm) in &f.sets {
+            let vis = bm.as_ref().map(|b| Vis2::new(&ix, b));
+            let t = truth(&ix, q, bm.as_ref());
+            // the vectors' pages dropped before each query (the truth read them all), so that its rows are read
+            for th in thresholds(&t) {
+                for plan in [Plan::default(), index] {
+                    rows.evict();
+                    let r = threshold2(&ix, &prep2(&ix, q), th, &Opts2 { vis: vis.as_ref(), verify: false, want_iv: false, plan });
+                    assert_eq!(to_bitmap2(&ix, &r.rows), answer(&t, th), "threshold, query {qi}, set {sname}, t {th}, {:?}", plan.mode);
+                }
+            }
+            for k in [1, 10, 100].into_iter().filter(|&k| k <= t.len()) {
+                for plan in [Plan::default(), index] {
+                    rows.evict();
+                    let out = knn2(&ix, q, k, vis.as_ref(), plan);
+                    assert_eq!(sub_values(&ix, &out.ents, q), top_values(&t, k), "k-NN, query {qi}, set {sname}, k {k}, {:?}", plan.mode);
+                }
+            }
+        }
+    }
+    // this file's own counts (no other test reads it): every extent through the reader, each with O_DIRECT
+    let (reads, direct) = (pol.counts.reads.load(Relaxed), pol.counts.direct.load(Relaxed));
+    assert!(reads > 0 && direct == reads, "{reads} reads through the reader, {direct} of them meant for O_DIRECT");
+    if fs_takes_it {
+        assert!(pol.o_direct, "the extents meant for O_DIRECT were read plainly where the file system takes O_DIRECT");
+    } else {
+        eprintln!("this file system refuses O_DIRECT: the extents were read plainly");
+    }
+}
+
+/// Holding parts in memory (`OpenOptions::hold`) changes where bytes live, never a query's answer or work: one saved
+/// index opened with nothing held, with the keys and deterministic levels, with those and the randomised levels, and
+/// with every part gives the same answers and counts for exact k-NN and threshold queries (the default plan and the
+/// index path) and approximate k-NN, unfiltered and under visible sets; and each part reports itself held exactly
+/// when asked.
+#[test]
+fn held_parts_change_no_answer_and_no_work() {
+    use StoredPart::*;
+    let f = fixture();
+    let (tmp, first) = fit100("held");
+    let dir = tmp.join("index");
+    let dir = dir.to_str().unwrap();
+    let holds: [&[StoredPart]; 4] = [&[], &[Keys, Det], &[Keys, Maps, Det, Rand], &StoredPart::ALL];
+    // this process's locked bytes (only this test locks anything)
+    let locked = || store::locked_bytes().unwrap();
+    let ixs: Vec<Index2> = holds.iter().map(|&h| {
+        let before = locked();
+        let (_, mut ix) = open(dir, &OpenOptions { hold: h.to_vec(), ..OpenOptions::default() }, &mut |_| {}).unwrap();
+        let mut want = 0;
+        for (part, bytes, held) in ix.part_bytes() {
+            assert_eq!(held, h.contains(&part), "{part:?} ({bytes} bytes) held {held}, asked {h:?}");
+            assert!(bytes > 0, "{part:?} has no bytes");
+            want += if held { bytes } else { 0 };
+        }
+        // each held part's pages locked (whole pages, so at least its bytes)
+        let more = locked().saturating_sub(before);
+        assert!(more >= want, "{h:?}: {more} bytes newly locked, {want} held");
+        // timed at every open: the same thresholds for all, so that only residency differs
+        ix.repack = first.repack.clone();
+        ix
+    }).collect();
+    let index = Plan { mode: PlanMode::Index, ..Plan::default() };
+    for (qi, q) in f.queries.iter().enumerate() {
+        for (sname, bm) in &f.sets {
+            let t = truth(&ixs[0], q, bm.as_ref());
+            let runs: Vec<Vec<String>> = ixs.iter().map(|ix| {
+                let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+                let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+                let mut out = Vec::new();
+                for plan in [Plan::default(), index] {
+                    for th in thresholds(&t) {
+                        let r = threshold2(ix, &prep2(ix, q), th, &Opts2 { vis: vis.as_ref(), verify: false, want_iv: false, plan });
+                        out.push(format!("threshold {th} {:?}: {:?} {:?} {:?}", plan.mode, r.rows, r.st.enter, (r.st.touched, r.st.full_reads, r.st.clusters_open, r.st.blocks.clone(), r.idx_clusters, r.flat_items)));
+                    }
+                    for k in [1, 10, 100].into_iter().filter(|&k| k <= t.len()) {
+                        let r = knn2(ix, q, k, vis.as_ref(), plan);
+                        out.push(format!("k-NN {k} {:?}: {:?} {:?} {:?}", plan.mode, r.ents, r.st.enter, (r.st.touched, r.st.full_reads, r.st.clusters_open, r.st.blocks.clone())));
+                        let (r, i) = ad.knn(ix, q, k, vis.as_ref(), 2.0, plan);
+                        out.push(format!("approximate k-NN {k} {:?}: {:?} {:?} {:?} {:?}", plan.mode, r.ents, r.st.enter, (r.st.touched, r.st.full_reads, r.st.clusters_open, r.st.blocks.clone()), (i.path, &i.read, i.direct, i.index, i.groups, i.spreads, i.rekeys)));
+                    }
+                }
+                out
+            }).collect();
+            for (h, r) in holds.iter().zip(&runs).skip(1) {
+                for (a, b) in runs[0].iter().zip(r) {
+                    assert_eq!(a, b, "query {qi}, set {sname}: nothing held against {h:?}");
+                }
+            }
+        }
+    }
+    // with every part held, every mapping of the index's files is locked whole: a file left out of every part fails
+    drop(ixs);
+    drop(first);
+    let (_, all) = open(dir, &OpenOptions { hold: StoredPart::ALL.to_vec(), ..OpenOptions::default() }, &mut |_| {}).unwrap();
+    let edir = std::fs::canonicalize(format!("{dir}/{ENCODED}")).unwrap().to_string_lossy().to_string();
+    let smaps = std::fs::read_to_string("/proc/self/smaps").unwrap();
+    let (mut seen, mut path, mut size) = (0, None::<String>, 0usize);
+    for line in smaps.lines() {
+        let f: Vec<&str> = line.split_whitespace().collect();
+        if f.first().is_some_and(|x| x.contains('-') && !x.ends_with(':')) {
+            path = f.get(5).filter(|p| p.starts_with(&format!("{edir}/"))).map(|p| p.to_string());
+        } else if let (Some(p), Some(&"Size:")) = (&path, f.first()) {
+            size = f[1].parse().unwrap();
+            let _ = p;
+        } else if let (Some(p), Some(&"Locked:")) = (&path, f.first()) {
+            assert_eq!(f[1].parse::<usize>().unwrap(), size, "{p} is mapped but not locked whole");
+            seen += 1;
+        }
+    }
+    assert!(seen >= 10, "{seen} mappings of {edir} found");
+    drop(all);
 }
 
 // ---------------- the adaptive approximate queries ----------------
@@ -3479,6 +3758,12 @@ fn measured_constants_are_cached_and_read_again() {
 /// cluster not priced had a stop key above the k-th best).
 #[test]
 fn the_window_reads_by_order_key_and_stops_below_the_kth_best() {
+    // the stream's order by the exact centre scores: with the centres' own code (on in the fixture) a centre whose
+    // error passes its widening leaves the stream late, which `the_centre_code_orders_as_today_when_widened` covers
+    opts::with_local(opts::CENTRE_CODE_OFF, window_reads_by_order_key)
+}
+
+fn window_reads_by_order_key() {
     let f = fixture();
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
     let (_, nus) = build(dir, &BuildOptions { nusort: true, ..BuildOptions::default() }, &mut |_| {}).unwrap();
@@ -3660,6 +3945,12 @@ fn the_stream_key_ignores_a_part_of_the_query_no_cluster_varies_along() {
 /// cheap or dear; a query that hands over computes no sigma. Under every model, visible set, threshold and psi.
 #[test]
 fn approximate_thresholds_read_exactly_the_clusters_whose_key_reaches_t() {
+    // against the exact centre scores: with the centres' own code (on in the fixture) a centre whose error passes its
+    // widening is decided on its estimate; `the_centre_code_keeps_threshold_and_one_price_answers` covers the code
+    opts::with_local(opts::CENTRE_CODE_OFF, thresholds_read_exactly_the_clusters)
+}
+
+fn thresholds_read_exactly_the_clusters() {
     let f = fixture();
     let ix = &f.ix;
     let sigmas_dear = adaptive::Measured { sig_us: 1e9, ..fixed_costs() };
@@ -6392,7 +6683,9 @@ fn the_cheap_opening_is_sound_and_exact() {
         ("default", Plan::default()),
     ];
     for (vname, o) in &variants {
-        let (_, ix) = build(dir, o, &mut |_| {}).unwrap();
+        // the constants are made only with the switch on at the build
+        let (_, ix) = with_local(CHEAP_OPEN, || build(dir, o, &mut |_| {})).unwrap();
+        assert!(ix.cheap.is_some(), "{vname}: built with the switch on, but no constants");
         let nl = ix.meta.nl();
         let (mut qs, _) = exact_grid(&ix);
         qs.extend(fixture().queries.iter().cloned());
@@ -6474,6 +6767,12 @@ fn the_cheap_opening_is_sound_and_exact() {
 /// above every zeta with certified widths it answers as the exact query; and it returns k items.
 #[test]
 fn the_one_price_stop_reads_its_cut() {
+    // against the exact centre scores: with the centres' own code (on in the fixture) a centre whose error passes its
+    // widening is decided on its estimate; `the_centre_code_keeps_threshold_and_one_price_answers` covers the code
+    opts::with_local(opts::CENTRE_CODE_OFF, one_price_reads_its_cut)
+}
+
+fn one_price_reads_its_cut() {
     let f = fixture();
     let ix = &f.ix;
     let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
@@ -6490,7 +6789,7 @@ fn the_one_price_stop_reads_its_cut() {
                 let pr = prep2(ix, q).unit();
                 let qm = Approx::centres(ix).centre_scores(ix, &pr.q32);
                 let mut p = vec![0f32; st.r];
-                let (pri, tau, _, rho, s, _) = ad.oneprice_plan(ix, &pr, &qm, 10, op.kappa, &op, &mut p, &mut [0; 2], None);
+                let (pri, tau, _, rho, s, _) = ad.oneprice_plan(ix, &pr, &mut adaptive::CentreView { qm: qm.clone(), up: None, scored: 0, cyc: 0 }, 10, op.kappa, &op, &mut p, &mut [0; 2], None);
                 let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
                 let is_pri: Vec<bool> = (0..ix.k()).map(|c| pri.iter().any(|x| x.0 == c)).collect();
                 let mut want: Vec<(f64, u32)> = (0..ix.k()).filter_map(|c| {
@@ -6812,7 +7111,12 @@ fn the_cheaper_curve_measures_the_own_and_the_largest_k() {
 #[test]
 fn item7_timing_arms_keep_the_answers() {
     let f = fixture();
-    let ix = &f.ix;
+    // built with the cheap opening's switch on, so its constants exist and the CHEAP_OPEN arm takes that path (the
+    // same index as the fixture's otherwise)
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let (_, built) = opts::with_local(opts::CHEAP_OPEN, || build(dir, &BuildOptions::default(), &mut |_| {})).unwrap();
+    assert!(built.cheap.is_some() && built.store_hash() == f.ix.store_hash());
+    let ix = &built;
     let arms = [opts::CUT_AGAIN, opts::CAND_ALLOC, opts::CUT_AGAIN | opts::CAND_ALLOC];
     let op = oneprice::OnePrice::default();
     let mut index_reads = 0;
@@ -6862,4 +7166,1003 @@ fn item7_timing_arms_keep_the_answers() {
         }
     }
     assert!(index_reads > 0, "no cluster took the index path");
+}
+
+/// Clusters of more than 65,536 rows (an early prototype kept positions inside a cluster in 16 bits; nothing here may):
+/// two blobs of 82,000 and 58,000 rows at 64 dimensions, made by `create` with 70,000 rows a cluster, so that one
+/// cluster holds about 82,000. Built in memory, opened as saved (with the cheap opening's switch on and off) and opened
+/// with every part held, the index answers exact k-NN and thresholds as brute force does on every plan, unfiltered and
+/// under a random and a contiguous visible set; approximate k-NN over every cluster is exact up to f32, and the
+/// adaptive one returns k visible items. Opened with its vectors read through io_uring (where it can be set up), exact
+/// answers are the same, also under the rows of the largest cluster past its position 65,535.
+#[test]
+fn clusters_past_65536_rows_answer_exactly() {
+    use super::opts::{with_local, CHEAP_OPEN};
+    let tmp = tmp_dir("bigcl");
+    let (n0, big, small) = (64usize, 82_000usize, 58_000usize);
+    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(65536);
+    let x: Vec<f32> = (0..big + small).flat_map(|i| {
+        let centre = if i < big { 0 } else { 1 };
+        (0..n0).map(|c| if c == centre { 1.0 } else { 0.0 } + 0.4 * (rng.gen::<f32>() - 0.5)).collect::<Vec<f32>>()
+    }).collect();
+    let vectors = tmp.join("v.npy");
+    let bytes = unsafe { std::slice::from_raw_parts(x.as_ptr() as *const u8, std::mem::size_of_val(&x[..])) };
+    crate::util::write_npy(vectors.to_str().unwrap(), "<f4", &[big + small, n0], bytes);
+    let dir = tmp.join("index");
+    let dir = dir.to_str().unwrap();
+    let o = BuildOptions { per_cluster: PerCluster::Items(70_000), cert_time: 0.0, csg_plain: true, ..BuildOptions::default() };
+    let (_, made) = create(vectors.to_str().unwrap(), dir, &o, &mut |_| {}).unwrap();
+    let largest = made.cl.iter().map(|c| c.r1 - c.r0).max().unwrap();
+    assert!(largest > 65_536, "the largest cluster has {largest} rows");
+    let (_, cheap) = with_local(CHEAP_OPEN, || open(dir, &OpenOptions::default(), &mut |_| {})).unwrap();
+    assert!(cheap.cheap.is_some());
+    let (_, held) = open(dir, &OpenOptions { hold: StoredPart::ALL.to_vec(), ..OpenOptions::default() }, &mut |_| {}).unwrap();
+    let unit = |v: Vec<f32>| {
+        let s = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+        v.into_iter().map(|x| x / s).collect::<Vec<f32>>()
+    };
+    let n = made.n();
+    let mut queries: Vec<Vec<f32>> = [5usize, 70_001, 139_999].iter().map(|&row| {
+        let v: Vec<f32> = made.full_row_f16(row).iter().map(|&h| crate::util::f16_to_f32(h)).collect();
+        unit(v.iter().map(|&a| a + 0.02 * (rng.gen::<f32>() - 0.5)).collect())
+    }).collect();
+    queries.push(unit((0..n).map(|_| rng.gen::<f32>() - 0.5).collect()));
+    let nent = made.nent as u32;
+    let random: RoaringBitmap = (0..nent).filter(|_| rng.gen::<f64>() < 0.25).collect();
+    let span: RoaringBitmap = (60_000..130_000u32).collect();
+    let sets = [("all", None), ("random 25%", Some(random)), ("entities 60,000..130,000", Some(span))];
+    let some_plans = [("default", Plan::default()), ("index path", Plan { mode: PlanMode::Index, ..Plan::default() }),
+                      ("float path, index path", Plan { mode: PlanMode::Index, int_det: false, gtab: false, repack: false, ..Plan::default() })];
+    for (iname, ix, mask) in [("built", &made, 0), ("opened, cheap", &cheap, CHEAP_OPEN), ("opened, held", &held, 0)] {
+        with_local(mask, || {
+            let ap = Approx::spread(ix);
+            let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+            for (qi, q) in queries.iter().enumerate() {
+                let pr = prep2(ix, q);
+                let e = 2.0 * full_err2(ix, &pr);
+                for (sname, bm) in &sets {
+                    let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+                    let t = truth(ix, q, bm.as_ref());
+                    let what = |s: &str| format!("{iname}, {s}, set {sname}, query {qi}");
+                    for th in thresholds(&t) {
+                        let want = answer(&t, th);
+                        for (pname, plan) in some_plans {
+                            let r = threshold2(ix, &pr, th, &Opts2 { vis: vis.as_ref(), verify: false, want_iv: false, plan });
+                            assert_eq!(to_bitmap2(ix, &r.rows), want, "{}, t {th}", what(pname));
+                        }
+                    }
+                    for k in [10, 100] {
+                        for (pname, plan) in some_plans {
+                            let out = knn2(ix, q, k, vis.as_ref(), plan);
+                            assert_eq!(sub_values(ix, &out.ents, q), top_values(&t, k), "{}, k {k}", what(pname));
+                        }
+                        let out = knn2_fast(ix, &ap, q, k, vis.as_ref(), ix.k(), None, Plan::default());
+                        assert!(out.ents.len() == k && sub_values(ix, &out.ents, q).iter().all(|&v| v >= t[k - 1].0 - e), "{}, k {k}", what("approximate over every cluster"));
+                        let (a, _) = ad.knn(ix, q, k, vis.as_ref(), adaptive::PSI, Plan::default());
+                        assert!(a.ents.len() == k && a.ents.iter().all(|x| bm.as_ref().map_or(true, |b| b.contains(x.1))), "{}, k {k}", what("adaptive"));
+                    }
+                }
+            }
+        });
+    }
+    // the vectors read from their file through io_uring (`disk::Reader`), where it can be set up here, the pages dropped
+    // before each query so that its rows are read; among the sets, the rows of the largest cluster past its position
+    // 65,535, read by the index path's batches of that cluster's rows
+    // (the index opened with every part held has the vectors' pages locked, which no eviction drops)
+    drop((made, cheap, held));
+    if disk::uring_available() {
+        use std::sync::atomic::Ordering::Relaxed;
+        let (_, ix) = open(dir, &OpenOptions::default(), &mut |_| {}).unwrap();
+        let rows = ix.own_rows().expect("an opened index's vectors are its own");
+        let pol = rows.policy().unwrap();
+        rows.advise("random").unwrap();
+        pol.uring.store(true, Relaxed);
+        pol.priced.store(true, Relaxed);
+        // the file was written moments ago: its pages are written back first, so that `evict` can drop them
+        std::fs::File::open(rows.file_path().unwrap()).unwrap().sync_all().unwrap();
+        let c = ix.cl.iter().max_by_key(|c| c.r1 - c.r0).unwrap();
+        let past: RoaringBitmap = (c.r0 + 65_536..c.r1).map(|r| ix.row_ent[r]).collect();
+        let plans = [Plan::default(), Plan { mode: PlanMode::Index, ..Plan::default() }, Plan { mode: PlanMode::Flat, ..Plan::default() }];
+        for (qi, q) in queries.iter().enumerate() {
+            for (sname, bm) in sets.iter().map(|(n, b)| (*n, b.as_ref())).chain([("the largest cluster past row 65,535", Some(&past))]) {
+                let vis = bm.map(|b| Vis2::new(&ix, b));
+                let t = truth(&ix, q, bm);
+                let before = pol.counts.reads.load(Relaxed);
+                for th in thresholds(&t) {
+                    for plan in plans {
+                        rows.evict();
+                        let r = threshold2(&ix, &prep2(&ix, q), th, &Opts2 { vis: vis.as_ref(), verify: false, want_iv: false, plan });
+                        assert_eq!(to_bitmap2(&ix, &r.rows), answer(&t, th), "io_uring, threshold, set {sname}, query {qi}, t {th}, {:?}", plan.mode);
+                    }
+                }
+                for k in [10, 100] {
+                    for plan in plans {
+                        rows.evict();
+                        let out = knn2(&ix, q, k, vis.as_ref(), plan);
+                        assert_eq!(sub_values(&ix, &out.ents, q), top_values(&t, k), "io_uring, k-NN, set {sname}, query {qi}, k {k}, {:?}", plan.mode);
+                    }
+                }
+                assert!(pol.counts.reads.load(Relaxed) > before, "io_uring: no row of set {sname} was read through the reader, query {qi}");
+            }
+        }
+    } else {
+        eprintln!("io_uring cannot be set up here; the reads through it are not tested");
+    }
+    std::fs::remove_dir_all(&tmp).unwrap();
+}
+
+/// The fixture's index with the centres' own code (`ccode`) at 16 bytes a centre, built once.
+fn coded() -> &'static Index2 {
+    static C: OnceLock<Index2> = OnceLock::new();
+    C.get_or_init(|| {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+        build(dir, &BuildOptions { centre_code: Some(16), ..BuildOptions::default() }, &mut |_| {}).unwrap().1
+    })
+}
+
+/// With the centres' own code, approximate k-NN reads the clusters in today's order when the estimates are widened
+/// past any error (`Adaptive::centre_psi` huge): the same answers, clusters and work as with the code switched off; at
+/// the query's psi (the default) it answers k visible items, and the clusters it scores exactly are fewer than all.
+#[test]
+fn the_centre_code_orders_as_today_when_widened() {
+    let f = fixture();
+    let ix = coded();
+    let mut wide = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    wide.centre_psi = Some(1e9);
+    let at_psi = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let (mut scored, mut runs) = (0, 0);
+    for (qi, q) in f.queries.iter().enumerate() {
+        for (sname, bm) in &f.sets {
+            let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+            let nvis = bm.as_ref().map_or(ix.nrows, |b| b.len() as usize);
+            for k in [1, 10, 100] {
+                for psi in [1.5, 3.0, adaptive::PSI, 6.0] {
+                    let what = format!("query {qi}, set {sname}, k {k}, psi {psi}");
+                    let (a, ia) = wide.knn(ix, q, k, vis.as_ref(), psi, probe_plan());
+                    let (b, ib) = opts::with_local(opts::CENTRE_CODE_OFF, || wide.knn(ix, q, k, vis.as_ref(), psi, probe_plan()));
+                    assert_eq!(a.ents, b.ents, "{what}");
+                    assert_eq!(ia.read, ib.read, "{what}: the clusters read");
+                    assert_eq!(ib.scored, 0, "{what}");
+                    let (c, ic) = at_psi.knn(ix, q, k, vis.as_ref(), psi, probe_plan());
+                    assert_eq!(c.ents.len(), k.min(nvis), "{what}: answers at psi");
+                    if ic.path == "probe" {
+                        assert!(ic.scored <= ix.k(), "{what}");
+                        (scored, runs) = (scored + ic.scored, runs + 1);
+                    }
+                }
+            }
+        }
+    }
+    eprintln!("clusters scored exactly at the query's psi: {:.1} of {} a query", scored as f64 / runs.max(1) as f64, ix.k());
+}
+
+/// With the centres' own code, the approximate threshold query and the one-price stop decide as today's centre scores
+/// do when the estimates are widened past any error (`Adaptive::centre_psi` huge): the same answers and clusters read
+/// as with the code switched off, on every visible set; at the default widening the threshold query answers only items
+/// at or above t (every item at psi infinite, the exact answer), and the one-price stop k visible items.
+#[test]
+fn the_centre_code_keeps_threshold_and_one_price_answers() {
+    let f = fixture();
+    let ix = coded();
+    let mut wide = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    wide.centre_psi = Some(1e9);
+    let def = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let off = || opts::CENTRE_CODE_OFF;
+    let (mut scored, mut runs) = (0usize, 0usize);
+    for (qi, q) in f.queries.iter().enumerate() {
+        for (sname, bm) in &f.sets {
+            let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+            let t = truth(ix, q, bm.as_ref());
+            for th in thresholds(&t) {
+                let want = answer(&t, th);
+                for psi in [1.0, 2.0, 3.5, adaptive::PSI, f64::INFINITY] {
+                    let what = format!("threshold, query {qi}, set {sname}, t {th}, psi {psi}");
+                    let (a, ia) = wide.threshold(ix, q, th, vis.as_ref(), psi, Plan::default());
+                    let (b, ib) = opts::with_local(off(), || wide.threshold(ix, q, th, vis.as_ref(), psi, Plan::default()));
+                    assert_eq!(to_bitmap2(ix, &a.rows), to_bitmap2(ix, &b.rows), "{what}");
+                    assert_eq!(ia.read, ib.read, "{what}: the clusters read");
+                    let (c, ic) = def.threshold(ix, q, th, vis.as_ref(), psi, Plan::default());
+                    let got = to_bitmap2(ix, &c.rows);
+                    assert!(got.is_subset(&want), "{what}: an item below t");
+                    if psi == f64::INFINITY {
+                        assert_eq!(got, want, "{what}: not the exact answer");
+                    }
+                    if ic.path == "probe" {
+                        (scored, runs) = (scored + ic.scored, runs + 1);
+                    }
+                }
+            }
+            let nvis = t.len();
+            for m in [4usize, 16] {
+                let op = oneprice::OnePrice { m, ..Default::default() };
+                for gamma in [0.0, 1.0, 2.0, 4.0, 6.0] {
+                    let what = format!("one-price, query {qi}, set {sname}, m {m}, gamma {gamma}");
+                    let (a, ia, ha) = wide.knn_oneprice(ix, q, 10, gamma, Plan::default(), false, &op, vis.as_ref());
+                    let (b, ib, hb) = opts::with_local(off(), || wide.knn_oneprice(ix, q, 10, gamma, Plan::default(), false, &op, vis.as_ref()));
+                    assert_eq!((&a.ents, &ia.read, ha), (&b.ents, &ib.read, hb), "{what}");
+                    let (c, _, hc) = def.knn_oneprice(ix, q, 10, gamma, Plan::default(), false, &op, vis.as_ref());
+                    if !hc {
+                        assert_eq!(c.ents.len(), 10.min(nvis), "{what}: k items");
+                        assert!(c.ents.iter().all(|e| bm.as_ref().map_or(true, |b| b.contains(e.1))), "{what}: an item not visible");
+                    }
+                }
+            }
+        }
+    }
+    eprintln!("threshold queries with the code: {:.1} of {} clusters scored exactly a query", scored as f64 / runs.max(1) as f64, ix.k());
+}
+
+/// At a finite widening that covers every centre of the query (the default `adaptive::CENTRE_PSI`, or the query's
+/// largest error over spread where that is larger: on synth4k's 32 centres the code's error reaches 6 to 10 spreads,
+/// as its largest did on LAION 9.65M), with the fixture's default 32-byte code: approximate k-NN (today's stop), the
+/// threshold query and the one-price stop read the same clusters and give the same answers as with the code switched
+/// off; and across the queries each of them leaves clusters unscored (its stream or screen skips them), so the
+/// interleaving and the skips are exercised, not only the widening past any error.
+#[test]
+fn the_centre_code_at_a_covering_widening_decides_as_today() {
+    let f = fixture();
+    let ix = &f.ix;
+    let cc = ix.ccode.as_ref().expect("the default build has the code");
+    let ap = Approx::centres(ix);
+    let off = opts::CENTRE_CODE_OFF;
+    let (mut covered, mut skip_knn, mut skip_thr, mut skip_op) = (0, 0, 0, 0);
+    for (qi, q) in f.queries.iter().enumerate() {
+        let pr = prep2(ix, q).unit();
+        let ex = ap.centre_scores(ix, &pr.q32);
+        let cq = cc.query(&pr);
+        let (mut u0, mut u1) = (Vec::new(), Vec::new());
+        cc.upper(&cq, 0.0, &mut u0);
+        cc.upper(&cq, 1.0, &mut u1);
+        let zmax = (0..ix.k()).map(|c| (ex[c] - u0[c] as f64) / ((u1[c] - u0[c]) as f64).max(1e-30)).fold(f64::NEG_INFINITY, f64::max);
+        let w = adaptive::CENTRE_PSI.max(zmax * 1.01 + 0.05);
+        let mut ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+        ad.centre_psi = Some(w);
+        let mut upw = Vec::new();
+        cc.upper(&cq, w, &mut upw);
+        if (0..ix.k()).any(|c| !(ex[c] < upw[c] as f64 - 1e-6 * (1.0 + ex[c].abs()))) {
+            continue;
+        }
+        eprintln!("query {qi}: largest (q.m - estimate) / spread {zmax:.2}, widened by {w:.2}");
+        covered += 1;
+        for (sname, bm) in &f.sets {
+            let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+            for k in [1, 10, 100] {
+                for psi in [1.5, 3.0, adaptive::PSI, 6.0] {
+                    let what = format!("k-NN, query {qi}, set {sname}, k {k}, psi {psi}");
+                    let (a, ia) = ad.knn(ix, q, k, vis.as_ref(), psi, probe_plan());
+                    let (b, ib) = opts::with_local(off, || ad.knn(ix, q, k, vis.as_ref(), psi, probe_plan()));
+                    assert_eq!((&a.ents, &ia.read), (&b.ents, &ib.read), "{what}");
+                    skip_knn += (ia.path == "probe" && ia.scored < ix.k()) as usize;
+                }
+            }
+            for th in thresholds(&truth(ix, q, bm.as_ref())) {
+                for psi in [1.0, 2.0, 3.5, adaptive::PSI] {
+                    let what = format!("threshold, query {qi}, set {sname}, t {th}, psi {psi}");
+                    let (a, ia) = ad.threshold(ix, q, th, vis.as_ref(), psi, Plan::default());
+                    let (b, ib) = opts::with_local(off, || ad.threshold(ix, q, th, vis.as_ref(), psi, Plan::default()));
+                    assert_eq!((to_bitmap2(ix, &a.rows), &ia.read), (to_bitmap2(ix, &b.rows), &ib.read), "{what}");
+                    skip_thr += (ia.path == "probe" && ia.scored < ix.k()) as usize;
+                }
+            }
+            let op = oneprice::OnePrice { m: 8, ..Default::default() };
+            for gamma in [0.0, 1.0, 2.0, 4.0] {
+                let what = format!("one-price, query {qi}, set {sname}, gamma {gamma}");
+                let (a, ia, ha) = ad.knn_oneprice(ix, q, 10, gamma, Plan::default(), false, &op, vis.as_ref());
+                let (b, ib, hb) = opts::with_local(off, || ad.knn_oneprice(ix, q, 10, gamma, Plan::default(), false, &op, vis.as_ref()));
+                assert_eq!((&a.ents, &ia.read, ha), (&b.ents, &ib.read, hb), "{what}");
+                skip_op += (ia.path == "oneprice" && ia.scored < ix.k()) as usize;
+            }
+        }
+    }
+    eprintln!("{covered} of {} queries covered; runs leaving clusters unscored: k-NN {skip_knn}, threshold {skip_thr}, one-price {skip_op}", f.queries.len());
+    assert!(covered > 0, "no query has every centre within the widening: the test checks nothing");
+    assert!(skip_knn > 0 && skip_thr > 0 && skip_op > 0, "a path never skipped a cluster: k-NN {skip_knn}, threshold {skip_thr}, one-price {skip_op}");
+}
+
+/// An index built with the centres' code saves it and opens it as built (its file, its options in index.json); the
+/// default options build it; an index of the same fit built without it has no file and no code, and an index.json
+/// that records no such option (one saved before it existed) reads as none.
+#[test]
+fn the_centre_code_is_saved_and_opened() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k");
+    let tmp = tmp_dir("ccode");
+    let o = BuildOptions { centre_code: Some(16), ..BuildOptions::default() };
+    let edir = tmp.join("coded");
+    let edir = edir.to_str().unwrap();
+    let (_, built) = rebuild_in(dir, edir, &o, &mut |_| {}).unwrap();
+    let (_, opened) = open_in(dir, edir, &OpenOptions::default(), &mut |_| {}).unwrap();
+    let (a, b) = (built.ccode.as_ref().unwrap(), opened.ccode.as_ref().unwrap());
+    assert_eq!(a.to_bytes(), b.to_bytes());
+    assert_eq!(a.to_bytes(), coded().ccode.as_ref().unwrap().to_bytes(), "the saved build codes as the build in memory");
+    assert_eq!(opened.store_hash(), built.store_hash());
+    assert!(std::path::Path::new(&format!("{edir}/{}", ccode::FILE)).exists());
+    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{edir}/index.json")).unwrap()).unwrap();
+    assert_eq!(v["options"]["centre_code"], 16);
+    // its file gone, the index is refused with a message to rebuild
+    let (path, keep) = (format!("{edir}/{}", ccode::FILE), format!("{edir}/{}.kept", ccode::FILE));
+    std::fs::rename(&path, &keep).unwrap();
+    let e = open_in(dir, edir, &OpenOptions::default(), &mut |_| {}).map(|_| ()).unwrap_err();
+    assert!(e.contains(ccode::FILE) && e.contains("rebuild"), "{e}");
+    std::fs::rename(&keep, &path).unwrap();
+    // the default options build the code (at its default length); without the option: no file, no code
+    assert_eq!(BuildOptions::default().centre_code, Some(ccode::DEFAULT_BYTES));
+    assert_eq!(fixture().ix.ccode.as_ref().map(|c| c.bytes), Some(ccode::DEFAULT_BYTES));
+    let plain = tmp.join("plain");
+    let plain = plain.to_str().unwrap();
+    let (_, p) = rebuild_in(dir, plain, &BuildOptions { centre_code: None, ..BuildOptions::default() }, &mut |_| {}).unwrap();
+    assert!(p.ccode.is_none() && !std::path::Path::new(&format!("{plain}/{}", ccode::FILE)).exists());
+    let (_, p) = open_in(dir, plain, &OpenOptions::default(), &mut |_| {}).unwrap();
+    assert!(p.ccode.is_none());
+    assert_ne!(p.plan_hash(), built.plan_hash(), "the code is in the plan hash (and so the constants' key)");
+    // options recorded before the option existed
+    let mut old = BuildOptions::default().encoding_json();
+    old.as_object_mut().unwrap().remove("centre_code");
+    assert_eq!(BuildOptions::from_encoding_json(&old).unwrap().centre_code, None);
+    std::fs::remove_dir_all(&tmp).unwrap();
+}
+
+/// Profile of the approximate k-NN's centre order on a saved index (research/centre-scan-profile): not a test of the
+/// fixture. Run by hand, single thread, pinned:
+/// CS_INDEX=<index dir> CS_PREP=<prep dir> CS_OUT=<csv> cargo test --release -p liminal --lib centre_scan_profile -- --ignored --nocapture
+/// It opens the saved index read-only (v2::open; never rebuilds), takes the measured constants from the directory's
+/// cache only when their key matches this build (never times or writes them), and times the live call
+/// (`Adaptive::knn`, as the Python binding's `knn_approx` makes it) with the library's own phase counters, plus the
+/// calls the live path makes before its first cluster read, one by one, and three stand-alone centre-score kernels.
+#[test]
+#[ignore]
+fn centre_scan_profile() {
+    use super::adaptive::*;
+    use std::time::Instant;
+    let dir = std::env::var("CS_INDEX").expect("CS_INDEX");
+    let prep = std::env::var("CS_PREP").expect("CS_PREP");
+    let outp = std::env::var("CS_OUT").expect("CS_OUT");
+    let reps: usize = std::env::var("CS_REPS").ok().map_or(3, |s| s.parse().unwrap());
+    let mut log = |s: String| eprintln!("{s}");
+    let (_p, ix) = open(&dir, &OpenOptions::default(), &mut log).expect("the saved index opens as saved (no rebuild)");
+    // the cached constants, read only under this build's key
+    let key = compute_key(&ix);
+    let txt = std::fs::read_to_string(std::path::Path::new(&dir).join(COMPUTE_CACHE)).expect("cache");
+    let ck = txt.lines().find_map(|l| l.strip_prefix("key=")).unwrap();
+    assert_eq!(ck, key, "the cached constants are for another build: stopping rather than timing them again");
+    let m = Measured::from_kv(&txt).unwrap();
+    let ad = Adaptive::new(&ix, m).unwrap();
+    let mut plan = Plan { mode: PlanMode::Auto, ddec: None, ..Plan::default() };
+    plan.check(&ix).unwrap();
+    plan.cost = Some(m);
+    let (k, n) = (ix.k(), ix.n());
+    eprintln!("K {k} n {n} rows {}", ix.nrows);
+    // queries (f64 in the prep, f32 as the bench passes them) and the truth's order
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qv, d) = qn.rows_f32("queries").unwrap();
+    assert_eq!(d, n);
+    let nq = qv.len() / d;
+    let qs: Vec<&[f32]> = (0..nq).map(|i| &qv[i * d..(i + 1) * d]).collect();
+    let on = crate::util::read_npy(&format!("{prep}/order.npy"));
+    let ow = on.shape[1];
+    let order = on.i32s();
+    let truth = |i: usize| -> std::collections::HashSet<u32> { order[i * ow..i * ow + 10].iter().map(|&x| x as u32).collect() };
+    // TSC frequency
+    let (c0, t0) = (unsafe { core::arch::x86_64::_rdtsc() }, Instant::now());
+    while t0.elapsed().as_millis() < 200 {}
+    let mhz = (unsafe { core::arch::x86_64::_rdtsc() } - c0) as f64 / t0.elapsed().as_secs_f64() / 1e6;
+    let us = |c: u64| c as f64 / mhz;
+    eprintln!("tsc {mhz:.1} MHz");
+    let med = |mut v: Vec<f64>| { v.sort_by(f64::total_cmp); v[v.len() / 2] };
+    let st = ix.order.clone().unwrap();
+    let ap = Approx::centres(&ix);
+    let (cen8, csc) = super::q::int8_centres(&ix.centres32, n).unwrap();
+    // the stored int8 centres against the ones the order recomputes
+    if let (Ok(a), Ok(b)) = (crate::util::try_read_npy(&format!("{dir}/mq8.npy")), crate::util::try_read_npy(&format!("{dir}/msc.npy"))) {
+        let a8 = a.i8s();
+        let same = a8.len() == cen8.len() && a8.iter().zip(&cen8).all(|(x, y)| x == y);
+        let bs: Vec<f32> = match b.descr.as_str() { "<f8" => b.f64s().into_iter().map(|x| x as f32).collect(), _ => b.f32s() };
+        let msd = bs.iter().zip(&csc).map(|(x, y)| ((x - y) / y).abs()).fold(0f32, f32::max);
+        eprintln!("mq8.npy ({:?} {}) same as int8_centres: {same}; msc.npy ({}) max rel diff {msd:e}", a.shape, a.descr, b.descr);
+    }
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+    let psis = [1.5f64, 5.0, 5.5];
+    let mut f = std::io::BufWriter::new(std::fs::File::create(&outp).unwrap());
+    use std::io::Write;
+    writeln!(f, "query,kind,psi,recall,total_us,total_prof_us,p_plan_us,q_stream_us,p_spread_us,p_order_us,p_choice_us,p_query_us,spreads,read,rekeys,pre_prep_us,pre_qm_us,pre_scale_us,pre_stream_us,pre_pop_us,pre_sigma_us,anc_us").unwrap();
+    // the sketch's basis: the top 32 principal directions of the centres (subspace iteration on their covariance)
+    const R: usize = 32;
+    let c32 = &ix.centres32[..k * n];
+    let mut mean = vec![0f64; n];
+    for c in 0..k { for j in 0..n { mean[j] += c32[c * n + j] as f64; } }
+    for x in &mut mean { *x /= k as f64; }
+    let mut cov = vec![0f64; n * n];
+    for c in 0..k {
+        let row: Vec<f64> = (0..n).map(|j| c32[c * n + j] as f64 - mean[j]).collect();
+        for a in 0..n { let ra = row[a]; for b in 0..n { cov[a * n + b] += ra * row[b]; } }
+    }
+    let mut v: Vec<f64> = (0..n * R).map(|i| ((i * 7919 % 1009) as f64 / 1009.0) - 0.5).collect(); // n x R, column j at v[i*R+j]
+    for _ in 0..40 {
+        let mut w = vec![0f64; n * R];
+        for a in 0..n { for b in 0..n { let cab = cov[a * n + b]; if cab != 0.0 { for j in 0..R { w[a * R + j] += cab * v[b * R + j]; } } } }
+        for j in 0..R {
+            for i in 0..j { let dp: f64 = (0..n).map(|a| w[a * R + j] * w[a * R + i]).sum(); for a in 0..n { w[a * R + j] -= dp * w[a * R + i]; } }
+            let nr: f64 = (0..n).map(|a| w[a * R + j] * w[a * R + j]).sum::<f64>().sqrt();
+            for a in 0..n { w[a * R + j] /= nr; }
+        }
+        v = w;
+    }
+    let tr: f64 = (0..n).map(|a| cov[a * n + a]).sum();
+    let capt: f64 = (0..R).map(|j| (0..n).map(|a| { let cv: f64 = (0..n).map(|b| cov[a * n + b] * v[b * R + j]).sum(); cv * v[a * R + j] }).sum::<f64>()).sum();
+    eprintln!("sketch: top {R} directions hold {:.3} of the centres' variance", capt / tr);
+    let vt: Vec<f32> = (0..R * n).map(|i| v[(i % n) * R + i / n] as f32).collect(); // R x n
+    let mean32: Vec<f32> = mean.iter().map(|&x| x as f32).collect();
+    let mut sk8 = vec![0i8; k * R];
+    let mut sksc = vec![0f32; k];
+    for c in 0..k {
+        let co: Vec<f64> = (0..R).map(|j| (0..n).map(|a| (c32[c * n + a] as f64 - mean[a]) * v[a * R + j]).sum()).collect();
+        let mx = co.iter().fold(0f64, |a, &x| a.max(x.abs())).max(1e-30);
+        sksc[c] = (mx / 127.0) as f32;
+        for j in 0..R { sk8[c * R + j] = (co[j] / (mx / 127.0)).round() as i8; }
+    }
+    // the per-cluster-row int8 x int8 dot (AVX2: |q| x sign(c, q) through maddubs, then pairs to i32)
+    #[target_feature(enable = "avx2")]
+    unsafe fn dot_i8(qa: &[i8], qsgn: &[i8], c: &[i8]) -> i32 {
+        use core::arch::x86_64::*;
+        let _ = qsgn;
+        let ones = _mm256_set1_epi16(1);
+        let mut acc = _mm256_setzero_si256();
+        let mut i = 0;
+        while i < c.len() {
+            let a = _mm256_loadu_si256(qa.as_ptr().add(i) as *const __m256i); // |q|
+            let qq = _mm256_loadu_si256(qsgn.as_ptr().add(i) as *const __m256i); // q (signs)
+            let cc = _mm256_sign_epi8(_mm256_loadu_si256(c.as_ptr().add(i) as *const __m256i), qq);
+            acc = _mm256_add_epi32(acc, _mm256_madd_epi16(_mm256_maddubs_epi16(a, cc), ones));
+            i += 32;
+        }
+        let s = _mm_add_epi32(_mm256_castsi256_si128(acc), _mm256_extracti128_si256::<1>(acc));
+        let s = _mm_add_epi32(s, _mm_shuffle_epi32::<0b01_00_11_10>(s));
+        let s = _mm_add_epi32(s, _mm_shuffle_epi32::<0b10_11_00_01>(s));
+        _mm_cvtsi128_si32(s)
+    }
+    let quant = |x: &[f32]| -> (Vec<i8>, Vec<i8>, f32) {
+        let mx = x.iter().fold(0f32, |a, &v| a.max(v.abs())).max(1e-30);
+        let s = mx / 127.0;
+        let q8: Vec<i8> = x.iter().map(|&v| (v / s).round() as i8).collect();
+        (q8.iter().map(|&v| v.unsigned_abs() as i8).collect(), q8, s)
+    };
+    let i8i8 = |q32: &[f32], out: &mut Vec<f64>| {
+        let (qa, q8, s) = quant(q32);
+        out.clear();
+        for c in 0..k { out.push(unsafe { dot_i8(&qa, &q8, &cen8[c * n..(c + 1) * n]) } as f64 * (s * csc[c]) as f64); }
+    };
+    let sketch = |q32: &[f32], out: &mut Vec<f64>| {
+        let qm0 = unsafe { super::q::dot32(q32, &mean32) };
+        let mut qp = [0f32; R];
+        for j in 0..R { qp[j] = unsafe { super::q::dot32(q32, &vt[j * n..(j + 1) * n]) } as f32; }
+        let (qa, q8, s) = quant(&qp);
+        out.clear();
+        for c in 0..k { out.push(qm0 + unsafe { dot_i8(&qa, &q8, &sk8[c * R..(c + 1) * R]) } as f64 * (s * sksc[c]) as f64); }
+    };
+    let mut micro = std::io::BufWriter::new(std::fs::File::create(format!("{}.micro.csv", outp.trim_end_matches(".csv"))).unwrap());
+    writeln!(micro, "query,qm_f64_us,live_gemv_i8_us,i8i8_us,sketch_us,sigma_all_us,maxdiff_live,maxdiff_i8i8,maxdiff_sketch,qm_spread,top32_in_sketch_top128,hot_qm_f64_us,hot_live_gemv_i8_us,hot_i8i8_us,hot_sketch_us").unwrap();
+    pool.install(|| {
+        // warm: one untimed pass at every psi
+        for &psi in &psis { for q in &qs { std::hint::black_box(ad.knn(&ix, q, 10, None, psi, plan)); } }
+        for (qi, q) in qs.iter().enumerate() {
+            let kind = if qi < 50 { "image" } else { "text" };
+            let tset = truth(qi);
+            for &psi in &psis {
+                // (1) the live call, the phase counters off (as the bench runs it)
+                super::q::PROF.store(false, std::sync::atomic::Ordering::Relaxed);
+                let mut tt = Vec::new();
+                let mut rec = 0.0;
+                for _ in 0..reps {
+                    let t = Instant::now();
+                    let (o, _) = ad.knn(&ix, q, 10, None, psi, plan);
+                    tt.push(t.elapsed().as_secs_f64() * 1e6);
+                    rec = o.ents.iter().filter(|e| tset.contains(&e.1)).count() as f64 / 10.0;
+                }
+                // (2) the live call with its phase counters on (rdtsc), the median rep by total
+                super::q::PROF.store(true, std::sync::atomic::Ordering::Relaxed);
+                let mut runs = Vec::new();
+                for _ in 0..reps {
+                    let t = Instant::now();
+                    let (o, info) = ad.knn(&ix, q, 10, None, psi, plan);
+                    let el = t.elapsed().as_secs_f64() * 1e6;
+                    let c = &o.st.cyc;
+                    runs.push((el, us(c[P_PLAN]), us(o.st.cyc2[Q_STREAM]), us(c[P_SPREAD]), us(c[P_ORDER]), us(c[P_CHOICE]), us(c[P_QUERY]), info.spreads, info.read.len() + info.batched, info.rekeys));
+                }
+                super::q::PROF.store(false, std::sync::atomic::Ordering::Relaxed);
+                runs.sort_by(|a, b| a.0.total_cmp(&b.0));
+                let r = runs[runs.len() / 2];
+                // (2) the calls the live path makes before its first cluster read, timed one by one (Instant)
+                let mut pre = Vec::new();
+                for _ in 0..reps {
+                    let t = Instant::now();
+                    let mut pr = prep2(&ix, q).unit();
+                    pr.dial = ad.dial(psi);
+                    let t_prep = t.elapsed();
+                    let t = Instant::now();
+                    let qm = ap.centre_scores(&ix, &pr.q32);
+                    let t_qm = t.elapsed();
+                    let t = Instant::now();
+                    let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
+                    let mut p = vec![0f32; st.r];
+                    let s = ad.stream_scale(&pr.q32, &mut p);
+                    let t_scale = t.elapsed();
+                    let t = Instant::now();
+                    let live: Vec<usize> = (0..k).filter(|&ci| ix.cl[ci].r1 > ix.cl[ci].r0).collect();
+                    let mut stream = Stream::new(false, &live, |ci| qm[ci] + ORDER_C * st.rad[ci] * s);
+                    let t_stream = t.elapsed();
+                    let (mut t_pop, mut t_sig) = (std::time::Duration::ZERO, std::time::Duration::ZERO);
+                    let mut first = Vec::new();
+                    while first.len() < LOOKAHEAD {
+                        let t = Instant::now();
+                        let Some(ci) = stream.pop() else { break };
+                        t_pop += t.elapsed();
+                        if ix.cl[ci].r1 - ix.cl[ci].r0 <= st.r { continue; }
+                        let t = Instant::now();
+                        std::hint::black_box(ad.sigma(&ix, ci, &pr.q32, qq, &mut p));
+                        t_sig += t.elapsed();
+                        first.push(ci);
+                    }
+                    let t = Instant::now();
+                    std::hint::black_box(pr.anc_among(&ix, Some(&first[..1])));
+                    let t_anc = t.elapsed();
+                    let u = |d: std::time::Duration| d.as_secs_f64() * 1e6;
+                    pre.push([u(t_prep), u(t_qm), u(t_scale), u(t_stream), u(t_pop), u(t_sig), u(t_anc)]);
+                }
+                let pm: Vec<f64> = (0..7).map(|j| med(pre.iter().map(|x| x[j]).collect())).collect();
+                writeln!(f, "{qi},{kind},{psi},{rec},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
+                         med(tt), r.0, r.1, r.2, r.3, r.4, r.5, r.6, r.7, r.8, r.9, pm[0], pm[1], pm[2], pm[3], pm[4], pm[5], pm[6]).unwrap();
+            }
+            // (3) stand-alone kernels on the scaled query, as the live path scores
+            let pr = prep2(&ix, q).unit();
+            let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
+            let mut p = vec![0f32; st.r];
+            let (mut a, mut b, mut c, mut dd, mut e) = (vec![], vec![], vec![], vec![], vec![]);
+            let (mut exact, mut live, mut o8, mut osk) = (vec![], vec![], vec![], vec![]);
+            for _ in 0..reps.max(5) {
+                let t = Instant::now();
+                exact = (0..k).map(|ci| ix.qm(&pr.q64, ci)).collect::<Vec<f64>>();
+                a.push(t.elapsed().as_secs_f64() * 1e6);
+                let t = Instant::now();
+                live = ap.centre_scores(&ix, &pr.q32);
+                b.push(t.elapsed().as_secs_f64() * 1e6);
+                let t = Instant::now();
+                i8i8(&pr.q32, &mut o8);
+                std::hint::black_box(&o8);
+                c.push(t.elapsed().as_secs_f64() * 1e6);
+                let t = Instant::now();
+                sketch(&pr.q32, &mut osk);
+                std::hint::black_box(&osk);
+                dd.push(t.elapsed().as_secs_f64() * 1e6);
+                let t = Instant::now();
+                for ci in 0..k { std::hint::black_box(ad.sigma(&ix, ci, &pr.q32, qq, &mut p)); }
+                e.push(t.elapsed().as_secs_f64() * 1e6);
+            }
+            let md = |x: &[f64]| x.iter().zip(&exact).map(|(u, v)| (u - v).abs()).fold(0f64, f64::max);
+            let (lo, hi) = exact.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), &x| (l.min(x), h.max(x)));
+            let top = |x: &[f64], m: usize| { let mut i: Vec<usize> = (0..k).collect(); i.sort_by(|&p1, &p2| x[p2].total_cmp(&x[p1])); i.truncate(m); i };
+            let te: std::collections::HashSet<usize> = top(&exact, 32).into_iter().collect();
+            let hit = top(&osk, 128).into_iter().filter(|c| te.contains(c)).count();
+            // the same kernels back to back (their data hot in cache): the least of 7 runs each
+            let hot = |f: &mut dyn FnMut()| { f(); (0..7).map(|_| { let t = Instant::now(); f(); t.elapsed().as_secs_f64() * 1e6 }).fold(f64::INFINITY, f64::min) };
+            let h1 = hot(&mut || { std::hint::black_box((0..k).map(|ci| ix.qm(&pr.q64, ci)).collect::<Vec<f64>>()); });
+            let h2 = hot(&mut || { std::hint::black_box(ap.centre_scores(&ix, &pr.q32)); });
+            let h3 = hot(&mut || { i8i8(&pr.q32, &mut o8); std::hint::black_box(&o8); });
+            let h4 = hot(&mut || { sketch(&pr.q32, &mut osk); std::hint::black_box(&osk); });
+            writeln!(micro, "{qi},{:.3},{:.3},{:.3},{:.3},{:.3},{:e},{:e},{:e},{:e},{hit},{h1:.3},{h2:.3},{h3:.3},{h4:.3}", med(a), med(b), med(c), med(dd), med(e), md(&live), md(&o8), md(&osk), hi - lo).unwrap();
+            if qi % 10 == 0 { eprintln!("query {qi} done"); }
+        }
+    });
+}
+
+/// Timing of the centres' own code (`ccode`) against today's centre scan on a saved index (research/centre-own-codes):
+/// not a test of the fixture. Run by hand, single thread, pinned:
+/// CC_INDEX=<index dir> CC_PREP=<prep dir> CC_OUT=<csv prefix> cargo test --release -p liminal-index --lib centre_code_profile -- --ignored --nocapture
+/// Options: CC_REPS (3), CC_PSI (1.5,3,5,5.5,6), CC_VIS (none; e.g. random-25 adds that visible set), CC_EXACT (0:
+/// exact k-NN at k = 10 on that many queries, under CC_VIS's set when given, else unfiltered), CC_VARIANTS (none:
+/// the stored code; else BYTESxDIRS,... codes built in memory from the index's centres), CC_CPSI (the widening's
+/// multiples of the spread, a list; q: the library's default, `adaptive::CENTRE_PSI`), CC_TIME (1; 0 counts only), CC_APPROX (1; 0
+/// skips approximate k-NN).
+/// It opens the saved index read-only (v2::open), takes the measured constants as `measured_constants` does (from the
+/// directory's cache under this build's key, else timed and saved there), and for each query, psi and arm (today:
+/// `opts::CENTRE_CODE_OFF`; code: the index's code) times `Adaptive::knn` with the phase counters off (CC_REPS runs,
+/// the arms interleaved, median) and on (the same, median of each counter), and records the clusters read, the
+/// clusters scored exactly and recall@10.
+#[test]
+#[ignore]
+fn centre_code_profile() {
+    use super::adaptive::*;
+    use std::io::Write;
+    use std::time::Instant;
+    let env = |k: &str| std::env::var(k).ok();
+    let dir = env("CC_INDEX").expect("CC_INDEX");
+    let prep = env("CC_PREP").expect("CC_PREP");
+    let outp = env("CC_OUT").expect("CC_OUT");
+    let reps: usize = env("CC_REPS").map_or(3, |s| s.parse().unwrap());
+    let psis: Vec<f64> = env("CC_PSI").unwrap_or("1.5,3,5,5.5,6".into()).split(',').map(|x| x.parse().unwrap()).collect();
+    let nexact: usize = env("CC_EXACT").map_or(0, |s| s.parse().unwrap());
+    let timing = env("CC_TIME").map_or(true, |s| s != "0");
+    let approx = env("CC_APPROX").map_or(true, |s| s != "0");
+    let mut log = |s: String| eprintln!("{s}");
+    let (_p, mut ix) = open(&dir, &OpenOptions::default(), &mut log).expect("the saved index opens as saved (no rebuild)");
+    let m = measured_constants(&ix, &dir, &mut log).expect("measured constants");
+    let mut plan = Plan { mode: PlanMode::Auto, ddec: None, ..Plan::default() };
+    plan.check(&ix).unwrap();
+    plan.cost = Some(m);
+    let (k, n) = (ix.k(), ix.n());
+    let sizes: Vec<usize> = ix.cl.iter().map(|c| c.r1 - c.r0).collect();
+    eprintln!("K {k} n {n} rows {}; stored code: {:?}", ix.nrows, ix.ccode.as_ref().map(|c| (c.bytes, c.p, c.esc.len())));
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qv, d) = qn.rows_f32("queries").unwrap();
+    assert_eq!(d, n);
+    let nq = qv.len() / d;
+    let qs: Vec<&[f32]> = (0..nq).map(|i| &qv[i * d..(i + 1) * d]).collect();
+    // the visible sets: none, and CC_VIS's (entity ids), with each one's truth
+    let mut sets: Vec<(String, Option<Vis2>, Vec<i32>, usize)> = Vec::new();
+    {
+        let on = crate::util::read_npy(&format!("{prep}/order.npy"));
+        sets.push(("none".into(), None, on.i32s(), on.shape[1]));
+    }
+    if let Some(v) = env("CC_VIS") {
+        let ids = crate::util::read_npy(&format!("{prep}/vis_{v}.npy")).i32s();
+        let bm: RoaringBitmap = ids.iter().map(|&x| x as u32).collect();
+        let on = crate::util::read_npy(&format!("{prep}/order_{v}.npy"));
+        sets.push((v, Some(Vis2::new(&ix, &bm)), on.i32s(), on.shape[1]));
+    }
+    let (c0, t0) = (unsafe { core::arch::x86_64::_rdtsc() }, Instant::now());
+    while t0.elapsed().as_millis() < 200 {}
+    let mhz = (unsafe { core::arch::x86_64::_rdtsc() } - c0) as f64 / t0.elapsed().as_secs_f64() / 1e6;
+    let us = |c: u64| c as f64 / mhz;
+    eprintln!("tsc {mhz:.1} MHz");
+    let med = |mut v: Vec<f64>| { v.sort_by(f64::total_cmp); v[v.len() / 2] };
+    // the code variants: the stored one, or codes built here
+    let stored = ix.ccode.clone();
+    let mut variants: Vec<(String, Option<Arc<ccode::CentreCode>>)> = Vec::new();
+    match env("CC_VARIANTS") {
+        None => variants.push(("stored".into(), stored.clone())),
+        Some(v) => for x in v.split(',') {
+            let (b, pc) = x.split_once('x').expect("BYTESxDIRS");
+            let t = Instant::now();
+            let cc = ccode::CentreCode::build(&ix.centres32, &sizes, n, b.parse().unwrap(), pc.parse().unwrap(), &ix.codes).unwrap();
+            eprintln!("variant {x}: p {}, {} escapes, built in {:.2}s", cc.p, cc.esc.len(), t.elapsed().as_secs_f64());
+            variants.push((x.to_string(), Some(Arc::new(cc))));
+        },
+    }
+    let mut ad = Adaptive::new(&ix, m).unwrap();
+    // the widening's multiple of the spread: CC_CPSI (a list; "q" or none: the query's psi)
+    let cpsis: Vec<Option<f64>> = env("CC_CPSI").map_or(vec![None], |s| s.split(',').map(|x| if x == "q" { None } else { Some(x.parse().unwrap()) }).collect());
+    // the code's estimates against the exact centre scores, per variant and query: (exact - est) / tau
+    {
+        let mut fc = std::io::BufWriter::new(std::fs::File::create(format!("{outp}.calib.csv")).unwrap());
+        writeln!(fc, "query,variant,rms_z,p_z2,p_z3,p_z4,max_z,mean_tau,sd_qm,top_gap").unwrap();
+        let ap = Approx::centres(&ix);
+        for (wname, code) in &variants {
+            let Some(cc) = code else { continue };
+            for (qi, q) in qs.iter().enumerate() {
+                let pr = prep2(&ix, q).unit();
+                let ex = ap.centre_scores(&ix, &pr.q32);
+                let cq = cc.query(&pr);
+                let (mut u0, mut u1) = (Vec::new(), Vec::new());
+                cc.upper(&cq, 0.0, &mut u0);
+                cc.upper(&cq, 1.0, &mut u1);
+                let z: Vec<f64> = (0..k).map(|c| (ex[c] - u0[c] as f64) / ((u1[c] - u0[c]) as f64).max(1e-30)).collect();
+                let kf = k as f64;
+                let rms = (z.iter().map(|x| x * x).sum::<f64>() / kf).sqrt();
+                let p = |t: f64| z.iter().filter(|&&x| x.abs() > t).count() as f64 / kf;
+                let mt = (0..k).map(|c| (u1[c] - u0[c]) as f64).sum::<f64>() / kf;
+                let mean = ex.iter().sum::<f64>() / kf;
+                let sd = (ex.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / kf).sqrt();
+                let mut srt = ex.clone();
+                srt.sort_by(|a, b| b.total_cmp(a));
+                writeln!(fc, "{qi},{wname},{rms:.4},{:.5},{:.5},{:.5},{:.3},{mt:.3e},{sd:.4},{:.3e}", p(2.0), p(3.0), p(4.0), z.iter().fold(0f64, |a, &x| a.max(x.abs())), srt[0] - srt[9]).unwrap();
+            }
+        }
+    }
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+    let mut f = std::io::BufWriter::new(std::fs::File::create(format!("{outp}.approx.csv")).unwrap());
+    writeln!(f, "query,kind,vis,psi,variant,arm,recall,total_us,plan_us,ccode_us,order_us,stream_us,cexact_us,spread_us,stage_us,read,scored,read_same,first_same").unwrap();
+    let run = |ad: &Adaptive, ix: &Index2, q: &[f32], vis: Option<&Vis2>, psi: f64, off: bool, prof: bool| {
+        super::q::PROF.store(prof, std::sync::atomic::Ordering::Relaxed);
+        opts::set(if off { opts::CENTRE_CODE_OFF } else { 0 });
+        let t = Instant::now();
+        let (o, info) = ad.knn(ix, q, 10, vis, psi, plan);
+        let e = t.elapsed().as_secs_f64() * 1e6;
+        super::q::PROF.store(false, std::sync::atomic::Ordering::Relaxed);
+        opts::set(0);
+        (o, info, e)
+    };
+    pool.install(|| {
+        for (vname, (_, vis, order, ow)) in sets.iter().map(|s| (&s.0, s)).filter(|_| approx) {
+            let truth = |i: usize| -> std::collections::HashSet<u32> { order[i * ow..i * ow + 10].iter().map(|&x| x as u32).collect() };
+            for (wname0, code) in &variants { for &cpsi in &cpsis {
+                let wname = format!("{wname0}{}", cpsi.map_or(String::new(), |c| format!("@{c}")));
+                ad.centre_psi = cpsi;
+                ix.ccode = code.clone();
+                // warm: one untimed pass at every psi, both arms
+                for &psi in &psis { for q in &qs { for off in [true, false] { std::hint::black_box(run(&ad, &ix, q, vis.as_ref(), psi, off, false)); } } }
+                for (qi, q) in qs.iter().enumerate() {
+                    let kind = if qi < nq / 2 { "image" } else { "text" };
+                    let tset = truth(qi);
+                    for &psi in &psis {
+                        let mut today_read: Vec<u32> = Vec::new();
+                        for off in [true, false] {
+                            let (o, info, _) = run(&ad, &ix, q, vis.as_ref(), psi, off, false);
+                            let rec = o.ents.iter().filter(|e| tset.contains(&e.1)).count() as f64 / 10.0;
+                            if off {
+                                today_read = info.read.clone();
+                            }
+                            let (mut tot, mut cols): (Vec<f64>, Vec<Vec<f64>>) = (Vec::new(), vec![Vec::new(); 7]);
+                            if timing {
+                                for _ in 0..reps {
+                                    tot.push(run(&ad, &ix, q, vis.as_ref(), psi, off, false).2);
+                                    // the other arm between, so that neither runs on the other's warm lines
+                                    std::hint::black_box(run(&ad, &ix, q, vis.as_ref(), psi, !off, false));
+                                }
+                                for _ in 0..reps {
+                                    let (o, _, _) = run(&ad, &ix, q, vis.as_ref(), psi, off, true);
+                                    let (c, c2) = (&o.st.cyc, &o.st.cyc2);
+                                    let v = [us(c[P_PLAN]), us(c2[Q_CCODE]), us(c[P_ORDER]), us(c2[Q_STREAM]), us(c2[Q_CEXACT]), us(c[P_SPREAD]), us(c[P_PLAN] + c[P_SPREAD] + c[P_ORDER])];
+                                    for (col, x) in cols.iter_mut().zip(v) { col.push(x); }
+                                    std::hint::black_box(run(&ad, &ix, q, vis.as_ref(), psi, !off, true));
+                                }
+                            }
+                            let mm = |v: &Vec<f64>| if v.is_empty() { f64::NAN } else { med(v.clone()) };
+                            let same = info.read == today_read;
+                            let first = info.read.first() == today_read.first();
+                            writeln!(f, "{qi},{kind},{vname},{psi},{wname},{},{rec},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},{},{},{same},{first}", if off { "today" } else { "code" },
+                                     mm(&tot), mm(&cols[0]), mm(&cols[1]), mm(&cols[2]), mm(&cols[3]), mm(&cols[4]), mm(&cols[5]), mm(&cols[6]), info.read.len(), info.scored).unwrap();
+                        }
+                    }
+                    if qi % 25 == 0 { eprintln!("{vname} {wname}: query {qi} done"); }
+                }
+                f.flush().unwrap();
+            } }
+        }
+        ad.centre_psi = None;
+        ix.ccode = stored.clone();
+        if nexact > 0 {
+            let (vname, vis, order, ow) = sets.last().map(|s| (&s.0, &s.1, &s.2, s.3)).unwrap();
+            let mut fx = std::io::BufWriter::new(std::fs::File::create(format!("{outp}.exact.csv")).unwrap());
+            writeln!(fx, "query,vis,arm,total_us,recall,same").unwrap();
+            let ex = |q: &[f32], off: bool| {
+                opts::set(if off { opts::CENTRE_CODE_OFF } else { 0 });
+                let t = Instant::now();
+                let o = knn2(&ix, q, 10, vis.as_ref(), plan);
+                let e = t.elapsed().as_secs_f64() * 1e6;
+                opts::set(0);
+                (o, e)
+            };
+            for q in qs.iter().take(nexact.min(nq)) { for off in [true, false] { std::hint::black_box(ex(q, off)); } }
+            for (qi, q) in qs.iter().enumerate().take(nexact.min(nq)) {
+                let tset: std::collections::HashSet<u32> = order[qi * ow..qi * ow + 10].iter().map(|&x| x as u32).collect();
+                let (a, _) = ex(q, true);
+                let (b, _) = ex(q, false);
+                let same = a.ents == b.ents;
+                assert!(same, "query {qi}: the exact answers differ with the code");
+                let (mut ta, mut tb) = (vec![f64::NAN], vec![f64::NAN]);
+                if timing {
+                    (ta, tb) = (Vec::new(), Vec::new());
+                    for _ in 0..reps {
+                        ta.push(ex(q, true).1);
+                        tb.push(ex(q, false).1);
+                    }
+                }
+                for (arm, o, t) in [("today", &a, ta), ("code", &b, tb)] {
+                    let rec = o.ents.iter().filter(|e| tset.contains(&e.1)).count() as f64 / 10.0;
+                    writeln!(fx, "{qi},{vname},{arm},{:.1},{rec},{same}", med(t)).unwrap();
+                }
+                if qi % 10 == 0 { eprintln!("exact: query {qi} done"); }
+            }
+        }
+    });
+}
+
+/// Timing of the centres' own code on the approximate threshold query and the one-price stop, and a repeat of today's
+/// stop (research/centre-own-codes, run3.sh): not a test of the fixture. Run by hand, single thread, pinned:
+/// CC_INDEX=<index dir> CC_PREP=<prep dir> CC_OUT=<csv prefix> cargo test --release -p liminal-index --lib centre_code_paths -- --ignored --nocapture
+/// Each arm (today: `opts::CENTRE_CODE_OFF`; code: the index's code at its default widening) gets its own one-price
+/// calibration, made as the Python binding's `calibrate_one_price` makes one by default (recalls 0.9, 0.95 and 0.99 at
+/// k = 10, the curve's k 1 to 1,000, refined), on CC_CAL_N (600) rows of the prep's learn.npy, half nearest the image
+/// test queries' mean and half the text ones', with their true 1,000 nearest found once by the exact query on
+/// CC_CAL_THREADS (10) threads; the reader passes on as many. Then, per visible set (none and CC_VIS, random-25 by
+/// default), with the arms interleaved and CC_REPS (3) timed runs each after one untimed:
+/// - the approximate threshold query at the prep's 1% thresholds on CC_THR_NQ (40) queries (half image, half text),
+///   at psi CC_THR_PSI, answer recall against the true 1%;
+/// - approximate k-NN (k 10) by the one-price stop at each arm's dials, its calibration's gamma for recall 0.95
+///   (`Calibration::dial_rule`) plus each offset of CC_OP_OFF, recall@10;
+/// - today's stop (`opts::ONE_PRICE_OFF`) at psi CC_KNN_PSI, recall@10.
+/// CC_TIME=0 counts only (one run each).
+#[test]
+#[ignore]
+fn centre_code_paths() {
+    use super::adaptive::*;
+    use std::io::Write;
+    use std::time::Instant;
+    let env = |k: &str| std::env::var(k).ok();
+    let list = |k: &str, d: &str| -> Vec<f64> { env(k).unwrap_or(d.into()).split(',').filter(|x| !x.is_empty()).map(|x| x.parse().unwrap()).collect() };
+    let dir = env("CC_INDEX").expect("CC_INDEX");
+    let prep = env("CC_PREP").expect("CC_PREP");
+    let outp = env("CC_OUT").expect("CC_OUT");
+    let reps: usize = env("CC_REPS").map_or(3, |s| s.parse().unwrap());
+    let timing = env("CC_TIME").map_or(true, |s| s != "0");
+    let ncal: usize = env("CC_CAL_N").map_or(600, |s| s.parse().unwrap());
+    let cthreads: usize = env("CC_CAL_THREADS").map_or(10, |s| s.parse().unwrap());
+    let nthr: usize = env("CC_THR_NQ").map_or(40, |s| s.parse().unwrap());
+    let thr_psi = list("CC_THR_PSI", "1,2,3,4,6");
+    let op_off = list("CC_OP_OFF", "-3,-2,-1.5,-1,-0.5,0,0.5,1,1.5");
+    let knn_psi = list("CC_KNN_PSI", "1.5,4.5,5.5,6.5");
+    // CC_PATHS: the paths to time (threshold, oneprice, today; all by default); without oneprice no calibration is made
+    let paths: Vec<String> = env("CC_PATHS").unwrap_or("threshold,oneprice,today".into()).split(',').map(|x| x.to_string()).collect();
+    let want = |p: &str| paths.iter().any(|x| x == p);
+    let mut log = |s: String| eprintln!("{s}");
+    let (_p, ix) = open(&dir, &OpenOptions::default(), &mut log).expect("the saved index opens as saved (no rebuild)");
+    assert!(ix.ccode.is_some(), "the index holds no centre code");
+    let m = measured_constants(&ix, &dir, &mut log).expect("measured constants");
+    let mut plan = Plan { mode: PlanMode::Auto, ddec: None, ..Plan::default() };
+    plan.check(&ix).unwrap();
+    plan.cost = Some(m);
+    let n = ix.n();
+    let qn = crate::util::read_npy(&format!("{prep}/queries.npy"));
+    let (qv, d) = qn.rows_f32("queries").unwrap();
+    assert_eq!(d, n);
+    let nq = qv.len() / d;
+    let qs: Vec<Vec<f32>> = (0..nq).map(|i| qv[i * d..(i + 1) * d].to_vec()).collect();
+    let wide = rayon::ThreadPoolBuilder::new().num_threads(cthreads).build().unwrap();
+    // the timing thread, pinned to CC_PIN when given (the calibration runs on the cores the process was given)
+    let pin: Option<usize> = env("CC_PIN").map(|s| s.parse().unwrap());
+    let pin_me = move || if let Some(c) = pin {
+        unsafe {
+            let mut set: libc::cpu_set_t = std::mem::zeroed();
+            libc::CPU_SET(c, &mut set);
+            assert_eq!(libc::sched_setaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), &set), 0, "cannot pin to core {c}");
+        }
+    };
+    // the calibration queries: learn rows nearest each kind's test queries' mean, half and half
+    let ln = crate::util::read_npy(&format!("{prep}/learn.npy"));
+    let (lv, ld) = ln.rows_f32("learn").unwrap();
+    assert_eq!(ld, n);
+    let mean = |r: std::ops::Range<usize>| -> Vec<f64> { let mut v = vec![0f64; n]; for i in r.clone() { for j in 0..n { v[j] += qs[i][j] as f64; } } v.iter().map(|x| x / r.len() as f64).collect() };
+    let (mi, mt) = (mean(0..nq / 2), mean(nq / 2..nq));
+    let (mut img, mut txt) = (Vec::new(), Vec::new());
+    for r in lv.chunks_exact(n) {
+        let (a, b): (f64, f64) = (0..n).fold((0.0, 0.0), |(a, b), j| (a + (r[j] as f64 - mi[j]).powi(2), b + (r[j] as f64 - mt[j]).powi(2)));
+        if a < b && img.len() < ncal / 2 { img.push(r.to_vec()) } else if b <= a && txt.len() < ncal - ncal / 2 { txt.push(r.to_vec()) }
+        if img.len() + txt.len() >= ncal { break; }
+    }
+    let cq: Vec<Vec<f32>> = img.into_iter().chain(txt).collect();
+    let kmax = *oneprice::CURVE_KS.iter().max().unwrap();
+    let t0 = Instant::now();
+    let truth: Vec<Vec<u32>> = if !want("oneprice") { Vec::new() } else { wide.install(|| cq.par_iter().map(|q| knn2(&ix, q, kmax, None, Plan::default()).ents.iter().map(|e| e.1).collect()).collect()) };
+    eprintln!("calibration queries {} (truth to {kmax} in {:.0}s)", cq.len(), t0.elapsed().as_secs_f64());
+    // CC_CAL_SHARED=1: one calibration, made with the code on (the default reader), for both arms
+    let shared = env("CC_CAL_SHARED").is_some_and(|s| s == "1");
+    let mut ads: Vec<(&str, u64, Adaptive)> = Vec::new();
+    for (arm, bits) in [("today", opts::CENTRE_CODE_OFF), ("code", 0)] {
+        let mut ad = Adaptive::new(&ix, m).unwrap();
+        if !want("oneprice") || (shared && arm == "today") {
+            ads.push((arm, bits, ad));
+            continue;
+        }
+        opts::set(bits);
+        let t0 = Instant::now();
+        let cal = ad.calibrate(&ix, &cq, Some(&truth), 10, &oneprice::CURVE_KS, &[0.9, 0.95, 0.99], "learn rows nearest the test kinds", true, None, cthreads).expect("calibration");
+        opts::set(0);
+        eprintln!("{arm}: calibrated in {:.0}s: targets {:?}, usable {:?}", t0.elapsed().as_secs_f64(), cal.targets, cal.usable());
+        std::fs::write(format!("{outp}.cal-{arm}.json"), cal.to_json()).unwrap();
+        if shared {
+            ads[0].2.cal = Some(cal.clone());
+        }
+        ad.cal = Some(cal);
+        ads.push((arm, bits, ad));
+    }
+    // the visible sets with their truth, and each query's threshold at the 1% share (the prep's column for 0.01)
+    let meta: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{prep}/meta.json")).unwrap()).unwrap();
+    let thr_1pct = |path: &str, shares: &serde_json::Value| -> Vec<f64> {
+        let a = crate::util::read_npy(path);
+        let col = shares.as_array().unwrap().iter().position(|x| (x.as_f64().unwrap() - 0.01).abs() < 1e-12).expect("a 1% share");
+        let w = a.shape[1];
+        a.f64s().chunks(w).map(|r| r[col]).collect()
+    };
+    let mut sets: Vec<(String, Option<Vis2>, Vec<i32>, usize, Vec<f64>, usize)> = Vec::new();
+    {
+        let on = crate::util::read_npy(&format!("{prep}/order.npy"));
+        let th = thr_1pct(&format!("{prep}/thresholds.npy"), &meta["shares"]);
+        sets.push(("none".into(), None, on.i32s(), on.shape[1], th, ix.nrows));
+    }
+    let vname = env("CC_VIS").unwrap_or("random-25".into());
+    if !vname.is_empty() {
+        let ids = crate::util::read_npy(&format!("{prep}/vis_{vname}.npy")).i32s();
+        let bm: RoaringBitmap = ids.iter().map(|&x| x as u32).collect();
+        let on = crate::util::read_npy(&format!("{prep}/order_{vname}.npy"));
+        let th = thr_1pct(&format!("{prep}/thresholds_{vname}.npy"), &meta["filters"][&vname]["shares"]);
+        sets.push((vname.clone(), Some(Vis2::new(&ix, &bm)), on.i32s(), on.shape[1], th, ids.len()));
+    }
+    let med = |mut v: Vec<f64>| { v.sort_by(f64::total_cmp); v[v.len() / 2] };
+    pin_me();
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(1).start_handler(move |_| pin_me()).build().unwrap();
+    let mut f = std::io::BufWriter::new(std::fs::File::create(format!("{outp}.paths.csv")).unwrap());
+    writeln!(f, "path,query,kind,vis,setting,arm,quality,total_us,scored,read,route").unwrap();
+    // one call of `what` under the arm's bits (and `extra`), its wall time in us
+    let call = |bits: u64, g: &mut dyn FnMut() -> (f64, usize, usize, &'static str)| {
+        opts::set(bits);
+        let t = Instant::now();
+        let r = g();
+        let e = t.elapsed().as_secs_f64() * 1e6;
+        opts::set(0);
+        (r, e)
+    };
+    pool.install(|| {
+        for (vn, vis, order, ow, ths, nvis) in &sets {
+            let vis = vis.as_ref();
+            let top10 = |i: usize| -> std::collections::HashSet<u32> { order[i * ow..i * ow + 10].iter().map(|&x| x as u32).collect() };
+            // (a) the approximate threshold query at the 1% threshold, on nthr queries, half of each kind
+            let count = ((0.01 * *nvis as f64).round() as usize).min(*ow);
+            let tq: Vec<usize> = (0..nthr / 2).chain(nq / 2..nq / 2 + nthr - nthr / 2).collect();
+            for &qi in tq.iter().filter(|_| want("threshold")) {
+                let tset: std::collections::HashSet<u32> = order[qi * ow..qi * ow + count].iter().map(|&x| x as u32).collect();
+                for &psi in &thr_psi {
+                    let mut row = Vec::new();
+                    for (arm, bits, ad) in &ads {
+                        let mut g = || { let (o, i) = ad.threshold(&ix, &qs[qi], ths[qi], vis, psi, plan);
+                            let hit = o.rows.iter().filter(|&&r| tset.contains(&ix.row_ent[r as usize])).count();
+                            (hit as f64 / count.max(1) as f64, i.scored, i.read.len(), i.path) };
+                        let ((qual, sc, rd, path), _) = call(*bits, &mut g);
+                        row.push((arm, *bits, qual, sc, rd, path, Vec::new()));
+                    }
+                    if timing {
+                        for _ in 0..reps { for (i, (_, bits, ad)) in ads.iter().enumerate() {
+                            let mut g = || { std::hint::black_box(ad.threshold(&ix, &qs[qi], ths[qi], vis, psi, plan)); (0.0, 0, 0, "") };
+                            row[i].6.push(call(*bits, &mut g).1);
+                        } }
+                    }
+                    for (arm, _, qual, sc, rd, path, t) in row {
+                        writeln!(f, "threshold,{qi},{},{vn},{psi},{arm},{qual:.5},{:.1},{sc},{rd},{path}", if qi < nq / 2 { "image" } else { "text" }, if t.is_empty() { f64::NAN } else { med(t) }).unwrap();
+                    }
+                }
+            }
+            f.flush().unwrap();
+            eprintln!("{vn}: threshold done");
+            // (b) the one-price stop at each arm's dial for the targets; (c) today's stop at psi
+            // each arm's dials: its calibration's gamma for recall 0.95 at its own k plus each offset of CC_OP_OFF
+            let dials: Vec<Vec<f64>> = ads.iter().map(|(_, _, ad)| {
+                let Some(c) = ad.cal.as_ref() else { return Vec::new() };
+                let g = c.dial_rule(0.95).expect("a 0.95 target").0;
+                op_off.iter().map(|&o| g + o).collect()
+            }).collect();
+            for (path, extra) in [("oneprice", 0u64), ("today", opts::ONE_PRICE_OFF)].into_iter().filter(|x| want(x.0)) {
+                let npts = if path == "oneprice" { op_off.len() } else { knn_psi.len() };
+                // warm
+                for q in &qs { for j in 0..npts { for (i, (_, bits, ad)) in ads.iter().enumerate() {
+                    let psi = if path == "oneprice" { dials[i][j] } else { knn_psi[j] };
+                    let mut g = || { std::hint::black_box(ad.knn(&ix, q, 10, vis, psi, plan)); (0.0, 0, 0, "") };
+                    call(*bits | extra, &mut g);
+                } } }
+                for (qi, q) in qs.iter().enumerate() {
+                    let tset = top10(qi);
+                    for j in 0..npts {
+                        let mut row = Vec::new();
+                        for (i, (arm, bits, ad)) in ads.iter().enumerate() {
+                            let psi = if path == "oneprice" { dials[i][j] } else { knn_psi[j] };
+                            let mut g = || { let (o, info) = ad.knn(&ix, q, 10, vis, psi, plan);
+                                (o.ents.iter().filter(|e| tset.contains(&e.1)).count() as f64 / 10.0, info.scored, info.read.len(), if info.fallback.is_empty() { info.path } else { info.fallback }) };
+                            let ((qual, sc, rd, route), _) = call(*bits | extra, &mut g);
+                            row.push((arm, psi, qual, sc, rd, route, Vec::new()));
+                        }
+                        if timing {
+                            for _ in 0..reps { for (i, (_, bits, ad)) in ads.iter().enumerate() {
+                                let psi = row[i].1;
+                                let mut g = || { std::hint::black_box(ad.knn(&ix, q, 10, vis, psi, plan)); (0.0, 0, 0, "") };
+                                let e = call(*bits | extra, &mut g).1;
+                                row[i].6.push(e);
+                            } }
+                        }
+                        let setting = if path == "oneprice" { op_off[j] } else { knn_psi[j] };
+                        for (arm, psi, qual, sc, rd, route, t) in row {
+                            writeln!(f, "{path},{qi},{},{vn},{setting}@{psi:.4},{arm},{qual},{:.1},{sc},{rd},{route}", if qi < nq / 2 { "image" } else { "text" }, if t.is_empty() { f64::NAN } else { med(t) }).unwrap();
+                        }
+                    }
+                }
+                f.flush().unwrap();
+                eprintln!("{vn}: {path} done");
+            }
+        }
+    });
 }

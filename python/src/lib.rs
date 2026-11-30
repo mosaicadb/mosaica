@@ -1,5 +1,6 @@
-//! Python bindings over the fast-scan index for ANN-Benchmarks, VIBE and `bench`: open a directory written by
-//! `crates/liminal/tools/fit.py` and answer k-NN queries (exact or approximate) and threshold queries one at a time, on one thread.
+//! Python bindings over the fast-scan index for ANN-Benchmarks, VIBE and `bench`: make an index from a vectors file
+//! (`Index.create`, `v2::create`), or open a directory written by `crates/liminal/tools/fit.py` (`Index`), and answer
+//! k-NN queries (exact or approximate) and threshold queries one at a time, on one thread.
 use numpy::{PyArray1, PyReadonlyArray1, PyReadonlyArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -8,7 +9,7 @@ use liminal::index::Params;
 use std::sync::atomic::Ordering::Relaxed;
 use liminal::v2::adaptive::{measured_constants, Adaptive, AdaptiveInfo, PSI};
 use liminal::v2::q::{disk_constants, knn2, knn2_fast, prep2, query_ok, threshold2, threshold_ok, to_bitmap2, Approx, KnnOut2, Opts2, Plan, PlanMode, Vis2};
-use liminal::v2::{disk, open, saved_options, Anchors, BuildOptions, Full2, Index2, OpenOptions};
+use liminal::v2::{open, saved_options, Anchors, BuildOptions, Index2, OpenOptions, PerCluster, StoredPart};
 
 #[pyclass(module = "pyliminal")]
 struct Index {
@@ -76,9 +77,11 @@ fn info_dict<'py>(py: Python<'py>, i: &AdaptiveInfo) -> PyResult<Bound<'py, pyo3
 
 #[pymethods]
 impl Index {
-    /// Open the index saved in the fitted directory `dir` (from `crates/liminal/tools/fit.py`) when it was built with these options
-    /// (`v2::saved_options`) and is not stale (`v2::open`, which maps it and encodes nothing); else encode the fit and
-    /// save the index there (`v2::rebuild`). Queries run on one thread, pinned to `core` when given. The approximate
+    /// Open the index saved in the index directory `dir` (made by `Index.create`, or a fit from
+    /// `crates/liminal/tools/fit.py`) when it was built with these options (`v2::saved_options`) and is not stale
+    /// (`v2::open`, which maps it and encodes nothing); else encode the fit and save the index there (`v2::rebuild`:
+    /// from the fit's vectors, or, where `create` removed the partition, from the saved index's own `vectors.bin`,
+    /// which the new index links). Queries run on one thread, pinned to `core` when given. The approximate
     /// queries' cost model is read from the index directory's cache, or timed there on that core (a few seconds, once
     /// per machine, library and index: `adaptive::measured_constants`).
     /// `plan`: "auto" (the planner, pricing each path by `prices`; on disk with its reads priced, by the disk constants), "index" (every
@@ -87,7 +90,10 @@ impl Index {
     /// (`BuildOptions::default()`, two levels at 16 and 32 B); [] (empty): the fit's six levels (4 / 8 / 12 / 16 / 24 /
     /// 32 B), the bindings' default before the benchmarks moved to the library's.
     /// One directory holds one index (`dir/encoded`): two `Index(dir)` with different `dlv` replace each other's saved
-    /// index, each rebuilding it; give each variant a directory of its own (`cp -al` of the fit).
+    /// index, each rebuilding it; give each variant a directory of its own (`cp -al` of the index directory: a
+    /// rebuild there writes new files; where `create` removed the partition it also links the vectors rather than copy
+    /// them, and otherwise writes its own). Indexes sharing one `vectors.bin` (by such links) share its page cache: in
+    /// disk mode one index's eviction (`evict_full`) and locking (`hold=["vectors"]`) act on the other's vectors too.
     /// `ddec`: the deterministic levels that decide in threshold queries, as a bit mask (None: all).
     /// `no_table`: build no support table (`BuildOptions::no_table`: every cluster cut from its centre's bound alone).
     /// `anchors`: the support table's anchors from this many k-means centres of the centre directions, written into the
@@ -95,66 +101,63 @@ impl Index {
     /// up to `KK_MAX` clusters, else the library's default 1,024). Both are build inputs, so give each variant a
     /// directory of its own.
     ///
-    /// Disk mode, for runs under a memory cap (as `crates/liminal-cli/src/run2.rs` `--full-file` and its options): `full_file` writes
-    /// the full vectors to a new file there (`Rows::to_file`: never inside a saved index's `encoded-*` directory, never
-    /// over the fit's vectors or a file this process maps) and maps it with `advice` (normal, random, sequential),
-    /// evicted from the page cache. `read` "uring" reads the rows the index path leaves with pread through io_uring (and
-    /// the planner prices those reads: its disk constants are read from the index directory's cache or timed once,
-    /// `disk_constants`), "mmap" through the mapping (not priced). `willneed` asks the kernel to start reading a batch's
-    /// pages before it is decided; `direct_min` (bytes; None: never) reads extents at least that large with O_DIRECT;
-    /// `dontcache_min` (bytes; None: never) reads extents from that size up to `direct_min` with RWF_DONTCACHE.
-    /// `priced` overrides whether the planner prices the reads. Without `full_file` an opened index reads its vectors
-    /// through the saved index's own mapping (normal advice, not priced).
+    /// Disk mode (`disk`), for runs under a memory cap (as `crates/liminal-cli/src/run2.rs` `--full-file` and its
+    /// options, but on the saved index's own `vectors.bin`, so no other copy is written): the vectors' mapping is
+    /// advised with `advice` (normal, random, sequential) and their pages evicted from the page cache. `read` "uring"
+    /// reads the rows the index path leaves with pread through io_uring (and the planner prices those reads: its disk
+    /// constants are read from the index directory's cache or timed once, `disk_constants`), "mmap" through the
+    /// mapping (not priced). `willneed` asks the kernel to start reading a batch's pages before it is decided;
+    /// `direct_min` (bytes; None: never) reads extents at least that large with O_DIRECT; `dontcache_min` (bytes; None:
+    /// never) reads extents from that size up to `direct_min` with RWF_DONTCACHE. `priced` overrides whether the
+    /// planner prices the reads. Without `disk` an opened index reads its vectors through its mapping (normal advice,
+    /// not priced).
     /// `rebuild`: when False, an index that is missing, saved with other options or stale (another fit or another build of
     /// the library) is an error instead of being re-encoded in place (the benchmark harness opens shared indexes so).
+    /// `hold`: the parts held in memory, read in and locked (`OpenOptions::hold`, `v2::StoredPart`): any of "keys" (the
+    /// 16-bit keys and the norm keys), "maps" (the row-to-entity and entity-to-row maps), "det" (the deterministic levels), "rand" (the
+    /// randomised levels), "vectors" (the stored vectors) and "clusters" (the support table's bounds and the order
+    /// state); the others stay mapped. A lock the limit refuses (RLIMIT_MEMLOCK) is an error. Nothing a query reads
+    /// changes; `part_bytes` gives each part's bytes.
     /// `prices`: the exact planner's prices in memory, "measured" (the default: the constants above, read from the
     /// index directory's cache or timed there; the fixed ones, `adaptive::FIXED`, only when they could be neither read
     /// nor timed, which is logged) or "fixed" (`adaptive::FIXED`).
     #[new]
-    #[pyo3(signature = (dir, core=None, plan="auto", dlv=None, ddec=None, full_file=None, advice="random",
+    #[pyo3(signature = (dir, core=None, plan="auto", dlv=None, ddec=None, disk=false, advice="random",
                         read="uring", willneed=true, direct_min=Some(8192), dontcache_min=None, priced=None, prices="measured",
-                        rebuild=true, no_table=false, anchors=None))]
+                        rebuild=true, hold=None, no_table=false, anchors=None))]
     #[allow(clippy::too_many_arguments)]
     fn new(py: Python<'_>, dir: String, core: Option<usize>, plan: &str, dlv: Option<Vec<usize>>, ddec: Option<u32>,
-           full_file: Option<String>, advice: &str, read: &str, willneed: bool, direct_min: Option<usize>, dontcache_min: Option<usize>,
-           priced: Option<bool>, prices: &str, rebuild: bool, no_table: bool, anchors: Option<usize>) -> PyResult<Index> {
-        if prices != "fixed" && prices != "measured" {
-            return Err(PyValueError::new_err(format!("prices is measured or fixed, not {prices:?}")));
-        }
+           disk: bool, advice: &str, read: &str, willneed: bool, direct_min: Option<usize>, dontcache_min: Option<usize>,
+           priced: Option<bool>, prices: &str, rebuild: bool, hold: Option<Vec<String>>, no_table: bool, anchors: Option<usize>) -> PyResult<Index> {
         if read != "uring" && read != "mmap" {
             return Err(PyValueError::new_err(format!("read is uring or mmap, not {read:?}")));
         }
-        let mode = match plan {
-            "auto" => PlanMode::Auto,
-            "index" => PlanMode::Index,
-            "flat" => PlanMode::Flat,
-            "scan" => PlanMode::Scan,
-            _ => return Err(PyValueError::new_err(format!("plan is auto, index, flat or scan, not {plan:?}"))),
-        };
+        let mode = plan_mode(plan, prices)?;
+        let hold: Vec<StoredPart> = hold.unwrap_or_default().iter().map(|s| StoredPart::parse(s)).collect::<Result<_, _>>().map_err(PyValueError::new_err)?;
         py.detach(|| {
-            let dlv = match dlv {
-                None => BuildOptions::default().dlv,
-                Some(v) if v.is_empty() => None,
-                v => v,
-            };
             let anchors = anchors.filter(|_| !std::path::Path::new(&format!("{dir}/anchors.npy")).exists())
                 .map(|image| Anchors { image, ..Anchors::default() });
-            let o = BuildOptions { dlv, no_table, anchors, ..BuildOptions::default() };
+            let o = BuildOptions { dlv: dlv_option(dlv), no_table, anchors, ..BuildOptions::default() };
             let mut log = |s: String| eprintln!("{s}");
             let same = saved_options(&dir).is_ok_and(|s| s.encoding_json() == o.encoding_json());
-            let (p, mut ix) = match same.then(|| open(&dir, &OpenOptions::default(), &mut log)) {
+            let (p, ix) = match same.then(|| open(&dir, &OpenOptions::default(), &mut log)) {
                 Some(Ok(x)) => x,
                 Some(Err(e)) if !rebuild => return Err(PyValueError::new_err(format!("rebuild=False and the index cannot be opened as saved: {e}"))),
                 None if !rebuild => return Err(PyValueError::new_err(format!("rebuild=False and no index with these options is saved in {dir}"))),
-                _ => liminal::v2::rebuild(&dir, &o, &mut log).map_err(PyValueError::new_err)?,
+                // a failed rebuild reports why the open failed too (a stale index, say), not only its own reason
+                Some(Err(e)) => liminal::v2::rebuild(&dir, &o, &mut log).map_err(|r| PyValueError::new_err(format!("the index saved in {dir} cannot be opened ({e}), and rebuilding it failed: {r}")))?,
+                None => liminal::v2::rebuild(&dir, &o, &mut log).map_err(PyValueError::new_err)?,
             };
+            // after the open (OpenOptions::hold's step), so that a refused lock is raised, never taken for an index
+            // that needs a rebuild
+            ix.hold(&hold).map_err(PyValueError::new_err)?;
             let mut plan = Plan { mode, ddec, ..Plan::default() };
             plan.check(&ix).map_err(PyValueError::new_err)?;
-            if let Some(ff) = &full_file {
-                let Full2::Real { rows } = &mut ix.full else { return Err(PyValueError::new_err("full_file needs stored vectors")) };
-                let rows = std::sync::Arc::get_mut(rows).ok_or_else(|| PyValueError::new_err("the full vectors are shared; cannot move them to a file"))?;
-                rows.to_file(ff, advice, &p.vector_files().iter().map(|s| s.as_str()).collect::<Vec<_>>()).map_err(PyValueError::new_err)?;
-                let pol = rows.policy().ok_or_else(|| PyValueError::new_err("the full vectors were not mapped from the file"))?;
+            if disk {
+                let rows = ix.own_rows().ok_or_else(|| PyValueError::new_err("disk mode needs the index's own stored vectors"))?;
+                let pol = rows.policy().ok_or_else(|| PyValueError::new_err("disk mode needs the vectors on file, not in memory"))?;
+                rows.advise(advice).map_err(PyValueError::new_err)?;
+                rows.evict();
                 pol.willneed.store(willneed, Relaxed);
                 pol.uring.store(read == "uring", Relaxed);
                 pol.priced.store(priced.unwrap_or(read == "uring"), Relaxed);
@@ -164,24 +167,58 @@ impl Index {
                     plan = disk_constants(&ix, plan, &dir, &mut log);
                 }
             }
-            let approx = Approx::spread(&ix);
-            let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().map_err(|e| PyValueError::new_err(e.to_string()))?;
-            if let Some(cpu) = core {
-                pool.install(|| liminal::util::pin(cpu));
-            }
-            let measured = pool.install(|| measured_constants(&ix, &dir, &mut log));
-            if prices == "measured" {
-                match &measured {
-                    Ok(m) => plan.cost = Some(*m),
-                    Err(e) => log(format!("[plan] the exact planner prices with the fixed constants: no measured ones ({e})")),
-                }
-            }
-            let mut adaptive = measured.and_then(|m| Adaptive::new(&ix, m));
-            // the index's stored one-price calibration ("default"), which turns the stop on where it is usable
-            if let Ok(ad) = adaptive.as_mut() {
-                ad.cal = load_cal(&dir, "default").map_err(|e| log(format!("[oneprice] {e}"))).ok().flatten();
-            }
-            Ok(Index { _p: p, ix, plan, approx, vis: None, pool, adaptive, dir: dir.clone() })
+            Index::ready(p, ix, plan, dir, core, prices, &mut log)
+        })
+    }
+
+    /// Make the index directory `dir` (missing or empty) from the vectors in `vectors` (an N x d .npy of float16, 32
+    /// or 64; row i is entity i) and open it (`v2::create`: the partition, the fit and the encoding, all in Rust;
+    /// `Index(dir)` opens it again). The build options: `per_cluster` (items per cluster on average, or "by-n", the
+    /// default: max(1000, isqrt(N))), `groups` ("by-n", the default, "by-n-v1", "by-k8" or a number), `basis` ("dual",
+    /// the default, or "pca"), `query_sample` (a .npy of queries that shape the dual basis with the corpus) and
+    /// `query_weight` (their weight, 0 to 0.5; 0.5 by default), the partition's `cells` and `cross` (1 and 1: one
+    /// k-means over a sample of the whole set), `anchors` (the support table's anchors from the centre directions;
+    /// None: the library's default, 1,024) and `dlv` as for `Index`. Once the index is saved the partition is removed,
+    /// unless `keep_partition`, so the index's `vectors.bin` is the only copy of the vectors; a later rebuild (a stale
+    /// index, or `Index(dir, dlv=...)` with other levels) reads the rows from it and links it into the new index. The build runs on `threads` threads (None: every core
+    /// this process may use). `core`, `plan`, `ddec` and `prices` are the open's, as for `Index`.
+    #[staticmethod]
+    #[pyo3(signature = (vectors, dir, threads=None, core=None, plan="auto", dlv=None, ddec=None, prices="measured", per_cluster=None,
+                        groups=None, basis="dual", query_sample=None, query_weight=None, cells=None, cross=None, anchors=None,
+                        keep_partition=false))]
+    #[allow(clippy::too_many_arguments)]
+    fn create(py: Python<'_>, vectors: String, dir: String, threads: Option<usize>, core: Option<usize>, plan: &str, dlv: Option<Vec<usize>>,
+              ddec: Option<u32>, prices: &str, per_cluster: Option<Bound<'_, PyAny>>, groups: Option<Bound<'_, PyAny>>, basis: &str,
+              query_sample: Option<String>, query_weight: Option<f64>, cells: Option<usize>, cross: Option<usize>, anchors: Option<usize>,
+              keep_partition: bool) -> PyResult<Index> {
+        let mode = plan_mode(plan, prices)?;
+        let d = BuildOptions::default();
+        let o = BuildOptions {
+            per_cluster: match per_cluster {
+                Some(x) => PerCluster::parse(&x.str()?.to_string()).map_err(PyValueError::new_err)?,
+                None => d.per_cluster,
+            },
+            groups: match groups {
+                Some(x) => liminal::fit::Groups::parse(&x.str()?.to_string()).map_err(PyValueError::new_err)?,
+                None => d.groups,
+            },
+            basis: basis.to_string(),
+            query_sample,
+            query_weight: query_weight.unwrap_or(d.query_weight),
+            cells: cells.unwrap_or(d.cells),
+            cross: cross.unwrap_or(d.cross),
+            anchors: anchors.map(|image| Anchors { image, ..Anchors::default() }),
+            keep_partition,
+            dlv: dlv_option(dlv),
+            ..d
+        };
+        py.detach(|| {
+            let mut log = |s: String| eprintln!("{s}");
+            let build = rayon::ThreadPoolBuilder::new().num_threads(threads.unwrap_or(0)).build().map_err(|e| PyValueError::new_err(e.to_string()))?;
+            let (p, ix) = build.install(|| liminal::v2::create(&vectors, &dir, &o, &mut log)).map_err(PyValueError::new_err)?;
+            let plan = Plan { mode, ddec, ..Plan::default() };
+            plan.check(&ix).map_err(PyValueError::new_err)?;
+            Index::ready(p, ix, plan, dir, core, prices, &mut log)
         })
     }
 
@@ -597,8 +634,8 @@ impl Index {
         Ok((cyc, hz))
     }
 
-    /// Drops the full vectors (when on file, from `full_file`) from this process's mappings and from the page cache;
-    /// the codes stay. Returns the bytes still resident afterwards.
+    /// Drops the full vectors (when on file) from this process's mappings and from the page cache; the codes stay.
+    /// Returns the bytes still resident afterwards.
     fn evict_full(&self) -> usize {
         match self.ix.own_rows() {
             Some(r) => {
@@ -607,6 +644,18 @@ impl Index {
             }
             None => 0,
         }
+    }
+
+    /// Each part of the saved index (`hold`'s names) as (bytes, held): its mapped files' bytes and whether they are
+    /// held in memory; and "heap", what the open holds on the heap whatever is held (an estimate,
+    /// `Index2::heap_bytes`), always held.
+    fn part_bytes<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+        let d = pyo3::types::PyDict::new(py);
+        for (part, bytes, held) in self.ix.part_bytes() {
+            d.set_item(part.name(), (bytes, held))?;
+        }
+        d.set_item("heap", (self.ix.heap_bytes(), true))?;
+        Ok(d)
     }
 
     /// Bytes of the full vectors resident in the page cache (0 when they are in memory, not on file).
@@ -625,13 +674,13 @@ impl Index {
     /// mapping (faults) are not counted here.
     #[staticmethod]
     fn io_counters() -> (u64, u64, u64) {
-        (disk::NREADS.load(Relaxed), disk::NBYTES.load(Relaxed), disk::WAIT_NS.load(Relaxed))
+        (liminal::v2::disk::NREADS.load(Relaxed), liminal::v2::disk::NBYTES.load(Relaxed), liminal::v2::disk::WAIT_NS.load(Relaxed))
     }
 
     /// Whether io_uring can be used here.
     #[staticmethod]
     fn uring_available() -> bool {
-        disk::uring_available()
+        liminal::v2::disk::uring_available()
     }
 
     /// Read-only export for offline studies (nothing on the query path changes): for the query `q`, every cluster's
@@ -674,6 +723,30 @@ impl Index {
 }
 
 impl Index {
+    /// The opened or built index made ready for queries: the one-thread pool (pinned to `core` when given), the
+    /// approximate queries' measured constants (read from the directory's cache or timed there), the exact planner's
+    /// prices (`prices`) and the stored one-price calibration.
+    fn ready(p: Params, ix: Index2, mut plan: Plan, dir: String, core: Option<usize>, prices: &str, log: &mut (dyn FnMut(String) + Send)) -> PyResult<Index> {
+        let approx = Approx::spread(&ix);
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().map_err(|e| PyValueError::new_err(e.to_string()))?;
+        if let Some(cpu) = core {
+            pool.install(|| liminal::util::pin(cpu));
+        }
+        let measured = pool.install(|| measured_constants(&ix, &dir, log));
+        if prices == "measured" {
+            match &measured {
+                Ok(m) => plan.cost = Some(*m),
+                Err(e) => log(format!("[plan] the exact planner prices with the fixed constants: no measured ones ({e})")),
+            }
+        }
+        let mut adaptive = measured.and_then(|m| Adaptive::new(&ix, m));
+        // the index's stored one-price calibration ("default"), which turns the stop on where it is usable
+        if let Ok(ad) = adaptive.as_mut() {
+            ad.cal = load_cal(&dir, "default").map_err(|e| log(format!("[oneprice] {e}"))).ok().flatten();
+        }
+        Ok(Index { _p: p, ix, plan, approx, vis: None, pool, adaptive, dir })
+    }
+
     /// The approximate queries' state, or why they cannot run.
     fn adaptive(&self) -> PyResult<&Adaptive> {
         self.adaptive.as_ref().map_err(|e| PyValueError::new_err(e.clone()))
@@ -733,6 +806,30 @@ fn cal_dict<'py>(py: Python<'py>, cal: &liminal::v2::oneprice::Calibration, name
     Ok(d)
 }
 
+/// The plan mode named `plan`, after checking `prices`.
+fn plan_mode(plan: &str, prices: &str) -> PyResult<PlanMode> {
+    if prices != "fixed" && prices != "measured" {
+        return Err(PyValueError::new_err(format!("prices is measured or fixed, not {prices:?}")));
+    }
+    match plan {
+        "auto" => Ok(PlanMode::Auto),
+        "index" => Ok(PlanMode::Index),
+        "flat" => Ok(PlanMode::Flat),
+        "scan" => Ok(PlanMode::Scan),
+        _ => Err(PyValueError::new_err(format!("plan is auto, index, flat or scan, not {plan:?}"))),
+    }
+}
+
+/// The deterministic levels as the bindings take them: None the library's default (`BuildOptions::default()`), []
+/// the fit's six levels.
+fn dlv_option(dlv: Option<Vec<usize>>) -> Option<Vec<usize>> {
+    match dlv {
+        None => BuildOptions::default().dlv,
+        Some(v) if v.is_empty() => None,
+        v => v,
+    }
+}
+
 fn ids<'py>(py: Python<'py>, ents: &[(f64, u32)], k: usize) -> Bound<'py, PyArray1<i64>> {
     let mut v = vec![-1i64; k];
     for (o, &(_, e)) in v.iter_mut().zip(ents) {
@@ -741,7 +838,9 @@ fn ids<'py>(py: Python<'py>, ents: &[(f64, u32)], k: usize) -> Bound<'py, PyArra
     PyArray1::from_vec(py, v)
 }
 
-/// Sets the process-global runtime switch mask (`liminal::v2::opts`; 0, the default, is today's reader).
+/// Sets the process-global runtime switch mask (`liminal::v2::opts`; 0, the default, is today's reader). The cheap
+/// opening (4, `opts::CHEAP_OPEN`) needs the switch set before the index is opened (or created): its per-row constants
+/// are made at the open only then, and an index opened without them opens its clusters as before whatever the mask.
 #[pyfunction]
 fn set_opts(mask: u64) {
     liminal::v2::opts::set(mask)

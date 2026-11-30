@@ -1,0 +1,22 @@
+
+running 1 test
+test v2::e2e::centre_code_profile ... [open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] opened /home/joe/code/vexact-data/suite/work/centre-own-codes/laion-9.65m/index/encoded in 1.587s: 9646707 rows, 3107 clusters; when built: code hash 506165cfd3979682, store hash 1fc2c469455ee833
+[repack] occupancy thresholds by level [0.31, 0.31, 0.2, 0.32, 0.33, 0.35] (timed in 0.0s)
+[open] 1.820s in all: fit read 0.170s, key 0.013s, index opened 1.593s, repack timed 0.044s; anon 319 MB
+[approx] measured constants dir_us=0.887 row_us_1=0.04962813133531607 row_us_4=0.06475709249010392 row_us_16=0.05438338837902565 row_us_64=0.04512293337339603 cl_us=3.6259482179718043 cut_row_us_1=0.01386270986497539 cut_row_us_4=0.037253813989808045 cut_row_us_16=0.07297781989176076 cut_row_us_64=0.10718432138808791 cut_us=2.13059375 grp_us=17.663 sig_us=0.75434375 rot_us=4.973 kcl_us=4.079977534352174 kcut_row_us_1=0.004291993476967134 kcut_row_us_4=0.008374875895745846 kcut_row_us_16=0.028419449444872843 kcut_row_us_64=0.027529564096471996 rcl_us=16.311671707353604 rrow_us=0.08448772254506802 prow_us_1=0.05363749940666588 prow_us_4=0.07952300689178483 prow_us_16=0.09849889190595848 prow_us_64=0.13420074703262036 pkcl_us=6.462334836725825 pkcut_row_us_1=0.004554106956298935 pkcut_row_us_4=0.009680380332886098 pkcut_row_us_16=0.03611164858664864 pkcut_row_us_64=0.10901137430496799 share=3.694560669456067 anc_us=456.291 seed_us=567.078 xcut_us=2.3080624999999997 xcl_us=3.202770295121244 xcut_row_us_1=0.009459778434076622 xcut_row_us_4=0.019829889164297388 xcut_row_us_16=0.10214307457882857 xcut_row_us_64=0.2903262793027833 crow_us=0.08509090909090908: read from /home/joe/code/vexact-data/suite/work/centre-own-codes/laion-9.65m/index/compute-constants.txt, in 0.0s
+K 3107 n 512 rows 9646707; stored code: Some((32, 128, 290))
+tsc 3808.6 MHz
+none stored: query 0 done
+none stored: query 25 done
+none stored: query 50 done
+none stored: query 75 done
+random-25 stored: query 0 done
+random-25 stored: query 25 done
+random-25 stored: query 50 done
+random-25 stored: query 75 done
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 183 filtered out; finished in 111.28s
+

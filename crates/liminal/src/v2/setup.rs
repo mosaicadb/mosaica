@@ -38,14 +38,15 @@ pub unsafe fn scale4(h: __m128i, l: __m128i, vsc: *const f64, out: *mut f64) {
 }
 
 /// What `qv_exact_t` and `qv_exact_vt` do first: check the sizes (n a multiple of 32, and at most 2,048, past which
-/// the i32 sums overflow) and request the basis's first `pf_offset` bytes; the basis's start and end and that offset.
+/// the i32 sums overflow; m rows, a multiple of 4) and request the basis's first `pf_offset` bytes; the basis's start
+/// and end and that offset.
 #[inline(always)]
-fn qv_lead(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &[f64]) -> (*const i8, *const i8, usize) {
-    assert!(n % 32 == 0 && v8t.len() >= n * n && vsc.len() >= n && qhi.len() >= n && qlo.len() >= n && out.len() >= n);
+fn qv_lead(v8t: &[i8], vsc: &[f64], n: usize, m: usize, qhi: &[i16], qlo: &[i16], out: &[f64]) -> (*const i8, *const i8, usize) {
+    assert!(n % 32 == 0 && m % 4 == 0 && v8t.len() >= m * n && vsc.len() >= m && qhi.len() >= n && qlo.len() >= n && out.len() >= m);
     assert!(n <= 2048, "the exact basis product sums in i32 and overflows past n = 2048; this index has n = {n}");
     let (base, pfo) = (v8t.as_ptr(), pf_offset(n));
-    prefetch_lines(base as *const u8, pfo.min(n * n));
-    (base, base.wrapping_add(n * n), pfo)
+    prefetch_lines(base as *const u8, pfo.min(m * n));
+    (base, base.wrapping_add(m * n), pfo)
 }
 
 /// V_q^T q exactly, as `qv_exact_r::<4, _>` gives it (the same integers and the same two f64 products per row): four
@@ -54,9 +55,16 @@ fn qv_lead(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &[f
 /// at a time (`sums4`, `scale4`).
 #[target_feature(enable = "avx2,fma")]
 pub unsafe fn qv_exact_t(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
-    let (base, end, pfo) = qv_lead(v8t, vsc, n, qhi, qlo, out);
+    qv_exact_tm(v8t, vsc, n, n, qhi, qlo, out)
+}
+
+/// `qv_exact_t` over the first m rows of the basis (m a multiple of 4): the products with m basis vectors (the
+/// centres' code's, `ccode`, has fewer than n).
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn qv_exact_tm(v8t: &[i8], vsc: &[f64], n: usize, m: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
+    let (base, end, pfo) = qv_lead(v8t, vsc, n, m, qhi, qlo, out);
     let mut c = 0;
-    while c < n {
+    while c < m {
         let rows = base.add(c * n);
         let pf = rows.wrapping_add(pfo);
         let mut ah = [_mm256_setzero_si256(); 4];
@@ -88,9 +96,16 @@ pub unsafe fn qv_exact_t(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[
 #[cfg(all(target_feature = "avx512f", target_feature = "avx512vnni"))]
 #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl,avx512vnni")]
 pub unsafe fn qv_exact_vt(v8t: &[i8], vsc: &[f64], n: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
-    let (base, end, pfo) = qv_lead(v8t, vsc, n, qhi, qlo, out);
+    qv_exact_vtm(v8t, vsc, n, n, qhi, qlo, out)
+}
+
+/// `qv_exact_vt` over the first m rows of the basis (m a multiple of 4).
+#[cfg(all(target_feature = "avx512f", target_feature = "avx512vnni"))]
+#[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vl,avx512vnni")]
+pub unsafe fn qv_exact_vtm(v8t: &[i8], vsc: &[f64], n: usize, m: usize, qhi: &[i16], qlo: &[i16], out: &mut [f64]) {
+    let (base, end, pfo) = qv_lead(v8t, vsc, n, m, qhi, qlo, out);
     let mut c = 0;
-    while c < n {
+    while c < m {
         let rows = base.add(c * n);
         let pf = rows.wrapping_add(pfo);
         let mut ah = [_mm512_setzero_si512(); 4];

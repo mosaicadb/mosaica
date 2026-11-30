@@ -1,19 +1,18 @@
-# The fast-scan index (crates/liminal/, through the bindings in python/) as an ANN-Benchmarks and VIBE algorithm. fit() runs
-# crates/liminal/tools/fit.py on the training vectors and builds the index; queries run one at a time on one thread.
-# LIMINAL_SRC is where the image keeps the sources (the workspace's crates/ and python/); LIMINAL_WORK is where fit() writes.
-# The build parameter `basis` (dual, the default, or pca) is fit.py's --basis; fit.py's own default is dual too, and the
-# measured index (design/system.md) uses dual. With dual on a dataset that supplies a sample of its
-# queries (VIBE's out-of-distribution datasets, through fit_ood), the sample also shapes the basis (--query-sample).
+# The fast-scan index (crates/liminal/, through the bindings in python/) as an ANN-Benchmarks and VIBE algorithm. fit() builds the
+# index with pyliminal.Index.create (v2::create: the partition, the fit and the encoding, all in Rust) from the training
+# vectors; queries run one at a time on one thread. LIMINAL_WORK is where fit() writes.
+# The build parameter `basis` (dual, the default, or pca) is the fit's basis; the measured index (design/system.md) uses
+# dual. With dual on a dataset that supplies a sample of its queries (VIBE's out-of-distribution datasets, through
+# fit_ood), the sample also shapes the basis (the query sample).
 # The build parameter `order` is accepted as corpus only (nothing is fitted on queries).
 # The build parameters `clusters` and `dlv` are research/levels-clusters' options (REPORT_BUILD.md, "the levels-clusters
-# defaults"): `clusters` 1000 (the default, 1,000 items per cluster) or by-n (fit.py --per-cluster by-n --groups by-n),
-# and `dlv` the deterministic levels' cumulative bytes: default (the library's, 16.32), fit (the fit's six) or e.g. "16.32".
-# fit() encodes the index and saves it in the work directory (v2::rebuild); the directory is removed at exit.
+# defaults"): `clusters` 1000 (the default, 1,000 items per cluster, groups by-k8) or by-n (the cluster size and groups
+# by N), and `dlv` the deterministic levels' cumulative bytes: default (the library's, 16.32), fit (the fit's six) or
+# e.g. "16.32".
+# fit() saves the index in the work directory; the directory is removed at exit.
 import atexit
 import os
 import shutil
-import subprocess
-import sys
 import tempfile
 
 import numpy as np
@@ -21,7 +20,6 @@ import pyliminal
 
 from ..base.module import BaseANN
 
-SRC = os.environ.get("LIMINAL_SRC", "/home/app/liminal")
 # The index's randomised levels need at least 50 dimensions; narrower vectors get zero columns, which keep every cosine.
 MIN_DIM = 64
 
@@ -67,23 +65,19 @@ class Liminal(BaseANN):
         work = tempfile.mkdtemp(prefix="liminal-", dir=os.environ.get("LIMINAL_WORK"))
         atexit.register(shutil.rmtree, work, ignore_errors=True)
         d = max(X.shape[1], MIN_DIM)
-        # fit.py stores the vectors zero-padded to a multiple of 32 dimensions, and the index takes queries that wide
-        self.qbuf = np.zeros(-(-d // 32) * 32, np.float32)
         train = os.path.join(work, "train.npy")
-        args = [sys.executable, os.path.join(SRC, "crates", "liminal", "tools", "fit.py"), train, os.path.join(work, "index"),
-                "--metric", "angular", "--basis", self.basis, "--per-cluster", self.clusters]
-        # the group rule named either way (fit.py's default is by-n since the levels-clusters decision)
-        args += ["--groups", "by-n" if self.clusters == "by-n" else "by-k8"]
         save_padded(train, X, d)
+        opts = dict(basis=self.basis, per_cluster=self.clusters, groups="by-n" if self.clusters == "by-n" else "by-k8", dlv=self.dlv)
         if sample is not None:
-            args += ["--query-sample", os.path.join(work, "sample.npy")]
-            save_padded(args[-1], sample, d)
-        subprocess.run(args, check=True)
+            opts["query_sample"] = os.path.join(work, "sample.npy")
+            save_padded(opts["query_sample"], sample, d)
+        # the approximate queries' cost model is timed here, at the open (once per machine and index), not in a query
+        self.index = pyliminal.Index.create(train, os.path.join(work, "index"), **opts)
         for f in ("train.npy", "sample.npy"):
             if os.path.exists(os.path.join(work, f)):
                 os.remove(os.path.join(work, f))
-        # the approximate queries' cost model is timed here, at the open (once per machine and index), not in a query
-        self.index = pyliminal.Index(os.path.join(work, "index"), dlv=self.dlv)
+        # the index takes queries zero-padded to its width (the vectors' dimension rounded up to a multiple of 32)
+        self.qbuf = np.zeros(self.index.dim, np.float32)
         self.sampled = sample is not None
 
     def q(self, v):

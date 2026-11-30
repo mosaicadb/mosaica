@@ -4,7 +4,7 @@
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::io::AsRawFd;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 /// The files this process maps (device and inode of each, from /proc/self/maps). On btrfs subvolumes and overlayfs the
 /// device /proc/self/maps shows can differ from the one stat reports for the same file, so a match may be missed
@@ -47,11 +47,24 @@ pub struct ReadPolicy {
     /// The planner prices the reads of these rows (io_us, io_gbps in the plan: from `q::disk_constants` or a plan
     /// file, else `Plan::default`'s placeholders). Unset, the rows count as in memory, resident or not.
     pub priced: AtomicBool,
+    /// Whether the file opened with O_DIRECT; where the file system refuses it, extents meant for O_DIRECT are read
+    /// as plain reads, and this says so.
+    pub o_direct: bool,
+    /// The reads of these rows through io_uring (`Reader`), shared by the readers of this file alone.
+    pub counts: std::sync::Arc<ReadCounts>,
 }
 impl Default for ReadPolicy {
     fn default() -> ReadPolicy {
-        ReadPolicy { uring: AtomicBool::new(false), willneed: AtomicBool::new(false), direct_min: AtomicUsize::new(usize::MAX), dontcache_min: AtomicUsize::new(usize::MAX), qd: AtomicUsize::new(64), priced: AtomicBool::new(false) }
+        ReadPolicy { uring: AtomicBool::new(false), willneed: AtomicBool::new(false), direct_min: AtomicUsize::new(usize::MAX), dontcache_min: AtomicUsize::new(usize::MAX), qd: AtomicUsize::new(64), priced: AtomicBool::new(false), o_direct: false, counts: Default::default() }
     }
+}
+
+/// Reads of one file's rows through io_uring: extents read, and of them those meant for O_DIRECT (`direct_min`), which
+/// are plain reads where the file system refused O_DIRECT (`ReadPolicy::o_direct` false).
+#[derive(Default)]
+pub struct ReadCounts {
+    pub reads: AtomicU64,
+    pub direct: AtomicU64,
 }
 
 /// The stored f16 vectors in index row order: in memory (the build's copy) or a mapped file.
@@ -59,7 +72,38 @@ pub enum Rows {
     Mem(super::F16Rows),
     // rfd: read with pread, no readahead; dfd: the same file opened with O_DIRECT (plainly where the file system does
     // not support it)
-    Map { map: memmap2::Mmap, file: std::fs::File, rfd: std::fs::File, dfd: std::fs::File, policy: ReadPolicy },
+    Map { map: memmap2::Mmap, file: std::fs::File, rfd: std::fs::File, dfd: std::fs::File, policy: ReadPolicy, held: AtomicBool },
+}
+
+impl super::store::Hold for Rows {
+    /// Rows on file are locked where they are mapped (mlock reads their pages in first; `evict` then leaves them);
+    /// rows in memory (an index built without saving) are refused: only a saved index's file is held.
+    fn hold(&self, what: &str) -> Result<(), String> {
+        match self {
+            Rows::Map { map, held, .. } => {
+                if !held.load(Ordering::Relaxed) {
+                    super::store::lock(map.as_ptr(), map.len(), what)?;
+                    held.store(true, Ordering::Relaxed);
+                }
+                Ok(())
+            }
+            Rows::Mem(v) if v.is_empty() => Ok(()),
+            Rows::Mem(_) => Err(format!("{what} are on the heap (an index built in memory); only a saved index's files are held")),
+        }
+    }
+    fn held(&self) -> bool {
+        match self {
+            Rows::Map { held, .. } => held.load(Ordering::Relaxed),
+            Rows::Mem(v) => v.is_empty(),
+        }
+    }
+    /// The file's bytes (an empty file's placeholder page is not counted).
+    fn bytes(&self) -> usize {
+        match self {
+            Rows::Map { file, .. } => file.metadata().map_or(0, |m| m.len() as usize),
+            Rows::Mem(v) => v.len() * 2,
+        }
+    }
 }
 
 impl Default for Rows {
@@ -155,30 +199,40 @@ impl Rows {
         if flen < 2 * len {
             return Err(format!("{path} holds {flen} bytes, fewer than the {} of its rows", 2 * len));
         }
-        let a = match advice {
-            "normal" => libc::MADV_NORMAL,
-            "random" => libc::MADV_RANDOM,
-            "sequential" => libc::MADV_SEQUENTIAL,
-            _ => return Err(format!("--full-advice is normal, random or sequential, not {advice}")),
-        };
         // an empty file cannot be mapped; map a page of zeros in its place
         let map = if flen == 0 {
             memmap2::MmapOptions::new().len(4096).map_anon().and_then(|m| m.make_read_only())
         } else {
             unsafe { memmap2::Mmap::map(&file) }
         }.map_err(|e| format!("cannot map {path}: {e}"))?;
-        unsafe {
-            if libc::madvise(map.as_ptr() as *mut libc::c_void, map.len(), a) != 0 {
-                return Err(format!("cannot advise the mapping of {path}: {}", std::io::Error::last_os_error()));
-            }
-        }
         let same = format!("/proc/self/fd/{}", file.as_raw_fd());
         let rfd = std::fs::File::open(&same).map_err(|e| format!("cannot open {path} again: {e}"))?;
         unsafe {
             libc::posix_fadvise(rfd.as_raw_fd(), 0, 0, libc::POSIX_FADV_RANDOM);
         }
-        let dfd = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_DIRECT).open(&same).or_else(|_| std::fs::File::open(&same)).map_err(|e| format!("cannot open {path} again: {e}"))?;
-        Ok(Rows::Map { map, file, rfd, dfd, policy: ReadPolicy::default() })
+        // plainly where the file system refuses O_DIRECT (`ReadPolicy::o_direct` says which)
+        let direct = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_DIRECT).open(&same);
+        let o_direct = direct.is_ok();
+        let dfd = direct.or_else(|_| std::fs::File::open(&same)).map_err(|e| format!("cannot open {path} again: {e}"))?;
+        let rows = Rows::Map { map, file, rfd, dfd, policy: ReadPolicy { o_direct, ..ReadPolicy::default() }, held: AtomicBool::new(false) };
+        rows.advise(advice).map_err(|e| format!("{path}: {e}"))?;
+        Ok(rows)
+    }
+
+    /// Advises the mapping of rows on file with `advice` (normal, random or sequential); nothing for rows in memory.
+    pub fn advise(&self, advice: &str) -> Result<(), String> {
+        let a = match advice {
+            "normal" => libc::MADV_NORMAL,
+            "random" => libc::MADV_RANDOM,
+            "sequential" => libc::MADV_SEQUENTIAL,
+            _ => return Err(format!("the advice is normal, random or sequential, not {advice}")),
+        };
+        if let Rows::Map { map, .. } = self {
+            if unsafe { libc::madvise(map.as_ptr() as *mut libc::c_void, map.len(), a) } != 0 {
+                return Err(format!("cannot advise the mapping: {}", std::io::Error::last_os_error()));
+            }
+        }
+        Ok(())
     }
 
     /// The first `len` f16 values of the rows as bytes.
@@ -361,6 +415,8 @@ const RWF_DONTCACHE: i32 = 0x80;
 const RING: u32 = 256;
 /// Longest single read; a longer extent is split so that its pieces are read in parallel.
 const PIECE: usize = 256 << 10;
+/// The bits of a read's io_uring tag that name its extent in its batch; the rest name the batch (`Reader::pump`).
+const EXT_BITS: u32 = 24;
 /// Bytes of read buffers a `Reader` holds before it waits for the oldest batch, and bytes of free buffers it keeps for
 /// reuse (in power-of-two sizes, so that they fit later batches). Buffers are anonymous mappings, so that a freed one
 /// goes back to the system rather than to the heap: under a cap, memory the heap keeps is memory the page cache loses.
@@ -425,6 +481,7 @@ pub struct Reader<T> {
     free: Vec<memmap2::MmapMut>,
     pub reads: u64,
     pub bytes: u64,
+    counts: std::sync::Arc<ReadCounts>,
 }
 
 impl<T> Reader<T> {
@@ -441,7 +498,7 @@ impl<T> Reader<T> {
             Some(x) => x,
             None => (io_uring::IoUring::new(RING).ok()?, Vec::new()),
         };
-        Some(Reader { ring: std::mem::ManuallyDrop::new(ring), fd: rfd.as_raw_fd(), dfd: dfd.as_raw_fd(), dmin: policy.direct_min.load(Ordering::Relaxed), dcmin: policy.dontcache_min.load(Ordering::Relaxed), rb: 2 * n, gap, q: Default::default(), seq0: 0, next: (0, 0), retry: Vec::new(), inflight: 0, qd: policy.qd.load(Ordering::Relaxed).clamp(1, RING as usize / 2), held: 0, free, reads: 0, bytes: 0 })
+        Some(Reader { ring: std::mem::ManuallyDrop::new(ring), fd: rfd.as_raw_fd(), dfd: dfd.as_raw_fd(), dmin: policy.direct_min.load(Ordering::Relaxed), dcmin: policy.dontcache_min.load(Ordering::Relaxed), rb: 2 * n, gap, q: Default::default(), seq0: 0, next: (0, 0), retry: Vec::new(), inflight: 0, qd: policy.qd.load(Ordering::Relaxed).clamp(1, RING as usize / 2), held: 0, free, reads: 0, bytes: 0, counts: policy.counts.clone() })
     }
 
     /// Whether the caller should take a batch before pushing another: reads are waiting for a free slot, or the
@@ -485,6 +542,13 @@ impl<T> Reader<T> {
             ext.push((a, (e - a) as u32, tot as u32, 0u32, via));
             tot += (e - a) as usize;
         }
+        // a batch's offsets in its buffer are u32, and each read's tag holds its extent in EXT_BITS bits (`pump`,
+        // `reap`): past either, rows would be read into the wrong place or credited to the wrong extent, so such a
+        // batch is refused (two compares a batch). Far past any cluster's rows at 1B: 4 GiB is 2.8M rows at 768
+        // dimensions, and 2^24 reads need as many rows.
+        assert!(tot <= u32::MAX as usize && ext.len() < 1 << EXT_BITS,
+                "a read batch of {} rows needs {tot} bytes in {} reads, past the reader's 4 GiB buffer or 2^{EXT_BITS} reads; read fewer rows a batch",
+                rows.len(), ext.len());
         for k in 0..rows.len() {
             let x = &ext[rx[k] as usize];
             let s = rows[k] as u64 * rb;
@@ -501,6 +565,8 @@ impl<T> Reader<T> {
         self.reads += ext.len() as u64;
         self.bytes += tot as u64;
         NREADS.fetch_add(ext.len() as u64, Ordering::Relaxed);
+        self.counts.reads.fetch_add(ext.len() as u64, Ordering::Relaxed);
+        self.counts.direct.fetch_add(ext.iter().filter(|x| x.4 == Via::Direct).count() as u64, Ordering::Relaxed);
         NBYTES.fetch_add(tot as u64, Ordering::Relaxed);
         let left = ext.len();
         self.q.push_back(Batch { tag, rows, at, buf, ext, left });
@@ -532,7 +598,7 @@ impl<T> Reader<T> {
                 .offset(off + done as u64)
                 .rw_flags(if via == Via::DontCache { RWF_DONTCACHE } else { 0 })
                 .build()
-                .user_data(seq << 24 | i as u64);
+                .user_data(seq << EXT_BITS | i as u64);
             unsafe { self.ring.submission().push(&e) }.expect("the ring holds twice qd entries");
             self.inflight += 1;
             n += 1;
@@ -548,7 +614,7 @@ impl<T> Reader<T> {
         let done: Vec<(u64, i32)> = self.ring.completion().map(|c| (c.user_data(), c.result())).collect();
         for (ud, res) in done {
             self.inflight -= 1;
-            let (seq, i) = (ud >> 24, (ud & 0xFF_FFFF) as usize);
+            let (seq, i) = (ud >> EXT_BITS, (ud & ((1 << EXT_BITS) - 1)) as usize);
             let b = &mut self.q[(seq - self.seq0) as usize];
             assert!(res > 0, "read of the full-vector file failed: {}", if res < 0 { std::io::Error::from_raw_os_error(-res).to_string() } else { "end of file".into() });
             b.ext[i].3 += res as u32;

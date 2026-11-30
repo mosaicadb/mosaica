@@ -67,12 +67,21 @@ def runsys_cmd(a, ds, s, types, extra=()):
     return cmd
 
 
+def is_fraction(cap):
+    """A cap given as a fraction of N x d x 4 bytes (0.25), not as an absolute size (2.5GiB)."""
+    try:
+        float(cap)
+        return True
+    except ValueError:
+        return False
+
+
 def run_caps(a, suite, ds, types):
     """The memory-cap axis on one dataset: a build, then one capped process per cap, for each system."""
     import shutil
     import capmem
     from common import results_dir, work_dir
-    from runsys import STATUS_COLS, merge_csv
+    from runsys import STATUS_COLS, cap_label, merge_csv
     c = suite.get("caps")
     if not c or ds not in c["datasets"]:
         log(f"{ds}: not on the {a.suite} suite's cap axis")
@@ -92,26 +101,34 @@ def run_caps(a, suite, ds, types):
     env = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
     from systems import REGISTRY
     for s in names:
-        if REGISTRY[s].disk:
-            log(f"{ds}: {s}: build for the cap axis")
-            r = subprocess.run(runsys_cmd(a, ds, s, types, ["--cap", "build"]), env=env)
-            if r.returncode:
-                log(f"{ds}: {s}: build failed ({r.returncode})")
-                continue
+        built = False  # the budget of the build in the work directory (None: the system's defaults)
         for f in ["uncapped"] + fracs:
+            # an absolute cap is a memory tier's budget: a system that sizes itself to one (budgeted) is built for it
+            # (a kept graph is reused, its codes resized) and opened with it; fractions and uncapped use the defaults
+            budget = f if REGISTRY[s].budgeted and f != "uncapped" and not is_fraction(f) else None
+            extra = ["--budget", budget] if budget else []
+            if REGISTRY[s].disk and (built is False or built != budget):
+                log(f"{ds}: {s}: build for the cap axis" + (f" (budget {budget})" if budget else ""))
+                r = subprocess.run(runsys_cmd(a, ds, s, types, ["--cap", "build"] + extra), env=env)
+                if r.returncode:
+                    log(f"{ds}: {s}: build failed ({r.returncode})")
+                    continue
+                built = budget
             busy = busy_cores()
             if busy > 0.5:
                 log(f"warning: {busy:.1f} cores busy before running {s} capped: is something else running?")
             log(f"{ds}: {s}: cap {f}")
-            r = subprocess.run(wrap + runsys_cmd(a, ds, s, types, ["--cap", f]), env=env)
+            r = subprocess.run(wrap + runsys_cmd(a, ds, s, types, ["--cap", f] + extra), env=env)
             capmem.cleanup_stale()
             if r.returncode in (-9, 137):
-                label = "uncapped" if f == "uncapped" else f"{float(f) * 100:g}"
+                label = cap_label(f)
                 merge_csv(os.path.join(results_dir(a.suite, ds), "caps", "status.csv"), STATUS_COLS,
                           [dict(system=s, cap=label, cap_bytes="", status="does not fit",
                                 detail="killed (SIGKILL: the OOM killer) while running under the cap")],
                           lambda row: row["system"] == s and row["cap"] == label)
                 log(f"{ds}: {s}: killed under cap {f}")
+            elif r.returncode == 3:
+                log(f"{ds}: {s}: does not fit under cap {f} (the OOM killer stopped a process of its group)")
             elif r.returncode:
                 log(f"{ds}: {s}: cap {f} failed ({r.returncode})")
         if not a.keep_work:
@@ -160,6 +177,8 @@ def run_one(a, suite, ds, s, types, setting=""):
                         detail=f"killed (SIGKILL: the OOM killer) under {cap}")],
                   lambda row: row["system"] == s and row.get("setting", "") == setting)
         log(f"{ds}: {s} {setting} does not fit: killed by the OOM killer")
+    elif rc == 3:  # runsys recorded it: the OOM killer stopped a process of its group (a server it drives)
+        log(f"{ds}: {s} {setting} does not fit: the OOM killer stopped a process of its group")
     elif rc:
         log(f"{ds}: {s} {setting} failed with exit code {rc}")
 
@@ -180,7 +199,8 @@ def main():
     ap.add_argument("--keep-work", action="store_true")
     ap.add_argument("--vibe", default="", help="a VIBE checkout (stage public)")
     ap.add_argument("--annb", default="", help="an ANN-Benchmarks checkout (stage public)")
-    ap.add_argument("--caps", default="", help="the cap fractions to run (stage cap; default the suite's)")
+    ap.add_argument("--caps", default="", help="the caps to run (stage cap; default the suite's): fractions of "
+                    "N x d x 4 bytes, or absolute sizes such as 2.5GiB")
     ap.add_argument("--download", default="", help="scale prep: where LAION's parts are downloaded, one at a time")
     P.add_args(ap)
     a = ap.parse_args()

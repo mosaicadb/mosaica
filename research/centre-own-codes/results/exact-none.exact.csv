@@ -1,0 +1,11 @@
+query,vis,arm,total_us,recall,same,cut_qm,cut_settled
+0,none,today,29138.2,1,true,2958,0
+0,none,code,28541.0,1,true,2958,0
+1,none,today,60539.7,1,true,2926,0
+1,none,code,49778.9,1,true,2926,0
+2,none,today,145765.1,1,true,2933,0
+2,none,code,148745.5,1,true,2933,0
+3,none,today,100748.7,1,true,2933,0
+3,none,code,100057.9,1,true,2933,0
+4,none,today,147854.3,1,true,2933,0
+4,none,code,144737.9,1,true,2933,0

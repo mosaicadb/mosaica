@@ -67,10 +67,13 @@ Both are plain dicts in `suites.py`; `params` there holds each system's build an
   queries alone, in `recall_qps_image.png` and `recall_qps_text.png`); at scale `scale.png` (time against N per filter, approximate k-NN
   at recall 0.9 and 0.95) and `scale_build.png` (build time, index size and peak memory against N).
 - `public.py`: the public suites' driver (below).
-- `capmem.py`: the optional memory cap (cgroup v1 and v2) and its evidence; `prep_scale.py`: the LAION scale suites'
-  prep; `machine.py`: the machine record a run keeps with its results.
-- `systems/`: one adapter per system (`base.py` has the interface). `install/`: builds of PDX-BOND, ACORN and DiskANN;
-  `native/`: the ACORN and DiskANN drivers, and the header that builds DiskANN against OpenBLAS. `bioclip/`: the
+- `capmem.py`: the optional memory cap (cgroup v1 and v2) and its evidence; `prep_scale.py`: the scale suites' prep
+  (its sources in `scale_sources.py`, its truth in `scale_truth.py`, its checks in `check_scale_prep.py`);
+  `machine.py`: the machine record a run keeps with its results.
+- `systems/`: one adapter per system (`base.py` has the interface). `install/`: builds of PDX-BOND, ACORN, DiskANN
+  and NemoANN, Qdrant's release binary, and `userdeps.sh` (the native builds' Ubuntu libraries unpacked without root,
+  for `DEPS=`); `native/`: the ACORN, DiskANN and NemoANN drivers, and the header that builds DiskANN against
+  OpenBLAS. `bioclip/`: the
   BioCLIP-2 fetch and prep. `adapters/`: LIMINAL as an algorithm in ANN-Benchmarks (`annb/`) and VIBE (`vibe/`).
 
 ## Running it
@@ -88,6 +91,9 @@ python3 -I bench/run.py quick --datasets yahoo-minilm-384-normalized --systems l
     --types exact,threshold --filters none,random-1
 python3 -I bench/run.py quick --stages public --vibe ~/vibe --annb ~/ann-benchmarks
 bash bench/install/diskann.sh ~/src/diskann  # then export DISKANN_BENCH=~/src/diskann/diskann_bench
+bash bench/install/nemoann.sh ~/src/nemoann  # then export NEMOANN_DIR=~/src/nemoann
+bash bench/install/qdrant.sh ~/src/qdrant    # then export QDRANT_BIN=~/src/qdrant/qdrant
+# (without root: bash bench/install/userdeps.sh ~/src/deps, then DEPS=~/src/deps before diskann.sh and nemoann.sh)
 python3 -I bench/run.py quick --stages prep,cap,report      # optional: the synthetic cap axis (see below)
 python3 -I bench/run.py scale-test                           # the scale path on 200k / 500k / 1M (2 GB download)
 python3 -I bench/run.py scale --download /big/disk/laion     # 10M / 40M / 100M (see the table below)
@@ -112,7 +118,9 @@ search call's own time, as in the earlier `threshold-db/ann.py`.
 Exactness: `check.py` compares every exact answer with the f64 truth. An item that differs is within the rounding
 allowance when |s - t| is at most what rounding the stored vectors and the query can move its similarity (f16 systems,
 i.e. liminal: 2^-11 on each; f32 systems: 2^-24 on each plus an f32 accumulation bound of n 2^-24 sum_i |q_i x_i|). The
-approximate runs report recall against the same truth (the k nearest visible items).
+approximate runs report recall against the same truth (the k nearest visible items). Every dumped answer, approximate
+ones included, is also checked against its visible set: `outside_visible` in `check.csv` counts returned ids outside
+it, and the report marks a cell with any as WRONG.
 
 ## The public suites (`--stages public`)
 
@@ -139,12 +147,22 @@ Add it to `datasets.py` (source `vibe` or `annb` take the public HDF5 files; ano
 ## Systems: versions and forms
 
 - **liminal**: the working tree's `crates/liminal/` through `python` (built with `-C target-cpu=native`), built as
-  `bench/adapters/annb/liminal/module.py` does: `crates/liminal/tools/fit.py --basis dual` (with `--query-sample` from the learn sample on
-  out-of-distribution sets), then `pyliminal.Index` (planner `auto`) with the library's default build: clusters and
-  groups by N, two deterministic levels at 16 and 32 bytes (the parameter `dlv`; `dlv=[]` builds the fit's six). Exact k-NN is `knn`, the threshold query the
+  `bench/adapters/annb/liminal/module.py` does: `pyliminal.Index.create` (`v2::create`: the partition, the dual-basis fit,
+  with the learn sample as its query sample on out-of-distribution sets, and the encoding, all in Rust; planner `auto`)
+  with the library's default build: clusters and groups by N, one partition cell, the default 1,024 support-table
+  anchors, two deterministic levels at 16 and 32 bytes (the parameter `dlv`; `dlv=[]` builds the fit's six). Before
+  2026-11-28 the build ran `tools/fit.py` and then `pyliminal.Index`; since then three things differ in the rows it
+  records. Its detail gives `create_s`, the whole build, where it gave `fit_s` and `encode_s`. Its `index_bytes` no
+  longer counts a fit's copy of the vectors (fit.py's `Xs.npy`), since create keeps none beside the index's
+  `vectors.bin`, nor disk mode's separate `full.f16`. And between about 1.05M and 16.7M rows the support table now has
+  the library's 1,024 k-means anchors, where the fit.py path had one per cluster up to 4,096; study B measured that
+  change at 9.65M, paired over three seeds on one partition, within about 3% on every query type
+  (research/leaves/REPORT.md, "Anchors"), so those rows are comparable with earlier ones to about that much. The
+  k-means draws differ too (create's own random numbers and a sample of 200 rows per centre), so no build repeats an
+  earlier one exactly. Exact k-NN is `knn`, the threshold query the
   bindings' `threshold` (`threshold2` through the planner, entity ids), approximate `knn_approx` (psi 3.5, 4.5, 6 in
   the quick suite), all under `set_visible`. With the parameter `fit_from` (the `compare` suite: `fit`) the index is
-  built from a fit made beforehand under `DATA/fit/<dataset>` instead of running `fit.py`.
+  built from a fit made beforehand under `DATA/fit/<dataset>` instead of creating one.
 - **faiss-flat**: pip `faiss-cpu` 1.16.0. `search` and `range_search` on `IndexFlatIP`; under a visible set through
   `IDSelectorBitmap` (`idselector`) and over a compacted `IndexFlatIP` of the visible rows (`compacted`, built when the
   set is set).
@@ -264,17 +282,107 @@ whole file per query once the file no longer fits the cache, 5 queries once).
   `--willneed`, `--direct-min` and `--dontcache-min`.
 - **faiss-flat-mmap**: `IndexFlatIP` written to a file and opened with `IO_FLAG_MMAP_IFC` (the scan baseline).
 - **faiss-ivf-disk**: IVF4096 (fewer lists below 1M vectors) with QT_fp16 codes and `OnDiskInvertedLists`, the earlier
-  `threshold-db/capped/faiss_capped.py`; approximate, nprobe 16, 64, 256.
+  `threshold-db/capped/faiss_capped.py`; approximate, nprobe 16, 64, 256; under a visible set through
+  `IDSelectorBitmap` in `SearchParametersIVF`, as faiss HNSW.
 - **diskann**: DiskANN's SSD index (microsoft/DiskANN C++ 0.7.0 through `native/diskann_bench.cpp`; R 64, L 100,
   Linux AIO with O_DIRECT, no node cache), approximate and unfiltered (it takes no query-time visible set), search list
   20, 50, 100, 200, beam width 2. Its PQ codes are the part that must stay in memory; one index per dataset is built with
   a PQ budget of 5% of the dataset's size (half the 10% cap), so it fits every cap; the budget is recorded with the
-  build (`caps/builds.csv`). The diskannpy wheel wraps the same release but times through Python and has no wheel for
-  newer Pythons, so the C++ library is built directly (`install/diskann.sh`, against OpenBLAS: DiskANN's CMake insists
-  on Intel MKL, 2.2 GB, for four BLAS/LAPACK calls). One change was needed: with one search thread, `load()` deadlocks
-  in 0.7.0 (it holds the only I/O context while reading the medoids), so the server opens two contexts.
+  build (`caps/builds.csv`). For a memory tier the PQ size comes instead from `budget_gb` (the tier's total, less
+  `reserve_gb`, default 0.3 GB, for the runner), by the measured model below, or is given as `pq_bytes`; what the
+  budget leaves beyond the codes fills DiskANN's node cache (breadth first from the medoid, at most 10% of the nodes,
+  `node_cache`). The diskannpy wheel wraps the
+  same release but times through Python and has no wheel for newer Pythons, so the C++ library is built directly
+  (`install/diskann.sh`, against OpenBLAS: DiskANN's CMake insists on Intel MKL, 2.2 GB, for four BLAS/LAPACK calls).
+  One change was needed: with one search thread, `load()` deadlocks in 0.7.0 (it holds the only I/O context while
+  reading the medoids), so the server opens two contexts.
+- **nemoann**: NemoANN (github.com/GyuyeongKim/NemoANN-public at da369fe, a modified PipeANN; `install/nemoann.sh` with
+  `install/nemoann.patch`, served by `native/nemoann_bench.cpp`), approximate, unfiltered and under any visible set.
+  Each visible set the prep holds is a label, the rows' memberships a `.spmat` label file, and a filtered query names
+  its set's label: NemoANN checks the label in memory before each read and moves through a failing node with its
+  in-memory neighbour list ("graph tunneling"). The build is the authors' (`prepare.sh`): a Vamana disk index (R 96,
+  build list 128, 32-byte PQ), a navigation graph over a 1% sample, and the neighbour store (R_max 32). In memory: the PQ
+  codes, the neighbour store, the navigation graph, the labels and two row maps; on disk, read with io_uring
+  (O_DIRECT): the graph and the f32 vectors. With `budget_gb` the PQ size is what the budget leaves after the rest
+  ("does not fit" below a byte a vector). Search list L from the grid, beam width 32, mem_L 10, as the paper; one search
+  thread on the timing core, and its io_uring polling thread (SQPOLL) pinned to another physical core (`aux_core`,
+  `$SUITE_AUX_CORE`, else the first build core): left alone the poller inherits the search thread's single-core
+  affinity and the two contend for it (on glove-100, 47 ms a query instead of 1.1). So NemoANN's queries use two
+  cores where every other system's use one: its times are one query in flight, but not one core's work. The patch adds that pinning
+  (`NEMO_SQPOLL_CPU`, `IORING_SETUP_SQ_AFF`) and reads the neighbour store into anonymous memory, where upstream maps
+  its file, so that a memory cgroup cannot drop it as page cache. With `index_from="diskann"` NemoANN uses the
+  DiskANN 0.7 index already built in the sibling work directory (DiskANN's disk layout is NemoANN's, read as it is)
+  and writes only its own PQ codes, navigation graph, labels and neighbour store; DiskANN's own PQ pivots differ from
+  NemoANN's by one section (an identity dimension order NemoANN still reads), so its codes are rebuilt rather than
+  converted. The search call's own time is reported, with its SSD reads, the bytes they read and the nodes tunnelled.
+- **qdrant**: Qdrant's server (v1.20.2, the static musl release binary, `install/qdrant.sh`), started by the adapter
+  as a child process, so inside the cap's cgroup, with its storage in the work directory, configured as its documents
+  set it up for data larger than memory: vectors on disk as float16, the HNSW graph on disk (m 16, ef_construct 100),
+  quantised vectors held in RAM (`always_ram`: int8 scalar, quantile 0.99; with `budget_gb`, binary where the int8 copy
+  does not fit), and searches rescored from the vectors on disk (oversampling 2). Inner product. Each visible set is a
+  value of an indexed keyword payload field, created before the graph so that Qdrant adds its per-value links, and a
+  filtered query matches it. Build: the server on the build cores, the rows uploaded over REST with indexing off, then
+  indexing on until the collection is green (upload and indexing times and the storage's size go to `builds.csv`).
+  Queries: the server restarted pinned to the timing core with one search thread and one HTTP worker, one indexed
+  segment searched (Qdrant keeps an empty appendable segment beside it, which the build's segment count includes);
+  each query's time is the server's own `time` (the handler's, without the client round trip), and the request's
+  hardware counters go to the query stats. The adapter needs no client package (orjson, if installed, speeds the
+  upload).
 - **pgvector** (full suite): the adapter is defined; under a cap its server must run inside the group (restart the
   postmaster from the capped process, with `shared_buffers` under the cap). Not run here.
+
+**A memory tier's budget.** The out-of-memory evaluation (`scale-eval/PLAN.md`) gives every system one total memory
+budget. `--cap` (runsys.py, and `--caps` in run.py) takes it as an absolute size (`2.5GiB`, `800MiB`, `3G`) as well as
+a fraction of N x d x 4 bytes, and run.py gives an absolute cap to the systems that size themselves to a budget
+(`budgeted`: DiskANN, NemoANN, Qdrant) as `--budget`, their parameter `budget_gb`, building each such system for that
+cap before running under it. Each sizes what it holds by a model of its driver's anonymous memory, measured on
+glove-100 (1.18M rows, 100 dimensions) and yahoo-minilm-384 (0.68M, 384) after loading and 20 queries per filter at
+the grid's largest setting, after `reserve_gb` (default 0.3 GB) for the runner:
+
+| system | fixed | a row | each code byte a row | other | measured points (driver's anonymous memory, MB) |
+|---|---|---|---|---|---|
+| DiskANN | 15 MB | 0 | 1.0 | a cached node: its vector (to 8 floats) + 4 (R + 1) + 400 B | glove PQ 16 / 64: 25.8 / 82.7; with PQ 100 and 118,351 nodes: 233.4; yahoo PQ 16 / 64: 18.1 / 50.7; PQ 384 and 67,730 nodes: 414.4 |
+| NemoANN | 65 MB | 202 B (+ 4 (R_max - 32)) | 1.05 | 0.052 B a dimension a row (the navigation sample), 12 B a label entry | glove PQ 16 / 32 / 100: 326.9 / 316.5 / 415.0; yahoo PQ 16 / 32 / 64: 200.7 / 215.8 / 245.7 |
+| Qdrant | 20 MB | 158 B | 1.16 (d bytes int8, d / 8 binary) | | glove int8 / binary: 318.8 / 200.0; yahoo int8 / binary: 394.6 / 139.8 (settled: 10 s without a 1% drop) |
+
+The fixed and per-row parts are fitted to these points and then raised until the model is above every one (by 8 to 27
+MB for DiskANN, 10 to 41 MB for NemoANN, 25 to 34 MB for Qdrant). NemoANN's 202 B a row is its neighbour store (132 B at
+R_max 32), its row maps (8 B), and what its loads leave with the allocator (tcmalloc keeps the temporary copies); its
+model is about 60 B a row above the first one this branch had, which the review found short by 58-65 B. Checked by
+building each system for a budget that picks a given size and capping its run 60 MB above the model's prediction for
+that size (the runner holds about 20-30 MB): DiskANN glove PQ 32 (cap 108 MiB, the group's anonymous memory at the
+end 63 MiB), yahoo PQ 100 (137, 92); NemoANN glove PQ 24 (389, 346), yahoo PQ 48 (299, 253); Qdrant glove int8 (386,
+325), yahoo binary (214, 155). Every one ran its cells under the cap. Qdrant's first opening after an upload replays
+its write-ahead log and holds about twice its later anonymous memory (yahoo binary: 253 MiB, then 136), so its build
+ends by opening the collection once more.
+
+A budget below a system's floor (its model at the smallest codes, with the reserve) is "does not fit" at the build.
+The budget sizes the build, so each tier is a build of its own, but DiskANN and NemoANN keep their graph: a kept index
+(the cap axis keeps its build; elsewhere `--keep-work`) of the same corpus and graph is reused, and only its PQ codes
+are rewritten for another size (`diskann_bench pq`, `nemoann_bench pq`; on glove-100, 34 to 93 s against DiskANN's
+276 s build, and 12 to 38 s against NemoANN's 908 s). NemoANN's reuse is keyed on the graph it reads, so on DiskANN's
+graph (`index_from`) a rebuilt DiskANN index (another size or time) makes NemoANN rebuild its neighbour store and
+navigation graph. Qdrant rebuilds. NemoANN and Qdrant hold their parts in anonymous memory and read the rest with
+O_DIRECT (NemoANN) or through the page cache (Qdrant's mapped vectors and graph), so under a cap Qdrant's reads
+compete for the page cache as liminal's do, and NemoANN's, like DiskANN's, do not. Qdrant's allocator gives back what
+opening the collection used only over some seconds (on glove-100, 404 MiB anonymous at once, 271 MiB 20 s later), so
+its adapter waits for that to settle before the cap is set.
+
+**A server under a cap.** The servers (DiskANN's, NemoANN's, ACORN's drivers, Qdrant) are children of the runner, so
+in its cgroup, and die with it (`PR_SET_PDEATHSIG`); closing one waits a minute (Qdrant two) and then kills it. The
+OOM killer usually stops the server, the largest process, rather than the runner: the runner then sees its server
+gone, finds the group's OOM-kill count risen (`memory.events`, v1 `memory.oom_control`), records "does not fit" (in
+`caps/status.csv`, or in `builds.csv` for a build under a suite's `mem_max`) and exits with 3.
+
+**faiss IVF on disk** maps its lists with the kernel's default readahead, which under a tight cap read far more than
+the probed lists (glove-100 at a 113 MiB cap, 10 queries unfiltered at nprobe 16, 64 and 256: 0.6, 24 and 129 GB read, a median of
+2.6, 703 and 2,776 ms a query); the adapter now advises random access (`MADV_RANDOM`, the parameter `advice`;
+"normal" restores the old behaviour) on the mapped lists, and the same cells read 13, 41 and 115 MiB at 1.7, 5.3 and
+14 ms. Its committed capped rows were taken without the advice and are not rerun.
+
+`disk-test` is a smoke suite for these four systems on two small prepared sets (glove-100-angular, yahoo-minilm-384),
+approximate k-NN unfiltered and under random 1% and 25% visible sets, uncapped and capped at all and a quarter of
+N x d x 4 bytes. Its rows are checks that the adapters work, not results.
 
 ## The LAION scale suite (`scale`, `scale-test`)
 
@@ -289,17 +397,22 @@ queries and learn sample from `text_emb_0.npy`, so the scale sets extend VIBE's.
 uses, `the-eye.eu`, serves an expired TLS certificate (and 403 over plain HTTP); `cat-state/clip-embeddings` on Hugging
 Face holds only one 9,212-row sample part; `laion/relaion400m` holds metadata only (and is gated).
 
-**Sets.** A population is the first 100 parts (100,044,800 rows). Each size takes the same uniform random fraction of
+**Sets.** A population is the first 100 parts (99,687,027 rows: part 8 holds 642,675). Each size takes the same uniform random fraction of
 every part's rows (10%, 40%, 100%), the smaller sizes a prefix of the same per-part permutation, so 10M is inside 40M
 inside 100M and each is stratified by part, as `research/native-prototype/REPORT_SCALING.md` built R1M inside R3M. Queries: 100 text rows of
 part 0; the learn sample: 100,000 other text rows (for the dual fit). Visible sets: random 1%.
 
 **Prep** (`prep_scale.py`) streams: one part at a time is downloaded, its rows for every size are normalised and
-written as f16 (`corpus16.npy`; no f32 copy at scale), and the part is deleted. The same pass keeps, per query, the
-running top K of the f32 similarities (K = the largest answer the shares need, plus one), so `order.npy` (the top 100),
-the k-NN boundaries and the thresholds are exact up to f32 rounding, computed without an N x nq matrix (the f64 prep
-would need 80 GB at 100M). No answer dumps and no check stage: exact k-NN is compared with the streaming truth, the
-threshold answer sizes are recorded, and approximate k-NN gets its recall.
+written as f16 (`corpus16.npy`; no f32 copy at scale), and the part is deleted. The truth then comes from two
+streaming passes over each size's stored corpus (`scale_truth.py`, described under the scale evaluation below), so
+`order.npy` (the top 100), the k-NN boundaries and the thresholds are exact up to f32 rounding, computed without an
+N x nq matrix (the f64 prep would need 80 GB at 100M). Sets prepared before 2026-11-29 got the same truth from one
+pass that kept a running top K per query; the two agree up to the order of tied items, and their k-NN boundaries and
+thresholds differ by up to 3e-7 (the products' summation order; within the allowance below). The visible sets are now
+made by `prep.visible_set` and seeded as prep.py seeds them, so a fresh prep of `results/scale-test`'s sets
+(`laion-s200k`, `-500k`, `-1m`) would draw other `random-1` rows than those results used. No answer dumps and no check
+stage: exact k-NN is compared with the streaming truth, the threshold answer sizes are recorded, and approximate k-NN
+gets its recall.
 
 Items of an exact k-NN answer that differ from that truth are examined with check.py's rounding allowance (f16 vector
 and query, 2^-11 each), plus n 2^-24 for the truth's f32 sums (`scale_diffs.csv`, marked `~` or `WRONG` in the report).
@@ -353,9 +466,9 @@ capped runs built in memory, then moved the vectors to a file).
 
 - Cluster size: max(1000, isqrt(N)) items per cluster by default (`--per-cluster by-n`), so about 3,160 clusters at
   10M and 10,000 at 100M; untested above 10M.
-- The approximate mode stores row positions within a cluster as u16: clusters over 65,536 rows overflow. The largest
-  cluster is 4 to 5 times the mean, so under the default rule some clusters pass 65,536 rows from about 170M to 270M
-  items (13,100 to 16,400 per cluster on average).
+- Rows per cluster: positions inside a cluster are 32-bit (checked 2026-11-29; an earlier note here of 16-bit
+  positions described the sub-clustered prototype, not the library). Under the default rule the largest clusters
+  pass 65,536 rows from about 170M items; that is tested, not a limit.
 - `fit.py` fits its k-means on a 200,000-row sample, whatever N.
 - Build memory above 3M is unmeasured (`research/native-prototype/REPORT_SCALING.md` stops there).
 
@@ -419,7 +532,10 @@ builds on cores 0-7. Each system's process runs under `systemd-run --user --scop
 corpus a build reads, about 1 GiB per million rows), the index's size, and in `detail` the process's memory after the
 build: `rss_after_build_gib` (VmRSS), `anon_after_build_gib` (RssAnon) and `held_after_build_gib` (anonymous memory
 plus the resident pages of files mapped from the system's work directory, such as liminal's saved index: what the index
-holds in memory, without the mapped corpus).
+holds in memory, without the mapped corpus). `held_after_queries_gib`, added after the queries, counts in the same way
+the servers a system drives (ACORN's, DiskANN's, NemoANN's and Qdrant's processes) beside the runner, since
+bench/scale-adapters (2026-11-29); before it, the server's memory was left out, so ACORN's and DiskANN's committed rows
+miss their index (ACORN's whole graph, DiskANN's PQ codes) and are not comparable with later ones. They are not rerun.
 
 Results: `results/scale-size/` (2026-11-23, a Ryzen 9 5900X under WSL2, 47 GiB, AVX2; the bindings and library at
 liminal ce07b42). Every cell is from one run, except that liminal ran at every size again on its reopened index (and
@@ -476,8 +592,9 @@ the profiled times (by up to 2 times on text queries), so the phase shares are a
 With a fixed share of the corpus the threshold is the same quantile at every N, so the answer, and its work, grows
 linearly. `scale-size-count` asks LIMINAL (default fit, reopened index, the same protocol) for 1,000, 25,000, 50,000,
 100,000 and 500,000 rows at every size: each query's threshold is the midpoint between its m-th and (m+1)-th
-similarity, from `prep_scale.add_counts` (a second streaming pass over the stored corpus with the prep's own products,
-written to `thresholds_counts.npy`; it reproduces `thresholds.npy` at the shares to 2.4e-7). A count the corpus does
+similarity, from `prep_scale.add_counts` (at the time a second streaming pass over the stored corpus with the prep's
+own products, now the truth's two passes; written to `thresholds_counts.npy`; it reproduced `thresholds.npy` at the
+shares to 2.4e-7). A count the corpus does
 not exceed (500,000 at 0.48M) is not applicable and not run. The answers have the size asked for (the median over
 queries exactly; single queries up to a tenth either way where exact-duplicate vectors tie at the threshold).
 `results/scale-size-count/` holds `scale_size_count.png` and `REPORT.md`, with the fixed-share lines for comparison.
@@ -496,6 +613,114 @@ python3 -I bench/run.py scale-size-count --stages prep          # thresholds_cou
 python3 -I bench/run.py scale-size-count --stages run --types threshold --core 11 --build-cores 0-7
 python3 -I bench/plot_scale.py bench/results/scale-size-count scale-size-count
 ```
+
+## The scale evaluation's data (`scale-eval`, `scale-eval-a`, `scale-eval-1b`)
+
+The datasets and truth for `scale-eval/PLAN.md`: LIMINAL against its competitors at 20M and 50M on three datasets,
+and on Deep1B further at 100M, 200M and 1B. Only the prep is here so far; the systems the suites name are those
+registered now.
+
+| | LAION | Deep1B | MS MARCO v2.1 |
+|---|---|---|---|
+| source | LAION-400M's CLIP ViT-B/32 image embeddings, `deploy.laion.ai`, the first 100 parts | big-ann-benchmarks' `base.1B.fbin` (Yandex's storage), f32 | Cohere's `msmarco-v2.1-embed-english-v3` on Hugging Face, `passages_npy/`: 60 f16 files, 113,520,750 rows |
+| dimensions | 512 | 96 | 1,024 |
+| sizes | `laion-20m`, `laion-50m`: 20% and 50% of every part's rows (19,937,445 and 49,843,514) | `deep-20m`, `-50m`, `-100m`, `-200m`, `-1b`: prefixes | `msmarco-20m`, `-50m` (20,003,251 and 49,999,852): the same share of every file's blocks of 1,000 consecutive rows |
+| what is read | all 100 parts whole (rows are drawn from every part) | the largest size's prefix, by range requests | the largest size's blocks, by range requests |
+| queries (200) | 100 text embeddings of part 0, 100 image embeddings of part 100 | 200 of `query.public.10K.fbin` | 200 of the 1,677 TREC Deep Learning 2021-2023 queries (`queries_jsonl/`) |
+| learn sample | 50,000 text and 50,000 image rows, none a query | none | none |
+| published truth | none | top 100 at 10M, 100M and 1B (L2) | each query's top 1,000 over the whole corpus |
+
+Every dataset's sizes are nested: the smaller is a subset of the larger (LAION's 20M of its 50M, as 10M of 40M
+before; Deep1B's are prefixes; MS MARCO's take a prefix of the same per-file permutation of blocks). The phase-A
+slices (`scale-eval-a`) are of the same sources: `deep-1m`, `-5m` and `-10m` (prefixes again), `msmarco-1m` and
+`-5m` (inside `msmarco-20m`), and LAION's `laion-p10-1m` and `-5m`, the size suite's first 10 parts with its image
+queries from part 10. `scale-eval-1b` is Deep1B at 1B with 1,000 queries.
+
+MS MARCO is sampled in blocks, not rows, so that a size reads only its own rows: drawing rows would need every file
+whole (232 GB) for any size, 1M included. Its consecutive rows are passages of one document, so a size holds runs of
+whole documents rather than part of every document. Its f16 files hold Cohere's embeddings rounded to f16 (the parquet copy has them in f32, 264 GB with the texts;
+not compared here); the prep normalises them in f32 and rounds them to f16 again.
+
+**Visible sets**: `random-25`, `random-1`, `region-25` and `region-1`, made by `prep.visible_set` as for every other
+dataset; the region sets' 300 k-means centres are fitted on 1,000,000 stored rows (the suites' `filter_spec`), then
+every row is labelled in a pass over the stored corpus.
+
+**Truth** (`scale_truth.py`): per query and per visible set, the top 100 ids, the k-NN boundaries at k = 10 and 100
+and the thresholds answering 0.01% and 1% of the set, each a midpoint between neighbouring f32 similarities of the
+f32 queries with the stored f16 vectors. A threshold at 1% of the set is far down the ranking (500,000 rows at 50M,
+10 million at 1B), too deep for a running top list per query, so the truth takes two passes over the stored corpus
+instead. The first puts every similarity into one of 65,536 equal bins over [-1.01, 1.01) and counts them per query
+and visible set; counting from the top, the counts name the bin that holds each rank the truth needs. The second
+pass computes the same products and keeps, per query and set, every row at or above the bin of rank 101 (the top
+list) and, for each deeper rank, the similarities in that rank's bin and its neighbours, with a count of the rows
+above them. The second pass counts for itself, so the two passes' products need not agree bit for bit; a rank that
+falls outside what was kept stops the prep. The memory is the counts (105 MB per set at 200 queries) and a few bins'
+rows per query; the time is two matrix products of the corpus with the queries, plus a bin index and a few
+comparisons per similarity and visible set. The order holds min(100, n) ids, n the rows visible; prep.py's held n - 1 where the depth
+it needed reached n, one short of the exact answer for k >= n, and now holds n too (every reader takes a prefix).
+
+**Checks** (`check_scale_prep.py DATASET [--f64] [--gt] [--nested LARGER]`): `--f64` computes the f64 truth over the
+same stored vectors as `prep.py` does (`prep.similarities`, `prep.truth_rows`; nq x N x 8 bytes of memory) and
+requires every boundary and threshold of the streaming truth to lie within (d + 1) 2^-24 of it (the f32 rounding of
+the query and of the sum), and every item in one top k but not the other within twice that of the f64 boundary.
+`--gt` compares Deep1B's top 10 with big-ann-benchmarks' ground truth where it is published, and MS MARCO's top rows
+with the published top 1,000 over the whole corpus (the rows of a size that are in a query's published top 1,000 must
+be the size's own best rows, in order); there an item that differs is explained when its f16 similarity lies within
+2^-10 of the boundary, twice the f16 rounding of one similarity. `--nested` checks that the size's rows are among a
+larger size's, bit for bit. Every run also prints the queries' best similarities, to show whether a query has a copy
+in the corpus.
+
+```bash
+export SUITE_DATA=...
+python3 -I bench/run.py scale-eval-a --stages prep --datasets deep-1m,deep-5m,deep-10m    # one dataset at a time
+python3 -I bench/check_scale_prep.py deep-5m --f64 --nested deep-10m
+python3 -I bench/check_scale_prep.py deep-10m --gt
+python3 -I bench/run.py scale-eval --stages prep --datasets msmarco-20m,msmarco-50m        # both sizes in one stream
+```
+
+Prep one dataset at a time, its sizes together (`--datasets` limits the stream to the sizes named, and one stream
+writes them all): prepping a smaller size alone and a larger one later reads the smaller one's rows twice.
+
+**Phase A (2026-11-29, this machine, cores 0-5).** All seven slices prepared and checked; every check passed.
+
+| | rows | stream (download) | visible sets + truth | f64 check: largest gap to the f64 truth | items differing from the f64 top k | published truth |
+|---|---|---|---|---|---|---|
+| `deep-1m`, `-5m`, `-10m` | 1M, 5M, 10M | 6 min (3.8 GB at 9-10 MB/s) | 66 s, 104 s, 132 s | 2.9e-7 (allowance 5.8e-6) | 60, 56 of them exact ties (duplicate stored vectors); none beyond 2 x allowance | 10M: 1,996 of 2,000 top-10 items as published; 8 differ, all within the f16 rounding of the boundary |
+| `msmarco-1m`, `-5m` | 1,000,000, 5,002,887 | 14 min (12 GB at 12-15 MB/s) | 101 s, 192 s | 1.8e-7 (allowance 6.1e-5) | 6, all exact ties | 1M: the 1,710 published top-1,000 items it holds are its own best rows, in order (none differ); 5M: 9,052, none differ; similarities within 1.3e-6 of the published cosines |
+| `laion-p10-1m`, `-5m` | 964,673, 4,823,354 | 22 min (12 GB at about 9 MB/s) | 67 s, 114 s | 5.4e-7 (allowance 3.1e-5) | 124, all exact ties (duplicate images) | none published |
+
+The truth's two passes took 72 s at 10M x 200 queries on Deep1B (36 ns a similarity, over five sets) and 63 s at 5M
+on MS MARCO (63 ns: 1,024 dimensions); the region sets' k-means and labelling add 30 to 70 s each at 5M. Also checked:
+the streaming truth on `laion-9.65m` (read only) against its f64 truth from prep.py, every one of its random and
+region 1% and 25% sets (boundaries within 5.3e-7, 16 differing top-10 items, none beyond the allowance); the LAION
+stream as refactored against `laion-p1-20k` and `-50k` as the earlier prep made them (corpus, queries, learn sample
+and query ids bit-identical; boundaries and thresholds within 3e-7; 28 differing top-k items, all at the boundary);
+every slice nested bit for bit in the next larger one. No query has a copy in its corpus: the best similarity is at
+most 0.9998 on Deep1B, 0.83 on MS MARCO and 0.986 for LAION's images (part 10 against parts 0-9). Deep1B's rows are
+unit length to f32 rounding (within 1.8e-7, also at six offsets up to row 999,990,000, sampled by range requests);
+MS MARCO's to f16 rounding (9.1e-5); LAION's within 5.8e-4.
+
+**Downloads expected for the large sizes**, at what this machine's link gave (9-15 MB/s whatever the number of
+connections):
+
+| | read | time |
+|---|---|---|
+| LAION 20M and 50M (one stream) | all 100 parts, 102 GB, plus text part 0 and image part 100 | about 3 h (110 s a part here) |
+| Deep1B 20M / 50M / 100M / 200M | the largest prefix: 7.7 / 19.2 / 38.4 / 76.8 GB | 15 min / 35 min / 1.1 h / 2.2 h |
+| Deep1B 1B | 384 GB | about 11 h |
+| MS MARCO 20M / 50M | 41 / 102 GB (one stream for both: 102 GB) | 1 h / 2.4 h |
+
+The corpora on disk: LAION 20.4 + 51.0 GB, Deep1B 3.8 / 9.6 / 19.2 / 38.4 GB (192 GB at 1B), MS MARCO 41 + 102 GB.
+The truth at 50M should take 10 to 30 minutes a dataset from the rates above; at 1B with 1,000 queries the two
+passes would take about 10 hours single-threaded outside the products.
+
+**Owed before 1B** (in the plan, not done):
+
+- the truth's passes split across processes (single-threaded outside the products, they would take about 10 hours);
+- memory that grows with N in the visible sets: the permutation behind a random set and the k-means labels of every
+  row (8 and 4 bytes a row, 8 and 4 GB at 1B);
+- nested sizes each store their own full corpus (the 20M to 200M prefixes of Deep1B are 71 GB together, the 1B
+  corpus 192 GB more).
 
 ## The filter ladders (`filter-ladder`, `filter-ladder-10m`)
 

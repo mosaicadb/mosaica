@@ -7,8 +7,9 @@
 # stand-in header ../native/mkl.h. Point the suite at the binary with DISKANN_BENCH=DIR/diskann_bench.
 # usage: bash bench/install/diskann.sh DIR
 #   Needs g++ (C++17, OpenMP) and: libaio-dev libboost-program-options-dev libopenblas-dev liblapacke-dev
-#   libgoogle-perftools-dev (apt). About 2 minutes on 4 cores. (-include cstdint: GCC 13 no longer pulls it in
-#   where DiskANN 0.7.0 relies on it.)
+#   libgoogle-perftools-dev (apt); without root, DEPS=PREFIX points at what install/userdeps.sh unpacked. About 2
+#   minutes on 4 cores (JOBS=N sets the compile jobs). (-include cstdint: GCC 13 no longer pulls it in where DiskANN
+#   0.7.0 relies on it.)
 set -euo pipefail
 DIR=$1
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -20,10 +21,17 @@ SRC="abstract_data_store ann_exception disk_utils distance index in_mem_graph_st
   linux_aligned_file_reader math_utils natural_number_map natural_number_set memory_mapper partition pq pq_flash_index
   scratch logger utils filter_utils index_factory abstract_index pq_l2_distance pq_data_store"
 FLAGS="-std=c++17 -include cstdint -O3 -DNDEBUG -march=native -mavx2 -mfma -msse2 -ftree-vectorize -fopenmp -fopenmp-simd -funroll-loops -DUSE_AVX2"
+INC="" LIB=""
+if [ -n "${DEPS:-}" ]; then
+  U=$DEPS/usr
+  L=$U/lib/x86_64-linux-gnu
+  INC="-I$U/include -I$U/include/x86_64-linux-gnu -I$U/include/x86_64-linux-gnu/openblas-pthread"
+  LIB="-L$L -L$L/openblas-pthread -Wl,--disable-new-dtags,-rpath,$L:$L/openblas-pthread:$L/lapack"
+fi
 mkdir -p build-openblas
 for s in $SRC; do
-  echo "g++ $FLAGS -I$NATIVE -Iinclude -c src/$s.cpp -o build-openblas/$s.o"
-done | xargs -P "$(nproc)" -I{} sh -c "{}"
-g++ $FLAGS -I"$NATIVE" -Iinclude "$NATIVE/diskann_bench.cpp" build-openblas/*.o -o diskann_bench \
-  -lopenblas -llapacke -laio -ltcmalloc -lboost_program_options
+  echo "g++ $FLAGS -I$NATIVE -Iinclude $INC -c src/$s.cpp -o build-openblas/$s.o"
+done | xargs -P "${JOBS:-$(nproc)}" -I{} sh -c "{}"
+g++ $FLAGS -I"$NATIVE" -Iinclude $INC "$NATIVE/diskann_bench.cpp" build-openblas/*.o -o diskann_bench \
+  $LIB -lopenblas -llapacke -laio -ltcmalloc -lboost_program_options
 echo "built $DIR/diskann_bench"

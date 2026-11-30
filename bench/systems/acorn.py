@@ -12,7 +12,7 @@ import time
 
 import numpy as np
 
-from .base import System, Unavailable
+from .base import System, Unavailable, spawn, stop
 
 
 class Acorn(System):
@@ -42,17 +42,12 @@ class Acorn(System):
 
     def single_thread(self):
         env = dict(os.environ, OMP_NUM_THREADS="1")
-        cmd = [self.bin, "serve", self.path, self.prep.f("queries.npy")]
-        if self.core is not None:
-            cmd = ["taskset", "-c", str(self.core)] + cmd
-        self.srv = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
+        self.srv = spawn([self.bin, "serve", self.path, self.prep.f("queries.npy")], self.core, stdin=subprocess.PIPE,
+                         stdout=subprocess.PIPE, env=env)
         self.name_vis = "all"
 
     def index_bytes(self):
         return os.path.getsize(self.path)
-
-    def io_pids(self):
-        return [os.getpid()] + ([self.srv.pid] if getattr(self, "srv", None) else [])
 
     def set_visible(self, ids, name=None):
         self.vis = ids
@@ -72,6 +67,5 @@ class Acorn(System):
         return np.frombuffer(self.srv.stdout.read(8 * n), np.int64)
 
     def close(self):
-        if getattr(self, "srv", None):
-            self.srv.stdin.close()
-            self.srv.wait()
+        stop(getattr(self, "srv", None))
+        self.srv = None

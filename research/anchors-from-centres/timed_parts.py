@@ -18,7 +18,7 @@ import time
 
 import numpy as np
 
-CUT, RANGE, SEED = 1 << 13, 1 << 14, 1 << 15
+CUT, RANGE, SEED = 1 << 14, 1 << 15, 1 << 16
 MASKS = {"full": 0, "no-cut": CUT, "no-range": RANGE, "none-used": CUT | RANGE | SEED}
 SHARES = [1e-4, 1e-2]
 PSI = [2, 4]

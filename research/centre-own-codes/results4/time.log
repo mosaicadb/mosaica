@@ -1,0 +1,22 @@
+
+running 1 test
+test v2::e2e::centre_code_profile ... [open] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[open] [open] rotations: the f32 copy, 0.31 MB (the f64 matrices dropped); blocks 64 rho 2.04e-7 slot 1.63e-6, 80 rho 2.24e-7 slot 2.00e-6, 176 rho 3.36e-7 slot 4.45e-6, 192 rho 3.51e-7 slot 4.87e-6
+[open] opened /home/joe/code/vexact-data/suite/work/centre-own-codes/laion-9.65m/index/encoded in 1.559s: 9646707 rows, 3107 clusters; when built: code hash 506165cfd3979682, store hash 1fc2c469455ee833
+[repack] occupancy thresholds by level [0.23, 0.23, 0.17, 0.24, 0.27, 0.3] (timed in 0.0s)
+[open] 1.776s in all: fit read 0.154s, key 0.013s, index opened 1.563s, repack timed 0.045s; anon 319 MB
+[approx] measured constants dir_us=0.7829999999999999 row_us_1=0.044279643486470364 row_us_4=0.05652693622778801 row_us_16=0.047710433464991646 row_us_64=0.0464098292456001 cl_us=3.4654258500456363 cut_row_us_1=0.013667998879591137 cut_row_us_4=0.0490592543586237 cut_row_us_16=0.06241728656856542 cut_row_us_64=0.10932081668295798 cut_us=1.9906874999999997 grp_us=16.047 sig_us=0.5981875 rot_us=5.526 kcl_us=3.784992112814584 kcut_row_us_1=0.0035612130052070047 kcut_row_us_4=0.014259203061676788 kcut_row_us_16=0.031104575808952675 kcut_row_us_64=0.023927183152141922 rcl_us=13.385778463432258 rrow_us=0.0802522207178289 prow_us_1=0.05024832754886128 prow_us_4=0.07411439385055449 prow_us_16=0.08594270217535394 prow_us_64=0.11728077432324299 pkcl_us=6.545820356203366 pkcut_row_us_1=0.004575570867000098 pkcut_row_us_4=0.01593103184626324 pkcut_row_us_16=0.0364562354208582 pkcut_row_us_64=0.08987934968525504 share=3.694560669456067 anc_us=392.45000000000005 seed_us=522.085 xcut_us=2.02384375 xcl_us=2.911709726605964 xcut_row_us_1=0.008014293885639455 xcut_row_us_4=0.027897443449719443 xcut_row_us_16=0.09754578392479481 xcut_row_us_64=0.32608158322327196 crow_us=0.07278522218394765: read from /home/joe/code/vexact-data/suite/work/centre-own-codes/laion-9.65m/index/compute-constants.txt, in 0.0s
+K 3107 n 512 rows 9646707; stored code: Some((32, 128, 290))
+tsc 4111.2 MHz
+none stored: query 0 done
+none stored: query 25 done
+none stored: query 50 done
+none stored: query 75 done
+random-25 stored: query 0 done
+random-25 stored: query 25 done
+random-25 stored: query 50 done
+random-25 stored: query 75 done
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 188 filtered out; finished in 89.80s
+

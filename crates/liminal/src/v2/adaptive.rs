@@ -102,6 +102,15 @@ pub const LOOKAHEAD: usize = 8;
 /// directly the reader opened 40 to 50% more clusters for the same recall (open-cost study §2). Where today's prices
 /// read none directly (glove since the k-NN index path has its own constants), none is added.
 pub const Z_DIRECT: usize = 2;
+/// With the centres' own code (`ccode`), the multiple of its spread each centre's estimate is widened by in the k-NN
+/// stream, whatever the query's psi: the least of those tried on LAION 9.65M (the query's psi, 2, 2.5, 3, 4) that kept
+/// the first cluster read and recall as today's at every psi from 1.5 to 6, the code's errors having heavier tails
+/// than a normal law there (research/centre-own-codes).
+pub const CENTRE_PSI: f64 = 4.0;
+/// With the centres' own code, the share of the centres past which a set of clusters to score at once is scored by
+/// today's scan of every centre (in row order, read ahead by the hardware) rather than one by one (each a cold read):
+/// about the ratio of the two per-centre costs on LAION 9.65M (25 ns in the scan, 70 to 90 ns alone, cold).
+pub const BATCH_SHARE: f64 = 0.3;
 
 /// The visible shares the cost model is timed at (one row in s): a cluster's read is priced at its own visible share
 /// nv / S, between the two nearest of these (linear in log s).
@@ -1050,6 +1059,8 @@ pub struct AdaptiveInfo {
     pub delta: f64,
     pub rho: f64,
     pub batched: usize,
+    /// with the centres' own code (`ccode`): the clusters the stream scored exactly (today's int8 centres)
+    pub scored: usize,
     /// k-NN's index-path clusters whose gate decided (rows past their deterministic levels), and of those, the ones
     /// read through the randomised levels (`KnnReader::gated`)
     pub gated: usize,
@@ -1119,6 +1130,10 @@ impl HeapStream {
         self.cyc += tick() - t;
         c
     }
+    /// The next cluster's key, None when none is left.
+    pub(crate) fn peek(&mut self) -> Option<f64> {
+        self.h.peek().map(|k| k.0)
+    }
 }
 
 /// Either stream (`opts::HEAP_STREAM` picks the heap).
@@ -1140,6 +1155,11 @@ impl Stream {
     #[inline]
     pub(crate) fn pop(&mut self) -> Option<usize> {
         match self { Stream::Top(s) => s.pop(), Stream::Heap(s) => s.pop() }
+    }
+    /// The next cluster's key, None when none is left.
+    #[inline]
+    pub(crate) fn peek(&mut self) -> Option<f64> {
+        match self { Stream::Top(s) => s.peek(), Stream::Heap(s) => s.peek() }
     }
     pub(crate) fn cyc(&self) -> u64 {
         match self { Stream::Top(s) => s.cyc, Stream::Heap(s) => s.cyc }
@@ -1229,11 +1249,13 @@ impl TopStream {
         self.cyc += tick() - t;
     }
 
-    /// The next cluster, None when none is left.
-    pub(crate) fn pop(&mut self) -> Option<usize> {
+    /// The bucket being given out filled from the next buckets until it holds a cluster (sorted as it is reached);
+    /// false when none is left.
+    #[inline]
+    fn fill(&mut self) -> bool {
         while self.buf.is_empty() {
             if self.b + 1 >= self.start.len() {
-                return None;
+                return false;
             }
             let (a, z) = (self.start[self.b] as usize, self.start[self.b + 1] as usize);
             self.b += 1;
@@ -1244,9 +1266,145 @@ impl TopStream {
                 self.cyc += tick() - t;
             }
         }
+        true
+    }
+
+    /// The next cluster, None when none is left.
+    pub(crate) fn pop(&mut self) -> Option<usize> {
+        if !self.fill() {
+            return None;
+        }
         self.buf.pop().map(|Key(_, Reverse(c))| c)
     }
+
+    /// The next cluster's key, None when none is left.
+    pub(crate) fn peek(&mut self) -> Option<f64> {
+        if !self.fill() {
+            return None;
+        }
+        self.buf.last().map(|k| k.0)
+    }
 }
+
+/// The k-NN stream (today's stop) and the one-price stop's first selection: the clusters not yet given out stream by
+/// their widened keys (`up`: with the centres' own code, `ccode`, the code's estimate of q.m plus `CENTRE_PSI` times its
+/// spread in place of q.m; without it, q.m itself), and a cluster whose q.m is not yet known is scored exactly (today's
+/// int8 centre) when it reaches the front of that stream; the clusters at the front stream by their exact keys (`ex`).
+/// A cluster is given out when its exact key is at least every widened key left, so the order is the exact keys'
+/// wherever no estimate's error exceeds its widening (and always without the code, the two keys then being one).
+pub(crate) struct Refined {
+    up: Stream,
+    ex: BinaryHeap<Key>,
+    /// clusters scored exactly, and the cycles of their scores (`tick`)
+    pub scored: usize,
+    pub cyc: u64,
+}
+
+impl Refined {
+    pub(crate) fn new(heap: bool, ids: &[usize], f: impl Fn(usize) -> f64) -> Refined {
+        Refined { up: Stream::new(heap, ids, f), ex: BinaryHeap::new(), scored: 0, cyc: 0 }
+    }
+    pub(crate) fn len(&self) -> usize {
+        self.up.len() + self.ex.len()
+    }
+    /// The next cluster: `score(c)` gives a cluster's exact q.m when it reaches the front of the widened stream and
+    /// `qm` does not hold it yet (NaN; kept there), `key(c, q.m)` its exact key.
+    pub(crate) fn pop(&mut self, qm: &mut [f64], score: impl Fn(usize) -> f64, key: impl Fn(usize, f64) -> f64) -> Option<usize> {
+        loop {
+            let next = self.up.peek();
+            match (self.ex.peek(), next) {
+                (Some(&Key(v, _)), Some(u)) if v >= u => return self.ex.pop().map(|Key(_, Reverse(c))| c),
+                (Some(_), None) => return self.ex.pop().map(|Key(_, Reverse(c))| c),
+                (_, Some(_)) => {
+                    let c = self.up.pop().unwrap();
+                    if qm[c].is_nan() {
+                        let t = tick();
+                        qm[c] = score(c);
+                        self.cyc += tick() - t;
+                        self.scored += 1;
+                    }
+                    self.ex.push(Key(key(c, qm[c]), Reverse(c)));
+                }
+                (None, None) => return None,
+            }
+        }
+    }
+    /// Every remaining cluster's key recomputed: `upper(c)` for those not yet scored, `key(c, q.m)` for those scored.
+    pub(crate) fn rekey(&mut self, qm: &[f64], upper: impl Fn(usize) -> f64, key: impl Fn(usize, f64) -> f64) {
+        self.up.rekey(upper);
+        self.ex = std::mem::take(&mut self.ex).into_vec().into_iter().map(|Key(_, Reverse(c))| Key(key(c, qm[c]), Reverse(c))).collect();
+    }
+    pub(crate) fn cyc(&self) -> u64 {
+        self.up.cyc()
+    }
+}
+
+/// The centres as an approximate query reads them (`Adaptive::centres_for`): q.m of every cluster scored so far (every
+/// cluster without the centres' own code), and with the code each centre's estimate widened by `CENTRE_PSI` spreads
+/// (`up`), a cluster being scored exactly (today's int8 centre, `score`) only when a decision needs its q.m. The
+/// clusters so scored and their cycles (`tick`).
+pub(crate) struct CentreView {
+    pub qm: Vec<f64>,
+    pub up: Option<Vec<f32>>,
+    pub scored: usize,
+    pub cyc: u64,
+}
+
+impl CentreView {
+    /// Cluster c's widened estimate while it is not scored; its q.m once it is, and always without the code. An upper
+    /// bound on q.m wherever the code's error is within its widening.
+    #[inline]
+    pub(crate) fn upper(&self, c: usize) -> f64 {
+        match &self.up {
+            Some(u) if self.qm[c].is_nan() => u[c] as f64,
+            _ => self.qm[c],
+        }
+    }
+    /// `upper` of cluster c from the code's widened estimates `up` (None: no code) and the scores `qm` (for a caller
+    /// holding `qm` apart from its view).
+    #[inline]
+    pub(crate) fn widened(up: &Option<Vec<f32>>, qm: &[f64], c: usize) -> f64 {
+        match up {
+            Some(u) if qm[c].is_nan() => u[c] as f64,
+            _ => qm[c],
+        }
+    }
+    /// The clusters `cs` scored, those not yet: one at a time in row order with the next rows read ahead, or, when they
+    /// are at least `BATCH_SHARE` of all, with today's scan of every centre (its cost then at most today's plus the
+    /// code's).
+    pub(crate) fn score_all(&mut self, ad: &Adaptive, ix: &Index2, q32: &[f32], cs: &[usize]) {
+        let mut todo: Vec<usize> = cs.iter().copied().filter(|&c| self.qm[c].is_nan()).collect();
+        if todo.is_empty() {
+            return;
+        }
+        let t = tick();
+        if todo.len() as f64 >= BATCH_SHARE * ix.k() as f64 {
+            let all = ad.centres.centre_scores(ix, q32);
+            for &c in &todo {
+                self.qm[c] = all[c];
+            }
+        } else {
+            todo.sort_unstable();
+            for (i, &c) in todo.iter().enumerate() {
+                if let Some(&nx) = todo.get(i + 4) {
+                    ad.centres.prefetch_centre(ix, nx);
+                }
+                self.qm[c] = ad.centres.centre_score(ix, q32, c);
+            }
+        }
+        self.cyc += tick() - t;
+        self.scored += todo.len();
+    }
+    /// The scored clusters and their cycles booked to `st` (`Q_NCENTRES`, `Q_CEXACT`), with the code.
+    fn book(&self, st: &mut Stats) {
+        if self.up.is_some() {
+            st.cyc2[Q_NCENTRES] += self.scored as u64;
+            st.cyc2[Q_CEXACT] += self.cyc;
+        }
+    }
+}
+
+
 
 /// Per randomised level, the spread of a row's error as a share of its certified half-width: the median over the groups
 /// of 1 / c (its half-width is c times the spread, c the certified constant `GroupPlan2::csgl`).
@@ -1332,6 +1490,9 @@ pub struct Adaptive {
     /// the fewest visible rows a cluster holding one must hold on average for the stop to run under a visible set
     /// (`oneprice::VIS_ROWS_MIN` by default)
     pub(crate) vis_rows_min: f64,
+    /// With the centres' own code (`ccode`): the multiple of a centre's spread its estimate is widened by before the
+    /// stream reaches it; None (the default): `CENTRE_PSI`.
+    pub centre_psi: Option<f64>,
 }
 
 /// Per cluster, the path a threshold query reads it on and its cost, as k-NN prices it: the index path at the rows
@@ -1393,7 +1554,7 @@ impl Adaptive {
         let low = (0..ix.k()).map(|c| st.lam[c * r..(c + 1) * r].iter().fold(rest[c], |a, &l| a.min(l as f64)) * (1.0 - 1e-9)).collect();
         let sizes: Vec<usize> = ix.cl.iter().map(|c| c.r1 - c.r0).collect();
         let pooled = super::order::Pooled::new(&st, &sizes, ix.n());
-        Ok(Adaptive { m, mp: m.priced(), ms: m.shared(), centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c: inv_c_of(ix), ndl: ix.meta.ndl(), op: Default::default(), cal: None, vis_rows_min: super::oneprice::VIS_ROWS_MIN })
+        Ok(Adaptive { m, mp: m.priced(), ms: m.shared(), centres: Approx::centres(ix), st, rest, top, low, pooled, inv_c: inv_c_of(ix), ndl: ix.meta.ndl(), op: Default::default(), cal: None, vis_rows_min: super::oneprice::VIS_ROWS_MIN, centre_psi: None })
     }
 
     /// Each level's factor on its half-width for a query at psi (`Prep2::dial`): 1 at a deterministic level (k-NN sets
@@ -1410,7 +1571,12 @@ impl Adaptive {
 
     /// The upper bound of cluster ci's key (sigma <= sqrt(top |q|^2)).
     fn bound(&self, ci: usize, qm: &[f64], psi: f64, qq: f64) -> f64 {
-        qm[ci] + psi * (self.top[ci] * qq).sqrt()
+        self.bound_at(ci, qm[ci], psi, qq)
+    }
+
+    /// The upper bound of cluster ci's key for centre score `mu`.
+    fn bound_at(&self, ci: usize, mu: f64, psi: f64, qq: f64) -> f64 {
+        mu + psi * (self.top[ci] * qq).sqrt()
     }
 
     /// Read-only export for offline studies (no query reads it): every cluster's centre score mu_c (the int8 centres)
@@ -1467,6 +1633,30 @@ impl Adaptive {
             let z = if v == 0.0 { 0.0 } else { inv_norm(v / (v + 1.0)) };
             qm[ci] + z * if sigma { self.sigma(ix, ci, &pr.q32, qq, &mut p) } else { self.st.rad[ci] * s }
         }).collect()
+    }
+
+    /// The centres as an approximate query `pr` reads them (`CentreView`): with the index's centre code (`ccode`;
+    /// unless `opts::CENTRE_CODE_OFF`) every centre's estimate widened by `CENTRE_PSI` spreads (`Adaptive::centre_psi`
+    /// when set) and no q.m yet; else today's int8 scores of every centre. Its cycles go to `P_PLAN` (the code's also
+    /// to `Q_CCODE`), its centres to `Q_NCCODE` or `Q_NCENTRES`.
+    pub(crate) fn centres_for(&self, ix: &Index2, pr: &Prep2, st: &mut Stats) -> CentreView {
+        let (k, tc) = (ix.k(), tick());
+        let view = match ix.ccode.as_deref().filter(|_| pr.opts & opts::CENTRE_CODE_OFF == 0) {
+            Some(cc) => {
+                let cq = cc.query(pr);
+                let mut up = Vec::new();
+                cc.upper(&cq, self.centre_psi.unwrap_or(CENTRE_PSI), &mut up);
+                st.cyc2[Q_CCODE] += tick() - tc;
+                st.cyc2[Q_NCCODE] += k as u64;
+                CentreView { qm: vec![f64::NAN; k], up: Some(up), scored: 0, cyc: 0 }
+            }
+            None => {
+                st.cyc2[Q_NCENTRES] += k as u64;
+                CentreView { qm: self.centres.centre_scores(ix, &pr.q32), up: None, scored: 0, cyc: 0 }
+            }
+        };
+        st.cyc[P_PLAN] += tick() - tc;
+        view
     }
 
     /// The cost of one sigma (measured, `Measured::sig_us`).
@@ -1636,10 +1826,9 @@ impl Adaptive {
         // levels are read at each cluster's level width (`KnnReader::with_width`), its randomised ones at the dial
         let mut pr = pr.unit();
         pr.dial = self.dial(psi);
-        let tc = tick();
-        let qm = self.centres.centre_scores(ix, &pr.q32);
-        st.cyc[P_PLAN] += tick() - tc;
-        st.cyc2[Q_NCENTRES] += k as u64;
+        // the centres scored (today's int8 centres), or, with the centres' own code, every centre's estimate widened by
+        // its spread (`up`), the exact scores made as the stream reaches them (`centres_for`)
+        let CentreView { mut qm, up, .. } = self.centres_for(ix, &pr, &mut st);
         let ts = tick();
         let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
         let mut p = vec![0f32; self.st.r];
@@ -1653,11 +1842,15 @@ impl Adaptive {
         // the stream by mu + lambda rad s, s the pooled covariance's share along the query, and the window of priced
         // clusters with their sigmas; the order key mu + lambda sigma, the stop key mu + (delta + psi rho) sigma
         let s = self.stream_scale(&pr.q32, &mut p);
-        let stream_key = |ci: usize, lam: f64| qm[ci] + lam * self.st.rad[ci] * s;
-        let mut stream = Stream::new(opts::get() & opts::HEAP_STREAM != 0, &live, |ci| stream_key(ci, lam));
+        let rad = &self.st.rad;
+        // the stream by its widened keys (q.m itself without the code) and its exact keys (`Refined`)
+        let upper_key = |ci: usize, lam: f64, qm: &[f64]| CentreView::widened(&up, qm, ci) + lam * rad[ci] * s;
+        let heap = opts::get() & opts::HEAP_STREAM != 0;
+        let mut stream = Refined::new(heap, &live, |ci| upper_key(ci, lam, &qm));
         st.cyc2[Q_NSTREAM] += live.len() as u64;
         let mut window: Vec<(usize, f64)> = Vec::with_capacity(LOOKAHEAD);
-        let stop_key = |w: &[(usize, f64)], delta: f64, rho: f64| w.iter().map(|&(ci, sg)| qm[ci] + (delta + psi * rho) * sg).fold(f64::NEG_INFINITY, f64::max);
+        let stop_key = |w: &[(usize, f64)], delta: f64, rho: f64, qm: &[f64]| w.iter().map(|&(ci, sg)| qm[ci] + (delta + psi * rho) * sg).fold(f64::NEG_INFINITY, f64::max);
+        let score = |c: usize| self.centres.centre_score(ix, &pr.q32, c);
         st.cyc[P_ORDER] += tick() - ts;
         let mut sig = 0;
         let mut anchored = !ix.nukey.is_empty();
@@ -1686,17 +1879,17 @@ impl Adaptive {
                         // the stream re-keyed at the new lambda (every cluster left in it)
                         (lam_stream, zn_stream) = (lam, zn);
                         rd.st.cyc2[Q_NSTREAM] += stream.len() as u64;
-                        stream.rekey(|c| stream_key(c, lam));
+                        stream.rekey(&qm, |c| upper_key(c, lam, &qm), |c, q| q + lam * rad[c] * s);
                         info.rekeys += 1;
                     }
                 }
             }
-            if !window.is_empty() && kth > stop_key(&window, delta, rho) {
+            if !window.is_empty() && kth > stop_key(&window, delta, rho, &qm) {
                 rd.st.cyc[P_ORDER] += tick() - ts;
                 break;
             }
             while window.len() < LOOKAHEAD {
-                let Some(ci) = stream.pop() else { break };
+                let Some(ci) = stream.pop(&mut qm, score, |c, q| q + lam_stream * rad[c] * s) else { break };
                 // a cluster of at most r visible rows (a sigma would cost about as much as reading it) takes no sigma, no
                 // window slot and no pricing: it goes straight into the direct batch, in stream order, unless its stop
                 // key with the stream's spread is below the k-th best
@@ -1726,7 +1919,7 @@ impl Adaptive {
                 };
                 window.push((ci, sg));
             }
-            if window.is_empty() || kth > stop_key(&window, delta, rho) {
+            if window.is_empty() || kth > stop_key(&window, delta, rho, &qm) {
                 rd.st.cyc[P_ORDER] += tick() - ts;
                 break;
             }
@@ -1820,6 +2013,11 @@ impl Adaptive {
         rd.st.cyc[C_GROUPS] += info.groups as u64;
         rd.st.cyc[C_VISITED] += info.read.len() as u64;
         rd.st.cyc2[Q_STREAM] += stream.cyc();
+        if up.is_some() {
+            rd.st.cyc2[Q_NCENTRES] += stream.scored as u64;
+            rd.st.cyc2[Q_CEXACT] += stream.cyc;
+            info.scored = stream.scored;
+        }
         info.path = "probe";
         info.cost = info.direct_cost + info.index_cost + info.sigma_cost;
         let (ents, st) = rd.finish();
@@ -1839,38 +2037,32 @@ impl Adaptive {
     /// cycles), and adds to `cyc` the cycles (`tick`) of the selection over every cluster and of the sigmas.
     #[allow(clippy::too_many_arguments)]
     #[allow(clippy::type_complexity)]
-    pub(crate) fn oneprice_plan(&self, ix: &Index2, pr: &Prep2, qm: &[f64], kk: usize, kappa: f64, op: &super::oneprice::OnePrice, p: &mut [f32],
+    pub(crate) fn oneprice_plan(&self, ix: &Index2, pr: &Prep2, cv: &mut CentreView, kk: usize, kappa: f64, op: &super::oneprice::OnePrice, p: &mut [f32],
                      cyc: &mut [u64; 2], vis: Option<&Vis2>) -> (Vec<(usize, f64, [f32; order::R_MAX])>, f64, usize, f64, f64, u64) {
         let k = ix.k();
         let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
         let s = self.stream_scale(&pr.q32, p);
         let rad = &self.st.rad;
-        let key4 = |c: usize| qm[c] + 4.0 * rad[c] * s;
         let nv_of = |c: usize| vis.map_or(ix.cl[c].r1 - ix.cl[c].r0, |v| v.cl_cnt[c] as usize);
-        let by_key = |a: &usize, b: &usize| key4(*b).total_cmp(&key4(*a)).then(a.cmp(b));
         let ts = tick();
         let mut idx: Vec<usize> = (0..k).filter(|&c| nv_of(c) > 0).collect();
         let mm = op.m.min(idx.len());
-        if mm < idx.len() {
-            idx.select_nth_unstable_by(mm, by_key);
+        let need = 2.0 * kappa * kk as f64;
+        // the clusters in the order of mu + 4 rad s (the stream over the widened keys, `Refined`: with the centres'
+        // own code each cluster scored exactly as it reaches the front), the first mm and then on while their rows
+        // are fewer than 2 kappa k
+        let mut rs = Refined::new(false, &idx, |c| CentreView::widened(&cv.up, &cv.qm, c) + 4.0 * rad[c] * s);
+        let mut take = Vec::with_capacity(mm);
+        let mut have = 0f64;
+        while take.len() < mm || have < need {
+            let Some(c) = rs.pop(&mut cv.qm, |c| self.centres.centre_score(ix, &pr.q32, c), |c, q| q + 4.0 * rad[c] * s) else { break };
+            have += nv_of(c) as f64;
+            take.push(c);
         }
-        let mut take = mm;
-        if mm < idx.len() {
-            let need = 2.0 * kappa * kk as f64;
-            let mut have: f64 = idx[..mm].iter().map(|&c| nv_of(c) as f64).sum();
-            if have < need {
-                idx[mm..].sort_unstable_by(by_key);
-                for &c in &idx[mm..] {
-                    if have >= need {
-                        break;
-                    }
-                    have += nv_of(c) as f64;
-                    take += 1;
-                }
-            }
-        }
-        idx.truncate(take);
+        (cv.scored, cv.cyc) = (cv.scored + rs.scored, cv.cyc + rs.cyc);
+        idx = take;
         idx.sort_unstable();
+        let qm = &cv.qm;
         cyc[0] += tick() - ts;
         let ts = tick();
         let mut pri = Vec::with_capacity(mm);
@@ -1952,14 +2144,14 @@ impl Adaptive {
         let mut pr = pr.unit();
         let wpsi = op.width(gamma);
         pr.dial = self.dial(wpsi);
-        let tc = tick();
-        let qm = self.centres.centre_scores(ix, &pr.q32);
-        st.cyc[P_PLAN] += tick() - tc;
+        // the centres (`centres_for`): with the code, a cluster is scored exactly when the selection reaches it or its
+        // widened estimate could pass the screen
+        let mut cv = self.centres_for(ix, &pr, &mut st);
         let ts = tick();
         let mut p = vec![0f32; self.st.r];
         // the K-bound work (the selection, the screen's comparisons) and the sigmas, timed apart (`Q_STREAM`, `Q_SIGMA`)
         let mut pc = [0u64; 2];
-        let (mut pri, tau, steps, rho, s, tau_cyc) = self.oneprice_plan(ix, &pr, &qm, kk, op.kappa, &op, &mut p, &mut pc, vis);
+        let (mut pri, tau, steps, rho, s, tau_cyc) = self.oneprice_plan(ix, &pr, &mut cv, kk, op.kappa, &op, &mut p, &mut pc, vis);
         let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
         // the screen: every cluster not priced whose cheap spread, scaled and with the margin, could put it in the cut
         let tsc = tick();
@@ -1967,8 +2159,11 @@ impl Adaptive {
         let mut is_pri = vec![false; k];
         pri.iter().for_each(|x| is_pri[x.0] = true);
         let gf = gamma * op.f * rho * s;
-        for c in 0..k {
-            if !is_pri[c] && nv_of(c) > 0 && qm[c] + gf * self.st.rad[c] >= tau {
+        // the clusters the screen may admit (with the code, at their widened estimates), scored together
+        let pass: Vec<usize> = (0..k).filter(|&c| !is_pri[c] && nv_of(c) > 0 && cv.upper(c) + gf * self.st.rad[c] >= tau).collect();
+        cv.score_all(self, ix, &pr.q32, &pass);
+        for c in pass {
+            if cv.qm[c] + gf * self.st.rad[c] >= tau {
                 let t1 = tick();
                 let sg = self.sigma(ix, c, &pr.q32, qq, &mut p);
                 pri.push((c, sg, self.st.coefs(c, &p[..self.st.r])));
@@ -1978,11 +2173,11 @@ impl Adaptive {
         }
         st.cyc2[Q_STREAM] += pc[0] + (tick() - tsc - sgc);
         st.cyc2[Q_SIGMA] += pc[1] + sgc;
-        st.cyc2[Q_NCENTRES] += k as u64;
         st.cyc2[Q_NSTREAM] += 2 * k as u64;
         info.spreads = pri.len();
         info.sigma_cost = pri.len() as f64 * m.sig_us;
         // the cut, in increasing zeta (the lower cluster first among equal values)
+        let qm = &cv.qm;
         let zeta = |c: usize, sg: f64| if sg > 0.0 { (tau - qm[c]) / sg } else if qm[c] >= tau { f64::NEG_INFINITY } else { f64::INFINITY };
         let mut cut: Vec<(f64, usize, Option<[f32; order::R_MAX]>)> = pri.iter().filter(|&&(c, sg, _)| zeta(c, sg) <= gamma).map(|&(c, sg, a)| (zeta(c, sg), c, Some(a))).collect();
         cut.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
@@ -1993,6 +2188,10 @@ impl Adaptive {
             let mut inc = vec![false; k];
             cut.iter().for_each(|x| inc[x.1] = true);
             let mut rest: Vec<usize> = (0..k).filter(|&c| !inc[c] && nv_of(c) > 0).collect();
+            // (with the code, every such cluster scored, together: a rare path, a query whose cut holds fewer than k
+            // rows)
+            cv.score_all(self, ix, &pr.q32, &rest);
+            let qm = &cv.qm;
             rest.sort_by(|&a, &b| (qm[b] + 4.0 * self.st.rad[b] * s).total_cmp(&(qm[a] + 4.0 * self.st.rad[a] * s)).then(a.cmp(&b)));
             for c in rest {
                 if have >= kk {
@@ -2003,6 +2202,9 @@ impl Adaptive {
             }
         }
         st.cyc[P_ORDER] += tick() - ts;
+        cv.book(&mut st);
+        info.scored = cv.scored;
+        let qm = cv.qm;
         let mut anchored = !ix.nukey.is_empty();
         let new_group = |g: usize| pr.gq[g].get().is_none();
         let mut lost = vec![0f64; ix.groups.len()];
@@ -2186,11 +2388,13 @@ impl Adaptive {
         let k = ix.k();
         let mut plans: Vec<((f64, usize), (Vec<bool>, f64, f64, f64))> = Vec::new();
         let mut out = Vec::with_capacity(rules.len());
+        // the replay's centres: today's scores of every centre (a calibration's training, not a query)
+        let mut cv = CentreView { qm: qm.to_vec(), up: None, scored: 0, cyc: 0 };
         for op in rules {
             // the plan depends on kappa and m only; f only moves the screen
             let key = (op.kappa, op.m);
             if !plans.iter().any(|x| x.0 == key) {
-                let (pri, tau, _, rho, s, _) = self.oneprice_plan(ix, pr, qm, kk, op.kappa, op, p, &mut [0; 2], None);
+                let (pri, tau, _, rho, s, _) = self.oneprice_plan(ix, pr, &mut cv, kk, op.kappa, op, p, &mut [0; 2], None);
                 let mut is_pri = vec![false; k];
                 pri.iter().for_each(|x| is_pri[x.0] = true);
                 plans.push((key, (is_pri, tau, rho, s)));
@@ -2438,9 +2642,9 @@ impl Adaptive {
         // the scaled query (Prep2::unit) and t in its units; its answer's scores are scaled back on the way out
         let pr = pr.unit();
         let t = pr.thr_w(ix, t);
-        let tc = tick();
-        let qm = self.centres.centre_scores(ix, &pr.q32);
-        st.cyc[P_PLAN] += tick() - tc;
+        // the centres (`centres_for`): with the code, an open cluster is scored exactly only when its widened estimate
+        // could still put its key's upper bound at t
+        let mut cv = self.centres_for(ix, &pr, &mut st);
         // the support table's verdicts: wholly below t (dropped), wholly above (taken in), or open
         let tch = tick();
         if !nusort {
@@ -2461,13 +2665,21 @@ impl Adaptive {
         let qq: f64 = pr.q32.iter().map(|&x| x as f64 * x as f64).sum();
         let (sc, mut p, mut sig) = (self.sigma_cost(), vec![0f32; self.st.r], 0);
         let (mut sure, mut undecided) = (Vec::new(), Vec::new());
-        for &ci in &open {
+        // the open clusters whose key's upper bound may reach t (with the code, at their widened estimates), scored
+        // together (`CentreView::score_all`)
+        let pass: Vec<usize> = open.iter().copied().filter(|&ci| all || self.bound_at(ci, cv.upper(ci), psi, qq) >= t).collect();
+        cv.score_all(self, ix, &pr.q32, &pass);
+        for &ci in &pass {
+            let qm = &cv.qm;
             if all || qm[ci] + psi * (self.low[ci] * qq).sqrt() >= t {
                 sure.push(ci);
-            } else if self.bound(ci, &qm, psi, qq) >= t {
-                undecided.push((self.bound(ci, &qm, psi, qq), ci));
+            } else if self.bound(ci, qm, psi, qq) >= t {
+                undecided.push((self.bound(ci, qm, psi, qq), ci));
             }
         }
+        cv.book(&mut st);
+        info.scored = cv.scored;
+        let qm = cv.qm;
         undecided.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         st.cyc[P_ORDER] += tick() - ts;
         // each read's path and cost (as k-NN prices it, at the rows the sorted range at t leaves)
@@ -2574,6 +2786,53 @@ mod tests {
             let (s2, _) = run(false);
             assert_eq!(a, b);
             println!("K {k} pops {pops} rekeys {rekeys}: heap {:.1} us, selection {:.1} us ({:.2})", h.min(h2), s.min(s2), s.min(s2) / h.min(h2));
+        }
+    }
+
+    /// `Refined` on made-up keys, widened >= exact: it gives the clusters out in the exact keys' order (the lower cluster
+    /// first among equal keys), across re-keys at a new lambda, and when it gives one out it has scored every cluster
+    /// whose widened key is above that one's exact key and none whose widened key is below it; a q.m already known is
+    /// not scored again.
+    #[test]
+    fn refined_gives_the_exact_order_and_scores_only_what_it_must() {
+        use rand::{Rng, SeedableRng};
+        let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(17);
+        for trial in 0..400 {
+            let k = [1, 2, 5, 33, 64, 200, 700][trial % 7];
+            let ids: Vec<usize> = (0..k).filter(|_| rng.gen_range(0..8) > 0).collect();
+            // exact scores, a few tied; widened estimates at or above them (some exactly on them); a bonus per cluster
+            // that the key adds at lambda
+            let q: Vec<f64> = (0..k).map(|_| if trial % 3 == 0 { rng.gen_range(0..4) as f64 * 0.25 } else { rng.gen_range(-1.0..1.0) }).collect();
+            let up: Vec<f64> = q.iter().map(|&x| if rng.gen_range(0..4) == 0 { x } else { x + rng.gen_range(0.0..0.5) }).collect();
+            let b: Vec<f64> = (0..k).map(|_| rng.gen_range(0.0..0.3)).collect();
+            let known: Vec<bool> = (0..k).map(|_| rng.gen_range(0..10) == 0).collect();
+            let mut qm: Vec<f64> = (0..k).map(|c| if known[c] { q[c] } else { f64::NAN }).collect();
+            let mut lam = 1.0;
+            let mut rs = Refined::new(trial % 2 == 0, &ids, |c| up[c] + lam * b[c]);
+            let mut left: Vec<usize> = ids.clone();
+            let scored_calls = std::cell::Cell::new(0usize);
+            let rekey_at = if trial % 4 == 0 { ids.len() / 3 } else { usize::MAX };
+            for step in 0.. {
+                if step == rekey_at {
+                    lam = 2.5;
+                    rs.rekey(&qm, |c| up[c] + lam * b[c], |c, v| v + lam * b[c]);
+                }
+                let got = rs.pop(&mut qm, |c| { scored_calls.set(scored_calls.get() + 1); q[c] }, |c, v| v + lam * b[c]);
+                let want = left.iter().copied().max_by(|&x, &y| (q[x] + lam * b[x]).total_cmp(&(q[y] + lam * b[y])).then(y.cmp(&x)));
+                assert_eq!(got, want, "trial {trial}, step {step}: not the exact keys' order");
+                let Some(c) = got else { break };
+                left.retain(|&x| x != c);
+                let v = q[c] + lam * b[c];
+                for &x in &left {
+                    let (w, scored) = (up[x] + lam * b[x], !qm[x].is_nan());
+                    assert!(!(w > v) || scored, "trial {trial}: cluster {x} (widened {w}) not scored before {c} (exact {v}) was given out");
+                    // (under the lambda it was scored at: a re-key moves the widened keys of the clusters scored before it)
+                    assert!(!(scored && !known[x] && w < v && step < rekey_at), "trial {trial}: cluster {x} (widened {w}) scored though below {v}");
+                }
+            }
+            assert_eq!(scored_calls.get(), rs.scored);
+            assert!(ids.iter().all(|&c| !known[c] || qm[c] == q[c]));
+            assert_eq!(rs.scored, ids.iter().filter(|&&c| !known[c]).count(), "trial {trial}: every unknown cluster given out is scored once");
         }
     }
 

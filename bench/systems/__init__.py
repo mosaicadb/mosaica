@@ -5,9 +5,12 @@ from .liminal import Liminal, LiminalNoTable, LiminalAnchors
 from .faiss_sys import FaissFlat, FaissPanorama, FaissHNSW, FaissFlatMmap, FaissIVFDisk, FaissIVFPanorama, FaissIVFPQfs
 from .ann_libs import HnswLib, Glass, PyNNDescent
 from .diskann import DiskANN
+from .nemoann import NemoANN
+from .qdrant import Qdrant
 from .pdx import PdxBond
 from .acorn import Acorn
 from .pgvector import PgVector
 
 REGISTRY = {c.name: c for c in (Liminal, LiminalNoTable, LiminalAnchors, FaissFlat, FaissPanorama, FaissHNSW, FaissFlatMmap, FaissIVFDisk, DiskANN,
-                                PdxBond, Acorn, PgVector, FaissIVFPanorama, FaissIVFPQfs, HnswLib, Glass, PyNNDescent)}
+                                NemoANN, Qdrant, PdxBond, Acorn, PgVector, FaissIVFPanorama, FaissIVFPQfs, HnswLib,
+                                Glass, PyNNDescent)}

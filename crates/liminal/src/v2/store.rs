@@ -7,7 +7,8 @@
 //! `clusters.bin` (the per-cluster records and centre tables), `anchors.bin`, `hi.bin` and `lo.bin` (the support
 //! table), `order_rad.bin`, `order_lam.bin`, `order_dsc.bin` and `order_dirs.bin` (the approximate mode's cluster-order
 //! state, `order::OrderState`), `wrule_h.bin` and `wrule_c.bin` (the W2 forms, the approximate k-NN's level width's
-//! stored tau, `wrule::WForms`), and `index.json` (sizes, the per-group calibration, constants and basis defect, the
+//! stored tau, `wrule::WForms`), `centre_code.bin` (the centres' own code, `ccode`, only in an index built with
+//! `BuildOptions::centre_code`), and `index.json` (sizes, the per-group calibration, constants and basis defect, the
 //! number of directions the order state holds per cluster, the build options that decide the encoding, and the key
 //! of the fit and those options it was built from).
 //!
@@ -120,11 +121,13 @@ impl Fx {
 pub const LIB_FINGERPRINT: &str = env!("LIMINAL_LIB_FINGERPRINT");
 
 /// A per-row array: on the heap after a build (and for a compacted index, which copies its rows), mapped from its
-/// file once the index is saved and opened. It reads as a slice without a branch on where it is.
+/// file once the index is saved and opened. It reads as a slice without a branch on where it is. A mapped array can be
+/// held in memory (`hold`: its pages read in and locked), which changes where its bytes live, never what it reads.
 pub struct Arr<T: Plain> {
     ptr: *const T,
     len: usize,
     _keep: Keep<T>,
+    held: std::sync::atomic::AtomicBool,
 }
 #[allow(dead_code)] // held only so that the buffer or mapping lives as long as the array
 enum Keep<T> {
@@ -148,7 +151,7 @@ impl<T: Plain> Default for Arr<T> {
 }
 impl<T: Plain> From<Vec<T>> for Arr<T> {
     fn from(v: Vec<T>) -> Self {
-        Arr { ptr: v.as_ptr(), len: v.len(), _keep: Keep::Heap(v) }
+        Arr { ptr: v.as_ptr(), len: v.len(), _keep: Keep::Heap(v), held: Default::default() }
     }
 }
 impl<T: Plain> FromIterator<T> for Arr<T> {
@@ -169,8 +172,62 @@ impl<T: Plain> Arr<T> {
             return Ok(Arr::default());
         }
         let m = unsafe { memmap2::Mmap::map(&f).map_err(|e| format!("cannot map {path}: {e}"))? };
-        Ok(Arr { ptr: m.as_ptr() as *const T, len: len / std::mem::size_of::<T>(), _keep: Keep::Map(m) })
+        Ok(Arr { ptr: m.as_ptr() as *const T, len: len / std::mem::size_of::<T>(), _keep: Keep::Map(m), held: Default::default() })
     }
+}
+
+/// What can be held in memory: a mapped per-row array, or the stored vectors (`disk::Rows`).
+pub(crate) trait Hold {
+    /// Read the pages in and lock them (`mlock`), so the kernel never evicts them; `what` names it in an error.
+    fn hold(&self, what: &str) -> Result<(), String>;
+    fn held(&self) -> bool;
+    fn bytes(&self) -> usize;
+}
+
+impl<T: Plain> Hold for Arr<T> {
+    /// A mapped array is locked where it is mapped (mlock reads its pages in first). An empty array is held at once;
+    /// one on the heap (an index built in memory, or compacted) is refused: only a saved index's files are held.
+    fn hold(&self, what: &str) -> Result<(), String> {
+        use std::sync::atomic::Ordering::Relaxed;
+        if self.held.load(Relaxed) || self.len == 0 {
+            self.held.store(true, Relaxed);
+            return Ok(());
+        }
+        if matches!(self._keep, Keep::Heap(_)) {
+            return Err(format!("{what} is on the heap (an index built in memory or compacted); only a saved index's files are held"));
+        }
+        lock(self.ptr as *const u8, self.bytes(), what)?;
+        self.held.store(true, Relaxed);
+        Ok(())
+    }
+    fn held(&self) -> bool {
+        self.held.load(std::sync::atomic::Ordering::Relaxed)
+    }
+    fn bytes(&self) -> usize {
+        self.len * std::mem::size_of::<T>()
+    }
+}
+
+/// `mlock` of `bytes` bytes at `ptr` (pages a mapping holds, which it reads in first); an error names the limit when
+/// the lock is refused, and nothing falls back to leaving them unlocked.
+pub(crate) fn lock(ptr: *const u8, bytes: usize, what: &str) -> Result<(), String> {
+    if bytes == 0 || unsafe { libc::mlock(ptr as *const libc::c_void, bytes) } == 0 {
+        return Ok(());
+    }
+    let e = std::io::Error::last_os_error();
+    let mut rl = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+    unsafe { libc::getrlimit(libc::RLIMIT_MEMLOCK, &mut rl) };
+    let lim = |x: libc::rlim_t| if x == libc::RLIM_INFINITY { "unlimited".to_string() } else { format!("{x} bytes") };
+    let locked = locked_bytes().map_or("?".into(), |b| format!("{b} bytes"));
+    Err(format!("cannot lock {what} in memory ({bytes} bytes): {e}. The lock limit RLIMIT_MEMLOCK (ulimit -l) is {} (hard limit {}), and this process has {locked} locked already; raise it (ulimit -l unlimited, or prlimit --memlock=unlimited --pid PID) or hold fewer parts",
+        lim(rl.rlim_cur), lim(rl.rlim_max)))
+}
+
+/// The bytes this process has locked in memory (/proc/self/status VmLck).
+pub(crate) fn locked_bytes() -> Option<usize> {
+    let st = std::fs::read_to_string("/proc/self/status").ok()?;
+    let kb = st.lines().find_map(|l| l.strip_prefix("VmLck:"))?.trim().trim_end_matches("kB").trim().parse::<usize>().ok()?;
+    Some(kb * 1024)
 }
 
 /// Write `v` to the new file `path` and sync it.
@@ -187,20 +244,20 @@ fn sync_dir(dir: &str) {
 
 /// A byte buffer of length-prefixed arrays and plain values.
 #[derive(Default)]
-struct Wr(Vec<u8>);
+pub(crate) struct Wr(pub(crate) Vec<u8>);
 impl Wr {
-    fn put<T: Plain>(&mut self, x: T) {
+    pub(crate) fn put<T: Plain>(&mut self, x: T) {
         self.0.extend_from_slice(bytes(std::slice::from_ref(&x)));
     }
-    fn arr<T: Plain>(&mut self, v: &[T]) {
+    pub(crate) fn arr<T: Plain>(&mut self, v: &[T]) {
         self.put(v.len() as u64);
         self.0.extend_from_slice(bytes(v));
     }
 }
 const SHORT: &str = "clusters.bin ends inside a record; rebuild the index";
-struct Rd<'a>(&'a [u8]);
+pub(crate) struct Rd<'a>(pub(crate) &'a [u8]);
 impl Rd<'_> {
-    fn get<T: Plain>(&mut self) -> Result<T, String> {
+    pub(crate) fn get<T: Plain>(&mut self) -> Result<T, String> {
         let s = std::mem::size_of::<T>();
         if self.0.len() < s {
             return Err(SHORT.into());
@@ -209,7 +266,7 @@ impl Rd<'_> {
         self.0 = &self.0[s..];
         Ok(x)
     }
-    fn arr<T: Plain>(&mut self) -> Result<Vec<T>, String> {
+    pub(crate) fn arr<T: Plain>(&mut self) -> Result<Vec<T>, String> {
         let len = self.get::<u64>()? as usize;
         let s = len.checked_mul(std::mem::size_of::<T>()).filter(|&s| s <= self.0.len()).ok_or(SHORT)?;
         let mut v = Vec::<T>::with_capacity(len);
@@ -461,7 +518,7 @@ impl<T: Plain> Out<T> {
                     None => Arr::default(),
                     Some(m) => {
                         let m = m.make_read_only().unwrap_or_else(|e| panic!("cannot map {path} for reading: {e}"));
-                        Arr { ptr: m.as_ptr() as *const T, len: self.len, _keep: Keep::Map(m) }
+                        Arr { ptr: m.as_ptr() as *const T, len: self.len, _keep: Keep::Map(m), held: Default::default() }
                     }
                 }
             }
@@ -477,6 +534,8 @@ pub struct OutRows {
     on: Option<OnFile>,
     ptr: *mut u16,
     len: usize,
+    /// The rows are already in the file, a link to a saved index's vectors.bin (`linked`): nothing is written.
+    linked: bool,
 }
 // shared between threads only to `put`, whose contract keeps concurrent writes to disjoint ranges
 unsafe impl Send for OutRows {}
@@ -488,11 +547,19 @@ impl OutRows {
         let Some(dir) = dir else {
             let mut mem = F16Rows::zeroed(len);
             let ptr = mem.as_mut_ptr();
-            return OutRows { mem, on: None, ptr, len };
+            return OutRows { mem, on: None, ptr, len, linked: false };
         };
         let (path, file, mut map) = create_mapped(dir, name, (len * 2 + 4095) & !4095);
         let ptr = map.as_mut().map_or(std::ptr::NonNull::dangling().as_ptr(), |m| m.as_mut_ptr() as *mut u16);
-        OutRows { mem: F16Rows::default(), on: Some(OnFile { path, file, map }), ptr, len }
+        OutRows { mem: F16Rows::default(), on: Some(OnFile { path, file, map }), ptr, len, linked: false }
+    }
+    /// The file `dir/name`, already a hard link to a saved index's vectors.bin that holds these `len` values in this
+    /// order (`v2::SavedRows::link_into`, before the build; the build checks the order once encoded): `put` writes
+    /// nothing, so the vectors are never copied.
+    pub fn linked(dir: &str, name: &str, len: usize) -> OutRows {
+        let path = format!("{dir}/{name}");
+        let file = std::fs::File::open(&path).unwrap_or_else(|e| panic!("cannot open {path}, linked before the build: {e}"));
+        OutRows { mem: F16Rows::default(), on: Some(OnFile { path, file, map: None }), ptr: std::ptr::NonNull::dangling().as_ptr(), len, linked: true }
     }
     /// Write `v` at `off` (checked against the array's length).
     ///
@@ -500,14 +567,18 @@ impl OutRows {
     /// As `Out::put`: writes that may run at the same time must be to disjoint ranges.
     pub unsafe fn put(&self, off: usize, v: &[u16]) {
         assert!(off.checked_add(v.len()).is_some_and(|e| e <= self.len), "a write of {} at {off} runs past an array of {}", v.len(), self.len);
-        std::ptr::copy_nonoverlapping(v.as_ptr(), self.ptr.add(off), v.len());
+        if !self.linked {
+            std::ptr::copy_nonoverlapping(v.as_ptr(), self.ptr.add(off), v.len());
+        }
     }
     /// The finished rows: the heap copy, or the file flushed, synced and opened through the descriptor it was
     /// written by (as an opened index opens it).
     pub fn finish(self) -> disk::Rows {
         match self.on {
             Some(on) => {
-                on.sync();
+                if !self.linked {
+                    on.sync();
+                }
                 let OnFile { path, file, map } = on;
                 drop(map);
                 disk::Rows::from_file(file, &path, self.len, "normal").unwrap_or_else(|e| panic!("{e}"))
@@ -535,6 +606,10 @@ pub fn save_rest(ix: &Index2, dir: &str) {
     if let Some(w) = &ix.wforms {
         write_file(&f(super::wrule::FILES[0]), &w.h);
         write_file(&f(super::wrule::FILES[1]), &w.c);
+    }
+    // only an index built with the code has its file (an open reads it when its options name the code)
+    if let Some(c) = &ix.ccode {
+        write_file(&f(super::ccode::FILE), &c.to_bytes());
     }
     index_json(ix, dir, None);
 }
@@ -736,7 +811,7 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
     }
     match v["key"].as_str() {
         Some(k) if k == key => {}
-        Some(k) => return Err(format!("the index in {dir} is stale: it was built from another fit or by another version of the library (key {k}; the fit and the options it records now give {key}); rebuild it (v2::rebuild; liminal --v2 --index FITDIR --rebuild)")),
+        Some(k) => return Err(format!("the index in {dir} is stale: it was built from another fit or by another version of the library (key {k}; the fit and the options it records now give {key}); rebuild it (v2::rebuild; liminal --v2 --index FITDIR --rebuild), which re-encodes the fit from its vectors (the partition's, or, where create removed the partition, this index's own vectors.bin)")),
         None => return Err(format!("{dir} holds an unfinished index (no key); rebuild it")),
     }
     let us = |k: &str| v[k].as_u64().map(|x| x as usize).ok_or(format!("{dir}/index.json has no {k}; rebuild the index"));
@@ -755,6 +830,11 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
     let gone = |e: String| if e.contains("rebuild") { ours(e) } else { format!("{}; rebuild the index", ours(e)) };
     let (orad, olam, odsc, odirs): (Arr<f64>, Arr<f32>, Arr<f32>, Arr<i8>) = (Arr::map(&orad).map_err(gone)?, Arr::map(&olam).map_err(gone)?, Arr::map(&odsc).map_err(gone)?, Arr::map(&odirs).map_err(gone)?);
     let (wg, wc): (Arr<f32>, Arr<f32>) = (Arr::map(&f(super::wrule::FILES[0])).map_err(gone)?, Arr::map(&f(super::wrule::FILES[1])).map_err(gone)?);
+    // the centres' code, when the index was built with it (its options say so, and the key covers them)
+    let cbytes = match o.centre_code {
+        None => None,
+        Some(_) => Some(std::fs::read(f(super::ccode::FILE)).map_err(|e| format!("cannot read {dir}/{}: {e}; rebuild the index", super::ccode::FILE))?),
+    };
     drop(dfd);
     drop(lock);
     // the fit's vectors (its Xs.npy, or its partition) and its perm.npy, as they were when the index was built: by
@@ -874,6 +954,16 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
     wforms.check(groups.len(), k, meta.ndl(), n).map_err(|e| damaged(&e))?;
     let apm = anchor_mhat(&anchors, &cl, n);
     let apm_v = apm.clone();
+    let ccode = match cbytes {
+        None => None,
+        Some(b) => {
+            let cc = super::ccode::CentreCode::from_bytes(&b, &codes, k, n).map_err(|e| format!("{dir}/{e}"))?;
+            if Some(cc.bytes) != o.centre_code {
+                return Err(damaged(&format!("{} holds a code of {} bytes a centre, the options {:?}", super::ccode::FILE, cc.bytes, o.centre_code)));
+            }
+            Some(Arc::new(cc))
+        }
+    };
     let mut ix = Index2 {
         order,
         nukey,
@@ -910,6 +1000,7 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
         nent,
         wforms: Some(Arc::new(wforms)),
         cheap: None,
+        ccode,
     };
     // what this open derived again (plans, codebooks, rotations, centres; with this library and its dependencies) must
     // be what the build derived; the f64 rotations, hashed here, are dropped (the queries read their f32 copy)
@@ -921,10 +1012,8 @@ pub fn open(p: &Params, prof: &[f64], o: &BuildOptions, oo: &OpenOptions, design
         Some(h) if h == ph => {}
         h => return Err(format!("{dir}: the plans this build derives (hash {ph}) are not the ones the index was built with ({}); rebuild the index", h.unwrap_or("none recorded"))),
     }
-    // the cheap opening's per-row constants (`v2::cheap`), from the opened codes and centres
-    let ch = super::cheap::build(&ix);
-    log(format!("[open] cheap-open constants {:.3}s, {:.0} MB", ch.secs, ch.bytes() as f64 / 1e6));
-    ix.cheap = Some(Arc::new(ch));
+    // the cheap opening's per-row constants (`v2::cheap`), from the opened codes and centres, with its switch on
+    ix.cheap = super::cheap::when_on(&ix, &mut |s| log(format!("[open] {s}")));
     log(format!("opened {dir} in {:.3}s: {nrows} rows, {k} clusters; when built: code hash {}, store hash {}", t.s(), v["code_hash"].as_str().unwrap_or("?"), v["store_hash"].as_str().unwrap_or("?")));
     Ok(ix)
 }
@@ -976,6 +1065,12 @@ fn id_diff(was: &XsId, now: &XsId) -> String {
 fn check_partition(p: &Params, was: Option<XsId>, keep: bool, log: &mut dyn FnMut(String)) -> Result<(), String> {
     let man = format!("{}/manifest.json", p.partition);
     let holds = "the index holds its own vectors";
+    // create removes the partition once the index is saved (`v2::create`); its cells deleted, the manifest left, is
+    // the same (`Params::partition_gone`)
+    if p.partition_gone() {
+        log(format!("the fit's partition {} is gone, or its cell files are (create removes it once the index is saved); {holds}, opening it", p.partition));
+        return Ok(());
+    }
     let now = match XsId::of(&man) {
         Err(e) => {
             log(format!("WARNING: the fit's partition is missing or unreadable ({e}); {holds}, opening it"));
@@ -984,11 +1079,6 @@ fn check_partition(p: &Params, was: Option<XsId>, keep: bool, log: &mut dyn FnMu
         Ok(now) => now,
     };
     match crate::bucket::partition_id_missing(&p.partition) {
-        // the manifest is the fitted one, but cell files it lists are gone: as a missing partition
-        Ok((id, missing)) if id == p.partition_id && !missing.is_empty() => {
-            log(format!("WARNING: the fit's partition {} lacks {} of the files its manifest lists ({}{}); {holds}, opening it", p.partition, missing.len(), missing[..missing.len().min(3)].join(", "), if missing.len() > 3 { ", ..." } else { "" }));
-            Ok(())
-        }
         Ok((id, _)) if id == p.partition_id => {
             if let Some(was) = was.filter(|w| *w != now) {
                 log(format!("WARNING: the partition {} holds what was fitted, but its manifest.json is another file than when this index was built (length {} -> {}, modified {:?} -> {:?}{}{}: a copy, a move or a chmod); opening the index", p.partition, was.len, now.len, was.mtime, now.mtime, if id_diff(&was, &now).is_empty() { "" } else { ", another " }, id_diff(&was, &now)));
@@ -1066,6 +1156,12 @@ pub fn build_key_with(p: &Params, prof: &[f64], o: &BuildOptions, lib: &str) -> 
     match o.nguar {
         Some(x) => h.pod(&[1.0, x]),
         None => h.u64(0),
+    }
+    // the centres' code (`ccode`), only where it is built, so that the keys of indexes without it are as before
+    if let Some(b) = o.centre_code {
+        h.str("centre code");
+        h.u64(b as u64);
+        h.u64(super::ccode::P_CAP as u64);
     }
     format!("{:016x}", h.finish())
 }
@@ -1159,6 +1255,12 @@ impl Index2 {
         h.pod(&self.centres32.iter().map(|&x| x as f64).collect::<Vec<f64>>());
         rots.iter().for_each(|r| h.pod(r));
         h.u64(self.anc_centres as u64);
+        // the centres' code, all of it (its plan and its codes; a few hundred bytes a cluster): only where there is one,
+        // so that an index without it hashes as before
+        if let Some(c) = &self.ccode {
+            h.str("centre code");
+            h.bytes(&c.to_bytes());
+        }
         h.finish()
     }
 

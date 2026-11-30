@@ -1,17 +1,15 @@
 # The index (crates/liminal/) through the bindings in python/ (install their wheel into the Python that runs the
-# suite). Built as bench/adapters/annb/liminal/module.py builds it: crates/liminal/tools/fit.py --basis dual on the corpus (with
-# --query-sample from the learn sample on out-of-distribution sets), then pyliminal.Index, which encodes the fit and
-# saves the index in the work directory. Queries run on the index's own one-thread pool, pinned to the timing core.
+# suite). Built by pyliminal.Index.create (v2::create: the partition, the fit with --basis dual's default and, on
+# out-of-distribution sets, the learn sample as its query sample, and the encoding, all in Rust), which saves the index
+# in the work directory. Queries run on the index's own one-thread pool, pinned to the timing core.
 import json
 import os
-import subprocess
-import sys
+import shutil
 import time
 
 import numpy as np
 
 from .base import System, Unavailable
-from common import REPO
 
 MIN_DIM = 64  # the randomised levels need at least 50 dimensions; narrower vectors get zero columns
 
@@ -37,48 +35,42 @@ class Liminal(System):
         out = os.path.join(self.work, "index")
         if self.params.get("fit_from"):
             return self._from_fit(out)
-        args = [sys.executable, os.path.join(REPO, "crates", "liminal", "tools", "fit.py"), src, out, "--metric", "angular",
-                "--basis", self.params.get("basis", "dual")]
-        # fit.py's cluster size and groups (`per_cluster`, `groups`: its --per-cluster and --groups); unset, its defaults
-        if self.params.get("per_cluster") is not None:
-            args += ["--per-cluster", str(self.params["per_cluster"])]
-        if self.params.get("groups") is not None:
-            args += ["--groups", str(self.params["groups"])]
-        # the dual basis fitted with the learn sample's queries (out-of-distribution sets), unless `query_sample` is
-        # False: then from the corpus alone, as the library's `create` does by default
-        learn = self.prep.learn() if self.params.get("query_sample", True) else None
-        if learn is not None and self.params.get("basis", "dual") == "dual":
-            args += ["--query-sample", self._padded("sample.npy", learn)]
-            tmp.append(args[-1])
+        # the build options (Index.create's): `basis`; the cluster size and groups (`per_cluster`, `groups`; unset,
+        # the library's defaults, by N); the partition's `cells` and `cross` (unset, one cell); `anchors` (the support
+        # table's from the centre directions; unset, the library's default); `query_weight`; the deterministic levels
+        # (`dlv`, index_opts). The dual basis is fitted with the learn sample's queries (out-of-distribution sets),
+        # unless `query_sample` is False: then from the corpus alone, as the library does by default. The fit pads the
+        # sample to the vectors' width itself.
+        basis = self.params.get("basis", "dual")
+        learn = self.prep.f("learn.npy") if self.params.get("query_sample", True) and os.path.exists(self.prep.f("learn.npy")) else None
+        sample = learn if basis == "dual" else None
+        opts = {k: self.params[k] for k in ("per_cluster", "groups", "cells", "cross", "anchors", "query_weight") if self.params.get(k) is not None}
+        shutil.rmtree(out, ignore_errors=True)
         t = time.time()
-        env = dict(os.environ, OPENBLAS_NUM_THREADS=str(threads), OMP_NUM_THREADS=str(threads),
-                   MKL_NUM_THREADS=str(threads))
-        subprocess.run(args, check=True, stdout=subprocess.DEVNULL, env=env)
-        self.fit_s = time.time() - t
+        self.ix = pyliminal.Index.create(src, out, threads=threads, core=self.core, basis=basis, query_sample=sample, **opts,
+                                         **self.index_opts())
+        self.create_s = time.time() - t
         for f in tmp:
             os.remove(f)
-        t = time.time()
-        self.ix = pyliminal.Index(out, core=self.core, **self.index_opts())
-        self.encode_s = time.time() - t
         reopen_s = None
         if self.params.get("disk_mode"):
-            # at scale: reopen the saved index mapped, with the full vectors on file (load), not on the heap
+            # at scale: reopen the saved index with its vectors read from their file (load), not held
             self.ix = None
             info = self.load()
             self.disk_info = info
         elif self.params.get("reopen"):
             # serve from the saved index as a later process opens it (v2::open maps it and encodes nothing), not
-            # from the one the encode (v2::rebuild) left in this process: at 9.6M rows the latter crashed twice in
+            # from the one the build left in this process: at 9.6M rows the latter crashed twice in
             # v2::q::run_cluster (a segfault, out-of-bounds read) and the opened one did not
             t = time.time()
             self.ix = None
             self.ix = pyliminal.Index(out, core=self.core, **self.index_opts())
             reopen_s = round(time.time() - t, 1)
-        # fit.py stores the vectors zero-padded to a multiple of 32 dimensions, and the index takes queries that wide
+        # the index takes queries zero-padded to its width (the vectors' dimension rounded up to a multiple of 32)
         if not self.params.get("disk_mode"):
-            self.qbuf = np.zeros(-(-self.dp // 32) * 32, np.float32)
+            self.qbuf = np.zeros(self.ix.dim, np.float32)
         self.ids = None
-        return dict(fit_s=round(self.fit_s, 1), encode_s=round(self.encode_s, 1), sample=learn is not None,
+        return dict(create_s=round(self.create_s, 1), sample=sample is not None,
                     clusters=self._clusters(out), groups=self._groups(out),
                     **({} if reopen_s is None else dict(reopen_s=reopen_s)))
 
@@ -130,23 +122,23 @@ class Liminal(System):
     disk = True
 
     def load(self):
-        """Opens the saved index (v2::open maps it; nothing is encoded) with the full vectors moved to a file of their
-        own in disk mode (params["disk"]: advice, read, willneed, direct_min, dontcache_min; the defaults are those of
-        ../threshold-db/REPORT_CAPPED.md's runs: random advice, io_uring reads priced by the planner, willneed, O_DIRECT
-        from 8 KiB)."""
+        """Opens the saved index (v2::open maps it; nothing is encoded) with its vectors read from their own file,
+        vectors.bin, in disk mode (params["disk"]: advice, read, willneed, direct_min, dontcache_min; the defaults are
+        those of ../threshold-db/REPORT_CAPPED.md's runs: random advice, io_uring reads priced by the planner,
+        willneed, O_DIRECT from 8 KiB). Until 2026-11-28 the vectors were first copied to a file of their own
+        (full_file)."""
         import pyliminal
         dk = dict(advice="random", read="uring", willneed=True, direct_min=8192, dontcache_min=None)
         dk.update(self.params.get("disk", {}))
         if dk["read"] == "uring" and not pyliminal.Index.uring_available():
             dk["read"] = "mmap"
         self.disk_opts = dk
-        full = os.path.join(self.work, "full.f16")
-        if os.path.exists(full):
-            os.remove(full)
-        self.ix = pyliminal.Index(os.path.join(self.work, "index"), core=self.core, full_file=full, **dk,
+        # the parts held in memory (params["hold"]: keys, maps, det, rand, vectors, clusters; unset, none: every part mapped)
+        self.ix = pyliminal.Index(os.path.join(self.work, "index"), core=self.core, disk=True, hold=self.params.get("hold"), **dk,
                                   **self.index_opts())
         self.qbuf = np.zeros(self.ix.dim, np.float32)
-        return dict(dk, full_resident=self.ix.full_resident())
+        return dict(dk, full_resident=self.ix.full_resident(), hold=self.params.get("hold"),
+                    part_bytes={k: b for k, (b, _) in self.ix.part_bytes().items()})
 
     def index_opts(self):
         # the deterministic levels (`dlv`, cumulative bytes): None, the library's default (two, at 16 and 32 bytes);

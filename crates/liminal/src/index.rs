@@ -80,6 +80,18 @@ pub struct Params {
 }
 
 impl Params {
+    /// Whether the fit reads its rows from a partition that is gone (`v2::create` removes it once the index is saved,
+    /// unless asked to keep it): no manifest, or the fitted manifest with cell files it lists deleted. Its rows are
+    /// then only in the saved index's `vectors.bin`. O(cells).
+    pub fn partition_gone(&self) -> bool {
+        if !self.xs_path.is_empty() {
+            return false;
+        }
+        if !std::path::Path::new(&format!("{}/manifest.json", self.partition)).exists() {
+            return true;
+        }
+        matches!(crate::bucket::partition_id_missing(&self.partition), Ok((id, missing)) if id == self.partition_id && !missing.is_empty())
+    }
     /// The file whose identity stands for the fit's vectors: its Xs.npy, or its partition's manifest.json (written last
     /// by tools/partition.py, so a new partition is a new file).
     pub fn vectors_id_path(&self) -> String {

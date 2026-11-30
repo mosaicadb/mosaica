@@ -1,0 +1,42 @@
+==== run at 1795955832: ["/home/joe/code/liminal-centre-own-codes-target/release/liminal", "--v2", "--index", "index", "--rebuild"]
+[build2] fit loaded; anon 155 MB
+[build2] randomised code tan^2 by rate [0.0, 0.5655, 0.1604, 0.0395, 0.0103, 0.003, 0.0008, 0.0002, 0.0001]
+[build2] query budget: N = 16777216 (2^24; 9646707 items), L = 4, eps = 1e-9, one side per event: ln(1/delta) = 38.7451
+[build2] randomised constants 7.3s (sub-Gaussian c = 8.803): [([63], 6.576, ExactTail), ([63, 79, 175, 191], 8.182, Certificate), ([175], 7.682, ExactTail)]
+[build2] plans 8.3s; residual-stage distortion / tree [[1.11, 1.676, 3.358, 8.495], [1.197, 2.032, 4.817, 14.279], [1.483, 3.073, 8.217, 26.487]]; largest inverse defect 1.03e-12; rates g0 [[3.0, 0.0, 0.0, 0.0], [3.0, 1.0, 1.0, 0.25], [3.0, 3.0, 2.0, 1.0], [6.0, 4.0, 4.0, 2.0]]
+[build2] calibration sample 551031 items from 3107 clusters
+[build2] calibrated 22.7s; anon 665 MB
+[build2] encoded 147.0s, with it the support table of 3107 anchors and the order state (16 directions per cluster from up to 4096 of its rows: 79.2 thread-seconds); anon 783 MB
+[build2] centre code: 32 bytes a centre over 128 principal directions, 290 escapes, 0.3s
+[build2] W2 forms: 26.2 thread-seconds of sums during the encoding, then 0.4s
+[build2] assembled 150.5s; anon 606 MB; x2 bound 5.138e-4; escapes: det norms 4119, |y| 30460, kappa 113605, tan 230834; code hash 506165cfd3979682
+[build2] saved to index/encoded; store hash 1fc2c469455ee833
+[repack] occupancy thresholds by level [0.25, 0.25, 0.18, 0.26, 0.28, 0.32] (timed in 0.0s)
+[approx] spread order, f = 0.4; 1000 pseudo-queries for the dial in 289.4s
+[approx] measured constants dir_us=0.887 row_us_1=0.04962813133531607 row_us_4=0.06475709249010392 row_us_16=0.05438338837902565 row_us_64=0.04512293337339603 cl_us=3.6259482179718043 cut_row_us_1=0.01386270986497539 cut_row_us_4=0.037253813989808045 cut_row_us_16=0.07297781989176076 cut_row_us_64=0.10718432138808791 cut_us=2.13059375 grp_us=17.663 sig_us=0.75434375 rot_us=4.973 kcl_us=4.079977534352174 kcut_row_us_1=0.004291993476967134 kcut_row_us_4=0.008374875895745846 kcut_row_us_16=0.028419449444872843 kcut_row_us_64=0.027529564096471996 rcl_us=16.311671707353604 rrow_us=0.08448772254506802 prow_us_1=0.05363749940666588 prow_us_4=0.07952300689178483 prow_us_16=0.09849889190595848 prow_us_64=0.13420074703262036 pkcl_us=6.462334836725825 pkcut_row_us_1=0.004554106956298935 pkcut_row_us_4=0.009680380332886098 pkcut_row_us_16=0.03611164858664864 pkcut_row_us_64=0.10901137430496799 share=3.694560669456067 anc_us=456.291 seed_us=567.078 xcut_us=2.3080624999999997 xcl_us=3.202770295121244 xcut_row_us_1=0.009459778434076622 xcut_row_us_4=0.019829889164297388 xcut_row_us_16=0.10214307457882857 xcut_row_us_64=0.2903262793027833 crow_us=0.08509090909090908: timed again: index/compute-constants.txt was for another machine, build or index (v17; machine id b80c5f35919245e984a712e187b1b892; cpu AMD Ryzen 9 5900X 12-Core Processor; isa avx2; lib 39d1c26523557e2d; n 512; rows 9646707; clusters 3107; groups 74; plan e0b5f199bb13506e; nusort false; vectors file /home/joe/code/vexact-data/suite/work/centre-own-codes/laion-9.65m/index/encoded/vectors.bin uring false priced false); saved in index/compute-constants.txt, in 1.7s
+[plan] io_us=5.7 io_gbps=3.3 
+[fit] {"basis":"dual","cond_max":7616.959503188883,"profile":"qi","ridge":0.1,"sigma_q":"corpus items"}
+built v2 (index format 3, index/encoded) 9646707 rows, 3107 clusters in 159.4s; stored bytes/item cumulative by level: [18.5, 35.0, 64.1, 105.2, 169.7, 277.0]
+	Command being timed: "env RAYON_NUM_THREADS=10 taskset -c 2-11 /home/joe/code/liminal-centre-own-codes-target/release/liminal --v2 --index index --rebuild"
+	User time (seconds): 4051.24
+	System time (seconds): 268.05
+	Percent of CPU this job got: 928%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 7:45.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15015960
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1396
+	Minor (reclaiming a frame) page faults: 87398153
+	Voluntary context switches: 55466
+	Involuntary context switches: 39066
+	Swaps: 0
+	File system inputs: 27078336
+	File system outputs: 28111360
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

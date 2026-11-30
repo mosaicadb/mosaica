@@ -1,12 +1,14 @@
 // Builds and serves DiskANN's SSD index (microsoft/DiskANN, C++ at tag 0.7.0, the release diskannpy 0.7.0 wraps) for
 // bench/. install/diskann.sh builds it.
 //
-//   diskann_bench build CORPUS.bin PREFIX R L SEARCH_RAM_GB BUILD_RAM_GB THREADS
+//   diskann_bench build CORPUS.bin PREFIX R L SEARCH_RAM_GB BUILD_RAM_GB THREADS [PQ_BYTES]
 //       build_disk_index<float> with L2 over the unit vectors (the same order as inner product): graph degree R,
-//       build list L, PQ codes sized to SEARCH_RAM_GB in memory at search time.
-//   diskann_bench serve PREFIX QUERIES.npy
+//       build list L, PQ codes sized to SEARCH_RAM_GB in memory at search time, or PQ_BYTES a vector when given.
+//   diskann_bench pq CORPUS.bin PREFIX PQ_BYTES
+//       rewrites the index's PQ codes at PQ_BYTES a vector, leaving the graph and the disk index as they are.
+//   diskann_bench serve PREFIX QUERIES.npy [CACHE_NODES]
 //       loads the index (PQ codes and the medoids in memory, the graph and the full vectors read from the file with
-//       Linux AIO, no node cache) and reads commands on stdin, one per line:
+//       Linux AIO; a node cache of CACHE_NODES nodes when given) and reads commands on stdin, one per line:
 //         q QI K L BEAM           the K nearest to query QI (QUERIES.npy holds f64 rows), search list L, beam width
 //                                 BEAM
 //       and answers each with the search time in ms (f64), the id count (i64) and the ids (i64), in binary, as
@@ -28,6 +30,7 @@
 #include "disk_utils.h"
 #include "linux_aligned_file_reader.h"
 #include "percentile_stats.h"
+#include "pq.h"
 #include "pq_flash_index.h"
 
 static double now_ms() {
@@ -70,15 +73,32 @@ static std::vector<float> npy_f64_rows(const char* path, size_t& rows, size_t& c
 
 int main(int argc, char** argv) {
     std::string cmd = argc > 1 ? argv[1] : "";
-    if (cmd == "build" && argc == 9) {
+    if (cmd == "build" && (argc == 9 || argc == 10)) {
+        // R L B M T, no disk PQ, no reorder data, no build PQ, and QD: PQ_BYTES when given (DiskANN then ignores the
+        // budget B for the codes' size), else 0 (the size derived from B)
         std::string params = std::string(argv[4]) + " " + argv[5] + " " + argv[6] + " " + argv[7] + " " + argv[8] +
-                             " 0 0 0 0";  // R L B M T, no disk PQ, no reorder data, no build PQ, QD default
+                             " 0 0 0 " + (argc == 10 ? argv[9] : "0");
         double t0 = now_ms();
         int r = diskann::build_disk_index<float>(argv[2], argv[3], params.c_str(), diskann::Metric::L2);
         fprintf(stderr, "diskann: built in %.1f s\n", (now_ms() - t0) / 1e3);
         return r;
     }
-    if (cmd == "serve" && argc == 4) {
+    if (cmd == "pq" && argc == 5) {
+        // the PQ codes alone (PREFIX_pq_pivots.bin, PREFIX_pq_compressed.bin) at PQ_BYTES a vector, as the build
+        // makes them (L2, the same training sample share), for a graph already built: the disk index does not depend
+        // on them, so one graph serves several memory budgets
+        size_t n, d;
+        diskann::get_bin_metadata(argv[2], n, d);
+        double p_val = (double)MAX_PQ_TRAINING_SET_SIZE / (double)n;
+        std::string prefix = argv[3];
+        // DiskANN keeps a pivots file it finds (of any chunk count) and then fails on the codes: start afresh
+        std::remove((prefix + "_pq_pivots.bin").c_str());
+        std::remove((prefix + "_pq_compressed.bin").c_str());
+        diskann::generate_quantized_data<float>(argv[2], prefix + "_pq_pivots.bin", prefix + "_pq_compressed.bin",
+                                                diskann::Metric::L2, p_val, std::atoi(argv[4]), false);
+        return 0;
+    }
+    if (cmd == "serve" && (argc == 4 || argc == 5)) {
         // the answers go to the original stdout; everything DiskANN prints (to stdout too) goes to stderr
         FILE* out = fdopen(dup(1), "wb");
         dup2(2, 1);
@@ -87,6 +107,14 @@ int main(int argc, char** argv) {
         // two I/O contexts although one thread searches: with one, load() deadlocks in 0.7.0
         // (use_medoids_data_as_centroids holds the only context while read_nodes waits for one)
         if (ix->load(2, argv[2]) != 0) throw std::runtime_error("cannot load the index");
+        // a node cache of CACHE_NODES nodes (their vectors and neighbour lists in memory), filled breadth first from
+        // the medoid as DiskANN's own search tool does; DiskANN caps it at 10% of the nodes
+        if (argc == 5 && std::atoll(argv[4]) > 0) {
+            std::vector<uint32_t> nodes;
+            ix->cache_bfs_levels(std::atoll(argv[4]), nodes);
+            ix->load_cache_list(nodes);
+            fprintf(stderr, "diskann: cached %zu nodes\n", nodes.size());
+        }
         size_t nq, d;
         auto q = npy_f64_rows(argv[3], nq, d);
         size_t ad = ix->get_data_dim();
@@ -124,7 +152,8 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
-    fprintf(stderr, "usage: diskann_bench build CORPUS.bin PREFIX R L SEARCH_RAM_GB BUILD_RAM_GB THREADS | "
-                    "serve PREFIX QUERIES.npy\n");
+    fprintf(stderr, "usage: diskann_bench build CORPUS.bin PREFIX R L SEARCH_RAM_GB BUILD_RAM_GB THREADS [PQ_BYTES] | "
+                    "pq CORPUS.bin PREFIX PQ_BYTES | "
+                    "serve PREFIX QUERIES.npy [CACHE_NODES]\n");
     return 2;
 }
