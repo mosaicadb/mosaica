@@ -443,7 +443,9 @@ impl Calibration {
         }
     }
 
-    /// The gamma and settings the stop reads with at (effective) k `k` for the dial `dial` (a gamma of the own k): the
+    /// The gamma and settings the stop reads with at (effective) k `k` for the dial `dial` (a gamma of the own k), not
+    /// checking `usable` (approximate k-NN does first, `Adaptive::oneprice_route`; a caller handing the gamma on as a
+    /// psi must too: an unusable calibration's gammas are not its targets'): the
     /// one reader of a calibration's settings, the own k read as every other k. `dial_at`'s gamma and width,
     /// `kappa_at`'s kappa, the rule's m and f (one rule for every target). Err: "no k range" (no curve across k),
     /// "k out of range" (`k` outside the stored k).
@@ -523,7 +525,7 @@ impl Calibration {
     }
 
     /// The gamma, kappa, m and f for a target recall: the stored target's, or the next higher one's when it is not
-    /// stored.
+    /// stored. Not checked against `usable`, as `op_at`.
     pub fn dial_rule(&self, recall: f64) -> Option<(f64, f64, usize, f64)> {
         let mut t: Vec<(usize, (f64, f64, f64, f64))> = self.targets.iter().copied().enumerate().collect();
         t.sort_by(|a, b| a.1 .0.total_cmp(&b.1 .0));

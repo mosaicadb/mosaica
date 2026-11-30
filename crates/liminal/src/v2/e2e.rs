@@ -7160,7 +7160,45 @@ fn the_calibration_truth_is_the_exact_top_k_at_every_k() {
     let me: Vec<u32> = want.iter().map(|w| w[0]).collect();
     let want_ex: Vec<Vec<u32>> = exact.iter().map(|v| v[1..=kmax].iter().map(|x| x.1).collect()).collect();
     check(&adaptive::Adaptive::cal_truth(ix, &qs, &prs, None, kmax, Some(&me), probe_plan()).unwrap(), &want_ex, "own entity left out");
+    // an excluded entity absent from exact k-NN's answer (each query's farthest): the 1,001 found are ordered, then cut,
+    // so no true neighbour is lost
+    let far: Vec<u32> = exact.iter().map(|v| v.last().unwrap().1).collect();
+    check(&adaptive::Adaptive::cal_truth(ix, &qs, &prs, None, kmax, Some(&far), probe_plan()).unwrap(), &want, "absent entity left out");
+    // a caller's truth holding the excluded entity: left out there too
+    let with_me: Vec<Vec<u32>> = exact.iter().map(|v| v[..=kmax].iter().rev().map(|x| x.1).collect()).collect();
+    check(&adaptive::Adaptive::cal_truth(ix, &qs, &prs, Some(&with_me), kmax, Some(&me), Plan::default()).unwrap(), &want_ex, "given with its own entity");
+    // shapes
     assert!(adaptive::Adaptive::cal_truth(ix, &qs, &prs, Some(&want[..1]), kmax, None, Plan::default()).is_err(), "a truth row a query");
+    assert!(adaptive::Adaptive::cal_truth(ix, &qs, &prs[..1], None, kmax, None, Plan::default()).is_err(), "a scaled query a query");
+    assert!(adaptive::Adaptive::cal_truth(ix, &qs, &prs, None, kmax, Some(&me[..1]), Plan::default()).is_err(), "an excluded entity a query");
+    let short: Vec<Vec<u32>> = want.iter().map(|w| w.clone()).collect();
+    let e = adaptive::Adaptive::cal_truth(ix, &qs, &prs, Some(&short), kmax, Some(&me), Plan::default()).unwrap_err();
+    assert!(e.contains("besides its excluded entity"), "{e}");
+}
+
+/// Corpus rows as calibration queries, each excluded from its own answers (`exclude`): a caller's truth that holds
+/// the query's own entity (its nearest) reaches the same dials as one without it, and as the truth found by exact
+/// k-NN; and `calibrate` checks the truth's shape before its work.
+#[test]
+fn an_excluded_entity_in_a_given_truth_changes_no_dial() {
+    let f = fixture();
+    let ix = &f.ix;
+    let ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+    let rows: Vec<usize> = (0..60).map(|i| (i * 61 + 5) % ix.nrows).collect();
+    let qs: Vec<Vec<f32>> = rows.iter().map(|&r| ix.full_row_f16(r).iter().map(|&h| crate::util::f16_to_f32(h)).collect()).collect();
+    let me: Vec<u32> = rows.iter().map(|&r| ix.row_ent[r]).collect();
+    let t: Vec<Vec<u32>> = qs.iter().map(|q| truth(ix, q, None)[..31].iter().map(|x| x.1).collect()).collect();
+    assert!(t.iter().zip(&me).all(|(t, m)| t.contains(m)), "a corpus row is among its own nearest");
+    let without: Vec<Vec<u32>> = t.iter().zip(&me).map(|(t, m)| t.iter().copied().filter(|e| e != m).take(30).collect()).collect();
+    let cal = |truth: Option<&[Vec<u32>]>| ad.calibrate(ix, &qs, truth, 10, &[1, 3, 30], &[0.9, 0.95], "rows", true, Some(&me), 6).unwrap();
+    let (a, b, c) = (cal(Some(&t)), cal(Some(&without)), cal(None));
+    for x in [&b, &c] {
+        assert_eq!(a.targets, x.targets);
+        assert_eq!(a.curve, x.curve);
+    }
+    assert!(a.unreached.is_empty(), "{:?}", a.unreached);
+    let e = ad.calibrate(ix, &qs, Some(&without[..1]), 10, &[1, 3, 30], &[0.9], "rows", true, Some(&me), 6).unwrap_err();
+    assert!(e.contains("truth row"), "{e}");
 }
 
 /// A target the refinement cannot reach is recorded, not stored silently at the ceiling: given a truth shifted ten

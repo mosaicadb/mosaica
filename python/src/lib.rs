@@ -459,7 +459,9 @@ impl Index {
         };
         let ks = ks.unwrap_or_else(|| liminal::v2::oneprice::CURVE_KS.to_vec());
         let kt = ks.iter().copied().chain([k]).max().unwrap_or(k);
-        let tr: Option<Vec<Vec<u32>>> = truth.map(|t| t.as_array().rows().into_iter().map(|r| r.iter().take(kt).map(|&e| e as u32).collect()).collect());
+        // one id more with an excluded entity, which the calibration leaves out of the truth when it is there
+        let kx = kt + ex.is_some() as usize;
+        let tr: Option<Vec<Vec<u32>>> = truth.map(|t| t.as_array().rows().into_iter().map(|r| r.iter().take(kx).map(|&e| e as u32).collect()).collect());
         if let Some(t) = &tr {
             if t.len() != qs.len() || t.iter().any(|r| r.len() < kt) {
                 return Err(PyValueError::new_err(format!("truth needs a row of at least {kt} ids per query")));
@@ -512,16 +514,19 @@ impl Index {
     }
 
     /// The active calibration's (gamma, kappa, m, f) for a target recall (that target's, or the next higher one), or
-    /// None. Pass gamma as psi to `knn_approx`.
+    /// None: no calibration, no such target, or a calibration the stop never runs by (`usable` False in
+    /// `one_price_calibration`: stale, a target not reached, too few queries, no k range), whose gamma is not the
+    /// target's. Pass gamma as psi to `knn_approx`.
     fn one_price_dial(&self, recall: f64) -> PyResult<Option<(f64, f64, usize, f64)>> {
-        Ok(self.adaptive()?.cal.as_ref().and_then(|c| c.dial_rule(recall)))
+        Ok(self.usable_cal()?.and_then(|c| c.dial_rule(recall)))
     }
 
     /// The gamma, level width (psi) and kappa the active calibration's stop reads with at (effective) k `k` for the dial
     /// `psi` (a gamma of the calibration's own k), read off its curve (`Calibration::op_at`); None when no calibration
-    /// is active or it covers no such k. Under a visible set the stop reads at k_eff = k N / N_vis.
+    /// is active, it covers no such k, or the stop never runs by it (`usable` False, as for `one_price_dial`). Under a
+    /// visible set the stop reads at k_eff = k N / N_vis.
     fn one_price_at(&self, psi: f64, k: f64) -> PyResult<Option<(f64, f64, f64)>> {
-        Ok(self.adaptive()?.cal.as_ref().and_then(|c| c.op_at(psi, k).ok()).map(|(g, o)| (g, o.width_psi, o.kappa)))
+        Ok(self.usable_cal()?.and_then(|c| c.op_at(psi, k).ok()).map(|(g, o)| (g, o.width_psi, o.kappa)))
     }
 
     /// The k a calibration across k stores by default (`calibrate_one_price(..., ks=...)`).
@@ -758,6 +763,11 @@ impl Index {
     /// The approximate queries' state, or why they cannot run.
     fn adaptive(&self) -> PyResult<&Adaptive> {
         self.adaptive.as_ref().map_err(|e| PyValueError::new_err(e.clone()))
+    }
+
+    /// The active calibration when the stop may run by it (`Calibration::usable`), else None.
+    fn usable_cal(&self) -> PyResult<Option<&liminal::v2::oneprice::Calibration>> {
+        Ok(self.adaptive()?.cal.as_ref().filter(|c| c.usable().is_ok()))
     }
 
     /// The approximate queries' state after checking the query, k (k-NN) and psi.

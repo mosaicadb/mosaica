@@ -2494,6 +2494,8 @@ impl Adaptive {
         // the reader passes' threads, one pool for the calibration
         let pool = if threads > 1 { rayon::ThreadPoolBuilder::new().num_threads(threads).build().ok() } else { None };
         let pool = pool.as_ref();
+        // the truth's and exclude's shapes before the sigmas' work
+        Self::cal_shapes(qs.len(), truth, kmax, exclude)?;
         let mut p = vec![0f32; self.st.r];
         // every query's centre scores and sigmas, computed once and shared by every k
         let pre: Vec<(Prep2, Vec<f64>, Vec<f64>)> = qs.iter().map(|q| {
@@ -2588,28 +2590,50 @@ impl Adaptive {
         Ok(cal)
     }
 
+    /// The shapes `calibrate` takes, checked before any work: a truth row a query of at least `kmax` ids, and an
+    /// `exclude` entity a query.
+    fn cal_shapes(nq: usize, truth: Option<&[Vec<u32>]>, kmax: usize, exclude: Option<&[u32]>) -> Result<(), String> {
+        if let Some(t) = truth {
+            if t.len() != nq || t.iter().any(|r| r.len() < kmax) {
+                return Err(format!("a calibration across k needs a truth row of at least {kmax} true neighbours a query"));
+            }
+        }
+        if exclude.is_some_and(|e| e.len() != nq) {
+            return Err("exclude needs one entity a query".into());
+        }
+        Ok(())
+    }
+
     /// Each calibration query's true `kmax` nearest in true score order (`order_by_score`), so that the first k of
-    /// them are its true k nearest at every k of the curve: from `truth` (each row's first `kmax`: the true `kmax`
-    /// nearest in any order) or, with None, from exact k-NN at `kmax` under `plan` (at `kmax` + 1 with each query's
-    /// `exclude` entity left out). `prs`: each query's scaled form (`Prep2::unit`, as `calibrate` holds it). Ordering costs one stored vector read and
-    /// scored an id, `kmax` a query; exact k-NN's answer is not in score order (`order_by_score`), and a caller's truth
-    /// need not be.
+    /// them are its true k nearest at every k of the curve, each query's `exclude` entity left out: from `truth` (each
+    /// row's first `kmax` once the excluded entity is left out: the true `kmax` nearest in any order) or, with None,
+    /// from exact k-NN at `kmax` (`kmax` + 1 with an excluded entity, then ordered and cut to `kmax`, so that an
+    /// excluded entity absent from the answer costs no true neighbour) under `plan`. `prs`: each query's scaled form
+    /// (`Prep2::unit`, as `calibrate` holds it). Ordering costs one stored vector read and scored an id, `kmax` (+ 1)
+    /// a query; exact k-NN's answer is not in score order (`order_by_score`), and a caller's truth need not be.
     pub(crate) fn cal_truth<'a>(ix: &Index2, qs: &[Vec<f32>], prs: impl IntoIterator<Item = &'a Prep2>, truth: Option<&[Vec<u32>]>, kmax: usize,
                                 exclude: Option<&[u32]>, plan: Plan) -> Result<Vec<Vec<u32>>, String> {
+        Self::cal_shapes(qs.len(), truth, kmax, exclude)?;
+        let prs: Vec<&Prep2> = prs.into_iter().collect();
+        if prs.len() != qs.len() {
+            return Err(format!("{} scaled queries for {} queries", prs.len(), qs.len()));
+        }
+        let me = |i: usize| exclude.map(|x| x[i]);
         let mut all: Vec<Vec<u32>> = match truth {
-            Some(t) => {
-                if t.len() != qs.len() || t.iter().any(|r| r.len() < kmax) {
-                    return Err(format!("a calibration across k needs at least {kmax} true neighbours a query"));
+            Some(t) => t.iter().enumerate().map(|(i, r)| {
+                let r: Vec<u32> = r.iter().copied().filter(|&e| Some(e) != me(i)).take(kmax).collect();
+                if r.len() < kmax {
+                    return Err(format!("truth row {i} holds fewer than {kmax} true neighbours besides its excluded entity"));
                 }
-                t.iter().map(|r| r[..kmax].to_vec()).collect()
-            }
+                Ok(r)
+            }).collect::<Result<_, String>>()?,
             None => qs.iter().enumerate().map(|(i, q)| {
-                let me = exclude.map(|x| x[i]);
-                knn2(ix, q, kmax + me.is_some() as usize, None, plan).ents.iter().map(|x| x.1).filter(|&e| Some(e) != me).take(kmax).collect()
+                knn2(ix, q, kmax + me(i).is_some() as usize, None, plan).ents.iter().map(|x| x.1).filter(|&e| Some(e) != me(i)).collect()
             }).collect(),
         };
         for (ids, pr) in all.iter_mut().zip(prs) {
             order_by_score(ix, pr, ids);
+            ids.truncate(kmax);
         }
         Ok(all)
     }
