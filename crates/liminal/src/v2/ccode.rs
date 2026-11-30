@@ -17,16 +17,21 @@
 //! A query scores every centre with the fast-scan kernel (`kern::build_lut`, `kern::part_sums2`) on the weights
 //! qv sig, qv = V~ q (exact to one rounding, `q::basis_product`):
 //!
-//!     q.m_c ~ q.mu + s_c (off + scale S_c)
+//! ```text
+//! q.m_c ~ q.mu + s_c (off + scale S_c)
+//! ```
 //!
 //! and the spread of its error, tau_c = sqrt(T / U) nu_c, the rows' rule (`wrule`: the predicted spread
 //! T = sum_i qv_i^2 E e_i^2 + E |r|^2 / (n - p) |P_perp q|^2 at the mean stored norm sqrt(U), scaled by the centre's
 //! own stored norm nu_c, `layered.md` 4.2; |P_perp q| <= sqrt(|q|^2 - |qv|^2 / gmax), gmax a bound on V~ V~''s
 //! largest eigenvalue).
 //!
-//! Approximate k-NN (today's stop) keys each cluster by its estimate plus psi tau_c in place of q.m and scores exactly
-//! (today's int8 centres) only the clusters whose widened key reaches the stream (`adaptive::Refined`). The exact
-//! queries, the approximate threshold query and the one-price stop score the centres as before.
+//! The approximate queries read the centres through the code (`adaptive::CentreView`): each centre's estimate widened
+//! by `adaptive::CENTRE_PSI` spreads stands for q.m until a decision needs q.m, and only then is the centre scored
+//! exactly (today's int8 centre). Approximate k-NN (today's stop) streams the clusters by their widened keys
+//! (`adaptive::Refined`); the one-price stop takes its first clusters from the same stream and screens the rest at
+//! their widened estimates; the threshold query screens each open cluster's key bound at its widened estimate. The
+//! exact queries score the centres as before.
 //!
 //! Stored in the saved index's `centre_code.bin` (`FILE`); the plan (allocation, weights, fields) is derived again from
 //! the stored variances when the index is opened (`derive`).
@@ -201,8 +206,7 @@ impl CentreCode {
             for c in 0..k {
                 encode_det(&dc, &ze[c], cc.eta[c], c, &mut val, &mut uvec, &mut lc, &mut ls, &mut esc, Some(&mut kp), None);
             }
-            let kmin = crate::util::quantile(&mut kp[0], 0.003).floor() as i32;
-            cc.set_kmin(kmin);
+            cc.set_kmin(norm_kmin(&mut kp[0]));
         }
         let mut lc = vec![vec![0u8; nblk * units * 16]];
         let mut ls = vec![vec![0u8; nblk * 16]];
@@ -248,7 +252,9 @@ impl CentreCode {
         self.lamsum = self.lam.iter().sum::<f64>().max(1e-300);
         self.sig = self.lam.iter().map(|&l| (l.sqrt() as f32).max(1e-30)).collect();
         let (d, pconst) = det_weights(&self.lam, &pq, &[st], dt, self.lamsum);
-        (self.d, self.pconst) = (d, pconst);
+        // a norm prediction above 0 even where the centres do not vary (one centre, or all alike: every variance 0), so
+        // that the stored norms stay on a finite grid
+        (self.d, self.pconst) = (d, pconst.into_iter().map(|p| p.max(1e-20)).collect());
         self.et = ExpTab::default();
         self.levels = det_levels(&moves, dt, &mut self.et);
         self.nblk = self.k.div_ceil(BLK);
@@ -258,9 +264,7 @@ impl CentreCode {
 
     fn set_kmin(&mut self, kmin: i32) {
         self.kmin = kmin;
-        for c in 0..15 {
-            self.ntab[c] = 2f64.powf((OFF[c] + kmin) as f64 / 16.0) as f32;
-        }
+        self.ntab = norm_grid(kmin);
     }
 
     fn coder<'a>(&'a self, dt: &'a DetTab) -> DetCoder<'a> {
@@ -386,7 +390,7 @@ impl CentreCode {
         if !r.0.is_empty() {
             return Err(bad("data past the code".into()));
         }
-        if kk != k || nn != n || p > n || p % 4 != 0 || pcap > n || cc.lam_alloc.len() != pcap || cc.mu.len() != n || cc.v8t.len() != p * n || cc.vsc.len() != p || cc.ev.len() != p + 1 || ei.len() != ev.len() {
+        if !(2..=128).contains(&bytes) || bytes % 2 != 0 || pcap % 4 != 0 || kk != k || nn != n || p > n || p % 4 != 0 || pcap > n || cc.lam_alloc.len() != pcap || cc.mu.len() != n || cc.v8t.len() != p * n || cc.vsc.len() != p || cc.ev.len() != p + 1 || ei.len() != ev.len() {
             return Err(bad(format!("a code of {kk} centres of {nn} dimensions does not fit an index of {k} of {n}, or its arrays do not fit it")));
         }
         cc.esc = ei.into_iter().zip(ev).collect();
@@ -402,9 +406,8 @@ impl CentreCode {
 /// Item i's nibble of a level's norm codes (one 16-byte row per block of 32).
 #[inline]
 fn nib(scal: &[u8], i: usize) -> usize {
-    let (blk, lane) = (i / BLK, i % BLK);
-    let b = scal[blk * 16 + lane % 16];
-    (if lane < 16 { b & 15 } else { b >> 4 }) as usize
+    assert!(i / BLK * 16 + 16 <= scal.len());
+    unsafe { super::kern::nib(scal.as_ptr().add(i / BLK * 16), 0, i % BLK) }
 }
 
 #[cfg(test)]
@@ -430,6 +433,34 @@ mod tests {
     fn tables() -> DetTab {
         let p = crate::index::load_params(concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/synth4k")).unwrap();
         DetTab::new(&p)
+    }
+
+    /// One centre, and many alike (every variance 0): the code builds, its norm grid is finite and its offset within
+    /// range (no overflow of OFF[c] + kmin), it reads back as built, and its estimates are q.m with no spread.
+    #[test]
+    fn one_centre_and_identical_centres_code_without_overflow() {
+        let dt = tables();
+        let n = 64;
+        let base = centres(1, n, 7);
+        for (k, what) in [(1usize, "one centre"), (40, "identical centres")] {
+            let cs: Vec<f32> = (0..k).flat_map(|_| base.iter().copied()).collect();
+            let cc = CentreCode::build(&cs, &vec![10; k], n, 32, 64, &dt).unwrap_or_else(|e| panic!("{what}: {e}"));
+            assert!(cc.kmin.abs() <= 1 << 20 && cc.ntab[..15].iter().all(|x| x.is_finite() && *x > 0.0), "{what}: kmin {} ntab {:?}", cc.kmin, cc.ntab);
+            assert!(cc.pconst[0] > 0.0, "{what}");
+            let back = CentreCode::from_bytes(&cc.to_bytes(), &dt, k, n).unwrap();
+            assert_eq!(back.to_bytes(), cc.to_bytes(), "{what}");
+            let q: Vec<f32> = (0..n).map(|j| ((j * 37 % 11) as f32 - 5.0) / 10.0).collect();
+            let pr = super::super::q::prep2_bare(&q).unit();
+            let cq = back.query(&pr);
+            let (mut a, mut b) = (Vec::new(), Vec::new());
+            back.upper(&cq, 0.0, &mut a);
+            back.upper(&cq, 4.0, &mut b);
+            let exact: f64 = (0..n).map(|j| pr.q64[j] * cs[j] as f64).sum();
+            for c in 0..k {
+                assert!(a[c].is_finite() && b[c].is_finite(), "{what}: centre {c}");
+                assert!((a[c] as f64 - exact).abs() <= 1e-4 * (1.0 + exact.abs()), "{what}: centre {c} estimated {} against {exact}", a[c]);
+            }
+        }
     }
 
     /// The code saved and read back is the code; for random and centre-like queries at several sizes the estimate's

@@ -91,8 +91,10 @@ pub struct BuildOptions {
     /// key: it does not change what is built.
     pub tune_malloc: bool,
     /// Code the clusters' centres with the index's own nested code at this many bytes a centre (`ccode`; even, 2 to
-    /// 128; `ccode::DEFAULT_BYTES` by default): approximate k-NN then orders the clusters by the code and scores
-    /// exactly only the clusters whose widened key reaches its stream. None: no code, the centres scored as before.
+    /// 128; `ccode::DEFAULT_BYTES` by default): the approximate queries (k-NN by today's stop and by the one-price
+    /// stop, the threshold query) then read the centres through the code and score exactly only the clusters a
+    /// decision needs (`adaptive::CentreView`). None: no code, every centre scored as before; the exact queries never
+    /// read it.
     pub centre_code: Option<usize>,
 }
 impl Default for BuildOptions {
@@ -1053,9 +1055,7 @@ impl GroupPlan2 {
         self.cal = Some(cal);
         self.kmin = kmin;
         for l in 0..self.levels.len() - self.rates.len() {
-            for c in 0..15 {
-                self.ntab[l][c] = 2f64.powf((OFF[c] + kmin[l]) as f64 / 16.0) as f32;
-            }
+            self.ntab[l] = norm_grid(kmin[l]);
         }
         for j in 0..J {
             self.ystep[j] = ys[j];
@@ -1209,6 +1209,31 @@ mod roundup_tests {
 }
 
 /// largest relative error of a kappa decoded from its nearest code on a grid of `steps` per octave, with f32 slack
+/// A deterministic level's stored-norm grid from its offset `kmin` (`CalIn::kmin`): code c < 15 decodes to
+/// 2^((OFF[c] + kmin) / 16) times the item's predicted norm; code 15 is an escape (0 here). A group's
+/// (`GroupPlan2::set_calibration`) and the centres' code's (`ccode`).
+pub fn norm_grid(kmin: i32) -> [f32; 16] {
+    let mut t = [0f32; 16];
+    for c in 0..15 {
+        t[c] = 2f64.powf((OFF[c] + kmin) as f64 / 16.0) as f32;
+    }
+    t
+}
+
+/// The quantile of the items' raw grid positions a level's norm grid starts at (`norm_kmin`).
+pub const NORM_GRID_Q: f64 = 0.003;
+
+/// A level's norm grid offset from the calibration items' raw grid positions (`encode_det`'s kpool): their
+/// `NORM_GRID_Q` quantile, rounded down. Positions that are not finite (an item predicted a zero norm) are left out,
+/// and the offset is kept within +-2^20 (none at all: 0), so that OFF[c] + kmin cannot overflow.
+pub fn norm_kmin(pool: &mut Vec<f64>) -> i32 {
+    pool.retain(|x| x.is_finite());
+    if pool.is_empty() {
+        return 0;
+    }
+    quantile(pool, NORM_GRID_Q).floor().clamp(-1048576.0, 1048576.0) as i32
+}
+
 pub fn eta_steps(steps: f64) -> f64 {
     2f64.powf(0.5 / steps) * (1.0 + 1e-6) - 1.0
 }
@@ -2501,7 +2526,7 @@ pub fn build2(p: &Params, prof: &[f64], src: &dyn Source2, full: Full2, o: &Buil
             return None;
         }
         let pool = |f: &dyn Fn(&Calib) -> &Vec<f64>| -> Vec<f64> { mine.iter().flat_map(|c| f(c).iter().copied()).collect() };
-        let kmin: [i32; NDL_MAX] = core::array::from_fn(|l| if l < meta.ndl() { quantile(&mut pool(&|c| &c.kpool[l]), 0.003).floor() as i32 } else { 0 });
+        let kmin: [i32; NDL_MAX] = core::array::from_fn(|l| if l < meta.ndl() { norm_kmin(&mut pool(&|c| &c.kpool[l])) } else { 0 });
         // a geometric grid covering [q_lo, q_hi] of log2 values with at most 254 steps, at most `smax` per octave
         let grid = |v: &mut Vec<f64>, smax: f64| -> (f64, f64) {
             if v.is_empty() {

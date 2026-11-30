@@ -1015,6 +1015,15 @@ pub unsafe fn row_nibbles(p: *const u8) -> (__m512i, __m512i) {
     (_mm512_and_si512(v, _mm512_set1_epi32(15)), _mm512_srli_epi32(v, 4))
 }
 
+/// The 4-bit code of item `i` (0 to 31) in row `u` of a 32-item block of transposed nibbles at `p` (byte j of a
+/// 16-byte row holds item j in its low nibble and item 16 + j in its high one): the one reader of a single code, for
+/// the levels' checks and tests and the centres' norm codes (`ccode`).
+#[inline(always)]
+pub unsafe fn nib(p: *const u8, u: usize, i: usize) -> usize {
+    let b = *p.add(u * 16 + (i & 15));
+    (if i < 16 { b & 15 } else { b >> 4 }) as usize
+}
+
 // ---------------- tables per (group, level) and the per-cluster combine ----------------
 //
 // A cluster's weights are w = wq - alpha wm (wq per query and group, wm the centre's, per cluster), and a unit's table
@@ -1430,11 +1439,6 @@ pub unsafe fn combine_lut_unitwise(gt: &GTab, ct: &CTab, lp: &LevelPlan, alpha: 
 mod tests {
     use super::*;
 
-    fn nib(buf: &[u8], row: usize, item: usize) -> u8 {
-        let b = buf[row * 16 + item % 16];
-        if item < 16 { b & 15 } else { b >> 4 }
-    }
-
     /// The two-word compares against i64 arithmetic over the full ranges, Ls up to DET_UNITS_MAX units of 255, with the
     /// extremes over-sampled; thresholds beyond the clamp must never give a decision the true threshold would not.
     #[test]
@@ -1737,7 +1741,7 @@ mod tests {
             _mm512_storeu_ps(got.as_mut_ptr().add(16), s1);
         }
         for item in 0..32 {
-            let sum = |t: &[u8]| -> u32 { (0..groups * 4).map(|row| t[row * 16 + nib(&codes, row, item) as usize] as u32).sum() };
+            let sum = |t: &[u8]| -> u32 { (0..groups * 4).map(|row| t[row * 16 + unsafe { super::nib(codes.as_ptr(), row, item) }] as u32).sum() };
             assert_eq!(got[item], (256 * sum(&th) + sum(&tl)) as f32, "item {item}");
         }
     }
@@ -1807,8 +1811,8 @@ mod tests {
         unsafe { gather_rows(&g, src.as_ptr(), rows, dst.as_mut_ptr()) };
         for (d, &v) in lanes.iter().enumerate() {
             for row in 0..rows {
-                let want = if v == u32::MAX { 0 } else { nib(&src[(v as usize / 32) * rows * 16..], row, v as usize % 32) };
-                assert_eq!(nib(&dst, row, d), want, "lane {d} row {row}");
+                let want = if v == u32::MAX { 0 } else { unsafe { super::nib(src[(v as usize / 32) * rows * 16..].as_ptr(), row, v as usize % 32) } };
+                assert_eq!(unsafe { super::nib(dst.as_ptr(), row, d) }, want, "lane {d} row {row}");
             }
         }
     }

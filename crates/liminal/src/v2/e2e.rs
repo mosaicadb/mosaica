@@ -7248,6 +7248,73 @@ fn the_centre_code_keeps_threshold_and_one_price_answers() {
     eprintln!("threshold queries with the code: {:.1} of {} clusters scored exactly a query", scored as f64 / runs.max(1) as f64, ix.k());
 }
 
+/// At a finite widening that covers every centre of the query (the default `adaptive::CENTRE_PSI`, or the query's
+/// largest error over spread where that is larger: on synth4k's 32 centres the code's error reaches 6 to 10 spreads,
+/// as its largest did on LAION 9.65M), with the fixture's default 32-byte code: approximate k-NN (today's stop), the
+/// threshold query and the one-price stop read the same clusters and give the same answers as with the code switched
+/// off; and across the queries each of them leaves clusters unscored (its stream or screen skips them), so the
+/// interleaving and the skips are exercised, not only the widening past any error.
+#[test]
+fn the_centre_code_at_a_covering_widening_decides_as_today() {
+    let f = fixture();
+    let ix = &f.ix;
+    let cc = ix.ccode.as_ref().expect("the default build has the code");
+    let ap = Approx::centres(ix);
+    let off = opts::CENTRE_CODE_OFF;
+    let (mut covered, mut skip_knn, mut skip_thr, mut skip_op) = (0, 0, 0, 0);
+    for (qi, q) in f.queries.iter().enumerate() {
+        let pr = prep2(ix, q).unit();
+        let ex = ap.centre_scores(ix, &pr.q32);
+        let cq = cc.query(&pr);
+        let (mut u0, mut u1) = (Vec::new(), Vec::new());
+        cc.upper(&cq, 0.0, &mut u0);
+        cc.upper(&cq, 1.0, &mut u1);
+        let zmax = (0..ix.k()).map(|c| (ex[c] - u0[c] as f64) / ((u1[c] - u0[c]) as f64).max(1e-30)).fold(f64::NEG_INFINITY, f64::max);
+        let w = adaptive::CENTRE_PSI.max(zmax * 1.01 + 0.05);
+        let mut ad = adaptive::Adaptive::new(ix, fixed_costs()).unwrap();
+        ad.centre_psi = Some(w);
+        let mut upw = Vec::new();
+        cc.upper(&cq, w, &mut upw);
+        if (0..ix.k()).any(|c| !(ex[c] < upw[c] as f64 - 1e-6 * (1.0 + ex[c].abs()))) {
+            continue;
+        }
+        eprintln!("query {qi}: largest (q.m - estimate) / spread {zmax:.2}, widened by {w:.2}");
+        covered += 1;
+        for (sname, bm) in &f.sets {
+            let vis = bm.as_ref().map(|b| Vis2::new(ix, b));
+            for k in [1, 10, 100] {
+                for psi in [1.5, 3.0, adaptive::PSI, 6.0] {
+                    let what = format!("k-NN, query {qi}, set {sname}, k {k}, psi {psi}");
+                    let (a, ia) = ad.knn(ix, q, k, vis.as_ref(), psi, probe_plan());
+                    let (b, ib) = opts::with_local(off, || ad.knn(ix, q, k, vis.as_ref(), psi, probe_plan()));
+                    assert_eq!((&a.ents, &ia.read), (&b.ents, &ib.read), "{what}");
+                    skip_knn += (ia.path == "probe" && ia.scored < ix.k()) as usize;
+                }
+            }
+            for th in thresholds(&truth(ix, q, bm.as_ref())) {
+                for psi in [1.0, 2.0, 3.5, adaptive::PSI] {
+                    let what = format!("threshold, query {qi}, set {sname}, t {th}, psi {psi}");
+                    let (a, ia) = ad.threshold(ix, q, th, vis.as_ref(), psi, Plan::default());
+                    let (b, ib) = opts::with_local(off, || ad.threshold(ix, q, th, vis.as_ref(), psi, Plan::default()));
+                    assert_eq!((to_bitmap2(ix, &a.rows), &ia.read), (to_bitmap2(ix, &b.rows), &ib.read), "{what}");
+                    skip_thr += (ia.path == "probe" && ia.scored < ix.k()) as usize;
+                }
+            }
+            let op = oneprice::OnePrice { m: 8, ..Default::default() };
+            for gamma in [0.0, 1.0, 2.0, 4.0] {
+                let what = format!("one-price, query {qi}, set {sname}, gamma {gamma}");
+                let (a, ia, ha) = ad.knn_oneprice(ix, q, 10, gamma, Plan::default(), false, &op, vis.as_ref());
+                let (b, ib, hb) = opts::with_local(off, || ad.knn_oneprice(ix, q, 10, gamma, Plan::default(), false, &op, vis.as_ref()));
+                assert_eq!((&a.ents, &ia.read, ha), (&b.ents, &ib.read, hb), "{what}");
+                skip_op += (ia.path == "oneprice" && ia.scored < ix.k()) as usize;
+            }
+        }
+    }
+    eprintln!("{covered} of {} queries covered; runs leaving clusters unscored: k-NN {skip_knn}, threshold {skip_thr}, one-price {skip_op}", f.queries.len());
+    assert!(covered > 0, "no query has every centre within the widening: the test checks nothing");
+    assert!(skip_knn > 0 && skip_thr > 0 && skip_op > 0, "a path never skipped a cluster: k-NN {skip_knn}, threshold {skip_thr}, one-price {skip_op}");
+}
+
 /// An index built with the centres' code saves it and opens it as built (its file, its options in index.json); the
 /// default options build it; an index of the same fit built without it has no file and no code, and an index.json
 /// that records no such option (one saved before it existed) reads as none.
@@ -7778,6 +7845,9 @@ fn centre_code_paths() {
     let thr_psi = list("CC_THR_PSI", "1,2,3,4,6");
     let op_off = list("CC_OP_OFF", "-3,-2,-1.5,-1,-0.5,0,0.5,1,1.5");
     let knn_psi = list("CC_KNN_PSI", "1.5,4.5,5.5,6.5");
+    // CC_PATHS: the paths to time (threshold, oneprice, today; all by default); without oneprice no calibration is made
+    let paths: Vec<String> = env("CC_PATHS").unwrap_or("threshold,oneprice,today".into()).split(',').map(|x| x.to_string()).collect();
+    let want = |p: &str| paths.iter().any(|x| x == p);
     let mut log = |s: String| eprintln!("{s}");
     let (_p, ix) = open(&dir, &OpenOptions::default(), &mut log).expect("the saved index opens as saved (no rebuild)");
     assert!(ix.ccode.is_some(), "the index holds no centre code");
@@ -7816,14 +7886,14 @@ fn centre_code_paths() {
     let cq: Vec<Vec<f32>> = img.into_iter().chain(txt).collect();
     let kmax = *oneprice::CURVE_KS.iter().max().unwrap();
     let t0 = Instant::now();
-    let truth: Vec<Vec<u32>> = wide.install(|| cq.par_iter().map(|q| knn2(&ix, q, kmax, None, Plan::default()).ents.iter().map(|e| e.1).collect()).collect());
+    let truth: Vec<Vec<u32>> = if !want("oneprice") { Vec::new() } else { wide.install(|| cq.par_iter().map(|q| knn2(&ix, q, kmax, None, Plan::default()).ents.iter().map(|e| e.1).collect()).collect()) };
     eprintln!("calibration queries {} (truth to {kmax} in {:.0}s)", cq.len(), t0.elapsed().as_secs_f64());
     // CC_CAL_SHARED=1: one calibration, made with the code on (the default reader), for both arms
     let shared = env("CC_CAL_SHARED").is_some_and(|s| s == "1");
     let mut ads: Vec<(&str, u64, Adaptive)> = Vec::new();
     for (arm, bits) in [("today", opts::CENTRE_CODE_OFF), ("code", 0)] {
         let mut ad = Adaptive::new(&ix, m).unwrap();
-        if shared && arm == "today" {
+        if !want("oneprice") || (shared && arm == "today") {
             ads.push((arm, bits, ad));
             continue;
         }
@@ -7882,7 +7952,7 @@ fn centre_code_paths() {
             // (a) the approximate threshold query at the 1% threshold, on nthr queries, half of each kind
             let count = ((0.01 * *nvis as f64).round() as usize).min(*ow);
             let tq: Vec<usize> = (0..nthr / 2).chain(nq / 2..nq / 2 + nthr - nthr / 2).collect();
-            for &qi in &tq {
+            for &qi in tq.iter().filter(|_| want("threshold")) {
                 let tset: std::collections::HashSet<u32> = order[qi * ow..qi * ow + count].iter().map(|&x| x as u32).collect();
                 for &psi in &thr_psi {
                     let mut row = Vec::new();
@@ -7909,10 +7979,11 @@ fn centre_code_paths() {
             // (b) the one-price stop at each arm's dial for the targets; (c) today's stop at psi
             // each arm's dials: its calibration's gamma for recall 0.95 at its own k plus each offset of CC_OP_OFF
             let dials: Vec<Vec<f64>> = ads.iter().map(|(_, _, ad)| {
-                let g = ad.cal.as_ref().unwrap().dial_rule(0.95).expect("a 0.95 target").0;
+                let Some(c) = ad.cal.as_ref() else { return Vec::new() };
+                let g = c.dial_rule(0.95).expect("a 0.95 target").0;
                 op_off.iter().map(|&o| g + o).collect()
             }).collect();
-            for (path, extra) in [("oneprice", 0u64), ("today", opts::ONE_PRICE_OFF)] {
+            for (path, extra) in [("oneprice", 0u64), ("today", opts::ONE_PRICE_OFF)].into_iter().filter(|x| want(x.0)) {
                 let npts = if path == "oneprice" { op_off.len() } else { knn_psi.len() };
                 // warm
                 for q in &qs { for j in 0..npts { for (i, (_, bits, ad)) in ads.iter().enumerate() {

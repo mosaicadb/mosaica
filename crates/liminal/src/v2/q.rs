@@ -1698,14 +1698,6 @@ pub fn det_norm(ix: &Index2, ci: usize, l: usize, row: usize) -> f64 {
         gp.pconst[l] as f64 * crate::index::item_scale(ix.ahat[row], c.mn32, gp.lamsum) as f64 * gp.ntab[l][code] as f64
     }
 }
-
-/// Nibble of slot i of a block in row u.
-#[inline(always)]
-unsafe fn nib(p: *const u8, u: usize, i: usize) -> usize {
-    let b = *p.add(u * 16 + (i & 15));
-    (if i < 16 { b & 15 } else { b >> 4 }) as usize
-}
-
 /// Compact the deterministic state of 16 slots: the integer accumulators and thresholds on the integer path, else the
 /// float sum; in verify mode also the f64 sum.
 #[inline(always)]
@@ -4501,6 +4493,17 @@ impl Approx {
         let mut out = vec![0f32; ix.k()];
         unsafe { crate::kernel::gemv_i8(q32, &self.cen8, n, &mut out) };
         out.iter().zip(&self.csc).map(|(&x, &s)| x as f64 * s as f64).collect()
+    }
+
+    /// Cluster ci's centre requested into the cache (its int8 row, or its f32 one), ahead of `centre_score`.
+    #[inline]
+    pub fn prefetch_centre(&self, ix: &Index2, ci: usize) {
+        let n = ix.n();
+        if self.cen8.is_empty() {
+            prefetch_lines(ix.centres32[ci * n..].as_ptr() as *const u8, 4 * n);
+        } else {
+            prefetch_lines(self.cen8[ci * n..].as_ptr() as *const u8, n);
+        }
     }
 
     /// q.m of cluster ci as `centre_scores` gives it (the same products, the same value).
