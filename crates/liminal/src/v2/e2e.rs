@@ -7104,6 +7104,65 @@ fn the_cheaper_curve_measures_the_own_and_the_largest_k() {
     }
 }
 
+/// The truth a calibration across k reads each k's true k nearest from (`Adaptive::cal_truth`) is, at every k of
+/// `oneprice::CURVE_KS`, the exact top k in true score order (`answer_order`: the lower entity first among equal
+/// scores, which a query along one coordinate makes common): found by exact k-NN (whose own answer at 1,000 is not in
+/// score order), given by the caller in any order, and with each query's own entity left out (`exclude`).
+#[test]
+fn the_calibration_truth_is_the_exact_top_k_at_every_k() {
+    let f = fixture();
+    let ix = &f.ix;
+    let kmax = *oneprice::CURVE_KS.last().unwrap();
+    let mut qs = cal_queries(ix, 12, 21);
+    qs.extend(f.queries.iter().cloned());
+    // along one coordinate: scores are the stored f16 values of that coordinate, many of them equal
+    let mut axis = vec![0f32; ix.n()];
+    axis[3] = 1.0;
+    qs.push(axis);
+    let prs: Vec<Prep2> = qs.iter().map(|q| prep2(ix, q).unit()).collect();
+    // the exact order over every row
+    let exact: Vec<Vec<(f64, u32)>> = prs.iter().map(|pr| {
+        let mut v: Vec<(f64, u32)> = (0..ix.nrows).map(|r| (exact_value2(ix, pr, r), ix.row_ent[r])).collect();
+        v.sort_by(answer_order);
+        v
+    }).collect();
+    let ties = exact.last().unwrap()[..kmax].windows(2).filter(|w| w[0].0 == w[1].0).count();
+    assert!(ties > 100, "the axis query ties often: {ties}");
+    let check = |got: &[Vec<u32>], want: &[Vec<u32>], how: &str| {
+        for (qi, (g, w)) in got.iter().zip(want).enumerate() {
+            assert_eq!(g.len(), kmax, "{how}: query {qi}");
+            for &k in &oneprice::CURVE_KS {
+                assert_eq!(&g[..k], &w[..k], "{how}: query {qi} k {k}");
+            }
+        }
+    };
+    let want: Vec<Vec<u32>> = exact.iter().map(|v| v[..kmax].iter().map(|x| x.1).collect()).collect();
+    // exact k-NN's answer at 1,000 is not in score order (items certified among the best without a score sort first),
+    // so its prefixes are not the truth at smaller k until ordered; on synth4k only where it does not scan first
+    for (pname, plan) in [("default", Plan::default()), ("index", probe_plan())] {
+        let raw: Vec<KnnOut2> = qs.iter().map(|q| knn2(ix, q, kmax, None, plan)).collect();
+        if pname == "index" {
+            assert!(raw.iter().all(|o| o.ents.iter().any(|x| x.0 == f64::INFINITY)), "every answer holds an unscored item");
+            assert!(raw.iter().zip(&want).filter(|(o, w)| o.ents[..10].iter().map(|x| x.1).ne(w[..10].iter().copied())).count() > qs.len() / 2,
+                    "the first 10 of exact k-NN at 1,000 are mostly not the top 10");
+        }
+        let got = adaptive::Adaptive::cal_truth(ix, &qs, &prs, None, kmax, None, plan).unwrap();
+        check(&got, &want, &format!("found by exact k-NN, plan {pname}"));
+    }
+    // the caller's truth, longer than needed and its first 1,000 in reverse order
+    let given: Vec<Vec<u32>> = exact.iter().map(|v| {
+        let mut r: Vec<u32> = v[..kmax].iter().rev().map(|x| x.1).collect();
+        r.extend(v[kmax..kmax + 5].iter().map(|x| x.1));
+        r
+    }).collect();
+    check(&adaptive::Adaptive::cal_truth(ix, &qs, &prs, Some(&given), kmax, None, Plan::default()).unwrap(), &want, "given in reverse");
+    // each query's own nearest entity left out: the next 1,000 in order
+    let me: Vec<u32> = want.iter().map(|w| w[0]).collect();
+    let want_ex: Vec<Vec<u32>> = exact.iter().map(|v| v[1..=kmax].iter().map(|x| x.1).collect()).collect();
+    check(&adaptive::Adaptive::cal_truth(ix, &qs, &prs, None, kmax, Some(&me), probe_plan()).unwrap(), &want_ex, "own entity left out");
+    assert!(adaptive::Adaptive::cal_truth(ix, &qs, &prs, Some(&want[..1]), kmax, None, Plan::default()).is_err(), "a truth row a query");
+}
+
 /// Item 7's timing arms (`opts::CUT_AGAIN`, `CAND_ALLOC`: the reader before its patches) change no answer: approximate
 /// k-NN at today's stop and at the one-price stop, the approximate threshold query, and the exact k-NN and threshold
 /// queries return the same as without them (with the cheap opening too), with and without a visible set, under

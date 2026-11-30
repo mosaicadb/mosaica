@@ -5165,9 +5165,26 @@ impl<'a> KnnReader<'a> {
     pub fn finish(mut self) -> (Vec<(f64, u32)>, Stats) {
         self.flush();
         let mut ents: Vec<(f64, u32)> = std::mem::take(&mut self.top.h).into_iter().map(|x| (x.0 .0, x.0 .1)).collect();
-        ents.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap().then(a.1.cmp(&b.1)));
+        ents.sort_by(answer_order);
         (ents, std::mem::take(&mut self.st))
     }
+}
+
+/// The order of a k-NN answer's (score, entity): the higher score first, the lower entity among equal scores.
+pub fn answer_order(a: &(f64, u32), b: &(f64, u32)) -> std::cmp::Ordering {
+    b.0.partial_cmp(&a.0).unwrap().then(a.1.cmp(&b.1))
+}
+
+/// The entities `ents` in true score order for the query `pr` (`answer_order` on each one's exact score,
+/// `exact_value2`): the order exact k-NN's answer would have if it scored every item. Exact k-NN does not (`knn2`
+/// returns an item certified among the k best without its score as +inf, ahead of the rest in no particular order),
+/// so a prefix of its answer is not the true answer at a smaller k until ordered here. One stored vector read and
+/// scored an entity (n f16 values each, as `knn2` scores a finalist), and a sort.
+pub fn order_by_score(ix: &Index2, pr: &Prep2, ents: &mut Vec<u32>) {
+    let mut s: Vec<(f64, u32)> = ents.iter().map(|&e| (exact_value2(ix, pr, ix.row_of_ent(e)), e)).collect();
+    s.sort_by(answer_order);
+    ents.clear();
+    ents.extend(s.into_iter().map(|x| x.1));
 }
 
 /// Exact k-NN. The planner may send the query to a scan of the visible set (every row without one) before anything
@@ -5219,7 +5236,7 @@ pub fn knn2(ix: &Index2, q: &[f32], kk: usize, vis: Option<&Vis2>, plan: Plan) -
     let mut rf = Refiner::new(ix, &pr);
     let mut fin: Vec<(f64, u32)> = select_knn(cands, kk, nl, |req| rf.refine(req, &mut st), |r| exact_value2(ix, &pr, r as usize))
         .into_iter().map(|(v, r)| (pr.from_w(v), ix.row_ent[r as usize])).collect();
-    fin.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap().then(a.1.cmp(&b.1)));
+    fin.sort_by(answer_order);
     fin.truncate(kk);
     let t_sel = tm.ms() - t_seed - t_sweep;
     KnnOut2 { ents: fin, st, t_seed, t_sweep, t_sel, npow: ix.meta.npow }

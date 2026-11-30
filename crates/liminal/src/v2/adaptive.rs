@@ -2429,8 +2429,10 @@ impl Adaptive {
 
     /// The one-price stop's calibration across k (`oneprice::Calibration`), from example queries `qs` (each of the
     /// index's dimension; queries of the kind that will be served) with their true nearest entity ids `truth` (at least
-    /// the largest k each; None: found here by the exact query, `knn2`). Each query's centre scores and sigmas are
-    /// computed once, every cluster's (a calibration may spend what a query may not), and shared by every k.
+    /// the largest k each, the first that many being the true nearest in any order; None: found here by the exact
+    /// query, `knn2`). Either way they are put in true score order (`cal_truth`), so that every k reads its true k
+    /// nearest off the front. Each query's centre scores and sigmas are computed once, every cluster's (a calibration
+    /// may spend what a query may not), and shared by every k.
     ///
     /// At the own k `kk` (`calibrate_own`): for each rule of kappa in `oneprice::KAPPAS`, m in `MS` and f in `FS`, the
     /// least gamma at which the reader's rule reads each cluster; per target recall the least gamma whose idealised mean
@@ -2479,21 +2481,6 @@ impl Adaptive {
         // the reader passes' threads, one pool for the calibration
         let pool = if threads > 1 { rayon::ThreadPoolBuilder::new().num_threads(threads).build().ok() } else { None };
         let pool = pool.as_ref();
-        // every query's true nearest to the largest k
-        let all: Vec<Vec<u32>> = match truth {
-            Some(t) => {
-                if t.len() != qs.len() || t.iter().any(|r| r.len() < kmax) {
-                    return Err(format!("a calibration across k needs at least {kmax} true neighbours a query"));
-                }
-                t.iter().map(|r| r[..kmax].to_vec()).collect()
-            }
-            None => qs.iter().map(|q| knn2(ix, q, kmax, None, Plan::default()).ents.iter().map(|x| x.1).collect()).collect(),
-        };
-        let cl_of_row = |r: usize| ix.cl.partition_point(|c| c.r1 <= r);
-        let rows_of: Vec<Vec<usize>> = all.iter().map(|ids| ids.iter().map(|&e| cl_of_row(ix.row_of_ent(e))).collect()).collect();
-        // a cluster read at the index path's fixed cost and a per-row cost halfway between the direct read's and the
-        // index path's
-        let cost = self.cal_cost(ix);
         let mut p = vec![0f32; self.st.r];
         // every query's centre scores and sigmas, computed once and shared by every k
         let pre: Vec<(Prep2, Vec<f64>, Vec<f64>)> = qs.iter().map(|q| {
@@ -2503,6 +2490,12 @@ impl Adaptive {
             let sig = (0..k).map(|c| self.sigma(ix, c, &pr.q32, qq, &mut p)).collect();
             (pr, qm, sig)
         }).collect();
+        let all = Self::cal_truth(ix, qs, pre.iter().map(|x| &x.0), truth, kmax, exclude, Plan::default())?;
+        let cl_of_row = |r: usize| ix.cl.partition_point(|c| c.r1 <= r);
+        let rows_of: Vec<Vec<usize>> = all.iter().map(|ids| ids.iter().map(|&e| cl_of_row(ix.row_of_ent(e))).collect()).collect();
+        // a cluster read at the index path's fixed cost and a per-row cost halfway between the direct read's and the
+        // index path's
+        let cost = self.cal_cost(ix);
         let (mut cal, own_ideal) = self.calibrate_own(ix, qs, &pre, &rows_of, &all, &cost, kk, targets, source, refine, exclude, pool)?;
         let base = cal.op.unwrap_or(self.op);
         let (_, _, kappa, _) = cal.targets[0];
@@ -2572,6 +2565,32 @@ impl Adaptive {
         curve.sort_by_key(|p| p.k);
         cal.curve = curve;
         Ok(cal)
+    }
+
+    /// Each calibration query's true `kmax` nearest in true score order (`order_by_score`), so that the first k of
+    /// them are its true k nearest at every k of the curve: from `truth` (each row's first `kmax`: the true `kmax`
+    /// nearest in any order) or, with None, from exact k-NN at `kmax` under `plan` (at `kmax` + 1 with each query's
+    /// `exclude` entity left out). `prs`: each query's scaled form (`Prep2::unit`, as `calibrate` holds it). Ordering costs one stored vector read and
+    /// scored an id, `kmax` a query; exact k-NN's answer is not in score order (`order_by_score`), and a caller's truth
+    /// need not be.
+    pub(crate) fn cal_truth<'a>(ix: &Index2, qs: &[Vec<f32>], prs: impl IntoIterator<Item = &'a Prep2>, truth: Option<&[Vec<u32>]>, kmax: usize,
+                                exclude: Option<&[u32]>, plan: Plan) -> Result<Vec<Vec<u32>>, String> {
+        let mut all: Vec<Vec<u32>> = match truth {
+            Some(t) => {
+                if t.len() != qs.len() || t.iter().any(|r| r.len() < kmax) {
+                    return Err(format!("a calibration across k needs at least {kmax} true neighbours a query"));
+                }
+                t.iter().map(|r| r[..kmax].to_vec()).collect()
+            }
+            None => qs.iter().enumerate().map(|(i, q)| {
+                let me = exclude.map(|x| x[i]);
+                knn2(ix, q, kmax + me.is_some() as usize, None, plan).ents.iter().map(|x| x.1).filter(|&e| Some(e) != me).take(kmax).collect()
+            }).collect(),
+        };
+        for (ids, pr) in all.iter_mut().zip(prs) {
+            order_by_score(ix, pr, ids);
+        }
+        Ok(all)
     }
 
     /// Mean recall@k of `run` (the answer to a query with k + 1 asked for when an entity is excluded) on the queries
