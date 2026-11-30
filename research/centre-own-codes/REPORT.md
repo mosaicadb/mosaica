@@ -17,7 +17,7 @@ There were two slots:
 ## The short answer
 
 With the code at its default widening of 4, approximate k-NN gives the same recall as today's path at every psi from
-1.5 to 6.5, on both sets. The clusters it reads are also today's, to within a few hundredths of a cluster on average.
+1.5 to 6.5, on both sets. The clusters it reads are also today's, to within 0.4 of a cluster on average (80.1 against 79.7 unfiltered at psi 6).
 
 At matched recall, the median query is faster by:
 
@@ -33,8 +33,9 @@ The gain is largest where the stage that orders the centres is the larger part o
 - At psi 3 it is 30% and 39% faster.
 
 At the high-recall settings the reads dominate. The stream there scores 500 to 900 clusters exactly, about 80 ns
-each because the int8 centres are cold, so the ordering stage's p90 is worse than today's. Its median is level or
-better.
+each because the int8 centres are cold, so the ordering stage's p90 is worse than today's. Its median is lower than
+today's up to psi 5.5, 6% higher at psi 5.75 (175 against 165 us unfiltered) and 16-29% higher at psi 6.5 (301
+against 259 us unfiltered, 455 against 353 at random-25).
 
 The exact-path stage, which certified an interval on each centre score, settled no cluster's cut on either set.
 Following Joe's ruling it was removed from the branch.
@@ -240,8 +241,8 @@ approximate paths now read the centres through the code as well (commit 066953ec
   widened estimate could still put its key's upper bound at t. Every other cluster is out, as today's own bound would
   put it. At psi infinite every open cluster is scored, which gives the exact answer.
 - **The one-price stop.** Its first priced clusters come from the same coded stream as k-NN's (`Refined`, keyed
-  mu + 4 rad s). Its screen scores a cluster only when the widened estimate passes, and its rare top-up scores the
-  clusters it needs.
+  mu + 4 rad s). Its screen scores a cluster only when the widened estimate passes, and its rare top-up (a cut holding
+  fewer than k rows) scores every remaining visible cluster.
 
 Both reuse `Adaptive::centres_for`, the code-or-scan setup moved out of `knn_by`, with `CentreView`. On the synth
 fixture, with the widening huge, both give today's answers and clusters on every visible set. At the default
@@ -296,8 +297,10 @@ interpolated linearly along each arm's grid between the two points that bracket 
 | | | 0.95 | psi 4.37 | 498 / 1,136 | 422 / 1,046 |
 | | | 0.97 | psi 4.50 | 515 / 1,182 | 438 / 1,090 |
 
-Recall is the same in both arms at every setting of every path, to within 0.002, and the clusters read are the same
-to within one.
+Recall is the same in both arms at every setting of every path, to within 0.002. The clusters read are the same to
+within one, with one exception: today's stop at random-25 and psi 6.5 read 174.7 clusters a query today against 156.5
+with the code, but over 30 queries against 29, since the run stopped during that section, so the two are not over the
+same queries.
 
 - **Threshold query: level, a centre code that saves nothing.** At the 1% share the threshold is low enough that
   nearly every open cluster's widened estimate passes, so the code scores 2,770-3,100 of the 3,107 clusters exactly
@@ -335,3 +338,28 @@ query), no measured path is slower at matched quality beyond the noise:
 - **The order stage's own p90 is higher at high recall,** because the stream scores 500-1,150 clusters exactly from
   cold int8 centres. This is a part of the query, not the whole.
 - **Cost:** 36.5 bytes a centre (113 KB at K = 3,107), 64 KB of basis, and 0.3 s of build.
+
+## Review fixes before merge (30 November 2026)
+
+An independent review asked for fixes before the merge; they change the hot path, so `run4.sh` times the result again
+(below, once run).
+
+- **The centre scores the screens need, scored together.** The threshold query scored its screen's survivors one at a
+  time: 2,770-3,100 clusters at 70-90 ns each when cold, against about 25 ns a centre in today's batched scan, or about
+  +180 us a query (+0.4-1.1% of the median, +2.4-2.7% of p90 at psi 1.5 in `results3/`). Now a screen collects its
+  survivors first and scores them together (`CentreView::score_all`): with today's scan of every centre when they are
+  at least `adaptive::BATCH_SHARE` (0.3) of the centres, so that the cost is at most today's scan plus the code's
+  (about 75 + 9 us at K = 3,107); else one at a time in row order with the next rows read ahead. The one-price stop's
+  screen and top-up do the same. The k-NN stream scores one at a time as before: it scores what reaches its front,
+  91 to 1,150 clusters a query, and a stream cannot batch what it has not yet reached.
+- **One stream for both arms.** The k-NN stream is now `Refined` with the code on or off; off, its widened keys are the
+  exact scores, so it gives the clusters out in today's order (the tests check it). The one-price stop's first
+  selection is the same stream (one implementation for both arms, where there were two). Without the code this adds
+  a small heap of the clusters at the front to today's stream; `run4.sh` times today's arm through it.
+- **Shared code:** the key bound (`Adaptive::bound_at`), the norm grid (`norm_grid`) and its offset (`norm_kmin`,
+  which also keeps the offset finite and in range for one centre or many alike), and one nibble reader (`kern::nib`).
+- **Tests added:** `Refined` on made-up keys (exact order across re-keys, scoring every cluster above the one given
+  out and none below it, nothing scored twice); the fixture at a finite widening covering every centre of each query
+  (synth4k's largest error is 6 to 10 spreads, so the default 4 covers no query there), where k-NN, the threshold
+  query and the one-price stop decide exactly as with the code off while skipping clusters; one centre and identical
+  centres.
