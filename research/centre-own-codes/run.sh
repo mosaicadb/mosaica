@@ -1,12 +1,12 @@
 #!/bin/bash
 # The measurements of research/centre-own-codes/REPORT.md, in one quiet slot: build LAION 9.65M with the centre code
 # from the suite's fit (10 threads), then single-thread counts and timings pinned to one core.
-# usage: sh run.sh   (BIN, TEST, WORK, PREP, OUT and the cores below may be overridden)
+# usage: BIN=... TEST=... WORK=... PREP=... sh run.sh   (OUT and the cores may be overridden)
 set -eu
-BIN=${BIN:-/home/joe/code/liminal-centre-own-codes-target/release/liminal}
-TEST=${TEST:-/home/joe/code/liminal-centre-own-codes-target/release/deps/liminal-a57f087735e9bd91}
-WORK=${WORK:-/home/joe/code/vexact-data/suite/work/centre-own-codes/laion-9.65m}
-PREP=${PREP:-/home/joe/code/vexact-data/suite/prep/laion-9.65m}
+BIN=${BIN:?set BIN to the liminal binary (target/release/liminal of this branch)}
+TEST=${TEST:?set TEST to the liminal-index test binary of this branch (target/release/deps/liminal-<hash>)}
+WORK=${WORK:?set WORK to the work directory holding index/ (a copy of the suite fit)}
+PREP=${PREP:?set PREP to the prep directory of the dataset}
 OUT=${OUT:-$(cd "$(dirname "$0")" && pwd)/results}
 BUILD_CORES=${BUILD_CORES:-2-11}
 CORE=${CORE:-6}

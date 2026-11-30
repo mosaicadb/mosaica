@@ -2,9 +2,10 @@
 # arm and setting, the mean quality (answer recall of the 1% threshold, recall@10 of k-NN) and the median and p90 over
 # the queries of each query's median time; then each arm's time at matched quality, interpolated linearly along its
 # grid between the two points that bracket the target. usage: python3 tables3.py [results dir] > results3/tables.txt
-import collections, csv, os, statistics as S, sys
+import collections, csv, gzip, os, statistics as S, sys
 R = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "results3")
-rows = list(csv.DictReader(open(os.path.join(R, "paths.paths.csv"))))
+p = os.path.join(R, "paths.paths.csv")
+rows = list(csv.DictReader(gzip.open(p + ".gz", "rt") if os.path.exists(p + ".gz") else open(p)))
 def p90(v):
     v = sorted(v); return v[min(len(v) - 1, int(0.9 * len(v)))]
 g = collections.defaultdict(list)

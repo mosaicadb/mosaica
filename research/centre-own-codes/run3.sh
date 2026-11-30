@@ -3,12 +3,12 @@
 # arm's one-price calibration made as the binding makes one by default (centre_code_paths), then today
 # (opts::CENTRE_CODE_OFF) against the code, interleaved, single thread on one core: the approximate threshold query
 # at the 1% thresholds, k-NN by the one-price stop at its dial, and today's stop at four psi (tables3.py).
-# usage: sh run3.sh   (BIN, TEST, WORK, PREP, OUT and the cores may be overridden)
+# usage: BIN=... TEST=... WORK=... PREP=... sh run3.sh   (OUT and the cores may be overridden)
 set -eu
-BIN=${BIN:-/home/joe/code/liminal-centre-own-codes-target/release/liminal}
-TEST=${TEST:-/home/joe/code/liminal-centre-own-codes-target/release/deps/liminal-a57f087735e9bd91}
-WORK=${WORK:-/home/joe/code/vexact-data/suite/work/centre-own-codes/laion-9.65m}
-PREP=${PREP:-/home/joe/code/vexact-data/suite/prep/laion-9.65m}
+BIN=${BIN:?set BIN to the liminal binary (target/release/liminal of this branch)}
+TEST=${TEST:?set TEST to the liminal-index test binary of this branch (target/release/deps/liminal-<hash>)}
+WORK=${WORK:?set WORK to the work directory holding index/ (a copy of the suite fit)}
+PREP=${PREP:?set PREP to the prep directory of the dataset}
 OUT=${OUT:-$(cd "$(dirname "$0")" && pwd)/results3}
 BUILD_CORES=${BUILD_CORES:-2-11}
 CORE=${CORE:-6}
